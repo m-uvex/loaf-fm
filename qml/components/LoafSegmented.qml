@@ -136,8 +136,8 @@ Item {
                         readonly property bool isDisabled: !!(modelData && modelData.disabled)
                         readonly property bool first: index === 0
                         readonly property bool last: index === track.count - 1
-                        readonly property real outer: height / 2
-                        readonly property real inner: isCurrent ? height / 2 : (segMouse.pressed ? 4 : 8)
+                        readonly property real outer: theme.pillRadius(width, height)
+                        readonly property real inner: isCurrent ? theme.pillRadius(width, height) : theme.scaledRadius(segMouse.pressed ? 4 : 8)
                         readonly property color fg: isCurrent ? theme.primaryFg : theme.textMain
 
                         // Fit order when space runs out: full label with icon,

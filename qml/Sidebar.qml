@@ -259,7 +259,7 @@ Rectangle {
         // Height will adapt to the highlighted item
         property real targetHeight: 44
         height: targetHeight
-        radius: 22
+        radius: theme.scaledRadius(22)
         color: theme.primaryContainer
         visible: opacity > 0.01
         opacity: targetY >= 0 ? 1.0 : 0.0
@@ -373,7 +373,7 @@ Rectangle {
                 x: 12
                 width: rail.expanded ? (parent.width - 24) : 44
                 height: 44
-                radius: 22
+                radius: theme.scaledRadius(22)
                 color: headerToggleItem.isHovered ? theme.hoverOverlay : "transparent"
                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                 Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
@@ -773,7 +773,7 @@ Rectangle {
             width: btn.showLabel ? btn.width - 24 : 44
             height: 44
             // Expressive: pill morphs toward a rounded square while pressed.
-            radius: mouse.pressed ? 14 : 22
+            radius: theme.scaledRadius(mouse.pressed ? 14 : 22)
             Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
             color: btn.dropHover ? theme.primaryContainer
                 : (mouse.pressed ? theme.secondaryContainer

@@ -409,7 +409,7 @@ ColumnLayout {
                         id: swatchDot
                         Layout.preferredWidth: 26
                         Layout.preferredHeight: 26
-                        radius: 13
+                        radius: theme.scaledRadius(13)
                         color: modelData.color
                         border.width: theme.iconColor === modelData.value ? 2 : 1
                         border.color: theme.iconColor === modelData.value ? theme.primary : theme.outlineAlpha(theme.outlineVariant)

@@ -810,7 +810,7 @@ Item {
                 visible: pane.selectedCount > 0
                 Layout.preferredHeight: 28
                 Layout.preferredWidth: selLabel.implicitWidth + 20
-                radius: theme.radiusFull
+                radius: theme.pillRadius(width, height)
                 color: theme.primaryContainer
                 Text {
                     id: selLabel
@@ -846,7 +846,7 @@ Item {
             Rectangle {
                 Layout.preferredHeight: 28
                 Layout.preferredWidth: countLabel.implicitWidth + 18
-                radius: theme.radiusFull
+                radius: theme.pillRadius(width, height)
                 color: theme.surfaceContainerHigh
                 Text {
                     id: countLabel
@@ -937,6 +937,10 @@ Item {
                 anchors.fill: parent
                 z: 0
                 antialiasing: true
+                Connections {
+                    target: theme
+                    function onCornerRadiusChanged() { selectionCanvas.requestPaint(); }
+                }
 
                 Connections {
                     target: pane
@@ -1100,7 +1104,7 @@ Item {
                     };
                 }
 
-                function ctxRadius() { return pane.isList() ? 11 : 18; }
+                function ctxRadius() { return theme.scaledRadius(pane.isList() ? 11 : 18); }
 
                 // Canvas styles need CSS strings; the QML `color` type only has
                 // numeric r/g/b/a members, so build one.
@@ -1571,7 +1575,7 @@ Item {
                     padding: 2
                     contentItem: Rectangle {
                         implicitWidth: 6
-                        radius: 3
+                        radius: theme.scaledRadius(3)
                         color: gridScroll.pressed ? theme.primary : (gridScroll.hovered ? theme.outline : theme.outlineVariant)
                         opacity: gridScroll.active ? 1.0 : 0.0
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200 } }
@@ -1777,7 +1781,7 @@ Item {
                     padding: 2
                     contentItem: Rectangle {
                         implicitWidth: 6
-                        radius: 3
+                        radius: theme.scaledRadius(3)
                         color: groupedGridScroll.pressed ? theme.primary : (groupedGridScroll.hovered ? theme.outline : theme.outlineVariant)
                         opacity: groupedGridScroll.active ? 1.0 : 0.0
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200 } }
@@ -2183,7 +2187,7 @@ Item {
                     padding: 2
                     contentItem: Rectangle {
                         implicitWidth: 6
-                        radius: 3
+                        radius: theme.scaledRadius(3)
                         color: listScroll.pressed ? theme.primary : (listScroll.hovered ? theme.outline : theme.outlineVariant)
                         opacity: listScroll.active ? 1.0 : 0.0
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200 } }
@@ -2456,7 +2460,7 @@ Item {
                                 Rectangle {
                                     anchors.fill: parent
                                     visible: row.hasThumb
-                                    radius: 6
+                                    radius: theme.scaledRadius(6)
                                     color: theme.surfaceContainerHigh
                                     clip: true
                                     Image {
@@ -2470,7 +2474,7 @@ Item {
                                 }
                                 Rectangle {
                                     visible: row.is_symlink
-                                    width: 10; height: 10; radius: 5
+                                    width: 10; height: 10; radius: theme.scaledRadius(5)
                                     color: theme.surfaceContainer
                                     border.color: theme.outlineAlpha(theme.outlineVariant)
                                     border.width: 1
@@ -2777,7 +2781,7 @@ Item {
                     padding: 2
                     contentItem: Rectangle {
                         implicitWidth: 6
-                        radius: 3
+                        radius: theme.scaledRadius(3)
                         color: bookshelfScroll.pressed ? theme.primary : (bookshelfScroll.hovered ? theme.outline : theme.outlineVariant)
                         opacity: bookshelfScroll.active ? 1.0 : 0.0
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200 } }
