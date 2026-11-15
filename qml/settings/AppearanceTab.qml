@@ -24,6 +24,7 @@ ColumnLayout {
     readonly property bool matchPalette: matches(qsTr("theme palette accent colors wallpaper catppuccin nord tokyonight gruvbox rosepine amber lavender violet ricing"))
     readonly property bool matchOpacity: matches(qsTr("background opacity panel backing transparency translucent translucency frosted blur appearance submenu submenus menus"))
     readonly property bool matchOutlines: matches(qsTr("outline outlines border borders edge edges chrome intensity thickness stroke strength"))
+    readonly property bool matchCorners: matches(qsTr("corner corners radius round square sharp pixel"))
     readonly property bool matchIconStyle: matches(qsTr("icon style vector phosphor system adwaita desktop theme custom installed papirus breeze"))
     readonly property bool matchIconWeight: matches(qsTr("phosphor weight variant thin light regular bold fill duotone stroke thickness"))
     readonly property bool matchIconColor: matches(qsTr("icon color colour tint colorize colorise accent monochrome folders files all none hue saturation"))
@@ -42,7 +43,7 @@ ColumnLayout {
     ]
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchTheme ? 1 : 0) + (matchPalette ? 1 : 0) + (matchOpacity ? 1 : 0) + (matchOutlines ? 1 : 0) + (matchIconStyle ? 1 : 0) + (matchIconWeight ? 1 : 0) + (matchIconColor ? 1 : 0) + (matchTopBar ? 1 : 0) + (matchMenus ? 1 : 0))
+        ? ((matchTheme ? 1 : 0) + (matchPalette ? 1 : 0) + (matchOpacity ? 1 : 0) + (matchOutlines ? 1 : 0) + (matchCorners ? 1 : 0) + (matchIconStyle ? 1 : 0) + (matchIconWeight ? 1 : 0) + (matchIconColor ? 1 : 0) + (matchTopBar ? 1 : 0) + (matchMenus ? 1 : 0))
         : 0
 
     Layout.fillWidth: true
@@ -191,9 +192,9 @@ ColumnLayout {
 
     // Surfaces: window translucency and outlines
     SettingCard {
-        visible: root.matchOpacity || root.matchOutlines
+        visible: root.matchOpacity || root.matchOutlines || root.matchCorners
         title: qsTr("Surfaces")
-        subtitle: qsTr("Window translucency and outline borders")
+        subtitle: qsTr("Window translucency, outline borders and corner radius")
         icon: "drop"
 
         SettingRow {
@@ -262,6 +263,26 @@ ColumnLayout {
                     theme.showOutlines = v > 0;
                     if (v > 0) theme.outlineIntensity = Math.max(10, v);
                 }
+            }
+        }
+
+        SettingDivider { visible: (root.matchOpacity || root.matchOutlines) && root.matchCorners }
+
+        SettingRow {
+            visible: root.matchCorners
+            icon: "corners-out"
+            title: qsTr("Corner radius")
+            subtitle: qsTr("Surface roundness, from square (0 px) to extra round")
+
+            LoafSlider {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
+                from: 0
+                to: 24
+                stepSize: 1
+                value: theme.cornerRadius
+                customValueText: theme.cornerRadius + " px"
+                accessibleName: qsTr("Corner radius")
+                onMoved: function(v) { theme.cornerRadius = Math.round(v); }
             }
         }
     }
