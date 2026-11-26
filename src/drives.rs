@@ -448,7 +448,7 @@ pub fn eject(disk: &str, drives: &[Drive]) -> Result<(), String> {
     for d in drives.iter().filter(|d| d.disk == disk && d.is_encrypted) {
         lock(&d.crypt_device)?;
     }
-    crate::fsops::sync_filesystem(Path::new("/"));
+    crate::fsops::sync_filesystem(Path::new("/")).map_err(|e| e.to_string())?;
     udisks(&["power-off", "-b", disk], None).map(|_| ())
 }
 

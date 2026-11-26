@@ -667,10 +667,11 @@ pub fn validate_name(name: &str) -> Result<String, String> {
     Ok(n.to_string())
 }
 
-/// Copying to removable media must be flushed before we call it done.
+/// Copying to removable media must be flushed before we call it done. The
+/// destination is judged as a link, not by following it to a different device.
 fn needs_sync(dest: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
-    let dev = match std::fs::metadata(dest) {
+    let dev = match std::fs::symlink_metadata(dest) {
         Ok(m) => m.dev(),
         Err(_) => return false,
     };
@@ -3219,20 +3220,26 @@ impl qobject::LoafCore {
             });
             let _ = fsops::remove_tree(&staging);
             match built {
-                Ok(target) => {
-                    fsops::sync_filesystem(&target);
-                    let mut o = Outcome::ok(
-                        Message::key(MessageKey::OutcomeCreatedArchive)
-                            .text(file_name(&target))
+                Ok(target) => match fsops::sync_filesystem(&target) {
+                    Ok(()) => {
+                        let mut o = Outcome::ok(
+                            Message::key(MessageKey::OutcomeCreatedArchive)
+                                .text(file_name(&target))
+                                .to_string(),
+                        );
+                        o.undo = Some(UndoEntry {
+                            label: Message::key(MessageKey::UndoCompress).to_string(),
+                            action: UndoAction::Create(vec![target.clone()]),
+                        });
+                        o.result = serde_json::json!({"created": [target.to_string_lossy()]});
+                        o
+                    }
+                    Err(e) => Outcome::err(
+                        Message::key(MessageKey::OutcomeArchiveCreateErr)
+                            .text(e.to_string())
                             .to_string(),
-                    );
-                    o.undo = Some(UndoEntry {
-                        label: Message::key(MessageKey::UndoCompress).to_string(),
-                        action: UndoAction::Create(vec![target.clone()]),
-                    });
-                    o.result = serde_json::json!({"created": [target.to_string_lossy()]});
-                    o
-                }
+                    ),
+                },
                 Err(ArchiveError::Cancelled) => Outcome::ok(""),
                 Err(e) => Outcome::err(
                     Message::key(MessageKey::OutcomeArchiveCreateErr)
@@ -3817,7 +3824,14 @@ fn extract_safely(
         }
     }
     let _ = fsops::remove_tree(&staging);
-    fsops::sync_filesystem(parent);
+    if let Err(e) = fsops::sync_filesystem(parent) {
+        failed.get_or_insert(
+            Message::key(MessageKey::OutcomeItemFailed)
+                .text(file_name(parent))
+                .text(e.to_string())
+                .to_string(),
+        );
+    }
     Ok((created, failed))
 }
 
@@ -3954,7 +3968,13 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
     if mode != "link" && !pairs.is_empty() && needs_sync(&dest) {
         *util::lock(&op.current) = Message::key(MessageKey::OpWritingDrive).to_string();
         op.publish_soon();
-        fsops::sync_filesystem(&dest);
+        if let Err(e) = fsops::sync_filesystem(&dest) {
+            errors.push(
+                Message::key(MessageKey::OutcomeItemFailed)
+                    .text(file_name(&dest))
+                    .text(e.to_string()),
+            );
+        }
     }
     let created: Vec<String> = pairs
         .iter()

@@ -435,17 +435,28 @@ pub fn remove_tree(path: &Path) -> io::Result<()> {
 }
 
 /// Flushes the filesystem that holds `path` so the data is really on the
-/// device (important before a USB stick is pulled out).
-pub fn sync_filesystem(path: &Path) {
+/// device (important before a USB stick is pulled out). Failures are reported
+/// to the caller instead of being silently discarded.
+pub fn sync_filesystem(path: &Path) -> io::Result<()> {
     let dir = if path.is_dir() {
         path
     } else {
         path.parent().unwrap_or(path)
     };
-    if let Ok(f) = fs::File::open(dir) {
-        unsafe {
-            libc::syncfs(f.as_raw_fd());
-        }
+    let f = fs::File::open(dir)?;
+    if unsafe { libc::syncfs(f.as_raw_fd()) } < 0 {
+        return check_syncfs(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+/// gvfs/FUSE mounts may not implement syncfs and answer EINVAL; that is not a
+/// data error. Real write failures (EIO, ENOSPC, EROFS, …) must be reported.
+fn check_syncfs(e: io::Error) -> io::Result<()> {
+    if e.raw_os_error() == Some(libc::EINVAL) {
+        Ok(())
+    } else {
+        Err(e)
     }
 }
 
@@ -490,7 +501,7 @@ pub fn move_path(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> {
         Err(e) => return Err(e),
     }
     copy_tree(src, dst, mon)?;
-    sync_filesystem(dst);
+    sync_filesystem(dst)?;
     remove_tree(src)
 }
 
@@ -961,6 +972,21 @@ mod tests {
             assert!(fs::symlink_metadata(&dst).is_err());
         }
         fs::set_permissions(&locked, fs::Permissions::from_mode(0o700)).unwrap();
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn syncfs_failure_is_reported() {
+        // Only EINVAL (FUSE without syncfs support) is tolerated.
+        for code in [libc::EIO, libc::ENOSPC, libc::EROFS] {
+            let err = check_syncfs(io::Error::from_raw_os_error(code)).unwrap_err();
+            assert_eq!(err.raw_os_error(), Some(code));
+        }
+        assert!(check_syncfs(io::Error::from_raw_os_error(libc::EINVAL)).is_ok());
+        let d = tmpdir("syncfs");
+        fs::write(d.join("f"), b"x").unwrap();
+        sync_filesystem(&d.join("f")).unwrap();
+        assert!(sync_filesystem(&d.join("missing/f")).is_err());
         fs::remove_dir_all(&d).unwrap();
     }
 }
