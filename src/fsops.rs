@@ -119,7 +119,37 @@ pub fn is_inside(inner: &Path, outer: &Path) -> bool {
     canon(inner).starts_with(canon(outer))
 }
 
-fn set_times(fd: i32, meta: &fs::Metadata) {
+#[cfg(test)]
+thread_local! {
+    /// Test-only errno injection for futimens/utimensat (thread-local so it
+    /// cannot disturb other tests running in parallel).
+    static TEST_TIMES_ERRNO: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn injected_times_errno() -> Option<i32> {
+    let code = TEST_TIMES_ERRNO.with(|c| c.get());
+    (code != 0).then_some(code)
+}
+
+/// A failed timestamp update is a metadata error, not a data error: the copied
+/// bytes are valid and must not be cleaned up, but the failure is reported.
+fn timestamp_error(path: &Path, e: io::Error) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::Unsupported,
+        format!("{}: timestamps: {}", path.display(), e),
+    )
+}
+
+fn is_metadata_error(e: &io::Error) -> bool {
+    e.kind() == io::ErrorKind::Unsupported
+}
+
+fn set_times(fd: i32, meta: &fs::Metadata) -> io::Result<()> {
+    #[cfg(test)]
+    if let Some(code) = injected_times_errno() {
+        return Err(io::Error::from_raw_os_error(code));
+    }
     let times = [
         libc::timespec {
             tv_sec: meta.atime() as libc::time_t,
@@ -130,15 +160,20 @@ fn set_times(fd: i32, meta: &fs::Metadata) {
             tv_nsec: meta.mtime_nsec() as _,
         },
     ];
-    unsafe {
-        libc::futimens(fd, times.as_ptr());
+    if unsafe { libc::futimens(fd, times.as_ptr()) } == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
     }
 }
 
-fn set_path_times(path: &Path, meta: &fs::Metadata) {
-    let Ok(c) = CString::new(path.as_os_str().as_bytes()) else {
-        return;
-    };
+fn set_path_times(path: &Path, meta: &fs::Metadata) -> io::Result<()> {
+    #[cfg(test)]
+    if let Some(code) = injected_times_errno() {
+        return Err(io::Error::from_raw_os_error(code));
+    }
+    let c = CString::new(path.as_os_str().as_bytes())
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
     let times = [
         libc::timespec {
             tv_sec: meta.atime() as libc::time_t,
@@ -149,13 +184,18 @@ fn set_path_times(path: &Path, meta: &fs::Metadata) {
             tv_nsec: meta.mtime_nsec() as _,
         },
     ];
-    unsafe {
+    if unsafe {
         libc::utimensat(
             libc::AT_FDCWD,
             c.as_ptr(),
             times.as_ptr(),
             libc::AT_SYMLINK_NOFOLLOW,
-        );
+        )
+    } == 0
+    {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
     }
 }
 
@@ -311,12 +351,16 @@ fn copy_file(src: &Path, dst: &Path, meta: &fs::Metadata, mon: &dyn Monitor) -> 
             dst,
             output.set_permissions(fs::Permissions::from_mode(meta.mode() & 0o7777)),
         )?;
-        set_times(output.as_raw_fd(), meta);
+        set_times(output.as_raw_fd(), meta).map_err(|e| timestamp_error(src, e))?;
         Ok(())
     });
-    if result.is_err() {
-        drop(output);
-        let _ = fs::remove_file(dst);
+    if let Err(ref e) = result {
+        // A metadata-only failure keeps the copied data; real data/cancel
+        // failures still leave no partial destination behind.
+        if !is_metadata_error(e) {
+            drop(output);
+            let _ = fs::remove_file(dst);
+        }
     }
     result
 }
@@ -332,9 +376,12 @@ pub fn copy_tree(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> {
         ));
     }
     let result = copy_tree_inner(src, dst, mon);
-    if result.is_err() {
-        // Leave no half-copied item behind; the source is untouched.
-        let _ = remove_tree(dst);
+    if let Err(ref e) = result {
+        // Leave no half-copied item behind on data/cancel errors; a metadata
+        // failure keeps the already-copied data so nothing is lost.
+        if !is_metadata_error(e) {
+            let _ = remove_tree(dst);
+        }
     }
     result
 }
@@ -348,7 +395,7 @@ fn copy_tree_inner(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> 
     if ft.is_symlink() {
         let target = fs::read_link(src)?;
         std::os::unix::fs::symlink(&target, dst)?;
-        set_path_times(dst, &meta);
+        set_path_times(dst, &meta).map_err(|e| timestamp_error(src, e))?;
         mon.advance(0, src);
     } else if ft.is_dir() {
         fs::create_dir(dst)?;
@@ -362,7 +409,7 @@ fn copy_tree_inner(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> 
             dst,
             fs::set_permissions(dst, fs::Permissions::from_mode(meta.mode() & 0o7777)),
         )?;
-        set_path_times(dst, &meta);
+        set_path_times(dst, &meta).map_err(|e| timestamp_error(src, e))?;
         mon.advance(0, src);
     } else if ft.is_file() {
         copy_file(src, dst, &meta, mon)?;
@@ -697,6 +744,40 @@ mod tests {
         assert_eq!(err.kind(), io::ErrorKind::Interrupted);
         assert!(!d.join("dst").exists());
         assert_eq!(fs::read_dir(d.join("src")).unwrap().count(), 4);
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn metadata_failure_keeps_partial_copy() {
+        let d = tmpdir("metadata");
+        let src = d.join("src");
+        fs::create_dir_all(&src).unwrap();
+        let payload = vec![42u8; 64 * 1024];
+        fs::write(src.join("data.bin"), &payload).unwrap();
+
+        TEST_TIMES_ERRNO.with(|c| c.set(libc::EPERM));
+        let err = copy_tree(&src, &d.join("dst"), &Silent).unwrap_err();
+        TEST_TIMES_ERRNO.with(|c| c.set(0));
+        assert_eq!(err.kind(), io::ErrorKind::Unsupported);
+        // Only metadata failed: the copied bytes must survive the cleanup.
+        assert_eq!(fs::read(d.join("dst/data.bin")).unwrap(), payload);
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn timestamp_error_is_reported() {
+        let d = tmpdir("ts");
+        let src = d.join("f");
+        fs::write(&src, b"x").unwrap();
+        let meta = fs::symlink_metadata(&src).unwrap();
+        // fd -1 makes futimens fail for real, without touching the file.
+        let raw = set_times(-1, &meta).unwrap_err();
+        assert_eq!(raw.raw_os_error(), Some(libc::EBADF));
+        let err = timestamp_error(&src, raw);
+        assert_eq!(err.kind(), io::ErrorKind::Unsupported);
+        let msg = err.to_string();
+        assert!(msg.contains(&src.display().to_string()), "{msg}");
+        assert!(msg.contains("(os error 9)"), "{msg}");
         fs::remove_dir_all(&d).unwrap();
     }
 
