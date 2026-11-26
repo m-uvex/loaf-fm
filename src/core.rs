@@ -1112,6 +1112,11 @@ impl qobject::LoafCore {
                 self.as_mut().rust_mut().redo_stack.push(entry);
             }
         }
+        // A partly failed undo can requeue entries indefinitely; keep both
+        // history stacks bounded like the undo stack above.
+        if self.redo_stack.len() > 100 {
+            self.as_mut().rust_mut().redo_stack.remove(0);
+        }
         if outcome.is_undo || outcome.is_redo {
             self.as_mut().rust_mut().history_running = false;
         }
