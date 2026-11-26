@@ -62,13 +62,14 @@ Item {
         onItem_countChanged: pane.updateVisualRows()
         onModelReset: pane.updateVisualRows()
         onLayoutChanged: pane.updateVisualRows()
-        onView_modeChanged: pane.updateVisualRows()
+        onView_modeChanged: { pane.updateVisualRows(); if (paneEngine.view_mode === "bookshelf") { pane.reloadBookshelf(); paneEngine.refresh_bookshelf_metadata(); } }
         onGroup_byChanged: pane.updateVisualRows()
         onGroup_ascendingChanged: pane.updateVisualRows()
         onSort_ascendingChanged: pane.updateVisualRows()
         onRowsInserted: pane.updateVisualRows()
         onRowsRemoved: pane.updateVisualRows()
         onDataChanged: pane.updateVisualRows()
+        onBookshelfChanged: pane.reloadBookshelf()
     }
 
     property int groupedVisualRevision: 0
@@ -76,6 +77,21 @@ Item {
     property var groupedRows: []
     property var groupedGroupTops: []
     property var groupedFileToVisual: []
+
+    property var bookshelfData: ({ shelves: [] })
+    property bool bookshelfLoading: false
+
+    function reloadBookshelf() {
+        if (paneEngine.view_mode !== "bookshelf")
+            return;
+        bookshelfLoading = true;
+        try {
+            bookshelfData = JSON.parse(paneEngine.bookshelf_json());
+        } catch (e) {
+            bookshelfData = { shelves: [] };
+        }
+        bookshelfLoading = false;
+    }
 
     property var columnWidths: pane.loadColumnWidths()
 
@@ -127,8 +143,12 @@ Item {
         pane.setColWidth(key, pane.defaultColumnWidth(key), true);
     }
 
+    function isBookshelf() {
+        return paneEngine.view_mode === "bookshelf";
+    }
+
     function isGroupedGrid() {
-        return !isList() && paneEngine.group_by !== "none";
+        return !isList() && !isBookshelf() && paneEngine.group_by !== "none";
     }
 
     onWidthChanged: updateVisualRows()
@@ -228,6 +248,10 @@ Item {
     }
 
     function afterLoad() {
+        if (paneEngine.view_mode === "bookshelf") {
+            reloadBookshelf();
+            paneEngine.refresh_bookshelf_metadata();
+        }
         if (pendingSelect.length > 0) {
             var sel = {};
             var first = "";
@@ -1238,8 +1262,8 @@ Item {
                 anchors.fill: parent
                 z: 1
                 visible: opacity > 0.01
-                opacity: (!pane.isList() && !pane.isGroupedGrid()) ? 1.0 : 0.0
-                scale: (!pane.isList() && !pane.isGroupedGrid()) ? 1.0 : 0.97
+                opacity: (!pane.isList() && !pane.isGroupedGrid() && !pane.isBookshelf()) ? 1.0 : 0.0
+                scale: (!pane.isList() && !pane.isGroupedGrid() && !pane.isBookshelf()) ? 1.0 : 0.97
                 enabled: visible
                 clip: true
                 Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
@@ -2288,6 +2312,144 @@ Item {
                         onDoubleClicked: function(mouse) {
                             if (mouse.button === Qt.LeftButton)
                                 pane.openRow(row.index);
+                        }
+                    }
+                }
+            }
+
+            ListView {
+                id: bookshelfView
+                z: 1
+                visible: opacity > 0.01
+                opacity: pane.isBookshelf() ? 1.0 : 0.0
+                scale: pane.isBookshelf() ? 1.0 : 0.97
+                enabled: visible
+                anchors.fill: parent
+                anchors.leftMargin: 8
+                anchors.rightMargin: 8
+                anchors.topMargin: 4
+                clip: true
+                spacing: 18
+                boundsBehavior: Flickable.StopAtBounds
+                cacheBuffer: theme.lowPower ? 0 : 300
+                model: visible ? (pane.bookshelfData.shelves || []) : []
+                Accessible.role: Accessible.List
+                Accessible.name: paneEngine.current_dir_name
+
+                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
+                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+
+                ScrollBar.vertical: ScrollBar {
+                    id: bookshelfScroll
+                    policy: ScrollBar.AsNeeded
+                    width: 12
+                    padding: 2
+                    contentItem: Rectangle {
+                        implicitWidth: 6
+                        radius: 3
+                        color: bookshelfScroll.pressed ? theme.primary : (bookshelfScroll.hovered ? theme.outline : theme.outlineVariant)
+                        opacity: bookshelfScroll.active ? 1.0 : 0.0
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200 } }
+                    }
+                }
+
+                delegate: Item {
+                    id: shelfRow
+                    required property int index
+                    required property var modelData
+                    width: bookshelfView.width
+                    height: shelfHeader.height + shelfStrip.height + 8
+
+                    property var shelfItems: modelData.items || []
+
+                    RowLayout {
+                        id: shelfHeader
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        height: 30
+                        spacing: 10
+
+                        Text {
+                            text: modelData.name || ""
+                            font.pixelSize: theme.fs(14)
+                            font.bold: true
+                            color: theme.text
+                            elide: Text.ElideRight
+                            Layout.maximumWidth: shelfRow.width * 0.6
+                        }
+                        Text {
+                            text: (shelfItems.length) + (shelfItems.length === 1 ? qsTr(" item") : qsTr(" items"))
+                            font.pixelSize: theme.fs(12)
+                            color: theme.textMuted
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 1
+                            color: theme.outlineAlpha(theme.outlineVariant)
+                            opacity: 0.45
+                        }
+                    }
+
+                    ListView {
+                        id: shelfStrip
+                        anchors.top: shelfHeader.bottom
+                        anchors.topMargin: 8
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        height: 244
+                        orientation: ListView.Horizontal
+                        clip: true
+                        spacing: 14
+                        boundsBehavior: Flickable.StopAtBounds
+                        model: shelfItems
+                        reuseItems: true
+
+                        ScrollBar.horizontal: ScrollBar {
+                            policy: ScrollBar.AsNeeded
+                            height: 10
+                        }
+
+                        delegate: DiscCard {
+                            required property int index
+                            required property var modelData
+                            itemName: modelData.name || ""
+                            itemPath: modelData.path || ""
+                            itemIsDir: !!modelData.is_dir
+                            itemIcon: modelData.icon || "file"
+                            itemSystemIcon: modelData.system_icon || ""
+                            itemCover: modelData.cover || ""
+                            itemDisplayName: modelData.display_name || modelData.name || ""
+                            itemSubtitle: modelData.subtitle || ""
+                            itemLaunch: modelData.launch || null
+                            selected: pane.selection[itemPath] === true
+
+                            onClicked: function(mouse) {
+                                pane.activated();
+                                window.defocusInputs();
+                                if (mouse.button === Qt.RightButton) {
+                                    var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
+                                    window.openBookshelfMenu(pane, modelData, pt.x, pt.y);
+                                } else {
+                                    var sel = {};
+                                    sel[itemPath] = true;
+                                    pane.selection = sel;
+                                    pane.cursorPath = itemPath;
+                                    pane.anchorPath = itemPath;
+                                    if (!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) && theme.clickToOpen === "single") {
+                                        window.openItem(pane, { path: itemPath, is_dir: itemIsDir, name: itemName });
+                                    }
+                                }
+                            }
+                            onDoubleClicked: function(mouse) {
+                                if (mouse.button === Qt.LeftButton)
+                                    window.openItem(pane, { path: itemPath, is_dir: itemIsDir, name: itemName });
+                            }
+                            onPlayClicked: {
+                                if (itemLaunch && itemLaunch.kind && itemLaunch.target)
+                                    core.launch_action(itemLaunch.kind, itemLaunch.target);
+                            }
                         }
                     }
                 }

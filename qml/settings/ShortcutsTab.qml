@@ -64,6 +64,7 @@ ColumnLayout {
                 { id: "toggleSidebar", label: qsTr("Toggle sidebar"), desc: qsTr("Expand or collapse the navigation rail") },
                 { id: "viewGrid", label: qsTr("Grid view"), desc: qsTr("Switch to icon grid layout") },
                 { id: "viewList", label: qsTr("List view"), desc: qsTr("Switch to details list layout") },
+                { id: "viewBookshelf", label: qsTr("Bookshelf view"), desc: qsTr("Switch to bookshelf layout for games and media libraries") },
                 { id: "zoomIn", label: qsTr("Zoom in"), desc: qsTr("Increase icon size") },
                 { id: "zoomOut", label: qsTr("Zoom out"), desc: qsTr("Decrease icon size") },
                 { id: "zoomReset", label: qsTr("Reset zoom"), desc: qsTr("Restore default icon size") },

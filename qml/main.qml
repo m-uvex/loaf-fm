@@ -135,7 +135,11 @@ ApplicationWindow {
         function syncPane(eng) {
             if (!eng)
                 return;
-            applyTo(eng, scopeFor(eng.current_path, eng), eng === window.engine);
+            var p = scopeFor(eng.current_path, eng);
+            if (eng.location_kind === "dir" && !resolveEntry(eng.current_path) && eng.is_games_location()) {
+                p = Object.assign({}, p, { view: "bookshelf" });
+            }
+            applyTo(eng, p, eng === window.engine);
             if (eng === window.engine)
                 refreshMode();
         }
@@ -219,7 +223,11 @@ ApplicationWindow {
         function setView(v) { set("view", v); }
         function setZoom(i) { set("zoom", Math.max(0, Math.min(theme.zoomLevels.length - 1, Math.round(i)))); }
         function zoom(dir) { setZoom(theme.zoomIndex + dir); }
-        function toggleView() { set("view", window.engine.view_mode === "grid" ? "list" : "grid"); }
+        function toggleView() {
+            var cur = window.engine.view_mode;
+            var next = cur === "grid" ? "list" : (cur === "list" ? "bookshelf" : "grid");
+            set("view", next);
+        }
         function setHidden(v) { set("hidden", v); }
 
         function sortBy(key, defaultAsc) {
@@ -1275,6 +1283,7 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("zoomReset"); onActivated: viewPrefs.setZoom(2) }
     Shortcut { sequence: theme.shortcutFor("viewGrid"); onActivated: viewPrefs.setView("grid") }
     Shortcut { sequence: theme.shortcutFor("viewList"); onActivated: viewPrefs.setView("list") }
+    Shortcut { sequence: theme.shortcutFor("viewBookshelf"); onActivated: viewPrefs.setView("bookshelf") }
     Shortcut { sequence: theme.shortcutFor("bookmark"); enabled: engine.location_kind === "dir"; onActivated: core.add_bookmark(engine.current_path) }
     Shortcut { sequence: theme.shortcutFor("copyPath"); enabled: window.gridKeyboardReady; onActivated: window.copyPathOfSelection() }
     Shortcut {
@@ -2155,7 +2164,7 @@ ApplicationWindow {
                         color: "transparent"
                         activeFocusOnTab: true
                         Accessible.role: Accessible.Button
-                        Accessible.name: qsTr("Toggle grid or list view")
+                        Accessible.name: qsTr("Toggle view mode")
                         Accessible.onPressAction: viewIconBtn.toggleView()
                         Keys.onReturnPressed: viewIconBtn.toggleView()
                         Keys.onEnterPressed: viewIconBtn.toggleView()
@@ -2185,7 +2194,7 @@ ApplicationWindow {
 
                         LoafIcon {
                             anchors.centerIn: parent
-                            name: engine.view_mode === "list" ? "list" : "squares-four"
+                            name: engine.view_mode === "list" ? "list" : (engine.view_mode === "bookshelf" ? "books" : "squares-four")
                             size: 16
                             color: viewIconArea.containsMouse || viewIconArea.pressed
                                 ? theme.secondaryContainerFg
@@ -3060,6 +3069,23 @@ ApplicationWindow {
         return copy;
     }
 
+    function openBookshelfMenu(pane, item, mx, my) {
+        setActivePane(pane);
+        var paths = [item.path];
+        var m = [];
+        m.push({ text: qsTr("Open"), icon: item.is_dir ? "folder-open" : "arrow-square-out", action: function() { window.openItem(pane, { path: item.path, is_dir: item.is_dir, name: item.name }); } });
+        if (item.launch && item.launch.target) {
+            m.push({ text: item.launch.label || qsTr("Play"), icon: "play", action: function() { core.launch_action(item.launch.kind, item.launch.target); } });
+        }
+        if (item.is_dir) {
+            m.push({ text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(item.path); } });
+        }
+        m.push({ text: qsTr("Copy Location"), icon: "link", separatorBefore: true, action: function() { nativeBridge.setClipboardText(paths.join("\n")); } });
+        m.push({ text: qsTr("Properties"), icon: "info", action: function() { window.showProperties(paths); } });
+        contextMenu.model = m;
+        contextMenu.openAt(mx, my);
+    }
+
     function openItemMenu(pane, row, mx, my) {
         setActivePane(pane);
         var paths = pane.selectedPaths();
@@ -3803,6 +3829,7 @@ ApplicationWindow {
             var m = [];
             m.push({ text: qsTr("Grid"), icon: "squares-four", checkable: true, checked: engine.view_mode === "grid", action: function() { viewPrefs.setView("grid"); } });
             m.push({ text: qsTr("List"), icon: "list", checkable: true, checked: engine.view_mode === "list", action: function() { viewPrefs.setView("list"); } });
+            m.push({ text: qsTr("Bookshelf"), icon: "books", checkable: true, checked: engine.view_mode === "bookshelf", action: function() { viewPrefs.setView("bookshelf"); } });
             m.push({ text: qsTr("Icon Size"), icon: "magnifying-glass", separatorBefore: true, submenu: theme.zoomLevels.map(function(z, i) {
                 return { text: Math.round(z * 100) + "%", checkable: true, checked: theme.zoomIndex === i, action: function() { viewPrefs.setZoom(i); } };
             }) });

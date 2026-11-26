@@ -113,6 +113,9 @@ pub mod qobject {
         /// A scan finished and the rows are up to date.
         #[qsignal]
         fn loaded(self: Pin<&mut LoafEngine>);
+        /// Bookshelf metadata refresh finished; QML should reload shelf data.
+        #[qsignal]
+        fn bookshelf_changed(self: Pin<&mut LoafEngine>);
     }
 
     unsafe extern "RustQt" {
@@ -196,6 +199,15 @@ pub mod qobject {
         /// JSON array of item objects for rows start..start+count
         #[qinvokable]
         fn items_json_slice(self: &LoafEngine, start: i32, count: i32) -> QString;
+        /// Bookshelf shelf/disc data for the current directory.
+        #[qinvokable]
+        fn bookshelf_json(self: &LoafEngine) -> QString;
+        /// Refresh SGDB metadata in background; emits bookshelf_changed when done.
+        #[qinvokable]
+        fn refresh_bookshelf_metadata(self: Pin<&mut LoafEngine>);
+        /// Whether current path is a Games-like directory.
+        #[qinvokable]
+        fn is_games_location(self: &LoafEngine) -> bool;
     }
 
     impl cxx_qt::Threading for LoafEngine {}
@@ -1325,10 +1337,12 @@ impl qobject::LoafEngine {
     }
 
     pub fn toggle_view_mode(self: Pin<&mut Self>) {
-        let next = if self.view_mode().to_string() == "list" {
-            "grid"
-        } else {
-            "list"
+        let cur = self.view_mode().to_string();
+        let next = match cur.as_str() {
+            "grid" => "list",
+            "list" => "bookshelf",
+            "bookshelf" => "grid",
+            _ => "grid",
         };
         self.set_view(&QString::from(next));
     }
@@ -1525,6 +1539,27 @@ impl qobject::LoafEngine {
             })
             .collect();
         QString::from(&*serde_json::to_string(&slice).unwrap_or_else(|_| "[]".into()))
+    }
+
+    pub fn bookshelf_json(&self) -> QString {
+        let path = self.current_path().to_string();
+        QString::from(&*crate::games::bookshelf_json(&path))
+    }
+
+    pub fn refresh_bookshelf_metadata(mut self: Pin<&mut Self>) {
+        let path = self.current_path().to_string();
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            crate::games::refresh_bookshelf_metadata(std::path::Path::new(&path));
+            let _ = thread.queue(move |mut engine| {
+                engine.as_mut().bookshelf_changed();
+            });
+        });
+    }
+
+    pub fn is_games_location(&self) -> bool {
+        let p = std::path::PathBuf::from(self.current_path().to_string());
+        crate::games::is_games_dir(&p)
     }
 }
 

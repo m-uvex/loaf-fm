@@ -122,6 +122,7 @@ Item {
         "zoomReset": "Ctrl+0",
         "viewGrid": "Ctrl+1",
         "viewList": "Ctrl+2",
+        "viewBookshelf": "Ctrl+3",
         "bookmark": "Ctrl+D",
         "copyPath": "Ctrl+Shift+C",
         "properties": "Alt+Return",

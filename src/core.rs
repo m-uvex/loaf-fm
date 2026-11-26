@@ -287,6 +287,9 @@ pub mod qobject {
         /// Runs an executable file directly (context-menu "Run Executable").
         #[qinvokable]
         fn run_executable(self: Pin<&mut LoafCore>, path: &QString);
+        /// Launch a bookshelf/play action (steam://, heroic://, desktop, exec).
+        #[qinvokable]
+        fn launch_action(self: Pin<&mut LoafCore>, kind: &QString, target: &QString);
         #[qinvokable]
         fn quick_look(self: &LoafCore, path: &QString) -> QString;
         #[qinvokable]
@@ -2754,6 +2757,57 @@ impl qobject::LoafCore {
             self.as_mut().notify(
                 q("error"),
                 q(&format!("Could not run “{}”: {}", file_name(&p), e)),
+            );
+        }
+    }
+
+    pub fn launch_action(mut self: Pin<&mut Self>, kind: &QString, target: &QString) {
+        let kind = kind.to_string();
+        let target = target.to_string();
+        let ok = match kind.as_str() {
+            "steam" | "heroic" => util::which("xdg-open")
+                .map(|b| {
+                    let mut c = std::process::Command::new(b);
+                    c.arg(&target);
+                    util::spawn_detached(c).is_ok()
+                })
+                .unwrap_or(false),
+            "desktop" => util::which("gio")
+                .map(|b| {
+                    let mut c = std::process::Command::new(b);
+                    c.arg("launch").arg(&target);
+                    util::spawn_detached(c).is_ok()
+                })
+                .unwrap_or(false)
+                || util::which("xdg-open")
+                    .map(|b| {
+                        let mut c = std::process::Command::new(b);
+                        c.arg(&target);
+                        util::spawn_detached(c).is_ok()
+                    })
+                    .unwrap_or(false),
+            "exec" => {
+                let p = PathBuf::from(&target);
+                let mut cmd = std::process::Command::new(&p);
+                if let Some(parent) = p.parent() {
+                    if parent.is_dir() {
+                        cmd.current_dir(parent);
+                    }
+                }
+                util::spawn_detached(cmd).is_ok()
+            }
+            _ => util::which("xdg-open")
+                .map(|b| {
+                    let mut c = std::process::Command::new(b);
+                    c.arg(&target);
+                    util::spawn_detached(c).is_ok()
+                })
+                .unwrap_or(false),
+        };
+        if !ok {
+            self.as_mut().notify(
+                q("error"),
+                q(&format!("Could not launch action for {}", target)),
             );
         }
     }

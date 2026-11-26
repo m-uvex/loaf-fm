@@ -350,6 +350,20 @@ ColumnLayout {
         }
 
         SettingRow {
+            icon: "game-controller"
+            title: qsTr("SteamGridDB API key")
+            subtitle: qsTr("Used to fetch game covers and names for Bookshelf view. Leave empty to use local metadata only.")
+
+            LoafTextField {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 320
+                placeholderText: qsTr("Paste API key")
+                text: core.get_setting("sgdbApiKey")
+                echoMode: TextInput.Password
+                onEditingFinished: core.set_setting("sgdbApiKey", text.trim())
+            }
+        }
+
+        SettingRow {
             icon: "info"
             title: qsTr("Other file types")
             subtitle: qsTr("Less common types show up here once you open one in Loaf")

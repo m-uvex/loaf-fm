@@ -7,6 +7,7 @@ pub mod archive;
 pub mod core;
 pub mod drives;
 pub mod fsops;
+pub mod games;
 pub mod icons;
 pub mod info;
 pub mod kdeconnect;
