@@ -125,6 +125,7 @@ Item {
         "bookmark": "Ctrl+D",
         "copyPath": "Ctrl+Shift+C",
         "properties": "Alt+Return",
+        "propertiesAlt": "Ctrl+I",
         "quit": "Ctrl+Q"
     })
 

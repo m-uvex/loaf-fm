@@ -436,6 +436,7 @@ LoafPopup {
                 iconUrl: rowWrap.entry && rowWrap.entry.iconUrl ? rowWrap.entry.iconUrl : ""
                 text: rowWrap.entry && rowWrap.entry.text ? rowWrap.entry.text : ""
                 shortcut: rowWrap.entry && rowWrap.entry.shortcut ? rowWrap.entry.shortcut : ""
+                reason: rowWrap.entry && rowWrap.entry.reason ? rowWrap.entry.reason : ""
                 danger: rowWrap.entry ? rowWrap.entry.danger === true : false
                 enabled: rowWrap.entry ? rowWrap.entry.enabled !== false : true
                 checkable: rowWrap.entry ? rowWrap.entry.checkable === true : false

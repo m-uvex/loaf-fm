@@ -757,8 +757,10 @@ ApplicationWindow {
     }
 
     function showProperties(paths) {
-        if (paths.some(function(path) { return path.indexOf("mtp:") === 0; }))
+        if (paths.some(function(path) { return path.indexOf("mtp:") === 0; })) {
+            window.toast("info", qsTr("Properties are not available for files on MTP devices"));
             return;
+        }
         if (paths.length > 0)
             openPropsDialog(paths);
     }
@@ -1278,7 +1280,7 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("bookmark"); enabled: engine.location_kind === "dir"; onActivated: core.add_bookmark(engine.current_path) }
     Shortcut { sequence: theme.shortcutFor("copyPath"); enabled: window.gridKeyboardReady; onActivated: window.copyPathOfSelection() }
     Shortcut {
-        sequences: [theme.shortcutFor("properties"), "Alt+Enter"]
+        sequences: [theme.shortcutFor("properties"), theme.shortcutFor("propertiesAlt"), "Alt+Enter"]
         enabled: window.gridKeyboardReady
         onActivated: {
             var p = window.selectedPaths();
@@ -1598,7 +1600,8 @@ ApplicationWindow {
                 readonly property bool showForward: theme.toolbarOperations === "always"
                     || (theme.toolbarOperations === "auto" && canForward)
                 readonly property bool showRefresh: window.activeView === "files" || window.activeView === "pc"
-                readonly property int actionCount: (showBack ? 1 : 0) + (showForward ? 1 : 0) + (showRefresh ? 1 : 0)
+                readonly property bool showProperties: window.activeView === "files" && engine.location_kind !== "archive"
+                readonly property int actionCount: (showBack ? 1 : 0) + (showForward ? 1 : 0) + (showRefresh ? 1 : 0) + (showProperties ? 1 : 0)
                 visible: actionCount > 0
                 Layout.preferredWidth: actionCount === 1 ? 44 : (36 * actionCount + 10)
                 Layout.minimumWidth: Layout.preferredWidth
@@ -1643,6 +1646,23 @@ ApplicationWindow {
                         Keys.onReturnPressed: clicked()
                         Keys.onEnterPressed: clicked()
                         onClicked: window.refreshCurrentView()
+                    }
+                    TopIconButton {
+                        id: propertiesToolbarButton
+                        visible: navChip.showProperties
+                        iconName: "info"
+                        systemIcon: "document-properties-symbolic"
+                        accessibleName: qsTr("Properties (%1)").arg(theme.shortcutFor("properties"))
+                        activeFocusOnTab: true
+                        Keys.onSpacePressed: clicked()
+                        Keys.onReturnPressed: clicked()
+                        Keys.onEnterPressed: clicked()
+                        onClicked: {
+                            var paths = window.selectedPaths();
+                            if (paths.length === 0)
+                                paths = [engine.current_path];
+                            window.showProperties(paths);
+                        }
                     }
                 }
             }
@@ -3091,7 +3111,7 @@ ApplicationWindow {
             m.push({ text: qsTr("Restore"), icon: "arrow-counter-clockwise", action: function() { core.restore_items(JSON.stringify(paths)); pane.clearSelection(); } });
             m.push({ text: qsTr("Preview"), icon: "eye", shortcut: "Space", action: function() { openQuickLook(item.path); } });
             m.push({ text: qsTr("Delete Permanently"), icon: "trash", danger: true, separatorBefore: true, shortcut: "Del", action: function() { window.deleteSelection(); } });
-            m.push({ text: qsTr("Properties"), icon: "info", separatorBefore: true, action: function() { window.showProperties(paths); } });
+            m.push({ text: qsTr("Properties"), icon: "info", shortcut: theme.shortcutFor("properties"), separatorBefore: true, action: function() { window.showProperties(paths); } });
             if (m.length === 0)
                 return;
             contextMenu.model = m;
@@ -3313,10 +3333,14 @@ ApplicationWindow {
             if (!nativeBridge.isAdmin && item.is_dir && single)
                 m.push({ text: qsTr("Open as Administrator"), icon: "shield-check", itemKey: "admin", action: function() { core.open_as_admin(item.path); } });
 
+            // Properties sits with the informative actions, above the
+            // destructive ones, so it is easy to discover.
+            m.push({ text: qsTr("Properties"), icon: "info", shortcut: theme.shortcutFor("properties"), itemKey: "properties", separatorBefore: true, action: function() { window.showProperties(paths); } });
             m.push({ text: qsTr("Move to Trash"), icon: "trash", shortcut: "Del", danger: true, itemKey: "delete", separatorBefore: true, action: function() { window.trashSelection(); } });
             m.push({ text: qsTr("Delete Permanently"), icon: "x-circle", shortcut: "Shift+Del", itemKey: "permanent_delete", danger: true, action: function() { window.deleteSelection(); } });
         }
-        m.push({ text: qsTr("Properties"), icon: "info", shortcut: "Alt+Enter", itemKey: "properties", separatorBefore: true, enabled: !inArchive, action: function() { window.showProperties(paths); } });
+        if (inArchive)
+            m.push({ text: qsTr("Properties"), icon: "info", itemKey: "properties", separatorBefore: true, enabled: false, reason: qsTr("Properties are not available inside archives"), action: function() {} });
 
         function shouldIncludeItem(row) {
             if (!row || !row.itemKey) return true;
@@ -3395,7 +3419,7 @@ ApplicationWindow {
                 m.push({ text: qsTr("Scripts"), icon: "scroll", itemKey: "scripts", submenu: menuFromTree(scripts, function(script) { core.run_script(script, e.current_path, "[]"); }) });
             if (!nativeBridge.isAdmin)
                 m.push({ text: qsTr("Open as Administrator"), icon: "shield-check", itemKey: "admin", action: function() { core.open_as_admin(e.current_path); } });
-            m.push({ text: qsTr("Properties"), icon: "info", itemKey: "properties", separatorBefore: true, action: function() { window.showProperties([e.current_path]); } });
+            m.push({ text: qsTr("Properties"), icon: "info", shortcut: theme.shortcutFor("properties"), itemKey: "properties", separatorBefore: true, action: function() { window.showProperties([e.current_path]); } });
         }
 
         function shouldIncludeEmpty(row) {
@@ -3429,7 +3453,7 @@ ApplicationWindow {
                 { text: qsTr("Paste Into Folder"), icon: "clipboard", enabled: nativeBridge.clipboardHasFiles(), action: function() { window.pasteInto(path); } },
                 { text: qsTr("Copy Path"), icon: "copy-simple", action: function() { nativeBridge.setClipboardText(path); window.toast("info", qsTr("Path copied")); } },
                 { text: qsTr("Add to Sidebar"), icon: "push-pin", action: function() { core.add_bookmark(path); } },
-                { text: qsTr("Properties"), icon: "info", separatorBefore: true, action: function() { window.showProperties([path]); } }
+                { text: qsTr("Properties"), icon: "info", shortcut: theme.shortcutFor("properties"), separatorBefore: true, action: function() { window.showProperties([path]); } }
             ];
             openAt(x, y);
         }
@@ -4383,9 +4407,9 @@ ApplicationWindow {
             { id: "pin", name: qsTr("Add / Remove from Sidebar"), icon: "push-pin", shortcut: "Ctrl+D" },
             { id: "scripts", name: qsTr("Scripts"), icon: "scroll", shortcut: "" },
             { id: "admin", name: qsTr("Open as Administrator"), icon: "shield-check", shortcut: "" },
+            { id: "properties", name: qsTr("Properties"), icon: "info", shortcut: theme.shortcutFor("properties") },
             { id: "delete", name: qsTr("Move to Trash"), icon: "trash", shortcut: "Del" },
             { id: "permanent_delete", name: qsTr("Delete Permanently"), icon: "x-circle", shortcut: "Shift+Del" },
-            { id: "properties", name: qsTr("Properties"), icon: "info", shortcut: "Alt+Enter" },
             { id: "new", name: qsTr("New…"), icon: "plus-circle", shortcut: "" },
             { id: "select_all", name: qsTr("Select All"), icon: "selection-all", shortcut: "Ctrl+A" },
             { id: "select_pattern", name: qsTr("Select by Pattern…"), icon: "selection", shortcut: "Ctrl+S" }
