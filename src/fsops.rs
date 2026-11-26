@@ -193,7 +193,147 @@ fn ignore_unsupported_perm(res: io::Result<()>) -> io::Result<()> {
     }
 }
 
-fn copy_file(src: &Path, dst: &Path, meta: &fs::Metadata, mon: &dyn Monitor) -> io::Result<()> {
+/// Extra metadata a copy may preserve. Everything is off by default:
+/// chown needs privileges and ACL/xattr support varies by filesystem, so a
+/// caller must explicitly opt in and failures are reported per path.
+#[derive(Clone, Copy, Default)]
+pub struct Preserve {
+    pub owner: bool,
+    pub xattrs: bool,
+    pub acl: bool,
+}
+
+fn c_path(path: &Path) -> io::Result<CString> {
+    CString::new(path.as_os_str().as_bytes())
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "path contains a NUL byte"))
+}
+
+fn warn(warnings: &mut Vec<String>, path: &Path, what: &str, err: &io::Error) {
+    let hint = if err.kind() == io::ErrorKind::PermissionDenied {
+        " (needs elevated privileges / pkexec)"
+    } else {
+        ""
+    };
+    warnings.push(format!(
+        "Could not preserve {} for {}: {}{}",
+        what,
+        path.to_string_lossy(),
+        err,
+        hint
+    ));
+}
+
+/// Best-effort owner preservation. Called before chmod: chown clears setuid
+/// and setgid bits, so the mode is applied again afterwards to keep them.
+fn preserve_owner(dst: &Path, meta: &fs::Metadata, p: Preserve, warnings: &mut Vec<String>) {
+    if !p.owner {
+        return;
+    }
+    let res = c_path(dst).and_then(|c| {
+        let r = unsafe {
+            libc::fchownat(
+                libc::AT_FDCWD,
+                c.as_ptr(),
+                meta.uid(),
+                meta.gid(),
+                libc::AT_SYMLINK_NOFOLLOW,
+            )
+        };
+        if r == 0 {
+            Ok(())
+        } else {
+            Err(io::Error::last_os_error())
+        }
+    });
+    if let Err(e) = res {
+        warn(warnings, dst, "owner", &e);
+    }
+}
+
+/// Best-effort extended-attribute preservation. POSIX ACLs are stored in the
+/// `system.posix_acl_*` xattrs; those use XATTR_CREATE so an ACL already
+/// inherited by the destination is never clobbered. Runs after chmod because
+/// chmod rewrites the ACL entries.
+fn preserve_xattrs(src: &Path, dst: &Path, p: Preserve, warnings: &mut Vec<String>) {
+    if !p.xattrs && !p.acl {
+        return;
+    }
+    let (Ok(sc), Ok(dc)) = (c_path(src), c_path(dst)) else {
+        return;
+    };
+    // llistxattr returns the required size when the buffer is too small.
+    let list_size = unsafe { libc::llistxattr(sc.as_ptr(), std::ptr::null_mut(), 0) };
+    if list_size <= 0 {
+        return;
+    }
+    let mut buf = vec![0u8; list_size as usize];
+    let n = unsafe {
+        libc::llistxattr(
+            sc.as_ptr(),
+            buf.as_mut_ptr() as *mut libc::c_char,
+            buf.len(),
+        )
+    };
+    if n <= 0 {
+        return;
+    }
+    let mut warned = false;
+    for raw in buf[..n as usize]
+        .split(|&b| b == 0)
+        .filter(|s| !s.is_empty())
+    {
+        let is_acl = raw.starts_with(b"system.posix_acl_");
+        if (is_acl && !p.acl) || (!is_acl && !p.xattrs) {
+            continue;
+        }
+        let Ok(name) = CString::new(raw) else {
+            continue;
+        };
+        let size = unsafe { libc::lgetxattr(sc.as_ptr(), name.as_ptr(), std::ptr::null_mut(), 0) };
+        if size <= 0 {
+            continue;
+        }
+        let mut value = vec![0u8; size as usize];
+        let got = unsafe {
+            libc::lgetxattr(
+                sc.as_ptr(),
+                name.as_ptr(),
+                value.as_mut_ptr() as *mut libc::c_void,
+                value.len(),
+            )
+        };
+        if got <= 0 {
+            continue;
+        }
+        let flags = if is_acl { libc::XATTR_CREATE } else { 0 };
+        let r = unsafe {
+            libc::lsetxattr(
+                dc.as_ptr(),
+                name.as_ptr(),
+                value.as_ptr() as *const libc::c_void,
+                got as usize,
+                flags,
+            )
+        };
+        if r != 0 {
+            let e = io::Error::last_os_error();
+            // An existing ACL is intentional: inherit it, don't overwrite it.
+            if e.raw_os_error() != Some(libc::EEXIST) && !warned {
+                warn(warnings, dst, "extended attribute", &e);
+                warned = true;
+            }
+        }
+    }
+}
+
+fn copy_file(
+    src: &Path,
+    dst: &Path,
+    meta: &fs::Metadata,
+    mon: &dyn Monitor,
+    preserve: Preserve,
+    warnings: &mut Vec<String>,
+) -> io::Result<()> {
     let mut input = fs::File::open(src)?;
     // create_new: never clobber something that appeared in the meantime.
     let mut output = fs::OpenOptions::new()
@@ -202,10 +342,12 @@ fn copy_file(src: &Path, dst: &Path, meta: &fs::Metadata, mon: &dyn Monitor) -> 
         .mode(0o600)
         .open(dst)?;
     let result = copy_data(&mut input, &mut output, src, mon).and_then(|_| {
+        preserve_owner(dst, meta, preserve, warnings);
         ignore_unsupported_perm(
             output.set_permissions(fs::Permissions::from_mode(meta.mode() & 0o7777)),
         )?;
         set_times(output.as_raw_fd(), meta);
+        preserve_xattrs(src, dst, preserve, warnings);
         Ok(())
     });
     if result.is_err() {
@@ -219,13 +361,35 @@ fn copy_file(src: &Path, dst: &Path, meta: &fs::Metadata, mon: &dyn Monitor) -> 
 /// copied as links, permissions and timestamps are kept. Special files
 /// (sockets, fifos, devices) are skipped.
 pub fn copy_tree(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> {
+    copy_tree_impl(src, dst, mon, Preserve::default(), &mut Vec::new())
+}
+
+/// Same as `copy_tree`, but preserves the opt-in metadata and reports warnings
+/// naming each path it could not fully preserve (the copy itself still succeeds).
+pub fn copy_tree_preserving(
+    src: &Path,
+    dst: &Path,
+    mon: &dyn Monitor,
+    preserve: Preserve,
+    warnings: &mut Vec<String>,
+) -> io::Result<()> {
+    copy_tree_impl(src, dst, mon, preserve, warnings)
+}
+
+fn copy_tree_impl(
+    src: &Path,
+    dst: &Path,
+    mon: &dyn Monitor,
+    preserve: Preserve,
+    warnings: &mut Vec<String>,
+) -> io::Result<()> {
     if is_inside(dst, src) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             Message::key(MessageKey::FsopsErrorCopyIntoSelf).to_string(),
         ));
     }
-    let result = copy_tree_inner(src, dst, mon);
+    let result = copy_tree_inner(src, dst, mon, preserve, warnings);
     if result.is_err() {
         // Leave no half-copied item behind; the source is untouched.
         let _ = remove_tree(dst);
@@ -233,7 +397,13 @@ pub fn copy_tree(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> {
     result
 }
 
-fn copy_tree_inner(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> {
+fn copy_tree_inner(
+    src: &Path,
+    dst: &Path,
+    mon: &dyn Monitor,
+    preserve: Preserve,
+    warnings: &mut Vec<String>,
+) -> io::Result<()> {
     if mon.cancelled() {
         return Err(cancelled_err());
     }
@@ -242,7 +412,9 @@ fn copy_tree_inner(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> 
     if ft.is_symlink() {
         let target = fs::read_link(src)?;
         std::os::unix::fs::symlink(&target, dst)?;
+        preserve_owner(dst, &meta, preserve, warnings);
         set_path_times(dst, &meta);
+        preserve_xattrs(src, dst, preserve, warnings);
         mon.advance(0, src);
     } else if ft.is_dir() {
         fs::create_dir(dst)?;
@@ -250,16 +422,27 @@ fn copy_tree_inner(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> 
         let _ = fs::set_permissions(dst, fs::Permissions::from_mode(0o700));
         for entry in fs::read_dir(src)? {
             let entry = entry?;
-            copy_tree_inner(&entry.path(), &dst.join(entry.file_name()), mon)?;
+            copy_tree_inner(
+                &entry.path(),
+                &dst.join(entry.file_name()),
+                mon,
+                preserve,
+                warnings,
+            )?;
         }
+        // Chown only once the children exist, otherwise changing to another
+        // uid would stop us creating them. Then re-apply the mode: chown clears
+        // setuid/setgid bits.
+        preserve_owner(dst, &meta, preserve, warnings);
         ignore_unsupported_perm(fs::set_permissions(
             dst,
             fs::Permissions::from_mode(meta.mode() & 0o7777),
         ))?;
         set_path_times(dst, &meta);
+        preserve_xattrs(src, dst, preserve, warnings);
         mon.advance(0, src);
     } else if ft.is_file() {
-        copy_file(src, dst, &meta, mon)?;
+        copy_file(src, dst, &meta, mon, preserve, warnings)?;
     }
     Ok(())
 }
@@ -647,5 +830,85 @@ mod tests {
         }
         let fatal = ignore_unsupported_perm(Err(io::Error::from_raw_os_error(libc::EIO)));
         assert_eq!(fatal.unwrap_err().raw_os_error(), Some(libc::EIO));
+    }
+
+    #[test]
+    fn preserving_xattrs_is_opt_in_and_reports_paths() {
+        fn set(path: &Path, value: &[u8]) -> bool {
+            let Ok(c) = CString::new(path.as_os_str().as_bytes()) else {
+                return false;
+            };
+            let name = CString::new("user.loaf_test").unwrap();
+            unsafe {
+                libc::setxattr(
+                    c.as_ptr(),
+                    name.as_ptr(),
+                    value.as_ptr() as *const libc::c_void,
+                    value.len(),
+                    0,
+                ) == 0
+            }
+        }
+        fn get(path: &Path) -> Option<Vec<u8>> {
+            let c = CString::new(path.as_os_str().as_bytes()).ok()?;
+            let name = CString::new("user.loaf_test").ok()?;
+            let n = unsafe { libc::getxattr(c.as_ptr(), name.as_ptr(), std::ptr::null_mut(), 0) };
+            if n <= 0 {
+                return None;
+            }
+            let mut buf = vec![0u8; n as usize];
+            let got = unsafe {
+                libc::getxattr(
+                    c.as_ptr(),
+                    name.as_ptr(),
+                    buf.as_mut_ptr() as *mut libc::c_void,
+                    buf.len(),
+                )
+            };
+            if got <= 0 {
+                None
+            } else {
+                buf.truncate(got as usize);
+                Some(buf)
+            }
+        }
+
+        let d = tmpdir("preserve");
+        let src = d.join("src");
+        fs::create_dir_all(&src).unwrap();
+        fs::write(src.join("a.txt"), b"hello").unwrap();
+        // user.* xattrs need no privileges; ACLs are read/written the same way.
+        if !set(&src.join("a.txt"), b"abc") {
+            // No support on this filesystem: only the opt-in default is testable.
+            fs::remove_dir_all(&d).unwrap();
+            return;
+        }
+
+        let mut warnings = Vec::new();
+        copy_tree_preserving(
+            &src,
+            &d.join("plain"),
+            &Silent,
+            Preserve::default(),
+            &mut warnings,
+        )
+        .unwrap();
+        assert!(warnings.is_empty());
+        assert_eq!(get(&d.join("plain/a.txt")), None);
+
+        copy_tree_preserving(
+            &src,
+            &d.join("kept"),
+            &Silent,
+            Preserve {
+                xattrs: true,
+                ..Preserve::default()
+            },
+            &mut warnings,
+        )
+        .unwrap();
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert_eq!(get(&d.join("kept/a.txt")), Some(b"abc".to_vec()));
+        fs::remove_dir_all(&d).unwrap();
     }
 }
