@@ -5,8 +5,9 @@ import app.loaf
 
 // Properties: General (name, sizes, dates, trash origin, disk usage),
 // Permissions (owner, group, rwx bits and presets), Open With, Checksums,
-// Sharing and Emblems. The tab bar is always visible: tabs that do not apply
-// stay present but disabled, with the reason spelled out underneath.
+// Metadata (EXIF, dimensions, duration), Sharing and Emblems. The tab bar is
+// always visible: tabs that do not apply stay present but disabled, with the
+// reason spelled out underneath.
 LoafDialog {
     id: dlg
     dialogWidth: Math.min(window.width - 80, 480)
@@ -31,15 +32,17 @@ LoafDialog {
     property string sha256Text: ""
     property string checksumError: ""
     property string compareHash: ""
+    property var metadata: ({})
+    property bool metadataLoading: false
     readonly property bool multiple: paths.length > 1
     readonly property string sizeKey: "props:" + paths.join("\n")
 
     title: multiple ? qsTr("%n item(s)", "", paths.length) : (info.name || qsTr("Properties"))
 
     function isTabDisabled(v) {
-        if (v === 1 || v === 2 || v === 3)
+        if (v === 1 || v === 2 || v === 3 || v === 4)
             return dlg.multiple;
-        if ((v === 2 || v === 3) && dlg.info.is_dir === true)
+        if ((v === 2 || v === 3 || v === 4) && dlg.info.is_dir === true)
             return true;
         return false;
     }
@@ -50,8 +53,9 @@ LoafDialog {
             { value: 1, label: qsTr("Permissions"), shortLabel: qsTr("Perms"), disabled: isTabDisabled(1) },
             { value: 2, label: qsTr("Open With"), shortLabel: qsTr("Open"), disabled: isTabDisabled(2) },
             { value: 3, label: qsTr("Checksums"), shortLabel: qsTr("Hash"), disabled: isTabDisabled(3) },
-            { value: 4, label: qsTr("Sharing"), shortLabel: qsTr("Share") },
-            { value: 5, label: qsTr("Emblems"), shortLabel: qsTr("Stars") }
+            { value: 4, label: qsTr("Metadata"), shortLabel: qsTr("Meta"), disabled: isTabDisabled(4) },
+            { value: 5, label: qsTr("Sharing"), shortLabel: qsTr("Share") },
+            { value: 6, label: qsTr("Emblems"), shortLabel: qsTr("Stars") }
         ];
     }
 
@@ -59,9 +63,9 @@ LoafDialog {
     // out directly under the bar instead of hiding the tabs.
     readonly property string disabledReasonText: {
         if (dlg.multiple)
-            return qsTr("Permissions, Open With and Checksums need a single item.");
+            return qsTr("Permissions, Open With, Checksums and Metadata need a single item.");
         if (dlg.info.is_dir === true)
-            return qsTr("Open With and Checksums need a single file.");
+            return qsTr("Open With, Checksums and Metadata need a single file.");
         return "";
     }
 
@@ -89,6 +93,8 @@ LoafDialog {
         checksumError = "";
         compareHash = "";
         nameError = "";
+        metadata = ({});
+        metadataLoading = false;
         info = multiple ? ({}) : JSON.parse(core.get_item_info(list[0]) || "{}");
         mode = (info.mode_bits || 0) & 0o777;
         nameText = info.name || "";
@@ -179,6 +185,16 @@ LoafDialog {
         }
     }
 
+    Connections {
+        target: core
+        function onMetadata_ready(key, json) {
+            if (key === dlg.sizeKey) {
+                dlg.metadata = JSON.parse(json || "{}");
+                dlg.metadataLoading = false;
+            }
+        }
+    }
+
     LoafSegmented {
         Layout.fillWidth: true
         options: dlg.tabOptions()
@@ -191,7 +207,11 @@ LoafDialog {
                 dlg.checksumLoading = true;
                 nativeBridge.computeChecksums(dlg.paths[0]);
             }
-            if (v === 4)
+            if (v === 4 && !dlg.multiple && !dlg.info.is_dir && !dlg.metadata.rows && !dlg.metadataLoading) {
+                dlg.metadataLoading = true;
+                core.start_metadata(dlg.sizeKey, dlg.paths[0]);
+            }
+            if (v === 5)
                 dlg.refreshShares();
         }
     }
@@ -556,7 +576,62 @@ LoafDialog {
     }
 
     ColumnLayout {
-        visible: dlg.tab === 4
+        visible: dlg.tab === 4 && !dlg.multiple
+        Layout.fillWidth: true
+        spacing: 10
+
+        Text {
+            visible: dlg.metadataLoading
+            text: qsTr("Reading metadata…")
+            color: theme.textMuted
+            font.pixelSize: theme.fs(12)
+        }
+
+        Text {
+            visible: !dlg.metadataLoading && (!dlg.metadata.rows || dlg.metadata.rows.length === 0)
+            text: qsTr("No metadata was found for this file.")
+            color: theme.textMuted
+            font.pixelSize: theme.fs(12)
+            wrapMode: Text.Wrap
+            Layout.fillWidth: true
+        }
+
+        Text {
+            visible: !dlg.metadataLoading && dlg.metadata.source === "built-in"
+            text: qsTr("Install exiftool for full camera and media details.")
+            color: theme.textMuted
+            font.pixelSize: theme.fs(11)
+            wrapMode: Text.Wrap
+            Layout.fillWidth: true
+        }
+
+        Repeater {
+            model: dlg.metadata.rows || []
+            delegate: RowLayout {
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: 12
+                Text {
+                    text: modelData.label
+                    color: theme.textMuted
+                    font.pixelSize: theme.fs(12)
+                    Layout.preferredWidth: 100
+                    elide: Text.ElideRight
+                }
+                Text {
+                    text: modelData.value
+                    color: theme.textMain
+                    font.pixelSize: theme.fs(12)
+                    Layout.fillWidth: true
+                    wrapMode: Text.WrapAnywhere
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+    }
+
+    ColumnLayout {
+        visible: dlg.tab === 5
         Layout.fillWidth: true
         spacing: 8
 
@@ -661,7 +736,7 @@ LoafDialog {
     }
 
     ColumnLayout {
-        visible: dlg.tab === 5
+        visible: dlg.tab === 6
         Layout.fillWidth: true
         spacing: 8
 

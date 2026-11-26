@@ -61,6 +61,9 @@ pub mod qobject {
         fn password_required(self: Pin<&mut LoafCore>, request_json: QString);
         #[qsignal]
         fn dir_size_ready(self: Pin<&mut LoafCore>, key: QString, info_json: QString);
+        /// EXIF / dimensions / duration for one file, keyed by the requesting tab.
+        #[qsignal]
+        fn metadata_ready(self: Pin<&mut LoafCore>, key: QString, json: QString);
         #[qsignal]
         fn starred_changed(self: Pin<&mut LoafCore>);
         #[qsignal]
@@ -296,6 +299,9 @@ pub mod qobject {
         fn preview_mtp(self: Pin<&mut LoafCore>, path: &QString);
         #[qinvokable]
         fn get_item_info(self: &LoafCore, path: &QString) -> QString;
+        /// Reads media metadata on a worker thread; result arrives via metadata_ready(key, json).
+        #[qinvokable]
+        fn start_metadata(self: Pin<&mut LoafCore>, key: &QString, path: &QString);
         #[qinvokable]
         fn start_dir_size(self: Pin<&mut LoafCore>, key: &QString, paths_json: &QString);
         #[qinvokable]
@@ -2803,6 +2809,16 @@ impl qobject::LoafCore {
 
     pub fn get_item_info(&self, path: &QString) -> QString {
         q(&info::item_info(Path::new(&path.to_string())).to_string())
+    }
+
+    pub fn start_metadata(self: Pin<&mut Self>, key: &QString, path: &QString) {
+        let key = key.to_string();
+        let path = path.to_string();
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let json = crate::metadata::read(Path::new(&path)).to_string();
+            let _ = thread.queue(move |mut core| core.as_mut().metadata_ready(q(&key), q(&json)));
+        });
     }
 
     pub fn start_dir_size(self: Pin<&mut Self>, key: &QString, paths_json: &QString) {
