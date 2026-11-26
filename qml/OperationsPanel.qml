@@ -198,7 +198,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 12
                     Text {
-                        text: theme.resolveRustMessage(modelData.detail)
+                        text: modelData.queued ? qsTr("Queued") : theme.resolveRustMessage(modelData.detail)
                         visible: text.length > 0
                         color: theme.textMuted
                         font.family: theme.fontFamily
