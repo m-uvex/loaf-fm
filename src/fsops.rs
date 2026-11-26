@@ -33,6 +33,54 @@ fn cancelled_err() -> io::Error {
     io::Error::new(io::ErrorKind::Interrupted, "cancelled")
 }
 
+/// Test-only failure injection. Production code never reads these, so adding
+/// them changes no behaviour. Later fixes use these seams to simulate CIFS /
+/// GVfs permission failures without a real NAS, root, or LD_PRELOAD.
+#[cfg(test)]
+pub(crate) mod test_inject {
+    use std::io;
+    use std::sync::atomic::{AtomicI32, AtomicU8, Ordering};
+
+    pub static CHMOD_ERRNO: AtomicI32 = AtomicI32::new(0);
+    pub static RENAME_ERRNO: AtomicI32 = AtomicI32::new(0);
+    pub static STAT_ERRNO: AtomicI32 = AtomicI32::new(0);
+    pub static SYNCFS_ERRNO: AtomicI32 = AtomicI32::new(0);
+    /// 0 = detect from mount table, 1 = POSIX, 2 = non-POSIX (CIFS/FAT/GVfs).
+    pub static FS_KIND: AtomicU8 = AtomicU8::new(0);
+
+    pub fn reset() {
+        CHMOD_ERRNO.store(0, Ordering::SeqCst);
+        RENAME_ERRNO.store(0, Ordering::SeqCst);
+        STAT_ERRNO.store(0, Ordering::SeqCst);
+        SYNCFS_ERRNO.store(0, Ordering::SeqCst);
+        FS_KIND.store(0, Ordering::SeqCst);
+    }
+
+    pub fn io_err(code: i32) -> io::Error {
+        io::Error::from_raw_os_error(code)
+    }
+}
+
+#[cfg(test)]
+mod injection_tests {
+    use super::test_inject as inject;
+
+    #[test]
+    fn injection_state_resets_to_zero() {
+        inject::CHMOD_ERRNO.store(libc::EACCES, std::sync::atomic::Ordering::SeqCst);
+        inject::FS_KIND.store(2, std::sync::atomic::Ordering::SeqCst);
+        inject::reset();
+        assert_eq!(inject::CHMOD_ERRNO.load(std::sync::atomic::Ordering::SeqCst), 0);
+        assert_eq!(inject::FS_KIND.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn injected_errno_keeps_raw_os_error() {
+        let e = inject::io_err(libc::EPERM);
+        assert_eq!(e.raw_os_error(), Some(libc::EPERM));
+    }
+}
+
 /// Total bytes and entry count below `paths` (symlinks are not followed).
 pub fn measure(paths: &[PathBuf], mon: &dyn Monitor) -> (u64, u64) {
     let mut bytes = 0u64;
