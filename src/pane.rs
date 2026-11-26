@@ -1546,7 +1546,7 @@ impl qobject::LoafEngine {
         QString::from(&*crate::games::bookshelf_json(&path))
     }
 
-    pub fn refresh_bookshelf_metadata(mut self: Pin<&mut Self>) {
+    pub fn refresh_bookshelf_metadata(self: Pin<&mut Self>) {
         let path = self.current_path().to_string();
         let thread = self.qt_thread();
         std::thread::spawn(move || {

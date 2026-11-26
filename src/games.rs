@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const SGDB_CACHE_FILE: &str = "sgdb-cache.json";
 const SGDB_TTL_SECS: u64 = 60 * 60 * 24 * 14; // 14 days
@@ -540,20 +540,32 @@ fn build_bookshelf_paths(dir: &Path) -> Vec<(PathBuf, bool, String)> {
     let Ok(rd) = fs::read_dir(dir) else { return out };
     for e in rd.flatten() {
         let p = e.path();
-        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        if name.starts_with('.') { continue; }
+        let name = p
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+        if name.starts_with('.') {
+            continue;
+        }
         if p.is_dir() {
             if let Ok(crd) = fs::read_dir(&p) {
                 for c in crd.flatten() {
                     let cp = c.path();
-                    let cn = cp.file_name().and_then(|n| n.to_str()).unwrap_or("");
-                    if cn.starts_with('.') { continue; }
+                    let cn = cp
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("")
+                        .to_string();
+                    if cn.starts_with('.') {
+                        continue;
+                    }
                     let cdir = cp.is_dir();
-                    out.push((cp, cdir, cn.to_string()));
+                    out.push((cp, cdir, cn));
                 }
             }
         } else {
-            out.push((p, false, name.to_string()));
+            out.push((p, false, name));
         }
     }
     out
