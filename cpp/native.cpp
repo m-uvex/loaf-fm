@@ -287,6 +287,12 @@ void LoafNative::setClipboardText(const QString &text)
     QGuiApplication::clipboard()->setText(text);
 }
 
+QString LoafNative::clipboardText() const
+{
+    QClipboard *cb = QGuiApplication::clipboard();
+    return cb ? cb->text() : QString();
+}
+
 void LoafNative::clearClipboardIfOurs()
 {
     const QMimeData *data = QGuiApplication::clipboard()->mimeData();

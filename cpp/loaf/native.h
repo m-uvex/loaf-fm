@@ -55,6 +55,7 @@ public:
     Q_INVOKABLE QVariantMap clipboardFiles() const;
     Q_INVOKABLE bool clipboardHasFiles() const;
     Q_INVOKABLE void setClipboardText(const QString &text);
+    Q_INVOKABLE QString clipboardText() const;
     Q_INVOKABLE void clearClipboardIfOurs();
 
     // MIME type resolution.

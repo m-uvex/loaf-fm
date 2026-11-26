@@ -194,6 +194,45 @@ ColumnLayout {
         icon: "keyboard"
 
         SettingRow {
+            icon: "export"
+            title: qsTr("Export shortcuts")
+            subtitle: qsTr("Copy your keybinding overrides to the clipboard")
+
+            LoafButton {
+                text: qsTr("Export")
+                icon: "export"
+                variant: "text"
+                onClicked: nativeBridge.setClipboardText(JSON.stringify(theme.keybindings))
+            }
+        }
+
+        SettingRow {
+            icon: "download"
+            title: qsTr("Import shortcuts")
+            subtitle: qsTr("Apply keybinding overrides copied to the clipboard")
+
+            LoafButton {
+                text: qsTr("Import")
+                icon: "download"
+                variant: "text"
+                onClicked: {
+                    var data = {};
+                    try {
+                        data = JSON.parse(nativeBridge.clipboardText() || "{}");
+                    } catch (e) {
+                        window.toast("error", qsTr("Clipboard does not contain valid shortcut JSON"));
+                        return;
+                    }
+                    theme.resetAllKeybindings();
+                    for (var id in data) {
+                        if (typeof data[id] === "string")
+                            theme.setShortcut(id, data[id]);
+                    }
+                }
+            }
+        }
+
+        SettingRow {
             icon: "arrow-counter-clockwise"
             title: qsTr("Reset all shortcuts")
             subtitle: qsTr("Restore every keyboard shortcut back to Loaf defaults")
