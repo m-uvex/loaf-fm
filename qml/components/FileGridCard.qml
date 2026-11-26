@@ -140,7 +140,7 @@ Item {
                     anchors.fill: parent
                     radius: Math.min(width, height) / 6
                     color: "transparent"
-                    border.color: card.isSelected ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
+                    border.color: card.isSelected ? theme.secondaryContainer : theme.outlineAlpha(theme.outlineVariant)
                     border.width: 1
                     opacity: card.isSelected ? 0.75 : 0.35
                 }

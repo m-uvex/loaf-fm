@@ -1848,7 +1848,7 @@ Item {
                     parent: listView.contentItem
                     z: 100
                     visible: false
-                    color: Qt.rgba(theme.primary.r, theme.primary.g, theme.primary.b, theme.isDark ? 0.22 : 0.16)
+                    color: theme.selectionBox
                     border.color: theme.primary
                     border.width: 1.5
                     radius: theme.radiusM
@@ -2064,6 +2064,17 @@ Item {
                         visible: !row.isSelected && (rowMouse.containsMouse || row.isDropTarget)
                         border.color: row.isCursor ? theme.primary : "transparent"
                         border.width: row.isCursor ? 2 : 0
+                    }
+
+                    // Selected rows need a real fill, not just bold text: in
+                    // light themes secondaryContainerFg is too close to
+                    // textMain to signal bulk/keyboard selection on its own.
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 2
+                        radius: theme.radiusM
+                        color: theme.secondaryContainer
+                        visible: row.isSelected
                     }
 
                     RowLayout {
