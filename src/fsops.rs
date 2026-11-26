@@ -220,24 +220,81 @@ fn copy_data(
     }
 }
 
-/// Best-effort permission preservation: non-POSIX filesystems (CIFS/SMB
-/// mounted with `nounix`, exFAT, FAT32, NTFS) return EOPNOTSUPP/EPERM/ENOSYS
-/// when setting POSIX mode bits on a newly created file or directory.
-fn ignore_unsupported_perm(res: io::Result<()>) -> io::Result<()> {
+/// Filesystem types that cannot store POSIX mode bits: CIFS/SMB without unix
+/// extensions, FAT/exFAT/NTFS (including their FUSE mounts). The remote and
+/// FUSE names mirror the exclusion list in `search.rs`; genuinely POSIX
+/// network filesystems such as NFS stay strict.
+fn is_non_posix_fs(fs: &str) -> bool {
+    matches!(
+        fs,
+        "cifs"
+            | "smbfs"
+            | "smb3"
+            | "vfat"
+            | "fat"
+            | "fat16"
+            | "fat32"
+            | "exfat"
+            | "ntfs"
+            | "ntfs-3g"
+            | "msdos"
+            | "umsdos"
+    ) || fs.starts_with("fuse.")
+}
+
+/// Longest-prefix mount point for `path` in a `/proc/self/mounts` table.
+/// Mount paths are octal-escaped there, so reuse the trash module's unescaper.
+fn longest_mount<'a>(mounts: &'a str, path: &Path) -> Option<(PathBuf, &'a str)> {
+    let mut best: Option<(usize, PathBuf, &'a str)> = None;
+    for line in mounts.lines() {
+        let mut parts = line.split_whitespace();
+        let (Some(_), Some(mnt), Some(fs)) = (parts.next(), parts.next(), parts.next()) else {
+            continue;
+        };
+        let mnt = PathBuf::from(crate::trash::unescape_mount(mnt));
+        let len = mnt.as_os_str().as_bytes().len();
+        if path.starts_with(&mnt) && best.as_ref().is_none_or(|(n, _, _)| len > *n) {
+            best = Some((len, mnt, fs));
+        }
+    }
+    best.map(|(_, mnt, fs)| (mnt, fs))
+}
+
+/// Filesystem holding `path`, or `None` when the mount table is unreadable or
+/// has no matching entry (callers then stay strict).
+fn path_fs(path: &Path) -> Option<String> {
+    let mounts = fs::read_to_string("/proc/self/mounts").ok()?;
+    longest_mount(&mounts, path).map(|(_, fs)| fs.to_string())
+}
+
+/// Only non-POSIX media tolerate the "operation not supported" errno family
+/// from chmod. EACCES and EROFS are never ignored, on any filesystem.
+fn perm_error_is_ignorable(errno: Option<i32>, non_posix: bool) -> bool {
+    non_posix
+        && matches!(
+            errno,
+            Some(libc::EOPNOTSUPP) | Some(libc::ENOSYS) | Some(libc::EINVAL) | Some(libc::EPERM)
+        )
+}
+
+/// Attaches the failing path and its OS error number to a metadata failure.
+fn perm_error(path: &Path, e: io::Error) -> io::Error {
+    io::Error::new(e.kind(), format!("{}: {}", path.display(), e))
+}
+
+/// Best-effort permission preservation, gated by the destination filesystem.
+fn ignore_unsupported_perm(path: &Path, res: io::Result<()>) -> io::Result<()> {
     match res {
         Ok(()) => Ok(()),
         Err(e)
-            if matches!(
+            if perm_error_is_ignorable(
                 e.raw_os_error(),
-                Some(libc::EOPNOTSUPP)
-                    | Some(libc::ENOSYS)
-                    | Some(libc::EINVAL)
-                    | Some(libc::EPERM)
+                path_fs(path).is_some_and(|fs| is_non_posix_fs(&fs)),
             ) =>
         {
             Ok(())
         }
-        Err(e) => Err(e),
+        Err(e) => Err(perm_error(path, e)),
     }
 }
 
@@ -251,6 +308,7 @@ fn copy_file(src: &Path, dst: &Path, meta: &fs::Metadata, mon: &dyn Monitor) -> 
         .open(dst)?;
     let result = copy_data(&mut input, &mut output, src, mon).and_then(|_| {
         ignore_unsupported_perm(
+            dst,
             output.set_permissions(fs::Permissions::from_mode(meta.mode() & 0o7777)),
         )?;
         set_times(output.as_raw_fd(), meta);
@@ -300,10 +358,10 @@ fn copy_tree_inner(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> 
             let entry = entry?;
             copy_tree_inner(&entry.path(), &dst.join(entry.file_name()), mon)?;
         }
-        ignore_unsupported_perm(fs::set_permissions(
+        ignore_unsupported_perm(
             dst,
-            fs::Permissions::from_mode(meta.mode() & 0o7777),
-        ))?;
+            fs::set_permissions(dst, fs::Permissions::from_mode(meta.mode() & 0o7777)),
+        )?;
         set_path_times(dst, &meta);
         mon.advance(0, src);
     } else if ft.is_file() {
@@ -689,11 +747,49 @@ mod tests {
     }
 
     #[test]
-    fn ignores_unsupported_permission_errors() {
-        for code in [libc::EOPNOTSUPP, libc::ENOSYS, libc::EINVAL, libc::EPERM] {
-            assert!(ignore_unsupported_perm(Err(io::Error::from_raw_os_error(code))).is_ok());
+    fn perm_policy_gates_by_fs_type() {
+        // Longest prefix wins, and escaped mount paths are decoded like the
+        // trash module does (`\040` is a space).
+        let mounts = concat!(
+            "/dev/root / ext4 rw 0 0\n",
+            "/dev/sdb1 /mnt/na\\040share cifs rw 0 0\n",
+            "/dev/sdb1 /mnt/na\\040share/sub vfat rw 0 0\n",
+        );
+        let (mnt, fs) = longest_mount(mounts, Path::new("/mnt/na share/sub/f.txt")).unwrap();
+        assert_eq!(mnt, Path::new("/mnt/na share/sub"));
+        assert_eq!(fs, "vfat");
+        let (_, fs) = longest_mount(mounts, Path::new("/home/u/f")).unwrap();
+        assert_eq!(fs, "ext4");
+        // The root mount is a valid longest-prefix match for any absolute path.
+        assert_eq!(longest_mount(mounts, Path::new("/elsewhere/f")).unwrap().1, "ext4");
+
+        for fs in ["cifs", "smb3", "vfat", "exfat", "ntfs", "fuse.sshfs"] {
+            assert!(is_non_posix_fs(fs), "{fs} must be lenient");
         }
-        let fatal = ignore_unsupported_perm(Err(io::Error::from_raw_os_error(libc::EIO)));
-        assert_eq!(fatal.unwrap_err().raw_os_error(), Some(libc::EIO));
+        for fs in ["ext4", "xfs", "btrfs", "nfs", "nfs4", "tmpfs", "unknown"] {
+            assert!(!is_non_posix_fs(fs), "{fs} must stay strict");
+        }
+
+        // The "not supported" family is ignored only on non-POSIX media;
+        // EACCES / EROFS / EIO are real failures everywhere.
+        for errno in [libc::EOPNOTSUPP, libc::ENOSYS, libc::EINVAL, libc::EPERM] {
+            assert!(perm_error_is_ignorable(Some(errno), true));
+            assert!(!perm_error_is_ignorable(Some(errno), false));
+        }
+        for errno in [libc::EACCES, libc::EROFS, libc::EIO] {
+            assert!(!perm_error_is_ignorable(Some(errno), true));
+            assert!(!perm_error_is_ignorable(Some(errno), false));
+        }
+        assert!(!perm_error_is_ignorable(None, true));
+    }
+
+    #[test]
+    fn metadata_error_names_path_and_errno() {
+        let path = Path::new("/srv/share/na me.txt");
+        let err = perm_error(path, io::Error::from_raw_os_error(libc::EACCES));
+        let msg = err.to_string();
+        assert!(msg.contains("/srv/share/na me.txt"), "{msg}");
+        assert!(msg.contains("(os error 13)"), "{msg}");
+        assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
     }
 }
