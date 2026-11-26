@@ -2356,7 +2356,7 @@ ApplicationWindow {
             Layout.fillHeight: true
             Layout.leftMargin: 20
             Layout.rightMargin: 20
-            Layout.bottomMargin: 20
+            Layout.bottomMargin: 0
             spacing: 16
 
             Sidebar {
@@ -2772,6 +2772,16 @@ ApplicationWindow {
                 }
             }
         }
+        StatusBar {
+            id: statusBar
+            objectName: "statusBar"
+            onNotificationClicked: {
+                if (typeof window.toggleNotificationCenter === "function")
+                    window.toggleNotificationCenter();
+                else
+                    window.toast("info", qsTr("No new notifications"));
+            }
+        }
     }
 
     OperationsPanel {
@@ -2780,7 +2790,8 @@ ApplicationWindow {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.rightMargin: 34
-        anchors.bottomMargin: 34
+        // Sit above the fixed-height status strip instead of covering it.
+        anchors.bottomMargin: 34 + statusBar.height + 10
     }
 
     Toast {
@@ -2788,7 +2799,7 @@ ApplicationWindow {
         z: 60
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 34
+        anchors.bottomMargin: 34 + statusBar.height + 10
     }
     QtObject {
         id: dragManager
