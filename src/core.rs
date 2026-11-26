@@ -380,6 +380,12 @@ pub mod qobject {
         fn remove_share(self: Pin<&mut LoafCore>, share_id: &QString) -> bool;
         #[qinvokable]
         fn share_to_kdeconnect(self: Pin<&mut LoafCore>, device_id: &QString, paths_json: &QString);
+        /// Reachable KDE Connect devices for the Properties Sharing tab.
+        #[qinvokable]
+        fn share_devices_json(self: &LoafCore) -> QString;
+        /// Configured rclone remotes for the Properties Sharing tab.
+        #[qinvokable]
+        fn share_remotes_json(self: &LoafCore) -> QString;
     }
 
     impl cxx_qt::Threading for LoafCore {}
@@ -3660,6 +3666,25 @@ impl qobject::LoafCore {
 
     pub fn list_shares_json(&self) -> QString {
         q(&share::get_manager().list_shares_json())
+    }
+
+    pub fn share_devices_json(&self) -> QString {
+        let devices: Vec<serde_json::Value> = crate::kdeconnect::list_reachable()
+            .into_iter()
+            .map(|d| {
+                serde_json::json!({
+                    "id": d.id,
+                    "name": d.name,
+                    "type": d.device_type,
+                })
+            })
+            .collect();
+        q(&serde_json::to_string(&devices).unwrap_or_else(|_| "[]".into()))
+    }
+
+    pub fn share_remotes_json(&self) -> QString {
+        let remotes: Vec<String> = crate::rclone::list_remotes();
+        q(&serde_json::to_string(&remotes).unwrap_or_else(|_| "[]".into()))
     }
 
     pub fn stop_share(self: Pin<&mut Self>, share_id: &QString) -> bool {
