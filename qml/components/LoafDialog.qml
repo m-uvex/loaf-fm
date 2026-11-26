@@ -11,10 +11,15 @@ Popup {
 
     property string title: ""
     property real dialogWidth: 380
+    // Keep tall dialogs inside short windows; the content scrolls instead.
+    property real maximumHeight: (typeof window !== "undefined" && window && window.height > 0)
+        ? Math.round(window.height - 96) : 720
 
     default property alias content: body.data
 
-    width: dialogWidth
+    width: Math.min(dialogWidth, (typeof window !== "undefined" && window && window.width > 0)
+        ? window.width - 48 : dialogWidth)
+    height: Math.min(dialogColumn.implicitHeight + 2 * padding, maximumHeight)
     padding: 24
     modal: true
     focus: true
@@ -57,26 +62,40 @@ Popup {
         Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
     }
 
-    contentItem: ColumnLayout {
-        id: dialogColumn
-        spacing: 14
+    contentItem: Flickable {
+        id: dialogFlick
         width: dialog.width - 2 * dialog.padding
-
-        Text {
-            id: titleText
-            visible: dialog.title.length > 0
-            text: dialog.title
-            color: theme.textMain
-            font.pixelSize: theme.fs(18)
-            font.bold: true
-            elide: Text.ElideRight
-            Layout.fillWidth: true
+        height: dialog.height - 2 * dialog.padding
+        contentWidth: width
+        contentHeight: dialogColumn.implicitHeight
+        flickableDirection: Flickable.VerticalFlick
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+        ScrollBar.vertical: ScrollBar {
+            policy: dialogFlick.contentHeight > dialogFlick.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
         }
 
         ColumnLayout {
-            id: body
-            Layout.fillWidth: true
-            spacing: 12
+            id: dialogColumn
+            width: dialogFlick.width
+            spacing: 14
+
+            Text {
+                id: titleText
+                visible: dialog.title.length > 0
+                text: dialog.title
+                color: theme.textMain
+                font.pixelSize: theme.fs(18)
+                font.bold: true
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+            }
+
+            ColumnLayout {
+                id: body
+                Layout.fillWidth: true
+                spacing: 12
+            }
         }
     }
 }

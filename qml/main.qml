@@ -403,7 +403,13 @@ ApplicationWindow {
         && !pathInput.activeFocus && !anyModalOpen && !!activePane && activePane.renamingPath === ""
     // helpers used by the panes and dialogs
 
+    // Rapid toasts wait their turn instead of overwriting the visible one.
+    property var toastQueue: []
     function toast(kind, text) {
+        if (toastItem.visible) {
+            toastQueue = toastQueue.concat([[kind, text]]);
+            return;
+        }
         toastItem.show(kind, text);
     }
 
@@ -1590,7 +1596,13 @@ ApplicationWindow {
                     anchors.centerIn: parent
                     spacing: 8
                     LoafIcon { name: "shield-check"; size: 18; color: theme.danger }
-                    Text { text: qsTr("Admin"); color: theme.danger; font.pixelSize: theme.fs(14); font.bold: true }
+                    Text {
+                        visible: window.width >= 900
+                        text: qsTr("Admin")
+                        color: theme.danger
+                        font.pixelSize: theme.fs(14)
+                        font.bold: true
+                    }
                 }
             }
             Rectangle {
@@ -1730,7 +1742,7 @@ ApplicationWindow {
             Rectangle {
                 id: pathBar
                 Layout.fillWidth: true
-                Layout.minimumWidth: 140
+                Layout.minimumWidth: 0
                 Layout.preferredHeight: 42
                 radius: theme.radiusFull
                 color: theme.backdropSurface(window.isEditingPath ? theme.surfaceContainerHighest : theme.surfaceContainer)
@@ -2035,7 +2047,7 @@ ApplicationWindow {
                 Layout.preferredHeight: 42
                 Layout.preferredWidth: (searchInput.activeFocus || engine.is_searching_everywhere)
                     ? (window.width < 900 ? 280 : 380) : (window.width < 900 ? 180 : 220)
-                Layout.minimumWidth: window.width < 760 ? 80 : 120
+                Layout.minimumWidth: 0
                 Layout.maximumWidth: searchBar.Layout.preferredWidth
                 radius: theme.radiusFull
                 color: theme.backdropSurface(searchInput.activeFocus ? theme.surfaceContainerHighest : theme.surfaceContainer)
@@ -2071,12 +2083,14 @@ ApplicationWindow {
                         Accessible.name: qsTr("Search")
 
                         Text {
+                            width: parent.width
                             text: window.activeView === "settings" ? qsTr("Search settings…")
                                 : (engine.is_searching_everywhere ? qsTr("Search…") : qsTr("Filter this folder…"))
                             color: theme.outline
                             font.pixelSize: theme.fs(13)
                             visible: !searchInput.text && !searchInput.activeFocus
                             anchors.verticalCenter: parent.verticalCenter
+                            elide: Text.ElideMiddle
                         }
 
                         onTextChanged: {
@@ -2329,6 +2343,7 @@ ApplicationWindow {
             Rectangle {
                 id: mainEmptyTrashChip
                 visible: window.activeView === "files" && engine.location_kind === "trash" && engine.item_count > 0
+                    && window.width >= 760
                 Layout.preferredHeight: 42
                 Layout.preferredWidth: emptyTrashRow.implicitWidth + 24
                 Layout.minimumWidth: Layout.preferredWidth
@@ -2820,7 +2835,16 @@ ApplicationWindow {
         z: 60
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 34 + statusBar.height + 10
+        // Keep the toast above the ops panel when it is open, and always
+        // above the fixed-height status strip.
+        anchors.bottomMargin: (opsPanel.visible ? opsPanel.height + 44 : 34) + statusBar.height + 10
+        onVisibleChanged: {
+            if (visible || window.toastQueue.length === 0)
+                return;
+            var next = window.toastQueue[0];
+            window.toastQueue = window.toastQueue.slice(1);
+            Qt.callLater(function() { window.toast(next[0], next[1]); });
+        }
     }
     QtObject {
         id: dragManager
@@ -3876,6 +3900,10 @@ ApplicationWindow {
             m.push({ text: qsTr("Reverse Group Order"), icon: "arrows-down-up", checkable: true, enabled: engine.group_by !== "none", checked: !engine.group_ascending, action: function() { viewPrefs.set("groupAsc", !engine.group_ascending); } });
             m.push({ text: qsTr("Show Hidden Files"), icon: "eye", separatorBefore: true, checkable: true, checked: window.showHidden, shortcut: theme.shortcutFor("toggleHidden"), action: function() { viewPrefs.setHidden(!window.showHidden); } });
             m.push({ text: qsTr("Split View"), icon: "columns", checkable: true, checked: window.splitView, shortcut: theme.shortcutFor("toggleSplit"), action: function() { window.toggleSplit(); } });
+            // Below 760px the toolbar drops the Empty Trash chip; keep the
+            // action reachable from the same overflow menu.
+            if (window.width < 760 && engine.location_kind === "trash" && engine.item_count > 0)
+                m.push({ text: qsTr("Empty Trash"), icon: "broom", danger: true, separatorBefore: true, action: function() { window.confirmEmptyTrash(true); } });
             model = m;
             openBelowRight(viewTextView);
         }
@@ -4282,7 +4310,7 @@ ApplicationWindow {
         ListView {
             id: customizePlacesList
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(380, contentHeight)
+            Layout.preferredHeight: Math.min(380, contentHeight, Math.max(120, window.height - 220))
             clip: true
             model: customizePlaces.all
             ScrollBar.vertical: ScrollBar {}
@@ -4486,7 +4514,7 @@ ApplicationWindow {
         ListView {
             id: customizeContextMenuList
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(380, contentHeight)
+            Layout.preferredHeight: Math.min(380, contentHeight, Math.max(120, window.height - 220))
             clip: true
             model: customizeContextMenuDialog.orderedActions
             ScrollBar.vertical: ScrollBar {}

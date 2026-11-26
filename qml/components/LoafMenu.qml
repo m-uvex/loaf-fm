@@ -115,8 +115,19 @@ LoafPopup {
         var total = 2 * menu.contentPadding;
         if (menu.headerBar && menu.headerBar.visible)
             total += menu.headerBar.implicitHeight + 6;
-        if (!opts || opts.length === 0)
-            return total;
+        if (!opts || opts.length === 0) {
+            // Static-child menus have no model rows. Measure their children so
+            // reposition() still keeps them inside the window.
+            if (contentHost && contentHost.children) {
+                for (var j = 0; j < contentHost.children.length; ++j) {
+                    var ch = contentHost.children[j];
+                    if (!ch || !ch.visible || ch === rowsView || ch === headerHost)
+                        continue;
+                    total += Math.max(0, ch.implicitHeight > 0 ? ch.implicitHeight : (ch.height || 0)) + 4;
+                }
+            }
+            return Math.min(total, menu.maxMenuHeight);
+        }
         for (var i = 0; i < opts.length; ++i) {
             total += 36;
             if (opts[i] && opts[i].separatorBefore)

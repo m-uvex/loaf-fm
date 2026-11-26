@@ -621,7 +621,7 @@ Item {
             }
 
             Rectangle {
-                visible: pane.selectedCount > 0
+                visible: pane.selectedCount > 0 && pane.width >= 420
                 Layout.preferredHeight: 28
                 Layout.preferredWidth: selLabel.implicitWidth + 20
                 radius: theme.radiusFull
@@ -646,6 +646,7 @@ Item {
             }
 
             Rectangle {
+                visible: pane.width >= 420
                 Layout.preferredHeight: 28
                 Layout.preferredWidth: countLabel.implicitWidth + 18
                 radius: theme.radiusFull

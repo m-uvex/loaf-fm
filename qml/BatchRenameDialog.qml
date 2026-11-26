@@ -7,7 +7,7 @@ import app.loaf
 LoafDialog {
     id: dlg
     title: qsTr("Rename %n item(s)", "", items.length)
-    dialogWidth: Math.min(window.width - 80, 620)
+    dialogWidth: 620
 
     // [{ path, name, is_dir }]
     property var items: []

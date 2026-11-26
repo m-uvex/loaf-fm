@@ -9,7 +9,7 @@ import app.loaf
 // stay present but disabled, with the reason spelled out underneath.
 LoafDialog {
     id: dlg
-    dialogWidth: Math.min(window.width - 80, 520)
+    dialogWidth: Math.min(window.width - 80, 480)
 
     property var paths: []
     property var info: ({})
