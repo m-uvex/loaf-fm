@@ -522,10 +522,88 @@ fn staging_name(dst: &Path, tag: &str) -> PathBuf {
     unreachable!()
 }
 
+/// Test-only injection points. The tags name the exact step that fails; a
+/// thread-local keeps parallel tests from tripping over each other.
+#[cfg(test)]
+mod hooks {
+    use std::cell::RefCell;
+    thread_local! {
+        pub static FAILS: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
+    }
+    pub fn fail(tag: &'static str) -> bool {
+        FAILS.with(|f| f.borrow().contains(&tag))
+    }
+    pub fn set(tags: &[&'static str]) {
+        FAILS.with(|f| *f.borrow_mut() = tags.to_vec());
+    }
+}
+
+/// Returns an injected error at the named step in test builds; a no-op otherwise.
+fn injected_failure(_tag: &'static str) -> io::Result<()> {
+    #[cfg(test)]
+    if hooks::fail(_tag) {
+        return Err(io::Error::from_raw_os_error(libc::EIO));
+    }
+    Ok(())
+}
+
+/// Undo a half-finished replace. `old_exists` is false when the original
+/// could not be set aside, so there is nothing to restore from there.
+/// Returns the steps that failed (empty means a clean rollback).
+fn restore_staging(
+    staged: &Path,
+    old: &Path,
+    dst: &Path,
+    src: &Path,
+    is_move: bool,
+    old_exists: bool,
+) -> Vec<String> {
+    let mut problems = Vec::new();
+    if old_exists && fs::symlink_metadata(dst).is_err() {
+        if let Err(e) = injected_failure("restore-old").and_then(|_| fs::rename(old, dst)) {
+            problems.push(format!(
+                "restore {} from {}: {}",
+                dst.display(),
+                old.display(),
+                e
+            ));
+        }
+    }
+    let undo = if is_move {
+        move_path(staged, src, &Silent).map(|_| ())
+    } else {
+        remove_tree(staged)
+    };
+    if let Err(e) = undo {
+        problems.push(format!("undo staged copy {}: {}", staged.display(), e));
+    }
+    problems
+}
+
+/// A failed rollback strands data, so name both staging paths in the error:
+/// the user can still recover either copy by hand.
+fn replace_error(err: io::Error, staged: &Path, old: &Path, problems: &[String]) -> io::Error {
+    if problems.is_empty() {
+        return err;
+    }
+    io::Error::new(
+        err.kind(),
+        format!(
+            "{}; rollback failed ({}); recoverable copies: staged {} and old {}",
+            err,
+            problems.join("; "),
+            staged.display(),
+            old.display()
+        ),
+    )
+}
+
 /// Replaces an existing `dst` with `src` (copied or moved) without ever
 /// leaving the user with neither: the new data is staged next to `dst`, the
 /// old item is set aside, the new one renamed in, and only then is the old
-/// one deleted. Any failure restores the original.
+/// one deleted. A failure before the final rename restores the original;
+/// deleting the old copy afterwards is only a warning because the new data
+/// is already in place.
 pub fn replace(src: &Path, dst: &Path, is_move: bool, mon: &dyn Monitor) -> io::Result<()> {
     if src == dst {
         return Ok(());
@@ -544,24 +622,24 @@ pub fn replace(src: &Path, dst: &Path, is_move: bool, mon: &dyn Monitor) -> io::
     }
     let old = staging_name(dst, "old");
     if let Err(e) = rename_noreplace(dst, &old) {
-        // Put things back the way they were.
-        if is_move {
-            let _ = move_path(&staged, src, &Silent);
-        } else {
-            let _ = remove_tree(&staged);
-        }
-        return Err(e);
+        let problems = restore_staging(&staged, &old, dst, src, is_move, false);
+        return Err(replace_error(e, &staged, &old, &problems));
     }
-    if let Err(e) = rename_noreplace(&staged, dst) {
-        let _ = rename_noreplace(&old, dst);
-        if is_move {
-            let _ = move_path(&staged, src, &Silent);
-        } else {
-            let _ = remove_tree(&staged);
-        }
-        return Err(e);
+    if let Err(e) = injected_failure("staged-to-dst").and_then(|_| rename_noreplace(&staged, dst)) {
+        let problems = restore_staging(&staged, &old, dst, src, is_move, true);
+        return Err(replace_error(e, &staged, &old, &problems));
     }
-    remove_tree(&old)
+    // The new data is at dst now. A stale old copy is recoverable, not a
+    // failed transfer: report it and keep the successful result.
+    if let Err(e) = injected_failure("old-delete").and_then(|_| remove_tree(&old)) {
+        eprintln!(
+            "loaf: replaced {} but could not remove old copy {}: {}",
+            dst.display(),
+            old.display(),
+            e
+        );
+    }
+    Ok(())
 }
 
 /// Replaces `dst` with a symlink to `src`. Refuses when `dst` already is
@@ -821,6 +899,69 @@ mod tests {
 
         replace(&d.join("a/photos"), &d.join("b/photos"), true, &Silent).unwrap();
         assert!(!d.join("a/photos").exists(), "move removes source");
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn replace_final_rename_failure_rolls_back() {
+        let d = tmpdir("rollback");
+        fs::write(d.join("src.txt"), b"new").unwrap();
+        fs::write(d.join("dst.txt"), b"old").unwrap();
+        hooks::set(&["staged-to-dst"]);
+        let err = replace(&d.join("src.txt"), &d.join("dst.txt"), true, &Silent).unwrap_err();
+        hooks::set(&[]);
+        assert_eq!(err.raw_os_error(), Some(libc::EIO));
+        assert_eq!(
+            fs::read(d.join("dst.txt")).unwrap(),
+            b"old",
+            "original restored"
+        );
+        assert_eq!(
+            fs::read(d.join("src.txt")).unwrap(),
+            b"new",
+            "new data kept"
+        );
+        assert!(!fs::read_dir(&d)
+            .unwrap()
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().starts_with(".loaf-")));
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn replace_failed_rollback_names_both_staging_paths() {
+        let d = tmpdir("stranded");
+        fs::write(d.join("src.txt"), b"new").unwrap();
+        fs::write(d.join("dst.txt"), b"old").unwrap();
+        let dst = d.join("dst.txt");
+        let staged = staging_name(&dst, "new");
+        let old = staging_name(&dst, "old");
+        hooks::set(&["staged-to-dst", "restore-old"]);
+        let err = replace(&d.join("src.txt"), &dst, true, &Silent).unwrap_err();
+        hooks::set(&[]);
+        let msg = err.to_string();
+        assert!(msg.contains(&staged.to_string_lossy().to_string()), "{msg}");
+        assert!(msg.contains(&old.to_string_lossy().to_string()), "{msg}");
+        // The staged copy was moved back to the source; the original is at old.
+        assert_eq!(fs::read(d.join("src.txt")).unwrap(), b"new");
+        assert_eq!(fs::read(&old).unwrap(), b"old");
+        assert!(!dst.exists());
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn replace_old_delete_failure_is_only_a_warning() {
+        let d = tmpdir("old-left");
+        fs::write(d.join("src.txt"), b"new").unwrap();
+        fs::write(d.join("dst.txt"), b"old").unwrap();
+        let dst = d.join("dst.txt");
+        let old = staging_name(&dst, "old");
+        hooks::set(&["old-delete"]);
+        let result = replace(&d.join("src.txt"), &dst, false, &Silent);
+        hooks::set(&[]);
+        assert!(result.is_ok(), "new data is already at dst: {:?}", result);
+        assert_eq!(fs::read(&dst).unwrap(), b"new");
+        assert_eq!(fs::read(&old).unwrap(), b"old", "stale copy is recoverable");
         fs::remove_dir_all(&d).unwrap();
     }
 

@@ -3893,6 +3893,31 @@ pub fn batch_rename_pairs(pairs: &[(PathBuf, PathBuf)]) -> Result<(), String> {
     Ok(())
 }
 
+/// A successful move stays undoable even when it replaced an item: the moved
+/// data can go back to its source. (The overwritten copy itself is gone.)
+fn undoable_pair(mode: &str, overwrite: bool) -> bool {
+    !overwrite || mode == "move"
+}
+
+/// Builds the undo entry that `finish_op` turns into `can_undo`. Kept pure so
+/// a partially completed transfer is covered by unit tests.
+fn transfer_undo(mode: &str, pairs: Vec<(PathBuf, PathBuf)>) -> Option<UndoEntry> {
+    if pairs.is_empty() {
+        return None;
+    }
+    let action = match mode {
+        "move" => UndoAction::Move(pairs),
+        "link" => UndoAction::Create(pairs.into_iter().map(|(_, t)| t).collect()),
+        _ => UndoAction::Copy(pairs),
+    };
+    let label = match mode {
+        "move" => Message::key(MessageKey::UndoMove).to_string(),
+        "link" => Message::key(MessageKey::UndoLink).to_string(),
+        _ => Message::key(MessageKey::UndoCopy).to_string(),
+    };
+    Some(UndoEntry { label, action })
+}
+
 fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: &str) -> Outcome {
     let (bytes, _) = if mode == "link" {
         (0, 0)
@@ -3953,7 +3978,7 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
         };
         match result {
             Ok(()) => {
-                if !overwrite {
+                if undoable_pair(mode, overwrite) {
                     pairs.push((src.clone(), target));
                 }
             }
@@ -4000,19 +4025,7 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
                 .to_string(),
         )
     };
-    if n > 0 {
-        let action = match mode {
-            "move" => UndoAction::Move(pairs),
-            "link" => UndoAction::Create(pairs.into_iter().map(|(_, t)| t).collect()),
-            _ => UndoAction::Copy(pairs),
-        };
-        let label = match mode {
-            "move" => Message::key(MessageKey::UndoMove).to_string(),
-            "link" => Message::key(MessageKey::UndoLink).to_string(),
-            _ => Message::key(MessageKey::UndoCopy).to_string(),
-        };
-        o.undo = Some(UndoEntry { label, action });
-    }
+    o.undo = transfer_undo(mode, pairs);
     o.result = serde_json::json!({"created": created, "mode": mode});
     o
 }
@@ -4522,6 +4535,24 @@ mod tests {
         assert!(validate_name("a/b").is_err());
         assert!(validate_name("..").is_err());
         assert_eq!(validate_name("  ok.txt ").unwrap(), "ok.txt");
+    }
+
+    #[test]
+    fn partial_overwrite_moves_remain_undoable() {
+        let pairs = vec![(PathBuf::from("/tmp/src/a"), PathBuf::from("/tmp/dst/a"))];
+        assert!(
+            undoable_pair("move", true),
+            "overwrite move still has an undo pair"
+        );
+        assert!(undoable_pair("move", false));
+        assert!(!undoable_pair("copy", true));
+        // An undo entry is what makes finish_op set can_undo.
+        let undo = transfer_undo("move", pairs.clone()).expect("can_undo");
+        assert!(matches!(undo.action, UndoAction::Move(p) if p == pairs));
+        assert!(
+            transfer_undo("move", vec![]).is_none(),
+            "nothing done: nothing to undo"
+        );
     }
 
     #[test]
