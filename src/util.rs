@@ -20,6 +20,14 @@ pub fn lock_strict<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().expect("operation-state lock poisoned")
 }
 
+/// Emits a one-line duration when `LOAF_TIMING=1`, so startup work can be
+/// measured without leaving instrumentation in the normal path.
+pub fn timing(label: &str, started: std::time::Instant) {
+    if std::env::var_os("LOAF_TIMING").is_some() {
+        eprintln!("loaf-timing: {label} {} ms", started.elapsed().as_millis());
+    }
+}
+
 /// Finds an executable on `$PATH` (plus the usual NixOS profile locations
 /// for when Loaf is started outside a login shell). Cached.
 pub fn which(name: &str) -> Option<PathBuf> {

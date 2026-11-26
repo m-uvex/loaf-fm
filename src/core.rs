@@ -559,6 +559,7 @@ impl Outcome {
 pub struct CoreRust {
     is_dark: bool,
     wallpaper_colors_json: QString,
+    wallpaper_sources_json: QString,
     hostname: QString,
     pc_name: QString,
     device_type: QString,
@@ -594,6 +595,25 @@ pub struct CoreRust {
     network_generation: Arc<AtomicU64>,
     size_generation: Arc<AtomicU64>,
     device_watcher: Option<watcher::DeviceWatcher>,
+    /// Owns the `gdbus monitor` child; dropping it kills the monitor so no
+    /// process is left behind when the core is destroyed.
+    theme_monitor: Option<ThemeMonitor>,
+}
+
+/// Stop flag and child handle for the system colour-scheme monitor.
+struct ThemeMonitor {
+    stop: Arc<AtomicBool>,
+    child: Option<std::process::Child>,
+}
+
+impl Drop for ThemeMonitor {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(child) = self.child.as_mut() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
 }
 
 impl Default for CoreRust {
@@ -602,7 +622,11 @@ impl Default for CoreRust {
             // Last known values: detecting them spawns gsettings/gdbus, which must
             // not block the first frame. refresh_system_theme() corrects them.
             is_dark: state::get_bool("systemDark", false),
-            wallpaper_colors_json: QString::from(&*theme::read_wallpaper_colors()),
+            // Wallpaper probing shells out to hyprctl/awww/gsettings and can
+            // decode an image; never do that while constructing the GUI object.
+            // The last computed palette is persisted by reload_wallpaper_colors.
+            wallpaper_colors_json: QString::from(&*state::get_or("wallpaperColors", "{}")),
+            wallpaper_sources_json: QString::from(&*state::get_or("wallpaperSources", "[]")),
             hostname: QString::from(&*theme::read_system_hostname()),
             pc_name: QString::from(&*state::get("pcName").unwrap_or_default()),
             device_type: QString::from(theme::detect_device_type()),
@@ -634,6 +658,7 @@ impl Default for CoreRust {
             network_generation: Arc::new(AtomicU64::new(0)),
             size_generation: Arc::new(AtomicU64::new(0)),
             device_watcher: None,
+            theme_monitor: None,
         }
     }
 }
@@ -1237,22 +1262,36 @@ impl qobject::LoafCore {
         });
     }
 
-    pub fn reload_wallpaper_colors(mut self: Pin<&mut Self>) -> bool {
+    /// Requests a palette refresh. All probes (and any image decode) run on a
+    /// worker thread; the result is queued back to the GUI thread. Returns
+    /// true when the refresh was queued.
+    pub fn reload_wallpaper_colors(self: Pin<&mut Self>) -> bool {
         icons::reload_system_theme();
-        let preferred = state::get("wallpaperPaletteSource").unwrap_or_default();
-        let Some((_, content, _)) = theme::read_wallpaper_colors_source_for(&preferred) else {
-            return false;
-        };
-        if content == self.wallpaper_colors_json().to_string() {
-            return false;
-        }
-        self.as_mut().set_wallpaper_colors_json(q(&content));
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let t = Instant::now();
+            let preferred = state::get("wallpaperPaletteSource").unwrap_or_default();
+            let content =
+                theme::read_wallpaper_colors_source_for(&preferred).map(|(_, content, _)| content);
+            let sources = theme::wallpaper_color_sources_json();
+            util::timing("wallpaper:reload-probes", t);
+            let _ = thread.queue(move |mut core| {
+                core.as_mut().rust_mut().wallpaper_sources_json = q(&sources);
+                state::set("wallpaperSources", &sources);
+                if let Some(content) = content {
+                    if core.wallpaper_colors_json().to_string() != content {
+                        core.as_mut().set_wallpaper_colors_json(q(&content));
+                        state::set("wallpaperColors", &content);
+                    }
+                }
+            });
+        });
         true
     }
 
     #[allow(non_snake_case)]
     pub fn wallpaperPaletteSourcesJson(&self) -> QString {
-        q(&theme::wallpaper_color_sources_json())
+        self.wallpaper_sources_json.clone()
     }
 
     pub fn resolve_icon(&self, theme_name: &QString, name: &QString) -> QString {
@@ -4347,9 +4386,26 @@ impl cxx_qt::Initialize for qobject::LoafCore {
         self.as_mut().refresh_smb_discovery();
         self.as_mut().refresh_frequent_dirs();
         self.as_mut().update_trash_empty();
-        // Warm the application cache off the UI thread.
-        std::thread::spawn(|| {
+        // Warm the application cache and wallpaper palette off the UI thread.
+        // The probe shells out to hyprctl/awww/gsettings and may decode an image;
+        // doing it in the GUI constructor delayed the first frame.
+        let t_warm = self.qt_thread();
+        std::thread::spawn(move || {
+            let t = Instant::now();
             let _ = apps::all();
+            util::timing("warmup:apps", t);
+            let t = Instant::now();
+            let colors = theme::read_wallpaper_colors();
+            let sources = theme::wallpaper_color_sources_json();
+            util::timing("warmup:wallpaper-probes", t);
+            let _ = t_warm.queue(move |mut core| {
+                core.as_mut().rust_mut().wallpaper_sources_json = q(&sources);
+                state::set("wallpaperSources", &sources);
+                if core.wallpaper_colors_json().to_string() != colors {
+                    core.as_mut().set_wallpaper_colors_json(q(&colors));
+                    state::set("wallpaperColors", &colors);
+                }
+            });
         });
         let t = self.qt_thread();
         let dw = watcher::DeviceWatcher::new(move || {
@@ -4361,6 +4417,9 @@ impl cxx_qt::Initialize for qobject::LoafCore {
         self.as_mut().load_drives();
         // Monitor real-time system color-scheme changes (desktop portal & gsettings)
         let t_portal = self.qt_thread();
+        let t_monitor = self.qt_thread();
+        let stop = Arc::new(AtomicBool::new(false));
+        let thread_stop = stop.clone();
         std::thread::Builder::new()
             .name("loaf-theme-monitor".into())
             .spawn(move || {
@@ -4378,10 +4437,21 @@ impl cxx_qt::Initialize for qobject::LoafCore {
                     .stderr(std::process::Stdio::null())
                     .spawn()
                 {
+                    let stdout = child.stdout.take();
+                    // The core owns the child; dropping it stops the monitor.
+                    let _ = t_monitor.queue(move |mut core| {
+                        core.as_mut().rust_mut().theme_monitor = Some(ThemeMonitor {
+                            stop,
+                            child: Some(child),
+                        });
+                    });
                     use std::io::{BufRead, BufReader};
-                    if let Some(stdout) = child.stdout.take() {
+                    if let Some(stdout) = stdout {
                         let reader = BufReader::new(stdout);
                         for line in reader.lines().map_while(Result::ok) {
+                            if thread_stop.load(Ordering::Relaxed) {
+                                break;
+                            }
                             if line.contains("color-scheme") || line.contains("SettingChanged") {
                                 let dark = theme::detect_system_dark_mode();
                                 let _ = t_portal.queue(move |mut core| {

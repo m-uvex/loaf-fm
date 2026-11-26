@@ -2533,9 +2533,25 @@ Item {
         if (accentName === "wallpaper" && typeof core !== "undefined" && core)
             core.reload_wallpaper_colors();
     }
+    // Probing happens on a worker thread; refresh the settings combo when the
+    // palette arrives instead of re-probing on the GUI thread here.
+    function refreshWallpaperPaletteSources() {
+        if (typeof core === "undefined" || !core)
+            return;
+        try {
+            availableWallpaperPaletteSources =
+                JSON.parse(core.wallpaperPaletteSourcesJson() || "[]");
+        } catch (e) {
+            availableWallpaperPaletteSources = [];
+        }
+    }
+    Connections {
+        target: typeof core !== "undefined" ? core : null
+        function onWallpaper_colors_jsonChanged() { theme.refreshWallpaperPaletteSources() }
+    }
     // Wallpaper tools (hyprpaper, awww, swaybg, ...) don't announce changes,
-    // so re-check periodically while the wallpaper palette is in use. The
-    // image colour is cached by path + mtime, so a quiet check is cheap.
+    // so re-check periodically while the wallpaper palette is in use. Reloads
+    // are asynchronous, so a quiet check never blocks a frame.
     property Timer wallpaperPoll: Timer {
         interval: 10000
         repeat: true

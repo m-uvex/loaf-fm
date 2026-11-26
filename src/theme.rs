@@ -1134,13 +1134,30 @@ pub fn wallpaper_color_sources(home: &Path) -> Vec<WallpaperSourceEntry> {
     }
 
     // The actual wallpaper image, from whichever wallpaper tool is running.
-    // Live daemons first, then desktop environments' saved wallpaper.
+    // Live daemons first, then desktop environments' saved wallpaper. Each
+    // probe shells out or scans /proc; time them so LOAF_TIMING can show which
+    // one dominates startup.
+    let t = std::time::Instant::now();
+    let hyprpaper = hyprpaper_wallpaper(home);
+    crate::util::timing("wallpaper:hyprpaper-probe", t);
+    let t = std::time::Instant::now();
+    let awww = awww_wallpaper();
+    crate::util::timing("wallpaper:awww-probe", t);
+    let t = std::time::Instant::now();
+    let swaybg = swaybg_wallpaper();
+    crate::util::timing("wallpaper:swaybg-probe", t);
+    let t = std::time::Instant::now();
+    let kde = kde_wallpaper(home);
+    crate::util::timing("wallpaper:kde-probe", t);
+    let t = std::time::Instant::now();
+    let gnome = gnome_wallpaper();
+    crate::util::timing("wallpaper:gnome-probe", t);
     let image_sources: [(&str, &str, Option<PathBuf>); 5] = [
-        ("hyprpaper", "hyprpaper", hyprpaper_wallpaper(home)),
-        ("awww", "awww", awww_wallpaper()),
-        ("swaybg", "swaybg", swaybg_wallpaper()),
-        ("kde-wallpaper", "KDE Plasma wallpaper", kde_wallpaper(home)),
-        ("gnome-wallpaper", "GNOME wallpaper", gnome_wallpaper()),
+        ("hyprpaper", "hyprpaper", hyprpaper),
+        ("awww", "awww", awww),
+        ("swaybg", "swaybg", swaybg),
+        ("kde-wallpaper", "KDE Plasma wallpaper", kde),
+        ("gnome-wallpaper", "GNOME wallpaper", gnome),
     ];
     for (id, label, path) in image_sources {
         if let Some(path) = path.filter(|p| p.is_file()) {
@@ -1198,20 +1215,27 @@ fn load_source(entry: &WallpaperSourceEntry) -> Option<String> {
 }
 
 /// Seed colour for an image, cached by (path, mtime) so polling stays cheap.
+/// Image decoding is slow; the cache lock must not be held while it runs or
+/// parallel palette reads queue up behind a single decode.
 fn image_seed_cached(path: &str, mtime: u64) -> Option<String> {
+    cached_seed(path, mtime, || crate::native::ffi::image_seed_color(path))
+}
+
+fn cached_seed(path: &str, mtime: u64, decode: impl FnOnce() -> String) -> Option<String> {
     use std::sync::Mutex;
     static CACHE: Mutex<Option<(String, u64, String)>> = Mutex::new(None);
-    let mut cache = CACHE.lock().ok()?;
-    if let Some((p, m, seed)) = cache.as_ref() {
+    if let Some((p, m, seed)) = crate::util::lock(&CACHE).as_ref() {
         if p == path && *m == mtime {
             return Some(seed.clone());
         }
     }
-    let seed = crate::native::ffi::image_seed_color(path);
+    let t = std::time::Instant::now();
+    let seed = decode();
+    crate::util::timing("wallpaper:image-decode", t);
     if seed.is_empty() {
         return None;
     }
-    *cache = Some((path.to_string(), mtime, seed.clone()));
+    *crate::util::lock(&CACHE) = Some((path.to_string(), mtime, seed.clone()));
     Some(seed)
 }
 
@@ -1231,7 +1255,9 @@ fn command_stdout(program: &str, args: &[&str]) -> Option<String> {
         .stderr(std::process::Stdio::null())
         .output()
         .ok()?;
-    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 /// hyprpaper: ask the running daemon via `hyprctl`, else read its config.
@@ -1268,7 +1294,9 @@ pub fn parse_hyprpaper_conf(conf: &str) -> Option<String> {
             in_block = false;
             continue;
         }
-        let Some((key, value)) = line.split_once('=') else { continue };
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
         let (key, value) = (key.trim(), value.trim());
         if in_block && key == "path" && !value.is_empty() {
             return Some(value.to_string());
@@ -1303,7 +1331,9 @@ fn swaybg_wallpaper() -> Option<PathBuf> {
         if !fs::read_to_string(dir.join("comm")).is_ok_and(|c| c.trim() == "swaybg") {
             continue;
         }
-        let Ok(raw) = fs::read(dir.join("cmdline")) else { continue };
+        let Ok(raw) = fs::read(dir.join("cmdline")) else {
+            continue;
+        };
         let args: Vec<String> = raw
             .split(|b| *b == 0)
             .map(|a| String::from_utf8_lossy(a).into_owned())
@@ -1330,7 +1360,8 @@ pub fn parse_swaybg_args(args: &[String]) -> Option<String> {
 
 /// KDE Plasma: the image plugin's `Image=` in the desktop applets config.
 fn kde_wallpaper(home: &Path) -> Option<PathBuf> {
-    let conf = fs::read_to_string(home.join(".config/plasma-org.kde.plasma.desktop-appletsrc")).ok()?;
+    let conf =
+        fs::read_to_string(home.join(".config/plasma-org.kde.plasma.desktop-appletsrc")).ok()?;
     parse_kde_appletsrc(&conf).map(|p| expand_home(&p, home))
 }
 
@@ -1355,13 +1386,22 @@ pub fn parse_kde_appletsrc(conf: &str) -> Option<String> {
 
 /// GNOME: `picture-uri-dark` in dark mode, else `picture-uri`.
 fn gnome_wallpaper() -> Option<PathBuf> {
-    let dark = command_stdout("gsettings", &["get", "org.gnome.desktop.interface", "color-scheme"])
-        .map(|s| s.contains("dark"))
-        .unwrap_or(false);
-    let keys: &[&str] = if dark { &["picture-uri-dark", "picture-uri"] } else { &["picture-uri"] };
+    let dark = command_stdout(
+        "gsettings",
+        &["get", "org.gnome.desktop.interface", "color-scheme"],
+    )
+    .map(|s| s.contains("dark"))
+    .unwrap_or(false);
+    let keys: &[&str] = if dark {
+        &["picture-uri-dark", "picture-uri"]
+    } else {
+        &["picture-uri"]
+    };
     let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
     for key in keys {
-        if let Some(out) = command_stdout("gsettings", &["get", "org.gnome.desktop.background", key]) {
+        if let Some(out) =
+            command_stdout("gsettings", &["get", "org.gnome.desktop.background", key])
+        {
             let p = expand_home(&out, &home);
             if p.is_file() {
                 return Some(p);
@@ -1379,6 +1419,13 @@ pub fn read_wallpaper_colors_source() -> Option<(String, String, u64)> {
 /// Returns (source_path, content, mtime_secs) for `preferred`, falling back to
 /// the first available source when it is missing or `preferred` is "auto"/empty.
 pub fn read_wallpaper_colors_source_for(preferred: &str) -> Option<(String, String, u64)> {
+    let t = std::time::Instant::now();
+    let result = read_source_for_inner(preferred);
+    crate::util::timing("wallpaper:read-source", t);
+    result
+}
+
+fn read_source_for_inner(preferred: &str) -> Option<(String, String, u64)> {
     let home_string = std::env::var("HOME").unwrap_or_default();
     let home = Path::new(&home_string);
     let sources = wallpaper_color_sources(home);
@@ -1470,17 +1517,25 @@ mod tests {
             Some("~/w.jpg")
         );
         assert_eq!(
-            parse_hyprpaper_conf("wallpaper {\n    monitor = DP-1\n    path = ~/x.png # hi\n}\n").as_deref(),
+            parse_hyprpaper_conf("wallpaper {\n    monitor = DP-1\n    path = ~/x.png # hi\n}\n")
+                .as_deref(),
             Some("~/x.png")
         );
         assert_eq!(
-            parse_awww_query("eDP-1: 1920x1080, scale: 1, currently displaying: image: /w/c.jpg\n").as_deref(),
+            parse_awww_query("eDP-1: 1920x1080, scale: 1, currently displaying: image: /w/c.jpg\n")
+                .as_deref(),
             Some("/w/c.jpg")
         );
-        let args: Vec<String> = ["swaybg", "-m", "fill", "-i", "/w/d.png"].iter().map(|s| s.to_string()).collect();
+        let args: Vec<String> = ["swaybg", "-m", "fill", "-i", "/w/d.png"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         assert_eq!(parse_swaybg_args(&args).as_deref(), Some("/w/d.png"));
         assert_eq!(
-            parse_kde_appletsrc("[Containments][1][Wallpaper][org.kde.image][General]\nImage=file:///w/e.png\n").as_deref(),
+            parse_kde_appletsrc(
+                "[Containments][1][Wallpaper][org.kde.image][General]\nImage=file:///w/e.png\n"
+            )
+            .as_deref(),
             Some("file:///w/e.png")
         );
         assert_eq!(
@@ -1563,5 +1618,44 @@ mod tests {
         }
 
         fs::remove_dir_all(home).expect("remove temporary home");
+    }
+
+    #[test]
+    fn image_seed_cache_never_blocks_on_a_decode() {
+        use std::sync::mpsc;
+        use std::time::{Duration, Instant};
+
+        let (entered_tx, entered_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel::<()>();
+        let slow = std::thread::spawn(move || {
+            cached_seed("/loaf/test/slow-image.png", 1, || {
+                entered_tx.send(()).expect("signal decode start");
+                release_rx.recv().expect("wait for release");
+                "#123456".to_string()
+            })
+        });
+        entered_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("slow decode started");
+
+        let t = Instant::now();
+        let fast = cached_seed("/loaf/test/fast-image.png", 1, || "#abcdef".to_string());
+        let waited = t.elapsed();
+        release_tx.send(()).expect("release slow decode");
+        assert_eq!(fast.as_deref(), Some("#abcdef"));
+        assert_eq!(
+            slow.join().expect("slow decode thread").as_deref(),
+            Some("#123456")
+        );
+        assert!(
+            waited < Duration::from_millis(500),
+            "cache lock blocked a reader for {waited:?}"
+        );
+
+        // A cache hit must not decode again.
+        assert_eq!(
+            cached_seed("/loaf/test/slow-image.png", 1, || "#000000".to_string()).as_deref(),
+            Some("#123456")
+        );
     }
 }
