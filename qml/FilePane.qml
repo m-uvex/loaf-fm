@@ -58,6 +58,7 @@ Item {
         // hidden items must not stay selected (Delete would hit them).
         onFilter_textChanged: Qt.callLater(pane.trimSelection)
         onShow_hiddenChanged: Qt.callLater(pane.trimSelection)
+        onShow_backupChanged: Qt.callLater(pane.trimSelection)
         onSort_byChanged: pane.updateVisualRows()
         onItem_countChanged: pane.updateVisualRows()
         onModelReset: pane.updateVisualRows()
@@ -125,6 +126,57 @@ Item {
 
     function resetColWidth(key) {
         pane.setColWidth(key, pane.defaultColumnWidth(key), true);
+    }
+
+    // Columns chosen in View > Columns. Stored under the shared
+    // listVisibleColumns key so the chooser and the detail list agree.
+    readonly property var optionalColumns: [
+        { key: "modified", label: qsTr("Date Modified"), minWidth: 560 },
+        { key: "type", label: qsTr("Type"), minWidth: 720 },
+        { key: "size", label: qsTr("Size"), minWidth: 640 }
+    ]
+    property var visibleColumnKeys: pane.loadVisibleColumns()
+
+    function columnMinWidth(key) {
+        for (var i = 0; i < pane.optionalColumns.length; ++i) {
+            if (pane.optionalColumns[i].key === key)
+                return pane.optionalColumns[i].minWidth;
+        }
+        return 0;
+    }
+
+    function loadVisibleColumns() {
+        try {
+            var raw = typeof core !== "undefined" && core ? core.get_setting("listVisibleColumns") : "";
+            var parsed = JSON.parse(raw || "[]");
+            if (Array.isArray(parsed))
+                return parsed.filter(function(k) { return pane.columnMinWidth(k) > 0; });
+        } catch (e) {}
+        return ["modified", "type", "size"];
+    }
+
+    function columnVisible(key) {
+        return pane.visibleColumnKeys.indexOf(key) !== -1;
+    }
+
+    function toggleColumn(key) {
+        if (pane.columnMinWidth(key) === 0)
+            return;
+        var copy = pane.visibleColumnKeys.slice();
+        var idx = copy.indexOf(key);
+        if (idx === -1)
+            copy.push(key);
+        else
+            copy.splice(idx, 1);
+        pane.visibleColumnKeys = copy;
+        if (typeof core !== "undefined" && core)
+            core.set_setting("listVisibleColumns", JSON.stringify(copy));
+    }
+
+    function resetColumns() {
+        pane.visibleColumnKeys = ["modified", "type", "size"];
+        if (typeof core !== "undefined" && core)
+            core.set_setting("listVisibleColumns", JSON.stringify(pane.visibleColumnKeys));
     }
 
     function isGroupedGrid() {
@@ -1689,9 +1741,9 @@ Item {
                     Repeater {
                         model: [
                             { key: "name", label: qsTr("Name"), fill: true, show: true, defaultAsc: true },
-                            { key: "modified", label: qsTr("Date Modified"), fill: false, show: pane.width >= 560, defaultAsc: true },
-                            { key: "type", label: qsTr("Type"), fill: false, show: pane.width >= 720, defaultAsc: true },
-                            { key: "size", label: qsTr("Size"), fill: false, show: pane.width >= 640, defaultAsc: false }
+                            { key: "modified", label: qsTr("Date Modified"), fill: false, show: pane.columnVisible("modified") && pane.width >= 560, defaultAsc: true },
+                            { key: "type", label: qsTr("Type"), fill: false, show: pane.columnVisible("type") && pane.width >= 720, defaultAsc: true },
+                            { key: "size", label: qsTr("Size"), fill: false, show: pane.columnVisible("size") && pane.width >= 640, defaultAsc: false }
                         ]
                         delegate: Item {
                             id: headerCell
@@ -2216,7 +2268,7 @@ Item {
                         }
 
                         Text {
-                            visible: pane.width >= 560
+                            visible: pane.columnVisible("modified") && pane.width >= 560
                             Layout.preferredWidth: pane.colWidth("modified")
                             Layout.minimumWidth: 56
                             text: theme.relativeTime(row.modified)
@@ -2225,7 +2277,7 @@ Item {
                             elide: Text.ElideRight
                         }
                         Text {
-                            visible: pane.width >= 720
+                            visible: pane.columnVisible("type") && pane.width >= 720
                             Layout.preferredWidth: pane.colWidth("type")
                             Layout.minimumWidth: 56
                             text: theme.categoryName(row.category)
@@ -2234,7 +2286,7 @@ Item {
                             elide: Text.ElideRight
                         }
                         Text {
-                            visible: pane.width >= 640
+                            visible: pane.columnVisible("size") && pane.width >= 640
                             Layout.preferredWidth: pane.colWidth("size")
                             Layout.minimumWidth: 56
                             text: row.size_str

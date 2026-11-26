@@ -36,6 +36,7 @@ pub mod qobject {
         #[qproperty(bool, can_go_back)]
         #[qproperty(bool, can_go_forward)]
         #[qproperty(bool, show_hidden)]
+        #[qproperty(bool, show_backup)]
         #[qproperty(QString, group_by)]
         #[qproperty(bool, group_ascending)]
         #[qproperty(QString, sort_by)]
@@ -156,6 +157,8 @@ pub mod qobject {
         fn set_picker_rules(self: Pin<&mut LoafEngine>, filter_json: &QString, dir_only: bool);
         #[qinvokable]
         fn toggle_show_hidden(self: Pin<&mut LoafEngine>);
+        #[qinvokable]
+        fn toggle_show_backup(self: Pin<&mut LoafEngine>);
         #[qinvokable]
         fn set_group(self: Pin<&mut LoafEngine>, group_by: &QString, ascending: bool);
         #[qinvokable]
@@ -344,6 +347,7 @@ pub struct PaneRust {
     can_go_back: bool,
     can_go_forward: bool,
     show_hidden: bool,
+    show_backup: bool,
     group_by: QString,
     group_ascending: bool,
     sort_by: QString,
@@ -389,6 +393,7 @@ impl Default for PaneRust {
             can_go_back: false,
             can_go_forward: false,
             show_hidden: state::get_bool("show_hidden", false),
+            show_backup: state::get_bool("show_backup", false),
             group_by: QString::from(&*state::get_or("group_by", "none")),
             group_ascending: state::get_bool("group_ascending", true),
             sort_by: QString::from(&*state::get_or("sort_by", "name")),
@@ -695,6 +700,7 @@ impl qobject::LoafEngine {
         // Lowercased once here; `visible` compares against name_lower.
         let filter = listing::lower_filter(&self.filter_text().to_string());
         let show_hidden = *self.show_hidden();
+        let show_backup = *self.show_backup();
         // Trash, recent and search lists show everything they found.
         let honour_hidden = matches!(self.loc, Loc::Dir(_) | Loc::Archive { .. } | Loc::Mtp(_));
         let dir_only = *self.dir_only();
@@ -720,7 +726,7 @@ impl qobject::LoafEngine {
         };
         self.all
             .iter()
-            .filter(|e| listing::visible(e, show_hidden || !honour_hidden, &filter))
+            .filter(|e| listing::visible(e, show_hidden || !honour_hidden, show_backup, &filter))
             .filter(|e| !dir_only || e.is_dir)
             .filter(|entry| {
                 portal_filter_matches_entry(entry, self.portal_filter.as_ref(), &mime_matches)
@@ -1314,6 +1320,13 @@ impl qobject::LoafEngine {
         let v = !*self.show_hidden();
         self.as_mut().set_show_hidden(v);
         state::set_bool("show_hidden", v);
+        self.refilter(true);
+    }
+
+    pub fn toggle_show_backup(mut self: Pin<&mut Self>) {
+        let v = !*self.show_backup();
+        self.as_mut().set_show_backup(v);
+        state::set_bool("show_backup", v);
         self.refilter(true);
     }
 

@@ -34,6 +34,7 @@ LoafDialog {
     property string compareHash: ""
     property var metadata: ({})
     property bool metadataLoading: false
+    property bool starred: false
     readonly property bool multiple: paths.length > 1
     readonly property string sizeKey: "props:" + paths.join("\n")
 
@@ -82,6 +83,18 @@ LoafDialog {
         dlg.activeShares = JSON.parse(core.list_shares_json() || "[]");
     }
 
+    titleButton: Component {
+        LoafButton {
+            icon: "star"
+            variant: dlg.starred ? "tonal" : "text"
+            checked: dlg.starred
+            enabled: !dlg.multiple
+            accessibleName: dlg.starred ? qsTr("Unstar item") : qsTr("Star item")
+            tooltipText: accessibleName
+            onClicked: core.set_starred(JSON.stringify(dlg.paths), !dlg.starred)
+        }
+    }
+
     function showFor(list) {
         paths = list;
         tab = 0;
@@ -95,6 +108,7 @@ LoafDialog {
         nameError = "";
         metadata = ({});
         metadataLoading = false;
+        starred = !multiple && core.is_starred(list[0]);
         info = multiple ? ({}) : JSON.parse(core.get_item_info(list[0]) || "{}");
         mode = (info.mode_bits || 0) & 0o777;
         nameText = info.name || "";
@@ -171,6 +185,10 @@ LoafDialog {
         }
         function onShare_link_ready() { dlg.refreshShares(); }
         function onShare_link_error(message) { dlg.nameError = message; }
+        function onStarred_changed() {
+            if (!dlg.multiple && dlg.paths.length === 1)
+                dlg.starred = core.is_starred(dlg.paths[0]);
+        }
     }
 
     Connections {

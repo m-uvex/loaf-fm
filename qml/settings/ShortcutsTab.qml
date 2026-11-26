@@ -74,6 +74,7 @@ ColumnLayout {
                 { id: "search", label: qsTr("Search"), desc: qsTr("Filter or search files") },
                 { id: "refresh", label: qsTr("Reload"), desc: qsTr("Refresh the current directory") },
                 { id: "refreshAlt", label: qsTr("Reload (alternate)"), desc: qsTr("Secondary shortcut for refreshing") },
+                { id: "openTerminal", label: qsTr("Open in Terminal"), desc: qsTr("Open a terminal in the current folder") },
                 { id: "bookmark", label: qsTr("Bookmark folder"), desc: qsTr("Add current folder to sidebar") }
             ]
         },
@@ -87,6 +88,7 @@ ColumnLayout {
                 { id: "cloneQuickLook", label: qsTr("Clone Quick Look"), desc: qsTr("Open another preview of the current Quick Look item") },
                 { id: "closeQuickLook", label: qsTr("Close Quick Look"), desc: qsTr("Close the most recently opened Quick Look preview") },
                 { id: "toggleHidden", label: qsTr("Show hidden files"), desc: qsTr("Toggle dotfile visibility") },
+                { id: "toggleBackup", label: qsTr("Show backup files"), desc: qsTr("Toggle editor backup files ending in ~") },
                 { id: "newTab", label: qsTr("New tab"), desc: qsTr("Open a new tab") },
                 { id: "closeTab", label: qsTr("Close tab"), desc: qsTr("Close the active tab") },
                 { id: "nextTab", label: qsTr("Next tab"), desc: qsTr("Switch to the next tab") },

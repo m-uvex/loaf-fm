@@ -36,6 +36,7 @@ ApplicationWindow {
     property bool keyboardNavActive: false
     property bool splitView: false
     readonly property bool showHidden: activePane ? activePane.engine.show_hidden : false
+    readonly property bool showBackup: activePane ? activePane.engine.show_backup : false
 
     function toggleShowHidden() {
         viewPrefs.setHidden(!pane0.engine.show_hidden);
@@ -1314,6 +1315,7 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("invertSelection"); enabled: window.gridKeyboardReady && window.keysReady; onActivated: window.activePane.invertSelection() }
     Shortcut { sequence: theme.shortcutFor("selectPattern"); enabled: window.gridKeyboardReady && window.keysReady; onActivated: patternModal.openFor() }
     Shortcut { sequence: theme.shortcutFor("toggleHidden"); enabled: window.keysReady; onActivated: engine.toggle_show_hidden() }
+    Shortcut { sequence: theme.shortcutFor("toggleBackup"); enabled: window.keysReady; onActivated: engine.toggle_show_backup() }
     Shortcut { sequences: [theme.shortcutFor("editPath"), theme.shortcutFor("editPathAlt")]; enabled: window.keysReady; onActivated: window.startEditingPath() }
     Shortcut { sequence: theme.shortcutFor("search"); enabled: window.keysReady; onActivated: { window.showFiles(); searchInput.forceActiveFocus(); searchInput.selectAll(); } }
     Shortcut {
@@ -1380,6 +1382,7 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("viewGrid"); enabled: window.keysReady; onActivated: viewPrefs.setView("grid") }
     Shortcut { sequence: theme.shortcutFor("viewList"); enabled: window.keysReady; onActivated: viewPrefs.setView("list") }
     Shortcut { sequence: theme.shortcutFor("bookmark"); enabled: engine.location_kind === "dir" && window.keysReady; onActivated: core.add_bookmark(engine.current_path) }
+    Shortcut { sequence: theme.shortcutFor("openTerminal"); enabled: engine.location_kind === "dir" && window.keysReady; onActivated: core.open_terminal(engine.current_path) }
     Shortcut { sequence: theme.shortcutFor("copyPath"); enabled: window.gridKeyboardReady && window.keysReady; onActivated: window.copyPathOfSelection() }
     Shortcut {
         sequences: [theme.shortcutFor("properties"), theme.shortcutFor("propertiesAlt"), "Alt+Enter"]
@@ -4189,7 +4192,11 @@ ApplicationWindow {
                 return { text: groupLabels[i], checkable: true, checked: engine.group_by === k, action: function() { viewPrefs.set("group", k); } };
             }) });
             m.push({ text: qsTr("Reverse Group Order"), icon: "arrows-down-up", checkable: true, enabled: engine.group_by !== "none", checked: !engine.group_ascending, action: function() { viewPrefs.set("groupAsc", !engine.group_ascending); } });
-            m.push({ text: qsTr("Show Hidden Files"), icon: "eye", separatorBefore: true, checkable: true, checked: window.showHidden, shortcut: theme.shortcutFor("toggleHidden"), action: function() { viewPrefs.setHidden(!window.showHidden); } });
+            m.push({ text: qsTr("Columns"), icon: "sliders-horizontal", separatorBefore: true, submenu: window.activePane.optionalColumns.map(function(c) {
+                return { text: c.label, checkable: true, checked: window.activePane.columnVisible(c.key), action: function() { window.activePane.toggleColumn(c.key); } };
+            }).concat([{ text: qsTr("Reset Columns"), icon: "arrow-counter-clockwise", separatorBefore: true, action: function() { window.activePane.resetColumns(); } }]) });
+            m.push({ text: qsTr("Show Hidden Files"), icon: "eye", checkable: true, checked: window.showHidden, shortcut: theme.shortcutFor("toggleHidden"), action: function() { viewPrefs.setHidden(!window.showHidden); } });
+            m.push({ text: qsTr("Show Backup Files"), icon: "file-dashed", checkable: true, checked: window.showBackup, shortcut: theme.shortcutFor("toggleBackup"), action: function() { engine.toggle_show_backup(); } });
             m.push({ text: qsTr("Split View"), icon: "columns", checkable: true, checked: window.splitView, shortcut: theme.shortcutFor("toggleSplit"), action: function() { window.toggleSplit(); } });
             // Below 760px the toolbar drops the Empty Trash chip; keep the
             // action reachable from the same overflow menu.

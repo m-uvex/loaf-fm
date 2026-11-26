@@ -96,6 +96,8 @@ Item {
         "invertSelection": "Ctrl+Shift+I",
         "selectPattern": "Ctrl+S",
         "toggleHidden": "Ctrl+H",
+        "toggleBackup": "Ctrl+K",
+        "openTerminal": "Ctrl+.",
         "editPath": "Ctrl+L",
         "editPathAlt": "Alt+D",
         "search": "Ctrl+F",
@@ -285,6 +287,7 @@ Item {
         case Qt.Key_Plus:
         case Qt.Key_Equal: keyName = (k === Qt.Key_Plus) ? "+" : "="; break;
         case Qt.Key_Minus: keyName = "-"; break;
+        case Qt.Key_Period: keyName = "."; break;
         default:
             if (k >= Qt.Key_F1 && k <= Qt.Key_F12)
                 keyName = "F" + (k - Qt.Key_F1 + 1);

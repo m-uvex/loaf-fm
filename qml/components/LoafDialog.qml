@@ -14,6 +14,8 @@ Popup {
     // Keep tall dialogs inside short windows; the content scrolls instead.
     property real maximumHeight: (typeof window !== "undefined" && window && window.height > 0)
         ? Math.round(window.height - 96) : 720
+    // Optional action shown beside the title (e.g. the Properties star).
+    property Component titleButton: null
 
     default property alias content: body.data
 
@@ -75,10 +77,9 @@ Popup {
             policy: dialogFlick.contentHeight > dialogFlick.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
         }
 
-        ColumnLayout {
-            id: dialogColumn
-            width: dialogFlick.width
-            spacing: 14
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
 
             Text {
                 id: titleText
@@ -90,6 +91,18 @@ Popup {
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
+
+            Loader {
+                sourceComponent: dialog.titleButton
+                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+            }
+        }
+
+        ColumnLayout {
+            id: dialogColumn
+            width: dialogFlick.width
+            spacing: 14
+
 
             ColumnLayout {
                 id: body
