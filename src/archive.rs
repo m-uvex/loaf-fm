@@ -121,21 +121,35 @@ fn seven_zip() -> Option<PathBuf> {
 /// Runs `cmd`, feeding `stdin` and polling `cancelled` so a long run can be
 /// stopped. Returns (success, combined output).
 fn run(
-    mut cmd: Command,
+    cmd: Command,
     stdin: Option<String>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(bool, String), ArchiveError> {
-    cmd.stdin(if stdin.is_some() {
+    let stdin_mode = if stdin.is_some() {
         Stdio::piped()
     } else {
         Stdio::null()
-    })
-    .stdout(Stdio::piped())
-    .stderr(Stdio::piped());
+    };
+    run_io(cmd, stdin_mode, stdin, Stdio::piped(), cancelled)
+}
+
+/// Same cancellable loop as `run`, with caller-supplied stdin/stdout. cpio
+/// needs a file for stdin (extract) or stdout (compress), so it must not go
+/// through the text-only `run`.
+fn run_io(
+    mut cmd: Command,
+    stdin_mode: Stdio,
+    stdin_data: Option<String>,
+    stdout: Stdio,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(bool, String), ArchiveError> {
+    cmd.stdin(stdin_mode)
+        .stdout(stdout)
+        .stderr(Stdio::piped());
     let mut child = cmd
         .spawn()
         .map_err(|e| ArchiveError::Failed(e.to_string()))?;
-    if let Some(data) = stdin {
+    if let Some(data) = stdin_data {
         if let Some(mut s) = child.stdin.take() {
             let _ = s.write_all(data.as_bytes());
         }
@@ -343,27 +357,15 @@ pub fn compress(
                 collect_cpio(item, member, &mut list);
             }
             let out = fs::File::create(archive).map_err(|e| ArchiveError::Failed(e.to_string()))?;
-            let mut child = Command::new(cpio)
-                .current_dir(&parent)
-                .args(["--null", "-o", "-H", "newc", "--quiet"])
-                .stdin(Stdio::piped())
-                .stdout(Stdio::from(out))
-                .stderr(Stdio::piped())
-                .spawn()
-                .map_err(|e| ArchiveError::Failed(e.to_string()))?;
-            if let Some(mut stdin) = child.stdin.take() {
-                for item in &list {
-                    let _ = stdin.write_all(item.as_bytes());
-                    let _ = stdin.write_all(b"\0");
-                }
+            let mut names = String::new();
+            for item in &list {
+                names.push_str(item);
+                names.push('\0');
             }
-            let out = child
-                .wait_with_output()
-                .map_err(|e| ArchiveError::Failed(e.to_string()))?;
-            (
-                out.status.success(),
-                String::from_utf8_lossy(&out.stderr).to_string(),
-            )
+            let mut cmd = Command::new(cpio);
+            cmd.current_dir(&parent)
+                .args(["--null", "-o", "-H", "newc", "--quiet"]);
+            run_io(cmd, Stdio::piped(), Some(names), Stdio::from(out), cancelled)?
         }
         other => {
             return Err(ArchiveError::Failed(
@@ -456,16 +458,10 @@ pub fn extract(
                         let cpio = which("cpio").ok_or(ArchiveError::MissingTool("cpio"))?;
                         let input = fs::File::open(archive)
                             .map_err(|e| ArchiveError::Failed(e.to_string()))?;
-                        let out = Command::new(cpio)
-                            .current_dir(target)
-                            .args(["-idm", "--no-absolute-filenames", "--quiet"])
-                            .stdin(Stdio::from(input))
-                            .output()
-                            .map_err(|e| ArchiveError::Failed(e.to_string()))?;
-                        (
-                            out.status.success(),
-                            String::from_utf8_lossy(&out.stderr).to_string(),
-                        )
+                        let mut cmd = Command::new(cpio);
+                        cmd.current_dir(target)
+                            .args(["-idm", "--no-absolute-filenames", "--quiet"]);
+                        run_io(cmd, Stdio::from(input), None, Stdio::piped(), cancelled)?
                     }
                     _ => return Err(ArchiveError::MissingTool("7z (p7zip / 7zip)")),
                 }
@@ -729,6 +725,40 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn cpio_compress_is_cancellable_via_stub() {
+        let d = sandbox("cpio-cancel");
+        let stub = d.join("cpio");
+        fs::write(&stub, "#!/bin/sh\nexec sleep 30\n").unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&stub, fs::Permissions::from_mode(0o755)).unwrap();
+        std::env::set_var(
+            "PATH",
+            format!("{}:{}", d.display(), std::env::var("PATH").unwrap_or_default()),
+        );
+        let src = d.join("a.txt");
+        fs::write(&src, b"x").unwrap();
+        let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stopper_flag = flag.clone();
+        let stopper = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            stopper_flag.store(true, std::sync::atomic::Ordering::SeqCst);
+        });
+        let start = std::time::Instant::now();
+        let err = compress(
+            &d.join("out.cpio"),
+            &[src],
+            "cpio",
+            "",
+            &|| flag.load(std::sync::atomic::Ordering::SeqCst),
+        )
+        .unwrap_err();
+        stopper.join().unwrap();
+        assert_eq!(err, ArchiveError::Cancelled);
+        assert!(start.elapsed() < std::time::Duration::from_secs(5), "stub was not killed");
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]

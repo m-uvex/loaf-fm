@@ -296,6 +296,71 @@ fn check_move_source(
     Ok(())
 }
 
+/// Opt-in: walking a whole phone to hash every file is slow, so the metadata
+/// snapshot stays the default check. Set LOAF_MTP_VERIFY_HASH=1 to also
+/// compare content before a move deletes its source.
+fn verify_hash_enabled() -> bool {
+    std::env::var_os("LOAF_MTP_VERIFY_HASH").is_some()
+}
+
+/// Small non-cryptographic hash (FNV-1a); enough to detect a changed copy.
+fn file_hash(path: &Path) -> Result<u64, String> {
+    use std::io::Read;
+    let mut f = fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut buf = [0u8; 64 * 1024];
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    loop {
+        let n = f.read(&mut buf).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        for b in &buf[..n] {
+            hash = (hash ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    Ok(hash)
+}
+
+/// Compares a local reference with a local copy of what reached the device.
+fn verify_local_hashes(reference: &Path, copy: &Path) -> Result<(), String> {
+    if file_hash(reference)? != file_hash(copy)? {
+        return Err(Message::key(MessageKey::MtpErrorSourceChanged).to_string());
+    }
+    Ok(())
+}
+
+/// Downloads the transferred item back into a private staging directory and
+/// compares it with `reference` before the caller deletes the source. Only
+/// used for single files when hashing is explicitly enabled.
+fn verify_transferred(item_url: &str, reference: &Path, mon: &dyn Monitor) -> Result<(), String> {
+    if !verify_hash_enabled() {
+        return Ok(());
+    }
+    if mon.cancelled() {
+        return Err(Message::key(MessageKey::MtpErrorCancelledPreserved).to_string());
+    }
+    let staging = tempfile_staging_dir()?;
+    let copy = staging.join("verify");
+    let copy_str = copy
+        .to_str()
+        .ok_or_else(|| Message::key(MessageKey::MtpErrorInvalidUtf8).to_string())?;
+    let res = native::mtp_operation_json("download", item_url, copy_str);
+    let result = match serde_json::from_str::<OpResponse>(&res) {
+        Ok(reply) if reply.error.as_deref().is_some_and(|e| !e.is_empty()) => {
+            Err(reply.error.unwrap_or_default())
+        }
+        Ok(reply) if reply.ok != Some(true) => {
+            Err(Message::key(MessageKey::MtpErrorDownloadFailed).to_string())
+        }
+        Ok(_) => verify_local_hashes(reference, &copy),
+        Err(e) => Err(Message::key(MessageKey::MtpErrorParseResponse)
+            .text(e.to_string())
+            .to_string()),
+    };
+    let _ = fs::remove_dir_all(&staging);
+    result
+}
+
 pub fn transfer(
     paths: &[String],
     dest: &str,
@@ -365,6 +430,9 @@ pub fn transfer(
                     return Err(Message::key(MessageKey::MtpErrorCancelledPreserved).to_string());
                 }
                 check_move_source(src_str, &before, mon)?;
+                if !meta.is_dir() {
+                    verify_transferred(&item_url, &src_path, mon)?;
+                }
                 if meta.is_dir() {
                     fs::remove_dir_all(&src_path).map_err(|e| {
                         Message::key(MessageKey::MtpErrorCleanupSource)
@@ -416,6 +484,9 @@ pub fn transfer(
 
             if mode == "move" {
                 check_move_source(src_url, &before, mon)?;
+                if !meta.is_dir {
+                    verify_transferred(src_url, &target_item, mon)?;
+                }
                 remove(std::slice::from_ref(src_url), mon)?;
             }
             completed.push(target_item.to_str().unwrap().to_string());
@@ -474,6 +545,9 @@ pub fn transfer(
 
             if mode == "move" {
                 check_move_source(src_url, &before, mon)?;
+                if !meta.is_dir {
+                    verify_transferred(&item_url, &staged_target, mon)?;
+                }
                 remove(std::slice::from_ref(src_url), mon)?;
             }
             completed.push(item_url);
@@ -777,6 +851,29 @@ mod tests {
         let unique_new = find_unique_local_name(&temp_dir, "other.txt");
         assert_eq!(unique_new, "other.txt");
 
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn mtp_verification_rejects_changed_content() {
+        let temp_dir = tempfile_staging_dir().unwrap();
+        let source = temp_dir.join("source.bin");
+        let copy = temp_dir.join("copy.bin");
+        fs::write(&source, vec![7u8; 4096]).unwrap();
+        fs::write(&copy, vec![7u8; 4096]).unwrap();
+        // Same size and mtime: only a content hash can tell these apart.
+        let mtime = fs::metadata(&source).unwrap().modified().unwrap();
+        fs::File::options()
+            .write(true)
+            .open(&copy)
+            .unwrap()
+            .set_modified(mtime)
+            .unwrap();
+        assert_eq!(fs::metadata(&source).unwrap().len(), fs::metadata(&copy).unwrap().len());
+        assert!(verify_local_hashes(&source, &copy).is_ok());
+        fs::write(&copy, vec![9u8; 4096]).unwrap();
+        let err = verify_local_hashes(&source, &copy).unwrap_err();
+        assert_eq!(err, Message::key(MessageKey::MtpErrorSourceChanged).to_string());
         let _ = fs::remove_dir_all(&temp_dir);
     }
 

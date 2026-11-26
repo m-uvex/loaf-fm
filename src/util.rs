@@ -7,10 +7,17 @@ use std::sync::Mutex;
 
 static WHICH_CACHE: Mutex<Option<HashMap<String, Option<PathBuf>>>> = Mutex::new(None);
 
-/// Locks a mutex even if a previous holder panicked: the data we keep behind
-/// these locks (caches, lists) is always in a usable state.
+/// Locks a cache mutex even if a previous holder panicked: cached data is
+/// always in a usable state and losing it is only a performance hit.
 pub fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|poison| poison.into_inner())
+}
+
+/// Locks operation state strictly. A poisoned state guard means a worker
+/// panicked mid-update; continuing with half-written state would report
+/// bogus progress, so fail loudly instead of recovering.
+pub fn lock_strict<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().expect("operation-state lock poisoned")
 }
 
 /// Finds an executable on `$PATH` (plus the usual NixOS profile locations
