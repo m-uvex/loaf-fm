@@ -2448,8 +2448,10 @@ impl qobject::LoafCore {
                 );
             serde_json::json!({"mime": mime, "label": label, "icon": icon, "archive": archive})
         };
-        let mut entries: Vec<serde_json::Value> =
-            COMMON.iter().map(|(mime, icon)| entry(mime, icon)).collect();
+        let mut entries: Vec<serde_json::Value> = COMMON
+            .iter()
+            .map(|(mime, icon)| entry(mime, icon))
+            .collect();
         for mime in &opened {
             if !COMMON.iter().any(|(m, _)| m == mime) {
                 entries.push(entry(mime, "file"));
@@ -2867,8 +2869,12 @@ impl qobject::LoafCore {
                 continue;
             };
             let target = dest.join(name);
-            let Ok(dmeta) = std::fs::symlink_metadata(&target) else {
-                continue;
+            // Only a confirmed absence means there is no conflict. A denied
+            // stat must be surfaced, never mistaken for a free name.
+            let (dmeta, dest_error) = match std::fs::symlink_metadata(&target) {
+                Ok(m) => (Some(m), None),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => (None, Some(e.to_string())),
             };
             let smeta = std::fs::symlink_metadata(&src).ok();
             let mtime = |m: &std::fs::Metadata| std::os::unix::fs::MetadataExt::mtime(m);
@@ -2877,10 +2883,10 @@ impl qobject::LoafCore {
                 "src_path": src.to_string_lossy(),
                 "dest_path": target.to_string_lossy(),
                 "src_size": smeta.as_ref().map(|m| if m.is_dir() { "-".to_string() } else { util::format_size(m.len()) }).unwrap_or_default(),
-                "dest_size": if dmeta.is_dir() { "-".to_string() } else { util::format_size(dmeta.len()) },
+                "dest_size": dmeta.as_ref().map(|m| if m.is_dir() { "-".to_string() } else { util::format_size(m.len()) }).or(dest_error).unwrap_or_default(),
                 "src_modified": smeta.as_ref().map(mtime).unwrap_or_default(),
-                "dest_modified": mtime(&dmeta),
-                "is_dir": dmeta.is_dir(),
+                "dest_modified": dmeta.as_ref().map(mtime).unwrap_or_default(),
+                "is_dir": dmeta.as_ref().is_some_and(|m| m.is_dir()),
                 "src_is_dir": smeta.map(|m| m.is_dir()).unwrap_or(false),
             }));
         }
@@ -3426,21 +3432,25 @@ impl qobject::LoafCore {
         if to == from {
             return QString::default();
         }
-        if let Ok(existing) = std::fs::symlink_metadata(&to) {
-            // Case-only renames on case-insensitive drives hit the same file.
-            let same = std::fs::symlink_metadata(&from)
-                .map(|m| {
-                    std::os::unix::fs::MetadataExt::ino(&m)
-                        == std::os::unix::fs::MetadataExt::ino(&existing)
-                })
-                .unwrap_or(false);
-            if !same {
-                return q(&Message::key(MessageKey::OutcomeRenameExists)
-                    .text(name)
-                    .to_string());
+        match std::fs::symlink_metadata(&to) {
+            Ok(existing) => {
+                // Case-only renames on case-insensitive drives hit the same file.
+                let same = std::fs::symlink_metadata(&from)
+                    .map(|m| {
+                        std::os::unix::fs::MetadataExt::ino(&m)
+                            == std::os::unix::fs::MetadataExt::ino(&existing)
+                    })
+                    .unwrap_or(false);
+                if !same {
+                    return q(&Message::key(MessageKey::OutcomeRenameExists)
+                        .text(name)
+                        .to_string());
+                }
             }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return q(&e.to_string()),
         }
-        match std::fs::rename(&from, &to) {
+        match fsops::rename_noreplace(&from, &to) {
             Ok(()) => {
                 if xdg::starred().contains(&from) {
                     let _ = xdg::set_starred(&from, false);
@@ -3670,7 +3680,11 @@ impl qobject::LoafCore {
         share::get_manager().remove_share(&share_id.to_string())
     }
 
-    pub fn share_to_kdeconnect(mut self: Pin<&mut Self>, device_id: &QString, paths_json: &QString) {
+    pub fn share_to_kdeconnect(
+        mut self: Pin<&mut Self>,
+        device_id: &QString,
+        paths_json: &QString,
+    ) {
         let id = device_id.to_string();
         let paths: Vec<String> = serde_json::from_str::<Vec<String>>(&paths_json.to_string())
             .unwrap_or_default()
@@ -3818,18 +3832,23 @@ pub fn batch_rename_pairs(pairs: &[(PathBuf, PathBuf)]) -> Result<(), String> {
                 .text(file_name(to))
                 .to_string());
         }
-        if std::fs::symlink_metadata(to).is_ok() && !sources.contains(to) {
-            return Err(Message::key(MessageKey::OutcomeRenameExists)
-                .text(file_name(to))
-                .to_string());
+        match std::fs::symlink_metadata(to) {
+            Ok(_) if !sources.contains(to) => {
+                return Err(Message::key(MessageKey::OutcomeRenameExists)
+                    .text(file_name(to))
+                    .to_string());
+            }
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.to_string()),
         }
     }
     let mut staged: Vec<(PathBuf, PathBuf, PathBuf)> = Vec::new();
     for (i, (from, to)) in pairs.iter().enumerate() {
         let tmp = from.with_file_name(format!(".loaf-rename-{}-{}", std::process::id(), i));
-        if let Err(e) = std::fs::rename(from, &tmp) {
+        if let Err(e) = fsops::rename_noreplace(from, &tmp) {
             for (f, t, _) in staged.iter().rev() {
-                let _ = std::fs::rename(t, f);
+                let _ = fsops::rename_noreplace(t, f);
             }
             return Err(Message::key(MessageKey::OutcomeItemFailed)
                 .text(file_name(from))
@@ -3840,14 +3859,14 @@ pub fn batch_rename_pairs(pairs: &[(PathBuf, PathBuf)]) -> Result<(), String> {
     }
     let mut finished: Vec<(PathBuf, PathBuf)> = Vec::new();
     for (from, tmp, to) in &staged {
-        if let Err(e) = std::fs::rename(tmp, to) {
+        if let Err(e) = fsops::rename_noreplace(tmp, to) {
             // Roll everything back to the original names.
             for (f, t) in finished.iter().rev() {
-                let _ = std::fs::rename(t, f);
+                let _ = fsops::rename_noreplace(t, f);
             }
             for (f, t, _) in &staged {
                 if t.exists() {
-                    let _ = std::fs::rename(t, f);
+                    let _ = fsops::rename_noreplace(t, f);
                 }
             }
             return Err(Message::key(MessageKey::OutcomeItemFailed)
@@ -3884,7 +3903,19 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
             continue;
         }
         let plain = dest.join(&name);
-        let exists = std::fs::symlink_metadata(&plain).is_ok();
+        let exists = match std::fs::symlink_metadata(&plain) {
+            Ok(_) => true,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+            // A destination we cannot stat is a recorded error, not a free name.
+            Err(e) => {
+                errors.push(
+                    Message::key(MessageKey::OutcomeItemFailed)
+                        .text(name.clone())
+                        .text(e.to_string()),
+                );
+                continue;
+            }
+        };
         let (target, overwrite) = if same_dir || (exists && res == "rename") {
             (fsops::unique_name(&dest, &name), false)
         } else if exists && res == "skip" {

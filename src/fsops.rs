@@ -201,6 +201,12 @@ fn set_path_times(path: &Path, meta: &fs::Metadata) -> io::Result<()> {
 
 const CHUNK: usize = 8 * 1024 * 1024;
 
+/// Test-only hook: create a squatter at `dst` after the absence check, to
+/// exercise the race that `rename_noreplace` must refuse.
+#[cfg(test)]
+static TEST_MOVE_CONFLICT: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 /// Copies the contents of `src` into `dst`, using `copy_file_range` (which
 /// lets the kernel/filesystem do server-side or reflink copies) and falling
 /// back to a plain read/write loop when the kernel refuses.
@@ -443,16 +449,10 @@ pub fn sync_filesystem(path: &Path) {
     }
 }
 
-fn same_device(a: &Path, b_parent: &Path) -> bool {
-    match (fs::symlink_metadata(a), fs::metadata(b_parent)) {
-        (Ok(x), Ok(y)) => x.dev() == y.dev(),
-        _ => false,
-    }
-}
-
-/// Moves `src` to `dst` (which must not exist). Uses rename on the same
-/// filesystem; otherwise copies, flushes the destination, and only then
-/// deletes the source, so an interrupted move never loses data.
+/// Moves `src` to `dst` (which must not exist). A no-replace rename prevents a
+/// name that appears between the check and the rename from being clobbered;
+/// only a genuine cross-device rename falls back to copy+delete, so any other
+/// error is reported instead of silently copying and deleting the source.
 pub fn move_path(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> {
     if is_inside(dst, src) {
         return Err(io::Error::new(
@@ -460,26 +460,34 @@ pub fn move_path(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> {
             Message::key(MessageKey::FsopsErrorMoveIntoSelf).to_string(),
         ));
     }
-    if fs::symlink_metadata(dst).is_ok() {
-        return Err(io::Error::new(
-            io::ErrorKind::AlreadyExists,
-            Message::key(MessageKey::FsopsErrorDestExists).to_string(),
-        ));
+    match fs::symlink_metadata(dst) {
+        Ok(_) => {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                Message::key(MessageKey::FsopsErrorDestExists).to_string(),
+            ));
+        }
+        // Only a confirmed absence means we may try to create the destination.
+        // Denied/unreadable destinations are errors, never "free".
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
     }
-    match fs::rename(src, dst) {
+    #[cfg(test)]
+    if TEST_MOVE_CONFLICT.load(std::sync::atomic::Ordering::SeqCst)
+        && dst
+            .file_name()
+            .is_some_and(|n| n.to_string_lossy().starts_with("race-"))
+    {
+        let _ = fs::write(dst, b"squatter");
+    }
+    match rename_noreplace(src, dst) {
         Ok(()) => {
             let (bytes, _) = measure(&[dst.to_path_buf()], &Silent);
             mon.advance(bytes, src);
             return Ok(());
         }
         Err(e) if e.raw_os_error() == Some(libc::EXDEV) => {}
-        Err(e) => {
-            // Some filesystems report a cross-device rename differently; only
-            // fall back to copying when we really are on two devices.
-            if same_device(src, dst.parent().unwrap_or(Path::new("/"))) {
-                return Err(e);
-            }
-        }
+        Err(e) => return Err(e),
     }
     copy_tree(src, dst, mon)?;
     sync_filesystem(dst);
@@ -524,7 +532,7 @@ pub fn replace(src: &Path, dst: &Path, is_move: bool, mon: &dyn Monitor) -> io::
         copy_tree(src, &staged, mon)?;
     }
     let old = staging_name(dst, "old");
-    if let Err(e) = fs::rename(dst, &old) {
+    if let Err(e) = rename_noreplace(dst, &old) {
         // Put things back the way they were.
         if is_move {
             let _ = move_path(&staged, src, &Silent);
@@ -533,8 +541,8 @@ pub fn replace(src: &Path, dst: &Path, is_move: bool, mon: &dyn Monitor) -> io::
         }
         return Err(e);
     }
-    if let Err(e) = fs::rename(&staged, dst) {
-        let _ = fs::rename(&old, dst);
+    if let Err(e) = rename_noreplace(&staged, dst) {
+        let _ = rename_noreplace(&old, dst);
         if is_move {
             let _ = move_path(&staged, src, &Silent);
         } else {
@@ -560,12 +568,12 @@ pub fn replace_with_link(src: &Path, dst: &Path) -> io::Result<()> {
     let staged = staging_name(dst, "new");
     std::os::unix::fs::symlink(src, &staged)?;
     let old = staging_name(dst, "old");
-    if let Err(e) = fs::rename(dst, &old) {
+    if let Err(e) = rename_noreplace(dst, &old) {
         let _ = fs::remove_file(&staged);
         return Err(e);
     }
-    if let Err(e) = fs::rename(&staged, dst) {
-        let _ = fs::rename(&old, dst);
+    if let Err(e) = rename_noreplace(&staged, dst) {
+        let _ = rename_noreplace(&old, dst);
         let _ = fs::remove_file(&staged);
         return Err(e);
     }
@@ -593,12 +601,15 @@ pub fn rename_noreplace(from: &Path, to: &Path) -> io::Result<()> {
     }
     let e = io::Error::last_os_error();
     match e.raw_os_error() {
-        // Filesystem without RENAME_NOREPLACE support: best effort.
+        // Filesystem without RENAME_NOREPLACE support: reserve the name by
+        // checking it first. A narrow TOCTOU remains, but an unreadable
+        // destination must fail instead of being treated as free.
         Some(libc::EINVAL) | Some(libc::ENOSYS) | Some(libc::EOPNOTSUPP) => {
-            if fs::symlink_metadata(to).is_ok() {
-                return Err(io::Error::from(io::ErrorKind::AlreadyExists));
+            match fs::symlink_metadata(to) {
+                Ok(_) => Err(io::Error::from(io::ErrorKind::AlreadyExists)),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => fs::rename(from, to),
+                Err(e) => Err(e),
             }
-            fs::rename(from, to)
         }
         _ => Err(e),
     }
@@ -872,5 +883,84 @@ mod tests {
         assert!(msg.contains("/srv/share/na me.txt"), "{msg}");
         assert!(msg.contains("(os error 13)"), "{msg}");
         assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
+    }
+
+    #[test]
+    fn move_reports_exdev_only_fallback() {
+        // /dev/shm is tmpfs; /tmp is on another device on Linux, so a rename
+        // between them really returns EXDEV and must use copy+delete.
+        let shm = Path::new("/dev/shm");
+        let probe = std::env::temp_dir().join(format!("loaf-exdev-probe-{}", std::process::id()));
+        if !shm.is_dir()
+            || fs::symlink_metadata(shm).map(|m| m.dev()).ok()
+                == fs::symlink_metadata(std::env::temp_dir()).map(|m| m.dev()).ok()
+        {
+            return; // no cross-device pair available here
+        }
+        let src_dir = shm.join(format!("loaf-fsops-exdev-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&src_dir);
+        let _ = fs::remove_dir_all(&probe);
+        fs::create_dir_all(&src_dir).unwrap();
+        fs::create_dir_all(&probe).unwrap();
+        let src = src_dir.join("data.bin");
+        let dst = probe.join("data.bin");
+        fs::write(&src, vec![42u8; 4096]).unwrap();
+        move_path(&src, &dst, &Silent).unwrap();
+        assert_eq!(fs::read(&dst).unwrap(), vec![42u8; 4096]);
+        assert!(
+            fs::symlink_metadata(&src).is_err(),
+            "source must be removed only after a complete cross-device copy"
+        );
+        fs::remove_dir_all(&src_dir).unwrap();
+        fs::remove_dir_all(&probe).unwrap();
+    }
+
+    #[test]
+    fn move_uses_noreplace_and_keeps_source_on_conflict() {
+        let d = tmpdir("race");
+        let src = d.join("src.txt");
+        // Name must start with "race-" so the test-only squatter hook fires
+        // only for this test, not for other move_path calls in the suite.
+        let dst = d.join("race-taken.txt");
+        fs::write(&src, b"incoming").unwrap();
+        TEST_MOVE_CONFLICT.store(true, std::sync::atomic::Ordering::SeqCst);
+        let err = move_path(&src, &dst, &Silent).unwrap_err();
+        TEST_MOVE_CONFLICT.store(false, std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(&src).unwrap(), b"incoming", "source must survive");
+        assert_eq!(
+            fs::read(&dst).unwrap(),
+            b"squatter",
+            "conflict must survive"
+        );
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn stat_error_is_not_absence() {
+        let d = tmpdir("staterr");
+        let src = d.join("src.txt");
+        let locked = d.join("locked");
+        fs::create_dir(&locked).unwrap();
+        fs::write(&src, b"keep").unwrap();
+        let dst = locked.join("dst.txt");
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+        // Root bypasses mode bits; in that case there is no denial to test.
+        let denied = matches!(
+            fs::symlink_metadata(&dst),
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied
+        );
+        if denied {
+            let err = move_path(&src, &dst, &Silent).unwrap_err();
+            assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
+            assert_eq!(
+                fs::read(&src).unwrap(),
+                b"keep",
+                "stat failure must not copy/delete"
+            );
+            assert!(fs::symlink_metadata(&dst).is_err());
+        }
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o700)).unwrap();
+        fs::remove_dir_all(&d).unwrap();
     }
 }
