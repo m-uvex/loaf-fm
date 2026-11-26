@@ -113,7 +113,7 @@ Item {
                 x: 12
                 width: settingsView.isCompact ? 44 : (navRail.width - 24)
                 height: 44
-                radius: 22
+                radius: theme.radiusFull
                 color: theme.primaryContainer
                 visible: opacity > 0.01
                 opacity: targetY >= 0 ? 1.0 : 0.0
@@ -215,7 +215,7 @@ Item {
                             x: 12
                             width: settingsView.isCompact ? 44 : (tabItem.width - 24)
                             height: 44
-                            radius: tabMouse.pressed ? 14 : 22
+                            radius: tabMouse.pressed ? 14 : theme.radiusFull
                             Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                             color: tabMouse.pressed ? theme.secondaryContainer
                                 : ((tabItem.isHovered && !tabItem.isCurrent) ? theme.hoverOverlay : "transparent")
@@ -333,7 +333,7 @@ Item {
                         x: 12
                         width: settingsView.isCompact ? 44 : (aboutNavBtn.width - 24)
                         height: 44
-                        radius: aboutMouse.pressed ? 14 : 22
+                        radius: aboutMouse.pressed ? 14 : theme.radiusFull
                         Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                         color: (aboutNavBtn.isHovered && !aboutNavBtn.isCurrent) ? theme.hoverOverlay : "transparent"
                         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }

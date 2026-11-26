@@ -443,13 +443,7 @@ ApplicationWindow {
     }
 
     function systemIcon(name) {
-        // Read here so every icon binding re-resolves once the real system
-        // theme is known (it is detected off the UI thread at startup).
-        void core.icon_theme;
-        var source = theme.iconSource === "adwaita" ? "adwaita"
-                   : theme.iconSource === "custom" ? theme.customIconTheme
-                   : "system";
-        return core.resolve_icon(source, name);
+        return theme.systemIcon(name);
     }
 
     function urlsToPaths(urls) {
@@ -2234,7 +2228,7 @@ ApplicationWindow {
                         Rectangle {
                             x: 0; y: 0
                             width: viewIconBtn.height; height: viewIconBtn.height
-                            radius: viewIconBtn.height / 2
+                            radius: theme.radiusFull
                             color: viewIconArea.containsMouse || viewIconArea.pressed
                                 ? theme.secondaryContainer
                                 : "transparent"
@@ -2300,7 +2294,7 @@ ApplicationWindow {
                         Rectangle {
                             x: viewTextView.width - viewTextView.height; y: 0
                             width: viewTextView.height; height: viewTextView.height
-                            radius: viewTextView.height / 2
+                            radius: theme.radiusFull
                             color: viewTextArea.containsMouse || viewTextArea.pressed || viewMenu.visible
                                 ? theme.secondaryContainer
                                 : "transparent"

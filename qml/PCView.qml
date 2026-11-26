@@ -716,7 +716,7 @@ Item {
                         LoafButton {
                             visible: pcView.customizing
                             icon: sectionDelegate.secVisible ? "x" : "plus"
-                            variant: sectionDelegate.secVisible ? "text" : qsTr("tonal")
+                            variant: sectionDelegate.secVisible ? "text" : "tonal"
                             onClicked: pcView.toggleSectionVisibility(sectionDelegate.secKey)
                         }
                     }
@@ -1200,7 +1200,7 @@ Item {
 
                                     LoafButton {
                                         icon: "eye-slash"
-                                        variant: "ghost"
+                                        variant: "text"
                                         Accessible.name: qsTr("Hide this server")
                                         onClicked: core.ignore_smb_server(entry.server)
                                     }

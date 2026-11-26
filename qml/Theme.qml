@@ -340,6 +340,17 @@ Item {
         return Math.round(px * fontScale);
     }
 
+    // One resolver for every system-icon image (main window, picker, icon
+    // buttons). Reading core.icon_theme makes bindings re-resolve when the
+    // real desktop theme arrives from the background detection at startup.
+    function systemIcon(name) {
+        void core.icon_theme;
+        var source = iconSource === "adwaita" ? "adwaita"
+                   : iconSource === "custom" ? customIconTheme
+                   : "system";
+        return core.resolve_icon(source, name);
+    }
+
     // True when a file-view icon should be tinted with the accent colour.
     // Shared by the grid card, the list row and the grouped list so the
     // setting can never drift between views.
@@ -1463,6 +1474,10 @@ Item {
         "flower-lotus": "\ue6cc",
         "flower-tulip": "\ueacc",
         "flying-saucer": "\ueb4a",
+        // Phosphor 2.1 aliases: folder-notch* have no own glyph, they use the
+        // base folder glyph (verified against the bundled font + core 2.1.1).
+        "folder-notch": "\ue24a",
+        "folder-notch-open": "\ue256",
         "folder": "\ue24a",
         "folder-dashed": "\ue8f8",
         "folder-lock": "\uea3c",
@@ -1916,6 +1931,10 @@ Item {
         "playlist": "\ue6aa",
         "plug": "\ue946",
         "plug-charging": "\ueb5c",
+        // Phosphor has no plug-slash glyph; "plugs" is its verified
+        // "disconnected" icon (\ueb56 in font + core 2.1.1) and is the
+        // closest stand-in for Disconnect actions.
+        "plug-slash": "\ueb56",
         "plugs": "\ueb56",
         "plugs-connected": "\ueb5a",
         "plus": "\ue3d4",
@@ -2339,8 +2358,7 @@ Item {
         "x-square": "\ue4fa",
         "yarn": "\ued9a",
         "yin-yang": "\ue92a",
-        "youtube-logo": "\ue4fc",
-        "": "\uee82"
+        "youtube-logo": "\ue4fc"
     })
 
     readonly property var activePalette: palettes[accentName] || palettes["lavender"]

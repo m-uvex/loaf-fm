@@ -167,7 +167,7 @@ Rectangle {
         x: 12
         width: rail.expanded ? (rail.width - 24) : 44
         height: 44
-        radius: 22
+        radius: theme.radiusFull
         color: theme.primaryContainer
         visible: opacity > 0.01
         opacity: targetY >= 0 ? 1.0 : 0.0
@@ -248,7 +248,7 @@ Rectangle {
                 x: 12
                 width: rail.expanded ? (parent.width - 24) : 44
                 height: 44
-                radius: 22
+                radius: theme.radiusFull
                 color: headerToggleItem.isHovered ? theme.hoverOverlay : "transparent"
                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                 Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }

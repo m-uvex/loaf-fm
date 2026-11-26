@@ -139,7 +139,7 @@ Item {
     Rectangle {
         id: itemBg
         anchors.fill: parent
-        radius: itemMouse.pressed ? 8 : height / 2
+        radius: itemMouse.pressed ? 8 : theme.radiusFull
         Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
         color: root.enabled && (itemMouse.containsMouse || root.highlighted)
             ? (root.danger ? theme.dangerContainer : theme.menuItemHover)

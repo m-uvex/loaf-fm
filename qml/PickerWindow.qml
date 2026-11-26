@@ -121,10 +121,7 @@ Window {
         pane.engine.set_picker_rules(f && f.patterns && f.patterns.length > 0 ? JSON.stringify(f) : "", directoryMode);
     }
     function systemIcon(name) {
-        var source = theme.iconSource === "adwaita" ? "adwaita"
-                   : theme.iconSource === "custom" ? theme.customIconTheme
-                   : "system";
-        return core.resolve_icon(source, name);
+        return theme.systemIcon(name);
     }
 
 
