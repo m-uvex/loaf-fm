@@ -140,6 +140,9 @@ pub mod qobject {
         /// to the longest common prefix of matching folders.
         #[qinvokable]
         fn complete_path(self: &LoafCore, text: &QString, show_hidden: bool) -> QString;
+        /// Child folders of a directory: [{name, path}] for the sidebar tree.
+        #[qinvokable]
+        fn listing(self: &LoafCore, path: &QString) -> QString;
         #[qinvokable]
         fn load_drives(self: Pin<&mut LoafCore>);
         #[qinvokable]
@@ -1365,6 +1368,15 @@ impl qobject::LoafCore {
     pub fn complete_path(&self, text: &QString, show_hidden: bool) -> QString {
         q(&complete_path(&text.to_string(), show_hidden))
     }
+
+    pub fn listing(&self, path: &QString) -> QString {
+        let rows: Vec<serde_json::Value> = folder_listing(Path::new(&path.to_string()))
+            .into_iter()
+            .map(|(name, path)| serde_json::json!({ "name": name, "path": path }))
+            .collect();
+        q(&serde_json::to_string(&rows).unwrap_or_else(|_| "[]".into()))
+    }
+
     pub fn load_drives(self: Pin<&mut Self>) {
         let thread = self.qt_thread();
         let generation = self.drive_generation.clone();
@@ -3781,6 +3793,21 @@ pub fn complete_path(text: &str, show_hidden: bool) -> String {
     }
 }
 
+/// Immediate child folders of `dir`, naturally sorted, hidden folders skipped.
+/// Backs the sidebar folder-tree pane through the shared listing scanner.
+pub fn folder_listing(dir: &Path) -> Vec<(String, String)> {
+    let Ok(entries) = crate::listing::scan(dir, &|| false) else {
+        return Vec::new();
+    };
+    let mut folders: Vec<(String, String)> = entries
+        .into_iter()
+        .filter(|e| e.is_dir && !e.is_hidden)
+        .map(|e| (e.name, e.path))
+        .collect();
+    folders.sort_by(|a, b| crate::listing::natural_cmp(&a.0, &b.0));
+    folders
+}
+
 /// Extracts into a private staging folder next to the archive, then moves
 /// the result into place under free names, so nothing that already exists
 /// is ever overwritten and a failed run leaves nothing behind.
@@ -4529,5 +4556,18 @@ mod tests {
         assert_eq!(format_eta(42), "42s left");
         assert_eq!(format_eta(125), "2m 5s left");
         assert_eq!(format_eta(3660), "1h 1m left");
+    }
+
+    #[test]
+    fn folder_tree_lists_only_visible_child_folders_in_order() {
+        let d = std::env::temp_dir().join(format!("loaf-tree-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        for name in ["Zeta", "alpha2", "alpha10", ".hidden"] {
+            std::fs::create_dir_all(d.join(name)).unwrap();
+        }
+        std::fs::write(d.join("file.txt"), b"x").unwrap();
+        let names: Vec<String> = folder_listing(&d).into_iter().map(|(n, _)| n).collect();
+        assert_eq!(names, ["alpha2", "alpha10", "Zeta"]);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 }
