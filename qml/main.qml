@@ -234,6 +234,100 @@ ApplicationWindow {
     readonly property var engine: activePane ? activePane.engine : pane0.engine
     property string searchScope: "folder"
 
+    // Advanced search criteria. Values are kept as strings so the fields in
+    // the search menu can bind to them directly; they are converted to bytes
+    // and Unix seconds before being handed to the Rust search worker.
+    property string searchType: "any" // any | files | folders
+    property string searchMinSize: ""
+    property string searchMaxSize: ""
+    property string searchAfter: ""
+    property string searchBefore: ""
+    property bool searchCaseSensitive: false
+    property bool searchRegex: false
+
+    function parseSizeText(value) {
+        var t = String(value || "").trim().toLowerCase();
+        if (!t.length) return null;
+        var m = /^([0-9]+(?:\.[0-9]+)?)\s*([kmgtp]?)b?$/.exec(t);
+        if (!m) return null;
+        var mult = { "": 1, "k": 1024, "m": 1048576, "g": 1073741824, "t": 1099511627776, "p": 1125899906842624 };
+        return Math.round(parseFloat(m[1]) * mult[m[2]]);
+    }
+    function parseDateValue(value) {
+        var t = String(value || "").trim();
+        if (!t.length) return null;
+        var ms = Date.parse(t);
+        return isNaN(ms) ? null : Math.floor(ms / 1000);
+    }
+    function hasAdvancedCriteria() {
+        return searchType !== "any" || parseSizeText(searchMinSize) !== null
+            || parseSizeText(searchMaxSize) !== null || parseDateValue(searchAfter) !== null
+            || parseDateValue(searchBefore) !== null || searchCaseSensitive || searchRegex;
+    }
+    function searchCriteriaJson() {
+        return JSON.stringify({
+            kind: searchType,
+            min_size: parseSizeText(searchMinSize),
+            max_size: parseSizeText(searchMaxSize),
+            modified_after: parseDateValue(searchAfter),
+            modified_before: parseDateValue(searchBefore),
+            case_sensitive: searchCaseSensitive,
+            regex: searchRegex
+        });
+    }
+    function runSearch(text, scope) {
+        var q = String(text || "").trim();
+        if (!q.length) return;
+        if (hasAdvancedCriteria())
+            engine.search_advanced(q, scope, theme.searchContents, searchCriteriaJson());
+        else
+            engine.search(q, scope, theme.searchContents);
+    }
+    function criteriaChanged() {
+        if (engine.is_searching_everywhere && searchInput.text.trim().length > 0)
+            window.runSearch(searchInput.text.trim(), window.searchScope);
+    }
+    function savedSearches() {
+        try {
+            var v = JSON.parse(core.get_setting("savedSearches") || "[]");
+            return Array.isArray(v) ? v : [];
+        } catch (e) {
+            return [];
+        }
+    }
+    function saveSearch(name) {
+        var n = String(name || "").trim();
+        var q = searchInput.text.trim();
+        if (!n.length || !q.length) return false;
+        var list = savedSearches();
+        list.push({ id: String(Date.now()), name: n, text: q, scope: window.searchScope,
+            contents: theme.searchContents, criteria: searchCriteriaJson() });
+        core.set_setting("savedSearches", JSON.stringify(list));
+        return true;
+    }
+    function applySavedSearch(id) {
+        var list = savedSearches();
+        for (var i = 0; i < list.length; ++i) {
+            var s = list[i];
+            if (s.id !== id) continue;
+            var c = {};
+            try { c = JSON.parse(s.criteria || "{}") || {}; } catch (e) { c = {}; }
+            window.searchScope = s.scope || "folder";
+            window.searchType = c.kind || "any";
+            window.searchMinSize = c.min_size ? String(c.min_size) : "";
+            window.searchMaxSize = c.max_size ? String(c.max_size) : "";
+            window.searchAfter = c.modified_after ? new Date(c.modified_after * 1000).toISOString().slice(0, 10) : "";
+            window.searchBefore = c.modified_before ? new Date(c.modified_before * 1000).toISOString().slice(0, 10) : "";
+            window.searchCaseSensitive = !!c.case_sensitive;
+            window.searchRegex = !!c.regex;
+            searchInput.text = s.text;
+            engine.set_filter("");
+            window.runSearch(s.text, window.searchScope);
+            return true;
+        }
+        return false;
+    }
+
     // Tabs: [{ states: [json, json], split: bool, active: 0|1, title }]
     property var tabs: [{ states: ["", ""], split: false, active: 0, title: "" }]
     property int currentTab: 0
@@ -2156,7 +2250,7 @@ ApplicationWindow {
                         interval: 250
                         onTriggered: {
                             if (searchInput.text.trim().length > 0)
-                                engine.search(searchInput.text, window.searchScope, theme.searchContents);
+                                window.runSearch(searchInput.text, window.searchScope);
                         }
                     }
                     TopIconButton {
@@ -3609,7 +3703,7 @@ ApplicationWindow {
                 var q = searchInput.text.trim();
                 if (q.length > 0) {
                     engine.set_filter("");
-                    engine.search(q, "folder", theme.searchContents);
+                    window.runSearch(q, "folder");
                 } else {
                     searchInput.forceActiveFocus();
                 }
@@ -3632,7 +3726,7 @@ ApplicationWindow {
                 var q = searchInput.text.trim();
                 if (q.length > 0) {
                     engine.set_filter("");
-                    engine.search(q, "home", theme.searchContents);
+                    window.runSearch(q, "home");
                 } else {
                     searchInput.forceActiveFocus();
                 }
@@ -3655,8 +3749,189 @@ ApplicationWindow {
             checked: theme.searchContents
             onToggled: function(c) {
                 theme.searchContents = c;
-                if (engine.is_searching_everywhere && searchInput.text.trim().length > 0)
-                    engine.search(searchInput.text.trim(), window.searchScope, theme.searchContents);
+                window.criteriaChanged();
+            }
+        }
+
+        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; Layout.topMargin: 4; Layout.bottomMargin: 4; color: theme.outlineAlpha(theme.separator) }
+
+        Text {
+            Layout.leftMargin: 8
+            text: qsTr("ADVANCED CRITERIA")
+            color: theme.textMuted
+            font.pixelSize: theme.fs(10)
+            font.bold: true
+            font.letterSpacing: 0.8
+        }
+
+        LoafSegmented {
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            Layout.rightMargin: 8
+            options: [
+                { value: "any", label: qsTr("Any") },
+                { value: "files", label: qsTr("Files") },
+                { value: "folders", label: qsTr("Folders") }
+            ]
+            value: window.searchType
+            onSelected: function(v) { window.searchType = v; window.criteriaChanged(); }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            Layout.rightMargin: 8
+            spacing: 8
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Text { text: qsTr("Min size"); color: theme.textMuted; font.pixelSize: theme.fs(11) }
+                LoafTextField {
+                    id: searchMinField
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("e.g. 1M")
+                    text: window.searchMinSize
+                    onTextEdited: { window.searchMinSize = text; window.criteriaChanged(); }
+                }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Text { text: qsTr("Max size"); color: theme.textMuted; font.pixelSize: theme.fs(11) }
+                LoafTextField {
+                    id: searchMaxField
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("e.g. 20M")
+                    text: window.searchMaxSize
+                    onTextEdited: { window.searchMaxSize = text; window.criteriaChanged(); }
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            Layout.rightMargin: 8
+            spacing: 8
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Text { text: qsTr("Modified after"); color: theme.textMuted; font.pixelSize: theme.fs(11) }
+                LoafTextField {
+                    id: searchAfterField
+                    Layout.fillWidth: true
+                    placeholderText: "2024-01-01"
+                    text: window.searchAfter
+                    onTextEdited: { window.searchAfter = text; window.criteriaChanged(); }
+                }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Text { text: qsTr("Modified before"); color: theme.textMuted; font.pixelSize: theme.fs(11) }
+                LoafTextField {
+                    id: searchBeforeField
+                    Layout.fillWidth: true
+                    placeholderText: "2025-01-01"
+                    text: window.searchBefore
+                    onTextEdited: { window.searchBefore = text; window.criteriaChanged(); }
+                }
+            }
+        }
+
+        LoafSwitch {
+            label: qsTr("Case sensitive")
+            checked: window.searchCaseSensitive
+            onToggled: function(c) { window.searchCaseSensitive = c; window.criteriaChanged(); }
+        }
+        LoafSwitch {
+            label: qsTr("Regular expression")
+            checked: window.searchRegex
+            onToggled: function(c) { window.searchRegex = c; window.criteriaChanged(); }
+        }
+
+        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; Layout.topMargin: 4; Layout.bottomMargin: 4; color: theme.outlineAlpha(theme.separator) }
+
+        LoafMenuItem {
+            text: qsTr("Save Search…")
+            icon: "bookmark"
+            enabled: searchInput.text.trim().length > 0
+            onTriggered: {
+                saveSearchNameField.text = "";
+                saveSearchDialog.open();
+            }
+        }
+        LoafMenuItem {
+            text: qsTr("Saved Searches")
+            icon: "bookmark-outline"
+            onTriggered: {
+                savedSearchesMenu.refreshModel();
+                var p = mapToItem(window.contentItem, 0, height);
+                savedSearchesMenu.openAt(p.x, p.y);
+            }
+        }
+    }
+
+    LoafMenu {
+        id: savedSearchesMenu
+        menuMinWidth: 240
+        menuMaxWidth: 320
+        model: []
+
+        function refreshModel() {
+            var list = window.savedSearches();
+            var entries = [];
+            for (var i = 0; i < list.length; ++i) {
+                (function(s) {
+                    entries.push({ text: s.name || s.text, icon: "magnifying-glass",
+                        action: function() { window.applySavedSearch(s.id); } });
+                    entries.push({ text: qsTr("Delete") + ": " + (s.name || s.text), icon: "trash",
+                        action: function() {
+                            var all = window.savedSearches().filter(function(x) { return x.id !== s.id; });
+                            core.set_setting("savedSearches", JSON.stringify(all));
+                            window.toast("info", qsTr("Saved search removed"));
+                        } });
+                })(list[i]);
+            }
+            if (entries.length === 0)
+                entries.push({ text: qsTr("No saved searches yet"), enabled: false });
+            model = entries;
+        }
+    }
+
+    LoafDialog {
+        id: saveSearchDialog
+        title: qsTr("Save Search")
+        dialogWidth: 360
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 12
+            Text {
+                text: qsTr("Name this search:")
+                color: theme.textMain
+                font.pixelSize: theme.fs(12)
+            }
+            LoafTextField {
+                id: saveSearchNameField
+                Layout.fillWidth: true
+                placeholderText: qsTr("e.g. Big PDFs from 2024")
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                LoafButton { text: qsTr("Cancel"); variant: "text"; onClicked: saveSearchDialog.close() }
+                LoafButton {
+                    text: qsTr("Save")
+                    variant: "filled"
+                    enabled: saveSearchNameField.text.trim().length > 0
+                    onClicked: {
+                        if (window.saveSearch(saveSearchNameField.text))
+                            window.toast("info", qsTr("Search saved"));
+                        saveSearchDialog.close();
+                    }
+                }
             }
         }
     }

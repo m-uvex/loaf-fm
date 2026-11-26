@@ -136,6 +136,15 @@ pub mod qobject {
         fn open_starred(self: Pin<&mut LoafEngine>);
         #[qinvokable]
         fn search(self: Pin<&mut LoafEngine>, query: &QString, scope: &QString, contents: bool);
+        /// Same as `search` with extra criteria as JSON (size/date/type/case/regex).
+        #[qinvokable]
+        fn search_advanced(
+            self: Pin<&mut LoafEngine>,
+            query: &QString,
+            scope: &QString,
+            contents: bool,
+            criteria_json: &QString,
+        );
         #[qinvokable]
         fn clear_search(self: Pin<&mut LoafEngine>);
         #[qinvokable]
@@ -225,6 +234,8 @@ enum Loc {
         root: PathBuf,
         query: String,
         contents: bool,
+        /// JSON criteria string so refreshes keep the advanced filters.
+        criteria: String,
     },
     /// Browsing inside an archive file (read-only).
     Archive {
@@ -1132,8 +1143,9 @@ impl qobject::LoafEngine {
                 root,
                 query,
                 contents,
+                criteria,
             } => {
-                self.run_search(root, query, contents);
+                self.run_search(root, query, contents, criteria);
             }
             Loc::Dir(p) if !p.is_dir() => {
                 // The folder vanished: go to the nearest existing parent.
@@ -1162,6 +1174,28 @@ impl qobject::LoafEngine {
         self.go_to(Loc::Starred, true);
     }
     pub fn search(mut self: Pin<&mut Self>, query: &QString, scope: &QString, contents: bool) {
+        self.as_mut()
+            .search_impl(query, scope, contents, &QString::default());
+    }
+
+    pub fn search_advanced(
+        mut self: Pin<&mut Self>,
+        query: &QString,
+        scope: &QString,
+        contents: bool,
+        criteria_json: &QString,
+    ) {
+        self.as_mut()
+            .search_impl(query, scope, contents, criteria_json);
+    }
+
+    fn search_impl(
+        mut self: Pin<&mut Self>,
+        query: &QString,
+        scope: &QString,
+        contents: bool,
+        criteria_json: &QString,
+    ) {
         if matches!(self.loc, Loc::Mtp(_)) && scope.to_string() != "home" {
             self.as_mut().set_filter_text(query.clone());
             self.refilter(true);
@@ -1181,17 +1215,27 @@ impl qobject::LoafEngine {
             let prev = self.loc.clone();
             self.as_mut().rust_mut().before_search = Some(prev);
         }
+        let criteria = criteria_json.to_string();
         self.as_mut().rust_mut().loc = Loc::Search {
             root: root.clone(),
             query: q.clone(),
             contents,
+            criteria: criteria.clone(),
         };
         self.as_mut().set_search_query(QString::from(&*q));
         self.as_mut().update_location_props();
-        self.run_search(root, q, contents);
+        self.run_search(root, q, contents, criteria);
     }
 
-    fn run_search(mut self: Pin<&mut Self>, root: PathBuf, query: String, contents: bool) {
+    fn run_search(
+        mut self: Pin<&mut Self>,
+        root: PathBuf,
+        query: String,
+        contents: bool,
+        criteria_json: String,
+    ) {
+        let criteria: crate::search::Criteria =
+            serde_json::from_str(&criteria_json).unwrap_or_default();
         let gen = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
         let gen_ref = self.generation.clone();
         let show_hidden = *self.show_hidden();
@@ -1210,7 +1254,7 @@ impl qobject::LoafEngine {
                 max_results: 2000,
             };
             let t = thread.clone();
-            crate::search::run(&q, &cancelled, &mut |mut batch: Vec<Entry>| {
+            crate::search::run_with(&q, &criteria, &cancelled, &mut |mut batch: Vec<Entry>| {
                 let _ = t.queue(move |mut pane| {
                     if pane.generation.load(Ordering::SeqCst) != gen {
                         return;
