@@ -47,7 +47,7 @@ Item {
         var r = root.remote || {};
         if (r.icon && String(r.icon).length > 0)
             return r.icon;
-        if (r.protocol === "webdav" || r.kind === "bookmark")
+        if (r.protocol === "webdav" || r.protocol === "ftp" || r.kind === "bookmark")
             return "globe";
         return "network";
     }
@@ -58,6 +58,10 @@ Item {
             return qsTr("Remote URL");
         if (r.protocol === "webdav")
             return "WebDAV";
+        if (r.protocol === "sftp")
+            return "SFTP";
+        if (r.protocol === "ftp")
+            return "FTP";
         return "SMB";
     }
 

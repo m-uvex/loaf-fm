@@ -1781,6 +1781,8 @@ impl qobject::LoafCore {
         let proto_str = protocol.to_string();
         let proto = match proto_str.to_lowercase().as_str() {
             "webdav" | "dav" | "davs" => network::Protocol::Webdav,
+            "sftp" | "ssh" => network::Protocol::Sftp,
+            "ftp" => network::Protocol::Ftp,
             _ => network::Protocol::Smb,
         };
         let cleaned_share = match proto {
@@ -1788,7 +1790,7 @@ impl qobject::LoafCore {
                 let s = share_text.trim().trim_matches('/');
                 s.split('/').next().unwrap_or("").trim().to_string()
             }
-            network::Protocol::Webdav => {
+            network::Protocol::Webdav | network::Protocol::Sftp | network::Protocol::Ftp => {
                 let mut s = share_text.trim().to_string();
                 if !s.is_empty() && !s.starts_with('/') {
                     s = format!("/{}", s);

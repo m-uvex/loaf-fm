@@ -177,7 +177,7 @@ Item {
                     ssl: p.ssl !== false,
                     connected: p.connected === true,
                     path: p.path || "",
-                    icon: p.icon || (p.protocol === "webdav" ? "globe" : "network"),
+                    icon: p.icon || ((p.protocol === "webdav" || p.protocol === "ftp") ? "globe" : "network"),
                     total_bytes: Number(p.total_bytes) || 0,
                     used_bytes: Number(p.used_bytes) || 0,
                     free_bytes: Number(p.free_bytes) || 0,
