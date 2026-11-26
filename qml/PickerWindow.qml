@@ -65,7 +65,7 @@ Window {
     modality: modal ? Qt.WindowModal : Qt.NonModal
     visible: true
 
-    Shortcut { sequences: ["Ctrl+L", "Alt+D"]; onActivated: startEditingPath() }
+    Shortcut { sequences: [theme.shortcutFor("editPath"), theme.shortcutFor("editPathAlt")]; onActivated: startEditingPath() }
 
     onActiveFilterChanged: applyPickerRules()
 

@@ -1204,7 +1204,7 @@ ApplicationWindow {
         globalKeyHandler.forceActiveFocus();
     }
     Shortcut { sequence: theme.shortcutFor("undo"); enabled: core.can_undo && !window.anyModalOpen && !searchInput.activeFocus; onActivated: core.undo() }
-    Shortcut { sequences: [theme.shortcutFor("redo"), "Ctrl+Y"]; enabled: core.can_redo && !window.anyModalOpen && !searchInput.activeFocus; onActivated: core.redo() }
+    Shortcut { sequences: [theme.shortcutFor("redo"), theme.shortcutFor("redoAlt")]; enabled: core.can_redo && !window.anyModalOpen && !searchInput.activeFocus; onActivated: core.redo() }
     Shortcut { sequence: theme.shortcutFor("copy"); enabled: window.gridKeyboardReady; onActivated: window.copySelection(false) }
     Shortcut { sequence: theme.shortcutFor("cut"); enabled: window.gridKeyboardReady; onActivated: window.copySelection(true) }
     Shortcut { sequence: theme.shortcutFor("paste"); enabled: window.gridKeyboardReady && (engine.location_kind === "dir" || (engine.location_kind === "mtp" && !engine.read_only)); onActivated: window.pasteInto(engine.current_path) }
@@ -1212,7 +1212,7 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("invertSelection"); enabled: window.gridKeyboardReady; onActivated: window.activePane.invertSelection() }
     Shortcut { sequence: theme.shortcutFor("selectPattern"); enabled: window.gridKeyboardReady; onActivated: patternModal.openFor() }
     Shortcut { sequence: theme.shortcutFor("toggleHidden"); onActivated: engine.toggle_show_hidden() }
-    Shortcut { sequences: [theme.shortcutFor("editPath"), "Alt+D"]; onActivated: window.startEditingPath() }
+    Shortcut { sequences: [theme.shortcutFor("editPath"), theme.shortcutFor("editPathAlt")]; onActivated: window.startEditingPath() }
     Shortcut { sequence: theme.shortcutFor("search"); onActivated: { window.showFiles(); searchInput.forceActiveFocus(); searchInput.selectAll(); } }
     Shortcut {
         sequence: theme.shortcutFor("rename")
@@ -1242,7 +1242,7 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("trash"); enabled: window.gridKeyboardReady; onActivated: window.trashSelection() }
     Shortcut { sequence: theme.shortcutFor("deletePermanent"); enabled: window.gridKeyboardReady; onActivated: window.deleteSelection() }
     Shortcut {
-        sequences: [theme.shortcutFor("back"), StandardKey.Back]
+        sequences: [theme.shortcutFor("back"), theme.shortcutFor("backStd")]
         enabled: !window.anyModalOpen && (engine.can_go_back || window.isAuxView || engine.is_searching_everywhere)
         onActivated: {
             if (engine.is_searching_everywhere) {
@@ -1256,24 +1256,24 @@ ApplicationWindow {
         }
     }
     Shortcut {
-        sequences: [theme.shortcutFor("forward"), StandardKey.Forward]
+        sequences: [theme.shortcutFor("forward"), theme.shortcutFor("forwardStd")]
         enabled: !window.anyModalOpen && engine.can_go_forward && !window.isAuxView && !engine.is_searching_everywhere
         onActivated: engine.go_forward()
     }
     Shortcut { sequence: theme.shortcutFor("up"); onActivated: engine.navigate_up() }
     Shortcut { sequence: theme.shortcutFor("home"); onActivated: { window.showFiles(); engine.set_path(core.user_dir("HOME")); } }
     Shortcut { sequence: theme.shortcutFor("backAlt"); enabled: window.gridKeyboardReady && engine.can_go_back; onActivated: engine.go_back() }
-    Shortcut { sequences: [theme.shortcutFor("refresh"), "Ctrl+R"]; onActivated: window.refreshCurrentView() }
+    Shortcut { sequences: [theme.shortcutFor("refresh"), theme.shortcutFor("refreshAlt")]; onActivated: window.refreshCurrentView() }
     Shortcut { sequence: theme.shortcutFor("newTab"); onActivated: window.newTab((engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "") }
     Shortcut { sequence: theme.shortcutFor("closeTab"); onActivated: window.closeTab(window.currentTab) }
-    Shortcut { sequences: [theme.shortcutFor("nextTab"), "Ctrl+PgDown"]; onActivated: window.switchTab((window.currentTab + 1) % window.tabs.length) }
-    Shortcut { sequences: [theme.shortcutFor("prevTab"), "Ctrl+PgUp"]; onActivated: window.switchTab((window.currentTab + window.tabs.length - 1) % window.tabs.length) }
+    Shortcut { sequences: [theme.shortcutFor("nextTab"), theme.shortcutFor("nextTabAlt")]; onActivated: window.switchTab((window.currentTab + 1) % window.tabs.length) }
+    Shortcut { sequences: [theme.shortcutFor("prevTab"), theme.shortcutFor("prevTabAlt")]; onActivated: window.switchTab((window.currentTab + window.tabs.length - 1) % window.tabs.length) }
     Shortcut { sequence: theme.shortcutFor("newWindow"); onActivated: core.open_new_window((engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "") }
     Shortcut { sequence: theme.shortcutFor("newFolder"); enabled: !window.anyModalOpen; onActivated: window.startNewFolder() }
     Shortcut { sequence: theme.shortcutFor("toggleSplit"); onActivated: window.toggleSplit() }
     Shortcut { sequence: theme.shortcutFor("toggleSidebar"); onActivated: sidebar.expanded = !sidebar.expanded }
-    Shortcut { sequences: [theme.shortcutFor("zoomIn"), "Ctrl++", StandardKey.ZoomIn]; onActivated: viewPrefs.zoom(1) }
-    Shortcut { sequences: [theme.shortcutFor("zoomOut"), StandardKey.ZoomOut]; onActivated: viewPrefs.zoom(-1) }
+    Shortcut { sequences: [theme.shortcutFor("zoomIn"), theme.shortcutFor("zoomInAlt"), theme.shortcutFor("zoomInStd")]; onActivated: viewPrefs.zoom(1) }
+    Shortcut { sequences: [theme.shortcutFor("zoomOut"), theme.shortcutFor("zoomOutAlt")]; onActivated: viewPrefs.zoom(-1) }
     Shortcut { sequence: theme.shortcutFor("zoomReset"); onActivated: viewPrefs.setZoom(2) }
     Shortcut { sequence: theme.shortcutFor("viewGrid"); onActivated: viewPrefs.setView("grid") }
     Shortcut { sequence: theme.shortcutFor("viewList"); onActivated: viewPrefs.setView("list") }
@@ -1288,12 +1288,13 @@ ApplicationWindow {
         }
     }
     Shortcut { sequence: theme.shortcutFor("quit"); onActivated: window.close() }
-    Shortcut { sequence: "Shift+Up"; enabled: window.gridKeyboardReady; onActivated: { window.keyboardNavActive = true; window.activePane.moveSelection(0, -1, true); } }
-    Shortcut { sequence: "Shift+Down"; enabled: window.gridKeyboardReady; onActivated: { window.keyboardNavActive = true; window.activePane.moveSelection(0, 1, true); } }
-    Shortcut { sequence: "Shift+Left"; enabled: window.gridKeyboardReady && !window.activePane.isList(); onActivated: { window.keyboardNavActive = true; window.activePane.moveSelection(-1, 0, true); } }
-    Shortcut { sequence: "Shift+Right"; enabled: window.gridKeyboardReady && !window.activePane.isList(); onActivated: { window.keyboardNavActive = true; window.activePane.moveSelection(1, 0, true); } }
-    Shortcut { sequence: "Shift+Home"; enabled: window.gridKeyboardReady; onActivated: { window.keyboardNavActive = true; window.activePane.selectRow(0, false, true); window.activePane.ensureVisible(0); } }
-    Shortcut { sequence: "Shift+End"; enabled: window.gridKeyboardReady; onActivated: { window.keyboardNavActive = true; window.activePane.selectRow(engine.item_count - 1, false, true); window.activePane.ensureVisible(engine.item_count - 1); } }
+    Shortcut { sequence: theme.shortcutFor("extendUp"); enabled: window.gridKeyboardReady; onActivated: { window.keyboardNavActive = true; window.activePane.moveSelection(0, -1, true); } }
+    Shortcut { sequence: theme.shortcutFor("extendDown"); enabled: window.gridKeyboardReady; onActivated: { window.keyboardNavActive = true; window.activePane.moveSelection(0, 1, true); } }
+    Shortcut { sequence: theme.shortcutFor("extendLeft"); enabled: window.gridKeyboardReady && !window.activePane.isList(); onActivated: { window.keyboardNavActive = true; window.activePane.moveSelection(-1, 0, true); } }
+    Shortcut { sequence: theme.shortcutFor("extendRight"); enabled: window.gridKeyboardReady && !window.activePane.isList(); onActivated: { window.keyboardNavActive = true; window.activePane.moveSelection(1, 0, true); } }
+    Shortcut { sequence: theme.shortcutFor("extendHome"); enabled: window.gridKeyboardReady; onActivated: { window.keyboardNavActive = true; window.activePane.selectRow(0, false, true); window.activePane.ensureVisible(0); } }
+    Shortcut { sequence: theme.shortcutFor("extendEnd"); enabled: window.gridKeyboardReady; onActivated: { window.keyboardNavActive = true; window.activePane.selectRow(engine.item_count - 1, false, true); window.activePane.ensureVisible(engine.item_count - 1); } }
+    Shortcut { sequence: theme.shortcutFor("clearSelection"); enabled: window.gridKeyboardReady && window.activePane.selectedCount > 0; onActivated: window.activePane.clearSelection() }
 
     // Mouse back / forward buttons.
     MouseArea {
@@ -3107,10 +3108,10 @@ ApplicationWindow {
                 pane.selectedItems().filter(function(entry) { return entry.is_dir; }).forEach(function(entry) { window.newTab(entry.path); });
             } });
             if (!item.is_dir) m.push({ text: qsTr("Quick Look"), icon: "eye", action: function() { window.previewItem(item.path); } });
-            m.push({ text: qsTr("Copy"), icon: "copy", shortcut: "Ctrl+C", action: function() { window.copySelection(false); } });
+            m.push({ text: qsTr("Copy"), icon: "copy", shortcut: theme.shortcutFor("copy"), action: function() { window.copySelection(false); } });
             if (!pane.engine.read_only) {
-                m.push({ text: qsTr("Cut"), icon: "scissors", shortcut: "Ctrl+X", action: function() { window.copySelection(true); } });
-                if (single) m.push({ text: qsTr("Rename…"), icon: "pencil-simple", shortcut: "F2", action: function() { pane.startRename(); } });
+                m.push({ text: qsTr("Cut"), icon: "scissors", shortcut: theme.shortcutFor("cut"), action: function() { window.copySelection(true); } });
+                if (single) m.push({ text: qsTr("Rename…"), icon: "pencil-simple", shortcut: theme.shortcutFor("rename"), action: function() { pane.startRename(); } });
                 m.push({ text: qsTr("Delete Permanently"), icon: "trash", danger: true, action: function() { window.deleteSelection(); } });
             }
             m.push({ text: qsTr("Copy Location"), icon: "link", action: function() { nativeBridge.setClipboardText(paths.join("\n")); } });
@@ -3120,8 +3121,8 @@ ApplicationWindow {
         }
         if (kind === "trash") {
             m.push({ text: qsTr("Restore"), icon: "arrow-counter-clockwise", action: function() { core.restore_items(JSON.stringify(paths)); pane.clearSelection(); } });
-            m.push({ text: qsTr("Preview"), icon: "eye", shortcut: "Space", action: function() { openQuickLook(item.path); } });
-            m.push({ text: qsTr("Delete Permanently"), icon: "trash", danger: true, separatorBefore: true, shortcut: "Del", action: function() { window.deleteSelection(); } });
+            m.push({ text: qsTr("Preview"), icon: "eye", shortcut: theme.shortcutFor("quickLook"), action: function() { openQuickLook(item.path); } });
+            m.push({ text: qsTr("Delete Permanently"), icon: "trash", danger: true, separatorBefore: true, shortcut: theme.shortcutFor("trash"), action: function() { window.deleteSelection(); } });
             m.push({ text: qsTr("Properties"), icon: "info", shortcut: theme.shortcutFor("properties"), separatorBefore: true, action: function() { window.showProperties(paths); } });
             if (m.length === 0)
                 return;
@@ -3172,22 +3173,22 @@ ApplicationWindow {
                 m.push({ text: qsTr("Extract to Folder"), icon: "folder-plus", itemKey: "extract", action: function() { core.extract(item.path, true, ""); } });
             }
         }
-        m.push({ text: qsTr("Quick Look"), icon: "eye", shortcut: "Space", itemKey: "quick_look", action: function() { openQuickLook(item.path); } });
+        m.push({ text: qsTr("Quick Look"), icon: "eye", shortcut: theme.shortcutFor("quickLook"), itemKey: "quick_look", action: function() { openQuickLook(item.path); } });
         if (!inArchive) {
             var termDir = item.is_dir ? item.path : (item.parent_path || pane.engine.current_path);
             m.push({ text: qsTr("Open in Terminal"), icon: "terminal", itemKey: "terminal", action: function() { core.open_terminal(termDir); } });
             if (single && !item.is_dir && core.is_runnable(item.path))
                 m.push({ text: qsTr("Run Executable"), icon: "play", itemKey: "run", action: function() { core.run_executable(item.path); } });
 
-            m.push({ text: qsTr("Cut"), icon: "scissors", shortcut: "Ctrl+X", itemKey: "cut", separatorBefore: true, action: function() { window.copySelection(true); } });
-            m.push({ text: qsTr("Copy"), icon: "copy", shortcut: "Ctrl+C", itemKey: "copy", action: function() { window.copySelection(false); } });
+            m.push({ text: qsTr("Cut"), icon: "scissors", shortcut: theme.shortcutFor("cut"), itemKey: "cut", separatorBefore: true, action: function() { window.copySelection(true); } });
+            m.push({ text: qsTr("Copy"), icon: "copy", shortcut: theme.shortcutFor("copy"), itemKey: "copy", action: function() { window.copySelection(false); } });
             if (item.is_dir && single && nativeBridge.clipboardHasFiles())
                 m.push({ text: qsTr("Paste Into Folder"), icon: "clipboard", itemKey: "paste", action: function() { window.pasteInto(item.path); } });
             m.push({ text: qsTr("Copy Path"), icon: "copy-simple", shortcut: theme.shortcutFor("copyPath"), itemKey: "copy_path", action: function() { window.copyPathOfSelection(); } });
             if (single)
-                m.push({ text: qsTr("Rename…"), icon: "pencil-simple", shortcut: "F2", itemKey: "rename", action: function() { pane.startRename(); } });
+                m.push({ text: qsTr("Rename…"), icon: "pencil-simple", shortcut: theme.shortcutFor("rename"), itemKey: "rename", action: function() { pane.startRename(); } });
             else
-                m.push({ text: qsTr("Rename %n item(s)…", "", paths.length), icon: "pencil-simple", shortcut: "F2", itemKey: "rename", action: function() { openBatchRename(pane.selectedItems()); } });
+                m.push({ text: qsTr("Rename %n item(s)…", "", paths.length), icon: "pencil-simple", shortcut: theme.shortcutFor("rename"), itemKey: "rename", action: function() { openBatchRename(pane.selectedItems()); } });
             if (kind === "dir") {
                 m.push({ text: qsTr("Duplicate"), icon: "copy-simple", itemKey: "duplicate", action: function() { core.transfer(JSON.stringify(paths), pane.engine.current_path, "copy", "rename"); } });
                 m.push({ text: qsTr("Make Link"), icon: "link", itemKey: "make_link", action: function() { core.transfer(JSON.stringify(paths), pane.engine.current_path, "link", "rename"); } });
@@ -3347,8 +3348,8 @@ ApplicationWindow {
             // Properties sits with the informative actions, above the
             // destructive ones, so it is easy to discover.
             m.push({ text: qsTr("Properties"), icon: "info", shortcut: theme.shortcutFor("properties"), itemKey: "properties", separatorBefore: true, action: function() { window.showProperties(paths); } });
-            m.push({ text: qsTr("Move to Trash"), icon: "trash", shortcut: "Del", danger: true, itemKey: "delete", separatorBefore: true, action: function() { window.trashSelection(); } });
-            m.push({ text: qsTr("Delete Permanently"), icon: "x-circle", shortcut: "Shift+Del", itemKey: "permanent_delete", danger: true, action: function() { window.deleteSelection(); } });
+            m.push({ text: qsTr("Move to Trash"), icon: "trash", shortcut: theme.shortcutFor("trash"), danger: true, itemKey: "delete", separatorBefore: true, action: function() { window.trashSelection(); } });
+            m.push({ text: qsTr("Delete Permanently"), icon: "x-circle", shortcut: theme.shortcutFor("deletePermanent"), itemKey: "permanent_delete", danger: true, action: function() { window.deleteSelection(); } });
         }
         if (inArchive)
             m.push({ text: qsTr("Properties"), icon: "info", itemKey: "properties", separatorBefore: true, enabled: false, reason: qsTr("Properties are not available inside archives"), action: function() {} });
@@ -3376,14 +3377,14 @@ ApplicationWindow {
         m.push({
             text: qsTr("Refresh"),
             icon: "arrow-clockwise",
-            shortcut: "Ctrl+R",
+            shortcut: theme.shortcutFor("refreshAlt"),
             itemKey: "refresh",
             action: function() { window.refreshCurrentView(); }
         });
         if (kind === "trash") {
             if (e.item_count > 0) {
                 m.push({ text: qsTr("Empty Trash"), icon: "trash", danger: true, itemKey: "empty_trash", action: function() { core.empty_trash(); } });
-                m.push({ text: qsTr("Select All"), icon: "selection-all", shortcut: "Ctrl+A", itemKey: "select_all", separatorBefore: true, action: function() { pane.selectAll(); } });
+                m.push({ text: qsTr("Select All"), icon: "selection-all", shortcut: theme.shortcutFor("selectAll"), itemKey: "select_all", separatorBefore: true, action: function() { pane.selectAll(); } });
             }
             if (m.length === 0)
                 return;
@@ -3393,7 +3394,7 @@ ApplicationWindow {
         }
         if (kind === "dir" || (kind === "mtp" && !e.read_only)) {
             var newSub = [
-                { text: qsTr("Folder"), icon: "folder-plus", shortcut: "Ctrl+Shift+N", action: function() { inputModal.showNewFolder(); } },
+                { text: qsTr("Folder"), icon: "folder-plus", shortcut: theme.shortcutFor("newFolder"), action: function() { inputModal.showNewFolder(); } },
                 { text: qsTr("Empty File"), icon: "file-plus", action: function() { inputModal.showNewFile(); } },
                 { text: qsTr("Symlink…"), icon: "link", action: function() { symlinkModal.openFor(e.current_path); } }
             ];
@@ -3410,16 +3411,16 @@ ApplicationWindow {
             }
             m.push({ text: qsTr("New…"), icon: "plus-circle", itemKey: "new", submenu: newSub });
             if (nativeBridge.clipboardHasFiles() || window.mtpClipboardPaths.length > 0)
-                m.push({ text: qsTr("Paste"), icon: "clipboard", shortcut: "Ctrl+V", itemKey: "paste", separatorBefore: true, action: function() { window.pasteInto(e.current_path); } });
+                m.push({ text: qsTr("Paste"), icon: "clipboard", shortcut: theme.shortcutFor("paste"), itemKey: "paste", separatorBefore: true, action: function() { window.pasteInto(e.current_path); } });
         }
         if (e.item_count > 0) {
-            m.push({ text: qsTr("Select All"), icon: "selection-all", shortcut: "Ctrl+A", itemKey: "select_all", separatorBefore: kind !== "dir", action: function() { pane.selectAll(); } });
-            m.push({ text: qsTr("Select by Pattern…"), icon: "selection", shortcut: "Ctrl+S", itemKey: "select_pattern", action: function() { patternModal.openFor(); } });
+            m.push({ text: qsTr("Select All"), icon: "selection-all", shortcut: theme.shortcutFor("selectAll"), itemKey: "select_all", separatorBefore: kind !== "dir", action: function() { pane.selectAll(); } });
+            m.push({ text: qsTr("Select by Pattern…"), icon: "selection", shortcut: theme.shortcutFor("selectPattern"), itemKey: "select_pattern", action: function() { patternModal.openFor(); } });
         }
         if (kind === "dir") {
             m.push({ text: qsTr("Open Terminal Here"), icon: "terminal", itemKey: "terminal", separatorBefore: true, action: function() { core.open_terminal(e.current_path); } });
             var marked = core.is_bookmarked(e.current_path);
-            m.push({ text: marked ? qsTr("Remove from Sidebar") : qsTr("Add to Sidebar"), icon: "push-pin", shortcut: "Ctrl+D", itemKey: "pin", action: function() {
+            m.push({ text: marked ? qsTr("Remove from Sidebar") : qsTr("Add to Sidebar"), icon: "push-pin", shortcut: theme.shortcutFor("bookmark"), itemKey: "pin", action: function() {
                 if (marked)
                     core.remove_bookmark(e.current_path);
                 else
@@ -4396,18 +4397,18 @@ ApplicationWindow {
         dialogWidth: 440
 
         readonly property var baseActions: [
-            { id: "open", name: qsTr("Open"), icon: "arrow-square-out", shortcut: "Enter" },
+            { id: "open", name: qsTr("Open"), icon: "arrow-square-out", shortcut: "" },
             { id: "new_tab", name: qsTr("Open in New Tab"), icon: "tabs", shortcut: "" },
             { id: "open_with", name: qsTr("Open With"), icon: "app-window", shortcut: "" },
             { id: "open_containing", name: qsTr("Open Containing Folder"), icon: "folder-open", shortcut: "" },
-            { id: "quick_look", name: qsTr("Quick Look"), icon: "eye", shortcut: "Space" },
+            { id: "quick_look", name: qsTr("Quick Look"), icon: "eye", shortcut: theme.shortcutFor("quickLook") },
             { id: "terminal", name: qsTr("Open in Terminal"), icon: "terminal", shortcut: "" },
             { id: "run", name: qsTr("Run Executable"), icon: "play", shortcut: "" },
-            { id: "cut", name: qsTr("Cut"), icon: "scissors", shortcut: "Ctrl+X" },
-            { id: "copy", name: qsTr("Copy"), icon: "copy", shortcut: "Ctrl+C" },
+            { id: "cut", name: qsTr("Cut"), icon: "scissors", shortcut: theme.shortcutFor("cut") },
+            { id: "copy", name: qsTr("Copy"), icon: "copy", shortcut: theme.shortcutFor("copy") },
             { id: "copy_path", name: qsTr("Copy Path"), icon: "copy-simple", shortcut: theme.shortcutFor("copyPath") },
-            { id: "paste", name: qsTr("Paste"), icon: "clipboard", shortcut: "Ctrl+V" },
-            { id: "rename", name: qsTr("Rename"), icon: "pencil-simple", shortcut: "F2" },
+            { id: "paste", name: qsTr("Paste"), icon: "clipboard", shortcut: theme.shortcutFor("paste") },
+            { id: "rename", name: qsTr("Rename"), icon: "pencil-simple", shortcut: theme.shortcutFor("rename") },
             { id: "duplicate", name: qsTr("Duplicate"), icon: "copy-simple", shortcut: "" },
             { id: "make_link", name: qsTr("Make Link"), icon: "link", shortcut: "" },
             { id: "share", name: qsTr("Share…"), icon: "share-network", shortcut: "" },
@@ -4415,15 +4416,15 @@ ApplicationWindow {
             { id: "extract", name: qsTr("Extract"), icon: "archive", shortcut: "" },
             { id: "browse_archive", name: qsTr("Browse Archive"), icon: "folder-open", shortcut: "" },
             { id: "star", name: qsTr("Star / Unstar"), icon: "star", shortcut: "" },
-            { id: "pin", name: qsTr("Add / Remove from Sidebar"), icon: "push-pin", shortcut: "Ctrl+D" },
+            { id: "pin", name: qsTr("Add / Remove from Sidebar"), icon: "push-pin", shortcut: theme.shortcutFor("bookmark") },
             { id: "scripts", name: qsTr("Scripts"), icon: "scroll", shortcut: "" },
             { id: "admin", name: qsTr("Open as Administrator"), icon: "shield-check", shortcut: "" },
             { id: "properties", name: qsTr("Properties"), icon: "info", shortcut: theme.shortcutFor("properties") },
-            { id: "delete", name: qsTr("Move to Trash"), icon: "trash", shortcut: "Del" },
-            { id: "permanent_delete", name: qsTr("Delete Permanently"), icon: "x-circle", shortcut: "Shift+Del" },
+            { id: "delete", name: qsTr("Move to Trash"), icon: "trash", shortcut: theme.shortcutFor("trash") },
+            { id: "permanent_delete", name: qsTr("Delete Permanently"), icon: "x-circle", shortcut: theme.shortcutFor("deletePermanent") },
             { id: "new", name: qsTr("New…"), icon: "plus-circle", shortcut: "" },
-            { id: "select_all", name: qsTr("Select All"), icon: "selection-all", shortcut: "Ctrl+A" },
-            { id: "select_pattern", name: qsTr("Select by Pattern…"), icon: "selection", shortcut: "Ctrl+S" }
+            { id: "select_all", name: qsTr("Select All"), icon: "selection-all", shortcut: theme.shortcutFor("selectAll") },
+            { id: "select_pattern", name: qsTr("Select by Pattern…"), icon: "selection", shortcut: theme.shortcutFor("selectPattern") }
         ]
 
         property var orderedActions: []
