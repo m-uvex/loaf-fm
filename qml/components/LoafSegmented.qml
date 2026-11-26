@@ -136,7 +136,7 @@ Item {
                         readonly property bool last: index === track.count - 1
                         readonly property real outer: height / 2
                         readonly property real inner: isCurrent ? height / 2 : (segMouse.pressed ? 4 : 8)
-                        readonly property color fg: isCurrent ? theme.primaryFg : theme.textMain
+                        readonly property color fg: isCurrent ? theme.primaryContainerFg : theme.textMain
 
                         // Fit order when space runs out: full label with icon,
                         // full label alone, short label, then elide.
@@ -155,7 +155,7 @@ Item {
 
                         SideRoundedRect {
                             anchors.fill: parent
-                            color: segItem.isCurrent ? theme.primary
+                            color: segItem.isCurrent ? theme.primaryContainer
                                 : (segMouse.containsMouse ? Qt.lighter(theme.surfaceContainerHighest, 1.12) : theme.surfaceContainerHighest)
                             leftRadius: segItem.first ? segItem.outer : segItem.inner
                             rightRadius: segItem.last ? segItem.outer : segItem.inner

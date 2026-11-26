@@ -415,12 +415,21 @@ LoafPopup {
                 spacing: 1
 
                 Text {
+                    id: quickLookName
                     Layout.fillWidth: true
                     text: quickLook.info.name || ""
                     color: theme.textMain
                     font.pixelSize: theme.fs(14)
                     font.bold: true
-                    elide: Text.ElideMiddle
+                    elide: Text.ElideRight
+
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.NoButton
+                        hoverEnabled: true
+                        onEntered: if (quickLookName.truncated && typeof tooltip !== "undefined") tooltip.show(quickLookName, quickLookName.text)
+                        onExited: if (typeof tooltip !== "undefined") tooltip.hide(quickLookName)
+                    }
                 }
                 Text {
                     Layout.fillWidth: true

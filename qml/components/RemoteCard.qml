@@ -113,7 +113,7 @@ Item {
         readonly property real r: theme.radiusXl
 
         ShapePath {
-            strokeColor: theme.outlineVariant
+            strokeColor: theme.outlineAlpha(theme.outlineVariant)
             strokeWidth: 1
             fillColor: "transparent"
             strokeStyle: ShapePath.DashLine
@@ -252,6 +252,8 @@ Item {
                 color: theme.textMuted
                 font.pixelSize: theme.fs(11)
                 horizontalAlignment: Text.AlignRight
+                Layout.maximumWidth: Math.max(60, root.width * 0.55)
+                elide: Text.ElideRight
             }
         }
 

@@ -198,7 +198,7 @@ Item {
                             visible: text.length > 0
                             color: theme.textMuted
                             font.family: theme.fontFamily
-                            font.pixelSize: theme.fs(10)
+                            font.pixelSize: theme.fs(12)
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
@@ -207,7 +207,7 @@ Item {
                             visible: text.length > 0
                             color: theme.textMuted
                             font.family: theme.fontFamily
-                            font.pixelSize: theme.fs(10)
+                            font.pixelSize: theme.fs(12)
                             Layout.alignment: Qt.AlignRight
                         }
                     }
@@ -216,7 +216,7 @@ Item {
                         visible: text.length > 0
                         color: theme.textMuted
                         font.family: theme.fontFamily
-                        font.pixelSize: theme.fs(10)
+                        font.pixelSize: theme.fs(12)
                         elide: Text.ElideMiddle
                         Layout.fillWidth: true
                     }

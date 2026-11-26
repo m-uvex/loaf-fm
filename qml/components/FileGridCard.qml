@@ -175,6 +175,7 @@ Item {
             Component {
                 id: nameLabel
                 Text {
+                    id: gridNameLabel
                     text: (engineModel && engineModel.is_searching_everywhere) ? (card.itemDisplayName || card.itemName) : card.itemName
                     color: card.isSelected ? theme.secondaryContainerFg : theme.textMain
                     font.pixelSize: theme.fs(11)
@@ -185,7 +186,15 @@ Item {
                     verticalAlignment: Text.AlignTop
                     wrapMode: Text.WrapAnywhere
                     maximumLineCount: 2
-                    elide: Text.ElideMiddle
+                    elide: Text.ElideRight
+
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.NoButton
+                        hoverEnabled: true
+                        onEntered: if (gridNameLabel.truncated && typeof tooltip !== "undefined") tooltip.show(gridNameLabel, gridNameLabel.text)
+                        onExited: if (typeof tooltip !== "undefined") tooltip.hide(gridNameLabel)
+                    }
                 }
             }
             Component {

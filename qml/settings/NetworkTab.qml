@@ -262,7 +262,7 @@ ColumnLayout {
                     to: 360
                     duration: 800
                     loops: Animation.Infinite
-                    running: root.scanning
+                    running: root.scanning && theme.animate
                 }
             }
         ]

@@ -1626,7 +1626,7 @@ ApplicationWindow {
                 visible: actionCount > 0
                 Layout.preferredWidth: actionCount === 1 ? 44 : (36 * actionCount + 10)
                 Layout.minimumWidth: Layout.preferredWidth
-                opacity: (canBack || canForward || showRefresh) ? 1.0 : 0.45
+                opacity: (canBack || canForward || showRefresh) ? 1.0 : 0.65
 
                 RowLayout {
                     anchors.centerIn: parent
@@ -1890,7 +1890,7 @@ ApplicationWindow {
                         Item {
                             id: chip
                             Layout.preferredHeight: 32
-                            Layout.preferredWidth: chipRow.implicitWidth + 22
+                            Layout.preferredWidth: Math.max(40, Math.min(chipRow.implicitWidth + 22, breadcrumbs.width - 40))
                             readonly property var nextCrumb: breadcrumbs.model[crumbDelegate.index + 1]
                             readonly property bool isCurrent: !crumbDelegate.modelData.is_forward && (!nextCrumb || nextCrumb.is_forward)
                             readonly property bool dropHover: chipDrop.containsDrag
@@ -1901,7 +1901,7 @@ ApplicationWindow {
                                 anchors.fill: parent
                                 radius: theme.radiusFull
                                 color: chip.dropHover ? theme.primaryContainer
-                                    : (crumbDelegate.modelData.is_forward ? "transparent" : (chip.isCurrent ? theme.secondaryContainer : theme.hoverOverlay))
+                                    : (crumbDelegate.modelData.is_forward ? "transparent" : (chip.isCurrent ? theme.primaryContainer : theme.hoverOverlay))
                                 border.color: chip.dropHover ? theme.primary : (crumbDelegate.modelData.is_forward ? theme.outlineAlpha(theme.outline) : "transparent")
                                 border.width: (chip.dropHover || crumbDelegate.modelData.is_forward) ? 1 : 0
                                 opacity: (chip.dropHover || chip.isCurrent || crumbDelegate.modelData.is_forward || chipMouse.containsMouse) ? 1.0 : 0.0
@@ -1937,7 +1937,7 @@ ApplicationWindow {
                                     visible: crumbDelegate.modelData.is_root_place && theme.iconSource === "phosphor"
                                     name: crumbDelegate.modelData.icon || "folder"
                                     size: 15
-                                    color: chip.isCurrent ? theme.secondaryContainerFg : theme.textMain
+                                    color: chip.isCurrent ? theme.primaryContainerFg : theme.textMain
                                 }
                                 Image {
                                     visible: crumbDelegate.modelData.is_root_place && theme.iconSource !== "phosphor"
@@ -1949,11 +1949,22 @@ ApplicationWindow {
                                     fillMode: Image.PreserveAspectFit
                                 }
                                 Text {
+                                    id: crumbLabel
                                     text: crumbDelegate.modelData.name
                                     color: crumbDelegate.modelData.is_forward ? theme.textMuted
-                                        : (chip.isCurrent ? theme.secondaryContainerFg : (chipMouse.containsMouse ? theme.textMain : theme.textMuted))
+                                        : (chip.isCurrent ? theme.primaryContainerFg : (chipMouse.containsMouse ? theme.textMain : theme.textMuted))
                                     font.pixelSize: theme.fs(12)
                                     font.bold: chip.isCurrent
+                                    Layout.maximumWidth: Math.max(40, breadcrumbs.width - 100)
+                                    elide: Text.ElideRight
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        acceptedButtons: Qt.NoButton
+                                        hoverEnabled: true
+                                        onEntered: if (crumbLabel.truncated && typeof tooltip !== "undefined") tooltip.show(crumbLabel, crumbLabel.text)
+                                        onExited: if (typeof tooltip !== "undefined") tooltip.hide(crumbLabel)
+                                    }
                                 }
                             }
 
@@ -2509,6 +2520,17 @@ ApplicationWindow {
                     clip: true
                     model: window.tabs.length
                     Accessible.role: Accessible.PageTabList
+
+                    function ensureCurrentVisible() {
+                        Qt.callLater(function() {
+                            tabStrip.positionViewAtIndex(window.currentTab, ListView.Contain);
+                        });
+                    }
+                    onCountChanged: tabStrip.ensureCurrentVisible()
+                    Connections {
+                        target: window
+                        function onCurrentTabChanged() { tabStrip.ensureCurrentVisible() }
+                    }
 
                     add: Transition {
                         enabled: theme.animate
@@ -3629,7 +3651,7 @@ ApplicationWindow {
             Layout.leftMargin: 8
             text: qsTr("SEARCH OPTIONS")
             color: theme.textMuted
-            font.pixelSize: theme.fs(10)
+            font.pixelSize: theme.fs(12)
             font.bold: true
             font.letterSpacing: 0.8
         }

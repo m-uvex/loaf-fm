@@ -285,7 +285,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: tabMatches.toString()
                                 color: isCurrent ? theme.textMain : theme.primaryContainerFg
-                                font.pixelSize: theme.fs(10)
+                                font.pixelSize: theme.fs(12)
                                 font.bold: true
                             }
                         }

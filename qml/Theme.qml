@@ -333,7 +333,9 @@ Item {
     // Text size multiplier (also follows the desktop font size).
     property real fontScaleSetting: 1.0
     readonly property real systemFontFactor: Math.max(0.8, Math.min(1.6, (Qt.application.font.pointSize > 0 ? Qt.application.font.pointSize : 10) / 10))
-    readonly property real fontScale: fontScaleSetting * systemFontFactor
+    // The setting is loaded from config, so bound it: a corrupt or hand-edited
+    // value must not blow past the fixed-height chrome (menus, buttons, cards).
+    readonly property real fontScale: Math.max(0.8, Math.min(2.0, fontScaleSetting * systemFontFactor))
     function fs(px) {
         return Math.round(px * fontScale);
     }

@@ -153,7 +153,7 @@ Item {
         anchors.leftMargin: 12
         anchors.rightMargin: 12
         spacing: 10
-        opacity: root.enabled ? 1.0 : 0.45
+        opacity: root.enabled ? 1.0 : 0.65
 
         LoafIcon {
             visible: root.icon.length > 0 && root.iconUrl.length === 0
@@ -204,6 +204,8 @@ Item {
             color: theme.outline
             font.pixelSize: theme.fs(11)
             font.family: theme.fontFamily
+            Layout.maximumWidth: 140
+            elide: Text.ElideRight
         }
     }
 
@@ -243,5 +245,6 @@ Item {
             parts.push(qsTr("Shortcut: %1").arg(root.shortcut));
         return parts.join(" ");
     }
+    Accessible.enabled: root.enabled
     Accessible.checked: root.checkable && root.checked
 }

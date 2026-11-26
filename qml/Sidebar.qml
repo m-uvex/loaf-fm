@@ -554,7 +554,7 @@ Rectangle {
             x: 12
             width: 44
             height: 44
-            opacity: btn.dimmed ? 0.45 : 1.0
+            opacity: btn.dimmed ? 0.65 : 1.0
             scale: mouse.pressed ? 0.88 : (mouse.containsMouse ? 1.10 : 1.0)
             Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
@@ -610,7 +610,7 @@ Rectangle {
             anchors.rightMargin: btn.showLabel ? 52 : 16
             anchors.verticalCenter: parent.verticalCenter
             visible: opacity > 0.01
-            opacity: btn.showLabel ? (btn.dimmed ? 0.5 : 1.0) : 0.0
+            opacity: btn.showLabel ? (btn.dimmed ? 0.7 : 1.0) : 0.0
             scale: btn.showLabel ? 1.0 : 0.4
             transformOrigin: Item.Left
             transform: Translate {
