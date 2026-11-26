@@ -389,6 +389,13 @@ ApplicationWindow {
         || confirmDialog.visible || patternModal.visible || placeEdit.visible || customizePlaces.visible
         || networkDialog.visible
         || window.isEditingPath
+    // Every command shortcut is gated on this: typing in the path bar, search
+    // box or a modal dialog must never trigger a file-manager command.
+    readonly property bool keysReady: !searchInput.activeFocus && !window.isEditingPath && !window.anyModalOpen
+    // The native event filter emits spacePressed/spaceReleased for the
+    // press-and-hold gesture only while Space is Quick Look's binding.
+    readonly property bool quickLookHoldEnabled: theme.shortcutFor("quickLook") === "Space"
+    onQuickLookHoldEnabledChanged: nativeBridge.setQuickLookHoldEnabled(quickLookHoldEnabled)
     readonly property bool gridKeyboardReady: activeView === "files" && !searchInput.activeFocus
         && !sidebar.keyboardHasFocus
         && !newTabToolbarButton.activeFocus && !newWindowToolbarButton.activeFocus
@@ -521,7 +528,7 @@ ApplicationWindow {
         function onSpacePressed() {
             if (theme.shortcutFor("quickLook") !== "Space")
                 return;
-            if (searchInput.activeFocus || window.isEditingPath)
+            if (!window.keysReady)
                 return;
             if (window.gridKeyboardReady) {
                 window.spaceHeldForQuickLook = true;
@@ -1173,6 +1180,7 @@ ApplicationWindow {
 
     Component.onCompleted: {
         viewPrefs.load();
+        nativeBridge.setQuickLookHoldEnabled(window.quickLookHoldEnabled);
         refreshCutSet();
         var pending = nativeBridge.takePendingOpen();
         var restored = restoreSession(pending.length > 0);
@@ -1203,20 +1211,20 @@ ApplicationWindow {
         }
         globalKeyHandler.forceActiveFocus();
     }
-    Shortcut { sequence: theme.shortcutFor("undo"); enabled: core.can_undo && !window.anyModalOpen && !searchInput.activeFocus; onActivated: core.undo() }
-    Shortcut { sequences: [theme.shortcutFor("redo"), theme.shortcutFor("redoAlt")]; enabled: core.can_redo && !window.anyModalOpen && !searchInput.activeFocus; onActivated: core.redo() }
-    Shortcut { sequence: theme.shortcutFor("copy"); enabled: window.gridKeyboardReady; onActivated: window.copySelection(false) }
-    Shortcut { sequence: theme.shortcutFor("cut"); enabled: window.gridKeyboardReady; onActivated: window.copySelection(true) }
-    Shortcut { sequence: theme.shortcutFor("paste"); enabled: window.gridKeyboardReady && (engine.location_kind === "dir" || (engine.location_kind === "mtp" && !engine.read_only)); onActivated: window.pasteInto(engine.current_path) }
-    Shortcut { sequence: theme.shortcutFor("selectAll"); enabled: window.gridKeyboardReady; onActivated: window.activePane.selectAll() }
-    Shortcut { sequence: theme.shortcutFor("invertSelection"); enabled: window.gridKeyboardReady; onActivated: window.activePane.invertSelection() }
-    Shortcut { sequence: theme.shortcutFor("selectPattern"); enabled: window.gridKeyboardReady; onActivated: patternModal.openFor() }
-    Shortcut { sequence: theme.shortcutFor("toggleHidden"); onActivated: engine.toggle_show_hidden() }
-    Shortcut { sequences: [theme.shortcutFor("editPath"), theme.shortcutFor("editPathAlt")]; onActivated: window.startEditingPath() }
-    Shortcut { sequence: theme.shortcutFor("search"); onActivated: { window.showFiles(); searchInput.forceActiveFocus(); searchInput.selectAll(); } }
+    Shortcut { sequence: theme.shortcutFor("undo"); enabled: core.can_undo && !window.anyModalOpen && !searchInput.activeFocus && window.keysReady; onActivated: core.undo() }
+    Shortcut { sequences: [theme.shortcutFor("redo"), theme.shortcutFor("redoAlt")]; enabled: core.can_redo && !window.anyModalOpen && !searchInput.activeFocus && window.keysReady; onActivated: core.redo() }
+    Shortcut { sequence: theme.shortcutFor("copy"); enabled: window.gridKeyboardReady && window.keysReady; onActivated: window.copySelection(false) }
+    Shortcut { sequence: theme.shortcutFor("cut"); enabled: window.gridKeyboardReady && window.keysReady; onActivated: window.copySelection(true) }
+    Shortcut { sequence: theme.shortcutFor("paste"); enabled: window.gridKeyboardReady && (engine.location_kind === "dir" || (engine.location_kind === "mtp" && !engine.read_only)) && window.keysReady; onActivated: window.pasteInto(engine.current_path) }
+    Shortcut { sequence: theme.shortcutFor("selectAll"); enabled: window.gridKeyboardReady && window.keysReady; onActivated: window.activePane.selectAll() }
+    Shortcut { sequence: theme.shortcutFor("invertSelection"); enabled: window.gridKeyboardReady && window.keysReady; onActivated: window.activePane.invertSelection() }
+    Shortcut { sequence: theme.shortcutFor("selectPattern"); enabled: window.gridKeyboardReady && window.keysReady; onActivated: patternModal.openFor() }
+    Shortcut { sequence: theme.shortcutFor("toggleHidden"); enabled: window.keysReady; onActivated: engine.toggle_show_hidden() }
+    Shortcut { sequences: [theme.shortcutFor("editPath"), theme.shortcutFor("editPathAlt")]; enabled: window.keysReady; onActivated: window.startEditingPath() }
+    Shortcut { sequence: theme.shortcutFor("search"); enabled: window.keysReady; onActivated: { window.showFiles(); searchInput.forceActiveFocus(); searchInput.selectAll(); } }
     Shortcut {
         sequence: theme.shortcutFor("rename")
-        enabled: window.gridKeyboardReady && (engine.location_kind !== "mtp" || (!engine.read_only && window.selectedPaths().length === 1))
+        enabled: window.gridKeyboardReady && (engine.location_kind !== "mtp" || (!engine.read_only && window.selectedPaths().length === 1)) && window.keysReady
         onActivated: {
             if (window.selectedPaths().length > 1)
                 openBatchRename(window.activePane.selectedItems());
@@ -1226,24 +1234,24 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: theme.shortcutFor("quickLook")
-        enabled: theme.shortcutFor("quickLook") !== "Space" && ((quickLook && quickLook.visible) || window.gridKeyboardReady)
+        enabled: theme.shortcutFor("quickLook") !== "Space" && ((quickLook && quickLook.visible) || window.gridKeyboardReady) && window.keysReady
         onActivated: window.toggleQuickLook()
     }
     Shortcut {
         sequence: theme.shortcutFor("cloneQuickLook")
-        enabled: quickLooks.length > 0 && !window.anyModalOpen
+        enabled: quickLooks.length > 0 && !window.anyModalOpen && window.keysReady
         onActivated: window.cloneQuickLook()
     }
     Shortcut {
         sequence: theme.shortcutFor("closeQuickLook")
-        enabled: quickLooks.length > 0 && !window.anyModalOpen
+        enabled: quickLooks.length > 0 && !window.anyModalOpen && window.keysReady
         onActivated: window.closeQuickLook()
     }
-    Shortcut { sequence: theme.shortcutFor("trash"); enabled: window.gridKeyboardReady; onActivated: window.trashSelection() }
-    Shortcut { sequence: theme.shortcutFor("deletePermanent"); enabled: window.gridKeyboardReady; onActivated: window.deleteSelection() }
+    Shortcut { sequence: theme.shortcutFor("trash"); enabled: window.gridKeyboardReady && window.keysReady; onActivated: window.trashSelection() }
+    Shortcut { sequence: theme.shortcutFor("deletePermanent"); enabled: window.gridKeyboardReady && window.keysReady; onActivated: window.deleteSelection() }
     Shortcut {
         sequences: [theme.shortcutFor("back"), theme.shortcutFor("backStd")]
-        enabled: !window.anyModalOpen && (engine.can_go_back || window.isAuxView || engine.is_searching_everywhere)
+        enabled: !window.anyModalOpen && (engine.can_go_back || window.isAuxView || engine.is_searching_everywhere) && window.keysReady
         onActivated: {
             if (engine.is_searching_everywhere) {
                 engine.clear_search();
@@ -1257,44 +1265,44 @@ ApplicationWindow {
     }
     Shortcut {
         sequences: [theme.shortcutFor("forward"), theme.shortcutFor("forwardStd")]
-        enabled: !window.anyModalOpen && engine.can_go_forward && !window.isAuxView && !engine.is_searching_everywhere
+        enabled: !window.anyModalOpen && engine.can_go_forward && !window.isAuxView && !engine.is_searching_everywhere && window.keysReady
         onActivated: engine.go_forward()
     }
-    Shortcut { sequence: theme.shortcutFor("up"); onActivated: engine.navigate_up() }
-    Shortcut { sequence: theme.shortcutFor("home"); onActivated: { window.showFiles(); engine.set_path(core.user_dir("HOME")); } }
-    Shortcut { sequence: theme.shortcutFor("backAlt"); enabled: window.gridKeyboardReady && engine.can_go_back; onActivated: engine.go_back() }
-    Shortcut { sequences: [theme.shortcutFor("refresh"), theme.shortcutFor("refreshAlt")]; onActivated: window.refreshCurrentView() }
-    Shortcut { sequence: theme.shortcutFor("newTab"); onActivated: window.newTab((engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "") }
-    Shortcut { sequence: theme.shortcutFor("closeTab"); onActivated: window.closeTab(window.currentTab) }
-    Shortcut { sequences: [theme.shortcutFor("nextTab"), theme.shortcutFor("nextTabAlt")]; onActivated: window.switchTab((window.currentTab + 1) % window.tabs.length) }
-    Shortcut { sequences: [theme.shortcutFor("prevTab"), theme.shortcutFor("prevTabAlt")]; onActivated: window.switchTab((window.currentTab + window.tabs.length - 1) % window.tabs.length) }
-    Shortcut { sequence: theme.shortcutFor("newWindow"); onActivated: core.open_new_window((engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "") }
-    Shortcut { sequence: theme.shortcutFor("newFolder"); enabled: !window.anyModalOpen; onActivated: window.startNewFolder() }
-    Shortcut { sequence: theme.shortcutFor("toggleSplit"); onActivated: window.toggleSplit() }
-    Shortcut { sequence: theme.shortcutFor("toggleSidebar"); onActivated: sidebar.expanded = !sidebar.expanded }
-    Shortcut { sequences: [theme.shortcutFor("zoomIn"), theme.shortcutFor("zoomInAlt"), theme.shortcutFor("zoomInStd")]; onActivated: viewPrefs.zoom(1) }
-    Shortcut { sequences: [theme.shortcutFor("zoomOut"), theme.shortcutFor("zoomOutAlt")]; onActivated: viewPrefs.zoom(-1) }
-    Shortcut { sequence: theme.shortcutFor("zoomReset"); onActivated: viewPrefs.setZoom(2) }
-    Shortcut { sequence: theme.shortcutFor("viewGrid"); onActivated: viewPrefs.setView("grid") }
-    Shortcut { sequence: theme.shortcutFor("viewList"); onActivated: viewPrefs.setView("list") }
-    Shortcut { sequence: theme.shortcutFor("bookmark"); enabled: engine.location_kind === "dir"; onActivated: core.add_bookmark(engine.current_path) }
-    Shortcut { sequence: theme.shortcutFor("copyPath"); enabled: window.gridKeyboardReady; onActivated: window.copyPathOfSelection() }
+    Shortcut { sequence: theme.shortcutFor("up"); enabled: window.keysReady; onActivated: engine.navigate_up() }
+    Shortcut { sequence: theme.shortcutFor("home"); enabled: window.keysReady; onActivated: { window.showFiles(); engine.set_path(core.user_dir("HOME")); } }
+    Shortcut { sequence: theme.shortcutFor("backAlt"); enabled: window.gridKeyboardReady && engine.can_go_back && window.keysReady; onActivated: engine.go_back() }
+    Shortcut { sequences: [theme.shortcutFor("refresh"), theme.shortcutFor("refreshAlt")]; enabled: window.keysReady; onActivated: window.refreshCurrentView() }
+    Shortcut { sequence: theme.shortcutFor("newTab"); enabled: window.keysReady; onActivated: window.newTab((engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "") }
+    Shortcut { sequence: theme.shortcutFor("closeTab"); enabled: window.keysReady; onActivated: window.closeTab(window.currentTab) }
+    Shortcut { sequences: [theme.shortcutFor("nextTab"), theme.shortcutFor("nextTabAlt")]; enabled: window.keysReady; onActivated: window.switchTab((window.currentTab + 1) % window.tabs.length) }
+    Shortcut { sequences: [theme.shortcutFor("prevTab"), theme.shortcutFor("prevTabAlt")]; enabled: window.keysReady; onActivated: window.switchTab((window.currentTab + window.tabs.length - 1) % window.tabs.length) }
+    Shortcut { sequence: theme.shortcutFor("newWindow"); enabled: window.keysReady; onActivated: core.open_new_window((engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "") }
+    Shortcut { sequence: theme.shortcutFor("newFolder"); enabled: !window.anyModalOpen && window.keysReady; onActivated: window.startNewFolder() }
+    Shortcut { sequence: theme.shortcutFor("toggleSplit"); enabled: window.keysReady; onActivated: window.toggleSplit() }
+    Shortcut { sequence: theme.shortcutFor("toggleSidebar"); enabled: window.keysReady; onActivated: sidebar.expanded = !sidebar.expanded }
+    Shortcut { sequences: [theme.shortcutFor("zoomIn"), theme.shortcutFor("zoomInAlt"), theme.shortcutFor("zoomInStd")]; enabled: window.keysReady; onActivated: viewPrefs.zoom(1) }
+    Shortcut { sequences: [theme.shortcutFor("zoomOut"), theme.shortcutFor("zoomOutAlt")]; enabled: window.keysReady; onActivated: viewPrefs.zoom(-1) }
+    Shortcut { sequence: theme.shortcutFor("zoomReset"); enabled: window.keysReady; onActivated: viewPrefs.setZoom(2) }
+    Shortcut { sequence: theme.shortcutFor("viewGrid"); enabled: window.keysReady; onActivated: viewPrefs.setView("grid") }
+    Shortcut { sequence: theme.shortcutFor("viewList"); enabled: window.keysReady; onActivated: viewPrefs.setView("list") }
+    Shortcut { sequence: theme.shortcutFor("bookmark"); enabled: engine.location_kind === "dir" && window.keysReady; onActivated: core.add_bookmark(engine.current_path) }
+    Shortcut { sequence: theme.shortcutFor("copyPath"); enabled: window.gridKeyboardReady && window.keysReady; onActivated: window.copyPathOfSelection() }
     Shortcut {
         sequences: [theme.shortcutFor("properties"), theme.shortcutFor("propertiesAlt"), "Alt+Enter"]
-        enabled: window.gridKeyboardReady
+        enabled: window.gridKeyboardReady && window.keysReady
         onActivated: {
             var p = window.selectedPaths();
             window.showProperties(p.length > 0 ? p : [engine.current_path]);
         }
     }
-    Shortcut { sequence: theme.shortcutFor("quit"); onActivated: window.close() }
-    Shortcut { sequence: theme.shortcutFor("extendUp"); enabled: window.gridKeyboardReady; onActivated: { window.keyboardNavActive = true; window.activePane.moveSelection(0, -1, true); } }
-    Shortcut { sequence: theme.shortcutFor("extendDown"); enabled: window.gridKeyboardReady; onActivated: { window.keyboardNavActive = true; window.activePane.moveSelection(0, 1, true); } }
+    Shortcut { sequence: theme.shortcutFor("quit"); enabled: window.keysReady; onActivated: window.close() }
+    Shortcut { sequence: theme.shortcutFor("extendUp"); enabled: window.gridKeyboardReady && window.keysReady; onActivated: { window.keyboardNavActive = true; window.activePane.moveSelection(0, -1, true); } }
+    Shortcut { sequence: theme.shortcutFor("extendDown"); enabled: window.gridKeyboardReady && window.keysReady; onActivated: { window.keyboardNavActive = true; window.activePane.moveSelection(0, 1, true); } }
     Shortcut { sequence: theme.shortcutFor("extendLeft"); enabled: window.gridKeyboardReady && !window.activePane.isList(); onActivated: { window.keyboardNavActive = true; window.activePane.moveSelection(-1, 0, true); } }
     Shortcut { sequence: theme.shortcutFor("extendRight"); enabled: window.gridKeyboardReady && !window.activePane.isList(); onActivated: { window.keyboardNavActive = true; window.activePane.moveSelection(1, 0, true); } }
-    Shortcut { sequence: theme.shortcutFor("extendHome"); enabled: window.gridKeyboardReady; onActivated: { window.keyboardNavActive = true; window.activePane.selectRow(0, false, true); window.activePane.ensureVisible(0); } }
-    Shortcut { sequence: theme.shortcutFor("extendEnd"); enabled: window.gridKeyboardReady; onActivated: { window.keyboardNavActive = true; window.activePane.selectRow(engine.item_count - 1, false, true); window.activePane.ensureVisible(engine.item_count - 1); } }
-    Shortcut { sequence: theme.shortcutFor("clearSelection"); enabled: window.gridKeyboardReady && window.activePane.selectedCount > 0; onActivated: window.activePane.clearSelection() }
+    Shortcut { sequence: theme.shortcutFor("extendHome"); enabled: window.gridKeyboardReady && window.keysReady; onActivated: { window.keyboardNavActive = true; window.activePane.selectRow(0, false, true); window.activePane.ensureVisible(0); } }
+    Shortcut { sequence: theme.shortcutFor("extendEnd"); enabled: window.gridKeyboardReady && window.keysReady; onActivated: { window.keyboardNavActive = true; window.activePane.selectRow(engine.item_count - 1, false, true); window.activePane.ensureVisible(engine.item_count - 1); } }
+    Shortcut { sequence: theme.shortcutFor("clearSelection"); enabled: window.gridKeyboardReady && window.activePane.selectedCount > 0 && window.keysReady; onActivated: window.activePane.clearSelection() }
 
     // Mouse back / forward buttons.
     MouseArea {

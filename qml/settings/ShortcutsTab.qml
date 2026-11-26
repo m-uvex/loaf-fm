@@ -7,6 +7,33 @@ ColumnLayout {
 
     property string searchQuery: ""
     property string capturingId: ""
+    property string pendingChord: ""
+    property string captureError: ""
+
+    function cancelCapture() {
+        chordTimer.stop();
+        pendingChord = "";
+        capturingId = "";
+        captureError = "";
+    }
+
+    function commitCapture() {
+        if (capturingId.length === 0)
+            return;
+        var seq = pendingChord;
+        chordTimer.stop();
+        pendingChord = "";
+        var conflicts = theme.conflictsFor(capturingId, seq);
+        if (seq.length > 0 && conflicts.length > 0) {
+            captureError = qsTr("Already used by: %1").arg(conflicts.join(", "));
+            capturingId = "";
+            return;
+        }
+        captureError = "";
+        if (!theme.setShortcut(capturingId, seq))
+            captureError = qsTr("That key sequence could not be assigned");
+        capturingId = "";
+    }
 
     readonly property var groups: [
         {
@@ -130,20 +157,34 @@ ColumnLayout {
             if (root.capturingId.length === 0) return;
             event.accepted = true;
             if (event.key === Qt.Key_Escape) {
-                root.capturingId = "";
+                root.cancelCapture();
                 return;
             }
             if (event.key === Qt.Key_Backspace && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier | Qt.ShiftModifier))) {
                 theme.resetShortcut(root.capturingId);
-                root.capturingId = "";
+                root.cancelCapture();
                 return;
             }
             var seq = theme.keyEventToSequence(event);
-            if (seq.length > 0) {
-                theme.setShortcut(root.capturingId, seq);
-                root.capturingId = "";
+            if (seq.length === 0) return;
+            if (root.pendingChord.length > 0)
+                seq = root.pendingChord + "+" + seq;
+            // A 1.5 s buffer lets a second keystroke complete a chord. Esc still
+            // cancels at any point; a plain key commits immediately.
+            if (theme.isChordPrefix(seq)) {
+                root.pendingChord = seq;
+                chordTimer.restart();
+                return;
             }
+            root.commitCapture();
         }
+    }
+
+    Timer {
+        id: chordTimer
+        interval: 1500
+        repeat: false
+        onTriggered: root.commitCapture()
     }
 
     SettingCard {
@@ -162,10 +203,20 @@ ColumnLayout {
                 icon: "arrow-counter-clockwise"
                 variant: "tonal"
                 onClicked: {
-                    root.capturingId = "";
+                    root.cancelCapture();
                     theme.resetAllKeybindings();
                 }
             }
+        }
+
+        Text {
+            visible: root.captureError.length > 0
+            Layout.fillWidth: true
+            Layout.leftMargin: 16
+            text: root.captureError
+            color: theme.danger
+            wrapMode: Text.Wrap
+            font.pixelSize: theme.fs(11)
         }
     }
 
@@ -202,6 +253,7 @@ ColumnLayout {
                                 text: isCapturing ? qsTr("Press keys…") : seq
                                 variant: isCapturing ? "filled" : "tonal"
                                 onClicked: {
+                                    root.cancelCapture();
                                     root.capturingId = isCapturing ? "" : modelData.id;
                                     if (root.capturingId.length > 0)
                                         keyCapture.forceActiveFocus();

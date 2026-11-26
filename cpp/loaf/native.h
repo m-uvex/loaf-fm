@@ -95,6 +95,10 @@ public:
     Q_INVOKABLE QStringList systemFontFamilies() const;
     Q_INVOKABLE QStringList monospaceFontFamilies() const;
     Q_INVOKABLE void computeChecksums(const QString &path);
+    // Space-to-Quick-Look is a press-and-hold gesture only while Space is the
+    // bound shortcut; typing Space into a text field must never emit it.
+    Q_INVOKABLE void setQuickLookHoldEnabled(bool enabled);
+    bool quickLookHoldEnabled() const { return m_quickLookHoldEnabled; }
 
 Q_SIGNALS:
     void scrollStrengthChanged();
@@ -132,6 +136,7 @@ private:
     class PortalService *m_portal = nullptr;
     int m_dropButtons = 0;
     int m_dropModifiers = 0;
+    bool m_quickLookHoldEnabled = true;
 };
 
 // org.freedesktop.FileManager1 (used by browsers' "Show in folder").

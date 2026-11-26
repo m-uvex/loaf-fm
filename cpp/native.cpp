@@ -440,6 +440,11 @@ void LoafNative::setAnimate(bool value)
     }
 }
 
+void LoafNative::setQuickLookHoldEnabled(bool enabled)
+{
+    m_quickLookHoldEnabled = enabled;
+}
+
 void LoafNative::cancelScrollAnimation()
 {
     Q_EMIT cancelScrollRequested();
@@ -609,7 +614,7 @@ protected:
             default:
                 break;
             }
-            if (ke->key() == Qt::Key_Space && !ke->isAutoRepeat()
+            if (m_native->quickLookHoldEnabled() && ke->key() == Qt::Key_Space && !ke->isAutoRepeat()
                     && ke->modifiers() == Qt::NoModifier && !m_spaceHeld) {
                 m_spacePressTime = QDateTime::currentMSecsSinceEpoch();
                 m_spaceHeld = true;
