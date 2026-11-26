@@ -15,6 +15,27 @@ Item {
     // Hover label shown after the shared tooltip delay; empty keeps it silent.
     property string tooltipText: ""
     Accessible.name: accessibleName.length > 0 ? accessibleName : (text.length > 0 ? text : icon)
+    Accessible.role: Accessible.Button
+    Accessible.onPressAction: root.clicked()
+
+    // Handled here so every LoafButton is reachable and activatable without a
+    // mouse, including the icon-only ones inside dialogs and toolbars.
+    activeFocusOnTab: root.enabled
+    Keys.onReturnPressed: function(event) {
+        if (!root.enabled) return;
+        event.accepted = true;
+        root.clicked();
+    }
+    Keys.onEnterPressed: function(event) {
+        if (!root.enabled) return;
+        event.accepted = true;
+        root.clicked();
+    }
+    Keys.onSpacePressed: function(event) {
+        if (!root.enabled) return;
+        event.accepted = true;
+        root.clicked();
+    }
 
     // Hover signals for callers that want their own hover handling (e.g.
     // tooltip wiring from outside this file).
@@ -92,6 +113,15 @@ Item {
 
         Behavior on color { enabled: theme.animate; ColorAnimation { duration: 120 } }
         Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        radius: root.cornerRadius
+        color: "transparent"
+        border.width: root.activeFocus ? 2 : 0
+        border.color: theme.primary
+        visible: root.activeFocus
     }
 
     RowLayout {

@@ -626,6 +626,8 @@ Item {
                 Layout.preferredWidth: selLabel.implicitWidth + 20
                 radius: theme.radiusFull
                 color: theme.primaryContainer
+                Accessible.role: Accessible.StaticText
+                Accessible.name: selLabel.text
                 Text {
                     id: selLabel
                     anchors.centerIn: parent
@@ -648,6 +650,8 @@ Item {
                 Layout.preferredWidth: countLabel.implicitWidth + 18
                 radius: theme.radiusFull
                 color: theme.surfaceContainerHigh
+                Accessible.role: Accessible.StaticText
+                Accessible.name: countLabel.text
                 Text {
                     id: countLabel
                     anchors.centerIn: parent

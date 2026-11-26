@@ -9,8 +9,18 @@ Rectangle {
 
     property string kind: "info"
     property string message: ""
+    // Rapid toasts wait their turn instead of overwriting the visible one.
+    property var queue: []
 
     function show(k, text) {
+        if (visible) {
+            queue = queue.concat([[k, text]]);
+            return;
+        }
+        present(k, text);
+    }
+
+    function present(k, text) {
         kind = k;
         message = text;
         visible = true;
@@ -18,6 +28,14 @@ Rectangle {
         scale = 1.0;
         hideTimer.interval = k === "error" ? 8000 : 5000;
         hideTimer.restart();
+    }
+
+    function next() {
+        if (queue.length === 0)
+            return;
+        var item = queue[0];
+        queue = queue.slice(1);
+        Qt.callLater(function() { toast.present(item[0], item[1]); });
     }
 
     function dismiss() {
@@ -34,7 +52,14 @@ Rectangle {
     Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
     Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
-    Timer { id: closeTimer; interval: 180; onTriggered: toast.visible = false }
+    Timer {
+        id: closeTimer
+        interval: 180
+        onTriggered: {
+            toast.visible = false;
+            toast.next();
+        }
+    }
 
     width: Math.min(row.implicitWidth + 32, parent ? parent.width - 40 : 600)
     height: 46

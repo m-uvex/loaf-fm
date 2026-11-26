@@ -1625,6 +1625,10 @@ ApplicationWindow {
                         systemIcon: "go-previous-symbolic"
                         enabled: navChip.canBack
                         accessibleName: qsTr("Back")
+                        activeFocusOnTab: true
+                        Keys.onSpacePressed: clicked()
+                        Keys.onReturnPressed: clicked()
+                        Keys.onEnterPressed: clicked()
                         onClicked: {
                             if (engine.is_searching_everywhere) {
                                 engine.clear_search();
@@ -1642,6 +1646,10 @@ ApplicationWindow {
                         iconName: "caret-right"
                         systemIcon: "go-next-symbolic"
                         accessibleName: qsTr("Forward")
+                        activeFocusOnTab: true
+                        Keys.onSpacePressed: clicked()
+                        Keys.onReturnPressed: clicked()
+                        Keys.onEnterPressed: clicked()
                         onClicked: engine.go_forward()
                     }
                     TopIconButton {
@@ -1826,6 +1834,10 @@ ApplicationWindow {
                         visible: window.isEditingPath
                         iconName: "check"
                         accessibleName: qsTr("Go")
+                        activeFocusOnTab: true
+                        Keys.onSpacePressed: clicked()
+                        Keys.onReturnPressed: clicked()
+                        Keys.onEnterPressed: clicked()
                         onClicked: window.commitPathEdit()
                     }
                 }

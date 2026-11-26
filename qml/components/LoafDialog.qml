@@ -22,10 +22,13 @@ Popup {
     anchors.centerIn: Overlay.overlay
 
     transformOrigin: Item.Center
-    scale: 0.9
-    opacity: 0.0
+    // With motion reduced the enter/exit transitions do not run, so the
+    // resting values must already be the fully visible ones.
+    scale: theme.animate ? 0.9 : 1.0
+    opacity: theme.animate ? 0.0 : 1.0
 
     enter: Transition {
+        enabled: theme.animate
         ParallelAnimation {
             NumberAnimation { property: "scale"; from: 0.9; to: 1.0; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
             NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 140; easing.type: Easing.OutCubic }
@@ -33,6 +36,7 @@ Popup {
     }
 
     exit: Transition {
+        enabled: theme.animate
         ParallelAnimation {
             NumberAnimation { property: "scale"; from: 1.0; to: 0.9; duration: 120; easing.type: Easing.InCubic }
             NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 120; easing.type: Easing.InCubic }

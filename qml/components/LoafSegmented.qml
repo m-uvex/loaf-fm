@@ -41,6 +41,8 @@ Item {
 
     ParallelAnimation {
         id: segPopAnim
+        // Animation groups have no `enabled` property; reduced motion is
+        // handled by popIn() skipping the animation and restoring rest values.
         property int delayMs: 0
         SequentialAnimation {
             PauseAnimation { duration: segPopAnim.delayMs }
@@ -53,6 +55,12 @@ Item {
     }
 
     function popIn(delayMs) {
+        // A disabled animation never runs, so never leave the hidden start
+        // values behind when the user prefers reduced motion.
+        if (!theme.animate) {
+            reset();
+            return;
+        }
         segPopAnim.stop();
         segTranslate.y = -10;
         root.scale = 0.90;

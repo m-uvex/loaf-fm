@@ -450,27 +450,13 @@ LoafPopup {
                 HoverHandler { cursorShape: Qt.SizeAllCursor }
             }
 
-            Item {
-                Layout.preferredWidth: 28
-                Layout.preferredHeight: 28
-                Rectangle {
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: closeMouse.containsMouse ? theme.hoverOverlay : "transparent"
-                }
-                LoafIcon {
-                    anchors.centerIn: parent
-                    name: "x"
-                    size: 14
-                    color: theme.textMuted
-                }
-                MouseArea {
-                    id: closeMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: quickLook.close()
-                }
+            LoafButton {
+                icon: "x"
+                variant: "text"
+                Layout.preferredWidth: 44
+                Layout.preferredHeight: 44
+                Accessible.name: qsTr("Close")
+                onClicked: quickLook.close()
             }
         }
 

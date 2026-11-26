@@ -235,6 +235,13 @@ Item {
 
     Accessible.role: root.checkable ? Accessible.RadioButton : Accessible.Button
     Accessible.name: root.text
-    Accessible.description: root.reason
+    Accessible.description: {
+        var parts = [];
+        if (root.reason.length > 0)
+            parts.push(root.reason);
+        if (root.shortcut.length > 0)
+            parts.push(qsTr("Shortcut: %1").arg(root.shortcut));
+        return parts.join(" ");
+    }
     Accessible.checked: root.checkable && root.checked
 }
