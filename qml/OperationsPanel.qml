@@ -168,6 +168,17 @@ Item {
                         Layout.fillWidth: true
                     }
                     LoafButton {
+                        icon: modelData.paused ? "play" : "pause"
+                        variant: "text"
+                        Accessible.name: modelData.paused ? qsTr("Resume") : qsTr("Pause")
+                        onClicked: {
+                            if (modelData.paused)
+                                core.resume_operation(modelData.id);
+                            else
+                                core.pause_operation(modelData.id);
+                        }
+                    }
+                    LoafButton {
                         icon: "x"
                         variant: "text"
                         Accessible.name: qsTr("Cancel")

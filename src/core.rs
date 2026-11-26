@@ -363,6 +363,10 @@ pub mod qobject {
         #[qinvokable]
         fn cancel_operation(self: Pin<&mut LoafCore>, id: i32);
         #[qinvokable]
+        fn pause_operation(self: Pin<&mut LoafCore>, id: i32);
+        #[qinvokable]
+        fn resume_operation(self: Pin<&mut LoafCore>, id: i32);
+        #[qinvokable]
         fn undo(self: Pin<&mut LoafCore>);
         #[qinvokable]
         fn redo(self: Pin<&mut LoafCore>);
@@ -454,6 +458,7 @@ struct Op {
     total: AtomicU64,
     done: AtomicU64,
     cancel: AtomicBool,
+    pause: AtomicBool,
     current: Mutex<String>,
     last_publish: AtomicU64,
     speed: Mutex<SpeedTracker>,
@@ -479,6 +484,9 @@ impl Op {
 impl Monitor for Op {
     fn cancelled(&self) -> bool {
         self.cancel.load(Ordering::Relaxed)
+    }
+    fn wait_if_paused(&self) {
+        fsops::wait_while_paused(self, || self.pause.load(Ordering::Relaxed));
     }
     fn advance(&self, bytes: u64, current: &Path) {
         self.done.fetch_add(bytes, Ordering::Relaxed);
@@ -959,6 +967,7 @@ impl qobject::LoafCore {
                     "eta": eta_text,
                     "current": util::lock_strict(&op.current).clone(),
                     "seconds": op.started.elapsed().as_secs(),
+                    "paused": op.pause.load(Ordering::Relaxed),
                 })
             })
             .collect();
@@ -984,6 +993,7 @@ impl qobject::LoafCore {
             total: AtomicU64::new(0),
             done: AtomicU64::new(0),
             cancel: AtomicBool::new(false),
+            pause: AtomicBool::new(false),
             current: Mutex::new(String::new()),
             last_publish: AtomicU64::new(0),
             speed: Mutex::new(SpeedTracker::default()),
@@ -1098,12 +1108,34 @@ impl qobject::LoafCore {
         });
     }
 
-    pub fn cancel_operation(self: Pin<&mut Self>, id: i32) {
+    pub fn cancel_operation(mut self: Pin<&mut Self>, id: i32) {
         for op in &self.ops {
             if op.id == id as u64 {
+                // Cancel wins over pause: clear the pause flag so the worker
+                // wakes from its 50 ms wait loop and can unwind immediately.
+                op.pause.store(false, Ordering::Relaxed);
                 op.cancel.store(true, Ordering::Relaxed);
             }
         }
+        self.as_mut().publish_ops();
+    }
+
+    pub fn pause_operation(mut self: Pin<&mut Self>, id: i32) {
+        for op in &self.ops {
+            if op.id == id as u64 {
+                op.pause.store(true, Ordering::Relaxed);
+            }
+        }
+        self.as_mut().publish_ops();
+    }
+
+    pub fn resume_operation(mut self: Pin<&mut Self>, id: i32) {
+        for op in &self.ops {
+            if op.id == id as u64 {
+                op.pause.store(false, Ordering::Relaxed);
+            }
+        }
+        self.as_mut().publish_ops();
     }
     pub fn get_setting(&self, key: &QString) -> QString {
         q(&state::get(&key.to_string()).unwrap_or_default())

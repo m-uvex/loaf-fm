@@ -12,10 +12,14 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 /// Hooks a transfer reports through. `cancelled` is polled between chunks.
 pub trait Monitor {
     fn cancelled(&self) -> bool;
+    /// Checkpoint hook: block here while the operation is paused. The default
+    /// never pauses, so monitors that do not support pausing are unchanged.
+    fn wait_if_paused(&self) {}
     /// `bytes` were written while working on `current`.
     fn advance(&self, bytes: u64, current: &Path);
 }
@@ -81,12 +85,22 @@ mod injection_tests {
     }
 }
 
+/// Sleep in short steps while `is_paused()` holds, but return as soon as the
+/// monitor is cancelled. Cancellation wins over pause: the worker unwinds and
+/// removes any partial destination without waiting for a resume.
+pub fn wait_while_paused(mon: &dyn Monitor, is_paused: impl Fn() -> bool) {
+    while is_paused() && !mon.cancelled() {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
 /// Total bytes and entry count below `paths` (symlinks are not followed).
 pub fn measure(paths: &[PathBuf], mon: &dyn Monitor) -> (u64, u64) {
     let mut bytes = 0u64;
     let mut count = 0u64;
     let mut stack: Vec<PathBuf> = paths.to_vec();
     while let Some(p) = stack.pop() {
+        mon.wait_if_paused();
         if mon.cancelled() {
             break;
         }
@@ -219,6 +233,7 @@ fn copy_data(
     let mut use_range = true;
     let mut buf: Vec<u8> = Vec::new();
     loop {
+        mon.wait_if_paused();
         if mon.cancelled() {
             return Err(cancelled_err());
         }
@@ -393,6 +408,7 @@ pub fn copy_tree(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> {
 }
 
 fn copy_tree_inner(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> {
+    mon.wait_if_paused();
     if mon.cancelled() {
         return Err(cancelled_err());
     }
@@ -465,6 +481,10 @@ fn check_syncfs(e: io::Error) -> io::Result<()> {
 /// only a genuine cross-device rename falls back to copy+delete, so any other
 /// error is reported instead of silently copying and deleting the source.
 pub fn move_path(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> {
+    mon.wait_if_paused();
+    if mon.cancelled() {
+        return Err(cancelled_err());
+    }
     if is_inside(dst, src) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -605,6 +625,10 @@ fn replace_error(err: io::Error, staged: &Path, old: &Path, problems: &[String])
 /// deleting the old copy afterwards is only a warning because the new data
 /// is already in place.
 pub fn replace(src: &Path, dst: &Path, is_move: bool, mon: &dyn Monitor) -> io::Result<()> {
+    mon.wait_if_paused();
+    if mon.cancelled() {
+        return Err(cancelled_err());
+    }
     if src == dst {
         return Ok(());
     }
@@ -762,6 +786,8 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
     }
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::sync::Arc;
+    use std::time::Instant;
 
     fn tmpdir(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("loaf-fsops-{}-{}", tag, std::process::id()));
@@ -1129,5 +1155,130 @@ mod tests {
         sync_filesystem(&d.join("f")).unwrap();
         assert!(sync_filesystem(&d.join("missing/f")).is_err());
         fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// Test monitor that can block in a checkpoint or after the first chunk.
+    struct Pausable {
+        pause: Arc<AtomicBool>,
+        cancel: Arc<AtomicBool>,
+        waiting: Arc<AtomicBool>,
+        block_in_advance: bool,
+        seen: AtomicU64,
+    }
+
+    impl Monitor for Pausable {
+        fn cancelled(&self) -> bool {
+            self.cancel.load(Ordering::SeqCst)
+        }
+        fn wait_if_paused(&self) {
+            if self.block_in_advance {
+                return;
+            }
+            if self.pause.load(Ordering::SeqCst) {
+                self.waiting.store(true, Ordering::SeqCst);
+                wait_while_paused(self, || self.pause.load(Ordering::SeqCst));
+            }
+        }
+        fn advance(&self, bytes: u64, _c: &Path) {
+            self.seen.fetch_add(bytes, Ordering::SeqCst);
+            if self.block_in_advance && !self.waiting.swap(true, Ordering::SeqCst) {
+                wait_while_paused(self, || self.pause.load(Ordering::SeqCst));
+            }
+        }
+    }
+
+    fn await_flag(flag: &Arc<AtomicBool>) {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !flag.load(Ordering::SeqCst) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(
+            flag.load(Ordering::SeqCst),
+            "worker never reached the pause point"
+        );
+    }
+
+    #[test]
+    fn paused_copy_stalls_then_resumes() {
+        let d = tmpdir("pause");
+        fs::create_dir_all(d.join("src")).unwrap();
+        fs::write(d.join("src/big"), vec![5u8; 32 * 1024 * 1024]).unwrap();
+        let pause = Arc::new(AtomicBool::new(true));
+        let cancel = Arc::new(AtomicBool::new(false));
+        let waiting = Arc::new(AtomicBool::new(false));
+        let mon = Pausable {
+            pause: pause.clone(),
+            cancel,
+            waiting: waiting.clone(),
+            block_in_advance: false,
+            seen: AtomicU64::new(0),
+        };
+        let src = d.join("src");
+        let dst = d.join("dst");
+        let dst_check = dst.clone();
+        let worker = std::thread::spawn(move || copy_tree(&src, &dst, &mon));
+        await_flag(&waiting);
+        assert!(!dst_check.exists(), "paused copy must not create the destination");
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(!dst_check.exists(), "paused copy must stay stalled");
+        pause.store(false, Ordering::SeqCst);
+        worker.join().unwrap().unwrap();
+        assert_eq!(fs::read(d.join("dst/big")).unwrap().len(), 32 * 1024 * 1024);
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn cancel_while_paused_exits_and_removes_partial_dest() {
+        let d = tmpdir("pause-cancel");
+        fs::create_dir_all(d.join("src")).unwrap();
+        fs::write(d.join("src/big"), vec![6u8; 32 * 1024 * 1024]).unwrap();
+        let pause = Arc::new(AtomicBool::new(true));
+        let cancel = Arc::new(AtomicBool::new(false));
+        let waiting = Arc::new(AtomicBool::new(false));
+        let mon = Pausable {
+            pause,
+            cancel: cancel.clone(),
+            waiting: waiting.clone(),
+            block_in_advance: true,
+            seen: AtomicU64::new(0),
+        };
+        let src = d.join("src");
+        let dst = d.join("dst");
+        let dst_check = dst.clone();
+        let worker = std::thread::spawn(move || copy_tree(&src, &dst, &mon));
+        await_flag(&waiting);
+        assert!(
+            dst_check.join("big").exists(),
+            "first chunk must have been written"
+        );
+        cancel.store(true, Ordering::SeqCst);
+        let err = worker.join().unwrap().unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::Interrupted);
+        assert!(
+            !dst_check.exists(),
+            "cancelling while paused removes the partial destination"
+        );
+        assert_eq!(fs::read_dir(d.join("src")).unwrap().count(), 1);
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn wait_while_paused_returns_on_cancel_without_resume() {
+        let pause = Arc::new(AtomicBool::new(true));
+        let cancel = Arc::new(AtomicBool::new(false));
+        let mon = Pausable {
+            pause: pause.clone(),
+            cancel: cancel.clone(),
+            waiting: Arc::new(AtomicBool::new(false)),
+            block_in_advance: false,
+            seen: AtomicU64::new(0),
+        };
+        let worker = std::thread::spawn(move || {
+            wait_while_paused(&mon, || mon.pause.load(Ordering::SeqCst));
+        });
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(pause.load(Ordering::SeqCst), "still paused before cancel");
+        cancel.store(true, Ordering::SeqCst);
+        worker.join().unwrap(); // returns even though pause was never cleared
     }
 }
