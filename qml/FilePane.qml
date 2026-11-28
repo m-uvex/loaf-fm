@@ -69,7 +69,7 @@ Item {
         onRowsInserted: pane.updateVisualRows()
         onRowsRemoved: pane.updateVisualRows()
         onDataChanged: pane.updateVisualRows()
-        onBookshelfChanged: pane.reloadBookshelf()
+        onBookshelf_changed: pane.reloadBookshelf()
     }
 
     property int groupedVisualRevision: 0
