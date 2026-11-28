@@ -2325,11 +2325,11 @@ Item {
                 scale: pane.isBookshelf() ? 1.0 : 0.97
                 enabled: visible
                 anchors.fill: parent
-                anchors.leftMargin: 8
-                anchors.rightMargin: 8
-                anchors.topMargin: 4
+                anchors.leftMargin: 12
+                anchors.rightMargin: 12
+                anchors.topMargin: 8
                 clip: true
-                spacing: 18
+                spacing: 20
                 boundsBehavior: Flickable.StopAtBounds
                 cacheBuffer: theme.lowPower ? 0 : 300
                 model: visible ? (pane.bookshelfData.shelves || []) : []
@@ -2358,7 +2358,7 @@ Item {
                     required property int index
                     required property var modelData
                     width: bookshelfView.width
-                    height: shelfHeader.height + shelfStrip.height + 8
+                    height: shelfHeader.height + shelfStrip.height + 6
 
                     property var shelfItems: modelData.items || []
 
@@ -2366,49 +2366,56 @@ Item {
                         id: shelfHeader
                         anchors.left: parent.left
                         anchors.right: parent.right
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        height: 30
+                        anchors.leftMargin: 4
+                        anchors.rightMargin: 4
+                        height: 28
                         spacing: 10
 
                         Text {
                             text: modelData.name || ""
-                            font.pixelSize: theme.fs(14)
-                            font.bold: true
-                            color: theme.text
-                            elide: Text.ElideRight
-                            Layout.maximumWidth: shelfRow.width * 0.6
-                        }
-                        Text {
-                            text: (shelfItems.length) + (shelfItems.length === 1 ? qsTr(" item") : qsTr(" items"))
                             font.pixelSize: theme.fs(12)
+                            font.bold: true
+                            font.family: theme.fontFamily
                             color: theme.textMuted
+                            elide: Text.ElideRight
+                            Layout.maximumWidth: shelfRow.width * 0.55
                         }
+
+                        Text {
+                            text: shelfItems.length
+                            font.pixelSize: theme.fs(11)
+                            font.family: theme.fontFamily
+                            color: theme.textMuted
+                            opacity: 0.8
+                        }
+
                         Rectangle {
                             Layout.fillWidth: true
                             height: 1
                             color: theme.outlineAlpha(theme.outlineVariant)
-                            opacity: 0.45
+                            opacity: 0.5
                         }
                     }
 
                     ListView {
                         id: shelfStrip
                         anchors.top: shelfHeader.bottom
-                        anchors.topMargin: 8
+                        anchors.topMargin: 10
                         anchors.left: parent.left
                         anchors.right: parent.right
-                        height: 244
+                        height: 252
                         orientation: ListView.Horizontal
                         clip: true
-                        spacing: 14
+                        spacing: 12
+                        leftMargin: 2
+                        rightMargin: 2
                         boundsBehavior: Flickable.StopAtBounds
                         model: shelfItems
                         reuseItems: true
 
                         ScrollBar.horizontal: ScrollBar {
                             policy: ScrollBar.AsNeeded
-                            height: 10
+                            height: 8
                         }
 
                         delegate: DiscCard {

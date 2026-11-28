@@ -4,8 +4,8 @@ import app.loaf
 
 Item {
     id: card
-    width: 148
-    height: 236
+    width: 156
+    height: 248
 
     property string itemName: ""
     property string itemPath: ""
@@ -24,141 +24,158 @@ Item {
 
     readonly property bool hasCover: itemCover.length > 0
     readonly property bool hasLaunch: itemLaunch !== null && itemLaunch !== undefined
+    readonly property string title: itemDisplayName || itemName
+    readonly property color coverBg: theme.backdropSurface(theme.surfaceContainer)
 
-    Rectangle {
-        id: coverFrame
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        height: 188
-        radius: theme.radiusL
-        color: theme.backdropSurface(theme.surfaceContainer)
-        border.width: card.selected ? 2 : 1
-        border.color: card.selected ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
-        clip: true
+    scale: mouseArea.pressed ? 0.97 : (mouseArea.containsMouse ? 1.02 : 1.0)
+    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 8
 
         Rectangle {
-            anchors.fill: parent
-            radius: parent.radius
-            color: card.hasCover ? "transparent" : theme.backdropSurface(theme.surfaceContainerHigh)
-        }
+            id: coverFrame
+            Layout.fillWidth: true
+            Layout.preferredHeight: 196
+            radius: theme.radiusL
+            color: card.coverBg
+            border.width: card.selected ? 2 : 1
+            border.color: card.selected ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
+            clip: true
 
-        Image {
-            id: coverImage
-            anchors.fill: parent
-            visible: card.hasCover && status === Image.Ready
-            source: card.hasCover ? ("file://" + card.itemCover) : ""
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            cache: true
-            sourceSize.width: 296
-            sourceSize.height: 376
-        }
-
-        // Generated cover fallback
-        Item {
-            anchors.fill: parent
-            visible: !coverImage.visible
             Rectangle {
                 anchors.fill: parent
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: Qt.rgba(theme.primary.r, theme.primary.g, theme.primary.b, 0.18) }
-                    GradientStop { position: 1.0; color: Qt.rgba(theme.tertiary.r, theme.tertiary.g, theme.tertiary.b, 0.22) }
+                radius: parent.radius
+                visible: !coverImage.visible
+                color: theme.backdropSurface(theme.surfaceContainerHigh)
+
+                LoafIcon {
+                    anchors.centerIn: parent
+                    anchors.verticalCenterOffset: -10
+                    name: card.itemIcon || (card.itemIsDir ? "folder" : "file")
+                    size: 44
+                    color: card.selected ? theme.primary : theme.iconColorValue
+                    opacity: 0.95
+                }
+
+                Text {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    anchors.bottomMargin: 14
+                    text: card.title
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                    color: theme.textMain
+                    font.pixelSize: theme.fs(11)
+                    font.bold: true
+                    font.family: theme.fontFamily
                 }
             }
-            LoafIcon {
-                anchors.centerIn: parent
-                anchors.verticalCenterOffset: -12
-                name: card.itemIcon || (card.itemIsDir ? "folder" : "file")
-                size: 44
-                color: theme.primary
-                opacity: 0.9
+
+            Image {
+                id: coverImage
+                anchors.fill: parent
+                visible: card.hasCover && status === Image.Ready
+                source: card.hasCover ? ("file://" + card.itemCover) : ""
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                cache: true
+                smooth: true
+                mipmap: true
+                sourceSize.width: 312
+                sourceSize.height: 392
             }
-            Text {
-                anchors.left: parent.left
+
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                color: theme.hoverOverlay
+                visible: mouseArea.containsMouse && !card.selected
+                opacity: 0.55
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                color: "transparent"
+                border.width: card.selected ? 2 : 0
+                border.color: theme.primary
+            }
+
+            Rectangle {
+                id: playBadge
+                visible: card.hasLaunch
+                width: 32
+                height: 32
+                radius: 16
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.margins: 12
-                anchors.bottomMargin: 16
-                text: card.itemDisplayName || card.itemName
-                wrapMode: Text.Wrap
-                maximumLineCount: 3
-                elide: Text.ElideRight
-                horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: theme.fs(12)
-                font.bold: true
-                color: theme.text
-            }
-        }
+                anchors.margins: 10
+                color: playMouse.containsMouse ? theme.primary : theme.backdropSurface(theme.inverseSurface)
+                border.width: playMouse.containsMouse ? 0 : 1
+                border.color: theme.outlineAlpha(theme.outlineVariant)
 
-        // Play/Run overlay
-        Rectangle {
-            visible: card.hasLaunch && (hoverArea.containsMouse || playArea.containsMouse || card.selected)
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.margins: 10
-            width: 34
-            height: 34
-            radius: 17
-            color: playArea.containsMouse ? theme.primary : theme.backdropSurface(theme.inverseSurface)
-            opacity: playArea.containsMouse ? 1.0 : 0.92
+                LoafIcon {
+                    anchors.centerIn: parent
+                    name: "play"
+                    size: 14
+                    color: playMouse.containsMouse ? theme.primaryFg : theme.inverseOnSurface
+                }
 
-            LoafIcon {
-                anchors.centerIn: parent
-                name: "play"
-                size: 16
-                color: playArea.containsMouse ? theme.primaryFg : theme.inverseOnSurface
+                MouseArea {
+                    id: playMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: function(mouse) { mouse.accepted = true; card.playClicked(); }
+                }
             }
 
             MouseArea {
-                id: playArea
+                id: mouseArea
                 anchors.fill: parent
                 hoverEnabled: true
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: Qt.PointingHandCursor
-                onClicked: function(mouse) { mouse.accepted = true; card.playClicked(); }
+                onClicked: function(mouse) { card.clicked(mouse); }
+                onDoubleClicked: function(mouse) { card.doubleClicked(mouse); }
             }
         }
 
-        Rectangle {
-            anchors.fill: parent
-            radius: parent.radius
-            color: hoverArea.containsMouse ? theme.text : "transparent"
-            opacity: hoverArea.containsMouse ? 0.06 : 0
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 2
+            Layout.rightMargin: 2
+            spacing: 1
+
+            Text {
+                Layout.fillWidth: true
+                text: card.title
+                elide: Text.ElideRight
+                maximumLineCount: 1
+                color: card.selected ? theme.primary : theme.textMain
+                font.pixelSize: theme.fs(12)
+                font.bold: true
+                font.family: theme.fontFamily
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: card.itemSubtitle
+                elide: Text.ElideRight
+                maximumLineCount: 1
+                color: theme.textMuted
+                font.pixelSize: theme.fs(11)
+                font.family: theme.fontFamily
+            }
         }
 
-        MouseArea {
-            id: hoverArea
-            anchors.fill: parent
-            hoverEnabled: true
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            cursorShape: Qt.PointingHandCursor
-            onClicked: function(mouse) { card.clicked(mouse); }
-            onDoubleClicked: function(mouse) { card.doubleClicked(mouse); }
-        }
-    }
-
-    Text {
-        anchors.top: coverFrame.bottom
-        anchors.topMargin: 8
-        anchors.left: parent.left
-        anchors.right: parent.right
-        text: card.itemDisplayName || card.itemName
-        elide: Text.ElideRight
-        maximumLineCount: 1
-        font.pixelSize: theme.fs(12)
-        font.bold: true
-        color: theme.text
-    }
-
-    Text {
-        anchors.top: coverFrame.bottom
-        anchors.topMargin: 26
-        anchors.left: parent.left
-        anchors.right: parent.right
-        text: card.itemSubtitle
-        elide: Text.ElideRight
-        maximumLineCount: 1
-        font.pixelSize: theme.fs(11)
-        color: theme.textMuted
+        Item { Layout.fillHeight: true }
     }
 }
