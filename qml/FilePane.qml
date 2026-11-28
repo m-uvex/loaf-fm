@@ -2358,104 +2358,181 @@ Item {
                     required property int index
                     required property var modelData
                     width: bookshelfView.width
-                    height: shelfHeader.height + shelfStrip.height + 6
+                    height: shelfHeader.height + shelfStrip.anchors.topMargin + shelfStrip.height
 
                     property var shelfItems: modelData.items || []
+                    readonly property bool overflows: shelfStrip.contentWidth > shelfStrip.width + 4
+                    readonly property string shelfTitle: (modelData.name || "").length > 0 ? modelData.name
+                        : (shelfItems.some(function (i) { return i.is_dir; }) ? qsTr("Library") : qsTr("Other files"))
+
+                    function scrollBy(dir) {
+                        var target = shelfStrip.contentX + dir * shelfStrip.width * 0.8;
+                        var maxX = shelfStrip.contentWidth - shelfStrip.width + shelfStrip.originX + shelfStrip.rightMargin;
+                        shelfScrollAnim.to = Math.max(shelfStrip.originX - shelfStrip.leftMargin, Math.min(maxX, target));
+                        shelfScrollAnim.restart();
+                    }
+
+                    NumberAnimation { id: shelfScrollAnim; target: shelfStrip; property: "contentX"; duration: theme.animate ? 320 : 0; easing.type: Easing.OutCubic }
 
                     RowLayout {
                         id: shelfHeader
                         anchors.left: parent.left
                         anchors.right: parent.right
-                        anchors.leftMargin: 4
-                        anchors.rightMargin: 4
-                        height: 28
+                        anchors.leftMargin: 6
+                        anchors.rightMargin: 2
+                        height: 36
                         spacing: 10
 
                         Text {
-                            text: modelData.name || ""
-                            font.pixelSize: theme.fs(12)
-                            font.bold: true
+                            text: shelfRow.shelfTitle
+                            font.pixelSize: theme.fs(16)
+                            font.weight: Font.Black
                             font.family: theme.fontFamily
-                            color: theme.textMuted
+                            color: theme.textMain
                             elide: Text.ElideRight
                             Layout.maximumWidth: shelfRow.width * 0.55
                         }
 
-                        Text {
-                            text: shelfItems.length
-                            font.pixelSize: theme.fs(11)
-                            font.family: theme.fontFamily
-                            color: theme.textMuted
-                            opacity: 0.8
+                        Rectangle {
+                            Layout.preferredHeight: 20
+                            Layout.preferredWidth: countText.implicitWidth + 14
+                            radius: 10
+                            color: theme.backdropSurface(theme.surfaceContainerHigh)
+                            Text {
+                                id: countText
+                                anchors.centerIn: parent
+                                text: shelfItems.length
+                                font.pixelSize: theme.fs(10)
+                                font.bold: true
+                                font.family: theme.fontFamily
+                                color: theme.textMuted
+                            }
                         }
 
-                        Rectangle {
-                            Layout.fillWidth: true
-                            height: 1
-                            color: theme.outlineAlpha(theme.outlineVariant)
-                            opacity: 0.5
+                        Item { Layout.fillWidth: true }
+
+                        Repeater {
+                            model: shelfRow.overflows ? [-1, 1] : []
+                            delegate: Rectangle {
+                                required property int modelData
+                                readonly property bool atEdge: modelData < 0 ? shelfStrip.atXBeginning : shelfStrip.atXEnd
+                                Layout.preferredWidth: 30
+                                Layout.preferredHeight: 30
+                                radius: 15
+                                color: arrowMouse.containsMouse && !atEdge ? theme.backdropSurface(theme.surfaceContainerHighest) : theme.backdropSurface(theme.surfaceContainerHigh)
+                                opacity: atEdge ? 0.4 : 1.0
+                                LoafIcon {
+                                    anchors.centerIn: parent
+                                    name: parent.modelData < 0 ? "caret-left" : "caret-right"
+                                    size: 14
+                                    color: theme.textMain
+                                }
+                                MouseArea {
+                                    id: arrowMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    enabled: !parent.atEdge
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: shelfRow.scrollBy(parent.modelData)
+                                }
+                                Accessible.role: Accessible.Button
+                                Accessible.name: modelData < 0 ? qsTr("Scroll left") : qsTr("Scroll right")
+                            }
                         }
+                    }
+
+                    Rectangle {
+                        id: shelfLedge
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        y: shelfStrip.y + 12 + 210 - 6
+                        height: 14
+                        radius: 7
+                        z: 0
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: theme.backdropSurface(theme.surfaceContainerHighest) }
+                            GradientStop { position: 1.0; color: theme.backdropSurface(theme.surfaceContainerHigh) }
+                        }
+                        border.width: 1
+                        border.color: theme.outlineAlpha(theme.outlineVariant)
                     }
 
                     ListView {
                         id: shelfStrip
+                        z: 1
                         anchors.top: shelfHeader.bottom
-                        anchors.topMargin: 10
+                        anchors.topMargin: 6
                         anchors.left: parent.left
                         anchors.right: parent.right
-                        height: 252
+                        height: 12 + 210 + 52 + 4
                         orientation: ListView.Horizontal
                         clip: true
-                        spacing: 12
-                        leftMargin: 2
-                        rightMargin: 2
+                        spacing: 18
+                        leftMargin: 14
+                        rightMargin: 14
                         boundsBehavior: Flickable.StopAtBounds
                         model: shelfItems
                         reuseItems: true
 
                         ScrollBar.horizontal: ScrollBar {
                             policy: ScrollBar.AsNeeded
-                            height: 8
+                            height: 6
+                            contentItem: Rectangle {
+                                implicitHeight: 4
+                                radius: 2
+                                color: theme.outlineVariant
+                                opacity: parent.active ? 0.8 : 0.0
+                            }
                         }
 
-                        delegate: DiscCard {
+                        delegate: Item {
+                            id: discCell
                             required property int index
                             required property var modelData
-                            itemName: modelData.name || ""
-                            itemPath: modelData.path || ""
-                            itemIsDir: !!modelData.is_dir
-                            itemIcon: modelData.icon || "file"
-                            itemSystemIcon: modelData.system_icon || ""
-                            itemCover: modelData.cover || ""
-                            itemDisplayName: modelData.display_name || modelData.name || ""
-                            itemSubtitle: modelData.subtitle || ""
-                            itemLaunch: modelData.launch || null
-                            selected: pane.selection[itemPath] === true
+                            width: disc.width
+                            height: shelfStrip.height
 
-                            onClicked: function(mouse) {
-                                pane.activated();
-                                window.defocusInputs();
-                                if (mouse.button === Qt.RightButton) {
-                                    var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
-                                    window.openBookshelfMenu(pane, modelData, pt.x, pt.y);
-                                } else {
-                                    var sel = {};
-                                    sel[itemPath] = true;
-                                    pane.selection = sel;
-                                    pane.cursorPath = itemPath;
-                                    pane.anchorPath = itemPath;
-                                    if (!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) && theme.clickToOpen === "single") {
-                                        window.openItem(pane, { path: itemPath, is_dir: itemIsDir, name: itemName });
+                            DiscCard {
+                                id: disc
+                                y: 12
+                                property var modelData: discCell.modelData
+                                itemSource: modelData.source || ""
+                                itemName: modelData.name || ""
+                                itemPath: modelData.path || ""
+                                itemIsDir: !!modelData.is_dir
+                                itemIcon: modelData.icon || "file"
+                                itemSystemIcon: modelData.system_icon || ""
+                                itemCover: modelData.cover || ""
+                                itemDisplayName: modelData.display_name || modelData.name || ""
+                                itemSubtitle: modelData.subtitle || ""
+                                itemLaunch: modelData.launch || null
+                                selected: pane.selection[itemPath] === true
+
+                                onClicked: function(mouse) {
+                                    pane.activated();
+                                    window.defocusInputs();
+                                    if (mouse.button === Qt.RightButton) {
+                                        var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
+                                        window.openBookshelfMenu(pane, modelData, pt.x, pt.y);
+                                    } else {
+                                        var sel = {};
+                                        sel[itemPath] = true;
+                                        pane.selection = sel;
+                                        pane.cursorPath = itemPath;
+                                        pane.anchorPath = itemPath;
+                                        if (!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) && theme.clickToOpen === "single") {
+                                            window.openItem(pane, { path: itemPath, is_dir: itemIsDir, name: itemName });
+                                        }
                                     }
                                 }
-                            }
-                            onDoubleClicked: function(mouse) {
-                                if (mouse.button === Qt.LeftButton)
-                                    window.openItem(pane, { path: itemPath, is_dir: itemIsDir, name: itemName });
-                            }
-                            onPlayClicked: {
-                                if (itemLaunch && itemLaunch.kind && itemLaunch.target)
-                                    core.launch_action(itemLaunch.kind, itemLaunch.target);
+                                onDoubleClicked: function(mouse) {
+                                    if (mouse.button === Qt.LeftButton)
+                                        window.openItem(pane, { path: itemPath, is_dir: itemIsDir, name: itemName });
+                                }
+                                onPlayClicked: {
+                                    if (itemLaunch && itemLaunch.kind && itemLaunch.target)
+                                        core.launch_action(itemLaunch.kind, itemLaunch.target);
+                                }
                             }
                         }
                     }

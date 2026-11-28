@@ -630,9 +630,12 @@ pub fn build_bookshelf(dir: &Path) -> BookshelfData {
         let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
         if name.starts_with('.') { continue; }
         let is_dir = p.is_dir();
-        if is_dir {
-            // Subfolder becomes a shelf. If it looks like a single game (has launch target and no obvious child game dirs), still show as shelf? 
-            // Follow decision: each immediate subfolder becomes a shelf.
+        let is_collection = is_dir
+            && fs::read_dir(&p).map(|rd| rd.flatten().any(|e| {
+                let n = e.file_name();
+                !n.to_string_lossy().starts_with('.') && e.path().is_dir()
+            })).unwrap_or(false);
+        if is_collection {
             let mut items = Vec::new();
             if let Ok(crd) = fs::read_dir(&p) {
                 let mut children: Vec<PathBuf> = crd.flatten().map(|e| e.path()).collect();
@@ -641,7 +644,6 @@ pub fn build_bookshelf(dir: &Path) -> BookshelfData {
                     let cn = c.file_name().and_then(|n| n.to_str()).unwrap_or("");
                     if cn.starts_with('.') { continue; }
                     let cdir = c.is_dir();
-                    // include dirs and files as discs
                     items.push(make_disc(&c, cdir));
                 }
             }
@@ -651,13 +653,15 @@ pub fn build_bookshelf(dir: &Path) -> BookshelfData {
                 items,
             });
         } else {
-            root_items.push(make_disc(&p, false));
+            root_items.push(make_disc(&p, is_dir));
         }
     }
 
     if !root_items.is_empty() {
-        shelves.insert(0, Shelf {
-            name: dir.file_name().and_then(|n| n.to_str()).unwrap_or("Library").to_string(),
+        let has_dirs = root_items.iter().any(|i| i.is_dir);
+        let at = if has_dirs { 0 } else { shelves.len() };
+        shelves.insert(at, Shelf {
+            name: String::new(),
             path: dir.to_string_lossy().to_string(),
             items: root_items,
         });
