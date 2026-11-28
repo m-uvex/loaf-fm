@@ -79,7 +79,7 @@ Item {
 
     ColumnLayout {
         id: cardContentCol
-        opacity: card.isCut ? 0.52 : (card.itemName.startsWith(".") && !card.isRenaming ? 0.8 : 1.0)
+        opacity: card.isCut ? 0.52 : (card.itemName.startsWith(".") && !card.isRenaming ? 0.75 : 1.0)
         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
         anchors.fill: parent
         anchors.margins: 12 * (viewPane ? viewPane.chromeScale : 1)
