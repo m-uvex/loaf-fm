@@ -227,7 +227,7 @@ loaf [OPTIONS] [PATH...]
 
 ### Integration Notes
 
-* **Single-Instance IPC**: Running `loaf <path>` when an instance is already active attaches the path as a new tab by default.
+* **Window Behavior**: By default each launch opens a new window. Disable "Open in new window" in Settings > Behavior to attach paths as tabs in a running instance instead.
 * **Desktop "Show in Folder"**: Registers as the default `org.freedesktop.FileManager1` D-Bus provider so browsers and external apps reveal files directly in Loaf.
 * **Window Rules**: Passing `--class <NAME>` spawns an isolated instance with a distinct identity, making it easy to configure floating, sizing, or workspace rules in Hyprland, Sway, or i3.
 * **System File Dialogs**: Running with `--portal` allows Loaf to replace generic system open/save file pickers. See [docs/portal.md](docs/portal.md) for details.

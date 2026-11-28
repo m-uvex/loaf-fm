@@ -29,7 +29,7 @@ ColumnLayout {
     readonly property bool matchDisambig: matches("disambiguate duplicate names parent folder prefix search")
     readonly property bool matchRename: matches("click rename inline single click")
     readonly property bool matchSearch: matches("search file contents text inside")
-    readonly property bool matchSession: matches("session restore tabs remember last folder window startup launch")
+    readonly property bool matchSession: matches("session restore tabs remember last folder window startup launch new window instance open")
     readonly property bool matchDefaultApps: matches("default apps applications folders directories text txt plain text png images image file type mime formats terminal emulator kitty ghostty foot alacritty wezterm konsole")
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
@@ -287,6 +287,17 @@ ColumnLayout {
             LoafSwitch {
                 checked: typeof core !== "undefined" && core ? core.get_setting("restoreSession") !== "false" : true
                 onToggled: if (typeof core !== "undefined" && core) core.set_setting("restoreSession", checked ? "true" : "false")
+            }
+        }
+
+        SettingRow {
+            icon: "app-window"
+            title: qsTr("Open in new window")
+            subtitle: qsTr("Open folders in a new window instead of a tab in the running instance")
+
+            LoafSwitch {
+                checked: typeof core !== "undefined" && core ? core.get_setting("openInNewWindow") !== "false" : true
+                onToggled: if (typeof core !== "undefined" && core) core.set_setting("openInNewWindow", checked ? "true" : "false")
             }
         }
     }

@@ -39,8 +39,9 @@ const HELP: &str = "Loaf - a Material 3 file manager
 
 Usage: loaf [OPTIONS] [PATH...]
 
-Opens each PATH (a folder, a file to show in its folder, or a file:// URI or Loaf MTP address)
-in a tab. Without --new-window the paths are handed to a running Loaf.
+Opens each PATH (a folder, a file to show in its folder, or a file:// URI or Loaf MTP address).
+By default each launch opens a new window. Disable \"Open in new window\" in
+Settings > Behavior to open in a tab of the running instance instead.
 
 Options:
   -p, --path <DIR>   Start in DIR
@@ -344,10 +345,16 @@ fn main() {
     sanitize_display_env();
     let mut app = QGuiApplication::new();
     let admin = std::env::var("LOAF_ADMIN").is_ok();
+    let open_new_window = state::get_bool("openInNewWindow", true);
     // A custom window class is a distinct application identity: the running
     // instance cannot provide it, so this process runs as its own instance.
-    let standalone = args.new_window || admin || args.class != DEFAULT_CLASS;
-    if !standalone {
+    // Portal activation prefers forwarding to an existing instance.
+    let skip_forward = args.new_window
+        || admin
+        || args.class != DEFAULT_CLASS
+        || (open_new_window && !args.portal);
+    let no_dbus_service = args.new_window || admin || args.class != DEFAULT_CLASS;
+    if !skip_forward {
         // A portal handoff must not raise the running instance's window.
         let (forward_paths, forward_mode) = if args.portal {
             (Vec::new(), "portal")
@@ -366,7 +373,7 @@ fn main() {
         _ => QUrl::from("qrc:/qt/qml/app/loaf/qml/main.qml"),
     };
     let mut modes = vec![if args.mini { "mini" } else { "tab" }];
-    if standalone {
+    if no_dbus_service {
         modes.push("new-window");
     }
     if args.portal {
