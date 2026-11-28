@@ -3771,8 +3771,9 @@ ApplicationWindow {
             Layout.topMargin: 4
             text: qsTr("SEARCH SCOPE")
             color: theme.textMuted
-            font.pixelSize: theme.fs(10)
-            font.bold: true
+            font.pixelSize: theme.hfs(10)
+            font.family: theme.headerFontFamily
+            font.weight: theme.hfw()
             font.letterSpacing: 0.8
         }
 
@@ -3842,8 +3843,9 @@ ApplicationWindow {
             Layout.leftMargin: 8
             text: qsTr("SEARCH OPTIONS")
             color: theme.textMuted
-            font.pixelSize: theme.fs(12)
-            font.bold: true
+            font.pixelSize: theme.hfs(12)
+            font.family: theme.headerFontFamily
+            font.weight: theme.hfw()
             font.letterSpacing: 0.8
         }
 

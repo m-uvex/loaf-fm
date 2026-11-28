@@ -567,8 +567,9 @@ Item {
                         id: pcNameText
                         text: core.pc_name || core.hostname || qsTr("This PC")
                         color: theme.textMain
-                        font.pixelSize: theme.fs(32)
-                        font.bold: true
+                        font.pixelSize: theme.hfs(32)
+                        font.family: theme.headerFontFamily
+                        font.weight: theme.hfw()
                         font.letterSpacing: -0.8
                         Layout.fillWidth: true
                         elide: Text.ElideRight
@@ -799,8 +800,9 @@ Item {
                                         Text {
                                             text: theme.resolveRustMessage(modelData.name)
                                             color: theme.textMain
-                                            font.pixelSize: theme.fs(13)
-                                            font.bold: true
+                                            font.pixelSize: theme.hfs(13)
+                                            font.family: theme.headerFontFamily
+                                            font.weight: theme.hfw()
                                             horizontalAlignment: Text.AlignHCenter
                                             Layout.fillWidth: true
                                             elide: Text.ElideRight
@@ -867,8 +869,9 @@ Item {
                                     Text {
                                         text: theme.resolveRustMessage(modelData.name)
                                         color: theme.textMain
-                                        font.pixelSize: theme.fs(12)
-                                        font.bold: true
+                                        font.pixelSize: theme.hfs(12)
+                                        font.family: theme.headerFontFamily
+                                        font.weight: theme.hfw()
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
@@ -915,7 +918,7 @@ Item {
                                     anchors.centerIn: parent
                                     spacing: 8
                                     LoafIcon { name: modelData.icon || "folder"; size: 16; color: theme.primary }
-                                    Text { text: theme.resolveRustMessage(modelData.name); color: theme.textMain; font.pixelSize: theme.fs(12); font.bold: true }
+                                    Text { text: theme.resolveRustMessage(modelData.name); color: theme.textMain; font.pixelSize: theme.hfs(12); font.family: theme.headerFontFamily; font.weight: theme.hfw() }
                                 }
 
                                 MouseArea {
@@ -1020,8 +1023,9 @@ Item {
                                         Text {
                                             text: qsTr("System Drive Pool")
                                             color: theme.textMain
-                                            font.pixelSize: theme.fs(16)
-                                            font.bold: true
+                                            font.pixelSize: theme.hfs(16)
+                                            font.family: theme.headerFontFamily
+                                            font.weight: theme.hfw()
                                             Layout.fillWidth: true
                                             elide: Text.ElideRight
                                         }

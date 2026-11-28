@@ -36,8 +36,9 @@ Item {
             Text {
                 text: root.title
                 color: theme.textMain
-                font.pixelSize: theme.fs(20)
-                font.bold: true
+                font.pixelSize: theme.hfs(20)
+                font.family: theme.headerFontFamily
+                font.weight: theme.hfw()
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }

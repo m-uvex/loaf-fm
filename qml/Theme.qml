@@ -462,8 +462,8 @@ Item {
     property string density: "comfortable" // "compact", "comfortable", "spacious"
     readonly property real densityFactor: density === "compact" ? 0.85 : (density === "spacious" ? 1.18 : 1.0)
     // Only load bundled fonts when selected so unused TTFs stay out of RAM at startup.
-    FontLoader { id: googleFlexFont; source: fontChoice === "google_flex" ? "qrc:/loaf/fonts/GoogleSansFlex-Regular.ttf" : "" }
-    FontLoader { id: openDyslexicFont; source: fontChoice === "opendyslexic" ? "qrc:/loaf/fonts/OpenDyslexic-Regular.ttf" : "" }
+    FontLoader { id: googleFlexFont; source: (fontChoice === "google_flex" || headerFontChoice === "google_flex") ? "qrc:/loaf/fonts/GoogleSansFlex-Regular.ttf" : "" }
+    FontLoader { id: openDyslexicFont; source: (fontChoice === "opendyslexic" || headerFontChoice === "opendyslexic") ? "qrc:/loaf/fonts/OpenDyslexic-Regular.ttf" : "" }
 
     readonly property string defaultFontFamily: {
         if (fontChoice === "google_flex")
@@ -479,11 +479,30 @@ Item {
     readonly property string fontFamily: defaultFontFamily
     readonly property string monoFont: monoFontFamily.length > 0 ? monoFontFamily : "monospace"
 
+    // Headings (pane titles, section headers, dialog titles, column headers)
+    // are tuned independently of body text. "inherit" preserves old behaviour.
+    property string headerFontChoice: "inherit" // inherit, system, google_flex, opendyslexic, custom
+    property string headerCustomFontFamily: ""
+    property real headerScaleSetting: 1.0
+    property int headerFontWeight: 700
+    readonly property string headerFontFamily: {
+        if (headerFontChoice === "inherit") return fontFamily;
+        if (headerFontChoice === "google_flex")
+            return googleFlexFont.status === FontLoader.Ready ? googleFlexFont.name : "Google Sans Flex";
+        if (headerFontChoice === "opendyslexic")
+            return openDyslexicFont.status === FontLoader.Ready ? openDyslexicFont.name : "OpenDyslexic";
+        if (headerFontChoice === "custom") return headerCustomFontFamily;
+        if (typeof nativeBridge !== "undefined" && nativeBridge) return nativeBridge.systemFontFamily();
+        return fontFamily;
+    }
+
     property int fontWeight: 400 // 200 to 800
 
     function fw(isBold) {
         return isBold ? Math.min(900, Math.max(600, fontWeight + 250)) : fontWeight;
     }
+    function hfs(px) { return Math.round(px * fontScale * headerScaleSetting); }
+    function hfw() { return Math.max(200, Math.min(900, headerFontWeight)); }
 
     function weightName(w) {
         if (w <= 200) return qsTr("Thin");
@@ -2646,6 +2665,15 @@ Item {
         value = readSetting("fontWeight");
         if (value.length > 0 && isFinite(parseInt(value)))
             fontWeight = Math.max(200, Math.min(800, parseInt(value)));
+        value = readSetting("headerFontChoice");
+        if (value.length > 0) headerFontChoice = value;
+        value = readSetting("headerCustomFontFamily");
+        if (value.length > 0) headerCustomFontFamily = value;
+        value = readSetting("headerFontScale");
+        if (value.length > 0) headerScaleSetting = parseFloat(value) || 1.0;
+        value = readSetting("headerFontWeight");
+        if (value.length > 0 && isFinite(parseInt(value)))
+            headerFontWeight = Math.max(200, Math.min(900, parseInt(value)));
         value = readSetting("highContrast");
         if (value.length > 0) highContrast = (value === "true");
 
@@ -2756,6 +2784,10 @@ Item {
     onMonoFontFamilyChanged: writeSetting("monoFontFamily", monoFontFamily)
     onDensityChanged: writeSetting("density", density)
     onFontWeightChanged: { writeSetting("fontWeight", fontWeight); syncAppFont(); }
+    onHeaderFontChoiceChanged: writeSetting("headerFontChoice", headerFontChoice)
+    onHeaderCustomFontFamilyChanged: writeSetting("headerCustomFontFamily", headerCustomFontFamily)
+    onHeaderScaleSettingChanged: writeSetting("headerFontScale", headerScaleSetting)
+    onHeaderFontWeightChanged: writeSetting("headerFontWeight", headerFontWeight)
     onAnimateChanged: syncScrollStrength()
     onDefaultFontFamilyChanged: syncAppFont()
     onHighContrastChanged: writeSetting("highContrast", highContrast ? "true" : "false")
