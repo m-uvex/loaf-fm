@@ -131,15 +131,6 @@ Rectangle {
     onPickerModeChanged: { rebuildEntries(); Qt.callLater(updateHighlight); }
     Component.onCompleted: {
         rebuildEntries();
-        var saved = core.get_setting("sidebarPane");
-        if (saved === "tree" || saved === "info")
-            rail.paneMode = saved;
-    }
-
-    function selectPane(mode) {
-        rail.paneMode = mode;
-        core.set_setting("sidebarPane", mode);
-        Qt.callLater(rail.updateHighlight);
     }
 
     readonly property var trashPlace: {
@@ -349,23 +340,6 @@ Rectangle {
             Layout.rightMargin: 12
             color: theme.outlineAlpha(theme.separator)
             opacity: 0.45
-        }
-
-        // Pane switcher: Places / folder tree / information. Icon-only so it
-        // fits the collapsed rail; labels remain for accessibility.
-        LoafSegmented {
-            Layout.fillWidth: true
-            Layout.leftMargin: 8
-            Layout.rightMargin: 8
-            Layout.maximumHeight: 32
-            iconOnly: true
-            options: [
-                { value: "places", label: qsTr("Places"), icon: "list" },
-                { value: "tree", label: qsTr("Folder tree"), icon: "tree" },
-                { value: "info", label: qsTr("Information"), icon: "info" }
-            ]
-            value: rail.paneMode
-            onSelected: function(mode) { rail.selectPane(mode); }
         }
 
         ListView {
