@@ -155,6 +155,8 @@ fn main() {
             .qml_file("qml/components/LoafDialog.qml")
             .qml_file("qml/components/LoafTextPrompt.qml")
             .qml_file("qml/components/UsageBar.qml")
+            .qml_file("qml/components/LoafListGroup.qml")
+            .qml_file("qml/components/LoafListRow.qml")
             .qml_file("qml/components/DriveCard.qml")
             .qml_file("qml/components/RemoteCard.qml")
             .qml_file("qml/components/TopIconButton.qml")

@@ -5,8 +5,8 @@ import M3Shapes
 import app.loaf
 
 // PC Dashboard: hostname header with device type icon, plus reorderable /
-// customizable sections (places, frequent, internal storage summary + drives,
-// external drives). Drive rows are rendered with the shared DriveCard; all
+// customizable sections (places, frequent, internal drives, external drives).
+// Drives are compact DriveCard rows grouped on one surface; all
 // controls come from the shared component library (SectionHeader, LoafButton,
 // MaterialShape, UsageBar, LoafMenu, LoafTextPrompt).
 Item {
@@ -700,7 +700,9 @@ Item {
                                         : theme.plural(pcView.remoteItems.length, qsTr("1 remote saved"), qsTr("%1 remotes saved")))
                                      : (sectionDelegate.secKey === "network"
                                         ? theme.plural(pcView.discoveredServers.length, qsTr("1 server found"), qsTr("%1 servers found"))
-                                        : ""))
+                                        : (sectionDelegate.secKey === "internal" && pcView.totalInternalBytes > 0
+                                           ? qsTr("%1 free").arg(pcView.formatBytes(pcView.freeInternalBytes))
+                                           : "")))
                         LoafButton {
                             visible: sectionDelegate.secKey === "network" && !pcView.customizing
                             text: qsTr("Scan")
@@ -1124,90 +1126,7 @@ Item {
                         visible: sectionDelegate.secVisible
                                  && sectionDelegate.secKey === "internal"
                                  && pcView.internalDrives.length > 0
-                        // Pool summary; with a single drive it would only repeat its card.
-                        Rectangle {
-                            visible: pcView.internalDrives.length > 1
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: poolCol.implicitHeight + 40
-                            radius: theme.radiusXl
-                            color: theme.surfaceContainerHigh
-
-                            ColumnLayout {
-                                id: poolCol
-                                anchors.fill: parent
-                                anchors.margins: 20
-                                spacing: 14
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 16
-
-                                    Item {
-                                        Layout.preferredWidth: 56
-                                        Layout.preferredHeight: 56
-
-                                        MaterialShape {
-                                            anchors.fill: parent
-                                            shape: MaterialShape.Burst
-                                            color: theme.primaryContainer
-                                            animationDuration: theme.animate ? 350 : 0
-                                        }
-                                        LoafIcon {
-                                            anchors.centerIn: parent
-                                            name: "hard-drives"
-                                            size: 26
-                                            color: theme.primaryContainerFg
-                                        }
-                                    }
-
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-                                        Text {
-                                            text: qsTr("System Drive Pool")
-                                            color: theme.textMain
-                                            font.pixelSize: theme.fs(16)
-                                            font.bold: true
-                                            Layout.fillWidth: true
-                                            elide: Text.ElideRight
-                                        }
-                                        Text {
-                                            text: qsTr("%1 used of %2  ·  %3 free")
-                                                .arg(pcView.formatBytes(pcView.usedInternalBytes))
-                                                .arg(pcView.formatBytes(pcView.totalInternalBytes))
-                                                .arg(pcView.formatBytes(pcView.freeInternalBytes))
-                                            color: theme.textMuted
-                                            font.pixelSize: theme.fs(12)
-                                            Layout.fillWidth: true
-                                            elide: Text.ElideRight
-                                        }
-                                    }
-
-                                    Text {
-                                        text: Math.round(pcView.overallUsage * 100) + "%"
-                                        color: theme.primary
-                                        font.pixelSize: theme.fs(34)
-                                        font.bold: true
-                                        font.letterSpacing: -1
-                                    }
-                                }
-
-                                UsageBar {
-                                    Layout.fillWidth: true
-                                    value: pcView.overallUsage
-                                    thickness: 6
-                                    amplitude: 4
-                                    wavelength: 48
-                                }
-                            }
-                        }
-
-                        GridLayout {
-                            Layout.fillWidth: true
-                            columns: pcView.columnCount(340)
-                            columnSpacing: 12
-                            rowSpacing: 12
-
+                        LoafListGroup {
                             Repeater {
                                 model: pcView.internalDrives
                                 delegate: driveDelegate
@@ -1221,12 +1140,7 @@ Item {
                                  && sectionDelegate.secKey === "external"
                                  && pcView.externalDrives.length > 0
 
-                        GridLayout {
-                            Layout.fillWidth: true
-                            columns: pcView.columnCount(340)
-                            columnSpacing: 12
-                            rowSpacing: 12
-
+                        LoafListGroup {
                             Repeater {
                                 model: pcView.externalDrives
                                 delegate: driveDelegate
@@ -1240,12 +1154,7 @@ Item {
                                  && sectionDelegate.secKey === "remotes"
                                  && pcView.remoteItems.length > 0
 
-                        GridLayout {
-                            Layout.fillWidth: true
-                            columns: pcView.columnCount(340)
-                            columnSpacing: 12
-                            rowSpacing: 12
-
+                        LoafListGroup {
                             Repeater {
                                 model: pcView.remoteItems
                                 delegate: remoteDelegate
@@ -1259,88 +1168,40 @@ Item {
                                  && sectionDelegate.secKey === "network"
                                  && pcView.discoveredServers.length > 0
 
-                        Repeater {
-                            model: pcView.discoveredServers
+                        LoafListGroup {
+                            Repeater {
+                                model: pcView.discoveredServers
 
-                            delegate: Rectangle {
-                                required property var modelData
-                                readonly property var entry: modelData
+                                delegate: LoafListRow {
+                                    required property var modelData
+                                    readonly property var entry: modelData
 
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                implicitHeight: networkRow.implicitHeight + 28
-                                radius: theme.radiusXl
-                                color: theme.surfaceContainerHigh
-                                border.width: 1
-                                border.color: theme.outlineAlpha(theme.borderSubtle)
+                                    icon: "network"
+                                    title: entry.name || entry.server || ""
+                                    subtitle: pcView.serverSubtitle(entry)
+                                    restingShape: MaterialShape.Cookie6Sided
+                                    hoveredShape: MaterialShape.Cookie9Sided
+                                    shapeColor: theme.secondaryContainer
+                                    iconColor: theme.secondaryContainerFg
+                                    onActivated: window.openSmbEditor({ server: entry.server, name: entry.name, share: "" })
 
-                                RowLayout {
-                                    id: networkRow
-                                    anchors.fill: parent
-                                    anchors.margins: 14
-                                    spacing: 14
+                                    Repeater {
+                                        model: entry.shares || []
 
-                                    MaterialShape {
-                                        Layout.preferredWidth: 44
-                                        Layout.preferredHeight: 44
-                                        shape: MaterialShape.Cookie6Sided
-                                        color: theme.secondaryContainer
-                                        animationDuration: theme.animate ? 350 : 0
-
-                                        LoafIcon {
-                                            anchors.centerIn: parent
-                                            name: "network"
-                                            size: 21
-                                            color: theme.secondaryContainerFg
-                                        }
-                                    }
-
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        Layout.minimumWidth: 0
-                                        spacing: 5
-
-                                        Text {
-                                            text: entry.name || entry.server || ""
-                                            color: theme.textMain
-                                            font.pixelSize: theme.fs(13)
-                                            font.bold: true
-                                            elide: Text.ElideRight
-                                            Layout.fillWidth: true
-                                        }
-
-                                        Text {
-                                            visible: pcView.serverSubtitle(entry).length > 0
-                                            text: pcView.serverSubtitle(entry)
-                                            color: theme.textMuted
-                                            font.pixelSize: theme.fs(11)
-                                            elide: Text.ElideMiddle
-                                            Layout.fillWidth: true
-                                        }
-
-                                        Flow {
-                                            Layout.fillWidth: true
-                                            spacing: 6
-                                            visible: (entry.shares || []).length > 0
-
-                                            Repeater {
-                                                model: entry.shares || []
-
-                                                delegate: LoafButton {
-                                                    required property string modelData
-                                                    text: modelData
-                                                    icon: "plus"
-                                                    variant: "tonal"
-                                                    onClicked: pcView.addDiscoveredShare(entry.server, modelData)
-                                                }
-                                            }
+                                        delegate: LoafButton {
+                                            required property string modelData
+                                            text: modelData
+                                            icon: "plus"
+                                            variant: "tonal"
+                                            onClicked: pcView.addDiscoveredShare(entry.server, modelData)
                                         }
                                     }
 
                                     LoafButton {
+                                        visible: (entry.shares || []).length === 0
                                         text: qsTr("Add Share…")
                                         icon: "plus"
-                                        variant: "outlined"
+                                        variant: "tonal"
                                         onClicked: window.openSmbEditor({ server: entry.server, name: entry.name, share: "" })
                                     }
 
