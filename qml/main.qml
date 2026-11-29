@@ -140,6 +140,7 @@ ApplicationWindow {
             if (!eng)
                 return;
             var p = scopeFor(eng.current_path, eng);
+            if (!p) return;
             if (eng.location_kind === "dir" && p.view === "bookshelf" && eng.is_game_location()) {
                 p = Object.assign({}, p, { view: "grid", transient: true });
             } else if (eng.location_kind === "dir" && !resolveEntry(eng.current_path) && eng.is_games_location()) {
