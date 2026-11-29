@@ -691,9 +691,6 @@ use std::fs::File;
 use std::io::Read;
 use std::process::Stdio;
 
-use serde_json::{json, Value};
-use std::fs::File;
-use std::io::Read;
 
 /// Curated exiftool tags in display order: (key emitted with `-G1`, label).
 const EXIF_FIELDS: &[(&str, &str)] = &[
