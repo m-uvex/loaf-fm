@@ -67,6 +67,7 @@
   --radius-lg: 24px;
   --radius-xl: 32px;
   --radius-full: 999px;
+  --morph: border-radius 300ms cubic-bezier(.2, 0, 0, 1);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -269,7 +270,7 @@ a {
   cursor: pointer;
   user-select: none;
   isolation: isolate;
-  transition: border-radius var(--dur-med) var(--ease-spring), background-color var(--dur-fast) linear;
+  transition: var(--morph), background-color var(--dur-fast) linear;
 }
 
 .filled-button::after,
@@ -298,9 +299,10 @@ a {
 
 .filled-button,
 .tonal-button {
-  height: 44px;
+  --h: 44px;
+  height: var(--h);
   padding: 0 var(--space-5) 0 var(--space-4);
-  border-radius: var(--radius-full);
+  border-radius: calc(var(--h) / 2);
   font-size: var(--text-sm);
   font-weight: 650;
   white-space: nowrap;
@@ -321,29 +323,33 @@ a {
   font-size: 20px;
 }
 
-.filled-button:active,
-.tonal-button:active {
+.filled-button:hover,
+.tonal-button:hover,
+.icon-button:hover {
   border-radius: var(--radius-sm);
 }
 
+.filled-button:active,
+.tonal-button:active,
+.icon-button:active {
+  border-radius: var(--radius-xs);
+}
+
 .big-button {
-  height: 56px;
+  --h: 56px;
   padding: 0 var(--space-6) 0 var(--space-5);
   font-size: var(--text-md);
 }
 
 .icon-button {
   flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-full);
+  --h: 44px;
+  width: var(--h);
+  height: var(--h);
+  border-radius: calc(var(--h) / 2);
   background: var(--field);
   color: var(--text);
   font-size: 20px;
-}
-
-.icon-button:active {
-  border-radius: var(--radius-sm);
 }
 
 .icon-button.ghost {
@@ -357,13 +363,17 @@ a {
 }
 
 .split-button .filled-button:first-child {
-  border-radius: var(--radius-full) var(--radius-xs) var(--radius-xs) var(--radius-full);
+  border-radius: 22px var(--radius-xs) var(--radius-xs) 22px;
 }
 
 .split-button .split-toggle {
   width: 44px;
   padding: 0;
-  border-radius: var(--radius-xs) var(--radius-full) var(--radius-full) var(--radius-xs);
+  border-radius: var(--radius-xs) 22px 22px var(--radius-xs);
+}
+
+.split-button .filled-button:hover {
+  border-radius: var(--radius-sm);
 }
 
 /* Browser panel */
@@ -401,13 +411,13 @@ a {
   max-width: 240px;
   padding: 0 var(--space-3);
   border: 0;
-  border-radius: var(--radius-full);
+  border-radius: 18px;
   background: transparent;
   color: var(--text-muted);
   font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--dur-fast) linear;
+  transition: background-color var(--dur-fast) linear, var(--morph);
 }
 
 .crumb span {
@@ -417,6 +427,7 @@ a {
 }
 
 .crumb:hover {
+  border-radius: var(--radius-xs);
   background: var(--state-hover);
 }
 
@@ -489,7 +500,7 @@ a {
   font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--dur-fast) linear, border-radius var(--dur-med) var(--ease-spring);
+  transition: background-color var(--dur-fast) linear, var(--morph);
 }
 
 .segment i {
@@ -497,19 +508,20 @@ a {
 }
 
 .segment:first-child {
-  border-radius: var(--radius-full) var(--radius-xs) var(--radius-xs) var(--radius-full);
+  border-radius: 20px var(--radius-xs) var(--radius-xs) 20px;
 }
 
 .segment:last-child {
-  border-radius: var(--radius-xs) var(--radius-full) var(--radius-full) var(--radius-xs);
+  border-radius: var(--radius-xs) 20px 20px var(--radius-xs);
 }
 
 .segment:hover {
+  border-radius: var(--radius-sm);
   background: var(--field-hover);
 }
 
 .segment.active {
-  border-radius: var(--radius-full);
+  border-radius: 20px;
   background: var(--secondary-container);
   color: var(--on-secondary-container);
 }
@@ -685,10 +697,9 @@ a {
 }
 
 .row .icon-button.ghost {
-  width: 40px;
-  height: 40px;
+  --h: 40px;
   opacity: 0;
-  transition: opacity var(--dur-fast) linear, border-radius var(--dur-med) var(--ease-spring);
+  transition: opacity var(--dur-fast) linear, var(--morph), background-color var(--dur-fast) linear;
 }
 
 .row:hover .icon-button.ghost,
@@ -1076,10 +1087,11 @@ a {
 }
 
 .image-frame {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 0 72px var(--space-5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
   touch-action: none;
 }
@@ -1300,8 +1312,7 @@ a {
 }
 
 .play-button {
-  width: 72px;
-  height: 72px;
+  --h: 72px;
   border-radius: var(--radius-lg);
   background: var(--viewer-accent);
   color: var(--viewer-on-accent);
@@ -1313,8 +1324,12 @@ a {
   color: var(--viewer-on-accent);
 }
 
+.play-button:hover {
+  border-radius: var(--radius-md);
+}
+
 .audio-card.playing .play-button {
-  border-radius: var(--radius-full);
+  border-radius: 36px;
 }
 
 .viewer-fallback {
@@ -1345,21 +1360,22 @@ a {
   width: 48px;
   height: 48px;
   border: 0;
-  border-radius: var(--radius-full);
+  border-radius: 24px;
   background: var(--viewer-button);
   color: var(--viewer-fg);
   font-size: 22px;
   cursor: pointer;
   transform: translateY(-50%);
-  transition: background-color var(--dur-fast) linear, border-radius var(--dur-med) var(--ease-spring);
+  transition: background-color var(--dur-fast) linear, var(--morph);
 }
 
 .viewer-nav:hover {
+  border-radius: var(--radius-sm);
   background: var(--viewer-button-hover);
 }
 
 .viewer-nav:active {
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
 }
 
 .viewer-prev {
@@ -1548,6 +1564,10 @@ a {
 
   .viewer-stage {
     padding: 0 0 var(--space-4);
+  }
+
+  .image-frame {
+    inset: 0 0 var(--space-4);
   }
 
   .viewer-image,
