@@ -238,7 +238,7 @@ def inside(binary, directory, mode):
     autoactivate = (mode == "activate")
     env = os.environ.copy()
     env.update(PATH=str(sandbox / "bin") + os.pathsep + env.get("PATH", os.defpath),
-               XDG_CONFIG_HOME=str(sandbox / "config"), QT_QPA_PLATFORM="offscreen",
+               XDG_CONFIG_HOME=str(sandbox / "config"), QT_QPA_PLATFORM=os.environ.get("QT_QPA_PLATFORM", "offscreen"),
                QT_QUICK_CONTROLS_STYLE="Basic", QT_FORCE_STDERR_LOGGING="1",
                LOAF_QML=str(sandbox / "main.qml"), LOAF_DEVICE_TEST_ROOT=directory)
     service = None

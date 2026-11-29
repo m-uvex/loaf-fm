@@ -455,7 +455,7 @@ def main():
 
         env = os.environ.copy()
         env.update(
-            QT_QPA_PLATFORM="offscreen",
+            QT_QPA_PLATFORM=os.environ.get("QT_QPA_PLATFORM", "offscreen"),
             QT_QUICK_CONTROLS_STYLE="Basic",
             QT_FORCE_STDERR_LOGGING="1",
             LOAF_QML=str(probe),
