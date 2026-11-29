@@ -355,6 +355,10 @@ fn detect_launch(path: &Path, is_dir: bool) -> Option<LaunchAction> {
     Some(LaunchAction { kind: kind.into(), target: best.to_string_lossy().to_string(), label: "Run".into() })
 }
 
+fn norm_title(raw: &str) -> String {
+    raw.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase()
+}
+
 fn clean_name(raw: &str) -> String {
     let mut s = raw.replace(['_', '.', '-'], " ");
     s = s.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -399,9 +403,14 @@ fn fetch_sgdb_cover(query: &str, steam_appid: Option<&str>) -> Option<SgdbCacheE
             let url = format!("https://www.steamgriddb.com/api/v2/search/autocomplete/{}", url_encode(query));
             let body = curl_get_json(&url, &key, client_agent)?;
             let arr = body.get("data")?.as_array()?;
-            let first = arr.first()?;
-            let id = first.get("id")?.as_i64()?.to_string();
-            let name = first.get("name").and_then(|x| x.as_str()).unwrap_or(query).to_string();
+            // Name search is only trusted on a normalized exact title match;
+            // a wrong cover is worse than the icon fallback.
+            let want = norm_title(query);
+            let hit = arr.iter().find(|g| {
+                g.get("name").and_then(|x| x.as_str()).map(|n| norm_title(n) == want).unwrap_or(false)
+            })?;
+            let id = hit.get("id")?.as_i64()?.to_string();
+            let name = hit.get("name").and_then(|x| x.as_str()).unwrap_or(query).to_string();
             (id, name)
         };
 

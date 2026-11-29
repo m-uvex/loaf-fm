@@ -82,6 +82,8 @@ Item {
     property var bookshelfData: ({ shelves: [], shelved: [] })
     property bool bookshelfLoading: false
     property var bookshelfOthers: []
+    property string bookshelfArt: theme.readSetting("bookshelfArt") === "icon" ? "icon" : "cover"
+    onBookshelfArtChanged: theme.writeSetting("bookshelfArt", bookshelfArt)
     property var gameInfo: ({ is_game: false, execs: [] })
     readonly property bool showGameCarousel: !isBookshelf() && gameInfo.is_game === true && (gameInfo.execs || []).length > 0
 
@@ -660,7 +662,7 @@ Item {
 
         // Title, item count and selection count.
         RowLayout {
-            visible: pane.showHeader
+            visible: pane.showHeader && !pane.showGameCarousel
             Layout.fillWidth: true
             spacing: 10
 
@@ -702,6 +704,20 @@ Item {
                 font.pixelSize: theme.fs(11)
             }
 
+            LoafSegmented {
+                visible: pane.isBookshelf()
+                Layout.fillWidth: false
+                Layout.preferredWidth: 96
+                iconOnly: true
+                value: pane.bookshelfArt
+                options: [
+                    { value: "cover", icon: "image", label: qsTr("Covers") },
+                    { value: "icon", icon: "shapes", label: qsTr("Icons") }
+                ]
+                onSelected: function(v) { pane.bookshelfArt = v; }
+                Accessible.name: qsTr("Shelf art")
+            }
+
             Rectangle {
                 Layout.preferredHeight: 28
                 Layout.preferredWidth: countLabel.implicitWidth + 18
@@ -728,6 +744,53 @@ Item {
             onLaunchRequested: function(launch) {
                 if (launch && launch.kind && launch.target)
                     core.launch_action(launch.kind, launch.target);
+            }
+        }
+
+        RowLayout {
+            visible: pane.showGameCarousel
+            Layout.fillWidth: true
+            Layout.leftMargin: 16
+            spacing: 10
+
+            Text {
+                text: qsTr("Other files")
+                font.pixelSize: theme.fs(17)
+                font.bold: true
+                font.family: theme.fontFamily
+                color: theme.textMain
+                Layout.fillWidth: true
+            }
+
+            Rectangle {
+                visible: pane.selectedCount > 0
+                Layout.preferredHeight: 28
+                Layout.preferredWidth: gameSelLabel.implicitWidth + 20
+                radius: theme.radiusFull
+                color: theme.primaryContainer
+                Text {
+                    id: gameSelLabel
+                    anchors.centerIn: parent
+                    text: qsTr("%n selected", "", pane.selectedCount)
+                    color: theme.primaryContainerFg
+                    font.pixelSize: theme.fs(11)
+                    font.bold: true
+                }
+            }
+
+            Rectangle {
+                Layout.preferredHeight: 28
+                Layout.preferredWidth: gameCountLabel.implicitWidth + 18
+                radius: theme.radiusFull
+                color: theme.surfaceContainerHigh
+                Text {
+                    id: gameCountLabel
+                    anchors.centerIn: parent
+                    text: qsTr("%n item(s)", "", paneEngine.item_count)
+                    color: theme.textMuted
+                    font.pixelSize: theme.fs(11)
+                    font.bold: true
+                }
             }
         }
 
@@ -2392,14 +2455,34 @@ Item {
                         width: parent.width
                         spacing: 8
 
-                        Text {
+                        Row {
                             leftPadding: 16
-                            text: (pane.bookshelfData.shelves || []).length > 0 ? qsTr("Other files") : ""
-                            visible: text.length > 0
-                            font.pixelSize: theme.fs(17)
-                            font.bold: true
-                            font.family: theme.fontFamily
-                            color: theme.textMain
+                            spacing: 10
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: qsTr("Other files")
+                                font.pixelSize: theme.fs(17)
+                                font.bold: true
+                                font.family: theme.fontFamily
+                                color: theme.textMain
+                            }
+
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                height: 24
+                                width: othersCount.implicitWidth + 16
+                                radius: theme.radiusFull
+                                color: theme.surfaceContainerHigh
+                                Text {
+                                    id: othersCount
+                                    anchors.centerIn: parent
+                                    text: qsTr("%n item(s)", "", pane.bookshelfOthers.length)
+                                    color: theme.textMuted
+                                    font.pixelSize: theme.fs(11)
+                                    font.bold: true
+                                }
+                            }
                         }
 
                         Flow {
@@ -2434,9 +2517,39 @@ Item {
                 Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
                 Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
+                NumberAnimation { id: bookshelfWheelAnim; target: bookshelfView; property: "contentY"; duration: theme.animate ? 220 : 0; easing.type: Easing.OutCubic }
+
+                // Wheel scrolling for the whole bookshelf, shelves included.
+                function wheelBy(event) {
+                    var d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y * theme.scrollStrength / 33;
+                    var base = bookshelfWheelAnim.running ? bookshelfWheelAnim.to : contentY;
+                    var minY = originY - topMargin;
+                    var maxY = Math.max(minY, originY + contentHeight + bottomMargin - height);
+                    var to = Math.max(minY, Math.min(maxY, base - d));
+                    if (event.pixelDelta.y !== 0) {
+                        bookshelfWheelAnim.stop();
+                        contentY = to;
+                    } else {
+                        bookshelfWheelAnim.to = to;
+                        bookshelfWheelAnim.restart();
+                    }
+                }
+
+                WheelHandler {
+                    target: null
+                    acceptedModifiers: Qt.NoModifier
+                    onWheel: function(event) { bookshelfView.wheelBy(event); event.accepted = true; }
+                }
+                WheelHandler {
+                    target: null
+                    acceptedModifiers: Qt.ControlModifier
+                    onWheel: function(event) { window.viewPrefs.zoom(event.angleDelta.y > 0 ? 1 : -1); }
+                }
+
                 ScrollBar.vertical: ScrollBar {
                     id: bookshelfScroll
-                    policy: ScrollBar.AsNeeded
+                    policy: bookshelfView.contentHeight > bookshelfView.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+                    background: Item {}
                     width: 12
                     padding: 2
                     contentItem: Rectangle {
@@ -2471,12 +2584,25 @@ Item {
 
                     NumberAnimation { id: shelfScrollAnim; target: shelfStrip; property: "contentX"; duration: theme.animate ? 380 : 0; easing.type: Easing.OutQuart }
 
+                    readonly property var shelfEntry: ({ path: modelData.path || "", is_dir: true, name: shelfRow.shelfTitle })
+                    readonly property bool opensFolder: (modelData.name || "").length > 0
+
                     Rectangle {
                         id: shelfCard
                         width: parent.width
                         height: 16 + shelfHeader.height + 8 + shelfStrip.height + 12
                         radius: theme.radiusXl
                         color: theme.backdropSurface(theme.surfaceContainer)
+
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.RightButton
+                            onClicked: function(mouse) {
+                                pane.activated();
+                                var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
+                                window.openBookshelfMenu(pane, shelfRow.shelfEntry, pt.x, pt.y);
+                            }
+                        }
                     }
 
                     RowLayout {
@@ -2516,8 +2642,29 @@ Item {
                             spacing: 0
 
                             Text {
+                                id: shelfTitleText
+                                Layout.maximumWidth: implicitWidth
                                 Layout.fillWidth: true
                                 text: shelfRow.shelfTitle
+                                font.underline: shelfRow.opensFolder && shelfTitleMouse.containsMouse
+
+                                MouseArea {
+                                    id: shelfTitleMouse
+                                    anchors.fill: parent
+                                    enabled: shelfRow.opensFolder
+                                    hoverEnabled: true
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: function(mouse) {
+                                        pane.activated();
+                                        if (mouse.button === Qt.RightButton) {
+                                            var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
+                                            window.openBookshelfMenu(pane, shelfRow.shelfEntry, pt.x, pt.y);
+                                        } else {
+                                            window.openItem(pane, shelfRow.shelfEntry);
+                                        }
+                                    }
+                                }
                                 font.pixelSize: theme.fs(17)
                                 font.bold: true
                                 font.family: theme.fontFamily
@@ -2570,15 +2717,43 @@ Item {
                         boundsBehavior: Flickable.StopAtBounds
                         model: shelfItems
                         reuseItems: true
+                        interactive: false
+
+                        // Vertical wheel scrolls the bookshelf; sideways
+                        // (or Shift+wheel) scrolls this shelf.
+                        WheelHandler {
+                            target: null
+                            acceptedModifiers: Qt.KeyboardModifierMask
+                            onWheel: function(event) {
+                                var sideways = (event.modifiers & Qt.ShiftModifier) || Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y);
+                                if (event.modifiers & Qt.ControlModifier) {
+                                    window.viewPrefs.zoom(event.angleDelta.y > 0 ? 1 : -1);
+                                } else if (sideways && shelfRow.overflows) {
+                                    var raw = Math.abs(event.angleDelta.x) > 0 ? event.angleDelta.x : event.angleDelta.y;
+                                    var d = event.pixelDelta.x !== 0 ? event.pixelDelta.x : raw * theme.scrollStrength / 33;
+                                    var minX = shelfStrip.originX - shelfStrip.leftMargin;
+                                    var maxX = shelfStrip.originX + shelfStrip.contentWidth + shelfStrip.rightMargin - shelfStrip.width;
+                                    shelfScrollAnim.stop();
+                                    shelfStrip.contentX = Math.max(minX, Math.min(maxX, shelfStrip.contentX - d));
+                                } else if (!sideways) {
+                                    bookshelfView.wheelBy(event);
+                                }
+                                event.accepted = true;
+                            }
+                        }
 
                         ScrollBar.horizontal: ScrollBar {
-                            policy: ScrollBar.AsNeeded
-                            height: 6
+                            id: shelfScrollBar
+                            policy: shelfRow.overflows ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+                            height: 10
+                            padding: 3
+                            background: Item {}
                             contentItem: Rectangle {
                                 implicitHeight: 4
-                                radius: 2
-                                color: theme.outlineVariant
-                                opacity: parent.active ? 0.8 : 0.0
+                                radius: height / 2
+                                color: shelfScrollBar.pressed ? theme.primary : (shelfScrollBar.hovered ? theme.outline : theme.outlineVariant)
+                                opacity: shelfScrollBar.active || shelfScrollBar.hovered ? 1.0 : 0.0
+                                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200 } }
                             }
                         }
 
@@ -2594,6 +2769,7 @@ Item {
                                 y: 8
                                 property var modelData: discCell.modelData
                                 itemSource: modelData.source || ""
+                                artMode: pane.bookshelfArt
                                 itemName: modelData.name || ""
                                 itemPath: modelData.path || ""
                                 itemIsDir: !!modelData.is_dir

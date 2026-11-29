@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Effects
 import M3Shapes
 import app.loaf
 
@@ -132,6 +133,24 @@ Rectangle {
         rightMargin: 16
         boundsBehavior: Flickable.StopAtBounds
         model: root.execs
+        interactive: false
+
+        WheelHandler {
+            target: null
+            onWheel: function(event) {
+                if (strip.contentWidth <= strip.width + 4) {
+                    event.accepted = false;
+                    return;
+                }
+                var raw = Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y) ? event.angleDelta.x : event.angleDelta.y;
+                var px = Math.abs(event.pixelDelta.x) > Math.abs(event.pixelDelta.y) ? event.pixelDelta.x : event.pixelDelta.y;
+                var d = px !== 0 ? px : raw * theme.scrollStrength / 33;
+                var minX = strip.originX - strip.leftMargin;
+                var maxX = strip.originX + strip.contentWidth + strip.rightMargin - strip.width;
+                strip.contentX = Math.max(minX, Math.min(maxX, strip.contentX - d));
+                event.accepted = true;
+            }
+        }
 
         readonly property real largeWidth: Math.max(240, Math.min(380, (width - 32) * 0.55))
         readonly property real smallWidth: 88
@@ -159,9 +178,24 @@ Rectangle {
                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
                 Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
+                Item {
+                    id: artMask
+                    anchors.fill: parent
+                    visible: false
+                    layer.enabled: true
+                    Rectangle { anchors.fill: parent; radius: body.radius }
+                }
+
                 Image {
                     anchors.fill: parent
                     visible: tile.primaryTarget && status === Image.Ready
+                    layer.enabled: visible
+                    layer.effect: MultiEffect {
+                        maskEnabled: true
+                        maskSource: artMask
+                        maskThresholdMin: 0.5
+                        maskSpreadAtMin: 1.0
+                    }
                     source: tile.primaryTarget && root.info && root.info.cover ? ("file://" + root.info.cover) : ""
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
@@ -171,6 +205,7 @@ Rectangle {
 
                 Rectangle {
                     anchors.fill: parent
+                    radius: body.radius
                     color: tile.hovered && !tile.expanded ? theme.hoverOverlay : "transparent"
                 }
 
