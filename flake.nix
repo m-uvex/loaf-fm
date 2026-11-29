@@ -14,6 +14,7 @@
           qtEnv = pkgs.qt6.env "qt6-env" [
             pkgs.qt6.qtbase
             pkgs.qt6.qtdeclarative
+            pkgs.qt6.qt5compat
             pkgs.qt6.qtsvg
             pkgs.qt6.qtwayland
           ];
@@ -68,6 +69,7 @@
         qtEnv = pkgs.qt6.env "qt6-env" [
           pkgs.qt6.qtbase
           pkgs.qt6.qtdeclarative
+          pkgs.qt6.qt5compat
           pkgs.qt6.qtsvg
           pkgs.qt6.qtwayland
         ];
