@@ -172,7 +172,13 @@ Rectangle {
                 list = list.concat(filteredNetwork);
         }
 
-        var newEntries = list;
+        // Drop section dividers with nothing under them (an open section
+        // with no items); collapsed sections keep theirs so they can reopen.
+        var newEntries = list.filter(function(e, i) {
+            if (e.kind !== "section" || theme.isSectionCollapsed(e.sectionKey)) return true;
+            var next = list[i + 1];
+            return !!next && next.kind !== "section";
+        });
         var fp = newEntries.map(function(e) {
             return (e.id || "") + "|" + (e.name || "") + "|" + (e.icon || "") + "|" + (e.path || "") + "|" + (e.drive ? (e.drive.is_mounted ? "1" : "0") : "") + "|" + (e.missing || false) + "|" + (e.connected || false);
         }).join(";;;");
@@ -452,15 +458,7 @@ Rectangle {
             }
         }
 
-        // Divider between header and places
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            Layout.leftMargin: 12
-            Layout.rightMargin: 12
-            color: theme.outlineAlpha(theme.separator)
-            opacity: 0.45
-        }
+        // No rule here: the first section's divider separates the header.
 
         ListView {
             id: placeList
@@ -507,8 +505,6 @@ Rectangle {
                             width: parent.width - 40
                             height: 1
                             color: theme.separator
-                            // The first section already sits under the header rule.
-                            visible: entry.index > 0
                             opacity: secMouse.containsMouse ? 0.6 : 0.3
                             Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
                         }
