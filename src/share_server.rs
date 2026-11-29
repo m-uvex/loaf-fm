@@ -1,0 +1,752 @@
+//! HTTP server behind a share link: serves the browser page, a JSON listing of
+//! the shared tree, inline media with byte ranges, downloads, and on-demand
+//! archives of any selection.
+
+use crate::archive;
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+const PAGE_HTML: &str = include_str!("share_web/index.html");
+const PAGE_CSS: &str = include_str!("share_web/share.css");
+const PAGE_JS: &str = include_str!("share_web/share.js");
+const PAGE_FONT: &[u8] = include_bytes!("../assets/fonts/GoogleSansFlex-Regular.ttf");
+
+/// What the share exposes. `roots` are the shared paths; when the share is a
+/// single folder its contents are the top level, otherwise each root is a
+/// top-level entry named after itself.
+pub struct ServedTree {
+    pub title: String,
+    pub roots: Vec<(String, PathBuf)>,
+    pub flatten_single_dir: bool,
+    pub is_archive: bool,
+    pub password: String,
+    pub expires_at: u64,
+    pub total_size: u64,
+    pub archive_format: String,
+}
+
+pub struct ServerContext {
+    pub tree: ServedTree,
+    pub token: String,
+    pub throttle_kbps: u32,
+    pub bytes_sent: Arc<AtomicU64>,
+    pub on_download: Box<dyn Fn() + Send + Sync>,
+    jobs: Mutex<HashMap<String, PackJob>>,
+    job_counter: AtomicU64,
+}
+
+#[derive(Clone)]
+enum PackState {
+    Working,
+    Ready(PathBuf, String),
+    Failed(String),
+}
+
+struct PackJob {
+    state: PackState,
+}
+
+impl ServerContext {
+    pub fn new(
+        tree: ServedTree,
+        token: String,
+        throttle_kbps: u32,
+        bytes_sent: Arc<AtomicU64>,
+        on_download: Box<dyn Fn() + Send + Sync>,
+    ) -> Self {
+        Self {
+            tree,
+            token,
+            throttle_kbps,
+            bytes_sent,
+            on_download,
+            jobs: Mutex::new(HashMap::new()),
+            job_counter: AtomicU64::new(0),
+        }
+    }
+
+    /// Deletes every archive packed for visitors.
+    pub fn cleanup(&self) {
+        let jobs = self.jobs.lock().unwrap();
+        for job in jobs.values() {
+            if let PackState::Ready(path, _) = &job.state {
+                if let Some(dir) = path.parent() {
+                    let _ = std::fs::remove_dir_all(dir);
+                }
+            }
+        }
+    }
+}
+
+pub fn run(listener: TcpListener, ctx: Arc<ServerContext>, stop_flag: Arc<AtomicBool>) {
+    listener
+        .set_nonblocking(true)
+        .expect("Cannot set non-blocking");
+    while !stop_flag.load(Ordering::Relaxed) {
+        match listener.accept() {
+            Ok((stream, _)) => {
+                let _ = stream.set_nonblocking(false);
+                let ctx = ctx.clone();
+                thread::spawn(move || handle_client(stream, ctx));
+            }
+            Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                thread::sleep(Duration::from_millis(50));
+            }
+            Err(_) => break,
+        }
+    }
+    ctx.cleanup();
+}
+
+struct Request {
+    method: String,
+    path: String,
+    query: HashMap<String, Vec<String>>,
+    headers: HashMap<String, String>,
+}
+
+impl Request {
+    fn q(&self, key: &str) -> Option<&str> {
+        self.query
+            .get(key)
+            .and_then(|v| v.first())
+            .map(|s| s.as_str())
+    }
+
+    fn cookie(&self, key: &str) -> Option<String> {
+        let raw = self.headers.get("cookie")?;
+        raw.split(';').find_map(|pair| {
+            let (k, v) = pair.trim().split_once('=')?;
+            (k == key).then(|| url_decode(v))
+        })
+    }
+}
+
+fn read_request(stream: &TcpStream) -> Option<Request> {
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(15)));
+    let mut reader = BufReader::new(stream);
+    let mut line = String::new();
+    reader.read_line(&mut line).ok()?;
+    let mut parts = line.split_whitespace();
+    let method = parts.next()?.to_string();
+    let target = parts.next()?.to_string();
+
+    let mut headers = HashMap::new();
+    loop {
+        let mut h = String::new();
+        if reader.read_line(&mut h).ok()? == 0 {
+            break;
+        }
+        let h = h.trim_end();
+        if h.is_empty() {
+            break;
+        }
+        if let Some((k, v)) = h.split_once(':') {
+            headers.insert(k.trim().to_ascii_lowercase(), v.trim().to_string());
+        }
+        if headers.len() > 100 {
+            return None;
+        }
+    }
+
+    let (raw_path, raw_query) = target.split_once('?').unwrap_or((&target, ""));
+    let mut query: HashMap<String, Vec<String>> = HashMap::new();
+    for pair in raw_query.split('&').filter(|p| !p.is_empty()) {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        query.entry(url_decode(k)).or_default().push(url_decode(v));
+    }
+    Some(Request {
+        method,
+        path: raw_path.to_string(),
+        query,
+        headers,
+    })
+}
+
+fn handle_client(mut stream: TcpStream, ctx_arc: Arc<ServerContext>) {
+    let ctx = &*ctx_arc;
+    let Some(req) = read_request(&stream) else {
+        return;
+    };
+    if req.method != "GET" && req.method != "HEAD" {
+        simple(&mut stream, 405, "text/plain", b"Method Not Allowed");
+        return;
+    }
+    let head_only = req.method == "HEAD";
+
+    let legacy = format!("/download/{}", ctx.token);
+    if req.path == legacy || req.path == format!("{}/", legacy) {
+        serve_whole_share(&mut stream, ctx, head_only);
+        return;
+    }
+
+    let base = format!("/s/{}", ctx.token);
+    if req.path == base {
+        redirect(&mut stream, &format!("{}/", base));
+        return;
+    }
+    let Some(sub) = req.path.strip_prefix(&format!("{}/", base)) else {
+        simple(&mut stream, 404, "text/plain", b"Not Found");
+        return;
+    };
+
+    match sub {
+        "" => asset(
+            &mut stream,
+            "text/html; charset=utf-8",
+            PAGE_HTML.as_bytes(),
+            head_only,
+        ),
+        "share.css" => asset(
+            &mut stream,
+            "text/css; charset=utf-8",
+            PAGE_CSS.as_bytes(),
+            head_only,
+        ),
+        "share.js" => asset(
+            &mut stream,
+            "text/javascript; charset=utf-8",
+            PAGE_JS.as_bytes(),
+            head_only,
+        ),
+        "font.ttf" => asset(&mut stream, "font/ttf", PAGE_FONT, head_only),
+        "api/info" => api_info(&mut stream, ctx, &req),
+        _ if !authorized(ctx, &req) => simple(&mut stream, 401, "text/plain", b"Locked"),
+        "api/list" => api_list(&mut stream, ctx, &req),
+        "api/pack" => api_pack(&mut stream, &ctx_arc, &req),
+        "api/job" => api_job(&mut stream, ctx, &req),
+        "all" => serve_whole_share(&mut stream, ctx, head_only),
+        _ => {
+            if let Some(rel) = sub.strip_prefix("raw/") {
+                serve_path(&mut stream, ctx, &req, &url_decode(rel), false, head_only);
+            } else if let Some(rel) = sub.strip_prefix("dl/") {
+                serve_path(&mut stream, ctx, &req, &url_decode(rel), true, head_only);
+            } else if let Some(id) = sub.strip_prefix("pack/") {
+                serve_pack(&mut stream, ctx, &req, id, head_only);
+            } else {
+                simple(&mut stream, 404, "text/plain", b"Not Found");
+            }
+        }
+    }
+}
+
+fn authorized(ctx: &ServerContext, req: &Request) -> bool {
+    let pw = &ctx.tree.password;
+    if pw.is_empty() || ctx.tree.is_archive {
+        return true;
+    }
+    req.cookie("loaf_key").as_deref() == Some(pw.as_str()) || req.q("k") == Some(pw.as_str())
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+
+fn api_info(stream: &mut TcpStream, ctx: &ServerContext, req: &Request) {
+    let t = &ctx.tree;
+    let body = serde_json::json!({
+        "title": t.title,
+        "isArchive": t.is_archive,
+        "locked": !authorized(ctx, req),
+        "expiresAt": t.expires_at,
+        "now": now_secs(),
+        "totalSize": t.total_size,
+        "rootIsDir": t.flatten_single_dir,
+        "archiveFormat": t.archive_format,
+    });
+    json(stream, &body);
+}
+
+/// Maps a share-relative path to a real path, refusing anything that leaves the
+/// shared roots.
+fn resolve(tree: &ServedTree, rel: &str) -> Option<PathBuf> {
+    let mut parts = Vec::new();
+    for comp in Path::new(rel.trim_matches('/')).components() {
+        match comp {
+            Component::Normal(p) => parts.push(p.to_os_string()),
+            Component::CurDir => {}
+            _ => return None,
+        }
+    }
+
+    let (root, rest) = if tree.flatten_single_dir {
+        (tree.roots.first()?.1.clone(), &parts[..])
+    } else {
+        let first = parts.first()?.to_string_lossy().to_string();
+        let root = tree.roots.iter().find(|(n, _)| *n == first)?.1.clone();
+        (root, &parts[1..])
+    };
+
+    let mut full = root.clone();
+    for p in rest {
+        full.push(p);
+    }
+    let canon_root = root.canonicalize().ok()?;
+    let canon = full.canonicalize().ok()?;
+    canon.starts_with(&canon_root).then_some(canon)
+}
+
+fn entry_json(name: &str, path: &Path) -> Option<serde_json::Value> {
+    let meta = std::fs::metadata(path).ok()?;
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let is_dir = meta.is_dir();
+    let children = if is_dir {
+        std::fs::read_dir(path).map(|r| r.count()).unwrap_or(0)
+    } else {
+        0
+    };
+    Some(serde_json::json!({
+        "name": name,
+        "dir": is_dir,
+        "size": if is_dir { 0 } else { meta.len() },
+        "mtime": mtime,
+        "mime": if is_dir { "inode/directory" } else { mime_for(name) },
+        "children": children,
+    }))
+}
+
+fn api_list(stream: &mut TcpStream, ctx: &ServerContext, req: &Request) {
+    let tree = &ctx.tree;
+    let rel = req.q("path").unwrap_or("").trim_matches('/').to_string();
+    let mut entries = Vec::new();
+
+    if rel.is_empty() && !tree.flatten_single_dir {
+        for (name, path) in &tree.roots {
+            if let Some(e) = entry_json(name, path) {
+                entries.push(e);
+            }
+        }
+    } else {
+        let Some(dir) = resolve(tree, &rel) else {
+            simple(stream, 404, "text/plain", b"Not Found");
+            return;
+        };
+        let Ok(rd) = std::fs::read_dir(&dir) else {
+            simple(stream, 403, "text/plain", b"Unreadable");
+            return;
+        };
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if let Some(v) = entry_json(&name, &e.path()) {
+                entries.push(v);
+            }
+        }
+    }
+    json(
+        stream,
+        &serde_json::json!({ "path": rel, "entries": entries }),
+    );
+}
+
+fn api_pack(stream: &mut TcpStream, ctx: &Arc<ServerContext>, req: &Request) {
+    let rels: Vec<String> = req.query.get("p").cloned().unwrap_or_default();
+    let format = match req.q("format").unwrap_or("zip") {
+        "7z" => "7z",
+        "tar.gz" => "tar.gz",
+        _ => "zip",
+    };
+
+    let mut items: Vec<PathBuf> = Vec::new();
+    if rels.is_empty() || rels.iter().all(|r| r.trim_matches('/').is_empty()) {
+        if ctx.tree.flatten_single_dir {
+            if let Some((_, p)) = ctx.tree.roots.first() {
+                items.push(p.clone());
+            }
+        } else {
+            items.extend(ctx.tree.roots.iter().map(|(_, p)| p.clone()));
+        }
+    } else {
+        for r in &rels {
+            match resolve(&ctx.tree, r) {
+                Some(p) => items.push(p),
+                None => {
+                    simple(stream, 404, "text/plain", b"Not Found");
+                    return;
+                }
+            }
+        }
+    }
+    // The archiver stores members relative to one parent, so the selection has
+    // to share a directory.
+    let parent = items
+        .first()
+        .and_then(|p| p.parent())
+        .map(Path::to_path_buf);
+    if items.is_empty()
+        || items
+            .iter()
+            .any(|p| p.parent().map(Path::to_path_buf) != parent)
+    {
+        simple(stream, 400, "text/plain", b"Selection must share a folder");
+        return;
+    }
+
+    let base = if items.len() == 1 {
+        items[0]
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| ctx.tree.title.clone())
+    } else {
+        ctx.tree.title.clone()
+    };
+    let name = format!("{}.{}", base, format);
+
+    let n = ctx.job_counter.fetch_add(1, Ordering::SeqCst);
+    let id = format!("{:x}{:x}", n, now_secs());
+    ctx.jobs.lock().unwrap().insert(
+        id.clone(),
+        PackJob {
+            state: PackState::Working,
+        },
+    );
+
+    let dir = std::env::temp_dir().join(format!("loaf-share-pack-{}-{}", std::process::id(), id));
+    let target = dir.join(&name);
+    let ctx = ctx.clone();
+    let job_id = id.clone();
+    let fmt = format.to_string();
+    thread::spawn(move || {
+        let _ = std::fs::create_dir_all(&dir);
+        let res = archive::compress(&target, &items, &fmt, "", &|| false);
+        let state = match res {
+            Ok(()) => PackState::Ready(target, name),
+            Err(e) => {
+                let _ = std::fs::remove_dir_all(&dir);
+                PackState::Failed(e.to_string())
+            }
+        };
+        if let Some(job) = ctx.jobs.lock().unwrap().get_mut(&job_id) {
+            job.state = state;
+        }
+    });
+
+    json(stream, &serde_json::json!({ "job": id }));
+}
+
+fn api_job(stream: &mut TcpStream, ctx: &ServerContext, req: &Request) {
+    let id = req.q("id").unwrap_or("");
+    let state = ctx.jobs.lock().unwrap().get(id).map(|j| j.state.clone());
+    let body = match state {
+        None => serde_json::json!({ "state": "missing" }),
+        Some(PackState::Working) => serde_json::json!({ "state": "working" }),
+        Some(PackState::Ready(path, name)) => serde_json::json!({
+            "state": "ready",
+            "name": name,
+            "size": std::fs::metadata(path).map(|m| m.len()).unwrap_or(0),
+        }),
+        Some(PackState::Failed(e)) => serde_json::json!({ "state": "failed", "error": e }),
+    };
+    json(stream, &body);
+}
+
+fn serve_pack(stream: &mut TcpStream, ctx: &ServerContext, req: &Request, id: &str, head: bool) {
+    let state = ctx.jobs.lock().unwrap().get(id).map(|j| j.state.clone());
+    match state {
+        Some(PackState::Ready(path, name)) => {
+            send_file(stream, ctx, req, &path, &name, true, head);
+        }
+        _ => simple(stream, 404, "text/plain", b"Not Found"),
+    }
+}
+
+fn serve_whole_share(stream: &mut TcpStream, ctx: &ServerContext, head: bool) {
+    let tree = &ctx.tree;
+    let Some((name, path)) = tree.roots.first() else {
+        simple(stream, 404, "text/plain", b"Not Found");
+        return;
+    };
+    if tree.roots.len() == 1 && path.is_file() {
+        let dummy = Request {
+            method: "GET".into(),
+            path: String::new(),
+            query: HashMap::new(),
+            headers: HashMap::new(),
+        };
+        send_file(stream, ctx, &dummy, path, name, true, head);
+    } else {
+        redirect(stream, &format!("/s/{}/", ctx.token));
+    }
+}
+
+fn serve_path(
+    stream: &mut TcpStream,
+    ctx: &ServerContext,
+    req: &Request,
+    rel: &str,
+    attachment: bool,
+    head: bool,
+) {
+    let Some(path) = resolve(&ctx.tree, rel) else {
+        simple(stream, 404, "text/plain", b"Not Found");
+        return;
+    };
+    if !path.is_file() {
+        simple(stream, 404, "text/plain", b"Not a file");
+        return;
+    }
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    send_file(stream, ctx, req, &path, &name, attachment, head);
+}
+
+fn parse_range(header: &str, total: u64) -> Option<(u64, u64)> {
+    let spec = header.strip_prefix("bytes=")?.split(',').next()?.trim();
+    let (a, b) = spec.split_once('-')?;
+    if total == 0 {
+        return None;
+    }
+    let (start, end) = if a.is_empty() {
+        let suffix: u64 = b.parse().ok()?;
+        (total.saturating_sub(suffix), total - 1)
+    } else {
+        let start: u64 = a.parse().ok()?;
+        let end = if b.is_empty() {
+            total - 1
+        } else {
+            b.parse::<u64>().ok()?.min(total - 1)
+        };
+        (start, end)
+    };
+    (start <= end && start < total).then_some((start, end))
+}
+
+fn send_file(
+    stream: &mut TcpStream,
+    ctx: &ServerContext,
+    req: &Request,
+    path: &Path,
+    name: &str,
+    attachment: bool,
+    head: bool,
+) {
+    let Ok(mut file) = File::open(path) else {
+        simple(stream, 500, "text/plain", b"Cannot open file");
+        return;
+    };
+    let total = file.metadata().map(|m| m.len()).unwrap_or(0);
+    let range = req.headers.get("range").and_then(|r| parse_range(r, total));
+    if req.headers.contains_key("range") && range.is_none() && total > 0 {
+        let resp = format!(
+            "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            total
+        );
+        let _ = stream.write_all(resp.as_bytes());
+        return;
+    }
+    let (start, end) = range.unwrap_or((0, total.saturating_sub(1)));
+    let len = if total == 0 { 0 } else { end - start + 1 };
+
+    let disposition = if attachment { "attachment" } else { "inline" };
+    let ascii_name: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii() && c != '"' && c != '\\' && !c.is_control() {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let mut headers = String::new();
+    if range.is_some() {
+        headers.push_str("HTTP/1.1 206 Partial Content\r\n");
+        headers.push_str(&format!(
+            "Content-Range: bytes {}-{}/{}\r\n",
+            start, end, total
+        ));
+    } else {
+        headers.push_str("HTTP/1.1 200 OK\r\n");
+    }
+    headers.push_str(&format!(
+        "Content-Type: {}\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\n\
+         Content-Disposition: {}; filename=\"{}\"; filename*=UTF-8''{}\r\n\
+         X-Content-Type-Options: nosniff\r\n{}Connection: close\r\n\r\n",
+        if attachment {
+            "application/octet-stream"
+        } else {
+            mime_for(name)
+        },
+        len,
+        disposition,
+        ascii_name,
+        url_encode(name),
+        if mime_for(name).contains("svg") {
+            "Content-Security-Policy: sandbox\r\n"
+        } else {
+            ""
+        }
+    ));
+    if stream.write_all(headers.as_bytes()).is_err() || head || len == 0 {
+        return;
+    }
+    if attachment && start == 0 {
+        (ctx.on_download)();
+    }
+    if file.seek(SeekFrom::Start(start)).is_err() {
+        return;
+    }
+
+    let mut remaining = len;
+    let mut buf = vec![0u8; 64 * 1024];
+    while remaining > 0 {
+        let begin = Instant::now();
+        let want = remaining.min(buf.len() as u64) as usize;
+        let n = match file.read(&mut buf[..want]) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => n,
+        };
+        if stream.write_all(&buf[..n]).is_err() {
+            break;
+        }
+        remaining -= n as u64;
+        ctx.bytes_sent.fetch_add(n as u64, Ordering::Relaxed);
+        if ctx.throttle_kbps > 0 {
+            let target =
+                Duration::from_micros((n as u64) * 1_000_000 / (ctx.throttle_kbps as u64 * 1000));
+            let elapsed = begin.elapsed();
+            if target > elapsed {
+                thread::sleep(target - elapsed);
+            }
+        }
+    }
+}
+
+fn status_text(code: u16) -> &'static str {
+    match code {
+        200 => "OK",
+        302 => "Found",
+        400 => "Bad Request",
+        401 => "Unauthorized",
+        403 => "Forbidden",
+        404 => "Not Found",
+        405 => "Method Not Allowed",
+        _ => "Internal Server Error",
+    }
+}
+
+fn simple(stream: &mut TcpStream, code: u16, ctype: &str, body: &[u8]) {
+    let head = format!(
+        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+        code,
+        status_text(code),
+        ctype,
+        body.len()
+    );
+    let _ = stream.write_all(head.as_bytes());
+    let _ = stream.write_all(body);
+}
+
+fn asset(stream: &mut TcpStream, ctype: &str, body: &[u8], head: bool) {
+    let h = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-cache\r\n\
+         Referrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
+        ctype,
+        body.len()
+    );
+    let _ = stream.write_all(h.as_bytes());
+    if !head {
+        let _ = stream.write_all(body);
+    }
+}
+
+fn json(stream: &mut TcpStream, v: &serde_json::Value) {
+    let body = serde_json::to_vec(v).unwrap_or_default();
+    simple(stream, 200, "application/json", &body);
+}
+
+fn redirect(stream: &mut TcpStream, to: &str) {
+    let resp = format!(
+        "HTTP/1.1 302 Found\r\nLocation: {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        to
+    );
+    let _ = stream.write_all(resp.as_bytes());
+}
+
+fn url_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'%' if i + 2 < bytes.len() => {
+                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
+                match u8::from_str_radix(hex, 16) {
+                    Ok(b) => {
+                        out.push(b);
+                        i += 3;
+                        continue;
+                    }
+                    Err(_) => out.push(b'%'),
+                }
+            }
+            b'+' => out.push(b' '),
+            b => out.push(b),
+        }
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).to_string()
+}
+
+fn url_encode(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{:02X}", b));
+        }
+    }
+    out
+}
+
+pub fn mime_for(name: &str) -> &'static str {
+    let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    match ext.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "avif" => "image/avif",
+        "svg" => "image/svg+xml",
+        "bmp" => "image/bmp",
+        "ico" => "image/x-icon",
+        "mp4" | "m4v" => "video/mp4",
+        "webm" => "video/webm",
+        "mkv" => "video/x-matroska",
+        "mov" => "video/quicktime",
+        "ogv" => "video/ogg",
+        "mp3" => "audio/mpeg",
+        "m4a" | "aac" => "audio/mp4",
+        "flac" => "audio/flac",
+        "wav" => "audio/wav",
+        "ogg" | "oga" => "audio/ogg",
+        "opus" => "audio/opus",
+        "pdf" => "application/pdf",
+        "zip" => "application/zip",
+        "7z" => "application/x-7z-compressed",
+        "gz" | "tgz" => "application/gzip",
+        "json" => "application/json",
+        "html" | "htm" | "xml" | "txt" | "md" | "markdown" | "rs" | "py" | "js" | "ts" | "tsx"
+        | "jsx" | "css" | "qml" | "c" | "h" | "cpp" | "hpp" | "go" | "java" | "kt" | "sh"
+        | "toml" | "yaml" | "yml" | "ini" | "conf" | "cfg" | "log" | "csv" | "nix" | "lua"
+        | "rb" | "php" | "sql" | "srt" | "vtt" => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    }
+}

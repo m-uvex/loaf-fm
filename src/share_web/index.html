@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="light dark">
+  <title>Shared with Loaf</title>
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+  <link rel="stylesheet" href="share.css">
+  <script src="share.js"></script>
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-mark"><i class="ph-fill ph-bread"></i></span>
+        <span class="brand-text">
+          <span class="brand-title" id="shareTitle">Shared files</span>
+          <span class="brand-sub" id="shareMeta">Loading</span>
+        </span>
+      </div>
+      <div class="top-actions">
+        <button class="icon-button" id="themeButton" type="button" aria-label="Switch theme" title="Switch theme">
+          <i class="ph ph-circle-half"></i>
+        </button>
+        <button class="filled-button" id="downloadAllButton" type="button">
+          <i class="ph ph-download-simple"></i>
+          <span>Download all</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="lock-card" id="lockCard" hidden>
+      <span class="lock-shape"><i class="ph-fill ph-lock-key"></i></span>
+      <h1 class="lock-title">This share is locked</h1>
+      <p class="lock-sub">Enter the password the sender gave you.</p>
+      <form class="lock-form" id="lockForm">
+        <input class="text-field" id="lockInput" type="password" autocomplete="off" placeholder="Password" required>
+        <button class="filled-button" type="submit"><i class="ph ph-lock-key-open"></i><span>Unlock</span></button>
+      </form>
+      <p class="lock-error" id="lockError" hidden>That password didn't work.</p>
+    </section>
+
+    <main class="browser" id="browser" hidden>
+      <div class="toolbar">
+        <nav class="crumbs" id="crumbs" aria-label="Path"></nav>
+        <div class="toolbar-actions">
+          <label class="search-field">
+            <i class="ph ph-magnifying-glass"></i>
+            <input id="searchInput" type="search" placeholder="Filter" autocomplete="off">
+          </label>
+          <div class="segmented" role="group" aria-label="Sort">
+            <button class="segment" data-sort="name" type="button" title="Sort by name"><i class="ph ph-sort-ascending"></i><span>Name</span></button>
+            <button class="segment" data-sort="size" type="button" title="Sort by size"><i class="ph ph-database"></i><span>Size</span></button>
+            <button class="segment" data-sort="mtime" type="button" title="Sort by date"><i class="ph ph-clock"></i><span>Date</span></button>
+          </div>
+          <div class="segmented" role="group" aria-label="View">
+            <button class="segment" data-view="list" type="button" title="List"><i class="ph ph-rows"></i></button>
+            <button class="segment" data-view="grid" type="button" title="Grid"><i class="ph ph-squares-four"></i></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="file-list" id="fileList" role="list"></div>
+
+      <div class="empty-state" id="emptyState" hidden>
+        <span class="empty-shape"><i class="ph ph-folder-dashed"></i></span>
+        <p id="emptyText">This folder is empty.</p>
+      </div>
+    </main>
+
+    <section class="archive-card" id="archiveCard" hidden>
+      <span class="archive-shape"><i class="ph-fill ph-file-zip"></i></span>
+      <h1 class="archive-name" id="archiveName"></h1>
+      <p class="archive-size" id="archiveSize"></p>
+      <a class="filled-button big-button" id="archiveDownload" href="all"><i class="ph ph-download-simple"></i><span>Download</span></a>
+    </section>
+
+    <footer class="footer">
+      <span>Shared with</span>
+      <a class="footer-link" href="https://loaf.muvex.dev" target="_blank" rel="noopener">Loaf</a>
+      <span class="footer-dot"></span>
+      <span id="expiryText"></span>
+    </footer>
+  </div>
+
+  <div class="selection-bar" id="selectionBar" hidden>
+    <button class="icon-button" id="clearSelection" type="button" aria-label="Clear selection"><i class="ph ph-x"></i></button>
+    <span class="selection-count" id="selectionCount"></span>
+    <div class="selection-actions">
+      <button class="tonal-button" id="downloadSelected" type="button"><i class="ph ph-download-simple"></i><span>Download</span></button>
+      <div class="split-button">
+        <button class="filled-button" id="packSelected" type="button"><i class="ph ph-file-zip"></i><span id="packLabel">Download .zip</span></button>
+        <button class="filled-button split-toggle" id="packFormatButton" type="button" aria-label="Archive format"><i class="ph ph-caret-down"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="menu" id="formatMenu" role="menu" hidden>
+    <button class="menu-item" data-format="zip" type="button" role="menuitem"><i class="ph ph-file-zip"></i><span>.zip</span></button>
+    <button class="menu-item" data-format="7z" type="button" role="menuitem"><i class="ph ph-file-archive"></i><span>.7z</span></button>
+    <button class="menu-item" data-format="tar.gz" type="button" role="menuitem"><i class="ph ph-package"></i><span>.tar.gz</span></button>
+  </div>
+
+  <div class="menu" id="rowMenu" role="menu" hidden></div>
+
+  <div class="viewer" id="viewer" hidden>
+    <div class="viewer-bar">
+      <button class="icon-button on-dark" id="viewerClose" type="button" aria-label="Close"><i class="ph ph-x"></i></button>
+      <div class="viewer-title">
+        <span class="viewer-name" id="viewerName"></span>
+        <span class="viewer-meta" id="viewerMeta"></span>
+      </div>
+      <a class="icon-button on-dark" id="viewerOpen" target="_blank" rel="noopener" aria-label="Open in new tab" title="Open in new tab"><i class="ph ph-arrow-square-out"></i></a>
+      <a class="filled-button" id="viewerDownload"><i class="ph ph-download-simple"></i><span>Download</span></a>
+    </div>
+    <div class="viewer-stage" id="viewerStage"></div>
+    <button class="viewer-nav viewer-prev" id="viewerPrev" type="button" aria-label="Previous"><i class="ph ph-caret-left"></i></button>
+    <button class="viewer-nav viewer-next" id="viewerNext" type="button" aria-label="Next"><i class="ph ph-caret-right"></i></button>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden>
+    <span class="toast-spinner" id="toastSpinner"></span>
+    <span id="toastText"></span>
+  </div>
+</body>
+</html>

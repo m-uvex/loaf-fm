@@ -24,6 +24,7 @@ pub mod portal_bridge;
 pub mod rclone;
 pub mod search;
 pub mod share;
+pub mod share_server;
 pub mod smb;
 pub mod state;
 pub mod theme;

@@ -1,17 +1,18 @@
 use crate::archive;
 use crate::message::{Message, MessageKey};
+use crate::share_server;
 use crate::util;
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::io::{BufRead, BufReader, Read};
+use std::net::TcpListener;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ShareItem {
@@ -256,7 +257,8 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
     let is_dir = single_path.is_dir();
 
     let needs_archive = if !single {
-        true
+        params.compress_folders && params.paths.iter().any(|p| p.is_dir())
+            || params.compress_files && params.paths.iter().all(|p| p.is_file())
     } else if is_dir {
         params.compress_folders
     } else {
@@ -309,16 +311,43 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         let name = format!("{}.{}", base, ext);
         (archive_target.clone(), name, Some(archive_target))
     } else {
-        let name = single_path
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_string();
+        let name = if single {
+            single_path
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_string()
+        } else {
+            format!("{} items", params.paths.len())
+        };
         (single_path.clone(), name, None)
     };
 
-    let file_meta = std::fs::metadata(&file_to_serve).map_err(|e| e.to_string())?;
-    let file_size = file_meta.len();
+    let roots: Vec<(String, PathBuf)> = if needs_archive {
+        vec![(serve_name.clone(), file_to_serve.clone())]
+    } else {
+        let mut seen: HashMap<String, u32> = HashMap::new();
+        params
+            .paths
+            .iter()
+            .map(|p| {
+                let base = p
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string();
+                let n = seen.entry(base.clone()).or_insert(0);
+                *n += 1;
+                let name = if *n == 1 {
+                    base
+                } else {
+                    format!("{} ({})", base, n)
+                };
+                (name, p.clone())
+            })
+            .collect()
+    };
+    let file_size: u64 = roots.iter().map(|(_, p)| tree_size(p)).sum();
 
     // Start local TCP listener on random port (127.0.0.1:0)
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| {
@@ -335,7 +364,7 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
             .unwrap_or_default()
             .as_millis()
     );
-    let token = format!("{:x}", rand_u64());
+    let token = random_token();
 
     let now_sec = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -374,27 +403,31 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         guard.insert(share_id.clone(), item);
     }
 
-    // Spawn HTTP file server thread
-    let srv_file = file_to_serve.clone();
-    let srv_name = serve_name.clone();
+    // Spawn HTTP server thread
+    let counter_id = share_id.clone();
+    let ctx = Arc::new(share_server::ServerContext::new(
+        share_server::ServedTree {
+            title: serve_name.clone(),
+            flatten_single_dir: !needs_archive && single && is_dir,
+            roots,
+            is_archive: needs_archive,
+            password: params.password.clone(),
+            expires_at,
+            total_size: file_size,
+            archive_format: params.format.clone(),
+        },
+        token.clone(),
+        params.throttle_kbps,
+        bytes_sent.clone(),
+        Box::new(move || {
+            let mut s_guard = get_manager().shares.lock().unwrap();
+            if let Some(s) = s_guard.get_mut(&counter_id) {
+                s.download_count += 1;
+            }
+        }),
+    ));
     let srv_stop = stop_flag.clone();
-    let srv_bytes = bytes_sent.clone();
-    let srv_token = token.clone();
-    let srv_throttle = params.throttle_kbps;
-    let srv_share_id = share_id.clone();
-
-    thread::spawn(move || {
-        run_file_server(FileServerParams {
-            listener,
-            file_path: srv_file,
-            filename: srv_name,
-            token: srv_token,
-            throttle_kbps: srv_throttle,
-            stop_flag: srv_stop,
-            bytes_sent: srv_bytes,
-            share_id: srv_share_id,
-        });
-    });
+    thread::spawn(move || share_server::run(listener, ctx, srv_stop));
 
     // Spawn cloudflared tunnel
     let mut cloudflared_cmd = Command::new(cloudflared_bin);
@@ -465,7 +498,7 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         }
     };
 
-    let direct_url = format!("{}/download/{}", tunnel_base_url, token);
+    let direct_url = format!("{}/s/{}/", tunnel_base_url, token);
 
     // Save active handle
     {
@@ -503,152 +536,31 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
     Ok((share_id, direct_url))
 }
 
-fn rand_u64() -> u64 {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    let pid = std::process::id() as u64;
-    now.as_nanos() as u64 ^ (pid << 32)
+/// 128-bit URL token from the kernel RNG, falling back to clock and pid noise.
+fn random_token() -> String {
+    let mut buf = [0u8; 16];
+    let ok = File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(&mut buf))
+        .is_ok();
+    if !ok {
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        buf = (now ^ ((std::process::id() as u128) << 64)).to_le_bytes();
+    }
+    buf.iter().map(|b| format!("{:02x}", b)).collect()
 }
 
-struct FileServerParams {
-    listener: TcpListener,
-    file_path: PathBuf,
-    filename: String,
-    token: String,
-    throttle_kbps: u32,
-    stop_flag: Arc<AtomicBool>,
-    bytes_sent: Arc<AtomicU64>,
-    share_id: String,
-}
-
-fn run_file_server(params: FileServerParams) {
-    let FileServerParams {
-        listener,
-        file_path,
-        filename,
-        token,
-        throttle_kbps,
-        stop_flag,
-        bytes_sent,
-        share_id,
-    } = params;
-    listener
-        .set_nonblocking(true)
-        .expect("Cannot set non-blocking");
-
-    while !stop_flag.load(Ordering::Relaxed) {
-        match listener.accept() {
-            Ok((stream, _)) => {
-                let file = file_path.clone();
-                let fname = filename.clone();
-                let tok = token.clone();
-                let b_sent = bytes_sent.clone();
-                let s_id = share_id.clone();
-
-                thread::spawn(move || {
-                    handle_http_client(stream, file, fname, tok, throttle_kbps, b_sent, s_id);
-                });
-            }
-            Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                thread::sleep(Duration::from_millis(50));
-            }
-            Err(_) => break,
-        }
-    }
-}
-
-fn handle_http_client(
-    mut stream: TcpStream,
-    file_path: PathBuf,
-    filename: String,
-    token: String,
-    throttle_kbps: u32,
-    bytes_sent: Arc<AtomicU64>,
-    share_id: String,
-) {
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
-    let mut reader = BufReader::new(&stream);
-    let mut request_line = String::new();
-    if reader.read_line(&mut request_line).is_err() || request_line.is_empty() {
-        return;
-    }
-
-    let parts: Vec<&str> = request_line.split_whitespace().collect();
-    if parts.len() < 2 || parts[0] != "GET" && parts[0] != "HEAD" {
-        let resp = "HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\n\r\n";
-        let _ = stream.write_all(resp.as_bytes());
-        return;
-    }
-
-    let is_head = parts[0] == "HEAD";
-    let path = parts[1];
-    let expected_path = format!("/download/{}", token);
-
-    if path != expected_path && path != format!("{}/", expected_path) {
-        let resp = "HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\nContent-Length: 9\r\n\r\nNot Found";
-        let _ = stream.write_all(resp.as_bytes());
-        return;
-    }
-
-    let Ok(mut file) = File::open(&file_path) else {
-        let resp = "HTTP/1.1 500 Internal Error\r\nContent-Length: 0\r\n\r\n";
-        let _ = stream.write_all(resp.as_bytes());
-        return;
+fn tree_size(path: &std::path::Path) -> u64 {
+    let Ok(meta) = std::fs::symlink_metadata(path) else {
+        return 0;
     };
-
-    let total_size = file.metadata().map(|m| m.len()).unwrap_or(0);
-
-    // Escape quotation marks in filename for Content-Disposition
-    let safe_name = filename.replace('"', "\\\"");
-
-    let headers = format!(
-        "HTTP/1.1 200 OK\r\n\
-        Content-Type: application/octet-stream\r\n\
-        Content-Length: {}\r\n\
-        Content-Disposition: attachment; filename=\"{}\"\r\n\
-        Connection: close\r\n\r\n",
-        total_size, safe_name
-    );
-
-    if stream.write_all(headers.as_bytes()).is_err() || is_head {
-        return;
-    }
-
-    // Increment download count
-    {
-        let mut s_guard = get_manager().shares.lock().unwrap();
-        if let Some(s) = s_guard.get_mut(&share_id) {
-            s.download_count += 1;
-        }
-    }
-
-    // Stream file data
-    let chunk_size = 64 * 1024; // 64 KB
-    let mut buf = vec![0u8; chunk_size];
-
-    loop {
-        let start = Instant::now();
-        match file.read(&mut buf) {
-            Ok(0) => break, // EOF
-            Ok(n) => {
-                if stream.write_all(&buf[..n]).is_err() {
-                    break;
-                }
-                bytes_sent.fetch_add(n as u64, Ordering::Relaxed);
-
-                // Throttling
-                if throttle_kbps > 0 {
-                    let target_duration = Duration::from_micros(
-                        ((n as u64) * 8 * 1_000_000) / ((throttle_kbps as u64) * 1000 * 8),
-                    );
-                    let elapsed = start.elapsed();
-                    if target_duration > elapsed {
-                        thread::sleep(target_duration - elapsed);
-                    }
-                }
-            }
-            Err(_) => break,
-        }
+    if meta.is_dir() {
+        std::fs::read_dir(path)
+            .map(|rd| rd.flatten().map(|e| tree_size(&e.path())).sum())
+            .unwrap_or(0)
+    } else {
+        meta.len()
     }
 }
