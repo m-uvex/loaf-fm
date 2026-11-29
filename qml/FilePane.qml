@@ -246,59 +246,6 @@ Item {
         }
     }
 
-    Component.onCompleted: pane.syncExtraColumns()
-
-    // Columns chosen in View > Columns. Stored under the shared
-    // listVisibleColumns key so the chooser and the detail list agree.
-    readonly property var optionalColumns: [
-        { key: "modified", label: qsTr("Date Modified"), minWidth: 560 },
-        { key: "type", label: qsTr("Type"), minWidth: 720 },
-        { key: "size", label: qsTr("Size"), minWidth: 640 }
-    ]
-    property var visibleColumnKeys: pane.loadVisibleColumns()
-
-    function columnMinWidth(key) {
-        for (var i = 0; i < pane.optionalColumns.length; ++i) {
-            if (pane.optionalColumns[i].key === key)
-                return pane.optionalColumns[i].minWidth;
-        }
-        return 0;
-    }
-
-    function loadVisibleColumns() {
-        try {
-            var raw = typeof core !== "undefined" && core ? core.get_setting("listVisibleColumns") : "";
-            var parsed = JSON.parse(raw || "[]");
-            if (Array.isArray(parsed))
-                return parsed.filter(function(k) { return pane.columnMinWidth(k) > 0; });
-        } catch (e) {}
-        return ["modified", "type", "size"];
-    }
-
-    function columnVisible(key) {
-        return pane.visibleColumnKeys.indexOf(key) !== -1;
-    }
-
-    function toggleColumn(key) {
-        if (pane.columnMinWidth(key) === 0)
-            return;
-        var copy = pane.visibleColumnKeys.slice();
-        var idx = copy.indexOf(key);
-        if (idx === -1)
-            copy.push(key);
-        else
-            copy.splice(idx, 1);
-        pane.visibleColumnKeys = copy;
-        if (typeof core !== "undefined" && core)
-            core.set_setting("listVisibleColumns", JSON.stringify(copy));
-    }
-
-    function resetColumns() {
-        pane.visibleColumnKeys = ["modified", "type", "size"];
-        if (typeof core !== "undefined" && core)
-            core.set_setting("listVisibleColumns", JSON.stringify(pane.visibleColumnKeys));
-    }
-
     function isGroupedGrid() {
         return !isList() && paneEngine.group_by !== "none";
     }
