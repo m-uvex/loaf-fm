@@ -359,6 +359,7 @@ ColumnLayout {
                 placeholderText: qsTr("Paste API key")
                 text: core.get_setting("sgdbApiKey")
                 echoMode: TextInput.Password
+                onTextEdited: core.set_setting("sgdbApiKey", text.trim())
                 onEditingFinished: core.set_setting("sgdbApiKey", text.trim())
             }
         }

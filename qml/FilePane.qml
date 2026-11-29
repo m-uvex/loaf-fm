@@ -83,7 +83,11 @@ Item {
     property bool bookshelfLoading: false
     property var bookshelfOthers: []
     property string bookshelfArt: theme.readSetting("bookshelfArt") === "icon" ? "icon" : "cover"
-    onBookshelfArtChanged: theme.writeSetting("bookshelfArt", bookshelfArt)
+    onBookshelfArtChanged: {
+        theme.writeSetting("bookshelfArt", bookshelfArt);
+        if (bookshelfArt === "cover" && paneEngine.view_mode === "bookshelf")
+            paneEngine.refresh_bookshelf_metadata();
+    }
     property var gameInfo: ({ is_game: false, execs: [] })
     readonly property bool showGameCarousel: !isBookshelf() && gameInfo.is_game === true && (gameInfo.execs || []).length > 0
 
@@ -2646,25 +2650,7 @@ Item {
                                 Layout.maximumWidth: implicitWidth
                                 Layout.fillWidth: true
                                 text: shelfRow.shelfTitle
-                                font.underline: shelfRow.opensFolder && shelfTitleMouse.containsMouse
-
-                                MouseArea {
-                                    id: shelfTitleMouse
-                                    anchors.fill: parent
-                                    enabled: shelfRow.opensFolder
-                                    hoverEnabled: true
-                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: function(mouse) {
-                                        pane.activated();
-                                        if (mouse.button === Qt.RightButton) {
-                                            var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
-                                            window.openBookshelfMenu(pane, shelfRow.shelfEntry, pt.x, pt.y);
-                                        } else {
-                                            window.openItem(pane, shelfRow.shelfEntry);
-                                        }
-                                    }
-                                }
+                                font.underline: shelfRow.opensFolder && shelfHeaderMouse.containsMouse
                                 font.pixelSize: theme.fs(17)
                                 font.bold: true
                                 font.family: theme.fontFamily
@@ -2701,6 +2687,36 @@ Item {
                     }
 
                     HoverHandler { id: headerHover; target: shelfHeader }
+
+                    // Icon, title and count together open the shelf's folder.
+                    Rectangle {
+                        anchors.fill: shelfHeaderMouse
+                        anchors.margins: -6
+                        radius: theme.radiusL
+                        color: shelfRow.opensFolder && shelfHeaderMouse.containsMouse ? theme.hoverOverlay : "transparent"
+                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    }
+
+                    MouseArea {
+                        id: shelfHeaderMouse
+                        x: shelfHeader.x
+                        y: shelfHeader.y
+                        height: shelfHeader.height
+                        width: Math.min(shelfHeader.width - (shelfRow.overflows ? 100 : 0), 56 + Math.max(shelfTitleText.implicitWidth, 80) + 8)
+                        enabled: shelfRow.opensFolder
+                        hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: function(mouse) {
+                            pane.activated();
+                            if (mouse.button === Qt.RightButton) {
+                                var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
+                                window.openBookshelfMenu(pane, shelfRow.shelfEntry, pt.x, pt.y);
+                            } else {
+                                window.openItem(pane, shelfRow.shelfEntry);
+                            }
+                        }
+                    }
 
                     ListView {
                         id: shelfStrip

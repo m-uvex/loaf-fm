@@ -12,6 +12,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 const SGDB_CACHE_FILE: &str = "sgdb-cache.json";
 const SGDB_TTL_SECS: u64 = 60 * 60 * 24 * 14; // 14 days
+const SGDB_MISS_TTL_SECS: u64 = 60 * 60 * 24; // retry misses daily
+
+fn sgdb_entry_fresh(e: &SgdbCacheEntry, now: u64) -> bool {
+    let ttl = if e.miss { SGDB_MISS_TTL_SECS } else { SGDB_TTL_SECS };
+    now.saturating_sub(e.fetched_at) < ttl
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 pub struct SgdbCacheEntry {
@@ -384,7 +390,7 @@ fn fetch_sgdb_cover(query: &str, steam_appid: Option<&str>) -> Option<SgdbCacheE
     {
         let g = sgdb_cache().lock().unwrap_or_else(|e| e.into_inner());
         if let Some(e) = g.by_key.get(&cache_key) {
-            if now.saturating_sub(e.fetched_at) < SGDB_TTL_SECS {
+            if sgdb_entry_fresh(e, now) {
                 return Some(e.clone());
             }
         }
@@ -524,7 +530,7 @@ pub fn refresh_bookshelf_metadata(dir: &Path) {
         let needs = {
             let g = sgdb_cache().lock().unwrap_or_else(|e| e.into_inner());
             match g.by_key.get(&cache_key) {
-                Some(e) => now_secs().saturating_sub(e.fetched_at) >= SGDB_TTL_SECS,
+                Some(e) => !sgdb_entry_fresh(e, now_secs()),
                 None => true,
             }
         };
