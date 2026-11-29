@@ -26,6 +26,9 @@ Legend: `[x]` done, `[~]` partial / missing a piece, `[ ]` not started
 - [ ] **Alternative View Experiments**:
   - [ ] 2D infinite canvas / plane view (spatial Apple-Watch-style bubble view sorted outwards from the center by date/criteria).
   - [ ] Horizontal scrolling flow (Niri-inspired horizontal scroll grid instead of vertical grid).
+- [ ] **Command Palette**: One shortcut (e.g. `Ctrl+Shift+P`) opens a fuzzy search box over every app action, setting, and Nautilus script. (From Sigma File Manager.)
+- [ ] **Typo-Tolerant Global Search**: Indexed search across whole drives in a couple of seconds, forgiving typos, wrong case, word order, and missing words. Needs a background file index on the Rust side. (From Sigma File Manager.)
+- [ ] **Advanced Item Filter**: Narrow the current folder with glob patterns (`*.mkv`) plus property filters for size, modified date, and MIME type. (From Sigma File Manager.)
 - [ ] **Vim Navigation Keybindings**: Full keyboard-driven navigation (`h`, `j`, `k`, `l`, visual select, quick filter jump) for power users who want a GUI with terminal-speed navigation.
 - [x] **Direct Path Entry**: Clickable path bar toggle to edit raw Unix paths directly with tab completion.
 - [~] **State & Session Persistence**: Retain last visited directory, open tabs, and window geometry across application restarts.
@@ -112,6 +115,7 @@ Legend: `[x]` done, `[~]` partial / missing a piece, `[ ]` not started
 - [~] **Remote Protocols & Cloud Services**: WebDAV cloud storage mounted natively; active rclone mounts detected with disk usage and copy/move-to-remote actions; SFTP, FTP, NFS, Google Drive, and Microsoft OneDrive planned.
 - [x] **Keyring Integration**: Secure password storage in system keyring for SMB and encrypted volumes.
 
+- [ ] **QR Code for P2P Share Links**: Show a scannable QR next to the generated local share link so phones can open it without typing. (From Sigma File Manager.)
 ---
 
 ## CLI & Runtime Options
@@ -122,6 +126,7 @@ Legend: `[x]` done, `[~]` partial / missing a piece, `[ ]` not started
   - `--version`: Display version information and exit.
   - `-h` / `--help`: Print CLI usage instructions and flags.
 
+- [ ] **In-App Updates (AppImage / Windows)**: Notify about new releases and download + install them from the notification. Skip for distro, Nix, and Flatpak installs where the package manager owns updates. (From Sigma File Manager.)
 ---
 
 ## Integrations & Context Actions
