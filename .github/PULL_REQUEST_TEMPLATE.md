@@ -30,6 +30,10 @@ Run from `nix develop` (see CONTRIBUTING):
 - [ ] `cargo fmt --check` and `cargo clippy` are clean
 - [ ] Launched Loaf with no QML warnings or console errors
 
+## Comments
+
+- [ ] Comments follow the [comment guidelines](https://github.com/m-uvex/loaf-fm/blob/main/CONTRIBUTING.md#4-comments): they explain why, describe the code as it is now, and contain no AI narration, change history or issue numbers.
+
 ## UI changes
 
 <!-- Feel free to share any screenshots or a short recordings for any visual change -->

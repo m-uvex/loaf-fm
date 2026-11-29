@@ -164,6 +164,15 @@ loaf/
 - **Never hardcode Nix store paths** or distro-specific paths in code or packaging. Use `util::which("binary")` for runtime discovery.
 - Keep dependencies lean and optional where possible (e.g. 7-Zip, ffmpegthumbnailer, and secret-tool are optional runtime enhancements; Loaf degrades gracefully when they are absent).
 
+### 4. Comments
+Comments are for the next person reading the code. Write them like a person would, and only where they add something.
+- **Explain why, not what.** A comment should say what the code can't: the reason for a choice, a constraint, a gotcha, or the spec it follows. Don't restate the line below it (`// Spawn the server thread`).
+- **Describe the code as it is now.** No history or changelog notes (`no longer`, `previously`, `now uses`, `the old version`). That belongs in the commit message.
+- **No issue or PR numbers.** Put those in the commit message or PR description.
+- **Keep it plain.** Short, normal sentences. No Title Case banners (`// Left Navigation Rail`), no all-caps or exclamation marks for emphasis, no filler like `simply`, `robust`, `seamless`, `gracefully` or `ensures that`.
+- **Delete instead of patching.** If a comment goes stale or stops being useful, remove it.
+- **If you used AI**, check its comments too: it tends to narrate the code and the change it just made. Rewrite or remove those before opening the PR.
+
 ---
 
 ## 🧪 Testing Your Changes
