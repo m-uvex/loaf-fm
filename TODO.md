@@ -6,6 +6,30 @@ Legend: `[x]` done, `[~]` partial / missing a piece, `[ ]` not started
 
 ---
 
+## Release Plan
+
+### 0.5.1 — Properties dialog rebuild
+- [ ] **Redesigned Properties dialog** for files and folders.
+- [ ] **More info**: size on disk, item/folder counts, owner and group, permissions editor, created/modified/accessed times, MIME type, symlink target, checksums, EXIF and media metadata (duration, resolution, codec, bitrate).
+- [ ] **Icon editing**: pick a custom icon or image for a file or folder, stored as the GIO `metadata::custom-icon` attribute so Nautilus and Dolphin show it too; reset to default.
+
+### 0.5.2 — Quick View formats
+Each format is its own viewer component so 0.6 can reuse it.
+- [ ] **PDF**: page rendering with scrolling and page count.
+- [ ] **Video and GIF**: playable, with seek bar and mute.
+- [ ] **Audio**: playable, with waveform or cover art and tags.
+- [ ] **Folders**: list of the files inside with counts and total size.
+- [ ] **Archives** (zip, tar, 7z, rar, ...): browse the contents without extracting.
+- [ ] **`.excalidraw`**: render the drawing.
+- [ ] **`.git` folders / repos**: branch, remotes, status, and a commit history graph.
+- [ ] More formats as they come up (fonts, 3D models, ebooks, office documents, ...).
+
+### 0.6 — Open files inside Loaf
+- [ ] Anything Quick View can show opens in a Loaf tab or window, using the same viewer components.
+- [ ] Text-based files are editable (plain text, code with syntax highlighting, Markdown with preview), with save, undo and unsaved-change prompts.
+
+---
+
 ## Navigation & Views
 - [ ] **Miller Columns (Cascading View)**: Hierarchical column-by-column browsing mode (like macOS Finder / Yazi) for rapid drill-down directory traversal.
 - [~] **Per-Folder View Preferences**: (togglable in settings) Remember layout preferences per directory with auto-detection (e.g. automatic large thumbnail grid for `Pictures` and `Videos`, compact list/table view for code and documents). (Per-folder and universal view scopes that cascade down the folder tree are done; auto-detection by folder type is not.)
@@ -19,7 +43,7 @@ Legend: `[x]` done, `[~]` partial / missing a piece, `[ ]` not started
   - [ ] **Split View Focus-Follows-Mouse**: Optional tiling WM / Hyprland-style focus switching where hovering over a split pane automatically activates it without requiring a click.
   - [ ] **Split-View Safe Page Routing**: Automatically open singleton full-page views (like Settings and "This PC") in a dedicated new tab when split view is active to avoid breaking the split pane layout.
 - [~] **Quick Look / File Preview & Right Sidebar**: Instant preview panel / overlay (Spacebar trigger) and dedicated collapsible right sidebar with file info and preview.
-  - [ ] **Multi-Format QuickLook Expansion**: Interactive video playback (MP4/GIF), rich PDF page rendering, and audio playback in Spacebar Quick Look.
+  - [ ] **Multi-Format QuickLook Expansion**: Interactive video playback (MP4/GIF), rich PDF page rendering, and audio playback in Spacebar Quick Look. (Planned for 0.5.2, see Release Plan.)
   - [x] **Rich Code Syntax Highlighting**: Expand file preview parser with syntax-highlighted and formatted rendering for common languages and config files.
   - [x] **Markdown Live Preview**: Render formatted Markdown `.md` text with headers, tables, links, and code blocks directly in QuickLook.
 - [~] **Tabs & Experimental Vertical Tabs**: Tabbed browsing interface with support for an experimental vertical tabs layout mode. (Tabs done; vertical tabs not yet.)
