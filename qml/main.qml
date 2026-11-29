@@ -1522,11 +1522,15 @@ ApplicationWindow {
             engine.set_path(path);
         }
         onShare_link_ready: function(shareId, url) {
-            nativeBridge.setClipboardText(url);
-            window.toast("info", qsTr("Share link copied to clipboard!"));
+            shareDialogLoader.active = true;
+            shareDialogLoader.item.showReady(shareId);
         }
         onShare_link_error: function(message) {
-            window.toast("error", qsTr("Could not share via link: %1").arg(theme.resolveRustMessage(message)));
+            var text = theme.resolveRustMessage(message);
+            if (shareDialogLoader.item && shareDialogLoader.item.visible)
+                shareDialogLoader.item.showError(text);
+            else
+                window.toast("error", qsTr("Could not share via link: %1").arg(text));
         }
         onRclone_link_ready: function(url) {
             nativeBridge.setClipboardText(url);
@@ -3423,11 +3427,13 @@ ApplicationWindow {
                         text: qsTr("Share via Link"),
                         icon: "link",
                         action: function() {
-                            if (!core.is_cloudflared_installed()) {
+                            var lan = theme.shareProvider === "lan";
+                            if (!lan && !core.is_cloudflared_installed()) {
                                 window.toast("info", qsTr("Installing Cloudflare Tunnel agent..."));
                                 core.install_cloudflared();
                             }
-                            window.toast("info", qsTr("Preparing link share..."));
+                            shareDialogLoader.active = true;
+                            shareDialogLoader.item.showLoading(lan ? "lan" : "tunnel");
                             core.start_share(JSON.stringify(paths));
                         }
                     });
@@ -4172,6 +4178,11 @@ ApplicationWindow {
         sourceComponent: BatchRenameDialog {}
         Connections { target: batchRenameLoader.item; ignoreUnknownSignals: true; function onClosed() { batchUnload.restart(); } }
         Timer { id: batchUnload; interval: 1500; onTriggered: if (batchRenameLoader.item && !batchRenameLoader.item.visible) batchRenameLoader.active = false }
+    }
+    Loader {
+        id: shareDialogLoader
+        active: false
+        sourceComponent: ShareLinkDialog {}
     }
     Loader {
         id: conflictDialogLoader

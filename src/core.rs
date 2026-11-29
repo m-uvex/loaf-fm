@@ -381,6 +381,8 @@ pub mod qobject {
         #[qinvokable]
         fn list_shares_json(self: &LoafCore) -> QString;
         #[qinvokable]
+        fn share_links_json(self: &LoafCore, share_id: &QString) -> QString;
+        #[qinvokable]
         fn stop_share(self: Pin<&mut LoafCore>, share_id: &QString) -> bool;
         #[qinvokable]
         fn remove_share(self: Pin<&mut LoafCore>, share_id: &QString) -> bool;
@@ -3736,6 +3738,11 @@ impl qobject::LoafCore {
             password,
             expiration_hours,
             throttle_kbps,
+            provider: if self.get_setting(&q("shareProvider")).to_string() == "lan" {
+                "lan".to_string()
+            } else {
+                "tunnel".to_string()
+            },
         };
 
         let thread = self.qt_thread();
@@ -3753,6 +3760,23 @@ impl qobject::LoafCore {
 
     pub fn list_shares_json(&self) -> QString {
         q(&share::get_manager().list_shares_json())
+    }
+
+    /// Links of one share, each with a QR matrix for the share dialog.
+    pub fn share_links_json(&self, share_id: &QString) -> QString {
+        let links = share::get_manager().links_of(&share_id.to_string());
+        let out: Vec<serde_json::Value> = links
+            .iter()
+            .map(|l| {
+                serde_json::json!({
+                    "label": l.label,
+                    "kind": l.kind,
+                    "url": l.url,
+                    "qr": crate::qr::matrix_json(&l.url),
+                })
+            })
+            .collect();
+        q(&serde_json::Value::Array(out).to_string())
     }
 
     pub fn stop_share(self: Pin<&mut Self>, share_id: &QString) -> bool {

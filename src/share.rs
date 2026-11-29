@@ -1,6 +1,7 @@
 use crate::archive;
 use crate::message::{Message, MessageKey};
 use crate::share_server;
+use crate::netaddr;
 use crate::util;
 use std::collections::HashMap;
 use std::fs::File;
@@ -30,8 +31,19 @@ pub struct ShareItem {
     pub error_message: Option<String>,
     pub bytes_sent: u64,
     pub download_count: u32,
+    pub provider: String,
+    pub links: Vec<ShareLink>,
     #[serde(skip)]
     pub temp_file_to_delete: Option<PathBuf>,
+}
+
+/// One address a share can be opened at. Local shares get one per usable
+/// network (LAN, Tailscale, ...); tunnel shares get the public URL.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct ShareLink {
+    pub label: String,
+    pub kind: String,
+    pub url: String,
 }
 
 pub struct ShareManager {
@@ -46,6 +58,10 @@ struct ActiveShareHandle {
     child_process: Option<Child>,
     temp_file: Option<PathBuf>,
 }
+
+/// Ports tried first for local network shares.
+pub const LAN_PORT_FIRST: u16 = 47800;
+pub const LAN_PORT_LAST: u16 = 47819;
 
 static MANAGER: OnceLock<ShareManager> = OnceLock::new();
 
@@ -191,6 +207,15 @@ impl ShareManager {
         serde_json::to_string(&shares).unwrap_or_else(|_| "[]".into())
     }
 
+    pub fn links_of(&self, share_id: &str) -> Vec<ShareLink> {
+        self.shares
+            .lock()
+            .unwrap()
+            .get(share_id)
+            .map(|s| s.links.clone())
+            .unwrap_or_default()
+    }
+
     pub fn stop_share(&self, share_id: &str) -> bool {
         let mut h_guard = self.handles.lock().unwrap();
         if let Some(mut handle) = h_guard.remove(share_id) {
@@ -226,6 +251,9 @@ pub struct CreateShareParams {
     pub password: String,
     pub expiration_hours: u32, // 0 for none
     pub throttle_kbps: u32,    // 0 for unlimited
+    /// "tunnel" exposes the share through a Cloudflare quick tunnel; "lan"
+    /// serves it straight from this machine's network addresses.
+    pub provider: String,
 }
 
 /// Spawns the sharing pipeline in background thread.
@@ -248,8 +276,14 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         return Err(Message::key(MessageKey::ShareErrorNoFiles).to_string());
     }
 
-    let cloudflared_bin = find_cloudflared()
-        .ok_or_else(|| Message::key(MessageKey::ShareErrorCloudflaredMissing).to_string())?;
+    let lan = params.provider == "lan";
+    let cloudflared_bin = if lan {
+        None
+    } else {
+        Some(find_cloudflared().ok_or_else(|| {
+            Message::key(MessageKey::ShareErrorCloudflaredMissing).to_string()
+        })?)
+    };
 
     // Determine target file to serve
     let single = params.paths.len() == 1;
@@ -349,8 +383,18 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
     };
     let file_size: u64 = roots.iter().map(|(_, p)| tree_size(p)).sum();
 
-    // Start local TCP listener on random port (127.0.0.1:0)
-    let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| {
+    // Tunnel shares only listen on loopback; local shares listen on every
+    // interface so other devices can reach them.
+    // Local shares prefer a fixed port range so one firewall rule covers them.
+    let listener = if lan {
+        (LAN_PORT_FIRST..=LAN_PORT_LAST)
+            .find_map(|p| TcpListener::bind(("0.0.0.0", p)).ok())
+            .map(Ok)
+            .unwrap_or_else(|| TcpListener::bind("0.0.0.0:0"))
+    } else {
+        TcpListener::bind("127.0.0.1:0")
+    };
+    let listener = listener.map_err(|e| {
         Message::key(MessageKey::ShareErrorBindPort)
             .text(e.to_string())
             .to_string()
@@ -395,6 +439,8 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         error_message: None,
         bytes_sent: 0,
         download_count: 0,
+        provider: params.provider.clone(),
+        links: Vec::new(),
         temp_file_to_delete: temp_file.clone(),
     };
 
@@ -429,8 +475,83 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
     let srv_stop = stop_flag.clone();
     thread::spawn(move || share_server::run(listener, ctx, srv_stop));
 
-    // Spawn cloudflared tunnel
-    let mut cloudflared_cmd = Command::new(cloudflared_bin);
+    let (child, links) = if let Some(bin) = cloudflared_bin {
+        match start_tunnel(&bin, local_port, &stop_flag) {
+            Ok((child, base)) => {
+                let link = ShareLink {
+                    label: "Public link".into(),
+                    kind: "internet".into(),
+                    url: format!("{}/s/{}/", base, token),
+                };
+                (Some(child), vec![link])
+            }
+            Err(e) => {
+                get_manager().stop_share(&share_id);
+                return Err(e);
+            }
+        }
+    } else {
+        let links: Vec<ShareLink> = netaddr::usable_addresses()
+            .into_iter()
+            .map(|a| ShareLink {
+                url: format!("http://{}:{}/s/{}/", a.ip, local_port, token),
+                label: a.label,
+                kind: a.kind,
+            })
+            .collect();
+        if links.is_empty() {
+            get_manager().stop_share(&share_id);
+            return Err(Message::key(MessageKey::ShareErrorNoNetwork).to_string());
+        }
+        (None, links)
+    };
+    let direct_url = links[0].url.clone();
+
+    // Save active handle
+    {
+        let mut h_guard = get_manager().handles.lock().unwrap();
+        h_guard.insert(
+            share_id.clone(),
+            ActiveShareHandle {
+                stop_flag: stop_flag.clone(),
+                bytes_sent: bytes_sent.clone(),
+                child_process: child,
+                temp_file,
+            },
+        );
+    }
+
+    // Update share record with final URL and ready status
+    {
+        let mut s_guard = get_manager().shares.lock().unwrap();
+        if let Some(s) = s_guard.get_mut(&share_id) {
+            s.url = direct_url.clone();
+            s.links = links.clone();
+            s.status = "ready".into();
+        }
+    }
+
+    // If expiration configured, spawn background timer to auto-close
+    if params.expiration_hours > 0 {
+        let exp_id = share_id.clone();
+        let exp_hours = params.expiration_hours;
+        thread::spawn(move || {
+            thread::sleep(Duration::from_secs((exp_hours as u64) * 3600));
+            get_manager().stop_share(&exp_id);
+        });
+    }
+
+    Ok((share_id, direct_url))
+}
+
+/// Starts a Cloudflare quick tunnel to the local port and returns the process
+/// with the public base URL it printed.
+fn start_tunnel(
+    bin: &std::path::Path,
+    local_port: u16,
+    stop_flag: &Arc<AtomicBool>,
+) -> Result<(Child, String), String> {
+    let mut cloudflared_cmd = Command::new(bin);
     cloudflared_cmd
         .args([
             "tunnel",
@@ -484,56 +605,18 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         }
     });
 
-    let tunnel_base_url = match url_rx.recv_timeout(Duration::from_secs(30)) {
-        Ok(Ok(u)) => u,
+    match url_rx.recv_timeout(Duration::from_secs(30)) {
+        Ok(Ok(u)) => Ok((child, u)),
         Ok(Err(e)) => {
             let _ = child.kill();
-            get_manager().stop_share(&share_id);
-            return Err(e);
+            Err(e)
         }
         Err(_) => {
             let _ = child.kill();
-            get_manager().stop_share(&share_id);
-            return Err(Message::key(MessageKey::ShareErrorTimeout).to_string());
-        }
-    };
-
-    let direct_url = format!("{}/s/{}/", tunnel_base_url, token);
-
-    // Save active handle
-    {
-        let mut h_guard = get_manager().handles.lock().unwrap();
-        h_guard.insert(
-            share_id.clone(),
-            ActiveShareHandle {
-                stop_flag: stop_flag.clone(),
-                bytes_sent: bytes_sent.clone(),
-                child_process: Some(child),
-                temp_file,
-            },
-        );
-    }
-
-    // Update share record with final URL and ready status
-    {
-        let mut s_guard = get_manager().shares.lock().unwrap();
-        if let Some(s) = s_guard.get_mut(&share_id) {
-            s.url = direct_url.clone();
-            s.status = "ready".into();
+            Err(Message::key(MessageKey::ShareErrorTimeout).to_string())
         }
     }
 
-    // If expiration configured, spawn background timer to auto-close
-    if params.expiration_hours > 0 {
-        let exp_id = share_id.clone();
-        let exp_hours = params.expiration_hours;
-        thread::spawn(move || {
-            thread::sleep(Duration::from_secs((exp_hours as u64) * 3600));
-            get_manager().stop_share(&exp_id);
-        });
-    }
-
-    Ok((share_id, direct_url))
 }
 
 /// 128-bit URL token from the kernel RNG, falling back to clock and pid noise.

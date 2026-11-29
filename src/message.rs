@@ -287,6 +287,9 @@ pub enum MessageKey {
     #[serde(rename = "share.error-no-url")]
     #[strum(serialize = "share.error-no-url")]
     ShareErrorNoUrl,
+    #[serde(rename = "share.error-no-network")]
+    #[strum(serialize = "share.error-no-network")]
+    ShareErrorNoNetwork,
     #[serde(rename = "share.error-timeout")]
     #[strum(serialize = "share.error-timeout")]
     ShareErrorTimeout,
