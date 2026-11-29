@@ -500,11 +500,12 @@ Rectangle {
         property bool acceptsTrashDrop: false
         // Trash tab only: while the pointer is over the row, the icon turns
         // into a broom button that empties the trash instead of opening it.
+        // Only when expanded: collapsed, the icon is the whole row.
         property bool emptyTrashAction: false
         property string accessibleName: label
         property var entryData: null
         readonly property bool containsMouse: mouse.containsMouse
-        readonly property bool showBroom: btn.emptyTrashAction && mouse.containsMouse
+        readonly property bool showBroom: btn.emptyTrashAction && rail.expanded && mouse.containsMouse
             && typeof core !== "undefined" && core && !core.trash_empty
         readonly property bool overBroom: mouse.mouseX >= iconBox.x && mouse.mouseX <= iconBox.x + iconBox.width
 
