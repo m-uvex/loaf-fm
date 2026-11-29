@@ -25,18 +25,26 @@ function deviceFind(item, predicate) {
 }
 function deviceButton(name) {
     var list = deviceFind(sidebar, function(item) { return item.positionViewAtIndex !== undefined; });
-    var entry = null;
+    deviceCheck(list, "Sidebar device list missing");
+    var index = -1;
     deviceWait(function() {
-        var index = sidebar.entries.findIndex(function(item) { return item.id === "device:/dev/loaf-test-" + name; });
-        if (index < 0) return false;
-        list.positionViewAtIndex(index, ListView.Contain);
-        entry = list.itemAtIndex(index);
-        return entry && entry.button && entry.modelData.id === "device:/dev/loaf-test-" + name;
+        index = sidebar.entries.findIndex(function(item) { return item.id === "device:/dev/loaf-test-" + name; });
+        return index >= 0;
     }, "Missing device row: " + name);
-    deviceEvents.wait(30);
-    var point = entry.button.mapToItem(list, 20, 22);
-    deviceCheck(point.y >= 0 && point.y < list.height, "Clipped row: " + name);
-    return entry.button;
+    var entry = null;
+    var point = null;
+    for (var i = 0; i < 40; ++i) {
+        list.positionViewAtIndex(index, ListView.Contain);
+        deviceEvents.wait(25);
+        entry = list.itemAtIndex(index);
+        if (entry && entry.button && entry.modelData.id === "device:/dev/loaf-test-" + name) {
+            point = entry.button.mapToItem(list, 20, 22);
+            if (point.y >= 0 && point.y < list.height)
+                return entry.button;
+        }
+    }
+    deviceCheck(false, "Clipped or missing row: " + name);
+    return null;
 }
 function deviceClick(name, button) {
     var row = deviceButton(name);
