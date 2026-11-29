@@ -251,6 +251,7 @@ ApplicationWindow {
     // Tabs: [{ states: [json, json], split: bool, active: 0|1, title }]
     property var tabs: [{ states: ["", ""], split: false, active: 0, title: "" }]
     property int currentTab: 0
+    property bool movingTab: false
 
     // Async drive mount auto-open tracking
     property var mtpClipboardPaths: []
@@ -283,7 +284,7 @@ ApplicationWindow {
             cancelDriveOpen();
     }
 
-    onCurrentTabChanged: cancelDriveOpen()
+    onCurrentTabChanged: if (!movingTab) cancelDriveOpen()
     onActivePaneChanged: { viewPrefs.refreshMode(); if (window.engine) viewPrefs.syncPane(window.engine); cancelDriveOpen(); }
 
     Connections {
@@ -892,6 +893,23 @@ ApplicationWindow {
         saveCurrentTab();
         restoreTab(i);
         tabsChanged();
+    }
+
+    function moveTab(from, to) {
+        if (from < 0 || to < 0 || from >= tabs.length || to >= tabs.length || from === to)
+            return;
+        saveCurrentTab();
+        var active = tabs[currentTab];
+        var list = tabs.slice();
+        list.splice(to, 0, list.splice(from, 1)[0]);
+        // Reindex the active record without restoring panes or cancelling its pending mount.
+        movingTab = true;
+        try {
+            tabs = list;
+            currentTab = list.indexOf(active);
+        } finally {
+            movingTab = false;
+        }
     }
 
     // "Downloads" from a saved pane state (for tabs not shown yet).
@@ -2508,6 +2526,93 @@ ApplicationWindow {
                     clip: true
                     model: window.tabs.length
                     Accessible.role: Accessible.PageTabList
+                    // The native wheel filter scrolls this strip; pointer drags reorder tabs.
+                    interactive: false
+                    boundsBehavior: Flickable.StopAtBounds
+                    property int pressedTab: -1
+                    // Keep the mouse grabber alive while edge scrolling virtualizes other tabs.
+                    currentIndex: pressedTab
+                    property int insertionIndex: -1
+                    property bool reordering: false
+                    property real pressX: 0
+                    property real pointerX: 0
+                    property real pointerY: 0
+
+                    function cancelReorder() {
+                        pressedTab = -1;
+                        insertionIndex = -1;
+                        reordering = false;
+                    }
+                    function beginReorder(index, x, y) {
+                        nativeBridge.cancelScrollAnimation();
+                        pressedTab = index;
+                        pressX = pointerX = x;
+                        pointerY = y;
+                    }
+                    function updateInsertion() {
+                        var pos = Math.max(0, Math.min(width, pointerX)) + contentX;
+                        insertionIndex = window.tabs.length;
+                        for (var i = 0; i < count; ++i) {
+                            var item = itemAtIndex(i);
+                            if (item && pos < item.x + item.width / 2) {
+                                insertionIndex = i;
+                                break;
+                            }
+                        }
+                    }
+                    function updateReorder(x, y, threshold) {
+                        if (pressedTab < 0) return;
+                        pointerX = x;
+                        pointerY = y;
+                        if (!reordering && Math.abs(x - pressX) > threshold)
+                            reordering = true;
+                        if (reordering) updateInsertion();
+                    }
+                    function finishReorder() {
+                        if (reordering && pointerY >= -12 && pointerY <= height + 12) {
+                            var to = insertionIndex > pressedTab ? insertionIndex - 1 : insertionIndex;
+                            window.moveTab(pressedTab, to);
+                        }
+                        cancelReorder();
+                    }
+                    onCountChanged: cancelReorder()
+                    onVisibleChanged: if (!visible) cancelReorder()
+                    Shortcut {
+                        sequence: "Escape"
+                        enabled: tabStrip.reordering
+                        onActivated: tabStrip.cancelReorder()
+                    }
+                    Timer {
+                        interval: 16
+                        repeat: true
+                        running: tabStrip.reordering && tabStrip.pointerY >= -12
+                            && tabStrip.pointerY <= tabStrip.height + 12
+                            && (tabStrip.pointerX < 28 || tabStrip.pointerX > tabStrip.width - 28)
+                        onTriggered: {
+                            var step = tabStrip.pointerX < 28 ? -12 : 12;
+                            var limit = Math.max(tabStrip.originX, tabStrip.originX + tabStrip.contentWidth - tabStrip.width);
+                            tabStrip.contentX = Math.max(tabStrip.originX, Math.min(limit, tabStrip.contentX + step));
+                            tabStrip.updateInsertion();
+                        }
+                    }
+                    Rectangle {
+                        id: tabInsertionMarker
+                        parent: tabStrip
+                        visible: tabStrip.reordering
+                        width: 3
+                        height: tabStrip.height - 4
+                        y: 2
+                        radius: theme.radiusFull
+                        color: theme.primary
+                        z: 1
+                        x: {
+                            var next = tabStrip.itemAtIndex(tabStrip.insertionIndex);
+                            var last = tabStrip.itemAtIndex(tabStrip.count - 1);
+                            var edge = (next ? next.x - tabStrip.spacing / 2
+                                : (last ? last.x + last.width + tabStrip.spacing / 2 : 0)) - tabStrip.contentX;
+                            return Math.max(0, Math.min(tabStrip.width - width, edge));
+                        }
+                    }
 
                     add: Transition {
                         enabled: theme.animate
@@ -2524,6 +2629,7 @@ ApplicationWindow {
                     delegate: Rectangle {
                         id: tabDelegate
                         required property int index
+                        opacity: tabStrip.reordering && tabStrip.pressedTab === index ? 0.55 : 1
                         readonly property bool current: index === window.currentTab
                         readonly property bool isSplit: current ? window.splitView
                             : !!(window.tabs[index] && window.tabs[index].split)
@@ -2563,7 +2669,29 @@ ApplicationWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                            preventStealing: true
+                            cursorShape: tabStrip.reordering ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                            property bool suppressClick: false
+                            onPressed: function(m) {
+                                suppressClick = false;
+                                if (m.button === Qt.LeftButton) {
+                                    var point = mapToItem(tabStrip, m.x, m.y);
+                                    tabStrip.beginReorder(tabDelegate.index, point.x, point.y);
+                                }
+                            }
+                            onPositionChanged: function(m) {
+                                if (pressed && (pressedButtons & Qt.LeftButton)) {
+                                    var point = mapToItem(tabStrip, m.x, m.y);
+                                    tabStrip.updateReorder(point.x, point.y, drag.threshold);
+                                    if (tabStrip.reordering) suppressClick = true;
+                                }
+                            }
+                            onReleased: function(m) {
+                                if (m.button === Qt.LeftButton) tabStrip.finishReorder();
+                            }
+                            onCanceled: { suppressClick = true; tabStrip.cancelReorder(); }
                             onClicked: function(m) {
+                                if (suppressClick) return;
                                 if (m.button === Qt.MiddleButton) {
                                     window.closeTab(tabDelegate.index);
                                     return;
