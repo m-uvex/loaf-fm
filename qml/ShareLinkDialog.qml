@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import M3Shapes
 import app.loaf
 
 // Shown from "Share via Link": a loading state while the share starts, then
