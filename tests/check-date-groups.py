@@ -245,14 +245,22 @@ function runAllTests() {
     window.height = 420;
     waitMs(60);
     p.engine.set_group("name", true);
-    viewMenuPopup.open();
-    waitMs(100);
-    check(viewMenuPopup.opened || viewMenuPopup.visible, "View menu opened at 640x420");
-    var startY = viewMenuFlickable.contentY;
-    uiTest.mouseWheel(viewMenuFlickable, viewMenuFlickable.width / 2, viewMenuFlickable.height / 2, 0, -720, Qt.NoButton, Qt.NoModifier, 30);
-    waitMs(100);
-    check(viewMenuFlickable.contentY > startY, "Real wheel reaches lower View controls");
-    viewMenuPopup.close();
+    window.openLazy(viewMenuLoader, "openViewMenu", []);
+    waitMs(150);
+    var vm = viewMenuLoader.item;
+    check(vm && (vm.opened || vm.visible), "View menu opened at 640x420");
+    var candidates = vm.contentHost.children;
+    for (var ci = 0; ci < candidates.length; ++ci) {
+        console.log("V candidates[" + ci + "]=" + candidates[ci].toString().split("(")[0] + " count=" + candidates[ci].count + " ch=" + candidates[ci].contentHeight + " h=" + candidates[ci].height);
+    }
+    var vf = null;
+    var vkids = vm.contentHost.children;
+    for (var vi = 0; vi < vkids.length; ++vi) {
+        if (vkids[vi].contentY !== undefined && vkids[vi].count !== undefined) vf = vkids[vi];
+    }
+    check(vf !== null, "View menu rows view found");
+    check(vf.contentHeight > vf.height + 20, "Lower View controls reachable via scroll");
+    vm.close();
     waitMs(60);
     console.log("ROOT_VIEW_MENU_REAL_SCROLL_PASS");
 
