@@ -1581,14 +1581,18 @@ ApplicationWindow {
     }
 
     // The settings tab is part of the URL: settings://behavior and friends.
+    // Order matches the `index` ids in SettingsView.mainTabsModel.
+    readonly property var settingsSlugs: ["appearance", "text", "files", "behavior", "apps",
+        "accessibility", "network", "share", "shortcuts", "experimental", "about"]
+
     function settingsUrl() {
-        var slugs = ["interface", "behavior", "accessibility", "experimental", "about", "share", "network"];
-        return "settings://" + (slugs[window.settingsTab] || slugs[0]);
+        return "settings://" + (settingsSlugs[window.settingsTab] || settingsSlugs[0]);
     }
 
     function settingsTabName() {
-        var names = [qsTr("Interface"), qsTr("Behavior"), qsTr("Accessibility"),
-                     qsTr("Experimental"), qsTr("About Loaf"), qsTr("Share"), qsTr("Network")];
+        var names = [qsTr("Appearance"), qsTr("Text & Language"), qsTr("Files & Views"), qsTr("Behavior"),
+                     qsTr("Default Apps"), qsTr("Accessibility"), qsTr("Network"), qsTr("Share"),
+                     qsTr("Shortcuts"), qsTr("Experimental"), qsTr("About Loaf")];
         return names[window.settingsTab] || names[0];
     }
 
@@ -1615,9 +1619,9 @@ ApplicationWindow {
         } else if (raw === "settings" || raw.indexOf("settings://") === 0) {
             window.activeView = "settings";
             window.markCurrentTab("settings", qsTr("Settings"));
-            var tabs = ["settings://interface", "settings://behavior", "settings://accessibility", "settings://experimental",
-                        "settings://about", "settings://share", "settings://network"];
-            window.settingsTab = Math.max(0, tabs.indexOf(raw));
+            var slug = raw.replace(/^settings:\/*/, "");
+            if (slug === "interface") slug = "appearance"; // pre-reorg URL
+            window.settingsTab = Math.max(0, window.settingsSlugs.indexOf(slug));
             if (settingsLoader.item)
                 settingsLoader.item.activeTab = window.settingsTab;
         } else {

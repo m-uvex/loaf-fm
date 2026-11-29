@@ -85,209 +85,6 @@
     </message>
 </context>
 <context>
-    <name>AccessibilityTab</name>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="45"/>
-        <source>Performance &amp; Effects</source>
-        <translation>Performa &amp; Efek</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="46"/>
-        <source>Power savings, thumbnail rendering, and motion effects</source>
-        <translation>Hemat daya, render thumbnail, dan efek gerakan</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="52"/>
-        <source>Low-power mode</source>
-        <translation>Mode hemat daya</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="54"/>
-        <source>Low-end hardware detected (software rendering or constrained resources). Auto keeps performance mode active.</source>
-        <translation>Perangkat keras kelas bawah terdeteksi (rendering perangkat lunak atau sumber daya terbatas). Auto tetap mengaktifkan mode performa.</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="55"/>
-        <source>Disables background effects, blur masks, and complex transitions for older machines and battery savings</source>
-        <translation>Menonaktifkan efek latar, masker blur, dan transisi kompleks untuk mesin lama dan hemat baterai</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="61"/>
-        <source>Auto</source>
-        <extracomment>Short label for Auto in low-power segment control. Must stay short.</extracomment>
-        <translation>Otomatis</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="61"/>
-        <source>A</source>
-        <translation>O</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="63"/>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="63"/>
-        <source>On</source>
-        <extracomment>Short label for On in low-power segment control. Must stay short.</extracomment>
-        <translation>Aktif</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="65"/>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="65"/>
-        <source>Off</source>
-        <extracomment>Short label for Off in low-power segment control. Must stay short.</extracomment>
-        <translation>Nonaktif</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="77"/>
-        <source>Reduce motion</source>
-        <translation>Kurangi gerakan</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="78"/>
-        <source>Disable spring animations, slide transitions, and layout micro-effects</source>
-        <translation>Nonaktifkan animasi pegas, transisi geser, dan efek mikro tata letak</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="91"/>
-        <source>Picture thumbnails</source>
-        <translation>Thumbnail gambar</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="92"/>
-        <source>Render background thumbnail previews for images, video posters, and SVGs</source>
-        <translation>Render pratinjau thumbnail latar untuk gambar, poster video, dan SVG</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="106"/>
-        <source>Background decorative shapes</source>
-        <translation>Bentuk dekoratif latar</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="107"/>
-        <source>Display floating ambient gradient shapes in the window background</source>
-        <translation>Tampilkan bentuk gradien ambien mengambang di latar jendela</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="119"/>
-        <source>View &amp; Scaling</source>
-        <translation>Tampilan &amp; Skala</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="120"/>
-        <source>Text scaling and folder item icon sizes</source>
-        <translation>Skala teks dan ukuran ikon item folder</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="126"/>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="136"/>
-        <source>Text scaling</source>
-        <translation>Skala teks</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="127"/>
-        <source>Adjust font sizing proportionally across panes, sidebars, and dialogs</source>
-        <translation>Sesuaikan ukuran font secara proporsional di semua panel, bilah sisi, dan dialog</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="146"/>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="156"/>
-        <source>Icon zoom size</source>
-        <translation>Ukuran zoom ikon</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="147"/>
-        <source>Default icon and thumbnail sizing for directory views (Ctrl + Scroll)</source>
-        <translation>Ukuran ikon dan thumbnail default untuk tampilan direktori (Ctrl + Scroll)</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="166"/>
-        <source>Thumbnail shape</source>
-        <translation>Bentuk thumbnail</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="167"/>
-        <source>Crop picture thumbnails to a square, or keep their original aspect ratio</source>
-        <translation>Potong thumbnail gambar menjadi persegi, atau pertahankan rasio aspek aslinya</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="173"/>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="173"/>
-        <source>Square</source>
-        <translation>Persegi</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="174"/>
-        <source>Original</source>
-        <translation>Asli</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="174"/>
-        <source>Orig.</source>
-        <translation>Asli</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="185"/>
-        <source>Readability &amp; Vision</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="186"/>
-        <source>Contrast and tooltip adjustments for improved accessibility</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="192"/>
-        <source>High contrast</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="193"/>
-        <source>Increase contrast across all text, borders, and interactive surfaces for improved readability</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="206"/>
-        <source>Layout density</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="207"/>
-        <source>Adjust vertical spacing and row height in file lists and grids</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="212"/>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="212"/>
-        <source>Compact</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="213"/>
-        <source>Comfortable</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="213"/>
-        <source>Normal</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="214"/>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="214"/>
-        <source>Spacious</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="226"/>
-        <source>Show tooltips</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="227"/>
-        <source>Reveal a hover label after one second on controls that only show an icon</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>BatchRenameDialog</name>
     <message numerus="yes">
         <location filename="../qml/BatchRenameDialog.qml" line="9"/>
@@ -376,261 +173,6 @@
         <location filename="../qml/BatchRenameDialog.qml" line="181"/>
         <source>Rename</source>
         <translation>Ganti Nama</translation>
-    </message>
-</context>
-<context>
-    <name>BehaviorTab</name>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="52"/>
-        <location filename="../qml/settings/BehaviorTab.qml" line="76"/>
-        <location filename="../qml/settings/BehaviorTab.qml" line="320"/>
-        <location filename="../qml/settings/BehaviorTab.qml" line="357"/>
-        <source>System default</source>
-        <translation type="unfinished">Default sistem</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="88"/>
-        <source>%1 (not installed)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="108"/>
-        <source>Browsing &amp; Navigation</source>
-        <translation>Penjelajahan &amp; Navigasi</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="109"/>
-        <source>Folder opening mode, drag actions, and file visibility</source>
-        <translation>Mode pembukaan folder, aksi seret, dan visibilitas berkas</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="115"/>
-        <source>Open folders in</source>
-        <translation>Buka folder di</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="116"/>
-        <source>Where newly clicked directories should navigate</source>
-        <translation>Kemana direktori yang baru diklik</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="121"/>
-        <location filename="../qml/settings/BehaviorTab.qml" line="121"/>
-        <source>Current</source>
-        <translation>Saat ini</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="122"/>
-        <location filename="../qml/settings/BehaviorTab.qml" line="122"/>
-        <source>Split</source>
-        <translation>Terpisah</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="124"/>
-        <source>New Tab</source>
-        <extracomment>Short label for New Tab in folder opening segment control. Must stay short.</extracomment>
-        <translation>Tab Baru</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="124"/>
-        <source>Tab</source>
-        <translation>Tab</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="136"/>
-        <source>Click to open</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="137"/>
-        <source>Choose whether a single click or a double click opens files and folders</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="142"/>
-        <source>Double-click</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="142"/>
-        <source>Double</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="143"/>
-        <source>Single-click</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="143"/>
-        <source>Single</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="155"/>
-        <source>Open archives on Enter</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="156"/>
-        <source>Choose whether pressing Enter or double-clicking an archive browses, extracts, or opens it</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="161"/>
-        <source>Browse</source>
-        <translation type="unfinished">Jelajahi</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="162"/>
-        <source>Extract</source>
-        <translation type="unfinished">Ekstrak</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="163"/>
-        <source>Default App</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="175"/>
-        <source>Left-click drag action</source>
-        <translation>Aksi seret klik kiri</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="176"/>
-        <source>Choose whether dragging on empty space creates a selection box or pans the view</source>
-        <translation>Pilih apakah menyeret pada ruang kosong membuat kotak seleksi atau menggeser tampilan</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="181"/>
-        <source>Selection Box</source>
-        <translation>Kotak Seleksi</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="182"/>
-        <source>Pan View</source>
-        <translation>Geser Tampilan</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="194"/>
-        <location filename="../qml/settings/BehaviorTab.qml" line="205"/>
-        <source>Scroll strength</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="195"/>
-        <source>Adjust wheel and touchpad scrolling sensitivity (33% is original speed)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="215"/>
-        <source>Show hidden files</source>
-        <translation>Tampilkan berkas tersembunyi</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="216"/>
-        <source>Display files and folders prefixed with a dot (Ctrl+H)</source>
-        <translation>Tampilkan berkas dan folder yang diawali titik (Ctrl+H)</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="230"/>
-        <source>Disambiguate duplicate names</source>
-        <translation>Bedakan nama duplikat</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="231"/>
-        <source>Display parent directory prefixes for search results with identical names</source>
-        <translation>Tampilkan awalan direktori induk untuk hasil pencarian dengan nama sama</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="244"/>
-        <source>File Operations</source>
-        <translation>Operasi Berkas</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="245"/>
-        <source>Inline rename triggers and content search</source>
-        <translation>Pemicu ganti nama sebaris dan pencarian isi</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="251"/>
-        <source>Click selected item to rename</source>
-        <translation>Klik item yang dipilih untuk mengganti nama</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="252"/>
-        <source>Clicking an already selected item triggers inline renaming (F2 always renames)</source>
-        <translation>Mengklik item yang sudah dipilih memicu ganti nama sebaris (F2 selalu mengganti nama)</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="265"/>
-        <source>Search inside file contents</source>
-        <translation>Cari di dalam isi berkas</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="266"/>
-        <source>Match text inside text and code files in subfolder searches (indexed, slightly slower)</source>
-        <translation>Cocokkan teks di dalam berkas teks dan kode pada pencarian subfolder (diindeks, sedikit lebih lambat)</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="278"/>
-        <source>Session</source>
-        <translation>Sesi</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="279"/>
-        <source>Window state and startup restoration</source>
-        <translation>Status jendela dan pemulihan startup</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="284"/>
-        <source>Restore session on launch</source>
-        <translation>Pulihkan sesi saat peluncuran</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="285"/>
-        <source>Automatically reopen tabs, visited folders, and split panes on startup</source>
-        <translation>Otomatis buka kembali tab, folder yang dikunjungi, dan panel terpisah saat startup</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="295"/>
-        <source>Open in new window</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="296"/>
-        <source>Open folders in a new window instead of a tab in the running instance</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="307"/>
-        <source>Default Applications</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="308"/>
-        <source>Choose a terminal emulator and file type applications</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="313"/>
-        <source>Terminal emulator</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="314"/>
-        <source>Used by Open in Terminal; System default follows your desktop settings</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="365"/>
-        <source>Other file types</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="366"/>
-        <source>Less common types show up here once you open one in Loaf</source>
-        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -894,721 +436,6 @@
         <location filename="../qml/components/InlineRename.qml" line="27"/>
         <source>New name</source>
         <translation>Nama baru</translation>
-    </message>
-</context>
-<context>
-    <name>InterfaceTab</name>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="49"/>
-        <source>Appearance</source>
-        <translation>Tampilan</translation>
-    </message>
-    <message>
-        <source>Window colors and translucency</source>
-        <translation type="vanished">Warna jendela dan transparansi</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="56"/>
-        <source>Color scheme</source>
-        <translation>Skema warna</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="57"/>
-        <source>Follow system preferences, or force dark or light theme</source>
-        <translation>Ikuti preferensi sistem, atau paksa tema gelap atau terang</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="62"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="550"/>
-        <source>Auto</source>
-        <translation>Otomatis</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="63"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="441"/>
-        <source>Light</source>
-        <extracomment>Short label for Light icon weight. Must stay short.</extracomment>
-        <translation>Terang</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="64"/>
-        <source>Dark</source>
-        <translation>Gelap</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="76"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="91"/>
-        <source>Background opacity</source>
-        <translation>Opasitas latar</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="78"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="103"/>
-        <source>Disabled in low-power mode</source>
-        <translation>Dinonaktifkan dalam mode hemat daya</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="80"/>
-        <source>Restart Loaf to apply transparency</source>
-        <translation>Nyalakan ulang Loaf untuk menerapkan transparansi</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="81"/>
-        <source>Fades the window itself so the desktop shows through margins and gaps</source>
-        <translation>Memudarkan jendela itu sendiri sehingga desktop terlihat melalui margin dan celah</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="101"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="114"/>
-        <source>Panel backing opacity</source>
-        <translation>Opasitas penyangga panel</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="104"/>
-        <source>Fades file panes, sidebar and cards while keeping text and icons solid</source>
-        <translation>Memudarkan panel berkas, bilah sisi, dan kartu sambil menjaga teks dan ikon tetap solid</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="238"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="245"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="250"/>
-        <source>Language</source>
-        <translation>Bahasa</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="239"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="246"/>
-        <source>Applies immediately</source>
-        <translation>Langsung diterapkan</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="41"/>
-        <source>System default</source>
-        <translation>Default sistem</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="23"/>
-        <source>theme appearance light dark auto mode color scheme</source>
-        <translation>tema tampilan terang gelap mode otomatis skema warna</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="24"/>
-        <source>background opacity panel backing transparency translucent translucency frosted blur appearance</source>
-        <translation>keburaman latar belakang panel transparansi tembus cahaya buram tampilan</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="25"/>
-        <source>theme palette accent colors wallpaper catppuccin nord tokyonight gruvbox rosepine amber lavender violet ricing</source>
-        <translation>palet tema warna aksen wallpaper catppuccin nord tokyonight gruvbox rosepine amber lavender violet ricing</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="26"/>
-        <source>icon style vector phosphor system adwaita desktop theme custom installed papirus breeze</source>
-        <translation>gaya ikon vektor phosphor sistem adwaita tema desktop kustom terpasang papirus breeze</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="27"/>
-        <source>phosphor weight variant thin light regular bold fill duotone stroke thickness</source>
-        <translation>bobot phosphor varian tipis ringan reguler tebal tebal isi duotone ketebalan garis</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="30"/>
-        <source>top bar toolbar operations undo redo new tab new window path bar chips text breadcrumb</source>
-        <translation>bilah atas bilah alat operasi urungkan ulangi tab baru jendela baru bilah jalur teks remah roti</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="31"/>
-        <source>this pc computer hostname name label device system</source>
-        <translation>pc ini komputer nama host nama label perangkat sistem</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="32"/>
-        <source>menus context menu right click sidebar customize places navigation layout minimal</source>
-        <translation>menu menu konteks klik kanan bilah sisi sesuaikan tempat tata letak navigasi minimal</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="33"/>
-        <source>language locale translation bahasa indonesia</source>
-        <translation>bahasa lokal terjemahan bahasa indonesia</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="239"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="246"/>
-        <source>Set by the LOAF_LANG environment variable</source>
-        <translation>Diatur oleh variabel lingkungan LOAF_LANG</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="265"/>
-        <source>Color palette</source>
-        <translation>Palet warna</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="266"/>
-        <source>Wallpaper color extraction or curated Material 3 palettes</source>
-        <translation>Ekstraksi warna wallpaper atau palet Material 3 pilihan</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="276"/>
-        <source>Wallpaper</source>
-        <translation>Wallpaper</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="277"/>
-        <source>Loaf Violet</source>
-        <translation>Loaf Violet</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="278"/>
-        <source>Loaf Amber</source>
-        <translation>Loaf Amber</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="279"/>
-        <source>Catppuccin</source>
-        <translation>Catppuccin</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="280"/>
-        <source>Nord</source>
-        <translation>Nord</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="281"/>
-        <source>Tokyo Night</source>
-        <translation>Tokyo Night</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="282"/>
-        <source>Gruvbox</source>
-        <translation>Gruvbox</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="283"/>
-        <source>Rosé Pine</source>
-        <translation>Rosé Pine</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="379"/>
-        <source>Icons</source>
-        <translation>Ikon</translation>
-    </message>
-    <message>
-        <source>Choose icon style and stroke weight</source>
-        <translation type="vanished">Pilih gaya ikon dan ketebalan guratan</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="386"/>
-        <source>Icon set</source>
-        <translation>Set ikon</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="387"/>
-        <source>Phosphor, system desktop theme, GNOME Adwaita, or installed icon theme</source>
-        <translation>Phosphor, tema desktop sistem, GNOME Adwaita, atau tema ikon terinstal</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="392"/>
-        <source>Phosphor</source>
-        <translation>Phosphor</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="164"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="164"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="393"/>
-        <source>System</source>
-        <translation>Sistem</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="394"/>
-        <source>Adwaita</source>
-        <translation>Adwaita</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="167"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="167"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="395"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="657"/>
-        <source>Custom</source>
-        <extracomment>Short label for Custom context menu mode. Must stay short.</extracomment>
-        <translation>Kustom</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="410"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="415"/>
-        <source>Icon theme</source>
-        <translation>Tema ikon</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="411"/>
-        <source>Any icon theme installed on this system</source>
-        <translation>Tema ikon apa pun yang terinstal di sistem ini</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="432"/>
-        <source>Icon weight</source>
-        <translation>Ketebalan ikon</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="433"/>
-        <source>Stroke thickness and styling variant for Phosphor icons</source>
-        <translation>Ketebalan guratan dan varian gaya untuk ikon Phosphor</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="439"/>
-        <source>Thin</source>
-        <extracomment>Short label for Thin icon weight. Must stay short.</extracomment>
-        <translation>Tipis</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="439"/>
-        <source>Th</source>
-        <translation>Tip</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="441"/>
-        <source>Lt</source>
-        <translation>Trg</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="443"/>
-        <source>Regular</source>
-        <extracomment>Short label for Regular icon weight. Must stay short.</extracomment>
-        <translation>Reguler</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="443"/>
-        <source>Reg</source>
-        <translation>Reg</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="445"/>
-        <source>Bold</source>
-        <extracomment>Short label for Bold icon weight. Must stay short.</extracomment>
-        <translation>Tebal</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="445"/>
-        <source>Bd</source>
-        <translation>Tbl</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="447"/>
-        <source>Fill</source>
-        <extracomment>Short label for Fill icon weight. Must stay short.</extracomment>
-        <translation>Isian</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="447"/>
-        <source>Fil</source>
-        <translation>Isi</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="449"/>
-        <source>Duotone</source>
-        <extracomment>Short label for Duotone icon weight. Must stay short.</extracomment>
-        <translation>Duotone</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="449"/>
-        <source>Duo</source>
-        <translation>Duo</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="537"/>
-        <source>Top Bar &amp; Navigation</source>
-        <translation>Bilah Atas &amp; Navigasi</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="538"/>
-        <source>Toolbar actions, path display, and tab controls</source>
-        <translation>Aksi bilah alat, tampilan path, dan kontrol tab</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="543"/>
-        <source>Back and forward buttons</source>
-        <translation>Tombol kembali dan maju</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="544"/>
-        <source>Show both navigation arrows, only Forward when available, or hide them</source>
-        <translation>Tampilkan kedua panah navigasi, hanya Maju bila tersedia, atau sembunyikan</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="366"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="550"/>
-        <source>Automatic</source>
-        <extracomment>Short label for Automatic toolbar buttons. Must stay short.</extracomment>
-        <translation>Otomatis</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="28"/>
-        <source>icon color colour tint colorize colorise accent monochrome folders files all none hue saturation</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="29"/>
-        <source>outline outlines border borders edge edges chrome intensity thickness stroke strength</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="34"/>
-        <source>font chooser typography typeface opendyslexic dyslexic google flex sans system custom family monospace weight accessibility</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="50"/>
-        <source>Window colors, translucency, chrome outlines and typography</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="124"/>
-        <source>Outlines</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="125"/>
-        <source>Draw borders around floating pills, cards and inputs. Intensity controls how strong they read</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="138"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="148"/>
-        <source>Outline intensity</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="139"/>
-        <source>How visible the outline borders are, from faint to strong</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="158"/>
-        <source>Font chooser</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="159"/>
-        <source>Choose the interface typography (System uses the default desktop font)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="165"/>
-        <source>Google Flex Sans</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="165"/>
-        <source>Flex</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="166"/>
-        <source>OpenDyslexic</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="166"/>
-        <source>Dyslexic</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="177"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="182"/>
-        <source>Custom font family</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="178"/>
-        <source>Pick any installed system font for the interface</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="184"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="187"/>
-        <source>System Default</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="198"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="203"/>
-        <source>Monospace font</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="199"/>
-        <source>Font used for paths, permissions, checksums, and terminal commands</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="205"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="208"/>
-        <source>System Monospace</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="219"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="229"/>
-        <source>Font weight</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="220"/>
-        <source>Adjust text stroke weight from light to bold across the interface</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="357"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="364"/>
-        <source>Wallpaper palette source</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="358"/>
-        <source>Read generated palette JSON or KDE accent colors on startup</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="380"/>
-        <source>Choose icon style, stroke weight, colorize scope and tint color</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="459"/>
-        <source>Colorize icons</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="460"/>
-        <source>Tint all icons, files, folders or none with the icon color</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="465"/>
-        <source>All</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="466"/>
-        <source>None</source>
-        <translation type="unfinished">Tidak ada</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="467"/>
-        <source>Files</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="468"/>
-        <source>Folders</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="481"/>
-        <source>Icon color</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="482"/>
-        <source>Foreground Material color used for the colorized file-view icons</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="490"/>
-        <source>Primary</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="491"/>
-        <source>Secondary</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="492"/>
-        <source>Tertiary</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="493"/>
-        <source>Error</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="494"/>
-        <source>On Surface</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="495"/>
-        <source>On Surface Variant</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="552"/>
-        <source>Always</source>
-        <extracomment>Short label for Always toolbar buttons. Must stay short.</extracomment>
-        <translation>Selalu</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="552"/>
-        <source>Show</source>
-        <translation>Tampil</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="554"/>
-        <source>Hidden</source>
-        <extracomment>Short label for Hidden toolbar buttons. Must stay short.</extracomment>
-        <translation>Tersembunyi</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="554"/>
-        <source>Hide</source>
-        <translation>Sembunyi</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="565"/>
-        <source>New tab button</source>
-        <translation>Tombol tab baru</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="566"/>
-        <source>Show the quick New Tab action on the top bar (Ctrl+T)</source>
-        <translation>Tampilkan aksi Tab Baru cepat di bilah atas (Ctrl+T)</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="578"/>
-        <source>New window button</source>
-        <translation>Tombol jendela baru</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="579"/>
-        <source>Show the quick New Window action on the top bar (Ctrl+N)</source>
-        <translation>Tampilkan aksi Jendela Baru cepat di bilah atas (Ctrl+N)</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="591"/>
-        <source>Path bar display</source>
-        <translation>Tampilan bilah path</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="592"/>
-        <source>Choose between clickable breadcrumb chips or raw editable path text</source>
-        <translation>Pilih antara chip breadcrumb yang dapat diklik atau teks path mentah yang dapat diedit</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="598"/>
-        <source>Breadcrumbs</source>
-        <extracomment>Short label for Breadcrumbs path bar mode. Must stay short.</extracomment>
-        <translation>Breadcrumb</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="598"/>
-        <source>Chips</source>
-        <translation>Chip</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="600"/>
-        <source>Text Only</source>
-        <extracomment>Short label for Text Only path bar mode. Must stay short.</extracomment>
-        <translation>Teks Saja</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="600"/>
-        <source>Text</source>
-        <translation>Teks</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="611"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="619"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="625"/>
-        <source>This PC</source>
-        <translation>PC Ini</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="612"/>
-        <source>Name and identity of the system location</source>
-        <translation>Nama dan identitas lokasi sistem</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="617"/>
-        <source>Display name</source>
-        <translation>Nama tampilan</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="618"/>
-        <source>Custom label for the This PC page, tab, and sidebar entry. Leave empty to use the hostname (%1)</source>
-        <translation>Label kustom untuk halaman PC Ini, tab, dan entri bilah sisi. Biarkan kosong untuk menggunakan hostname (%1)</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="637"/>
-        <source>Menus &amp; Sidebar</source>
-        <translation>Menu &amp; Bilah Sisi</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="638"/>
-        <source>Context menus and left sidebar rail pins</source>
-        <translation>Menu konteks dan pin rel bilah sisi kiri</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="643"/>
-        <source>Context menu layout</source>
-        <translation>Tata letak menu konteks</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="644"/>
-        <source>Minimal hides common shortcuts like cut, copy, and delete to keep menus compact</source>
-        <translation>Minimal menyembunyikan pintasan umum seperti potong, salin, dan hapus agar menu tetap ringkas</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="653"/>
-        <location filename="../qml/settings/InterfaceTab.qml" line="653"/>
-        <source>Full</source>
-        <translation>Penuh</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="655"/>
-        <source>Minimal</source>
-        <extracomment>Short label for Minimal context menu mode. Must stay short.</extracomment>
-        <translation>Minimal</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="655"/>
-        <source>Min</source>
-        <translation>Min</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="657"/>
-        <source>Edit</source>
-        <translation>Edit</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="670"/>
-        <source>Edit…</source>
-        <translation>Edit…</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="682"/>
-        <source>Navigation sidebar</source>
-        <translation>Bilah sisi navigasi</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="683"/>
-        <source>Reorder, pin, or hide drives, standard locations, and custom bookmarks</source>
-        <translation>Tata ulang, sematkan, atau sembunyikan drive, lokasi standar, dan bookmark kustom</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="686"/>
-        <source>Customize Sidebar…</source>
-        <translation>Sesuaikan Bilah Sisi…</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="697"/>
-        <source>Show internal drives</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/InterfaceTab.qml" line="698"/>
-        <source>Display internal storage disks and partitions in the navigation rail</source>
-        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -6538,6 +5365,1060 @@
         <location filename="../qml/main.qml" line="5366"/>
         <source>Reset to Default</source>
         <translation>Setel Ulang ke Default</translation>
+    </message>
+</context>
+<context>
+    <name>AppearanceTab</name>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="61"/>
+        <source>Auto</source>
+        <extracomment>Short label for Auto in low-power segment control. Must stay short.</extracomment>
+        <translation>Otomatis</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="56"/>
+        <source>Color scheme</source>
+        <translation>Skema warna</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="57"/>
+        <source>Follow system preferences, or force dark or light theme</source>
+        <translation>Ikuti preferensi sistem, atau paksa tema gelap atau terang</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="62"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="550"/>
+        <source>Auto</source>
+        <translation>Otomatis</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="63"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="441"/>
+        <source>Light</source>
+        <extracomment>Short label for Light icon weight. Must stay short.</extracomment>
+        <translation>Terang</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="64"/>
+        <source>Dark</source>
+        <translation>Gelap</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="76"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="91"/>
+        <source>Background opacity</source>
+        <translation>Opasitas latar</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="78"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="103"/>
+        <source>Disabled in low-power mode</source>
+        <translation>Dinonaktifkan dalam mode hemat daya</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="80"/>
+        <source>Restart Loaf to apply transparency</source>
+        <translation>Nyalakan ulang Loaf untuk menerapkan transparansi</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="81"/>
+        <source>Fades the window itself so the desktop shows through margins and gaps</source>
+        <translation>Memudarkan jendela itu sendiri sehingga desktop terlihat melalui margin dan celah</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="101"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="114"/>
+        <source>Panel backing opacity</source>
+        <translation>Opasitas penyangga panel</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="104"/>
+        <source>Fades file panes, sidebar and cards while keeping text and icons solid</source>
+        <translation>Memudarkan panel berkas, bilah sisi, dan kartu sambil menjaga teks dan ikon tetap solid</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="23"/>
+        <source>theme appearance light dark auto mode color scheme</source>
+        <translation>tema tampilan terang gelap mode otomatis skema warna</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="25"/>
+        <source>theme palette accent colors wallpaper catppuccin nord tokyonight gruvbox rosepine amber lavender violet ricing</source>
+        <translation>palet tema warna aksen wallpaper catppuccin nord tokyonight gruvbox rosepine amber lavender violet ricing</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="26"/>
+        <source>icon style vector phosphor system adwaita desktop theme custom installed papirus breeze</source>
+        <translation>gaya ikon vektor phosphor sistem adwaita tema desktop kustom terpasang papirus breeze</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="27"/>
+        <source>phosphor weight variant thin light regular bold fill duotone stroke thickness</source>
+        <translation>bobot phosphor varian tipis ringan reguler tebal tebal isi duotone ketebalan garis</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="30"/>
+        <source>top bar toolbar operations undo redo new tab new window path bar chips text breadcrumb</source>
+        <translation>bilah atas bilah alat operasi urungkan ulangi tab baru jendela baru bilah jalur teks remah roti</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="31"/>
+        <source>this pc computer hostname name label device system</source>
+        <translation>pc ini komputer nama host nama label perangkat sistem</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="32"/>
+        <source>menus context menu right click sidebar customize places navigation layout minimal</source>
+        <translation>menu menu konteks klik kanan bilah sisi sesuaikan tempat tata letak navigasi minimal</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="276"/>
+        <source>Wallpaper</source>
+        <translation>Wallpaper</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="277"/>
+        <source>Loaf Violet</source>
+        <translation>Loaf Violet</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="278"/>
+        <source>Loaf Amber</source>
+        <translation>Loaf Amber</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="279"/>
+        <source>Catppuccin</source>
+        <translation>Catppuccin</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="280"/>
+        <source>Nord</source>
+        <translation>Nord</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="281"/>
+        <source>Tokyo Night</source>
+        <translation>Tokyo Night</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="282"/>
+        <source>Gruvbox</source>
+        <translation>Gruvbox</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="283"/>
+        <source>Rosé Pine</source>
+        <translation>Rosé Pine</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="379"/>
+        <source>Icons</source>
+        <translation>Ikon</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="386"/>
+        <source>Icon set</source>
+        <translation>Set ikon</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="387"/>
+        <source>Phosphor, system desktop theme, GNOME Adwaita, or installed icon theme</source>
+        <translation>Phosphor, tema desktop sistem, GNOME Adwaita, atau tema ikon terinstal</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="392"/>
+        <source>Phosphor</source>
+        <translation>Phosphor</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="164"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="164"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="393"/>
+        <source>System</source>
+        <translation>Sistem</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="394"/>
+        <source>Adwaita</source>
+        <translation>Adwaita</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="167"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="167"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="395"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="657"/>
+        <source>Custom</source>
+        <extracomment>Short label for Custom context menu mode. Must stay short.</extracomment>
+        <translation>Kustom</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="410"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="415"/>
+        <source>Icon theme</source>
+        <translation>Tema ikon</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="411"/>
+        <source>Any icon theme installed on this system</source>
+        <translation>Tema ikon apa pun yang terinstal di sistem ini</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="432"/>
+        <source>Icon weight</source>
+        <translation>Ketebalan ikon</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="433"/>
+        <source>Stroke thickness and styling variant for Phosphor icons</source>
+        <translation>Ketebalan guratan dan varian gaya untuk ikon Phosphor</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="439"/>
+        <source>Thin</source>
+        <extracomment>Short label for Thin icon weight. Must stay short.</extracomment>
+        <translation>Tipis</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="439"/>
+        <source>Th</source>
+        <translation>Tip</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="441"/>
+        <source>Lt</source>
+        <translation>Trg</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="443"/>
+        <source>Regular</source>
+        <extracomment>Short label for Regular icon weight. Must stay short.</extracomment>
+        <translation>Reguler</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="443"/>
+        <source>Reg</source>
+        <translation>Reg</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="445"/>
+        <source>Bold</source>
+        <extracomment>Short label for Bold icon weight. Must stay short.</extracomment>
+        <translation>Tebal</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="445"/>
+        <source>Bd</source>
+        <translation>Tbl</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="447"/>
+        <source>Fill</source>
+        <extracomment>Short label for Fill icon weight. Must stay short.</extracomment>
+        <translation>Isian</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="447"/>
+        <source>Fil</source>
+        <translation>Isi</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="449"/>
+        <source>Duotone</source>
+        <extracomment>Short label for Duotone icon weight. Must stay short.</extracomment>
+        <translation>Duotone</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="449"/>
+        <source>Duo</source>
+        <translation>Duo</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="543"/>
+        <source>Back and forward buttons</source>
+        <translation>Tombol kembali dan maju</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="544"/>
+        <source>Show both navigation arrows, only Forward when available, or hide them</source>
+        <translation>Tampilkan kedua panah navigasi, hanya Maju bila tersedia, atau sembunyikan</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="366"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="550"/>
+        <source>Automatic</source>
+        <extracomment>Short label for Automatic toolbar buttons. Must stay short.</extracomment>
+        <translation>Otomatis</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="28"/>
+        <source>icon color colour tint colorize colorise accent monochrome folders files all none hue saturation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="29"/>
+        <source>outline outlines border borders edge edges chrome intensity thickness stroke strength</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="124"/>
+        <source>Outlines</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="125"/>
+        <source>Draw borders around floating pills, cards and inputs. Intensity controls how strong they read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="138"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="148"/>
+        <source>Outline intensity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="139"/>
+        <source>How visible the outline borders are, from faint to strong</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="357"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="364"/>
+        <source>Wallpaper palette source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="358"/>
+        <source>Read generated palette JSON or KDE accent colors on startup</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="380"/>
+        <source>Choose icon style, stroke weight, colorize scope and tint color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="459"/>
+        <source>Colorize icons</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="460"/>
+        <source>Tint all icons, files, folders or none with the icon color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="465"/>
+        <source>All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="466"/>
+        <source>None</source>
+        <translation type="unfinished">Tidak ada</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="467"/>
+        <source>Files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="468"/>
+        <source>Folders</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="481"/>
+        <source>Icon color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="482"/>
+        <source>Foreground Material color used for the colorized file-view icons</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="490"/>
+        <source>Primary</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="491"/>
+        <source>Secondary</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="492"/>
+        <source>Tertiary</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="493"/>
+        <source>Error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="494"/>
+        <source>On Surface</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="495"/>
+        <source>On Surface Variant</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="552"/>
+        <source>Always</source>
+        <extracomment>Short label for Always toolbar buttons. Must stay short.</extracomment>
+        <translation>Selalu</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="552"/>
+        <source>Show</source>
+        <translation>Tampil</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="554"/>
+        <source>Hidden</source>
+        <extracomment>Short label for Hidden toolbar buttons. Must stay short.</extracomment>
+        <translation>Tersembunyi</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="554"/>
+        <source>Hide</source>
+        <translation>Sembunyi</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="565"/>
+        <source>New tab button</source>
+        <translation>Tombol tab baru</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="566"/>
+        <source>Show the quick New Tab action on the top bar (Ctrl+T)</source>
+        <translation>Tampilkan aksi Tab Baru cepat di bilah atas (Ctrl+T)</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="578"/>
+        <source>New window button</source>
+        <translation>Tombol jendela baru</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="579"/>
+        <source>Show the quick New Window action on the top bar (Ctrl+N)</source>
+        <translation>Tampilkan aksi Jendela Baru cepat di bilah atas (Ctrl+N)</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="591"/>
+        <source>Path bar display</source>
+        <translation>Tampilan bilah path</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="592"/>
+        <source>Choose between clickable breadcrumb chips or raw editable path text</source>
+        <translation>Pilih antara chip breadcrumb yang dapat diklik atau teks path mentah yang dapat diedit</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="598"/>
+        <source>Breadcrumbs</source>
+        <extracomment>Short label for Breadcrumbs path bar mode. Must stay short.</extracomment>
+        <translation>Breadcrumb</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="598"/>
+        <source>Chips</source>
+        <translation>Chip</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="600"/>
+        <source>Text Only</source>
+        <extracomment>Short label for Text Only path bar mode. Must stay short.</extracomment>
+        <translation>Teks Saja</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="600"/>
+        <source>Text</source>
+        <translation>Teks</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="611"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="619"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="625"/>
+        <source>This PC</source>
+        <translation>PC Ini</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="617"/>
+        <source>Display name</source>
+        <translation>Nama tampilan</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="618"/>
+        <source>Custom label for the This PC page, tab, and sidebar entry. Leave empty to use the hostname (%1)</source>
+        <translation>Label kustom untuk halaman PC Ini, tab, dan entri bilah sisi. Biarkan kosong untuk menggunakan hostname (%1)</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="643"/>
+        <source>Context menu layout</source>
+        <translation>Tata letak menu konteks</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="644"/>
+        <source>Minimal hides common shortcuts like cut, copy, and delete to keep menus compact</source>
+        <translation>Minimal menyembunyikan pintasan umum seperti potong, salin, dan hapus agar menu tetap ringkas</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="653"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="653"/>
+        <source>Full</source>
+        <translation>Penuh</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="655"/>
+        <source>Minimal</source>
+        <extracomment>Short label for Minimal context menu mode. Must stay short.</extracomment>
+        <translation>Minimal</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="655"/>
+        <source>Min</source>
+        <translation>Min</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="657"/>
+        <source>Edit</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="670"/>
+        <source>Edit…</source>
+        <translation>Edit…</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="682"/>
+        <source>Navigation sidebar</source>
+        <translation>Bilah sisi navigasi</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="683"/>
+        <source>Reorder, pin, or hide drives, standard locations, and custom bookmarks</source>
+        <translation>Tata ulang, sematkan, atau sembunyikan drive, lokasi standar, dan bookmark kustom</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="686"/>
+        <source>Customize Sidebar…</source>
+        <translation>Sesuaikan Bilah Sisi…</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="697"/>
+        <source>Show internal drives</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="698"/>
+        <source>Display internal storage disks and partitions in the navigation rail</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TextTab</name>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="126"/>
+        <location filename="../qml/settings/TextTab.qml" line="136"/>
+        <source>Text scaling</source>
+        <translation>Skala teks</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="127"/>
+        <source>Adjust font sizing proportionally across panes, sidebars, and dialogs</source>
+        <translation>Sesuaikan ukuran font secara proporsional di semua panel, bilah sisi, dan dialog</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="52"/>
+        <location filename="../qml/settings/TextTab.qml" line="76"/>
+        <location filename="../qml/settings/TextTab.qml" line="320"/>
+        <location filename="../qml/settings/TextTab.qml" line="357"/>
+        <source>System default</source>
+        <translation type="unfinished">Default sistem</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="238"/>
+        <location filename="../qml/settings/TextTab.qml" line="245"/>
+        <location filename="../qml/settings/TextTab.qml" line="250"/>
+        <source>Language</source>
+        <translation>Bahasa</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="239"/>
+        <location filename="../qml/settings/TextTab.qml" line="246"/>
+        <source>Applies immediately</source>
+        <translation>Langsung diterapkan</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="41"/>
+        <source>System default</source>
+        <translation>Default sistem</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="33"/>
+        <source>language locale translation bahasa indonesia</source>
+        <translation>bahasa lokal terjemahan bahasa indonesia</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="239"/>
+        <location filename="../qml/settings/TextTab.qml" line="246"/>
+        <source>Set by the LOAF_LANG environment variable</source>
+        <translation>Diatur oleh variabel lingkungan LOAF_LANG</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="34"/>
+        <source>font chooser typography typeface opendyslexic dyslexic google flex sans system custom family monospace weight accessibility</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="158"/>
+        <source>Font chooser</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="159"/>
+        <source>Choose the interface typography (System uses the default desktop font)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="165"/>
+        <source>Google Flex Sans</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="165"/>
+        <source>Flex</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="166"/>
+        <source>OpenDyslexic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="166"/>
+        <source>Dyslexic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="177"/>
+        <location filename="../qml/settings/TextTab.qml" line="182"/>
+        <source>Custom font family</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="178"/>
+        <source>Pick any installed system font for the interface</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="184"/>
+        <location filename="../qml/settings/TextTab.qml" line="187"/>
+        <source>System Default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="198"/>
+        <location filename="../qml/settings/TextTab.qml" line="203"/>
+        <source>Monospace font</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="199"/>
+        <source>Font used for paths, permissions, checksums, and terminal commands</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="205"/>
+        <location filename="../qml/settings/TextTab.qml" line="208"/>
+        <source>System Monospace</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="219"/>
+        <location filename="../qml/settings/TextTab.qml" line="229"/>
+        <source>Font weight</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="220"/>
+        <source>Adjust text stroke weight from light to bold across the interface</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>FilesTab</name>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="91"/>
+        <source>Picture thumbnails</source>
+        <translation>Thumbnail gambar</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="92"/>
+        <source>Render background thumbnail previews for images, video posters, and SVGs</source>
+        <translation>Render pratinjau thumbnail latar untuk gambar, poster video, dan SVG</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="146"/>
+        <location filename="../qml/settings/FilesTab.qml" line="156"/>
+        <source>Icon zoom size</source>
+        <translation>Ukuran zoom ikon</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="147"/>
+        <source>Default icon and thumbnail sizing for directory views (Ctrl + Scroll)</source>
+        <translation>Ukuran ikon dan thumbnail default untuk tampilan direktori (Ctrl + Scroll)</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="166"/>
+        <source>Thumbnail shape</source>
+        <translation>Bentuk thumbnail</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="167"/>
+        <source>Crop picture thumbnails to a square, or keep their original aspect ratio</source>
+        <translation>Potong thumbnail gambar menjadi persegi, atau pertahankan rasio aspek aslinya</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="173"/>
+        <location filename="../qml/settings/FilesTab.qml" line="173"/>
+        <source>Square</source>
+        <translation>Persegi</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="174"/>
+        <source>Original</source>
+        <translation>Asli</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="174"/>
+        <source>Orig.</source>
+        <translation>Asli</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="206"/>
+        <source>Layout density</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="207"/>
+        <source>Adjust vertical spacing and row height in file lists and grids</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="212"/>
+        <location filename="../qml/settings/FilesTab.qml" line="212"/>
+        <source>Compact</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="213"/>
+        <source>Comfortable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="213"/>
+        <source>Normal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="214"/>
+        <location filename="../qml/settings/FilesTab.qml" line="214"/>
+        <source>Spacious</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="215"/>
+        <source>Show hidden files</source>
+        <translation>Tampilkan berkas tersembunyi</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="216"/>
+        <source>Display files and folders prefixed with a dot (Ctrl+H)</source>
+        <translation>Tampilkan berkas dan folder yang diawali titik (Ctrl+H)</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="230"/>
+        <source>Disambiguate duplicate names</source>
+        <translation>Bedakan nama duplikat</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="231"/>
+        <source>Display parent directory prefixes for search results with identical names</source>
+        <translation>Tampilkan awalan direktori induk untuk hasil pencarian dengan nama sama</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="265"/>
+        <source>Search inside file contents</source>
+        <translation>Cari di dalam isi berkas</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="266"/>
+        <source>Match text inside text and code files in subfolder searches (indexed, slightly slower)</source>
+        <translation>Cocokkan teks di dalam berkas teks dan kode pada pencarian subfolder (diindeks, sedikit lebih lambat)</translation>
+    </message>
+</context>
+<context>
+    <name>BehaviorTab</name>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="115"/>
+        <source>Open folders in</source>
+        <translation>Buka folder di</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="116"/>
+        <source>Where newly clicked directories should navigate</source>
+        <translation>Kemana direktori yang baru diklik</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="121"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="121"/>
+        <source>Current</source>
+        <translation>Saat ini</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="122"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="122"/>
+        <source>Split</source>
+        <translation>Terpisah</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="124"/>
+        <source>New Tab</source>
+        <extracomment>Short label for New Tab in folder opening segment control. Must stay short.</extracomment>
+        <translation>Tab Baru</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="124"/>
+        <source>Tab</source>
+        <translation>Tab</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="136"/>
+        <source>Click to open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="137"/>
+        <source>Choose whether a single click or a double click opens files and folders</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="142"/>
+        <source>Double-click</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="142"/>
+        <source>Double</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="143"/>
+        <source>Single-click</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="143"/>
+        <source>Single</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="155"/>
+        <source>Open archives on Enter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="156"/>
+        <source>Choose whether pressing Enter or double-clicking an archive browses, extracts, or opens it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="161"/>
+        <source>Browse</source>
+        <translation type="unfinished">Jelajahi</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="162"/>
+        <source>Extract</source>
+        <translation type="unfinished">Ekstrak</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="163"/>
+        <source>Default App</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="175"/>
+        <source>Left-click drag action</source>
+        <translation>Aksi seret klik kiri</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="176"/>
+        <source>Choose whether dragging on empty space creates a selection box or pans the view</source>
+        <translation>Pilih apakah menyeret pada ruang kosong membuat kotak seleksi atau menggeser tampilan</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="181"/>
+        <source>Selection Box</source>
+        <translation>Kotak Seleksi</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="182"/>
+        <source>Pan View</source>
+        <translation>Geser Tampilan</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="194"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="205"/>
+        <source>Scroll strength</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="195"/>
+        <source>Adjust wheel and touchpad scrolling sensitivity (33% is original speed)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="251"/>
+        <source>Click selected item to rename</source>
+        <translation>Klik item yang dipilih untuk mengganti nama</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="252"/>
+        <source>Clicking an already selected item triggers inline renaming (F2 always renames)</source>
+        <translation>Mengklik item yang sudah dipilih memicu ganti nama sebaris (F2 selalu mengganti nama)</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="284"/>
+        <source>Restore session on launch</source>
+        <translation>Pulihkan sesi saat peluncuran</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="285"/>
+        <source>Automatically reopen tabs, visited folders, and split panes on startup</source>
+        <translation>Otomatis buka kembali tab, folder yang dikunjungi, dan panel terpisah saat startup</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="295"/>
+        <source>Open in new window</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="296"/>
+        <source>Open folders in a new window instead of a tab in the running instance</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>DefaultAppsTab</name>
+    <message>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="88"/>
+        <source>%1 (not installed)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="313"/>
+        <source>Terminal emulator</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="314"/>
+        <source>Used by Open in Terminal; System default follows your desktop settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="365"/>
+        <source>Other file types</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="366"/>
+        <source>Less common types show up here once you open one in Loaf</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AccessibilityTab</name>
+    <message>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="52"/>
+        <source>Low-power mode</source>
+        <translation>Mode hemat daya</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="54"/>
+        <source>Low-end hardware detected (software rendering or constrained resources). Auto keeps performance mode active.</source>
+        <translation>Perangkat keras kelas bawah terdeteksi (rendering perangkat lunak atau sumber daya terbatas). Auto tetap mengaktifkan mode performa.</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="55"/>
+        <source>Disables background effects, blur masks, and complex transitions for older machines and battery savings</source>
+        <translation>Menonaktifkan efek latar, masker blur, dan transisi kompleks untuk mesin lama dan hemat baterai</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="61"/>
+        <source>A</source>
+        <translation>O</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="63"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="63"/>
+        <source>On</source>
+        <extracomment>Short label for On in low-power segment control. Must stay short.</extracomment>
+        <translation>Aktif</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="65"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="65"/>
+        <source>Off</source>
+        <extracomment>Short label for Off in low-power segment control. Must stay short.</extracomment>
+        <translation>Nonaktif</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="77"/>
+        <source>Reduce motion</source>
+        <translation>Kurangi gerakan</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="78"/>
+        <source>Disable spring animations, slide transitions, and layout micro-effects</source>
+        <translation>Nonaktifkan animasi pegas, transisi geser, dan efek mikro tata letak</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="106"/>
+        <source>Background decorative shapes</source>
+        <translation>Bentuk dekoratif latar</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="107"/>
+        <source>Display floating ambient gradient shapes in the window background</source>
+        <translation>Tampilkan bentuk gradien ambien mengambang di latar jendela</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="192"/>
+        <source>High contrast</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="193"/>
+        <source>Increase contrast across all text, borders, and interactive surfaces for improved readability</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="226"/>
+        <source>Show tooltips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="227"/>
+        <source>Reveal a hover label after one second on controls that only show an icon</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 </TS>

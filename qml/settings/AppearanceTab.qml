@@ -21,36 +21,32 @@ ColumnLayout {
     }
 
     readonly property bool matchTheme: matches(qsTr("theme appearance light dark auto mode color scheme"))
-    readonly property bool matchOpacity: matches(qsTr("background opacity panel backing transparency translucent translucency frosted blur appearance submenu submenus menus"))
     readonly property bool matchPalette: matches(qsTr("theme palette accent colors wallpaper catppuccin nord tokyonight gruvbox rosepine amber lavender violet ricing"))
+    readonly property bool matchOpacity: matches(qsTr("background opacity panel backing transparency translucent translucency frosted blur appearance submenu submenus menus"))
+    readonly property bool matchOutlines: matches(qsTr("outline outlines border borders edge edges chrome intensity thickness stroke strength"))
     readonly property bool matchIconStyle: matches(qsTr("icon style vector phosphor system adwaita desktop theme custom installed papirus breeze"))
     readonly property bool matchIconWeight: matches(qsTr("phosphor weight variant thin light regular bold fill duotone stroke thickness"))
     readonly property bool matchIconColor: matches(qsTr("icon color colour tint colorize colorise accent monochrome folders files all none hue saturation"))
-    readonly property bool matchOutlines: matches(qsTr("outline outlines border borders edge edges chrome intensity thickness stroke strength"))
     readonly property bool matchTopBar: matches(qsTr("top bar toolbar operations undo redo new tab new window path bar chips text breadcrumb"))
-    readonly property bool matchThisPc: matches(qsTr("this pc computer hostname name label device system"))
     readonly property bool matchMenus: matches(qsTr("menus context menu right click sidebar customize places navigation layout minimal"))
-    readonly property bool matchLanguage: matches(qsTr("language locale translation bahasa indonesia"))
-    readonly property bool matchFontChoice: matches(qsTr("font chooser typography typeface opendyslexic dyslexic google flex sans system custom family monospace weight accessibility"))
+    readonly property bool matchThisPc: matches(qsTr("this pc computer hostname name label device system"))
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchTheme ? 1 : 0) + (matchOpacity ? 1 : 0) + (matchOutlines ? 1 : 0) + (matchPalette ? 1 : 0)
-            + (matchIconStyle ? 1 : 0) + (matchIconWeight ? 1 : 0) + (matchIconColor ? 1 : 0) + (matchTopBar ? 1 : 0)
-            + (matchThisPc ? 1 : 0) + (matchMenus ? 1 : 0) + (matchLanguage ? 1 : 0) + (matchFontChoice ? 1 : 0))
+        ? ((matchTheme ? 1 : 0) + (matchPalette ? 1 : 0) + (matchOpacity ? 1 : 0) + (matchOutlines ? 1 : 0) + (matchIconStyle ? 1 : 0) + (matchIconWeight ? 1 : 0) + (matchIconColor ? 1 : 0) + (matchTopBar ? 1 : 0) + (matchMenus ? 1 : 0) + (matchThisPc ? 1 : 0))
         : 0
-    readonly property var languageOptions: [{ value: "", label: qsTr("System default") }].concat(JSON.parse(core.available_languages() || "[]"))
 
     Layout.fillWidth: true
     spacing: 16
 
-    // Category 1: Appearance
+    // Theme: light/dark and the accent palette
     SettingCard {
-        visible: root.matchTheme || root.matchOpacity || root.matchOutlines || root.matchFontChoice
-        title: qsTr("Appearance")
-        subtitle: qsTr("Window colors, translucency, chrome outlines and typography")
+        visible: root.matchTheme || root.matchPalette
+        title: qsTr("Theme")
+        subtitle: qsTr("Color scheme and accent palette")
         icon: "palette"
 
         SettingRow {
+            id: schemeRow
             visible: root.matchTheme
             icon: "circle-half"
             title: qsTr("Color scheme")
@@ -68,224 +64,13 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { visible: root.matchTheme && root.matchOpacity }
-
-        SettingRow {
-            visible: root.matchOpacity
-            icon: "drop"
-            title: qsTr("Background opacity")
-            subtitle: theme.lowPower
-                ? qsTr("Disabled in low-power mode")
-                : (theme.backgroundOpacity < 0.999 && !nativeBridge.alphaBuffer
-                    ? qsTr("Restart Loaf to apply transparency")
-                    : qsTr("Fades the window itself so the desktop shows through margins and gaps"))
-
-            LoafSlider {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
-                from: 0.0
-                to: 1.0
-                stepSize: 0.01
-                value: theme.backgroundOpacity
-                enabled: !theme.lowPower
-                formatPercent: true
-                accessibleName: qsTr("Background opacity")
-                onMoved: function(v) { theme.backgroundOpacity = v; }
-            }
-        }
-
-        SettingDivider { visible: root.matchOpacity }
-
-        SettingRow {
-            visible: root.matchOpacity
-            icon: "square-half"
-            title: qsTr("Panel backing opacity")
-            subtitle: theme.lowPower
-                ? qsTr("Disabled in low-power mode")
-                : qsTr("Fades file panes, sidebar and cards while keeping text and icons solid")
-
-            LoafSlider {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
-                from: 0.0
-                to: 1.0
-                stepSize: 0.01
-                value: theme.panelOpacity
-                enabled: !theme.lowPower
-                formatPercent: true
-                accessibleName: qsTr("Panel backing opacity")
-                onMoved: function(v) { theme.panelOpacity = v; }
-            }
-        }
-
-        SettingDivider { visible: root.matchOpacity }
-
-        SettingRow {
-            visible: root.matchOpacity
-            icon: "stack"
-            title: qsTr("Submenu translucency")
-            subtitle: theme.lowPower
-                ? qsTr("Disabled in low-power mode")
-                : qsTr("Uses panel backing opacity for menus and submenus")
-
-            LoafSwitch {
-                checked: theme.submenuEffects
-                enabled: !theme.lowPower
-                Accessible.name: qsTr("Submenu translucency")
-                onToggled: function(c) { theme.submenuEffects = c; }
-            }
-        }
-
-        SettingDivider { visible: root.matchOutlines }
-
-        SettingRow {
-            visible: root.matchOutlines
-            icon: "frame-corners"
-            title: qsTr("Outlines")
-            subtitle: qsTr("Draw borders around floating pills, cards and inputs. Intensity controls how strong they read")
-
-            LoafSwitch {
-                checked: theme.showOutlines
-                onToggled: function(c) { theme.showOutlines = c; }
-            }
-        }
-
-        SettingDivider { visible: root.matchOutlines && theme.showOutlines }
-
-        SettingRow {
-            visible: root.matchOutlines && theme.showOutlines
-            icon: "squares-four"
-            title: qsTr("Outline intensity")
-            subtitle: qsTr("How visible the outline borders are, from faint to strong")
-
-            LoafSlider {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
-                from: 10.0
-                to: 100.0
-                stepSize: 5
-                value: theme.outlineIntensity
-                enabled: theme.showOutlines
-                accessibleName: qsTr("Outline intensity")
-                onMoved: function(v) { theme.outlineIntensity = v; }
-            }
-        }
-
-        SettingDivider { visible: root.matchOutlines && root.matchFontChoice }
-
-        SettingRow {
-            visible: root.matchFontChoice
-            icon: "text-t"
-            title: qsTr("Font chooser")
-            subtitle: qsTr("Choose the interface typography (System uses the default desktop font)")
-
-            LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
-                options: [
-                    { value: "system", label: qsTr("System"), shortLabel: qsTr("System") },
-                    { value: "google_flex", label: qsTr("Google Flex Sans"), shortLabel: qsTr("Flex") },
-                    { value: "opendyslexic", label: qsTr("OpenDyslexic"), shortLabel: qsTr("Dyslexic") },
-                    { value: "custom", label: qsTr("Custom"), shortLabel: qsTr("Custom") }
-                ]
-                value: theme.fontChoice
-                onSelected: function(v) { theme.fontChoice = v; }
-            }
-        }
-
-        SettingRow {
-            visible: root.matchFontChoice && theme.fontChoice === "custom"
-            icon: "text-aa"
-            title: qsTr("Custom font family")
-            subtitle: qsTr("Pick any installed system font for the interface")
-
-            LoafSelect {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 260
-                accessibleName: qsTr("Custom font family")
-                options: (theme.fontChoice === "custom" && typeof nativeBridge !== "undefined" && nativeBridge)
-                    ? [{ value: "", label: qsTr("System Default") }].concat(
-                        nativeBridge.systemFontFamilies().map(function (f) { return { value: f, label: f }; })
-                      )
-                    : [{ value: "", label: qsTr("System Default") }]
-                value: theme.customFontFamily
-                onSelected: function(v) { theme.customFontFamily = v; }
-            }
-        }
-
-        SettingDivider { visible: root.matchFontChoice }
-
-        SettingRow {
-            visible: root.matchFontChoice
-            icon: "code"
-            title: qsTr("Monospace font")
-            subtitle: qsTr("Font used for paths, permissions, checksums, and terminal commands")
-
-            LoafSelect {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 260
-                accessibleName: qsTr("Monospace font")
-                options: (typeof nativeBridge !== "undefined" && nativeBridge)
-                    ? [{ value: "", label: qsTr("System Monospace") }].concat(
-                        nativeBridge.monospaceFontFamilies().map(function (f) { return { value: f, label: f }; })
-                      )
-                    : [{ value: "", label: qsTr("System Monospace") }]
-                value: theme.monoFontFamily
-                onSelected: function(v) { theme.monoFontFamily = v; }
-            }
-        }
-
-        SettingDivider { visible: root.matchFontChoice }
-
-        SettingRow {
-            visible: root.matchFontChoice
-            icon: "text-b"
-            title: qsTr("Font weight")
-            subtitle: qsTr("Adjust text stroke weight from light to bold across the interface")
-
-            LoafSlider {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
-                from: 200
-                to: 800
-                stepSize: 100
-                value: theme.fontWeight
-                customValueText: theme.weightName(theme.fontWeight)
-                accessibleName: qsTr("Font weight")
-                onMoved: function(v) { theme.fontWeight = Math.round(v); }
-            }
-        }
-    }
-
-    // Category: Language
-    SettingCard {
-        visible: root.matchLanguage
-        title: qsTr("Language")
-        subtitle: core.language_overridden_by_env() ? qsTr("Set by the LOAF_LANG environment variable") : qsTr("Applies immediately")
-        icon: "translate"
-
-        SettingRow {
-            visible: true
-            icon: "translate"
-            title: qsTr("Language")
-            subtitle: core.language_overridden_by_env() ? qsTr("Set by the LOAF_LANG environment variable") : qsTr("Applies immediately")
-
-            LoafSelect {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 260
-                accessibleName: qsTr("Language")
-                options: root.languageOptions
-                value: core.language_overridden_by_env() ? core.effective_language() : theme.language
-                enabled: !core.language_overridden_by_env()
-                onSelected: function(v) {
-                    theme.language = v;
-                    core.set_language(v);
-                }
-            }
-        }
-    }
-
-    // Category 2: Color Palette
-    SettingCard {
-        visible: root.matchPalette
-        title: qsTr("Color palette")
-        subtitle: qsTr("Wallpaper color extraction or curated Material 3 palettes")
-        icon: "paint-brush"
+        SettingDivider { visible: schemeRow.visible && root.matchPalette }
 
         Flow {
             id: palFlow
+            visible: root.matchPalette
+            Layout.topMargin: 12
+            Layout.bottomMargin: 12
             Layout.fillWidth: true
             spacing: 10
 
@@ -369,7 +154,7 @@ ColumnLayout {
         }
 
         SettingRow {
-            visible: theme.accentName === "wallpaper"
+            visible: root.matchPalette && theme.accentName === "wallpaper"
                 && theme.availableWallpaperPaletteSources.length > 0
             icon: "image"
             title: qsTr("Wallpaper palette source")
@@ -391,7 +176,113 @@ ColumnLayout {
         }
     }
 
-    // Category 3: Icons
+    // Surfaces: window translucency and outlines
+    SettingCard {
+        visible: root.matchOpacity || root.matchOutlines
+        title: qsTr("Surfaces")
+        subtitle: qsTr("Window translucency and outline borders")
+        icon: "drop"
+
+        SettingRow {
+            visible: root.matchOpacity
+            icon: "drop"
+            title: qsTr("Background opacity")
+            subtitle: theme.lowPower
+                ? qsTr("Disabled in low-power mode")
+                : (theme.backgroundOpacity < 0.999 && !nativeBridge.alphaBuffer
+                    ? qsTr("Restart Loaf to apply transparency")
+                    : qsTr("Fades the window itself so the desktop shows through margins and gaps"))
+
+            LoafSlider {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
+                from: 0.0
+                to: 1.0
+                stepSize: 0.01
+                value: theme.backgroundOpacity
+                enabled: !theme.lowPower
+                formatPercent: true
+                accessibleName: qsTr("Background opacity")
+                onMoved: function(v) { theme.backgroundOpacity = v; }
+            }
+        }
+
+        SettingDivider { visible: root.matchOpacity }
+
+        SettingRow {
+            visible: root.matchOpacity
+            icon: "square-half"
+            title: qsTr("Panel backing opacity")
+            subtitle: theme.lowPower
+                ? qsTr("Disabled in low-power mode")
+                : qsTr("Fades file panes, sidebar and cards while keeping text and icons solid")
+
+            LoafSlider {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
+                from: 0.0
+                to: 1.0
+                stepSize: 0.01
+                value: theme.panelOpacity
+                enabled: !theme.lowPower
+                formatPercent: true
+                accessibleName: qsTr("Panel backing opacity")
+                onMoved: function(v) { theme.panelOpacity = v; }
+            }
+        }
+
+        SettingDivider { visible: root.matchOpacity }
+
+        SettingRow {
+            visible: root.matchOpacity
+            icon: "stack"
+            title: qsTr("Submenu translucency")
+            subtitle: theme.lowPower
+                ? qsTr("Disabled in low-power mode")
+                : qsTr("Uses panel backing opacity for menus and submenus")
+
+            LoafSwitch {
+                checked: theme.submenuEffects
+                enabled: !theme.lowPower
+                Accessible.name: qsTr("Submenu translucency")
+                onToggled: function(c) { theme.submenuEffects = c; }
+            }
+        }
+
+        SettingDivider { visible: root.matchOpacity && root.matchOutlines }
+
+        SettingRow {
+            visible: root.matchOutlines
+            icon: "frame-corners"
+            title: qsTr("Outlines")
+            subtitle: qsTr("Draw borders around floating pills, cards and inputs. Intensity controls how strong they read")
+
+            LoafSwitch {
+                checked: theme.showOutlines
+                onToggled: function(c) { theme.showOutlines = c; }
+            }
+        }
+
+        SettingDivider { visible: root.matchOutlines && theme.showOutlines }
+
+        SettingRow {
+            visible: root.matchOutlines && theme.showOutlines
+            icon: "squares-four"
+            title: qsTr("Outline intensity")
+            subtitle: qsTr("How visible the outline borders are, from faint to strong")
+
+            LoafSlider {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
+                from: 10.0
+                to: 100.0
+                stepSize: 5
+                value: theme.outlineIntensity
+                enabled: theme.showOutlines
+                accessibleName: qsTr("Outline intensity")
+                onMoved: function(v) { theme.outlineIntensity = v; }
+            }
+        }
+    }
+
+    // Icons
     SettingCard {
         visible: (theme.showExperimentalIcons && root.matchIconStyle) || (theme.iconSource === "phosphor" && root.matchIconWeight) || root.matchIconColor
         title: qsTr("Icons")
@@ -549,11 +440,11 @@ ColumnLayout {
         }
     }
 
-    // Category 4: Top Bar & Navigation
+    // Top bar
     SettingCard {
         visible: root.matchTopBar
-        title: qsTr("Top Bar & Navigation")
-        subtitle: qsTr("Toolbar actions, path display, and tab controls")
+        title: qsTr("Top Bar")
+        subtitle: qsTr("Toolbar buttons and path display")
         icon: "browser"
 
         SettingRow {
@@ -623,40 +514,15 @@ ColumnLayout {
         }
     }
 
-    // Category 5: This PC
+    // Sidebar & menus
     SettingCard {
-        visible: root.matchThisPc
-        title: qsTr("This PC")
-        subtitle: qsTr("Name and identity of the system location")
-        icon: "desktop"
-
-        SettingRow {
-            icon: "desktop"
-            title: qsTr("Display name")
-            subtitle: qsTr("Custom label for the This PC page, tab, and sidebar entry. Leave empty to use the hostname (%1)")
-                .arg((typeof core !== "undefined" && core && core.hostname.length > 0) ? core.hostname : qsTr("This PC"))
-
-            LoafTextField {
-                id: pcNameField
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 260
-                text: (typeof core !== "undefined" && core) ? core.pc_name : ""
-                placeholderText: (typeof core !== "undefined" && core && core.hostname.length > 0) ? core.hostname : qsTr("This PC")
-                onEditingFinished: if (typeof core !== "undefined" && core && text.trim() !== core.pc_name)
-                    core.set_pc_custom_name(text.trim())
-                onAccepted: if (typeof core !== "undefined" && core)
-                    core.set_pc_custom_name(text.trim())
-            }
-        }
-    }
-
-    // Category 6: Menus & Sidebar
-    SettingCard {
-        visible: root.matchMenus
-        title: qsTr("Menus & Sidebar")
-        subtitle: qsTr("Context menus and left sidebar rail pins")
+        visible: root.matchMenus || root.matchThisPc
+        title: qsTr("Sidebar & Menus")
+        subtitle: qsTr("Sidebar contents, This PC name and context menus")
         icon: "sliders"
 
         SettingRow {
+            visible: root.matchMenus
             icon: "list-bullets"
             title: qsTr("Context menu layout")
             subtitle: qsTr("Minimal hides common shortcuts like cut, copy, and delete to keep menus compact")
@@ -693,9 +559,10 @@ ColumnLayout {
             }
         }
 
-        SettingDivider {}
+        SettingDivider { visible: root.matchMenus }
 
         SettingRow {
+            visible: root.matchMenus
             icon: "sidebar-simple"
             title: qsTr("Navigation sidebar")
             subtitle: qsTr("Reorder, pin, or hide drives, standard locations, and custom bookmarks")
@@ -708,9 +575,10 @@ ColumnLayout {
             }
         }
 
-        SettingDivider {}
+        SettingDivider { visible: root.matchMenus }
 
         SettingRow {
+            visible: root.matchMenus
             icon: "hard-drive"
             title: qsTr("Show internal drives")
             subtitle: qsTr("Display internal storage disks and partitions in the navigation rail")
@@ -718,6 +586,27 @@ ColumnLayout {
             LoafSwitch {
                 checked: theme.sidebarShowInternalDrives
                 onToggled: function(c) { theme.sidebarShowInternalDrives = c; }
+            }
+        }
+
+        SettingDivider { visible: root.matchMenus && root.matchThisPc }
+
+        SettingRow {
+            visible: root.matchThisPc
+            icon: "desktop"
+            title: qsTr("Display name")
+            subtitle: qsTr("Custom label for the This PC page, tab, and sidebar entry. Leave empty to use the hostname (%1)")
+                .arg((typeof core !== "undefined" && core && core.hostname.length > 0) ? core.hostname : qsTr("This PC"))
+
+            LoafTextField {
+                id: pcNameField
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 260
+                text: (typeof core !== "undefined" && core) ? core.pc_name : ""
+                placeholderText: (typeof core !== "undefined" && core && core.hostname.length > 0) ? core.hostname : qsTr("This PC")
+                onEditingFinished: if (typeof core !== "undefined" && core && text.trim() !== core.pc_name)
+                    core.set_pc_custom_name(text.trim())
+                onAccepted: if (typeof core !== "undefined" && core)
+                    core.set_pc_custom_name(text.trim())
             }
         }
     }

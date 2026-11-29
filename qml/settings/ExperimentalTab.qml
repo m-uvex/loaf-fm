@@ -41,7 +41,7 @@ ColumnLayout {
             visible: root.matchIcons
             icon: "shapes"
             title: qsTr("Extended icon styles")
-            subtitle: qsTr("Unlock system desktop themes, Adwaita vector icons, and third-party icon packs in Interface settings")
+            subtitle: qsTr("Unlock system desktop themes, Adwaita vector icons, and third-party icon packs in Appearance settings")
 
             LoafSwitch {
                 id: expIconSwitch

@@ -14,25 +14,30 @@ Item {
 
     readonly property bool isCompact: width < 660
 
-    // Main tabs displayed in the scrollable list
+    // Tab order in the rail. `index` is the stable tab id used by
+    // window.settingsTab and the settings:// URL slugs in main.qml.
+    readonly property int aboutIndex: 10
     readonly property var mainTabsModel: {
         var t = [
-            { id: "interface", index: 0, name: qsTr("Interface"), iconName: "palette", subtitle: qsTr("Theme, appearance, top bar and icon styling") },
-            { id: "behavior", index: 1, name: qsTr("Behavior"), iconName: "gear", subtitle: qsTr("Folder opening, drag behavior, and session restore") },
-            { id: "accessibility", index: 2, name: qsTr("Accessibility"), iconName: "person-arms-spread", subtitle: qsTr("Performance, motion, scaling and background effects") }
+            { id: "appearance", index: 0, name: qsTr("Appearance"), iconName: "palette", subtitle: qsTr("Theme, surfaces, icons, top bar and sidebar") },
+            { id: "text", index: 1, name: qsTr("Text & Language"), iconName: "text-aa", subtitle: qsTr("Fonts, text size and interface language") },
+            { id: "files", index: 2, name: qsTr("Files & Views"), iconName: "squares-four", subtitle: qsTr("Density, icon size, thumbnails and what shows in folders") },
+            { id: "behavior", index: 3, name: qsTr("Behavior"), iconName: "cursor-click", subtitle: qsTr("Opening, mouse and scrolling, and startup") },
+            { id: "apps", index: 4, name: qsTr("Default Apps"), iconName: "app-window", subtitle: qsTr("Terminal, file type handlers and integrations") },
+            { id: "accessibility", index: 5, name: qsTr("Accessibility"), iconName: "person-arms-spread", subtitle: qsTr("Contrast, tooltips, motion and performance") },
+            { id: "network", index: 6, name: qsTr("Network"), iconName: "network", subtitle: qsTr("Saved network drives and auto discovery") }
         ];
         if (theme.shareViaLinkEnabled) {
-            t.push({ id: "share", index: 5, name: qsTr("Share"), iconName: "share-network", subtitle: qsTr("Cloudflare tunnel file hosting and active streams") });
+            t.push({ id: "share", index: 7, name: qsTr("Share"), iconName: "share-network", subtitle: qsTr("Cloudflare tunnel file hosting and active streams") });
         }
-        t.push({ id: "network", index: 6, name: qsTr("Network"), iconName: "network", subtitle: qsTr("Saved network drives and auto discovery") });
-        t.push({ id: "experimental", index: 3, name: qsTr("Experimental"), iconName: "sparkle", subtitle: qsTr("Preview features, advanced archives and link sharing") });
-        t.push({ id: "shortcuts", index: 7, name: qsTr("Shortcuts"), iconName: "keyboard", subtitle: qsTr("Customize keyboard shortcuts across Loaf") });
+        t.push({ id: "shortcuts", index: 8, name: qsTr("Shortcuts"), iconName: "keyboard", subtitle: qsTr("Customize keyboard shortcuts across Loaf") });
+        t.push({ id: "experimental", index: 9, name: qsTr("Experimental"), iconName: "sparkle", subtitle: qsTr("Preview features that unlock extra settings") });
         return t;
     }
 
     readonly property var allTabsModel: {
         var all = [].concat(mainTabsModel);
-        all.push({ id: "about", index: 4, name: qsTr("About Loaf"), iconName: "bread", subtitle: qsTr("Version info, credits, and links") });
+        all.push({ id: "about", index: aboutIndex, name: qsTr("About Loaf"), iconName: "bread", subtitle: qsTr("Version info, credits, and links") });
         return all;
     }
 
@@ -43,29 +48,34 @@ Item {
         return allTabsModel[0];
     }
 
-    readonly property int totalMatches: tabInterface.matchCount
-        + tabBehavior.matchCount
-        + tabAccessibility.matchCount
-        + tabExperimental.matchCount
+    readonly property var tabItems: ({
+        appearance: tabAppearance, text: tabText, files: tabFiles, behavior: tabBehavior,
+        apps: tabApps, accessibility: tabAccessibility, network: tabNetwork,
+        share: tabShare, shortcuts: tabShortcuts, experimental: tabExperimental, about: tabAbout
+    })
+
+    readonly property int totalMatches: tabAppearance.matchCount + tabText.matchCount
+        + tabFiles.matchCount + tabBehavior.matchCount + tabApps.matchCount
+        + tabAccessibility.matchCount + tabNetwork.matchCount
         + (theme.shareViaLinkEnabled ? tabShare.matchCount : 0)
-        + tabNetwork.matchCount
-        + tabShortcuts.matchCount
-        + tabAbout.matchCount
+        + tabShortcuts.matchCount + tabExperimental.matchCount + tabAbout.matchCount
 
     function getTabMatchCount(tabId) {
-        if (tabId === "interface") return tabInterface.matchCount;
-        if (tabId === "behavior") return tabBehavior.matchCount;
-        if (tabId === "accessibility") return tabAccessibility.matchCount;
-        if (tabId === "experimental") return tabExperimental.matchCount;
-        if (tabId === "share") return tabShare.matchCount;
-        if (tabId === "network") return tabNetwork.matchCount;
-        if (tabId === "shortcuts") return tabShortcuts.matchCount;
-        if (tabId === "about") return tabAbout.matchCount;
-        return 0;
+        var t = tabItems[tabId];
+        return t ? t.matchCount : 0;
+    }
+
+    // A tab page is shown when it is the active tab, or when a search is
+    // running and it has matches.
+    function tabShown(index, matchCount) {
+        return searchQuery.length > 0 ? matchCount > 0 : activeTab === index;
+    }
+    function tabRevealed(index) {
+        return searchQuery.length > 0 || activeTab === index;
     }
 
     function updateHighlight() {
-        if (settingsView.activeTab === 4) {
+        if (settingsView.activeTab === settingsView.aboutIndex) {
             var ptAbout = aboutNavBtn.mapToItem(navRail, 0, 0);
             selectionHighlight.targetY = ptAbout.y;
             return;
@@ -324,7 +334,7 @@ Item {
                     Layout.preferredHeight: 44
                     height: 44
 
-                    readonly property bool isCurrent: settingsView.activeTab === 4
+                    readonly property bool isCurrent: settingsView.activeTab === settingsView.aboutIndex
                     readonly property bool isHovered: aboutMouse.containsMouse
                     readonly property int aboutMatches: settingsView.getTabMatchCount("about")
 
@@ -397,7 +407,7 @@ Item {
                                 settingsView.searchCleared();
                                 settingsView.searchQuery = "";
                             }
-                            settingsView.activeTab = 4;
+                            settingsView.activeTab = settingsView.aboutIndex;
                         }
                     }
                 }
@@ -518,124 +528,135 @@ Item {
                         }
                     }
 
-                    // Tab 0: Interface
-                    InterfaceTab {
-                        id: tabInterface
+                    AppearanceTab {
+                        id: tabAppearance
                         searchQuery: settingsView.searchQuery
-                        visible: settingsView.searchQuery.length > 0
-                            ? (tabInterface.matchCount > 0)
-                            : (settingsView.activeTab === 0)
-                        opacity: (settingsView.searchQuery.length > 0 || settingsView.activeTab === 0) ? 1.0 : 0.0
+                        visible: settingsView.tabShown(0, tabAppearance.matchCount)
+                        opacity: settingsView.tabRevealed(0) ? 1.0 : 0.0
                         transform: Translate {
-                            y: (settingsView.searchQuery.length > 0 || settingsView.activeTab === 0) ? 0 : 8
+                            y: settingsView.tabRevealed(0) ? 0 : 8
                             Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                         }
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                     }
 
-                    // Tab 1: Behavior
+                    TextTab {
+                        id: tabText
+                        searchQuery: settingsView.searchQuery
+                        visible: settingsView.tabShown(1, tabText.matchCount)
+                        opacity: settingsView.tabRevealed(1) ? 1.0 : 0.0
+                        transform: Translate {
+                            y: settingsView.tabRevealed(1) ? 0 : 8
+                            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    }
+
+                    FilesTab {
+                        id: tabFiles
+                        searchQuery: settingsView.searchQuery
+                        visible: settingsView.tabShown(2, tabFiles.matchCount)
+                        opacity: settingsView.tabRevealed(2) ? 1.0 : 0.0
+                        transform: Translate {
+                            y: settingsView.tabRevealed(2) ? 0 : 8
+                            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    }
+
                     BehaviorTab {
                         id: tabBehavior
                         searchQuery: settingsView.searchQuery
-                        visible: settingsView.searchQuery.length > 0
-                            ? (tabBehavior.matchCount > 0)
-                            : (settingsView.activeTab === 1)
-                        opacity: (settingsView.searchQuery.length > 0 || settingsView.activeTab === 1) ? 1.0 : 0.0
+                        visible: settingsView.tabShown(3, tabBehavior.matchCount)
+                        opacity: settingsView.tabRevealed(3) ? 1.0 : 0.0
                         transform: Translate {
-                            y: (settingsView.searchQuery.length > 0 || settingsView.activeTab === 1) ? 0 : 8
+                            y: settingsView.tabRevealed(3) ? 0 : 8
                             Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                         }
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                     }
 
-                    // Tab 2: Accessibility
+                    DefaultAppsTab {
+                        id: tabApps
+                        searchQuery: settingsView.searchQuery
+                        visible: settingsView.tabShown(4, tabApps.matchCount)
+                        opacity: settingsView.tabRevealed(4) ? 1.0 : 0.0
+                        transform: Translate {
+                            y: settingsView.tabRevealed(4) ? 0 : 8
+                            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    }
+
                     AccessibilityTab {
                         id: tabAccessibility
                         searchQuery: settingsView.searchQuery
-                        visible: settingsView.searchQuery.length > 0
-                            ? (tabAccessibility.matchCount > 0)
-                            : (settingsView.activeTab === 2)
-                        opacity: (settingsView.searchQuery.length > 0 || settingsView.activeTab === 2) ? 1.0 : 0.0
+                        visible: settingsView.tabShown(5, tabAccessibility.matchCount)
+                        opacity: settingsView.tabRevealed(5) ? 1.0 : 0.0
                         transform: Translate {
-                            y: (settingsView.searchQuery.length > 0 || settingsView.activeTab === 2) ? 0 : 8
+                            y: settingsView.tabRevealed(5) ? 0 : 8
                             Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                         }
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                     }
 
-                    // Tab 5: Share (only when Cloudflare sharing is enabled)
-                    ShareTab {
-                        id: tabShare
-                        searchQuery: settingsView.searchQuery
-                        visible: theme.shareViaLinkEnabled
-                            && (settingsView.searchQuery.length > 0
-                                ? (tabShare.matchCount > 0)
-                                : (settingsView.activeTab === 5))
-                        opacity: (settingsView.searchQuery.length > 0 || settingsView.activeTab === 5) ? 1.0 : 0.0
-                        transform: Translate {
-                            y: (settingsView.searchQuery.length > 0 || settingsView.activeTab === 5) ? 0 : 8
-                            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                        }
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                    }
-
-                    // Tab 6: Network
                     NetworkTab {
                         id: tabNetwork
                         searchQuery: settingsView.searchQuery
                         onOpenNetworkEditorRequested: function(p) { settingsView.openNetworkEditorRequested(p); }
                         onRemoveNetworkDriveRequested: function(id, l) { settingsView.removeNetworkDriveRequested(id, l); }
-                        visible: settingsView.searchQuery.length > 0
-                            ? (tabNetwork.matchCount > 0)
-                            : (settingsView.activeTab === 6)
-                        opacity: (settingsView.searchQuery.length > 0 || settingsView.activeTab === 6) ? 1.0 : 0.0
+                        visible: settingsView.tabShown(6, tabNetwork.matchCount)
+                        opacity: settingsView.tabRevealed(6) ? 1.0 : 0.0
                         transform: Translate {
-                            y: (settingsView.searchQuery.length > 0 || settingsView.activeTab === 6) ? 0 : 8
+                            y: settingsView.tabRevealed(6) ? 0 : 8
                             Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                         }
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                     }
 
-                    // Tab 3: Experimental
-                    ExperimentalTab {
-                        id: tabExperimental
+                    ShareTab {
+                        id: tabShare
                         searchQuery: settingsView.searchQuery
-                        visible: settingsView.searchQuery.length > 0
-                            ? (tabExperimental.matchCount > 0)
-                            : (settingsView.activeTab === 3)
-                        opacity: (settingsView.searchQuery.length > 0 || settingsView.activeTab === 3) ? 1.0 : 0.0
+                        visible: theme.shareViaLinkEnabled && settingsView.tabShown(7, tabShare.matchCount)
+                        opacity: settingsView.tabRevealed(7) ? 1.0 : 0.0
                         transform: Translate {
-                            y: (settingsView.searchQuery.length > 0 || settingsView.activeTab === 3) ? 0 : 8
+                            y: settingsView.tabRevealed(7) ? 0 : 8
                             Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                         }
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                     }
 
-                    // Tab 7: Shortcuts
                     ShortcutsTab {
                         id: tabShortcuts
                         searchQuery: settingsView.searchQuery
-                        visible: settingsView.searchQuery.length > 0
-                            ? (tabShortcuts.matchCount > 0)
-                            : (settingsView.activeTab === 7)
-                        opacity: (settingsView.searchQuery.length > 0 || settingsView.activeTab === 7) ? 1.0 : 0.0
+                        visible: settingsView.tabShown(8, tabShortcuts.matchCount)
+                        opacity: settingsView.tabRevealed(8) ? 1.0 : 0.0
                         transform: Translate {
-                            y: (settingsView.searchQuery.length > 0 || settingsView.activeTab === 7) ? 0 : 8
+                            y: settingsView.tabRevealed(8) ? 0 : 8
                             Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                         }
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                     }
 
-                    // Tab 4: About
+                    ExperimentalTab {
+                        id: tabExperimental
+                        searchQuery: settingsView.searchQuery
+                        visible: settingsView.tabShown(9, tabExperimental.matchCount)
+                        opacity: settingsView.tabRevealed(9) ? 1.0 : 0.0
+                        transform: Translate {
+                            y: settingsView.tabRevealed(9) ? 0 : 8
+                            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    }
+
                     AboutTab {
                         id: tabAbout
                         searchQuery: settingsView.searchQuery
-                        visible: settingsView.searchQuery.length > 0
-                            ? (tabAbout.matchCount > 0)
-                            : (settingsView.activeTab === 4)
-                        opacity: (settingsView.searchQuery.length > 0 || settingsView.activeTab === 4) ? 1.0 : 0.0
+                        visible: settingsView.tabShown(settingsView.aboutIndex, tabAbout.matchCount)
+                        opacity: settingsView.tabRevealed(settingsView.aboutIndex) ? 1.0 : 0.0
                         transform: Translate {
-                            y: (settingsView.searchQuery.length > 0 || settingsView.activeTab === 4) ? 0 : 8
+                            y: settingsView.tabRevealed(settingsView.aboutIndex) ? 0 : 8
                             Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                         }
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }

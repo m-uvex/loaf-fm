@@ -21,93 +21,27 @@ ColumnLayout {
     }
 
     readonly property bool matchOpenDirs: matches("open folders directories navigation split view new tab current view")
-    readonly property bool matchArchives: matches("open archives zip tar 7z enter extract browse default app")
     readonly property bool matchClickToOpen: matches("click to open single click double click behavior folder file")
+    readonly property bool matchArchives: matches("open archives zip tar 7z enter extract browse default app")
+    readonly property bool matchNewWindow: matches("open in new window instance running tab folders")
     readonly property bool matchDrag: matches("left click drag action selection box pan scroll view rubberband marquee mouse")
     readonly property bool matchScrollStrength: matches("scroll scrolling speed strength wheel touchpad mouse sensitivity")
-    readonly property bool matchHidden: matches("show hidden files dot dotfiles folders")
-    readonly property bool matchDisambig: matches("disambiguate duplicate names parent folder prefix search")
     readonly property bool matchRename: matches("click rename inline single click")
-    readonly property bool matchSearch: matches("search file contents text inside")
-    readonly property bool matchSession: matches("session restore tabs remember last folder window startup launch new window instance open")
-    readonly property bool matchDefaultApps: matches("default apps applications folders directories text txt plain text png images image file type mime formats terminal emulator kitty ghostty foot alacritty wezterm konsole")
+    readonly property bool matchSession: matches("session restore tabs remember last folder window startup launch")
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchOpenDirs ? 1 : 0) + (matchArchives ? 1 : 0) + (matchClickToOpen ? 1 : 0) + (matchDrag ? 1 : 0) + (matchScrollStrength ? 1 : 0) + (matchHidden ? 1 : 0)
-            + (matchDisambig ? 1 : 0) + (matchRename ? 1 : 0) + (matchSearch ? 1 : 0) + (matchSession ? 1 : 0)
-            + (matchDefaultApps ? 1 : 0))
+        ? ((matchOpenDirs ? 1 : 0) + (matchClickToOpen ? 1 : 0) + (matchArchives ? 1 : 0) + (matchNewWindow ? 1 : 0) + (matchDrag ? 1 : 0) + (matchScrollStrength ? 1 : 0) + (matchRename ? 1 : 0) + (matchSession ? 1 : 0))
         : 0
-
-    property var mimeTypeOptions: []
-    property var terminalEmulatorOptions: []
-    property string selectedTerminalEmulator: ""
-
-    function loadAppOptions(mime) {
-        var apps = [];
-        try {
-            apps = JSON.parse(core.apps_for_mime(mime) || "[]");
-        } catch (e) {
-            console.warn("Could not load default applications for " + mime + ": " + e);
-        }
-        var options = [{ value: "", label: qsTr("System default") }];
-        var loaf = apps.filter(function(app) { return app.id === "loaf" || app.id.indexOf("loaf.") === 0; });
-        var others = apps.filter(function(app) { return loaf.indexOf(app) < 0; });
-        return options.concat(loaf.concat(others).map(function(app) {
-            return { value: app.id, label: app.name, iconUrl: app.icon };
-        }));
-    }
-
-    function loadDefaultAppSettings() {
-        if (typeof core === "undefined" || !core)
-            return;
-        loadTerminalEmulatorSettings();
-        try {
-            var types = JSON.parse(core.used_mime_types() || "[]");
-            mimeTypeOptions = types.map(function(type) {
-                return { mime: type.mime, label: type.label, icon: type.icon || "file", archive: !!type.archive };
-            });
-        } catch (e) {
-            console.warn("Could not load supported file types: " + e);
-            mimeTypeOptions = [];
-        }
-    }
-
-    function loadTerminalEmulatorSettings() {
-        var options = [{ value: "", label: qsTr("System default") }];
-        try {
-            var installed = JSON.parse(core.available_terminal_options_json() || "[]");
-            options = options.concat(installed);
-        } catch (e) {
-            console.warn("Could not load installed terminal emulators: " + e);
-        }
-        selectedTerminalEmulator = core.get_setting("preferredTerminal");
-        if (selectedTerminalEmulator.length > 0
-                && !options.some(function(option) { return option.value === selectedTerminalEmulator; })) {
-            options.push({
-                value: selectedTerminalEmulator,
-                label: qsTr("%1 (not installed)").arg(selectedTerminalEmulator)
-            });
-        }
-        terminalEmulatorOptions = options;
-    }
-
-    function saveTerminalEmulator(name) {
-        core.set_setting("preferredTerminal", name);
-        selectedTerminalEmulator = name;
-    }
-
-    onVisibleChanged: if (visible) loadDefaultAppSettings()
-    Component.onCompleted: loadDefaultAppSettings()
 
     Layout.fillWidth: true
     spacing: 16
 
-    // Category 1: Browsing & Navigation
+    // Opening: what a click or Enter does
     SettingCard {
-        visible: root.matchOpenDirs || root.matchArchives || root.matchClickToOpen || root.matchDrag || root.matchScrollStrength || root.matchHidden || root.matchDisambig
-        title: qsTr("Browsing & Navigation")
-        subtitle: qsTr("Folder opening mode, drag actions, and file visibility")
-        icon: "folder-notch-open"
+        visible: root.matchOpenDirs || root.matchClickToOpen || root.matchArchives || root.matchNewWindow
+        title: qsTr("Opening")
+        subtitle: qsTr("How folders, files and archives open")
+        icon: "folder-open"
 
         SettingRow {
             visible: root.matchOpenDirs
@@ -128,7 +62,7 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { visible: root.matchOpenDirs && (root.matchArchives || root.matchClickToOpen || root.matchDrag || root.matchHidden || root.matchDisambig) }
+        SettingDivider { visible: root.matchOpenDirs && root.matchClickToOpen }
 
         SettingRow {
             visible: root.matchClickToOpen
@@ -147,7 +81,7 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { visible: (root.matchOpenDirs || root.matchClickToOpen) && (root.matchArchives || root.matchDrag || root.matchHidden || root.matchDisambig) }
+        SettingDivider { visible: (root.matchOpenDirs || root.matchClickToOpen) && root.matchArchives }
 
         SettingRow {
             visible: root.matchArchives
@@ -167,7 +101,27 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { visible: (root.matchOpenDirs || root.matchClickToOpen || root.matchArchives) && (root.matchDrag || root.matchScrollStrength || root.matchHidden || root.matchDisambig) }
+        SettingDivider { visible: (root.matchOpenDirs || root.matchClickToOpen || root.matchArchives) && root.matchNewWindow }
+
+        SettingRow {
+            visible: root.matchNewWindow
+            icon: "app-window"
+            title: qsTr("Open in new window")
+            subtitle: qsTr("Open folders in a new window instead of a tab in the running instance")
+
+            LoafSwitch {
+                checked: typeof core !== "undefined" && core ? core.get_setting("openInNewWindow") !== "false" : true
+                onToggled: if (typeof core !== "undefined" && core) core.set_setting("openInNewWindow", checked ? "true" : "false")
+            }
+        }
+    }
+
+    // Mouse: pointer and wheel behavior
+    SettingCard {
+        visible: root.matchDrag || root.matchScrollStrength || root.matchRename
+        title: qsTr("Mouse & Scrolling")
+        subtitle: qsTr("Drag, scroll and click-to-rename")
+        icon: "cursor-click"
 
         SettingRow {
             visible: root.matchDrag
@@ -186,7 +140,7 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { visible: root.matchDrag && (root.matchScrollStrength || root.matchHidden || root.matchDisambig) }
+        SettingDivider { visible: root.matchDrag && root.matchScrollStrength }
 
         SettingRow {
             visible: root.matchScrollStrength
@@ -207,43 +161,7 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { visible: (root.matchDrag || root.matchScrollStrength) && (root.matchHidden || root.matchDisambig) }
-
-        SettingRow {
-            visible: root.matchHidden
-            icon: "eye"
-            title: qsTr("Show hidden files")
-            subtitle: qsTr("Display files and folders prefixed with a dot (Ctrl+H)")
-
-            LoafSwitch {
-                id: hiddenSwitch
-                checked: typeof window !== "undefined" ? window.showHidden : false
-                onToggled: if (typeof window !== "undefined") window.toggleShowHidden()
-            }
-        }
-
-        SettingDivider { visible: root.matchHidden && root.matchDisambig }
-
-        SettingRow {
-            visible: root.matchDisambig
-            icon: "text-t"
-            title: qsTr("Disambiguate duplicate names")
-            subtitle: qsTr("Display parent directory prefixes for search results with identical names")
-
-            LoafSwitch {
-                id: disambigSwitch
-                checked: typeof core !== "undefined" && core ? core.get_setting("disambiguate_duplicates") !== "false" : true
-                onToggled: if (typeof core !== "undefined" && core) core.set_setting("disambiguate_duplicates", checked ? "true" : "false")
-            }
-        }
-    }
-
-    // Category 2: File Operations
-    SettingCard {
-        visible: root.matchRename || root.matchSearch
-        title: qsTr("File Operations")
-        subtitle: qsTr("Inline rename triggers and content search")
-        icon: "gear-six"
+        SettingDivider { visible: (root.matchDrag || root.matchScrollStrength) && root.matchRename }
 
         SettingRow {
             visible: root.matchRename
@@ -256,30 +174,17 @@ ColumnLayout {
                 onToggled: function(c) { theme.clickToRename = c; }
             }
         }
-
-        SettingDivider { visible: root.matchRename && root.matchSearch }
-
-        SettingRow {
-            visible: root.matchSearch
-            icon: "file-text"
-            title: qsTr("Search inside file contents")
-            subtitle: qsTr("Match text inside text and code files in subfolder searches (indexed, slightly slower)")
-
-            LoafSwitch {
-                checked: theme.searchContents
-                onToggled: function(c) { theme.searchContents = c; }
-            }
-        }
     }
 
-    // Category 3: Session
+    // Startup
     SettingCard {
         visible: root.matchSession
-        title: qsTr("Session")
-        subtitle: qsTr("Window state and startup restoration")
+        title: qsTr("Startup")
+        subtitle: qsTr("What Loaf restores when it launches")
         icon: "clock-counter-clockwise"
 
         SettingRow {
+            visible: root.matchSession
             icon: "clock-counter-clockwise"
             title: qsTr("Restore session on launch")
             subtitle: qsTr("Automatically reopen tabs, visited folders, and split panes on startup")
@@ -288,105 +193,6 @@ ColumnLayout {
                 checked: typeof core !== "undefined" && core ? core.get_setting("restoreSession") !== "false" : true
                 onToggled: if (typeof core !== "undefined" && core) core.set_setting("restoreSession", checked ? "true" : "false")
             }
-        }
-
-        SettingRow {
-            icon: "app-window"
-            title: qsTr("Open in new window")
-            subtitle: qsTr("Open folders in a new window instead of a tab in the running instance")
-
-            LoafSwitch {
-                checked: typeof core !== "undefined" && core ? core.get_setting("openInNewWindow") !== "false" : true
-                onToggled: if (typeof core !== "undefined" && core) core.set_setting("openInNewWindow", checked ? "true" : "false")
-            }
-        }
-    }
-
-    SettingCard {
-        visible: root.matchDefaultApps
-        title: qsTr("Default Applications")
-        subtitle: qsTr("Choose a terminal emulator and file type applications")
-        icon: "app-window"
-
-        SettingRow {
-            icon: "terminal"
-            title: qsTr("Terminal emulator")
-            subtitle: qsTr("Used by Open in Terminal; System default follows your desktop settings")
-
-            LoafSelect {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 320
-                options: root.terminalEmulatorOptions
-                value: root.selectedTerminalEmulator
-                placeholder: qsTr("System default")
-                onSelected: function(name) { root.saveTerminalEmulator(name); }
-            }
-        }
-
-        Repeater {
-            model: root.mimeTypeOptions
-
-            SettingRow {
-                id: mimeRow
-                required property var modelData
-                property var appOptions: root.loadAppOptions(modelData.mime)
-                property string userApp: core.user_default_app_for_mime(modelData.mime)
-                readonly property string currentApp: userApp
-
-                // Archive rows only matter when "Opening archives" hands
-                // them to an app; Browse and Extract stay inside Loaf.
-                visible: !modelData.archive || theme.archiveOpenAction === "open"
-
-                function choose(id) {
-                    var mime = modelData.mime;
-                    if (id === "") {
-                        if (core.clear_default_mime_app(mime))
-                            userApp = "";
-                    } else if (core.set_default_mime_app(mime, id)) {
-                        userApp = core.user_default_app_for_mime(mime);
-                    }
-                }
-
-                icon: modelData.icon
-                title: modelData.label
-                subtitle: modelData.mime
-
-                LoafSelect {
-                    Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 320
-                    options: mimeRow.appOptions
-                    value: mimeRow.currentApp
-                    placeholder: qsTr("System default")
-                    onSelected: function(id) { mimeRow.choose(id); }
-                }
-            }
-        }
-
-        SettingRow {
-            icon: "game-controller"
-            title: qsTr("SteamGridDB API key")
-            subtitle: qsTr("Used to fetch game covers and names for Bookshelf view. Leave empty to use local metadata only.")
-
-            LoafTextField {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 320
-                placeholderText: qsTr("Paste API key")
-                text: core.get_setting("sgdbApiKey")
-                echoMode: TextInput.Password
-                onTextEdited: core.set_setting("sgdbApiKey", text.trim())
-                onEditingFinished: core.set_setting("sgdbApiKey", text.trim())
-            }
-        }
-
-        SettingRow {
-            icon: "info"
-            title: qsTr("Other file types")
-            subtitle: qsTr("Less common types show up here once you open one in Loaf")
-        }
-    }
-
-    Connections {
-        target: typeof engine !== "undefined" ? engine : null
-        function onShow_hiddenChanged() {
-            if (typeof window !== "undefined" && hiddenSwitch.checked !== window.showHidden)
-                hiddenSwitch.checked = window.showHidden
         }
     }
 }

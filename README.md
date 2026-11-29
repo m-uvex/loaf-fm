@@ -172,8 +172,8 @@ nix develop --command cargo build --release
 * *Arch:* `sudo pacman -S qt6-base qt6-declarative qt6-svg qt6-wayland`
 
 Qt Linguist tools (`lupdate`/`lrelease`) compile the `translations/*.ts` catalogues into the
-binary. The UI language follows the system locale, can be changed in Settings → Interface →
-Language, or overridden for one launch with `LOAF_LANG` (e.g. `LOAF_LANG=id_ID ./target/release/loaf`).
+binary. The UI language follows the system locale, can be changed in Settings → Text &
+Language → Language, or overridden for one launch with `LOAF_LANG` (e.g. `LOAF_LANG=id_ID ./target/release/loaf`).
 
 Contributors: to regenerate the master catalogue, run
 `lupdate cpp qml translations/loaf_<locale>.ts`. Edit translations with Qt Linguist (`linguist`), compile them with
