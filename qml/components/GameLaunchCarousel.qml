@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Effects
+import Qt5Compat.GraphicalEffects
 import M3Shapes
 import app.loaf
 
@@ -190,11 +190,8 @@ Rectangle {
                     anchors.fill: parent
                     visible: tile.primaryTarget && status === Image.Ready
                     layer.enabled: visible
-                    layer.effect: MultiEffect {
-                        maskEnabled: true
+                    layer.effect: OpacityMask {
                         maskSource: artMask
-                        maskThresholdMin: 0.5
-                        maskSpreadAtMin: 1.0
                     }
                     source: tile.primaryTarget && root.info && root.info.cover ? ("file://" + root.info.cover) : ""
                     fillMode: Image.PreserveAspectCrop

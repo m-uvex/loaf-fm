@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Effects
+import Qt5Compat.GraphicalEffects
 import M3Shapes
 import app.loaf
 
@@ -180,11 +180,8 @@ Item {
                 anchors.fill: parent
                 visible: card.coverReady
                 layer.enabled: card.coverReady
-                layer.effect: MultiEffect {
-                    maskEnabled: true
+                layer.effect: OpacityMask {
                     maskSource: coverMask
-                    maskThresholdMin: 0.5
-                    maskSpreadAtMin: 1.0
                 }
                 source: card.hasCover ? ("file://" + card.itemCover) : ""
                 fillMode: Image.PreserveAspectCrop

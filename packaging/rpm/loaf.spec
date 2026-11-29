@@ -38,8 +38,10 @@ Requires:       qt6-qtsvg
 Requires:       hicolor-icon-theme
 Requires:       gvfs
 %if 0%{?suse_version}
+Requires:       qt6-qt5compat-imports
 Requires:       gvfs-backend-samba
 %else
+Requires:       qt6-qt5compat
 Requires:       gvfs-smb
 %endif
 Recommends:     qt6-qtwayland

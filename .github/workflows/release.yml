@@ -43,6 +43,7 @@ jobs:
             qt6-l10n-tools \
             libqt6quick6 \
             qml6-module-qtquick \
+            qml6-module-qt5compat-graphicaleffects \
             qml6-module-qtquick-controls \
             qml6-module-qtquick-layouts \
             qml6-module-qtquick-templates \
