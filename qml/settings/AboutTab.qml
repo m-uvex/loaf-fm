@@ -365,7 +365,7 @@ ColumnLayout {
                             // Letter avatar: always available, even offline.
                             Rectangle {
                                 anchors.fill: parent
-                                radius: width / 2
+                                radius: theme.radiusFull
                                 color: theme.surfaceContainerHighest
 
                                 Text {

@@ -61,6 +61,9 @@ pub mod qobject {
         fn password_required(self: Pin<&mut LoafCore>, request_json: QString);
         #[qsignal]
         fn dir_size_ready(self: Pin<&mut LoafCore>, key: QString, info_json: QString);
+        /// EXIF / dimensions / duration for one file, keyed by the requesting tab.
+        #[qsignal]
+        fn metadata_ready(self: Pin<&mut LoafCore>, key: QString, json: QString);
         #[qsignal]
         fn starred_changed(self: Pin<&mut LoafCore>);
         #[qsignal]
@@ -140,6 +143,9 @@ pub mod qobject {
         /// to the longest common prefix of matching folders.
         #[qinvokable]
         fn complete_path(self: &LoafCore, text: &QString, show_hidden: bool) -> QString;
+        /// Child folders of a directory: [{name, path}] for the sidebar tree.
+        #[qinvokable]
+        fn listing(self: &LoafCore, path: &QString) -> QString;
         #[qinvokable]
         fn load_drives(self: Pin<&mut LoafCore>);
         #[qinvokable]
@@ -293,6 +299,9 @@ pub mod qobject {
         fn preview_mtp(self: Pin<&mut LoafCore>, path: &QString);
         #[qinvokable]
         fn get_item_info(self: &LoafCore, path: &QString) -> QString;
+        /// Reads media metadata on a worker thread; result arrives via metadata_ready(key, json).
+        #[qinvokable]
+        fn start_metadata(self: Pin<&mut LoafCore>, key: &QString, path: &QString);
         #[qinvokable]
         fn start_dir_size(self: Pin<&mut LoafCore>, key: &QString, paths_json: &QString);
         #[qinvokable]
@@ -363,6 +372,10 @@ pub mod qobject {
         #[qinvokable]
         fn cancel_operation(self: Pin<&mut LoafCore>, id: i32);
         #[qinvokable]
+        fn pause_operation(self: Pin<&mut LoafCore>, id: i32);
+        #[qinvokable]
+        fn resume_operation(self: Pin<&mut LoafCore>, id: i32);
+        #[qinvokable]
         fn undo(self: Pin<&mut LoafCore>);
         #[qinvokable]
         fn redo(self: Pin<&mut LoafCore>);
@@ -380,6 +393,12 @@ pub mod qobject {
         fn remove_share(self: Pin<&mut LoafCore>, share_id: &QString) -> bool;
         #[qinvokable]
         fn share_to_kdeconnect(self: Pin<&mut LoafCore>, device_id: &QString, paths_json: &QString);
+        /// Reachable KDE Connect devices for the Properties Sharing tab.
+        #[qinvokable]
+        fn share_devices_json(self: &LoafCore) -> QString;
+        /// Configured rclone remotes for the Properties Sharing tab.
+        #[qinvokable]
+        fn share_remotes_json(self: &LoafCore) -> QString;
     }
 
     impl cxx_qt::Threading for LoafCore {}
@@ -447,6 +466,11 @@ fn format_eta(secs: u64) -> String {
     }
 }
 
+struct QueuedOp {
+    op: Arc<Op>,
+    work: Box<dyn FnOnce(&Op) -> Outcome + Send>,
+}
+
 struct Op {
     id: u64,
     title: String,
@@ -454,6 +478,9 @@ struct Op {
     total: AtomicU64,
     done: AtomicU64,
     cancel: AtomicBool,
+    pause: AtomicBool,
+    /// Waiting for another operation to finish; the worker has not started.
+    queued: AtomicBool,
     current: Mutex<String>,
     last_publish: AtomicU64,
     speed: Mutex<SpeedTracker>,
@@ -480,10 +507,13 @@ impl Monitor for Op {
     fn cancelled(&self) -> bool {
         self.cancel.load(Ordering::Relaxed)
     }
+    fn wait_if_paused(&self) {
+        fsops::wait_while_paused(self, || self.pause.load(Ordering::Relaxed));
+    }
     fn advance(&self, bytes: u64, current: &Path) {
         self.done.fetch_add(bytes, Ordering::Relaxed);
         if let Some(n) = current.file_name() {
-            *util::lock(&self.current) = n.to_string_lossy().to_string();
+            *util::lock_strict(&self.current) = n.to_string_lossy().to_string();
         }
         self.publish_soon();
     }
@@ -544,6 +574,7 @@ impl Outcome {
 pub struct CoreRust {
     is_dark: bool,
     wallpaper_colors_json: QString,
+    wallpaper_sources_json: QString,
     hostname: QString,
     pc_name: QString,
     device_type: QString,
@@ -566,6 +597,9 @@ pub struct CoreRust {
     low_end_hardware: bool,
 
     ops: Vec<Arc<Op>>,
+    /// Operations waiting for a free slot. At most two heavy jobs run at once
+    /// so several NAS copies cannot saturate IO and stall the UI.
+    pending_ops: Vec<QueuedOp>,
     next_op: u64,
     undo_stack: Vec<UndoEntry>,
     redo_stack: Vec<UndoEntry>,
@@ -576,6 +610,25 @@ pub struct CoreRust {
     network_generation: Arc<AtomicU64>,
     size_generation: Arc<AtomicU64>,
     device_watcher: Option<watcher::DeviceWatcher>,
+    /// Owns the `gdbus monitor` child; dropping it kills the monitor so no
+    /// process is left behind when the core is destroyed.
+    theme_monitor: Option<ThemeMonitor>,
+}
+
+/// Stop flag and child handle for the system colour-scheme monitor.
+struct ThemeMonitor {
+    stop: Arc<AtomicBool>,
+    child: Option<std::process::Child>,
+}
+
+impl Drop for ThemeMonitor {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(child) = self.child.as_mut() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
 }
 
 impl Default for CoreRust {
@@ -584,7 +637,11 @@ impl Default for CoreRust {
             // Last known values: detecting them spawns gsettings/gdbus, which must
             // not block the first frame. refresh_system_theme() corrects them.
             is_dark: state::get_bool("systemDark", false),
-            wallpaper_colors_json: QString::from(&*theme::read_wallpaper_colors()),
+            // Wallpaper probing shells out to hyprctl/awww/gsettings and can
+            // decode an image; never do that while constructing the GUI object.
+            // The last computed palette is persisted by reload_wallpaper_colors.
+            wallpaper_colors_json: QString::from(&*state::get_or("wallpaperColors", "{}")),
+            wallpaper_sources_json: QString::from(&*state::get_or("wallpaperSources", "[]")),
             hostname: QString::from(&*theme::read_system_hostname()),
             pc_name: QString::from(&*state::get("pcName").unwrap_or_default()),
             device_type: QString::from(theme::detect_device_type()),
@@ -606,6 +663,7 @@ impl Default for CoreRust {
             cloudflared_ready: share::is_cloudflared_installed(),
             low_end_hardware: is_low_end_hardware(),
             ops: Vec::new(),
+            pending_ops: Vec::new(),
             next_op: 1,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
@@ -615,6 +673,7 @@ impl Default for CoreRust {
             network_generation: Arc::new(AtomicU64::new(0)),
             size_generation: Arc::new(AtomicU64::new(0)),
             device_watcher: None,
+            theme_monitor: None,
         }
     }
 }
@@ -667,10 +726,11 @@ pub fn validate_name(name: &str) -> Result<String, String> {
     Ok(n.to_string())
 }
 
-/// Copying to removable media must be flushed before we call it done.
+/// Copying to removable media must be flushed before we call it done. The
+/// destination is judged as a link, not by following it to a different device.
 fn needs_sync(dest: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
-    let dev = match std::fs::metadata(dest) {
+    let dev = match std::fs::symlink_metadata(dest) {
         Ok(m) => m.dev(),
         Err(_) => return false,
     };
@@ -911,7 +971,7 @@ impl qobject::LoafCore {
                 let is_byte_op = total > 0 && op.kind != "delete" && op.kind != "trash";
                 let (speed_text, eta_text) = if is_byte_op {
                     let now_ms = op.started.elapsed().as_millis() as u64;
-                    let mut st = util::lock(&op.speed);
+                    let mut st = util::lock_strict(&op.speed);
                     let dt_ms = now_ms.saturating_sub(st.last_ms);
                     if dt_ms >= 150 && done >= st.last_bytes {
                         let inst_bps = (done - st.last_bytes) as f64 / (dt_ms as f64 / 1000.0);
@@ -956,8 +1016,10 @@ impl qobject::LoafCore {
                     "detail": detail,
                     "speed": speed_text,
                     "eta": eta_text,
-                    "current": util::lock(&op.current).clone(),
+                    "current": util::lock_strict(&op.current).clone(),
                     "seconds": op.started.elapsed().as_secs(),
+                    "paused": op.pause.load(Ordering::Relaxed),
+                    "queued": op.queued.load(Ordering::Relaxed),
                 })
             })
             .collect();
@@ -983,6 +1045,8 @@ impl qobject::LoafCore {
             total: AtomicU64::new(0),
             done: AtomicU64::new(0),
             cancel: AtomicBool::new(false),
+            pause: AtomicBool::new(false),
+            queued: AtomicBool::new(false),
             current: Mutex::new(String::new()),
             last_publish: AtomicU64::new(0),
             speed: Mutex::new(SpeedTracker::default()),
@@ -990,8 +1054,40 @@ impl qobject::LoafCore {
             thread: self.qt_thread(),
         });
         self.as_mut().rust_mut().ops.push(op.clone());
+        let running = self
+            .ops
+            .iter()
+            .filter(|o| !o.queued.load(Ordering::Relaxed))
+            .count();
+        if running >= 2 {
+            op.queued.store(true, Ordering::Relaxed);
+            self.as_mut().rust_mut().pending_ops.push(QueuedOp {
+                op: op.clone(),
+                work: Box::new(work),
+            });
+        } else {
+            Self::launch(op, Box::new(work));
+        }
         self.as_mut().publish_ops();
-        let kind = kind.to_string();
+    }
+
+    /// Starts a queued operation when a slot frees up.
+    fn start_next(mut self: Pin<&mut Self>) {
+        let next = if self.pending_ops.is_empty() {
+            None
+        } else {
+            Some(self.as_mut().rust_mut().pending_ops.remove(0))
+        };
+        if let Some(QueuedOp { op, work }) = next {
+            op.queued.store(false, Ordering::Relaxed);
+            Self::launch(op, work);
+            self.as_mut().publish_ops();
+        }
+    }
+
+    fn launch(op: Arc<Op>, work: Box<dyn FnOnce(&Op) -> Outcome + Send>) {
+        let id = op.id;
+        let kind = op.kind.clone();
         std::thread::spawn(move || {
             let outcome = work(&op);
             let cancelled = op.cancel.load(Ordering::Relaxed);
@@ -1010,6 +1106,7 @@ impl qobject::LoafCore {
     ) {
         self.as_mut().rust_mut().ops.retain(|o| o.id != id);
         self.as_mut().publish_ops();
+        self.as_mut().start_next();
         if let Some(entry) = outcome.undo.clone() {
             if outcome.is_undo {
                 self.as_mut().rust_mut().redo_stack.push(entry);
@@ -1029,6 +1126,11 @@ impl qobject::LoafCore {
             } else {
                 self.as_mut().rust_mut().redo_stack.push(entry);
             }
+        }
+        // A partly failed undo can requeue entries indefinitely; keep both
+        // history stacks bounded like the undo stack above.
+        if self.redo_stack.len() > 100 {
+            self.as_mut().rust_mut().redo_stack.remove(0);
         }
         if outcome.is_undo || outcome.is_redo {
             self.as_mut().rust_mut().history_running = false;
@@ -1097,12 +1199,34 @@ impl qobject::LoafCore {
         });
     }
 
-    pub fn cancel_operation(self: Pin<&mut Self>, id: i32) {
+    pub fn cancel_operation(mut self: Pin<&mut Self>, id: i32) {
         for op in &self.ops {
             if op.id == id as u64 {
+                // Cancel wins over pause: clear the pause flag so the worker
+                // wakes from its 50 ms wait loop and can unwind immediately.
+                op.pause.store(false, Ordering::Relaxed);
                 op.cancel.store(true, Ordering::Relaxed);
             }
         }
+        self.as_mut().publish_ops();
+    }
+
+    pub fn pause_operation(mut self: Pin<&mut Self>, id: i32) {
+        for op in &self.ops {
+            if op.id == id as u64 {
+                op.pause.store(true, Ordering::Relaxed);
+            }
+        }
+        self.as_mut().publish_ops();
+    }
+
+    pub fn resume_operation(mut self: Pin<&mut Self>, id: i32) {
+        for op in &self.ops {
+            if op.id == id as u64 {
+                op.pause.store(false, Ordering::Relaxed);
+            }
+        }
+        self.as_mut().publish_ops();
     }
     pub fn get_setting(&self, key: &QString) -> QString {
         q(&state::get(&key.to_string()).unwrap_or_default())
@@ -1158,22 +1282,36 @@ impl qobject::LoafCore {
         });
     }
 
-    pub fn reload_wallpaper_colors(mut self: Pin<&mut Self>) -> bool {
+    /// Requests a palette refresh. All probes (and any image decode) run on a
+    /// worker thread; the result is queued back to the GUI thread. Returns
+    /// true when the refresh was queued.
+    pub fn reload_wallpaper_colors(self: Pin<&mut Self>) -> bool {
         icons::reload_system_theme();
-        let preferred = state::get("wallpaperPaletteSource").unwrap_or_default();
-        let Some((_, content, _)) = theme::read_wallpaper_colors_source_for(&preferred) else {
-            return false;
-        };
-        if content == self.wallpaper_colors_json().to_string() {
-            return false;
-        }
-        self.as_mut().set_wallpaper_colors_json(q(&content));
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let t = Instant::now();
+            let preferred = state::get("wallpaperPaletteSource").unwrap_or_default();
+            let content =
+                theme::read_wallpaper_colors_source_for(&preferred).map(|(_, content, _)| content);
+            let sources = theme::wallpaper_color_sources_json();
+            util::timing("wallpaper:reload-probes", t);
+            let _ = thread.queue(move |mut core| {
+                core.as_mut().rust_mut().wallpaper_sources_json = q(&sources);
+                state::set("wallpaperSources", &sources);
+                if let Some(content) = content {
+                    if core.wallpaper_colors_json().to_string() != content {
+                        core.as_mut().set_wallpaper_colors_json(q(&content));
+                        state::set("wallpaperColors", &content);
+                    }
+                }
+            });
+        });
         true
     }
 
     #[allow(non_snake_case)]
     pub fn wallpaperPaletteSourcesJson(&self) -> QString {
-        q(&theme::wallpaper_color_sources_json())
+        self.wallpaper_sources_json.clone()
     }
 
     pub fn resolve_icon(&self, theme_name: &QString, name: &QString) -> QString {
@@ -1359,6 +1497,15 @@ impl qobject::LoafCore {
     pub fn complete_path(&self, text: &QString, show_hidden: bool) -> QString {
         q(&complete_path(&text.to_string(), show_hidden))
     }
+
+    pub fn listing(&self, path: &QString) -> QString {
+        let rows: Vec<serde_json::Value> = folder_listing(Path::new(&path.to_string()))
+            .into_iter()
+            .map(|(name, path)| serde_json::json!({ "name": name, "path": path }))
+            .collect();
+        q(&serde_json::to_string(&rows).unwrap_or_else(|_| "[]".into()))
+    }
+
     pub fn load_drives(self: Pin<&mut Self>) {
         let thread = self.qt_thread();
         let generation = self.drive_generation.clone();
@@ -1675,7 +1822,7 @@ impl qobject::LoafCore {
             self.spawn_op(
                 "rclone",
                 title,
-                move |_op| match crate::rclone::transfer_to_remote(&target, &extra_s, is_move) {
+                move |op| match crate::rclone::transfer_to_remote(&target, &extra_s, is_move, op) {
                     Ok(msg) => Outcome::ok(msg),
                     Err(e) => Outcome::err(e),
                 },
@@ -1775,6 +1922,8 @@ impl qobject::LoafCore {
         let proto_str = protocol.to_string();
         let proto = match proto_str.to_lowercase().as_str() {
             "webdav" | "dav" | "davs" => network::Protocol::Webdav,
+            "sftp" | "ssh" => network::Protocol::Sftp,
+            "ftp" => network::Protocol::Ftp,
             _ => network::Protocol::Smb,
         };
         let cleaned_share = match proto {
@@ -1782,7 +1931,7 @@ impl qobject::LoafCore {
                 let s = share_text.trim().trim_matches('/');
                 s.split('/').next().unwrap_or("").trim().to_string()
             }
-            network::Protocol::Webdav => {
+            network::Protocol::Webdav | network::Protocol::Sftp | network::Protocol::Ftp => {
                 let mut s = share_text.trim().to_string();
                 if !s.is_empty() && !s.starts_with('/') {
                     s = format!("/{}", s);
@@ -2448,8 +2597,10 @@ impl qobject::LoafCore {
                 );
             serde_json::json!({"mime": mime, "label": label, "icon": icon, "archive": archive})
         };
-        let mut entries: Vec<serde_json::Value> =
-            COMMON.iter().map(|(mime, icon)| entry(mime, icon)).collect();
+        let mut entries: Vec<serde_json::Value> = COMMON
+            .iter()
+            .map(|(mime, icon)| entry(mime, icon))
+            .collect();
         for mime in &opened {
             if !COMMON.iter().any(|(m, _)| m == mime) {
                 entries.push(entry(mime, "file"));
@@ -2785,6 +2936,16 @@ impl qobject::LoafCore {
         q(&info::item_info(Path::new(&path.to_string())).to_string())
     }
 
+    pub fn start_metadata(self: Pin<&mut Self>, key: &QString, path: &QString) {
+        let key = key.to_string();
+        let path = path.to_string();
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let json = crate::metadata::read(Path::new(&path)).to_string();
+            let _ = thread.queue(move |mut core| core.as_mut().metadata_ready(q(&key), q(&json)));
+        });
+    }
+
     pub fn start_dir_size(self: Pin<&mut Self>, key: &QString, paths_json: &QString) {
         let gen = self.size_generation.fetch_add(1, Ordering::SeqCst) + 1;
         let gen_ref = self.size_generation.clone();
@@ -2867,8 +3028,12 @@ impl qobject::LoafCore {
                 continue;
             };
             let target = dest.join(name);
-            let Ok(dmeta) = std::fs::symlink_metadata(&target) else {
-                continue;
+            // Only a confirmed absence means there is no conflict. A denied
+            // stat must be surfaced, never mistaken for a free name.
+            let (dmeta, dest_error) = match std::fs::symlink_metadata(&target) {
+                Ok(m) => (Some(m), None),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => (None, Some(e.to_string())),
             };
             let smeta = std::fs::symlink_metadata(&src).ok();
             let mtime = |m: &std::fs::Metadata| std::os::unix::fs::MetadataExt::mtime(m);
@@ -2877,10 +3042,10 @@ impl qobject::LoafCore {
                 "src_path": src.to_string_lossy(),
                 "dest_path": target.to_string_lossy(),
                 "src_size": smeta.as_ref().map(|m| if m.is_dir() { "-".to_string() } else { util::format_size(m.len()) }).unwrap_or_default(),
-                "dest_size": if dmeta.is_dir() { "-".to_string() } else { util::format_size(dmeta.len()) },
+                "dest_size": dmeta.as_ref().map(|m| if m.is_dir() { "-".to_string() } else { util::format_size(m.len()) }).or(dest_error).unwrap_or_default(),
                 "src_modified": smeta.as_ref().map(mtime).unwrap_or_default(),
-                "dest_modified": mtime(&dmeta),
-                "is_dir": dmeta.is_dir(),
+                "dest_modified": dmeta.as_ref().map(mtime).unwrap_or_default(),
+                "is_dir": dmeta.as_ref().is_some_and(|m| m.is_dir()),
                 "src_is_dir": smeta.map(|m| m.is_dir()).unwrap_or(false),
             }));
         }
@@ -3213,20 +3378,26 @@ impl qobject::LoafCore {
             });
             let _ = fsops::remove_tree(&staging);
             match built {
-                Ok(target) => {
-                    fsops::sync_filesystem(&target);
-                    let mut o = Outcome::ok(
-                        Message::key(MessageKey::OutcomeCreatedArchive)
-                            .text(file_name(&target))
+                Ok(target) => match fsops::sync_filesystem(&target) {
+                    Ok(()) => {
+                        let mut o = Outcome::ok(
+                            Message::key(MessageKey::OutcomeCreatedArchive)
+                                .text(file_name(&target))
+                                .to_string(),
+                        );
+                        o.undo = Some(UndoEntry {
+                            label: Message::key(MessageKey::UndoCompress).to_string(),
+                            action: UndoAction::Create(vec![target.clone()]),
+                        });
+                        o.result = serde_json::json!({"created": [target.to_string_lossy()]});
+                        o
+                    }
+                    Err(e) => Outcome::err(
+                        Message::key(MessageKey::OutcomeArchiveCreateErr)
+                            .text(e.to_string())
                             .to_string(),
-                    );
-                    o.undo = Some(UndoEntry {
-                        label: Message::key(MessageKey::UndoCompress).to_string(),
-                        action: UndoAction::Create(vec![target.clone()]),
-                    });
-                    o.result = serde_json::json!({"created": [target.to_string_lossy()]});
-                    o
-                }
+                    ),
+                },
                 Err(ArchiveError::Cancelled) => Outcome::ok(""),
                 Err(e) => Outcome::err(
                     Message::key(MessageKey::OutcomeArchiveCreateErr)
@@ -3426,21 +3597,25 @@ impl qobject::LoafCore {
         if to == from {
             return QString::default();
         }
-        if let Ok(existing) = std::fs::symlink_metadata(&to) {
-            // Case-only renames on case-insensitive drives hit the same file.
-            let same = std::fs::symlink_metadata(&from)
-                .map(|m| {
-                    std::os::unix::fs::MetadataExt::ino(&m)
-                        == std::os::unix::fs::MetadataExt::ino(&existing)
-                })
-                .unwrap_or(false);
-            if !same {
-                return q(&Message::key(MessageKey::OutcomeRenameExists)
-                    .text(name)
-                    .to_string());
+        match std::fs::symlink_metadata(&to) {
+            Ok(existing) => {
+                // Case-only renames on case-insensitive drives hit the same file.
+                let same = std::fs::symlink_metadata(&from)
+                    .map(|m| {
+                        std::os::unix::fs::MetadataExt::ino(&m)
+                            == std::os::unix::fs::MetadataExt::ino(&existing)
+                    })
+                    .unwrap_or(false);
+                if !same {
+                    return q(&Message::key(MessageKey::OutcomeRenameExists)
+                        .text(name)
+                        .to_string());
+                }
             }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return q(&e.to_string()),
         }
-        match std::fs::rename(&from, &to) {
+        match fsops::rename_noreplace(&from, &to) {
             Ok(()) => {
                 if xdg::starred().contains(&from) {
                     let _ = xdg::set_starred(&from, false);
@@ -3662,6 +3837,25 @@ impl qobject::LoafCore {
         q(&share::get_manager().list_shares_json())
     }
 
+    pub fn share_devices_json(&self) -> QString {
+        let devices: Vec<serde_json::Value> = crate::kdeconnect::list_reachable()
+            .into_iter()
+            .map(|d| {
+                serde_json::json!({
+                    "id": d.id,
+                    "name": d.name,
+                    "type": d.device_type,
+                })
+            })
+            .collect();
+        q(&serde_json::to_string(&devices).unwrap_or_else(|_| "[]".into()))
+    }
+
+    pub fn share_remotes_json(&self) -> QString {
+        let remotes: Vec<String> = crate::rclone::list_remotes();
+        q(&serde_json::to_string(&remotes).unwrap_or_else(|_| "[]".into()))
+    }
+
     pub fn stop_share(self: Pin<&mut Self>, share_id: &QString) -> bool {
         share::get_manager().stop_share(&share_id.to_string())
     }
@@ -3670,7 +3864,11 @@ impl qobject::LoafCore {
         share::get_manager().remove_share(&share_id.to_string())
     }
 
-    pub fn share_to_kdeconnect(mut self: Pin<&mut Self>, device_id: &QString, paths_json: &QString) {
+    pub fn share_to_kdeconnect(
+        mut self: Pin<&mut Self>,
+        device_id: &QString,
+        paths_json: &QString,
+    ) {
         let id = device_id.to_string();
         let paths: Vec<String> = serde_json::from_str::<Vec<String>>(&paths_json.to_string())
             .unwrap_or_default()
@@ -3754,6 +3952,21 @@ pub fn complete_path(text: &str, show_hidden: bool) -> String {
     }
 }
 
+/// Immediate child folders of `dir`, naturally sorted, hidden folders skipped.
+/// Backs the sidebar folder-tree pane through the shared listing scanner.
+pub fn folder_listing(dir: &Path) -> Vec<(String, String)> {
+    let Ok(entries) = crate::listing::scan(dir, &|| false) else {
+        return Vec::new();
+    };
+    let mut folders: Vec<(String, String)> = entries
+        .into_iter()
+        .filter(|e| e.is_dir && !e.is_hidden)
+        .map(|e| (e.name, e.path))
+        .collect();
+    folders.sort_by(|a, b| crate::listing::natural_cmp(&a.0, &b.0));
+    folders
+}
+
 /// Extracts into a private staging folder next to the archive, then moves
 /// the result into place under free names, so nothing that already exists
 /// is ever overwritten and a failed run leaves nothing behind.
@@ -3803,7 +4016,14 @@ fn extract_safely(
         }
     }
     let _ = fsops::remove_tree(&staging);
-    fsops::sync_filesystem(parent);
+    if let Err(e) = fsops::sync_filesystem(parent) {
+        failed.get_or_insert(
+            Message::key(MessageKey::OutcomeItemFailed)
+                .text(file_name(parent))
+                .text(e.to_string())
+                .to_string(),
+        );
+    }
     Ok((created, failed))
 }
 
@@ -3818,18 +4038,23 @@ pub fn batch_rename_pairs(pairs: &[(PathBuf, PathBuf)]) -> Result<(), String> {
                 .text(file_name(to))
                 .to_string());
         }
-        if std::fs::symlink_metadata(to).is_ok() && !sources.contains(to) {
-            return Err(Message::key(MessageKey::OutcomeRenameExists)
-                .text(file_name(to))
-                .to_string());
+        match std::fs::symlink_metadata(to) {
+            Ok(_) if !sources.contains(to) => {
+                return Err(Message::key(MessageKey::OutcomeRenameExists)
+                    .text(file_name(to))
+                    .to_string());
+            }
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.to_string()),
         }
     }
     let mut staged: Vec<(PathBuf, PathBuf, PathBuf)> = Vec::new();
     for (i, (from, to)) in pairs.iter().enumerate() {
         let tmp = from.with_file_name(format!(".loaf-rename-{}-{}", std::process::id(), i));
-        if let Err(e) = std::fs::rename(from, &tmp) {
+        if let Err(e) = fsops::rename_noreplace(from, &tmp) {
             for (f, t, _) in staged.iter().rev() {
-                let _ = std::fs::rename(t, f);
+                let _ = fsops::rename_noreplace(t, f);
             }
             return Err(Message::key(MessageKey::OutcomeItemFailed)
                 .text(file_name(from))
@@ -3840,14 +4065,14 @@ pub fn batch_rename_pairs(pairs: &[(PathBuf, PathBuf)]) -> Result<(), String> {
     }
     let mut finished: Vec<(PathBuf, PathBuf)> = Vec::new();
     for (from, tmp, to) in &staged {
-        if let Err(e) = std::fs::rename(tmp, to) {
+        if let Err(e) = fsops::rename_noreplace(tmp, to) {
             // Roll everything back to the original names.
             for (f, t) in finished.iter().rev() {
-                let _ = std::fs::rename(t, f);
+                let _ = fsops::rename_noreplace(t, f);
             }
             for (f, t, _) in &staged {
                 if t.exists() {
-                    let _ = std::fs::rename(t, f);
+                    let _ = fsops::rename_noreplace(t, f);
                 }
             }
             return Err(Message::key(MessageKey::OutcomeItemFailed)
@@ -3858,6 +4083,31 @@ pub fn batch_rename_pairs(pairs: &[(PathBuf, PathBuf)]) -> Result<(), String> {
         finished.push((from.clone(), to.clone()));
     }
     Ok(())
+}
+
+/// A successful move stays undoable even when it replaced an item: the moved
+/// data can go back to its source. (The overwritten copy itself is gone.)
+fn undoable_pair(mode: &str, overwrite: bool) -> bool {
+    !overwrite || mode == "move"
+}
+
+/// Builds the undo entry that `finish_op` turns into `can_undo`. Kept pure so
+/// a partially completed transfer is covered by unit tests.
+fn transfer_undo(mode: &str, pairs: Vec<(PathBuf, PathBuf)>) -> Option<UndoEntry> {
+    if pairs.is_empty() {
+        return None;
+    }
+    let action = match mode {
+        "move" => UndoAction::Move(pairs),
+        "link" => UndoAction::Create(pairs.into_iter().map(|(_, t)| t).collect()),
+        _ => UndoAction::Copy(pairs),
+    };
+    let label = match mode {
+        "move" => Message::key(MessageKey::UndoMove).to_string(),
+        "link" => Message::key(MessageKey::UndoLink).to_string(),
+        _ => Message::key(MessageKey::UndoCopy).to_string(),
+    };
+    Some(UndoEntry { label, action })
 }
 
 fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: &str) -> Outcome {
@@ -3884,7 +4134,19 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
             continue;
         }
         let plain = dest.join(&name);
-        let exists = std::fs::symlink_metadata(&plain).is_ok();
+        let exists = match std::fs::symlink_metadata(&plain) {
+            Ok(_) => true,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+            // A destination we cannot stat is a recorded error, not a free name.
+            Err(e) => {
+                errors.push(
+                    Message::key(MessageKey::OutcomeItemFailed)
+                        .text(name.clone())
+                        .text(e.to_string()),
+                );
+                continue;
+            }
+        };
         let (target, overwrite) = if same_dir || (exists && res == "rename") {
             (fsops::unique_name(&dest, &name), false)
         } else if exists && res == "skip" {
@@ -3908,7 +4170,7 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
         };
         match result {
             Ok(()) => {
-                if !overwrite {
+                if undoable_pair(mode, overwrite) {
                     pairs.push((src.clone(), target));
                 }
             }
@@ -3921,9 +4183,15 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
         }
     }
     if mode != "link" && !pairs.is_empty() && needs_sync(&dest) {
-        *util::lock(&op.current) = Message::key(MessageKey::OpWritingDrive).to_string();
+        *util::lock_strict(&op.current) = Message::key(MessageKey::OpWritingDrive).to_string();
         op.publish_soon();
-        fsops::sync_filesystem(&dest);
+        if let Err(e) = fsops::sync_filesystem(&dest) {
+            errors.push(
+                Message::key(MessageKey::OutcomeItemFailed)
+                    .text(file_name(&dest))
+                    .text(e.to_string()),
+            );
+        }
     }
     let created: Vec<String> = pairs
         .iter()
@@ -3949,19 +4217,7 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
                 .to_string(),
         )
     };
-    if n > 0 {
-        let action = match mode {
-            "move" => UndoAction::Move(pairs),
-            "link" => UndoAction::Create(pairs.into_iter().map(|(_, t)| t).collect()),
-            _ => UndoAction::Copy(pairs),
-        };
-        let label = match mode {
-            "move" => Message::key(MessageKey::UndoMove).to_string(),
-            "link" => Message::key(MessageKey::UndoLink).to_string(),
-            _ => Message::key(MessageKey::UndoCopy).to_string(),
-        };
-        o.undo = Some(UndoEntry { label, action });
-    }
+    o.undo = transfer_undo(mode, pairs);
     o.result = serde_json::json!({"created": created, "mode": mode});
     o
 }
@@ -4205,9 +4461,26 @@ impl cxx_qt::Initialize for qobject::LoafCore {
         self.as_mut().refresh_smb_discovery();
         self.as_mut().refresh_frequent_dirs();
         self.as_mut().update_trash_empty();
-        // Warm the application cache off the UI thread.
-        std::thread::spawn(|| {
+        // Warm the application cache and wallpaper palette off the UI thread.
+        // The probe shells out to hyprctl/awww/gsettings and may decode an image;
+        // doing it in the GUI constructor delayed the first frame.
+        let t_warm = self.qt_thread();
+        std::thread::spawn(move || {
+            let t = Instant::now();
             let _ = apps::all();
+            util::timing("warmup:apps", t);
+            let t = Instant::now();
+            let colors = theme::read_wallpaper_colors();
+            let sources = theme::wallpaper_color_sources_json();
+            util::timing("warmup:wallpaper-probes", t);
+            let _ = t_warm.queue(move |mut core| {
+                core.as_mut().rust_mut().wallpaper_sources_json = q(&sources);
+                state::set("wallpaperSources", &sources);
+                if core.wallpaper_colors_json().to_string() != colors {
+                    core.as_mut().set_wallpaper_colors_json(q(&colors));
+                    state::set("wallpaperColors", &colors);
+                }
+            });
         });
         let t = self.qt_thread();
         let dw = watcher::DeviceWatcher::new(move || {
@@ -4219,6 +4492,9 @@ impl cxx_qt::Initialize for qobject::LoafCore {
         self.as_mut().load_drives();
         // Monitor real-time system color-scheme changes (desktop portal & gsettings)
         let t_portal = self.qt_thread();
+        let t_monitor = self.qt_thread();
+        let stop = Arc::new(AtomicBool::new(false));
+        let thread_stop = stop.clone();
         std::thread::Builder::new()
             .name("loaf-theme-monitor".into())
             .spawn(move || {
@@ -4236,10 +4512,21 @@ impl cxx_qt::Initialize for qobject::LoafCore {
                     .stderr(std::process::Stdio::null())
                     .spawn()
                 {
+                    let stdout = child.stdout.take();
+                    // The core owns the child; dropping it stops the monitor.
+                    let _ = t_monitor.queue(move |mut core| {
+                        core.as_mut().rust_mut().theme_monitor = Some(ThemeMonitor {
+                            stop,
+                            child: Some(child),
+                        });
+                    });
                     use std::io::{BufRead, BufReader};
-                    if let Some(stdout) = child.stdout.take() {
+                    if let Some(stdout) = stdout {
                         let reader = BufReader::new(stdout);
                         for line in reader.lines().map_while(Result::ok) {
+                            if thread_stop.load(Ordering::Relaxed) {
+                                break;
+                            }
                             if line.contains("color-scheme") || line.contains("SettingChanged") {
                                 let dark = theme::detect_system_dark_mode();
                                 let _ = t_portal.queue(move |mut core| {
@@ -4474,6 +4761,24 @@ mod tests {
     }
 
     #[test]
+    fn partial_overwrite_moves_remain_undoable() {
+        let pairs = vec![(PathBuf::from("/tmp/src/a"), PathBuf::from("/tmp/dst/a"))];
+        assert!(
+            undoable_pair("move", true),
+            "overwrite move still has an undo pair"
+        );
+        assert!(undoable_pair("move", false));
+        assert!(!undoable_pair("copy", true));
+        // An undo entry is what makes finish_op set can_undo.
+        let undo = transfer_undo("move", pairs.clone()).expect("can_undo");
+        assert!(matches!(undo.action, UndoAction::Move(p) if p == pairs));
+        assert!(
+            transfer_undo("move", vec![]).is_none(),
+            "nothing done: nothing to undo"
+        );
+    }
+
+    #[test]
     fn batch_rename_handles_swaps_and_rolls_back() {
         let d = std::env::temp_dir().join(format!("loaf-batch-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
@@ -4502,5 +4807,18 @@ mod tests {
         assert_eq!(format_eta(42), "42s left");
         assert_eq!(format_eta(125), "2m 5s left");
         assert_eq!(format_eta(3660), "1h 1m left");
+    }
+
+    #[test]
+    fn folder_tree_lists_only_visible_child_folders_in_order() {
+        let d = std::env::temp_dir().join(format!("loaf-tree-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        for name in ["Zeta", "alpha2", "alpha10", ".hidden"] {
+            std::fs::create_dir_all(d.join(name)).unwrap();
+        }
+        std::fs::write(d.join("file.txt"), b"x").unwrap();
+        let names: Vec<String> = folder_listing(&d).into_iter().map(|(n, _)| n).collect();
+        assert_eq!(names, ["alpha2", "alpha10", "Zeta"]);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 }

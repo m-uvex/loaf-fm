@@ -141,6 +141,7 @@ ColumnLayout {
 
                     ColumnLayout {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         spacing: 3
 
                         RowLayout {
@@ -185,7 +186,7 @@ ColumnLayout {
                     LoafButton {
                         visible: modelData.url && modelData.url.length > 0
                         icon: "copy"
-                        variant: "ghost"
+                        variant: "text"
                         Accessible.name: qsTr("Copy URL")
                         onClicked: if (typeof core !== "undefined" && core) core.copy_text(modelData.url)
                     }
@@ -302,6 +303,7 @@ ColumnLayout {
 
             RowLayout {
                 spacing: 10
+                Layout.fillWidth: false
                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
 
                 Rectangle {
@@ -372,6 +374,7 @@ ColumnLayout {
 
             RowLayout {
                 spacing: 8
+                Layout.fillWidth: false
                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
 
                 LoafTextField {

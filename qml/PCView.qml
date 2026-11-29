@@ -177,7 +177,7 @@ Item {
                     ssl: p.ssl !== false,
                     connected: p.connected === true,
                     path: p.path || "",
-                    icon: p.icon || (p.protocol === "webdav" ? "globe" : "network"),
+                    icon: p.icon || ((p.protocol === "webdav" || p.protocol === "ftp") ? "globe" : "network"),
                     total_bytes: Number(p.total_bytes) || 0,
                     used_bytes: Number(p.used_bytes) || 0,
                     free_bytes: Number(p.free_bytes) || 0,
@@ -578,8 +578,9 @@ Item {
                         id: pcNameText
                         text: core.pc_name || core.hostname || qsTr("This PC")
                         color: theme.textMain
-                        font.pixelSize: theme.fs(32)
-                        font.bold: true
+                        font.pixelSize: theme.hfs(32)
+                        font.family: theme.headerFontFamily
+                        font.weight: theme.hfw()
                         font.letterSpacing: -0.8
                         Layout.fillWidth: true
                         elide: Text.ElideRight
@@ -727,7 +728,7 @@ Item {
                         LoafButton {
                             visible: pcView.customizing
                             icon: sectionDelegate.secVisible ? "x" : "plus"
-                            variant: sectionDelegate.secVisible ? "text" : qsTr("tonal")
+                            variant: sectionDelegate.secVisible ? "text" : "tonal"
                             onClicked: pcView.toggleSectionVisibility(sectionDelegate.secKey)
                         }
                     }
@@ -810,8 +811,9 @@ Item {
                                         Text {
                                             text: theme.resolveRustMessage(modelData.name)
                                             color: theme.textMain
-                                            font.pixelSize: theme.fs(13)
-                                            font.bold: true
+                                            font.pixelSize: theme.hfs(13)
+                                            font.family: theme.headerFontFamily
+                                            font.weight: theme.hfw()
                                             horizontalAlignment: Text.AlignHCenter
                                             Layout.fillWidth: true
                                             elide: Text.ElideRight
@@ -878,8 +880,9 @@ Item {
                                     Text {
                                         text: theme.resolveRustMessage(modelData.name)
                                         color: theme.textMain
-                                        font.pixelSize: theme.fs(12)
-                                        font.bold: true
+                                        font.pixelSize: theme.hfs(12)
+                                        font.family: theme.headerFontFamily
+                                        font.weight: theme.hfw()
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
@@ -926,7 +929,7 @@ Item {
                                     anchors.centerIn: parent
                                     spacing: 8
                                     LoafIcon { name: modelData.icon || "folder"; size: 16; color: theme.primary }
-                                    Text { text: theme.resolveRustMessage(modelData.name); color: theme.textMain; font.pixelSize: theme.fs(12); font.bold: true }
+                                    Text { text: theme.resolveRustMessage(modelData.name); color: theme.textMain; font.pixelSize: theme.hfs(12); font.family: theme.headerFontFamily; font.weight: theme.hfw() }
                                 }
 
                                 MouseArea {
@@ -1031,8 +1034,9 @@ Item {
                                         Text {
                                             text: qsTr("System Drive Pool")
                                             color: theme.textMain
-                                            font.pixelSize: theme.fs(16)
-                                            font.bold: true
+                                            font.pixelSize: theme.hfs(16)
+                                            font.family: theme.headerFontFamily
+                                            font.weight: theme.hfw()
                                             Layout.fillWidth: true
                                             elide: Text.ElideRight
                                         }
@@ -1211,7 +1215,7 @@ Item {
 
                                     LoafButton {
                                         icon: "eye-slash"
-                                        variant: "ghost"
+                                        variant: "text"
                                         Accessible.name: qsTr("Hide this server")
                                         onClicked: core.ignore_smb_server(entry.server)
                                     }

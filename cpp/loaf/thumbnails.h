@@ -49,6 +49,9 @@ public:
 
 private:
     QThreadPool m_pool;
+    /// Pending thumbnail jobs. Bounded so a large uncached folder cannot queue
+    /// thousands of runnables and saturate IO/CPU.
+    std::atomic<int> m_inflight{0};
 };
 
 } // namespace loaf

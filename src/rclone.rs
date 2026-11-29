@@ -3,10 +3,13 @@
 //! common cloud actions (public link, remote info/quota, size, VFS refresh,
 //! copy/move to remote). Degrades gracefully when `rclone` is not installed.
 
+use crate::fsops::Monitor;
 use crate::util;
 use serde::Serialize;
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct RcloneMount {
@@ -322,7 +325,14 @@ pub fn remote_size(path: &Path) -> Result<String, String> {
     }
 }
 
-pub fn transfer_to_remote(path: &Path, remote: &str, is_move: bool) -> Result<String, String> {
+/// Uploads/copies to a remote, polling `mon` so a long transfer can be
+/// cancelled. The child is killed on cancel instead of being left running.
+pub fn transfer_to_remote(
+    path: &Path,
+    remote: &str,
+    is_move: bool,
+    mon: &dyn Monitor,
+) -> Result<String, String> {
     let bin = util::which("rclone").ok_or_else(|| "rclone is not installed".to_string())?;
     let subcmd = if is_move { "move" } else { "copy" };
     let dest = if path.is_dir() {
@@ -339,22 +349,106 @@ pub fn transfer_to_remote(path: &Path, remote: &str, is_move: bool) -> Result<St
         remote.to_string()
     };
     let mut cmd = Command::new(&bin);
-    cmd.args([subcmd, &path.to_string_lossy(), &dest]);
-    let (ok, _, err) = util::run_capture(cmd, None);
-    if ok {
-        Ok(format!(
-            "{} to {}",
-            if is_move { "Moved" } else { "Uploaded" },
-            dest
-        ))
-    } else {
-        Err(err.trim().to_string())
+    cmd.args([subcmd, &path.to_string_lossy(), &dest])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    let mut err_pipe = child.stderr.take();
+    let reader = std::thread::spawn(move || {
+        let mut s = String::new();
+        if let Some(e) = err_pipe.as_mut() {
+            let _ = e.read_to_string(&mut s);
+        }
+        s
+    });
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                let err = reader.join().unwrap_or_default();
+                if status.success() {
+                    return Ok(format!(
+                        "{} to {}",
+                        if is_move { "Moved" } else { "Uploaded" },
+                        dest
+                    ));
+                }
+                return Err(err.trim().to_string());
+            }
+            Ok(None) => {
+                if mon.cancelled() {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let _ = reader.join();
+                    return Err(crate::message::Message::key(
+                        crate::message::MessageKey::ArchiveErrorCancelled,
+                    )
+                    .to_string());
+                }
+                std::thread::sleep(Duration::from_millis(80));
+            }
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                let _ = reader.join();
+                return Err(e.to_string());
+            }
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::message::{Message, MessageKey};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Instant;
+
+    struct CancelAfterPolls {
+        polls: AtomicUsize,
+        after: usize,
+    }
+    impl Monitor for CancelAfterPolls {
+        fn cancelled(&self) -> bool {
+            self.polls.fetch_add(1, Ordering::SeqCst) + 1 >= self.after
+        }
+        fn advance(&self, _bytes: u64, _current: &Path) {}
+    }
+
+    #[test]
+    fn rclone_transfer_polls_and_kills_child_on_cancel() {
+        let d = std::env::temp_dir().join(format!("loaf-rclone-cancel-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let stub = d.join("rclone");
+        std::fs::write(&stub, "#!/bin/sh\nexec sleep 30\n").unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::env::set_var(
+            "PATH",
+            format!(
+                "{}:{}",
+                d.display(),
+                std::env::var("PATH").unwrap_or_default()
+            ),
+        );
+        let mon = CancelAfterPolls {
+            polls: AtomicUsize::new(0),
+            after: 2,
+        };
+        let start = Instant::now();
+        let err = transfer_to_remote(Path::new("/tmp/loaf-rclone-input"), "remote:", false, &mon)
+            .unwrap_err();
+        assert_eq!(
+            err,
+            Message::key(MessageKey::ArchiveErrorCancelled).to_string()
+        );
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "child was not killed promptly"
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn parses_rclone_mount_and_cmdline() {

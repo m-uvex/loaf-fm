@@ -88,6 +88,7 @@ Item {
     readonly property var defaultKeybindings: ({
         "undo": "Ctrl+Z",
         "redo": "Ctrl+Shift+Z",
+        "redoAlt": "Ctrl+Y",
         "copy": "Ctrl+C",
         "cut": "Ctrl+X",
         "paste": "Ctrl+V",
@@ -95,7 +96,10 @@ Item {
         "invertSelection": "Ctrl+Shift+I",
         "selectPattern": "Ctrl+S",
         "toggleHidden": "Ctrl+H",
+        "toggleBackup": "Ctrl+K",
+        "openTerminal": "Ctrl+.",
         "editPath": "Ctrl+L",
+        "editPathAlt": "Alt+D",
         "search": "Ctrl+F",
         "rename": "F2",
         "quickLook": "Space",
@@ -104,28 +108,44 @@ Item {
         "trash": "Delete",
         "deletePermanent": "Shift+Delete",
         "back": "Alt+Left",
+        "backStd": "Alt+Left",
         "forward": "Alt+Right",
+        "forwardStd": "Alt+Right",
         "up": "Alt+Up",
         "home": "Alt+Home",
         "backAlt": "Backspace",
         "refresh": "F5",
+        "refreshAlt": "Ctrl+R",
         "newTab": "Ctrl+T",
         "closeTab": "Ctrl+W",
         "nextTab": "Ctrl+Tab",
+        "nextTabAlt": "Ctrl+PgDown",
         "prevTab": "Ctrl+Shift+Tab",
+        "prevTabAlt": "Ctrl+PgUp",
         "newWindow": "Ctrl+N",
         "newFolder": "Ctrl+Shift+N",
         "toggleSplit": "F3",
         "toggleSidebar": "F9",
         "zoomIn": "Ctrl+=",
+        "zoomInAlt": "Ctrl++",
+        "zoomInStd": "Ctrl++",
         "zoomOut": "Ctrl+-",
+        "zoomOutAlt": "Ctrl+-",
         "zoomReset": "Ctrl+0",
         "viewGrid": "Ctrl+1",
         "viewList": "Ctrl+2",
         "bookmark": "Ctrl+D",
         "copyPath": "Ctrl+Shift+C",
         "properties": "Alt+Return",
-        "quit": "Ctrl+Q"
+        "propertiesAlt": "Ctrl+I",
+        "quit": "Ctrl+Q",
+        "extendUp": "Shift+Up",
+        "extendDown": "Shift+Down",
+        "extendLeft": "Shift+Left",
+        "extendRight": "Shift+Right",
+        "extendHome": "Shift+Home",
+        "extendEnd": "Shift+End",
+        "clearSelection": "Escape"
     })
 
     function shortcutFor(id) {
@@ -134,17 +154,104 @@ Item {
         return defaultKeybindings[id] || "";
     }
 
+    // Keys are stored in a canonical form so a rebind cannot bypass conflict
+    // detection with different casing or modifier order.
+    function normalizeSequence(seq) {
+        if (typeof seq !== "string" || seq.trim().length === 0)
+            return "";
+        var tokens = seq.trim().split("+");
+        var mods = [];
+        var keys = [];
+        for (var i = 0; i < tokens.length; ++i) {
+            var token = tokens[i].trim();
+            if (token.length === 0 && i < tokens.length - 1)
+                continue;
+            if (i === tokens.length - 1 && token.length === 0)
+                token = "+";
+            var lower = token.toLowerCase();
+            if (lower === "ctrl" || lower === "control") mods.push("Ctrl");
+            else if (lower === "alt" || lower === "option") mods.push("Alt");
+            else if (lower === "shift") mods.push("Shift");
+            else if (lower === "meta" || lower === "cmd" || lower === "super") mods.push("Meta");
+            else {
+                var aliases = { esc: "Escape", del: "Delete", space: "Space", spacebar: "Space", plus: "+" };
+                keys.push(aliases[lower] || (token.length === 1 ? token.toUpperCase() : token));
+            }
+        }
+        if (keys.length === 0)
+            return "";
+        var uniqueMods = [];
+        ["Ctrl", "Alt", "Shift", "Meta"].forEach(function(m) {
+            if (mods.indexOf(m) !== -1) uniqueMods.push(m);
+        });
+        return uniqueMods.concat(keys).join("+");
+    }
+
+    // Alt/Std IDs are aliases of the same command, not separate bindings.
+    function shortcutFamily(id) {
+        var match = /^(.*?)(Alt|Std)$/.exec(id);
+        return match ? match[1] : id;
+    }
+
+    function allShortcutIds() {
+        var ids = Object.keys(defaultKeybindings);
+        var overrides = keybindings || {};
+        Object.keys(overrides).forEach(function(id) {
+            if (ids.indexOf(id) === -1) ids.push(id);
+        });
+        return ids;
+    }
+
+    // Exact and prefix conflicts. A prefix is a chord: Ctrl+K conflicts with
+    // Ctrl+K+X because the first keystroke cannot be resolved unambiguously.
+    function conflictsFor(id, seq) {
+        var target = normalizeSequence(seq);
+        if (target.length === 0)
+            return [];
+        var out = [];
+        var ids = allShortcutIds();
+        for (var i = 0; i < ids.length; ++i) {
+            var other = ids[i];
+            if (other === id || shortcutFamily(other) === shortcutFamily(id))
+                continue;
+            var bound = normalizeSequence(shortcutFor(other));
+            if (bound.length === 0)
+                continue;
+            if (bound === target || bound.indexOf(target + "+") === 0 || target.indexOf(bound + "+") === 0)
+                out.push(other);
+        }
+        return out;
+    }
+
+    function isChordPrefix(seq) {
+        var target = normalizeSequence(seq);
+        if (target.length === 0)
+            return false;
+        var ids = allShortcutIds();
+        for (var i = 0; i < ids.length; ++i) {
+            if (normalizeSequence(shortcutFor(ids[i])).indexOf(target + "+") === 0)
+                return true;
+        }
+        return false;
+    }
+
     function setShortcut(id, seq) {
+        if (!defaultKeybindings[id])
+            return false;
+        var normalized = normalizeSequence(seq);
+        if (normalized.length > 0 && conflictsFor(id, normalized).length > 0)
+            return false;
         var next = Object.assign({}, keybindings || {});
-        if (!seq || seq === defaultKeybindings[id])
+        if (!normalized || normalized === defaultKeybindings[id])
             delete next[id];
         else
-            next[id] = seq;
+            next[id] = normalized;
         keybindings = next;
+        return true;
     }
 
     function resetShortcut(id) {
-        setShortcut(id, "");
+        return setShortcut(id, "");
     }
 
     function resetAllKeybindings() {
@@ -180,6 +287,7 @@ Item {
         case Qt.Key_Plus:
         case Qt.Key_Equal: keyName = (k === Qt.Key_Plus) ? "+" : "="; break;
         case Qt.Key_Minus: keyName = "-"; break;
+        case Qt.Key_Period: keyName = "."; break;
         default:
             if (k >= Qt.Key_F1 && k <= Qt.Key_F12)
                 keyName = "F" + (k - Qt.Key_F1 + 1);
@@ -228,9 +336,22 @@ Item {
     // Text size multiplier (also follows the desktop font size).
     property real fontScaleSetting: 1.0
     readonly property real systemFontFactor: Math.max(0.8, Math.min(1.6, (Qt.application.font.pointSize > 0 ? Qt.application.font.pointSize : 10) / 10))
-    readonly property real fontScale: fontScaleSetting * systemFontFactor
+    // The setting is loaded from config, so bound it: a corrupt or hand-edited
+    // value must not blow past the fixed-height chrome (menus, buttons, cards).
+    readonly property real fontScale: Math.max(0.8, Math.min(2.0, fontScaleSetting * systemFontFactor))
     function fs(px) {
         return Math.round(px * fontScale);
+    }
+
+    // One resolver for every system-icon image (main window, picker, icon
+    // buttons). Reading core.icon_theme makes bindings re-resolve when the
+    // real desktop theme arrives from the background detection at startup.
+    function systemIcon(name) {
+        void core.icon_theme;
+        var source = iconSource === "adwaita" ? "adwaita"
+                   : iconSource === "custom" ? customIconTheme
+                   : "system";
+        return core.resolve_icon(source, name);
     }
 
     // True when a file-view icon should be tinted with the accent colour.
@@ -341,8 +462,8 @@ Item {
     property string density: "comfortable" // "compact", "comfortable", "spacious"
     readonly property real densityFactor: density === "compact" ? 0.85 : (density === "spacious" ? 1.18 : 1.0)
     // Only load bundled fonts when selected so unused TTFs stay out of RAM at startup.
-    FontLoader { id: googleFlexFont; source: fontChoice === "google_flex" ? "qrc:/loaf/fonts/GoogleSansFlex-Regular.ttf" : "" }
-    FontLoader { id: openDyslexicFont; source: fontChoice === "opendyslexic" ? "qrc:/loaf/fonts/OpenDyslexic-Regular.ttf" : "" }
+    FontLoader { id: googleFlexFont; source: (fontChoice === "google_flex" || headerFontChoice === "google_flex") ? "qrc:/loaf/fonts/GoogleSansFlex-Regular.ttf" : "" }
+    FontLoader { id: openDyslexicFont; source: (fontChoice === "opendyslexic" || headerFontChoice === "opendyslexic") ? "qrc:/loaf/fonts/OpenDyslexic-Regular.ttf" : "" }
 
     readonly property string defaultFontFamily: {
         if (fontChoice === "google_flex")
@@ -358,11 +479,30 @@ Item {
     readonly property string fontFamily: defaultFontFamily
     readonly property string monoFont: monoFontFamily.length > 0 ? monoFontFamily : "monospace"
 
+    // Headings (pane titles, section headers, dialog titles, column headers)
+    // are tuned independently of body text. "inherit" preserves old behaviour.
+    property string headerFontChoice: "inherit" // inherit, system, google_flex, opendyslexic, custom
+    property string headerCustomFontFamily: ""
+    property real headerScaleSetting: 1.0
+    property int headerFontWeight: 700
+    readonly property string headerFontFamily: {
+        if (headerFontChoice === "inherit") return fontFamily;
+        if (headerFontChoice === "google_flex")
+            return googleFlexFont.status === FontLoader.Ready ? googleFlexFont.name : "Google Sans Flex";
+        if (headerFontChoice === "opendyslexic")
+            return openDyslexicFont.status === FontLoader.Ready ? openDyslexicFont.name : "OpenDyslexic";
+        if (headerFontChoice === "custom") return headerCustomFontFamily;
+        if (typeof nativeBridge !== "undefined" && nativeBridge) return nativeBridge.systemFontFamily();
+        return fontFamily;
+    }
+
     property int fontWeight: 400 // 200 to 800
 
     function fw(isBold) {
         return isBold ? Math.min(900, Math.max(600, fontWeight + 250)) : fontWeight;
     }
+    function hfs(px) { return Math.round(px * fontScale * headerScaleSetting); }
+    function hfw() { return Math.max(200, Math.min(900, headerFontWeight)); }
 
     function weightName(w) {
         if (w <= 200) return qsTr("Thin");
@@ -1356,6 +1496,10 @@ Item {
         "flower-lotus": "\ue6cc",
         "flower-tulip": "\ueacc",
         "flying-saucer": "\ueb4a",
+        // Phosphor 2.1 aliases: folder-notch* have no own glyph, they use the
+        // base folder glyph (verified against the bundled font + core 2.1.1).
+        "folder-notch": "\ue24a",
+        "folder-notch-open": "\ue256",
         "folder": "\ue24a",
         "folder-dashed": "\ue8f8",
         "folder-lock": "\uea3c",
@@ -1809,6 +1953,10 @@ Item {
         "playlist": "\ue6aa",
         "plug": "\ue946",
         "plug-charging": "\ueb5c",
+        // Phosphor has no plug-slash glyph; "plugs" is its verified
+        // "disconnected" icon (\ueb56 in font + core 2.1.1) and is the
+        // closest stand-in for Disconnect actions.
+        "plug-slash": "\ueb56",
         "plugs": "\ueb56",
         "plugs-connected": "\ueb5a",
         "plus": "\ue3d4",
@@ -2232,8 +2380,7 @@ Item {
         "x-square": "\ue4fa",
         "yarn": "\ued9a",
         "yin-yang": "\ue92a",
-        "youtube-logo": "\ue4fc",
-        "": "\uee82"
+        "youtube-logo": "\ue4fc"
     })
 
     readonly property var activePalette: palettes[accentName] || palettes["lavender"]
@@ -2472,8 +2619,22 @@ Item {
         value = readSetting("archiveOpenAction");
         if (value === "browse" || value === "extract" || value === "open") archiveOpenAction = value;
         value = readSetting("keybindings");
+        keybindings = ({});
         if (value.length > 0) {
-            try { keybindings = JSON.parse(value); } catch (e) { keybindings = {}; }
+            var stored = null;
+            try { stored = JSON.parse(value); } catch (e) { stored = null; }
+            if (stored && typeof stored === "object") {
+                Object.keys(stored).forEach(function(id) {
+                    var seq = normalizeSequence(stored[id]);
+                    if (!defaultKeybindings[id] || seq.length === 0)
+                        return;
+                    if (conflictsFor(id, seq).length > 0)
+                        return;
+                    var next = Object.assign({}, keybindings || {});
+                    next[id] = seq;
+                    keybindings = next;
+                });
+            }
         }
         value = readSetting("clickToOpen");
         if (value.length > 0) clickToOpen = value;
@@ -2504,6 +2665,15 @@ Item {
         value = readSetting("fontWeight");
         if (value.length > 0 && isFinite(parseInt(value)))
             fontWeight = Math.max(200, Math.min(800, parseInt(value)));
+        value = readSetting("headerFontChoice");
+        if (value.length > 0) headerFontChoice = value;
+        value = readSetting("headerCustomFontFamily");
+        if (value.length > 0) headerCustomFontFamily = value;
+        value = readSetting("headerFontScale");
+        if (value.length > 0) headerScaleSetting = parseFloat(value) || 1.0;
+        value = readSetting("headerFontWeight");
+        if (value.length > 0 && isFinite(parseInt(value)))
+            headerFontWeight = Math.max(200, Math.min(900, parseInt(value)));
         value = readSetting("highContrast");
         if (value.length > 0) highContrast = (value === "true");
 
@@ -2533,9 +2703,25 @@ Item {
         if (accentName === "wallpaper" && typeof core !== "undefined" && core)
             core.reload_wallpaper_colors();
     }
+    // Probing happens on a worker thread; refresh the settings combo when the
+    // palette arrives instead of re-probing on the GUI thread here.
+    function refreshWallpaperPaletteSources() {
+        if (typeof core === "undefined" || !core)
+            return;
+        try {
+            availableWallpaperPaletteSources =
+                JSON.parse(core.wallpaperPaletteSourcesJson() || "[]");
+        } catch (e) {
+            availableWallpaperPaletteSources = [];
+        }
+    }
+    Connections {
+        target: typeof core !== "undefined" ? core : null
+        function onWallpaper_colors_jsonChanged() { theme.refreshWallpaperPaletteSources() }
+    }
     // Wallpaper tools (hyprpaper, awww, swaybg, ...) don't announce changes,
-    // so re-check periodically while the wallpaper palette is in use. The
-    // image colour is cached by path + mtime, so a quiet check is cheap.
+    // so re-check periodically while the wallpaper palette is in use. Reloads
+    // are asynchronous, so a quiet check never blocks a frame.
     property Timer wallpaperPoll: Timer {
         interval: 10000
         repeat: true
@@ -2598,6 +2784,10 @@ Item {
     onMonoFontFamilyChanged: writeSetting("monoFontFamily", monoFontFamily)
     onDensityChanged: writeSetting("density", density)
     onFontWeightChanged: { writeSetting("fontWeight", fontWeight); syncAppFont(); }
+    onHeaderFontChoiceChanged: writeSetting("headerFontChoice", headerFontChoice)
+    onHeaderCustomFontFamilyChanged: writeSetting("headerCustomFontFamily", headerCustomFontFamily)
+    onHeaderScaleSettingChanged: writeSetting("headerFontScale", headerScaleSetting)
+    onHeaderFontWeightChanged: writeSetting("headerFontWeight", headerFontWeight)
     onAnimateChanged: syncScrollStrength()
     onDefaultFontFamilyChanged: syncAppFont()
     onHighContrastChanged: writeSetting("highContrast", highContrast ? "true" : "false")

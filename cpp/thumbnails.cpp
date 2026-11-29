@@ -199,8 +199,9 @@ enum class GenResult { Ok, Failed, Transient };
 class ThumbResponse : public QQuickImageResponse
 {
 public:
-    explicit ThumbResponse(std::shared_ptr<std::atomic<bool>> cancelled)
-        : m_cancelled(std::move(cancelled)) {}
+    explicit ThumbResponse(std::shared_ptr<std::atomic<bool>> cancelled,
+                           std::atomic<int> *inflight = nullptr)
+        : m_cancelled(std::move(cancelled)), m_inflight(inflight) {}
 
     QQuickTextureFactory *textureFactory() const override
     {
@@ -209,8 +210,15 @@ public:
     QString errorString() const override { return m_error; }
     void cancel() override { m_cancelled->store(true); }
 
+    void finishEmpty()
+    {
+        handleDone(QImage(), QString());
+    }
+
     void handleDone(const QImage &image, const QString &error)
     {
+        if (m_inflight)
+            m_inflight->fetch_sub(1);
         m_image = image;
         m_error = image.isNull() && error.isEmpty() ? QStringLiteral("no thumbnail") : error;
         emit finished();
@@ -218,6 +226,7 @@ public:
 
 private:
     std::shared_ptr<std::atomic<bool>> m_cancelled;
+    std::atomic<int> *m_inflight = nullptr;
     QImage m_image;
     QString m_error;
 };
@@ -503,7 +512,15 @@ static QByteArray pathFromId(const QString &id)
 QQuickImageResponse *ThumbnailProvider::requestImageResponse(const QString &id, const QSize &requestedSize)
 {
     auto cancelled = std::make_shared<std::atomic<bool>>(false);
-    auto *response = new ThumbResponse(cancelled);
+    // Return an empty result instead of piling up work when a large folder
+    // requests hundreds of thumbnails at once; QML retries on the next frame.
+    if (m_inflight.load(std::memory_order_relaxed) >= 64) {
+        auto *empty = new ThumbResponse(cancelled);
+        QMetaObject::invokeMethod(empty, [empty] { empty->finishEmpty(); }, Qt::QueuedConnection);
+        return empty;
+    }
+    m_inflight.fetch_add(1, std::memory_order_relaxed);
+    auto *response = new ThumbResponse(cancelled, &m_inflight);
     const bool cover = id.contains(QLatin1String("/cover"));
     const bool round = id.endsWith(QLatin1String("/round"));
     auto *runnable = new ThumbRunnable(pathFromId(id), requestedSize, cover, round, cancelled);

@@ -110,6 +110,7 @@ Rectangle {
 
                 RowLayout {
                     id: headerActionsSlot
+                    Layout.fillWidth: false
                     spacing: 8
                     Layout.alignment: Qt.AlignVCenter
                 }

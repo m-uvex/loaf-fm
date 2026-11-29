@@ -32,7 +32,7 @@ Item {
 
     visible: shown
     width: expanded ? 340 : pill.implicitWidth + 32
-    height: expanded ? list.implicitHeight + 24 : 44
+    height: expanded ? Math.min(list.implicitHeight + 24, Math.max(160, window.height - 140)) : 44
     Accessible.role: Accessible.ProgressBar
     Accessible.name: ops.length > 0 ? theme.resolveRustMessage(ops[0].title) : ""
 
@@ -137,81 +137,100 @@ Item {
         onClicked: panel.expanded = true
     }
 
-    ColumnLayout {
-        id: list
+    Flickable {
+        id: listFlick
         visible: panel.expanded
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
+        anchors.fill: parent
         anchors.margins: 12
-        spacing: 10
+        clip: true
+        contentWidth: width
+        contentHeight: list.implicitHeight
+        flickableDirection: Flickable.VerticalFlick
+        boundsBehavior: Flickable.StopAtBounds
 
-        RowLayout {
-            Layout.fillWidth: true
-            Text { text: qsTr("Operations"); color: theme.textMain; font.pixelSize: theme.fs(13); font.bold: true; Layout.fillWidth: true }
-            LoafButton { icon: "caret-down"; variant: "text"; onClicked: panel.expanded = false; Accessible.name: qsTr("Collapse") }
-        }
+        ColumnLayout {
+            id: list
+            width: listFlick.width
+            spacing: 10
 
-        Repeater {
-            model: panel.ops
-            delegate: ColumnLayout {
-                required property var modelData
+            RowLayout {
                 Layout.fillWidth: true
-                spacing: 4
-                RowLayout {
+                Text { text: qsTr("Operations"); color: theme.textMain; font.pixelSize: theme.fs(13); font.bold: true; Layout.fillWidth: true }
+                LoafButton { icon: "caret-down"; variant: "text"; onClicked: panel.expanded = false; Accessible.name: qsTr("Collapse") }
+            }
+
+            Repeater {
+                model: panel.ops
+                delegate: ColumnLayout {
+                    required property var modelData
                     Layout.fillWidth: true
+                    spacing: 4
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: theme.resolveRustMessage(modelData.title)
+                            color: theme.textMain
+                            font.pixelSize: theme.fs(12)
+                            elide: Text.ElideMiddle
+                            Layout.fillWidth: true
+                        }
+                        LoafButton {
+                            icon: modelData.paused ? "play" : "pause"
+                            variant: "text"
+                            Accessible.name: modelData.paused ? qsTr("Resume") : qsTr("Pause")
+                            onClicked: {
+                                if (modelData.paused)
+                                    core.resume_operation(modelData.id);
+                                else
+                                    core.pause_operation(modelData.id);
+                            }
+                        }
+                        LoafButton {
+                            icon: "x"
+                            variant: "text"
+                            Accessible.name: qsTr("Cancel")
+                            onClicked: core.cancel_operation(modelData.id)
+                        }
+                    }
+                    Basic.ProgressBar {
+                        Layout.fillWidth: true
+                        palette.dark: theme.primary
+                        palette.midlight: theme.outlineVariant
+                        from: 0
+                        to: 1
+                        value: modelData.progress < 0 ? 0 : modelData.progress
+                        indeterminate: modelData.progress < 0
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        Text {
+                            text: modelData.queued ? qsTr("Queued") : theme.resolveRustMessage(modelData.detail)
+                            visible: text.length > 0
+                            color: theme.textMuted
+                            font.family: theme.fontFamily
+                            font.pixelSize: theme.fs(12)
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+                        Text {
+                            text: [modelData.speed, modelData.eta].filter(function(s) { return s && s.length > 0; }).join("  ·  ")
+                            visible: text.length > 0
+                            color: theme.textMuted
+                            font.family: theme.fontFamily
+                            font.pixelSize: theme.fs(12)
+                            Layout.alignment: Qt.AlignRight
+                        }
+                    }
                     Text {
-                        text: theme.resolveRustMessage(modelData.title)
-                        color: theme.textMain
+                        text: theme.resolveRustMessage(modelData.current)
+                        visible: text.length > 0
+                        color: theme.textMuted
+                        font.family: theme.fontFamily
                         font.pixelSize: theme.fs(12)
                         elide: Text.ElideMiddle
                         Layout.fillWidth: true
                     }
-                    LoafButton {
-                        icon: "x"
-                        variant: "text"
-                        Accessible.name: qsTr("Cancel")
-                        onClicked: core.cancel_operation(modelData.id)
-                    }
-                }
-                Basic.ProgressBar {
-                    Layout.fillWidth: true
-                    palette.dark: theme.primary
-                    palette.midlight: theme.outlineVariant
-                    from: 0
-                    to: 1
-                    value: modelData.progress < 0 ? 0 : modelData.progress
-                    indeterminate: modelData.progress < 0
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-                    Text {
-                        text: theme.resolveRustMessage(modelData.detail)
-                        visible: text.length > 0
-                        color: theme.textMuted
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fs(10)
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
-                    }
-                    Text {
-                        text: [modelData.speed, modelData.eta].filter(function(s) { return s && s.length > 0; }).join("  ·  ")
-                        visible: text.length > 0
-                        color: theme.textMuted
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fs(10)
-                        Layout.alignment: Qt.AlignRight
-                    }
-                }
-                Text {
-                    text: theme.resolveRustMessage(modelData.current)
-                    visible: text.length > 0
-                    color: theme.textMuted
-                    font.family: theme.fontFamily
-                    font.pixelSize: theme.fs(10)
-                    elide: Text.ElideMiddle
-                    Layout.fillWidth: true
                 }
             }
         }

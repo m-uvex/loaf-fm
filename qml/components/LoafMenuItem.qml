@@ -19,6 +19,9 @@ Item {
     property string iconUrl: ""
     property string text: ""
     property string shortcut: ""
+    // Short explanation shown when a row is disabled (e.g. why Properties
+    // cannot be opened for an archive). LoafMenu forwards `entry.reason`.
+    property string reason: ""
     property bool danger: false
     property bool checkable: false
     property bool checked: false
@@ -136,9 +139,9 @@ Item {
     Rectangle {
         id: itemBg
         anchors.fill: parent
-        radius: itemMouse.pressed ? 8 : height / 2
+        radius: itemMouse.pressed ? 8 : theme.radiusFull
         Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-        color: (itemMouse.containsMouse || root.highlighted)
+        color: root.enabled && (itemMouse.containsMouse || root.highlighted)
             ? (root.danger ? theme.dangerContainer : theme.menuItemHover)
             : "transparent"
 
@@ -150,14 +153,14 @@ Item {
         anchors.leftMargin: 12
         anchors.rightMargin: 12
         spacing: 10
-        opacity: root.enabled ? 1.0 : 0.45
+        opacity: root.enabled ? 1.0 : 0.65
 
         LoafIcon {
             visible: root.icon.length > 0 && root.iconUrl.length === 0
             name: root.icon
             size: 16
             color: root.danger ? theme.danger : theme.textMain
-            scale: itemMouse.containsMouse ? 1.12 : 1.0
+            scale: root.enabled && itemMouse.containsMouse ? 1.12 : 1.0
             Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
         }
 
@@ -201,19 +204,26 @@ Item {
             color: theme.outline
             font.pixelSize: theme.fs(11)
             font.family: theme.fontFamily
+            Layout.maximumWidth: 140
+            elide: Text.ElideRight
         }
     }
 
     MouseArea {
         id: itemMouse
         anchors.fill: parent
-        hoverEnabled: root.enabled
-        cursorShape: Qt.PointingHandCursor
+        // Hover is needed even when disabled so the reason can be explained.
+        hoverEnabled: true
+        cursorShape: root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
 
         onEntered: {
-            if (root.enabled && root.hasSubmenu)
+            if (!root.enabled && root.reason.length > 0 && typeof tooltip !== "undefined")
+                tooltip.show(itemBg, root.reason);
+            else if (root.enabled && root.hasSubmenu)
                 root.submenuHovered();
         }
+
+        onExited: if (typeof tooltip !== "undefined") tooltip.hide(itemBg)
 
         onClicked: {
             if (!root.enabled)
@@ -227,5 +237,14 @@ Item {
 
     Accessible.role: root.checkable ? Accessible.RadioButton : Accessible.Button
     Accessible.name: root.text
+    Accessible.description: {
+        var parts = [];
+        if (root.reason.length > 0)
+            parts.push(root.reason);
+        if (root.shortcut.length > 0)
+            parts.push(qsTr("Shortcut: %1").arg(root.shortcut));
+        return parts.join(" ");
+    }
+    Accessible.ignored: !root.enabled
     Accessible.checked: root.checkable && root.checked
 }

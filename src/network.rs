@@ -10,6 +10,8 @@ pub enum Protocol {
     #[default]
     Smb,
     Webdav,
+    Sftp,
+    Ftp,
 }
 
 impl Protocol {
@@ -17,6 +19,8 @@ impl Protocol {
         match self {
             Protocol::Smb => "smb",
             Protocol::Webdav => "webdav",
+            Protocol::Sftp => "sftp",
+            Protocol::Ftp => "ftp",
         }
     }
 
@@ -24,6 +28,8 @@ impl Protocol {
         match self {
             Protocol::Smb => "SMB / CIFS",
             Protocol::Webdav => "WebDAV",
+            Protocol::Sftp => "SFTP (SSH)",
+            Protocol::Ftp => "FTP",
         }
     }
 
@@ -31,6 +37,8 @@ impl Protocol {
         match self {
             Protocol::Smb => "network",
             Protocol::Webdav => "globe",
+            Protocol::Sftp => "network",
+            Protocol::Ftp => "globe",
         }
     }
 }
@@ -245,15 +253,21 @@ pub(crate) fn keyring_attributes(profile: &NetworkProfile) -> Vec<String> {
             }
             args
         }
-        Protocol::Webdav => {
-            // GVfs gvfsbackenddav uses protocol "http" for both http and https NetworkPassword lookup
+        Protocol::Webdav | Protocol::Sftp | Protocol::Ftp => {
+            // GVfs looks up NetworkPassword entries by backend protocol:
+            // dav/http, sftp and ftp respectively.
+            let gvfs_protocol = match profile.protocol {
+                Protocol::Sftp => "sftp",
+                Protocol::Ftp => "ftp",
+                _ => "http",
+            };
             let mut args = vec![
                 "xdg:schema".to_string(),
                 GVFS_SCHEMA.to_string(),
                 "server".to_string(),
                 host.to_string(),
                 "protocol".to_string(),
-                "http".to_string(),
+                gvfs_protocol.to_string(),
             ];
             let username = profile.username.trim();
             if !username.is_empty() {
@@ -418,6 +432,35 @@ pub fn uri(profile: &NetworkProfile) -> String {
                 )
             }
         }
+        Protocol::Sftp | Protocol::Ftp => {
+            let scheme = profile.protocol.as_str();
+            let mut userinfo = String::new();
+            let username = profile.username.trim();
+            if !username.is_empty() {
+                userinfo.push_str(&encode(username));
+                userinfo.push('@');
+            }
+            let host_port_str = if let Some(p) = port {
+                if host.starts_with('[') && host.ends_with(']') {
+                    format!("{}:{}", host, p)
+                } else if host.contains(':') {
+                    format!("[{}]:{}", host, p)
+                } else {
+                    format!("{}:{}", host, p)
+                }
+            } else {
+                host.to_string()
+            };
+            let encoded_path = encode_path(profile.share.trim());
+            if encoded_path.is_empty() {
+                format!("{}://{}{}/", scheme, userinfo, host_port_str)
+            } else {
+                format!(
+                    "{}://{}{}/{}",
+                    scheme, userinfo, host_port_str, encoded_path
+                )
+            }
+        }
     }
 }
 
@@ -499,6 +542,38 @@ fn parse_dav_mount_entry(name: &str) -> Option<DavMountEntry> {
         user,
         port,
     })
+}
+
+/// GVfs mount name used by the sftp and ftp backends, e.g.
+/// `sftp:host=example.com,port=22,user=alice`.
+struct HostMountEntry {
+    host: String,
+    user: String,
+    port: Option<u16>,
+}
+
+fn parse_host_mount_entry(name: &str) -> Option<HostMountEntry> {
+    let rest = name
+        .strip_prefix("sftp:")
+        .or_else(|| name.strip_prefix("ftp:"))?;
+    let mut host = String::new();
+    let mut user = String::new();
+    let mut port = None;
+    for part in rest.split(',') {
+        let Some((key, value)) = part.split_once('=') else {
+            continue;
+        };
+        match key {
+            "host" => host = value.to_string(),
+            "user" => user = value.to_string(),
+            "port" => port = value.parse::<u16>().ok(),
+            _ => {}
+        }
+    }
+    if host.is_empty() {
+        return None;
+    }
+    Some(HostMountEntry { host, user, port })
 }
 
 fn same(a: &str, b: &str) -> bool {
@@ -615,6 +690,29 @@ pub fn connected_path(profile: &NetworkProfile) -> Option<PathBuf> {
                     }
                     let found_prefix = normalize_path_prefix(&found.prefix);
                     if !same(&found_prefix, &want_prefix) {
+                        continue;
+                    }
+                    if !want_user.is_empty()
+                        && !found.user.is_empty()
+                        && !same(&found.user, want_user)
+                    {
+                        continue;
+                    }
+                    let path = entry.path();
+                    if path.is_dir() {
+                        return Some(path);
+                    }
+                }
+            }
+            Protocol::Sftp | Protocol::Ftp => {
+                for entry in entries.flatten() {
+                    let name = entry.file_name().to_string_lossy().to_string();
+                    let Some(found) = parse_host_mount_entry(&name) else {
+                        continue;
+                    };
+                    let found_host = found.host.trim_matches('[').trim_matches(']');
+                    let target_host = want_host.trim_matches('[').trim_matches(']');
+                    if !same(found_host, target_host) || found.port != want_port {
                         continue;
                     }
                     if !want_user.is_empty()
@@ -842,6 +940,50 @@ mod tests {
             ..p.clone()
         };
         assert_eq!(uri(&p_insecure), "dav://cloud.example.com:8080/webdav");
+    }
+
+    #[test]
+    fn sftp_and_ftp_uri_building() {
+        let sftp = NetworkProfile {
+            id: "sftp1".into(),
+            protocol: Protocol::Sftp,
+            name: String::new(),
+            server: "shell.example.com".into(),
+            share: "/home/alice/files".into(),
+            username: "alice".into(),
+            domain: String::new(),
+            port: Some(2222),
+            ssl: true,
+            remember: false,
+        };
+        assert_eq!(
+            uri(&sftp),
+            "sftp://alice@shell.example.com:2222/home/alice/files"
+        );
+
+        let ftp = NetworkProfile {
+            id: "ftp1".into(),
+            protocol: Protocol::Ftp,
+            server: "ftp.example.org".into(),
+            share: "pub/incoming".into(),
+            username: String::new(),
+            port: None,
+            ..sftp.clone()
+        };
+        assert_eq!(uri(&ftp), "ftp://ftp.example.org/pub/incoming");
+    }
+
+    #[test]
+    fn parses_host_mount_entries() {
+        let sftp =
+            parse_host_mount_entry("sftp:host=shell.example.com,port=22,user=alice").unwrap();
+        assert_eq!(sftp.host, "shell.example.com");
+        assert_eq!(sftp.user, "alice");
+        assert_eq!(sftp.port, Some(22));
+        let ftp = parse_host_mount_entry("ftp:host=ftp.example.org,user=anon").unwrap();
+        assert_eq!(ftp.host, "ftp.example.org");
+        assert_eq!(ftp.port, None);
+        assert!(parse_host_mount_entry("dav:host=cloud.example.com").is_none());
     }
 
     #[test]

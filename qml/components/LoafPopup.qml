@@ -162,10 +162,17 @@ Popup {
         var parentX = parentMenu ? parentMenu.x : p.x;
         var parentW = parentMenu ? parentMenu.width : anchorItem.width;
 
-        var tx = parentX + parentW - 4;
-        if (tx + w > winW - margin) {
+        // Cascading menus open away from the parent edge in the current
+        // layout direction (RTL: to the left, flipping right only if needed).
+        var rtl = Qt.application.layoutDirection === Qt.RightToLeft;
+        var tx = rtl ? parentX - w + 4 : parentX + parentW - 4;
+        if (rtl) {
+            if (tx < margin)
+                tx = Math.min(winW - w - margin, parentX + parentW - 4);
+        } else if (tx + w > winW - margin) {
             tx = Math.max(margin, parentX - w + 4);
         }
+        tx = Math.max(margin, Math.min(tx, Math.max(margin, winW - w - margin)));
 
         var ty = p.y - popup.contentPadding;
         if (ty + h > winH - margin) {

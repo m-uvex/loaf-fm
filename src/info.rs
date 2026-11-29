@@ -212,6 +212,33 @@ pub fn mode_string(mode: u32, is_dir: bool, is_link: bool) -> String {
     s
 }
 
+/// (Original path, deletion date) when `path` is an item inside a trash.
+/// Only called for paths that look like a trash payload, so the scan stays cheap.
+fn trash_details(path: &Path) -> (String, String) {
+    let looks_like_trash = path
+        .parent()
+        .and_then(|p| p.file_name())
+        .map(|n| n == "files")
+        .unwrap_or(false)
+        && path
+            .parent()
+            .and_then(|p| p.parent())
+            .and_then(|p| p.file_name())
+            .map(|n| {
+                let n = n.to_string_lossy();
+                n.starts_with("Trash") || n.starts_with(".Trash")
+            })
+            .unwrap_or(false);
+    if !looks_like_trash {
+        return (String::new(), String::new());
+    }
+    crate::trash::list()
+        .into_iter()
+        .find(|item| item.trashed == path)
+        .map(|item| (item.original.to_string_lossy().to_string(), item.deleted))
+        .unwrap_or_default()
+}
+
 pub fn item_info(path: &Path) -> serde_json::Value {
     let lmeta = fs::symlink_metadata(path);
     let Ok(lmeta) = lmeta else {
@@ -230,12 +257,21 @@ pub fn item_info(path: &Path) -> serde_json::Value {
         native::mime_type(path, true)
     };
     let created = "-".to_string();
-    let free = path
+    let usage = path
         .parent()
-        .and_then(|p| crate::drives::statvfs(&p.to_string_lossy()))
+        .and_then(|p| crate::drives::statvfs(&p.to_string_lossy()));
+    let free = usage
         .map(|(_, f)| util::format_size(f))
         .unwrap_or_else(|| "-".into());
     let mode = meta.permissions().mode() & 0o7777;
+    let (trash_original, trashed_on) = trash_details(path);
+    let disk_total_bytes = usage.map(|(total, _)| total).unwrap_or(0);
+    let disk_free_bytes = usage.map(|(_, free)| free).unwrap_or(0);
+    let disk_used_ratio = if disk_total_bytes > 0 {
+        (disk_total_bytes.saturating_sub(disk_free_bytes)) as f64 / disk_total_bytes as f64
+    } else {
+        0.0
+    };
     serde_json::json!({
         "exists": true,
         "name": path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "/".into()),
@@ -246,6 +282,17 @@ pub fn item_info(path: &Path) -> serde_json::Value {
         "link_target": if is_link { fs::read_link(path).map(|t| t.to_string_lossy().to_string()).unwrap_or_default() } else { String::new() },
         "size": if is_dir { 0 } else { meta.len() },
         "size_str": if is_dir { "-".to_string() } else { format!("{} ({} bytes)", util::format_size(meta.len()), meta.len()) },
+        // Allocated bytes (`st_blocks * 512`), not apparent size. Folders are
+        // measured asynchronously by start_dir_size() instead.
+        "size_on_disk": if is_dir { 0 } else { meta.blocks() * 512 },
+        "size_on_disk_str": if is_dir { "-".to_string() } else { format!("{} ({} bytes)", util::format_size(meta.blocks() * 512), meta.blocks() * 512) },
+        "is_executable": !is_dir && (mode & 0o111) != 0,
+        "starred": crate::xdg::starred().iter().any(|p| p == path),
+        "trash_original": trash_original,
+        "trashed_on": trashed_on,
+        "disk_total_bytes": disk_total_bytes,
+        "disk_free_bytes": disk_free_bytes,
+        "disk_used_ratio": disk_used_ratio,
         "items": if is_dir { fs::read_dir(path).map(|r| r.count()).unwrap_or(0) } else { 0 },
         "modified_ts": meta.mtime(),
         "accessed_ts": meta.atime(),
@@ -308,6 +355,22 @@ mod tests {
     fn modes() {
         assert_eq!(mode_string(0o755, true, false), "drwxr-xr-x");
         assert_eq!(mode_string(0o640, false, false), "-rw-r-----");
+    }
+
+    #[test]
+    fn item_info_exposes_parity_fields() {
+        let p = std::env::temp_dir().join(format!("loaf-info-parity-{}.txt", std::process::id()));
+        fs::write(&p, vec![b'x'; 4096]).unwrap();
+        let info = item_info(&p);
+        assert_eq!(info["size"], 4096);
+        assert!(info["size_on_disk"].as_u64().unwrap() >= 4096);
+        assert_eq!(info["is_executable"], false);
+        assert_eq!(info["trash_original"], "");
+        assert_eq!(info["trashed_on"], "");
+        assert!(
+            info["disk_total_bytes"].as_u64().unwrap() >= info["disk_free_bytes"].as_u64().unwrap()
+        );
+        fs::remove_file(&p).unwrap();
     }
 
     #[test]

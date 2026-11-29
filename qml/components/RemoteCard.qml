@@ -47,7 +47,7 @@ Item {
         var r = root.remote || {};
         if (r.icon && String(r.icon).length > 0)
             return r.icon;
-        if (r.protocol === "webdav" || r.kind === "bookmark")
+        if (r.protocol === "webdav" || r.protocol === "ftp" || r.kind === "bookmark")
             return "globe";
         return "network";
     }
@@ -58,6 +58,10 @@ Item {
             return qsTr("Remote URL");
         if (r.protocol === "webdav")
             return "WebDAV";
+        if (r.protocol === "sftp")
+            return "SFTP";
+        if (r.protocol === "ftp")
+            return "FTP";
         return "SMB";
     }
 
@@ -113,7 +117,7 @@ Item {
         readonly property real r: theme.radiusXl
 
         ShapePath {
-            strokeColor: theme.outlineVariant
+            strokeColor: theme.outlineAlpha(theme.outlineVariant)
             strokeWidth: 1
             fillColor: "transparent"
             strokeStyle: ShapePath.DashLine
@@ -252,6 +256,8 @@ Item {
                 color: theme.textMuted
                 font.pixelSize: theme.fs(11)
                 horizontalAlignment: Text.AlignRight
+                Layout.maximumWidth: Math.max(60, root.width * 0.55)
+                elide: Text.ElideRight
             }
         }
 

@@ -19,13 +19,6 @@ Item {
     Accessible.name: accessibleName
     Accessible.onPressAction: button.clicked()
 
-    function resolveSystemIcon(name) {
-        var source = theme.iconSource === "adwaita" ? "adwaita"
-                   : theme.iconSource === "custom" ? theme.customIconTheme
-                   : "system";
-        return core.resolve_icon(source, name);
-    }
-
     // M3 Expressive icon button: round at rest, morphs toward a rounded
     // square while pressed, on the fast spatial spring.
     Rectangle {
@@ -51,7 +44,7 @@ Item {
     Image {
         visible: theme.iconSource !== "phosphor" && button.systemIcon.length > 0
         anchors.centerIn: parent
-        source: visible ? button.resolveSystemIcon(button.systemIcon) : ""
+        source: visible ? theme.systemIcon(button.systemIcon) : ""
         width: 18
         height: 18
         sourceSize.width: 36
