@@ -2478,8 +2478,10 @@ impl qobject::LoafCore {
                 );
             serde_json::json!({"mime": mime, "label": label, "icon": icon, "archive": archive})
         };
-        let mut entries: Vec<serde_json::Value> =
-            COMMON.iter().map(|(mime, icon)| entry(mime, icon)).collect();
+        let mut entries: Vec<serde_json::Value> = COMMON
+            .iter()
+            .map(|(mime, icon)| entry(mime, icon))
+            .collect();
         for mime in &opened {
             if !COMMON.iter().any(|(m, _)| m == mime) {
                 entries.push(entry(mime, "file"));
@@ -2807,20 +2809,22 @@ impl qobject::LoafCore {
                     util::spawn_detached(c).is_ok()
                 })
                 .unwrap_or(false),
-            "desktop" => util::which("gio")
-                .map(|b| {
-                    let mut c = std::process::Command::new(b);
-                    c.arg("launch").arg(&target);
-                    util::spawn_detached(c).is_ok()
-                })
-                .unwrap_or(false)
-                || util::which("xdg-open")
+            "desktop" => {
+                util::which("gio")
                     .map(|b| {
                         let mut c = std::process::Command::new(b);
-                        c.arg(&target);
+                        c.arg("launch").arg(&target);
                         util::spawn_detached(c).is_ok()
                     })
-                    .unwrap_or(false),
+                    .unwrap_or(false)
+                    || util::which("xdg-open")
+                        .map(|b| {
+                            let mut c = std::process::Command::new(b);
+                            c.arg(&target);
+                            util::spawn_detached(c).is_ok()
+                        })
+                        .unwrap_or(false)
+            }
             "exec" => {
                 let p = PathBuf::from(&target);
                 let mut cmd = std::process::Command::new(&p);
@@ -3759,7 +3763,11 @@ impl qobject::LoafCore {
         share::get_manager().remove_share(&share_id.to_string())
     }
 
-    pub fn share_to_kdeconnect(mut self: Pin<&mut Self>, device_id: &QString, paths_json: &QString) {
+    pub fn share_to_kdeconnect(
+        mut self: Pin<&mut Self>,
+        device_id: &QString,
+        paths_json: &QString,
+    ) {
         let id = device_id.to_string();
         let paths: Vec<String> = serde_json::from_str::<Vec<String>>(&paths_json.to_string())
             .unwrap_or_default()

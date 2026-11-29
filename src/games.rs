@@ -15,7 +15,11 @@ const SGDB_TTL_SECS: u64 = 60 * 60 * 24 * 14; // 14 days
 const SGDB_MISS_TTL_SECS: u64 = 60 * 60 * 24; // retry misses daily
 
 fn sgdb_entry_fresh(e: &SgdbCacheEntry, now: u64) -> bool {
-    let ttl = if e.miss { SGDB_MISS_TTL_SECS } else { SGDB_TTL_SECS };
+    let ttl = if e.miss {
+        SGDB_MISS_TTL_SECS
+    } else {
+        SGDB_TTL_SECS
+    };
     now.saturating_sub(e.fetched_at) < ttl
 }
 
@@ -120,7 +124,7 @@ pub struct DiscItem {
     pub system_icon: String,
     pub thumbable: bool,
     pub thumb_id: String,
-    pub cover: String,      // local file path or empty
+    pub cover: String, // local file path or empty
     pub display_name: String,
     pub subtitle: String,
     pub launch: Option<LaunchAction>,
@@ -165,11 +169,11 @@ struct SteamInstall {
     appid: String,
     name: String,
     installdir: String,
-    library: PathBuf,
 }
 
 static STEAM_INDEX: OnceLock<Mutex<Option<HashMap<String, SteamInstall>>>> = OnceLock::new();
-static HEROIC_INDEX: OnceLock<Mutex<Option<HashMap<String, (String, String)>>>> = OnceLock::new();
+type HeroicIndex = HashMap<String, (String, String)>;
+static HEROIC_INDEX: OnceLock<Mutex<Option<HeroicIndex>>> = OnceLock::new();
 
 fn steam_index() -> HashMap<String, SteamInstall> {
     let m = STEAM_INDEX.get_or_init(|| Mutex::new(None));
@@ -257,7 +261,6 @@ fn parse_acf(path: &Path) -> Option<SteamInstall> {
         appid,
         name,
         installdir,
-        library: path.parent().unwrap_or(Path::new("")).to_path_buf(),
     })
 }
 
@@ -291,20 +294,53 @@ fn build_heroic_index() -> HashMap<String, (String, String)> {
     ];
     for root in roots {
         let store_dir = root.join("store_cache");
-        let Ok(rd) = fs::read_dir(&store_dir) else { continue };
+        let Ok(rd) = fs::read_dir(&store_dir) else {
+            continue;
+        };
         for e in rd.flatten() {
             let p = e.path();
-            if p.extension().and_then(|x| x.to_str()) != Some("json") { continue; }
-            let Ok(s) = fs::read_to_string(&p) else { continue };
-            let Ok(v) = serde_json::from_str::<serde_json::Value>(&s) else { continue };
-            let Some(arr) = v.as_array().or_else(|| v.get("library").and_then(|x| x.as_array())) else { continue };
+            if p.extension().and_then(|x| x.to_str()) != Some("json") {
+                continue;
+            }
+            let Ok(s) = fs::read_to_string(&p) else {
+                continue;
+            };
+            let Ok(v) = serde_json::from_str::<serde_json::Value>(&s) else {
+                continue;
+            };
+            let Some(arr) = v
+                .as_array()
+                .or_else(|| v.get("library").and_then(|x| x.as_array()))
+            else {
+                continue;
+            };
             for g in arr {
-                let title = g.get("title").and_then(|x| x.as_str()).unwrap_or("").to_string();
-                let app_name = g.get("app_name").or_else(|| g.get("appName")).and_then(|x| x.as_str()).unwrap_or("").to_string();
-                let install_path = g.get("install").and_then(|i| i.get("install_path").or_else(|| i.get("installPath"))).and_then(|x| x.as_str()).unwrap_or("").to_string();
-                if title.is_empty() || install_path.is_empty() { continue; }
+                let title = g
+                    .get("title")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let app_name = g
+                    .get("app_name")
+                    .or_else(|| g.get("appName"))
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let install_path = g
+                    .get("install")
+                    .and_then(|i| i.get("install_path").or_else(|| i.get("installPath")))
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                if title.is_empty() || install_path.is_empty() {
+                    continue;
+                }
                 let pb = PathBuf::from(&install_path);
-                let key = pb.canonicalize().unwrap_or(pb).to_string_lossy().to_string();
+                let key = pb
+                    .canonicalize()
+                    .unwrap_or(pb)
+                    .to_string_lossy()
+                    .to_string();
                 out.insert(key, (title, app_name));
             }
         }
@@ -316,7 +352,9 @@ fn find_steam_install(path: &Path) -> Option<SteamInstall> {
     let idx = steam_index();
     let canon = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     let key = canon.to_string_lossy().to_string();
-    if let Some(v) = idx.get(&key) { return Some(v.clone()); }
+    if let Some(v) = idx.get(&key) {
+        return Some(v.clone());
+    }
     // also check parent (sometimes disc is inside installdir)
     let key2 = path.to_string_lossy().to_string();
     idx.get(&key2).cloned()
@@ -326,17 +364,31 @@ fn find_heroic_install(path: &Path) -> Option<(String, String)> {
     let idx = heroic_index();
     let canon = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     let key = canon.to_string_lossy().to_string();
-    idx.get(&key).cloned().or_else(|| idx.get(&path.to_string_lossy().to_string()).cloned())
+    idx.get(&key)
+        .cloned()
+        .or_else(|| idx.get(&path.to_string_lossy().to_string()).cloned())
 }
 
 fn detect_launch(path: &Path, is_dir: bool) -> Option<LaunchAction> {
     if !is_dir {
-        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_lowercase();
         if matches!(ext.as_str(), "desktop") {
-            return Some(LaunchAction { kind: "desktop".into(), target: path.to_string_lossy().to_string(), label: "Run".into() });
+            return Some(LaunchAction {
+                kind: "desktop".into(),
+                target: path.to_string_lossy().to_string(),
+                label: "Run".into(),
+            });
         }
         if matches!(ext.as_str(), "appimage" | "x86_64" | "exe" | "sh") {
-            return Some(LaunchAction { kind: "exec".into(), target: path.to_string_lossy().to_string(), label: "Run".into() });
+            return Some(LaunchAction {
+                kind: "exec".into(),
+                target: path.to_string_lossy().to_string(),
+                label: "Run".into(),
+            });
         }
         return None;
     }
@@ -357,12 +409,25 @@ fn detect_launch(path: &Path, is_dir: bool) -> Option<LaunchAction> {
         }
     }
     let (best, plat, _) = find_executables_in(path, 3, true).into_iter().next()?;
-    let kind = if plat == "desktop" { "desktop" } else if plat == "windows" { "file" } else { "exec" };
-    Some(LaunchAction { kind: kind.into(), target: best.to_string_lossy().to_string(), label: "Run".into() })
+    let kind = if plat == "desktop" {
+        "desktop"
+    } else if plat == "windows" {
+        "file"
+    } else {
+        "exec"
+    };
+    Some(LaunchAction {
+        kind: kind.into(),
+        target: best.to_string_lossy().to_string(),
+        label: "Run".into(),
+    })
 }
 
 fn norm_title(raw: &str) -> String {
-    raw.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase()
+    raw.chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect::<String>()
+        .to_lowercase()
 }
 
 fn clean_name(raw: &str) -> String {
@@ -375,7 +440,10 @@ fn sgdb_key(path: &Path, steam_appid: Option<&str>) -> String {
     if let Some(id) = steam_appid {
         return format!("steam:{id}");
     }
-    format!("name:{}", clean_name(&path.file_name().and_then(|n| n.to_str()).unwrap_or("")).to_lowercase())
+    format!(
+        "name:{}",
+        clean_name(path.file_name().and_then(|n| n.to_str()).unwrap_or("")).to_lowercase()
+    )
 }
 
 fn sgdb_api_key() -> String {
@@ -384,9 +452,15 @@ fn sgdb_api_key() -> String {
 
 fn fetch_sgdb_cover(query: &str, steam_appid: Option<&str>) -> Option<SgdbCacheEntry> {
     let key = sgdb_api_key();
-    if key.is_empty() { return None; }
+    if key.is_empty() {
+        return None;
+    }
     let now = now_secs();
-    let cache_key = if let Some(id) = steam_appid { format!("steam:{id}") } else { format!("name:{}", query.to_lowercase()) };
+    let cache_key = if let Some(id) = steam_appid {
+        format!("steam:{id}")
+    } else {
+        format!("name:{}", query.to_lowercase())
+    };
     {
         let g = sgdb_cache().lock().unwrap_or_else(|e| e.into_inner());
         if let Some(e) = g.by_key.get(&cache_key) {
@@ -403,20 +477,34 @@ fn fetch_sgdb_cover(query: &str, steam_appid: Option<&str>) -> Option<SgdbCacheE
             let body = curl_get_json(&url, &key, client_agent)?;
             let data = body.get("data")?;
             let id = data.get("id")?.as_i64()?.to_string();
-            let name = data.get("name").and_then(|x| x.as_str()).unwrap_or(query).to_string();
+            let name = data
+                .get("name")
+                .and_then(|x| x.as_str())
+                .unwrap_or(query)
+                .to_string();
             (id, name)
         } else {
-            let url = format!("https://www.steamgriddb.com/api/v2/search/autocomplete/{}", url_encode(query));
+            let url = format!(
+                "https://www.steamgriddb.com/api/v2/search/autocomplete/{}",
+                url_encode(query)
+            );
             let body = curl_get_json(&url, &key, client_agent)?;
             let arr = body.get("data")?.as_array()?;
             // Name search is only trusted on a normalized exact title match;
             // a wrong cover is worse than the icon fallback.
             let want = norm_title(query);
             let hit = arr.iter().find(|g| {
-                g.get("name").and_then(|x| x.as_str()).map(|n| norm_title(n) == want).unwrap_or(false)
+                g.get("name")
+                    .and_then(|x| x.as_str())
+                    .map(|n| norm_title(n) == want)
+                    .unwrap_or(false)
             })?;
             let id = hit.get("id")?.as_i64()?.to_string();
-            let name = hit.get("name").and_then(|x| x.as_str()).unwrap_or(query).to_string();
+            let name = hit
+                .get("name")
+                .and_then(|x| x.as_str())
+                .unwrap_or(query)
+                .to_string();
             (id, name)
         };
 
@@ -426,10 +514,20 @@ fn fetch_sgdb_cover(query: &str, steam_appid: Option<&str>) -> Option<SgdbCacheE
         let first = arr.first()?;
         let img_url = first.get("url").and_then(|x| x.as_str())?;
         let cover = download_to_cache(img_url, &cache_key)?;
-        Some(SgdbCacheEntry { title: Some(title), cover: Some(cover), fetched_at: now, miss: false })
+        Some(SgdbCacheEntry {
+            title: Some(title),
+            cover: Some(cover),
+            fetched_at: now,
+            miss: false,
+        })
     })();
 
-    let entry = result.unwrap_or(SgdbCacheEntry { title: None, cover: None, fetched_at: now, miss: true });
+    let entry = result.unwrap_or(SgdbCacheEntry {
+        title: None,
+        cover: None,
+        fetched_at: now,
+        miss: true,
+    });
     let mut g = sgdb_cache().lock().unwrap_or_else(|e| e.into_inner());
     g.by_key.insert(cache_key, entry.clone());
     save_sgdb_cache(&g);
@@ -438,10 +536,19 @@ fn fetch_sgdb_cover(query: &str, steam_appid: Option<&str>) -> Option<SgdbCacheE
 
 fn curl_get_json(url: &str, bearer: &str, ua: &str) -> Option<serde_json::Value> {
     let out = std::process::Command::new("curl")
-        .args(["-fsSL", "-A", ua, "-H", &format!("Authorization: Bearer {bearer}"), url])
+        .args([
+            "-fsSL",
+            "-A",
+            ua,
+            "-H",
+            &format!("Authorization: Bearer {bearer}"),
+            url,
+        ])
         .output()
         .ok()?;
-    if !out.status.success() { return None; }
+    if !out.status.success() {
+        return None;
+    }
     serde_json::from_slice(&out.stdout).ok()
 }
 
@@ -454,14 +561,19 @@ fn download_to_cache(url: &str, key: &str) -> Option<String> {
     key.hash(&mut hasher);
     let name = format!("{:x}.{ext}", hasher.finish());
     let dest = dir.join(name);
-    if dest.is_file() { return Some(dest.to_string_lossy().to_string()); }
+    if dest.is_file() {
+        return Some(dest.to_string_lossy().to_string());
+    }
     let status = std::process::Command::new("curl")
         .args(["-fsSL", "-A", "loaf-fm/0.4", "-o"])
         .arg(&dest)
         .arg(url)
         .status()
         .ok()?;
-    if !status.success() { let _ = fs::remove_file(&dest); return None; }
+    if !status.success() {
+        let _ = fs::remove_file(&dest);
+        return None;
+    }
     Some(dest.to_string_lossy().to_string())
 }
 
@@ -469,7 +581,9 @@ fn url_encode(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
         match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char)
+            }
             b' ' => out.push_str("%20"),
             _ => out.push_str(&format!("%{:02X}", b)),
         }
@@ -479,7 +593,11 @@ fn url_encode(s: &str) -> String {
 
 fn enrich_disc(path: &Path, is_dir: bool, base_name: &str) -> (String, String, String) {
     // returns (display_name, cover_path, source). Cache-only; network refresh is separate.
-    let steam = if is_dir { find_steam_install(path) } else { None };
+    let steam = if is_dir {
+        find_steam_install(path)
+    } else {
+        None
+    };
     let heroic = if steam.is_none() && is_dir {
         find_heroic_install(path)
     } else {
@@ -523,8 +641,16 @@ pub fn refresh_bookshelf_metadata(dir: &Path) {
     }
     let data = build_bookshelf_paths(dir);
     for (path, is_dir, base_name) in data {
-        let steam = if is_dir { find_steam_install(&path) } else { None };
-        let heroic = if steam.is_none() && is_dir { find_heroic_install(&path) } else { None };
+        let steam = if is_dir {
+            find_steam_install(&path)
+        } else {
+            None
+        };
+        let heroic = if steam.is_none() && is_dir {
+            find_heroic_install(&path)
+        } else {
+            None
+        };
         let appid = steam.as_ref().map(|s| s.appid.as_str());
         let cache_key = sgdb_key(&path, appid);
         let needs = {
@@ -557,54 +683,134 @@ fn build_bookshelf_paths(dir: &Path) -> Vec<(PathBuf, bool, String)> {
 }
 
 const SKIP_DIRS: &[&str] = &[
-    "lib", "lib32", "lib64", "libs", "_commonredist", "commonredist", "redist", "redistributables",
-    "__macosx", "jre", "java", "mono", "dotnet", "directx", "vcredist", "engine", "plugins",
-    "steamworks shared", "__installer", "_installer", "installers", "support",
+    "lib",
+    "lib32",
+    "lib64",
+    "libs",
+    "_commonredist",
+    "commonredist",
+    "redist",
+    "redistributables",
+    "__macosx",
+    "jre",
+    "java",
+    "mono",
+    "dotnet",
+    "directx",
+    "vcredist",
+    "engine",
+    "plugins",
+    "steamworks shared",
+    "__installer",
+    "_installer",
+    "installers",
+    "support",
 ];
 const SKIP_EXEC_WORDS: &[&str] = &[
-    "crash", "unins", "redist", "setup", "dxsetup", "install", "report", "helper", "updater",
-    "cefprocess", "subprocess", "webhelper", "diagnostic", "benchmark",
+    "crash",
+    "unins",
+    "redist",
+    "setup",
+    "dxsetup",
+    "install",
+    "report",
+    "helper",
+    "updater",
+    "cefprocess",
+    "subprocess",
+    "webhelper",
+    "diagnostic",
+    "benchmark",
 ];
 const BIN_DIRS: &[&str] = &[
-    "bin", "bin32", "bin64", "x64", "x86", "x86_64", "amd64", "binaries", "linux", "linux64",
-    "linux_x64", "win64", "win32", "windows", "game", "app", "build", "release", "shipping",
+    "bin",
+    "bin32",
+    "bin64",
+    "x64",
+    "x86",
+    "x86_64",
+    "amd64",
+    "binaries",
+    "linux",
+    "linux64",
+    "linux_x64",
+    "win64",
+    "win32",
+    "windows",
+    "game",
+    "app",
+    "build",
+    "release",
+    "shipping",
 ];
-const STEAM_TOOL_PREFIXES: &[&str] = &["proton", "steam linux runtime", "steamworks shared", "steamlinuxruntime"];
+const STEAM_TOOL_PREFIXES: &[&str] = &[
+    "proton",
+    "steam linux runtime",
+    "steamworks shared",
+    "steamlinuxruntime",
+];
 
 fn sorted_children(dir: &Path) -> Vec<PathBuf> {
-    let Ok(rd) = fs::read_dir(dir) else { return Vec::new() };
+    let Ok(rd) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
     let mut v: Vec<PathBuf> = rd
         .flatten()
         .map(|e| e.path())
-        .filter(|p| !p.file_name().and_then(|n| n.to_str()).unwrap_or(".").starts_with('.'))
+        .filter(|p| {
+            !p.file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or(".")
+                .starts_with('.')
+        })
         .collect();
-    v.sort_by_key(|p| p.file_name().unwrap_or_default().to_string_lossy().to_lowercase());
+    v.sort_by_key(|p| {
+        p.file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_lowercase()
+    });
     v
 }
 
 fn is_elf(p: &Path) -> bool {
     use std::io::Read;
     let mut buf = [0u8; 4];
-    fs::File::open(p).and_then(|mut f| f.read_exact(&mut buf)).is_ok() && buf == *b"\x7fELF"
+    fs::File::open(p)
+        .and_then(|mut f| f.read_exact(&mut buf))
+        .is_ok()
+        && buf == *b"\x7fELF"
 }
 
 fn exec_platform(p: &Path) -> Option<&'static str> {
-    let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_lowercase();
+    let name = p
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_lowercase();
     if SKIP_EXEC_WORDS.iter().any(|w| name.contains(w)) || name.contains(".so") {
         return None;
     }
-    let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    let ext = p
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
     match ext.as_str() {
         "desktop" => return Some("desktop"),
         "appimage" => return Some("linux"),
         "exe" => return Some("windows"),
-        "dll" | "pak" | "dat" | "json" | "txt" | "png" | "jpg" | "ini" | "cfg" | "pck" | "bin" | "py" => return None,
+        "dll" | "pak" | "dat" | "json" | "txt" | "png" | "jpg" | "ini" | "cfg" | "pck" | "bin"
+        | "py" => return None,
         _ => {}
     }
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let exec_bit = p.metadata().map(|m| m.permissions().mode() & 0o111 != 0).unwrap_or(false);
+        let exec_bit = p
+            .metadata()
+            .map(|m| m.permissions().mode() & 0o111 != 0)
+            .unwrap_or(false);
         if !exec_bit {
             return None;
         }
@@ -628,7 +834,11 @@ fn find_executables(root: &Path, max_depth: usize) -> Vec<(PathBuf, &'static str
 
 /// `bin_only` descends only through bin-style folders, so a folder of games
 /// is not mistaken for a game itself.
-fn find_executables_in(root: &Path, max_depth: usize, bin_only: bool) -> Vec<(PathBuf, &'static str, usize)> {
+fn find_executables_in(
+    root: &Path,
+    max_depth: usize,
+    bin_only: bool,
+) -> Vec<(PathBuf, &'static str, usize)> {
     let mut out = Vec::new();
     let mut stack = vec![(root.to_path_buf(), 0usize)];
     let mut seen = 0usize;
@@ -639,8 +849,16 @@ fn find_executables_in(root: &Path, max_depth: usize, bin_only: bool) -> Vec<(Pa
                 break;
             }
             if p.is_dir() {
-                let n = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_lowercase();
-                let allowed = if bin_only { BIN_DIRS.contains(&n.as_str()) } else { !SKIP_DIRS.contains(&n.as_str()) && !n.ends_with("_data") };
+                let n = p
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("")
+                    .to_lowercase();
+                let allowed = if bin_only {
+                    BIN_DIRS.contains(&n.as_str())
+                } else {
+                    !SKIP_DIRS.contains(&n.as_str()) && !n.ends_with("_data")
+                };
                 if depth < max_depth && allowed {
                     stack.push((p, depth + 1));
                 }
@@ -649,14 +867,28 @@ fn find_executables_in(root: &Path, max_depth: usize, bin_only: bool) -> Vec<(Pa
             }
         }
     }
-    let root_name = clean_name(&root.file_name().and_then(|n| n.to_str()).unwrap_or("")).to_lowercase().replace(' ', "");
+    let root_name = clean_name(root.file_name().and_then(|n| n.to_str()).unwrap_or(""))
+        .to_lowercase()
+        .replace(' ', "");
     let score = |p: &Path, plat: &str, depth: usize| -> i64 {
-        let stem = clean_name(p.file_stem().and_then(|n| n.to_str()).unwrap_or("")).to_lowercase().replace(' ', "");
+        let stem = clean_name(p.file_stem().and_then(|n| n.to_str()).unwrap_or(""))
+            .to_lowercase()
+            .replace(' ', "");
         let mut s = 0i64;
-        if !root_name.is_empty() && (stem.contains(&root_name) || root_name.contains(&stem)) { s += 40; }
+        if !root_name.is_empty() && (stem.contains(&root_name) || root_name.contains(&stem)) {
+            s += 40;
+        }
         s -= depth as i64 * 10;
-        s += match plat { "desktop" => 25, "linux" => 20, "script" => 10, "windows" => 5, _ => 0 };
-        if stem.contains("launcher") || stem.starts_with("start") || stem.starts_with("run") { s += 8; }
+        s += match plat {
+            "desktop" => 25,
+            "linux" => 20,
+            "script" => 10,
+            "windows" => 5,
+            _ => 0,
+        };
+        if stem.contains("launcher") || stem.starts_with("start") || stem.starts_with("run") {
+            s += 8;
+        }
         s += (p.metadata().map(|m| m.len()).unwrap_or(0) / (8 * 1024 * 1024)).min(15) as i64;
         s
     };
@@ -669,11 +901,22 @@ fn steam_common(dir: &Path) -> Option<PathBuf> {
     if c.is_dir() {
         return Some(c);
     }
-    let n = dir.file_name().and_then(|n| n.to_str()).unwrap_or("").to_lowercase();
+    let n = dir
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_lowercase();
     if n == "steamapps" && dir.join("common").is_dir() {
         return Some(dir.join("common"));
     }
-    if n == "common" && dir.parent().and_then(|p| p.file_name()).and_then(|n| n.to_str()).map(|n| n.eq_ignore_ascii_case("steamapps")).unwrap_or(false) {
+    if n == "common"
+        && dir
+            .parent()
+            .and_then(|p| p.file_name())
+            .and_then(|n| n.to_str())
+            .map(|n| n.eq_ignore_ascii_case("steamapps"))
+            .unwrap_or(false)
+    {
         return Some(dir.to_path_buf());
     }
     None
@@ -684,7 +927,11 @@ fn steam_games_in(common: &Path) -> Vec<DiscItem> {
         .into_iter()
         .filter(|p| p.is_dir())
         .filter(|p| {
-            let n = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_lowercase();
+            let n = p
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("")
+                .to_lowercase();
             !STEAM_TOOL_PREFIXES.iter().any(|t| n.starts_with(t))
         })
         .map(|p| {
@@ -717,38 +964,75 @@ pub fn is_game_location(dir: &Path) -> bool {
     if find_steam_install(dir).is_some() || find_heroic_install(dir).is_some() {
         return true;
     }
-    let under_games = dir.ancestors().skip(1).take(4).any(|a| is_games_dir(a) || steam_common(a).is_some()
-        || a.file_name().and_then(|n| n.to_str()).map(|n| n.eq_ignore_ascii_case("common")).unwrap_or(false));
+    let under_games = dir.ancestors().skip(1).take(4).any(|a| {
+        is_games_dir(a)
+            || steam_common(a).is_some()
+            || a.file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| n.eq_ignore_ascii_case("common"))
+                .unwrap_or(false)
+    });
     under_games && !find_executables_in(dir, 3, true).is_empty()
 }
 
 pub fn game_info(dir: &Path) -> GameInfo {
-    let base = dir.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+    let base = dir
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_string();
     let (title, cover, source) = enrich_disc(dir, true, &base);
     let mut execs = Vec::new();
     if let Some(l) = detect_launch(dir, true).filter(|l| l.kind == "steam" || l.kind == "heroic") {
         execs.push(GameExec {
             name: title.clone(),
             path: dir.to_string_lossy().to_string(),
-            rel: if l.kind == "steam" { "Steam".into() } else { "Heroic".into() },
+            rel: if l.kind == "steam" {
+                "Steam".into()
+            } else {
+                "Heroic".into()
+            },
             platform: l.kind.clone(),
             size: 0,
             launch: l,
         });
     }
     for (p, plat, _) in find_executables(dir, 3).into_iter().take(24) {
-        let kind = if plat == "desktop" { "desktop" } else if plat == "windows" { "file" } else { "exec" };
-        let rel = p.strip_prefix(dir).map(|r| r.to_string_lossy().to_string()).unwrap_or_default();
+        let kind = if plat == "desktop" {
+            "desktop"
+        } else if plat == "windows" {
+            "file"
+        } else {
+            "exec"
+        };
+        let rel = p
+            .strip_prefix(dir)
+            .map(|r| r.to_string_lossy().to_string())
+            .unwrap_or_default();
         execs.push(GameExec {
-            name: p.file_stem().and_then(|n| n.to_str()).unwrap_or("").to_string(),
+            name: p
+                .file_stem()
+                .and_then(|n| n.to_str())
+                .unwrap_or("")
+                .to_string(),
             path: p.to_string_lossy().to_string(),
             rel,
             platform: plat.to_string(),
             size: p.metadata().map(|m| m.len()).unwrap_or(0),
-            launch: LaunchAction { kind: kind.into(), target: p.to_string_lossy().to_string(), label: "Run".into() },
+            launch: LaunchAction {
+                kind: kind.into(),
+                target: p.to_string_lossy().to_string(),
+                label: "Run".into(),
+            },
         });
     }
-    GameInfo { is_game: is_game_location(dir), title, cover, source, execs }
+    GameInfo {
+        is_game: is_game_location(dir),
+        title,
+        cover,
+        source,
+        execs,
+    }
 }
 
 pub fn game_info_json(dir: &str) -> String {
@@ -769,7 +1053,11 @@ fn make_disc(path: &Path, is_dir: bool) -> DiscItem {
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
     let thumb_id = if thumbable {
-        format!("{}-{}", crate::pane::hex_path(&path.to_string_lossy()), modified)
+        format!(
+            "{}-{}",
+            crate::pane::hex_path(&path.to_string_lossy()),
+            modified
+        )
     } else {
         String::new()
     };
@@ -826,7 +1114,11 @@ pub fn build_bookshelf(dir: &Path) -> BookshelfData {
         if shelved.contains(&key) {
             continue;
         }
-        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+        let name = p
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
         if is_game_dir(&p) {
             library.push(make_disc(&p, true));
             shelved.push(key);
@@ -841,20 +1133,33 @@ pub fn build_bookshelf(dir: &Path) -> BookshelfData {
                 .collect(),
         };
         if !games.is_empty() {
-            shelves.push(Shelf { name, path: key.clone(), items: games });
+            shelves.push(Shelf {
+                name,
+                path: key.clone(),
+                items: games,
+            });
             shelved.push(key);
         }
     }
 
     if !library.is_empty() {
-        shelves.insert(0, Shelf { name: String::new(), path: dir.to_string_lossy().to_string(), items: library });
+        shelves.insert(
+            0,
+            Shelf {
+                name: String::new(),
+                path: dir.to_string_lossy().to_string(),
+                items: library,
+            },
+        );
     }
     BookshelfData { shelves, shelved }
 }
 
 pub fn bookshelf_json(dir: &str) -> String {
     let p = PathBuf::from(dir);
-    if !p.is_dir() { return "{\"shelves\":[],\"shelved\":[]}".to_string(); }
+    if !p.is_dir() {
+        return "{\"shelves\":[],\"shelved\":[]}".to_string();
+    }
     let data = build_bookshelf(&p);
     serde_json::to_string(&data).unwrap_or_else(|_| "{\"shelves\":[]}".to_string())
 }
@@ -891,9 +1196,13 @@ fn steam_roots() -> Vec<PathBuf> {
 fn steam_last_played() -> HashMap<String, u64> {
     let mut out: HashMap<String, u64> = HashMap::new();
     for root in steam_roots() {
-        let Ok(users) = fs::read_dir(root.join("userdata")) else { continue };
+        let Ok(users) = fs::read_dir(root.join("userdata")) else {
+            continue;
+        };
         for u in users.flatten() {
-            let Ok(text) = fs::read_to_string(u.path().join("config/localconfig.vdf")) else { continue };
+            let Ok(text) = fs::read_to_string(u.path().join("config/localconfig.vdf")) else {
+                continue;
+            };
             let mut stack: Vec<String> = Vec::new();
             let mut pending: Option<String> = None;
             let mut chars = text.chars().peekable();
@@ -903,7 +1212,9 @@ fn steam_last_played() -> HashMap<String, u64> {
                         let mut s = String::new();
                         while let Some(ch) = chars.next() {
                             if ch == '\\' {
-                                if let Some(n) = chars.next() { s.push(n); }
+                                if let Some(n) = chars.next() {
+                                    s.push(n);
+                                }
                             } else if ch == '"' {
                                 break;
                             } else {
@@ -914,7 +1225,10 @@ fn steam_last_played() -> HashMap<String, u64> {
                             None => pending = Some(s),
                             Some(k) => {
                                 let n = stack.len();
-                                if k.eq_ignore_ascii_case("LastPlayed") && n >= 2 && stack[n - 2].eq_ignore_ascii_case("apps") {
+                                if k.eq_ignore_ascii_case("LastPlayed")
+                                    && n >= 2
+                                    && stack[n - 2].eq_ignore_ascii_case("apps")
+                                {
                                     if let Ok(ts) = s.parse::<u64>() {
                                         let e = out.entry(stack[n - 1].clone()).or_insert(0);
                                         *e = (*e).max(ts);
@@ -924,7 +1238,10 @@ fn steam_last_played() -> HashMap<String, u64> {
                         }
                     }
                     '{' => stack.push(pending.take().unwrap_or_default()),
-                    '}' => { stack.pop(); pending = None; }
+                    '}' => {
+                        stack.pop();
+                        pending = None;
+                    }
                     _ => {}
                 }
             }
@@ -960,14 +1277,24 @@ fn iso_to_epoch(s: &str) -> Option<u64> {
 fn heroic_last_played() -> HashMap<String, u64> {
     let mut out = HashMap::new();
     let home = util::home();
-    for root in [home.join(".config/heroic"), home.join(".var/app/com.heroicgameslauncher.hgl/config/heroic")] {
-        let Ok(s) = fs::read_to_string(root.join("store/timestamp.json")) else { continue };
-        let Ok(v) = serde_json::from_str::<serde_json::Value>(&s) else { continue };
+    for root in [
+        home.join(".config/heroic"),
+        home.join(".var/app/com.heroicgameslauncher.hgl/config/heroic"),
+    ] {
+        let Ok(s) = fs::read_to_string(root.join("store/timestamp.json")) else {
+            continue;
+        };
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&s) else {
+            continue;
+        };
         let Some(obj) = v.as_object() else { continue };
         for (app, e) in obj {
             let ts = match e.get("lastPlayed") {
                 Some(serde_json::Value::String(x)) => iso_to_epoch(x),
-                Some(serde_json::Value::Number(n)) => n.as_u64().map(|v| if v > 10_000_000_000 { v / 1000 } else { v }),
+                Some(serde_json::Value::Number(n)) => {
+                    n.as_u64()
+                        .map(|v| if v > 10_000_000_000 { v / 1000 } else { v })
+                }
                 _ => None,
             };
             if let Some(ts) = ts {
@@ -989,13 +1316,24 @@ pub fn record_launch(kind: &str, target: &str) {
     let dir = match kind {
         "steam" => {
             let appid = target.rsplit('/').next().unwrap_or("");
-            steam_index().into_iter().find(|(_, v)| v.appid == appid).map(|(k, _)| PathBuf::from(k))
+            steam_index()
+                .into_iter()
+                .find(|(_, v)| v.appid == appid)
+                .map(|(k, _)| PathBuf::from(k))
         }
         "heroic" => {
             let app = target.rsplit('/').next().unwrap_or("");
-            heroic_index().into_iter().find(|(_, v)| v.1 == app).map(|(k, _)| PathBuf::from(k))
+            heroic_index()
+                .into_iter()
+                .find(|(_, v)| v.1 == app)
+                .map(|(k, _)| PathBuf::from(k))
         }
-        _ => Path::new(target).ancestors().skip(1).take(5).find(|a| is_game_dir(a)).map(|a| a.to_path_buf()),
+        _ => Path::new(target)
+            .ancestors()
+            .skip(1)
+            .take(5)
+            .find(|a| is_game_dir(a))
+            .map(|a| a.to_path_buf()),
     };
     let Some(dir) = dir else { return };
     let mut map = loaf_launches();
@@ -1004,7 +1342,10 @@ pub fn record_launch(kind: &str, target: &str) {
     v.sort_by(|a, b| b.1.cmp(&a.1));
     v.truncate(50);
     let map: HashMap<String, u64> = v.into_iter().collect();
-    state::set(RECENT_LAUNCHES_KEY, &serde_json::to_string(&map).unwrap_or_default());
+    state::set(
+        RECENT_LAUNCHES_KEY,
+        &serde_json::to_string(&map).unwrap_or_default(),
+    );
 }
 
 pub fn recent_games(limit: usize) -> Vec<RecentGame> {
@@ -1028,11 +1369,17 @@ pub fn recent_games(limit: usize) -> Vec<RecentGame> {
     for (path, ts) in loaf_launches() {
         bump(path, ts);
     }
-    let mut v: Vec<(String, u64)> = by_path.into_iter().filter(|(p, ts)| *ts > 0 && Path::new(p).is_dir()).collect();
+    let mut v: Vec<(String, u64)> = by_path
+        .into_iter()
+        .filter(|(p, ts)| *ts > 0 && Path::new(p).is_dir())
+        .collect();
     v.sort_by(|a, b| b.1.cmp(&a.1));
     v.truncate(limit);
     v.into_iter()
-        .map(|(p, ts)| RecentGame { disc: make_disc(Path::new(&p), true), last_played: ts })
+        .map(|(p, ts)| RecentGame {
+            disc: make_disc(Path::new(&p), true),
+            last_played: ts,
+        })
         .collect()
 }
 
