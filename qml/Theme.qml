@@ -14,6 +14,7 @@ Item {
     // and settings cards. Text, icons, menus and dialogs stay out of this, so
     // this only fades the backing behind them.
     property real panelOpacity: 0.65
+    property bool submenuEffects: false
 
     readonly property real effectiveBackgroundOpacity: lowPower ? 1.0
         : (isFinite(backgroundOpacity) ? Math.max(0.0, Math.min(1.0, backgroundOpacity)) : 1.0)
@@ -63,6 +64,11 @@ Item {
     property string contextMenuMode: "full" // "full", "minimal", "custom"
     property var disabledMenuItems: ({})
     property bool hideTrashWhenEmpty: true
+    property bool sidebarShowInternalDrives: true
+    property var sidebarHiddenDrives: ({})
+    property string sidebarTab: "all" // "all", "places", "drives"
+    property var sidebarCollapsedSections: ({})
+    property var sidebarCustomTabs: []
     property string toolbarOperations: "auto" // "auto", "always", "hidden" -- back/forward buttons
     property bool showNewTabButton: true
     property bool showNewWindowButton: true
@@ -2374,6 +2380,8 @@ Item {
         value = readSetting("panelOpacity");
         if (value.trim().length > 0 && isFinite(Number(value)))
             panelOpacity = Math.max(0.0, Math.min(1.0, Number(value)));
+        value = readSetting("submenuEffects");
+        if (value.length > 0) submenuEffects = (value === "true");
         value = readSetting("accentName");
         if (value.length > 0) accentName = value;
         if (accentName === "wallpaper" && typeof core !== "undefined" && core)
@@ -2504,7 +2512,6 @@ Item {
             fontWeight = Math.max(200, Math.min(800, parseInt(value)));
         value = readSetting("highContrast");
         if (value.length > 0) highContrast = (value === "true");
-
         value = readSetting("scrollStrength");
         if (value.trim().length > 0 && isFinite(Number(value))) {
             var parsedScroll = Math.round(Number(value));
@@ -2513,9 +2520,136 @@ Item {
             scrollStrength = 33;
         }
 
+        value = readSetting("sidebarShowInternalDrives");
+        if (value.length > 0) sidebarShowInternalDrives = (value === "true");
+        value = readSetting("sidebarHiddenDrives");
+        if (value.length > 0) {
+            try { sidebarHiddenDrives = JSON.parse(value); } catch (e) { sidebarHiddenDrives = {}; }
+        }
+        value = readSetting("sidebarTab");
+        if (value.length > 0) sidebarTab = value;
+        value = readSetting("sidebarCollapsedSections");
+        if (value.length > 0) {
+            try { sidebarCollapsedSections = JSON.parse(value); } catch (e) { sidebarCollapsedSections = {}; }
+        }
+        value = readSetting("sidebarCustomTabs");
+        if (value.length > 0) {
+            try { sidebarCustomTabs = JSON.parse(value); } catch (e) { sidebarCustomTabs = []; }
+        }
         loaded = true;
         syncAppFont();
         syncScrollStrength();
+    }
+
+    function isDriveHiddenInSidebar(deviceId) {
+        if (!deviceId) return false;
+        return Boolean(sidebarHiddenDrives && sidebarHiddenDrives[deviceId] === true);
+    }
+
+    function setDriveHiddenInSidebar(deviceId, hidden) {
+        if (!deviceId) return;
+        var copy = Object.assign({}, sidebarHiddenDrives);
+        if (hidden) {
+            copy[deviceId] = true;
+        } else {
+            delete copy[deviceId];
+        }
+        sidebarHiddenDrives = copy;
+    }
+
+    function isSectionCollapsed(secKey) {
+        if (!secKey) return false;
+        return Boolean(sidebarCollapsedSections && sidebarCollapsedSections[secKey] === true);
+    }
+
+    function toggleSectionCollapsed(secKey) {
+        if (!secKey) return;
+        var copy = Object.assign({}, sidebarCollapsedSections);
+        copy[secKey] = !copy[secKey];
+        sidebarCollapsedSections = copy;
+    }
+
+    function setSectionCollapsed(secKey, collapsed) {
+        if (!secKey) return;
+        var copy = Object.assign({}, sidebarCollapsedSections);
+        if (collapsed) copy[secKey] = true;
+        else delete copy[secKey];
+        sidebarCollapsedSections = copy;
+    }
+
+    function addCustomTab(name, icon) {
+        var n = String(name || "").trim();
+        if (n.length === 0) return "";
+        var id = "tab_" + Date.now();
+        var arr = (sidebarCustomTabs || []).slice();
+        arr.push({
+            id: id,
+            name: n,
+            icon: icon || "folder-simple",
+            items: []
+        });
+        sidebarCustomTabs = arr;
+        return id;
+    }
+
+    function removeCustomTab(tabId) {
+        if (!tabId) return;
+        var arr = (sidebarCustomTabs || []).filter(function(t) { return t && t.id !== tabId; });
+        sidebarCustomTabs = arr;
+    }
+
+    function renameCustomTab(tabId, newName) {
+        var n = String(newName || "").trim();
+        if (!tabId || n.length === 0) return;
+        var arr = (sidebarCustomTabs || []).map(function(t) {
+            if (t && t.id === tabId) {
+                var copy = Object.assign({}, t);
+                copy.name = n;
+                return copy;
+            }
+            return t;
+        });
+        sidebarCustomTabs = arr;
+    }
+
+    function addCustomTabItem(tabId, item) {
+        if (!tabId || !item || !item.path) return;
+        var arr = (sidebarCustomTabs || []).map(function(t) {
+            if (t && t.id === tabId) {
+                var copy = Object.assign({}, t);
+                var items = (copy.items || []).slice();
+                for (var i = 0; i < items.length; ++i) {
+                    if (items[i] && items[i].path === item.path) return copy;
+                }
+                var p = String(item.path);
+                var defaultName = p.substring(p.lastIndexOf("/") + 1) || p;
+                items.push({
+                    id: item.id || ("item_" + Date.now() + "_" + items.length),
+                    name: item.name || defaultName,
+                    path: item.path,
+                    icon: item.icon || "folder"
+                });
+                copy.items = items;
+                return copy;
+            }
+            return t;
+        });
+        sidebarCustomTabs = arr;
+    }
+
+    function removeCustomTabItem(tabId, itemId) {
+        if (!tabId || !itemId) return;
+        var arr = (sidebarCustomTabs || []).map(function(t) {
+            if (t && t.id === tabId) {
+                var copy = Object.assign({}, t);
+                copy.items = (copy.items || []).filter(function(it) {
+                    return it && it.id !== itemId && it.path !== itemId;
+                });
+                return copy;
+            }
+            return t;
+        });
+        sidebarCustomTabs = arr;
     }
 
     // Writes are skipped until the stored values have been read.
@@ -2526,6 +2660,7 @@ Item {
     onThemeModeChanged: writeSetting("themeMode", themeMode)
     onBackgroundOpacityChanged: writeSetting("backgroundOpacity", backgroundOpacity)
     onPanelOpacityChanged: writeSetting("panelOpacity", panelOpacity)
+    onSubmenuEffectsChanged: writeSetting("submenuEffects", submenuEffects ? "true" : "false")
     onAccentNameChanged: {
         writeSetting("accentName", accentName);
         if (accentName === "wallpaper" && typeof core !== "undefined" && core)
@@ -2602,4 +2737,9 @@ Item {
         writeSetting("scrollStrength", scrollStrength);
         syncScrollStrength();
     }
+    onSidebarShowInternalDrivesChanged: writeSetting("sidebarShowInternalDrives", sidebarShowInternalDrives ? "true" : "false")
+    onSidebarHiddenDrivesChanged: writeSetting("sidebarHiddenDrives", JSON.stringify(sidebarHiddenDrives))
+    onSidebarTabChanged: writeSetting("sidebarTab", sidebarTab)
+    onSidebarCollapsedSectionsChanged: writeSetting("sidebarCollapsedSections", JSON.stringify(sidebarCollapsedSections))
+    onSidebarCustomTabsChanged: writeSetting("sidebarCustomTabs", JSON.stringify(sidebarCustomTabs))
 }

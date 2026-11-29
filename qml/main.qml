@@ -265,10 +265,19 @@ ApplicationWindow {
         pendingMountView = "";
     }
 
+    // Settings is rebuilt on demand (its tab is kept in settingsTab), so drop
+    // the whole view once it has been hidden for a while.
+    Timer {
+        id: settingsUnloadTimer
+        interval: 60000
+        onTriggered: if (window.activeView !== "settings") window.settingsOpened = false
+    }
+
     onActiveViewChanged: {
         searchInput.text = "";
-        if (activeView === "settings") settingsOpened = true;
-        else if (activeView === "pc") pcOpened = true;
+        if (activeView === "settings") { settingsUnloadTimer.stop(); settingsOpened = true; }
+        else if (settingsOpened) settingsUnloadTimer.restart();
+        if (activeView === "pc") pcOpened = true;
         else if (activeView === "files") searchRow.syncSearchBox();
         if (pendingMountDevice.length > 0 && activeView !== pendingMountView)
             cancelDriveOpen();
@@ -350,6 +359,11 @@ ApplicationWindow {
     readonly property var propsDialog: propsDialogLoader.item
     readonly property var batchRename: batchRenameLoader.item
     readonly property var conflictDialog: conflictDialogLoader.item
+    readonly property var inputModal: inputModalLoader.item
+    readonly property var passwordModal: passwordModalLoader.item
+    readonly property var confirmDialog: confirmDialogLoader.item
+    readonly property var rmbDropMenu: rmbDropMenuLoader.item
+    readonly property var viewMenu: viewMenuLoader.item
 
     function openQuickLook(path) {
         var preview = quickLookComponent.createObject(window.contentItem);
@@ -393,15 +407,50 @@ ApplicationWindow {
         if (quickLook && quickLook.visible)
             quickLook.close();
     }
+    // Opens a lazily loaded dialog or menu: creates it on first use, then calls fn(args).
+    function openLazy(loader, fn, args) {
+        loader.active = true;
+        var it = loader.item;
+        if (it) it[fn].apply(it, args);
+    }
+    function lazyVisible(loader) { return !!(loader.item && loader.item.visible); }
+    function askConfirm(t, msg, action, fn) { openLazy(confirmDialogLoader, "ask", [t, msg, action, fn]); }
+    function openPassword(req) { openLazy(passwordModalLoader, "openFor", [req]); }
+    function openContextMenu(items, mx, my) {
+        contextMenuLoader.active = true;
+        var m = contextMenuLoader.item;
+        if (!m) return;
+        m.model = items;
+        m.openAt(mx, my);
+    }
+    function closeContextMenu() {
+        if (contextMenuLoader.item)
+            contextMenuLoader.item.close();
+    }
+    function showRmbDropMenu(px, py, paths, dest, supported) {
+        openLazy(rmbDropMenuLoader, "showAt", [px, py, paths, dest, supported]);
+    }
     function openPropsDialog(paths) { propsDialogLoader.active = true; propsDialogLoader.item.showFor(paths); }
     function openBatchRename(items) { batchRenameLoader.active = true; batchRenameLoader.item.showFor(items); }
     function openConflictDialog(conflicts, paths, dest, mode, fromCut) { conflictDialogLoader.active = true; conflictDialogLoader.item.showFor(conflicts, paths, dest, mode, fromCut); }
 
     readonly property bool isAuxView: activeView === "settings" || activeView === "pc"
-    readonly property bool anyModalOpen: inputModal.visible || (propsDialog && propsDialog.visible) || (conflictDialog && conflictDialog.visible)
-        || passwordModal.visible || commandModal.visible || (batchRename && batchRename.visible)
-        || confirmDialog.visible || patternModal.visible || placeEdit.visible || customizePlaces.visible
-        || networkDialog.visible
+    readonly property bool anyModalOpen: !!(inputModalLoader.item && inputModalLoader.item.visible)
+        || !!(propsDialog && propsDialog.visible) || !!(conflictDialog && conflictDialog.visible)
+        || !!(passwordModalLoader.item && passwordModalLoader.item.visible)
+        || !!(commandModalLoader.item && commandModalLoader.item.visible)
+        || !!(batchRename && batchRename.visible)
+        || !!(confirmDialogLoader.item && confirmDialogLoader.item.visible)
+        || !!(patternModalLoader.item && patternModalLoader.item.visible)
+        || !!(placeEditLoader.item && placeEditLoader.item.visible)
+        || !!(customizePlacesLoader.item && customizePlacesLoader.item.visible)
+        || !!(networkDialogLoader.item && networkDialogLoader.item.visible)
+        || !!(symlinkModalLoader.item && symlinkModalLoader.item.visible)
+        || !!(addPlacePromptLoader.item && addPlacePromptLoader.item.visible)
+        || !!(newCustomTabPromptLoader.item && newCustomTabPromptLoader.item.visible)
+        || !!(renameCustomTabPromptLoader.item && renameCustomTabPromptLoader.item.visible)
+        || !!(addFolderToTabPromptLoader.item && addFolderToTabPromptLoader.item.visible)
+        || !!(customizeContextMenuDialogLoader.item && customizeContextMenuDialogLoader.item.visible)
         || window.isEditingPath
     readonly property bool gridKeyboardReady: activeView === "files" && !searchInput.activeFocus
         && !sidebar.keyboardHasFocus
@@ -415,18 +464,7 @@ ApplicationWindow {
     }
 
     function openNetworkEditor(profile) {
-        var p = profile || {};
-        networkDialog.editingId = p.profile_id || p.id || "";
-        networkDialog.editingProtocol = p.protocol || "smb";
-        networkProtocolSelect.value = networkDialog.editingProtocol;
-        networkNameField.text = theme.resolveRustMessage(p.name || p.label || "");
-        networkServerField.text = p.server || "";
-        networkShareField.text = p.share || "";
-        networkUserField.text = p.username || "";
-        networkDomainField.text = p.domain || "";
-        networkPortField.text = (p.port && p.port > 0) ? p.port.toString() : "";
-        networkSslSwitch.checked = (p.ssl !== undefined) ? p.ssl : true;
-        networkDialog.open();
+        openLazy(networkDialogLoader, "openFor", [profile]);
     }
 
     function openSmbEditor(profile) {
@@ -434,7 +472,7 @@ ApplicationWindow {
     }
 
     function removeNetworkDrive(id, label) {
-        confirmDialog.ask(qsTr("Remove “%1”?").arg(theme.resolveRustMessage(label) || qsTr("this drive")),
+        window.askConfirm(qsTr("Remove “%1”?").arg(theme.resolveRustMessage(label) || qsTr("this drive")),
             qsTr("Any password Loaf saved will also be removed from the keyring."),
             qsTr("Remove"), function() { core.remove_network_profile(id); });
     }
@@ -723,7 +761,7 @@ ApplicationWindow {
         var rightButton = isInternal ? dragManager.isRmb : !!(nativeBridge.dropButtons() & Qt.RightButton);
         if (rightButton) {
             if (drop) drop.accept(acknowledgement);
-            rmbDropMenu.showAt(px, py, paths, destDir, supported);
+            window.showRmbDropMenu(px, py, paths, destDir, supported);
             return true;
         }
         var asCopy = isInternal ? dragManager.asCopy : !!(nativeBridge.dropModifiers() & Qt.ControlModifier);
@@ -762,7 +800,7 @@ ApplicationWindow {
         if (paths.length === 0 || engine.location_kind === "archive" || (engine.location_kind === "mtp" && engine.read_only))
             return;
         var pane = activePane;
-        confirmDialog.ask(
+        window.askConfirm(
             paths.length === 1 ? qsTr("Permanently delete “%1”?").arg(paths[0].split("/").pop())
                                : qsTr("Permanently delete %n item(s)?", "", paths.length),
             qsTr("Deleted items can't be restored."),
@@ -780,7 +818,7 @@ ApplicationWindow {
     function startNewFolder() {
         if (engine.location_kind !== "dir" && !(engine.location_kind === "mtp" && !engine.read_only))
             return;
-        inputModal.showNewFolder();
+        window.openLazy(inputModalLoader, "showNewFolder", []);
     }
 
     function previewItem(path) {
@@ -1222,7 +1260,7 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("paste"); enabled: window.gridKeyboardReady && (engine.location_kind === "dir" || (engine.location_kind === "mtp" && !engine.read_only)); onActivated: window.pasteInto(engine.current_path) }
     Shortcut { sequence: theme.shortcutFor("selectAll"); enabled: window.gridKeyboardReady; onActivated: window.activePane.selectAll() }
     Shortcut { sequence: theme.shortcutFor("invertSelection"); enabled: window.gridKeyboardReady; onActivated: window.activePane.invertSelection() }
-    Shortcut { sequence: theme.shortcutFor("selectPattern"); enabled: window.gridKeyboardReady; onActivated: patternModal.openFor() }
+    Shortcut { sequence: theme.shortcutFor("selectPattern"); enabled: window.gridKeyboardReady; onActivated: window.openLazy(patternModalLoader, "openFor", []) }
     Shortcut { sequence: theme.shortcutFor("toggleHidden"); onActivated: engine.toggle_show_hidden() }
     Shortcut { sequences: [theme.shortcutFor("editPath"), "Alt+D"]; onActivated: window.startEditingPath() }
     Shortcut { sequence: theme.shortcutFor("search"); onActivated: { window.showFiles(); searchInput.forceActiveFocus(); searchInput.selectAll(); } }
@@ -1401,7 +1439,7 @@ ApplicationWindow {
             try { r = JSON.parse(resultJson); } catch (e) { r = null; }
             if (kind === "trash" && r && r.failed && r.failed.length > 0) {
                 var failed = r.failed;
-                confirmDialog.ask(qsTr("Can't move to the trash"),
+                window.askConfirm(qsTr("Can't move to the trash"),
                     qsTr("%n item(s) can't be put in the trash on this drive. Delete it permanently instead?", "", failed.length),
                     qsTr("Delete Permanently"),
                     function() { core.delete_items(JSON.stringify(failed)); });
@@ -1426,8 +1464,8 @@ ApplicationWindow {
                         && window.pendingMountDevice.length > 0 && r.device === window.pendingMountDevice) {
                     // A wrong password reopens the existing prompt; retain the
                     // user's navigation request for the authenticated retry.
-                    var retrying = !ok && r.action === "unlock" && passwordModal.visible
-                        && passwordModal.request.device === r.device;
+                    var retrying = !ok && r.action === "unlock" && window.lazyVisible(passwordModalLoader)
+                        && passwordModalLoader.item.request.device === r.device;
                     if (!retrying) {
                         var inNewTab = window.pendingMountInNewTab;
                         window.cancelDriveOpen();
@@ -1458,7 +1496,7 @@ ApplicationWindow {
                     kinds[i].engine.refresh();
             }
         }
-        onPassword_required: function(json) { passwordModal.openFor(JSON.parse(json)); }
+        onPassword_required: function(json) { window.openPassword(JSON.parse(json)); }
         onSmb_mounted: function(profileId, path) {
             window.showFiles();
             searchInput.text = "";
@@ -1728,7 +1766,7 @@ ApplicationWindow {
                         if (mouse.button === Qt.RightButton) {
                             if (engine.location_kind === "dir") {
                                 var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
-                                crumbMenu.showFor(engine.current_path, pt.x, pt.y);
+                                window.openLazy(crumbMenuLoader, "showFor", [engine.current_path, pt.x, pt.y]);
                             }
                         } else if (theme.pathBarMode === "text") {
                             window.startEditingPath();
@@ -1884,7 +1922,7 @@ ApplicationWindow {
                                     drop.accept(asCopy ? Qt.CopyAction : Qt.MoveAction);
                                     if (dragManager.isRmb) {
                                         var pt = chipDrop.mapToItem(window.contentItem, drop.x, drop.y);
-                                        rmbDropMenu.showAt(pt.x, pt.y, paths, dest);
+                                        window.showRmbDropMenu(pt.x, pt.y, paths, dest);
                                     } else {
                                         window.handleDrop(paths, dest, asCopy);
                                     }
@@ -1931,7 +1969,7 @@ ApplicationWindow {
                                         window.newTab(path);
                                     } else if (m.button === Qt.RightButton) {
                                         var pt = mapToItem(window.contentItem, m.x, m.y);
-                                        crumbMenu.showFor(path, pt.x, pt.y);
+                                        window.openLazy(crumbMenuLoader, "showFor", [path, pt.x, pt.y]);
                                     } else {
                                         engine.set_path(path);
                                     }
@@ -2122,7 +2160,7 @@ ApplicationWindow {
                         accessibleName: qsTr("Search settings")
                         onClicked: {
                             var p = mapToItem(window.contentItem, 0, height + 4);
-                            searchSettingsMenu.openAt(p.x, p.y);
+                            window.openLazy(searchSettingsMenuLoader, "openAt", [p.x, p.y]);
                         }
                     }
 
@@ -2239,18 +2277,20 @@ ApplicationWindow {
                         Keys.onEnterPressed: viewTextView.toggleMenu()
                         Keys.onSpacePressed: function(event) { viewTextView.toggleMenu(); event.accepted = true; }
 
+                        readonly property bool viewMenuOpen: !!(viewMenuLoader.item && viewMenuLoader.item.visible)
+
                         function toggleMenu() {
-                            if (viewMenu.visible)
-                                viewMenu.close();
+                            if (viewMenuOpen)
+                                viewMenuLoader.item.close();
                             else
-                                viewMenu.openViewMenu();
+                                window.openLazy(viewMenuLoader, "openViewMenu", []);
                         }
 
                         Rectangle {
                             x: viewTextView.width - viewTextView.height; y: 0
                             width: viewTextView.height; height: viewTextView.height
                             radius: viewTextView.height / 2
-                            color: viewTextArea.containsMouse || viewTextArea.pressed || viewMenu.visible
+                            color: viewTextArea.containsMouse || viewTextArea.pressed || viewTextView.viewMenuOpen
                                 ? theme.secondaryContainer
                                 : "transparent"
                         }
@@ -2259,7 +2299,7 @@ ApplicationWindow {
                             width: viewTextView.width - viewTextView.height / 2
                             height: viewTextView.height
                             radius: theme.radiusS
-                            color: viewTextArea.containsMouse || viewTextArea.pressed || viewMenu.visible
+                            color: viewTextArea.containsMouse || viewTextArea.pressed || viewTextView.viewMenuOpen
                                 ? theme.secondaryContainer
                                 : "transparent"
                         }
@@ -2273,17 +2313,17 @@ ApplicationWindow {
                                 text: qsTr("View")
                                 font.pixelSize: theme.fs(12)
                                 font.bold: true
-                                color: viewTextArea.containsMouse || viewTextArea.pressed || viewMenu.visible
+                                color: viewTextArea.containsMouse || viewTextArea.pressed || viewTextView.viewMenuOpen
                                     ? theme.secondaryContainerFg
                                     : theme.textMain
                             }
                             LoafIcon {
                                 name: "caret-down"
                                 size: 11
-                                color: viewTextArea.containsMouse || viewTextArea.pressed || viewMenu.visible
+                                color: viewTextArea.containsMouse || viewTextArea.pressed || viewTextView.viewMenuOpen
                                     ? theme.secondaryContainerFg
                                     : theme.outline
-                                rotation: viewMenu.visible ? 180 : 0
+                                rotation: viewTextView.viewMenuOpen ? 180 : 0
                                 Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: 160 } }
                             }
                         }
@@ -2447,8 +2487,8 @@ ApplicationWindow {
                 onSettingsClicked: {
                     window.openSettings();
                 }
-                onPlaceMenuRequested: function(place, x, y) { placeMenu.showFor(place, x, y); }
-                onSidebarMenuRequested: function(x, y) { sidebarMenu.showAt(x, y); }
+                onPlaceMenuRequested: function(place, x, y) { window.openLazy(placeMenuLoader, "showFor", [place, x, y]); }
+                onSidebarMenuRequested: function(x, y) { window.openLazy(sidebarMenuLoader, "showAt", [x, y]); }
                 Component.onCompleted: Qt.callLater(sidebar.updateHighlight)
             }
 
@@ -2703,10 +2743,26 @@ ApplicationWindow {
                                 y: 14
                                 width: Math.max(0, Math.round((paneRow.width - paneRow.gap) / 2) - 28)
                                 height: parent.height - 28
-                                active: window.splitView || pane1Container.visible
+                                readonly property bool wantPane: window.splitView || pane1Container.visible
+                                active: false
+                                Component.onCompleted: if (wantPane) active = true
+                                onWantPaneChanged: {
+                                    if (wantPane) {
+                                        pane1Unload.stop();
+                                        active = true;
+                                    } else if (active) {
+                                        pane1Unload.restart();
+                                    }
+                                }
+                                Timer {
+                                    id: pane1Unload
+                                    interval: 80
+                                    onTriggered: if (!pane1Loader.wantPane) pane1Loader.active = false
+                                }
                                 onLoaded: window.seedSplit()
                                 sourceComponent: FilePane {
                                     id: pane1
+                                    closing: !pane1Loader.wantPane
                                     isActive: window.activePane === pane1
                                     Keys.forwardTo: [globalKeyHandler]
                                     onActivated: window.setActivePane(pane1)
@@ -2927,7 +2983,7 @@ ApplicationWindow {
             return;
         }
         if (inButtonLabel && window.width < 900) {
-            confirmDialog.ask(qsTr("Empty the trash?"), qsTr("All items in the trash will be permanently deleted."),
+            window.askConfirm(qsTr("Empty the trash?"), qsTr("All items in the trash will be permanently deleted."),
                 qsTr("Empty Trash"), function() { core.empty_trash(); });
             return;
         }
@@ -3003,7 +3059,7 @@ ApplicationWindow {
                 return out;
             } });
         }
-        sub.push({ text: qsTr("Run Custom Command…"), icon: "terminal", separatorBefore: sub.length > 0, action: function() { commandModal.showFor(paths[0]); } });
+        sub.push({ text: qsTr("Run Custom Command…"), icon: "terminal", separatorBefore: sub.length > 0, action: function() { window.openLazy(commandModalLoader, "showFor", [paths[0]]); } });
         return sub;
     }
 
@@ -3041,10 +3097,10 @@ ApplicationWindow {
         function go(fmt) { core.compress(JSON.stringify(paths), fmt, ""); }
         var sub = [
             { text: qsTr(".zip Archive"), icon: "file-zip", action: function() { go("zip"); } },
-            { text: qsTr("Encrypted .zip…"), icon: "lock", action: function() { passwordModal.openFor({ kind: "compress", paths: paths, format: "zip_encrypted" }); } },
+            { text: qsTr("Encrypted .zip…"), icon: "lock", action: function() { window.openPassword({ kind: "compress", paths: paths, format: "zip_encrypted" }); } },
             { text: qsTr(".tar.gz Archive"), icon: "archive", separatorBefore: true, action: function() { go("tar.gz"); } },
             { text: qsTr(".7z Archive"), icon: "file-archive", action: function() { go("7z"); } },
-            { text: qsTr("Encrypted .7z…"), icon: "lock", action: function() { passwordModal.openFor({ kind: "compress", paths: paths, format: "7z" }); } }
+            { text: qsTr("Encrypted .7z…"), icon: "lock", action: function() { window.openPassword({ kind: "compress", paths: paths, format: "7z" }); } }
         ];
         if (theme.showAdvancedArchives) {
             sub.push({ text: ".tar.xz", icon: "archive", separatorBefore: true, action: function() { go("tar.xz"); } });
@@ -3115,8 +3171,7 @@ ApplicationWindow {
                 m.push({ text: qsTr("Delete Permanently"), icon: "trash", danger: true, action: function() { window.deleteSelection(); } });
             }
             m.push({ text: qsTr("Copy Location"), icon: "link", action: function() { nativeBridge.setClipboardText(paths.join("\n")); } });
-            contextMenu.model = m;
-            contextMenu.openAt(mx, my);
+            window.openContextMenu(m, mx, my);
             return;
         }
         if (kind === "trash") {
@@ -3126,8 +3181,7 @@ ApplicationWindow {
             m.push({ text: qsTr("Properties"), icon: "info", separatorBefore: true, action: function() { window.showProperties(paths); } });
             if (m.length === 0)
                 return;
-            contextMenu.model = m;
-            contextMenu.openAt(mx, my);
+            window.openContextMenu(m, mx, my);
             return;
         }
 
@@ -3361,8 +3415,7 @@ ApplicationWindow {
             }
             return true;
         }
-        contextMenu.model = sortMenuItems(m.filter(shouldIncludeItem));
-        contextMenu.openAt(mx, my);
+        window.openContextMenu(sortMenuItems(m.filter(shouldIncludeItem)), mx, my);
     }
 
     function openEmptyMenu(pane, mx, my) {
@@ -3384,15 +3437,14 @@ ApplicationWindow {
             }
             if (m.length === 0)
                 return;
-            contextMenu.model = m;
-            contextMenu.openAt(mx, my);
+            window.openContextMenu(m, mx, my);
             return;
         }
         if (kind === "dir" || (kind === "mtp" && !e.read_only)) {
             var newSub = [
-                { text: qsTr("Folder"), icon: "folder-plus", shortcut: "Ctrl+Shift+N", action: function() { inputModal.showNewFolder(); } },
-                { text: qsTr("Empty File"), icon: "file-plus", action: function() { inputModal.showNewFile(); } },
-                { text: qsTr("Symlink…"), icon: "link", action: function() { symlinkModal.openFor(e.current_path); } }
+                { text: qsTr("Folder"), icon: "folder-plus", shortcut: "Ctrl+Shift+N", action: function() { window.openLazy(inputModalLoader, "showNewFolder", []); } },
+                { text: qsTr("Empty File"), icon: "file-plus", action: function() { window.openLazy(inputModalLoader, "showNewFile", []); } },
+                { text: qsTr("Symlink…"), icon: "link", action: function() { window.openLazy(symlinkModalLoader, "openFor", [e.current_path]); } }
             ];
             if (kind === "mtp") newSub = newSub.filter(function(row) { return row.icon !== "link"; });
             var templates = kind === "dir" ? JSON.parse(core.templates_json() || "[]") : [];
@@ -3411,7 +3463,7 @@ ApplicationWindow {
         }
         if (e.item_count > 0) {
             m.push({ text: qsTr("Select All"), icon: "selection-all", shortcut: "Ctrl+A", itemKey: "select_all", separatorBefore: kind !== "dir", action: function() { pane.selectAll(); } });
-            m.push({ text: qsTr("Select by Pattern…"), icon: "selection", shortcut: "Ctrl+S", itemKey: "select_pattern", action: function() { patternModal.openFor(); } });
+            m.push({ text: qsTr("Select by Pattern…"), icon: "selection", shortcut: "Ctrl+S", itemKey: "select_pattern", action: function() { window.openLazy(patternModalLoader, "openFor", []); } });
         }
         if (kind === "dir") {
             m.push({ text: qsTr("Open Terminal Here"), icon: "terminal", itemKey: "terminal", separatorBefore: true, action: function() { core.open_terminal(e.current_path); } });
@@ -3441,15 +3493,26 @@ ApplicationWindow {
             }
             return true;
         }
-        contextMenu.model = sortMenuItems(m.filter(shouldIncludeEmpty));
-        contextMenu.openAt(mx, my);
+        window.openContextMenu(sortMenuItems(m.filter(shouldIncludeEmpty)), mx, my);
     }
 
+    Loader {
+        id: contextMenuLoader
+        active: false
+        sourceComponent: Component {
     LoafMenu {
         id: contextMenu
         menuMinWidth: 230
         menuMaxWidth: 340
     }
+        }
+        Connections { target: contextMenuLoader.item; ignoreUnknownSignals: true; function onClosed() { contextMenuUnload.restart(); } }
+        Timer { id: contextMenuUnload; interval: 5000; onTriggered: if (contextMenuLoader.item && !contextMenuLoader.item.visible) contextMenuLoader.active = false }
+    }
+    Loader {
+        id: crumbMenuLoader
+        active: false
+        sourceComponent: Component {
     LoafMenu {
         id: crumbMenu
         menuMinWidth: 200
@@ -3466,7 +3529,15 @@ ApplicationWindow {
             openAt(x, y);
         }
     }
+        }
+        Connections { target: crumbMenuLoader.item; ignoreUnknownSignals: true; function onClosed() { crumbMenuUnload.restart(); } }
+        Timer { id: crumbMenuUnload; interval: 1500; onTriggered: if (crumbMenuLoader.item && !crumbMenuLoader.item.visible) crumbMenuLoader.active = false }
+    }
 
+    Loader {
+        id: sidebarMenuLoader
+        active: false
+        sourceComponent: Component {
     LoafMenu {
         id: sidebarMenu
         menuMinWidth: 210
@@ -3481,7 +3552,7 @@ ApplicationWindow {
                     text: qsTr("Customize Sidebar…"),
                     icon: "sliders-horizontal",
                     separatorBefore: true,
-                    action: function() { customizePlaces.open(); }
+                    action: function() { window.openLazy(customizePlacesLoader, "open", []); }
                 },
                 {
                     text: qsTr("Add Network Share…"),
@@ -3493,12 +3564,31 @@ ApplicationWindow {
                     icon: "arrows-clockwise",
                     enabled: theme.smbAutoDiscovery,
                     action: function() { core.refresh_smb_discovery(); }
+                },
+                {
+                    text: qsTr("New Custom Tab…"),
+                    icon: "plus",
+                    separatorBefore: true,
+                    action: function() { window.openLazy(newCustomTabPromptLoader, "open", []); }
+                },
+                {
+                    text: qsTr("Expand All Sections"),
+                    icon: "arrows-out-line-vertical",
+                    action: function() { theme.sidebarCollapsedSections = {}; }
                 }
             ];
             openAt(px, py);
         }
     }
+        }
+        Connections { target: sidebarMenuLoader.item; ignoreUnknownSignals: true; function onClosed() { sidebarMenuUnload.restart(); } }
+        Timer { id: sidebarMenuUnload; interval: 1500; onTriggered: if (sidebarMenuLoader.item && !sidebarMenuLoader.item.visible) sidebarMenuLoader.active = false }
+    }
 
+    Loader {
+        id: searchSettingsMenuLoader
+        active: false
+        sourceComponent: Component {
     LoafMenu {
         id: searchSettingsMenu
         menuMinWidth: 260
@@ -3596,7 +3686,15 @@ ApplicationWindow {
             }
         }
     }
+        }
+        Connections { target: searchSettingsMenuLoader.item; ignoreUnknownSignals: true; function onClosed() { searchSettingsMenuUnload.restart(); } }
+        Timer { id: searchSettingsMenuUnload; interval: 1500; onTriggered: if (searchSettingsMenuLoader.item && !searchSettingsMenuLoader.item.visible) searchSettingsMenuLoader.active = false }
+    }
 
+    Loader {
+        id: symlinkModalLoader
+        active: false
+        sourceComponent: Component {
     LoafDialog {
         id: symlinkModal
         title: qsTr("Create Symlink")
@@ -3681,6 +3779,14 @@ ApplicationWindow {
             }
         }
     }
+        }
+        Connections { target: symlinkModalLoader.item; ignoreUnknownSignals: true; function onClosed() { symlinkModalUnload.restart(); } }
+        Timer { id: symlinkModalUnload; interval: 1500; onTriggered: if (symlinkModalLoader.item && !symlinkModalLoader.item.visible) symlinkModalLoader.active = false }
+    }
+    Loader {
+        id: placeMenuLoader
+        active: false
+        sourceComponent: Component {
     LoafMenu {
         id: placeMenu
         menuMinWidth: 220
@@ -3749,26 +3855,44 @@ ApplicationWindow {
             if (place.kind === "trash")
                 m.push({ text: qsTr("Empty Trash"), icon: "trash", danger: true, enabled: !core.trash_empty, action: function() { core.empty_trash(); } });
             if (place.kind === "place" || place.kind === "bookmark")
-                m.push({ text: qsTr("Rename / Change Folder…"), icon: "pencil-simple", action: function() { placeEdit.openFor(place); } });
+                m.push({ text: qsTr("Rename / Change Folder…"), icon: "pencil-simple", action: function() { window.openLazy(placeEditLoader, "openFor", [place]); } });
             m.push({ text: qsTr("Move Up"), icon: "arrow-up", separatorBefore: true, enabled: idx > 0, action: function() { core.move_place(place.id, idx - 1); } });
             m.push({ text: qsTr("Move Down"), icon: "arrow-down", enabled: idx >= 0 && idx < all.length - 1, action: function() { core.move_place(place.id, idx + 1); } });
-            if (place.kind === "bookmark")
+            if (place.kind === "custom_place") {
+                m.push({ text: qsTr("Remove from Tab"), icon: "trash", danger: true, separatorBefore: true, action: function() {
+                    theme.removeCustomTabItem(place.customTabId, place.customItemId);
+                } });
+            } else if (place.kind === "bookmark")
                 m.push({ text: qsTr("Remove from Sidebar"), icon: "x", danger: true, separatorBefore: true, action: function() { core.remove_bookmark(place.path); } });
             else
                 m.push({ text: qsTr("Hide from Sidebar"), icon: "eye-slash", separatorBefore: true, action: function() { core.set_place_hidden(place.id, true); } });
-            m.push({ text: qsTr("Customize Sidebar…"), icon: "sliders-horizontal", action: function() { customizePlaces.open(); } });
+            m.push({ text: qsTr("Customize Sidebar…"), icon: "sliders-horizontal", action: function() { window.openLazy(customizePlacesLoader, "open", []); } });
             model = m;
             openAt(x, y);
         }
+    }
+        }
+        Connections { target: placeMenuLoader.item; ignoreUnknownSignals: true; function onClosed() { placeMenuUnload.restart(); } }
+        Timer { id: placeMenuUnload; interval: 1500; onTriggered: if (placeMenuLoader.item && !placeMenuLoader.item.visible) placeMenuLoader.active = false }
     }
     function openDriveContextMenu(d, x, y) {
         if (!d)
             return;
         if (!window.pcOpened)
             window.pcOpened = true;
-        if (window.pcView)
+        if (window.pcView) {
             window.pcView.openDriveMenu(d, x, y);
+        } else {
+            Qt.callLater(function() {
+                if (window.pcView)
+                    window.pcView.openDriveMenu(d, x, y);
+            });
+        }
     }
+    Loader {
+        id: rmbDropMenuLoader
+        active: false
+        sourceComponent: Component {
     LoafMenu {
         id: rmbDropMenu
         menuMinWidth: 200
@@ -3802,6 +3926,14 @@ ApplicationWindow {
             openAt(px, py);
         }
     }
+        }
+        Connections { target: rmbDropMenuLoader.item; ignoreUnknownSignals: true; function onClosed() { rmbDropMenuUnload.restart(); } }
+        Timer { id: rmbDropMenuUnload; interval: 1500; onTriggered: if (rmbDropMenuLoader.item && !rmbDropMenuLoader.item.visible) rmbDropMenuLoader.active = false }
+    }
+    Loader {
+        id: viewMenuLoader
+        active: false
+        sourceComponent: Component {
     LoafMenu {
         id: viewMenu
         menuMinWidth: 240
@@ -3857,13 +3989,41 @@ ApplicationWindow {
             openBelowRight(viewTextView);
         }
     }
+        }
+        Connections { target: viewMenuLoader.item; ignoreUnknownSignals: true; function onClosed() { viewMenuUnload.restart(); } }
+        Timer { id: viewMenuUnload; interval: 1500; onTriggered: if (viewMenuLoader.item && !viewMenuLoader.item.visible) viewMenuLoader.active = false }
+    }
     // One shared hover tooltip for the whole app (see components/LoafTooltip.qml).
     LoafTooltip { id: tooltip }
     Component { id: quickLookComponent; QuickLook {} }
-    Loader { id: propsDialogLoader; active: false; sourceComponent: PropertiesDialog {} }
-    Loader { id: batchRenameLoader; active: false; sourceComponent: BatchRenameDialog {} }
-    Loader { id: conflictDialogLoader; active: false; sourceComponent: ConflictDialog {} }
+    // Rarely used dialogs: unloaded again a moment after they close so their
+    // item trees (and bindings) don't stay alive for the rest of the session.
+    Loader {
+        id: propsDialogLoader
+        active: false
+        sourceComponent: PropertiesDialog {}
+        Connections { target: propsDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { propsUnload.restart(); } }
+        Timer { id: propsUnload; interval: 1500; onTriggered: if (propsDialogLoader.item && !propsDialogLoader.item.visible) propsDialogLoader.active = false }
+    }
+    Loader {
+        id: batchRenameLoader
+        active: false
+        sourceComponent: BatchRenameDialog {}
+        Connections { target: batchRenameLoader.item; ignoreUnknownSignals: true; function onClosed() { batchUnload.restart(); } }
+        Timer { id: batchUnload; interval: 1500; onTriggered: if (batchRenameLoader.item && !batchRenameLoader.item.visible) batchRenameLoader.active = false }
+    }
+    Loader {
+        id: conflictDialogLoader
+        active: false
+        sourceComponent: ConflictDialog {}
+        Connections { target: conflictDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { conflictUnload.restart(); } }
+        Timer { id: conflictUnload; interval: 1500; onTriggered: if (conflictDialogLoader.item && !conflictDialogLoader.item.visible) conflictDialogLoader.active = false }
+    }
 
+    Loader {
+        id: inputModalLoader
+        active: false
+        sourceComponent: Component {
     LoafTextPrompt {
         id: inputModal
         property string mode: "new_folder"
@@ -3901,7 +4061,15 @@ ApplicationWindow {
                 window.activePane.pendingSelect = [created];
         }
     }
+        }
+        Connections { target: inputModalLoader.item; ignoreUnknownSignals: true; function onClosed() { inputModalUnload.restart(); } }
+        Timer { id: inputModalUnload; interval: 1500; onTriggered: if (inputModalLoader.item && !inputModalLoader.item.visible) inputModalLoader.active = false }
+    }
 
+    Loader {
+        id: commandModalLoader
+        active: false
+        sourceComponent: Component {
     LoafTextPrompt {
         id: commandModal
         property string targetPath: ""
@@ -3923,7 +4091,15 @@ ApplicationWindow {
             core.run_custom_command(cmd, targetPath);
         }
     }
+        }
+        Connections { target: commandModalLoader.item; ignoreUnknownSignals: true; function onClosed() { commandModalUnload.restart(); } }
+        Timer { id: commandModalUnload; interval: 1500; onTriggered: if (commandModalLoader.item && !commandModalLoader.item.visible) commandModalLoader.active = false }
+    }
 
+    Loader {
+        id: patternModalLoader
+        active: false
+        sourceComponent: Component {
     LoafTextPrompt {
         id: patternModal
         title: qsTr("Select by Pattern")
@@ -3936,6 +4112,14 @@ ApplicationWindow {
                 window.activePane.selectPattern(text.trim());
         }
     }
+        }
+        Connections { target: patternModalLoader.item; ignoreUnknownSignals: true; function onClosed() { patternModalUnload.restart(); } }
+        Timer { id: patternModalUnload; interval: 1500; onTriggered: if (patternModalLoader.item && !patternModalLoader.item.visible) patternModalLoader.active = false }
+    }
+    Loader {
+        id: passwordModalLoader
+        active: false
+        sourceComponent: Component {
     LoafDialog {
         id: passwordModal
         dialogWidth: 400
@@ -4036,12 +4220,35 @@ ApplicationWindow {
             LoafButton { text: passwordModal.request.kind === "compress" ? qsTr("Create") : ((passwordModal.request.kind === "smb" || passwordModal.request.kind === "network") ? qsTr("Connect") : qsTr("Unlock")); variant: "filled"; enabled: passwordModal.canAccept; onClicked: passwordModal.accept() }
         }
     }
+        }
+        Connections { target: passwordModalLoader.item; ignoreUnknownSignals: true; function onClosed() { passwordModalUnload.restart(); } }
+        Timer { id: passwordModalUnload; interval: 1500; onTriggered: if (passwordModalLoader.item && !passwordModalLoader.item.visible) passwordModalLoader.active = false }
+    }
+    Loader {
+        id: networkDialogLoader
+        active: false
+        sourceComponent: Component {
     LoafDialog {
         id: networkDialog
         dialogWidth: 460
         property string editingId: ""
         property string editingProtocol: "smb"
         title: editingId.length > 0 ? qsTr("Edit Network Drive") : qsTr("Add Network Drive")
+
+        function openFor(profile) {
+            var p = profile || {};
+            editingId = p.profile_id || p.id || "";
+            editingProtocol = p.protocol || "smb";
+            networkProtocolSelect.value = editingProtocol;
+            networkNameField.text = theme.resolveRustMessage(p.name || p.label || "");
+            networkServerField.text = p.server || "";
+            networkShareField.text = p.share || "";
+            networkUserField.text = p.username || "";
+            networkDomainField.text = p.domain || "";
+            networkPortField.text = (p.port && p.port > 0) ? p.port.toString() : "";
+            networkSslSwitch.checked = (p.ssl !== undefined) ? p.ssl : true;
+            open();
+        }
 
         LoafSegmented {
             id: networkProtocolSelect
@@ -4157,6 +4364,14 @@ ApplicationWindow {
             }
         }
     }
+        }
+        Connections { target: networkDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { networkDialogUnload.restart(); } }
+        Timer { id: networkDialogUnload; interval: 1500; onTriggered: if (networkDialogLoader.item && !networkDialogLoader.item.visible) networkDialogLoader.active = false }
+    }
+    Loader {
+        id: confirmDialogLoader
+        active: false
+        sourceComponent: Component {
     LoafDialog {
         id: confirmDialog
         dialogWidth: 420
@@ -4181,7 +4396,7 @@ ApplicationWindow {
             if (queue.length > 0) {
                 var next = queue[0];
                 queue = queue.slice(1);
-                Qt.callLater(function() { confirmDialog.ask(next[0], next[1], next[2], next[3]); });
+                Qt.callLater(function() { window.askConfirm(next[0], next[1], next[2], next[3]); });
             }
         }
         Text {
@@ -4207,6 +4422,14 @@ ApplicationWindow {
             }
         }
     }
+        }
+        Connections { target: confirmDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { confirmDialogUnload.restart(); } }
+        Timer { id: confirmDialogUnload; interval: 1500; onTriggered: if (confirmDialogLoader.item && !confirmDialogLoader.item.visible && confirmDialogLoader.item.queue.length === 0) confirmDialogLoader.active = false }
+    }
+    Loader {
+        id: placeEditLoader
+        active: false
+        sourceComponent: Component {
     LoafDialog {
         id: placeEdit
         title: qsTr("Edit Sidebar Entry")
@@ -4243,36 +4466,74 @@ ApplicationWindow {
             }
         }
     }
+        }
+        Connections { target: placeEditLoader.item; ignoreUnknownSignals: true; function onClosed() { placeEditUnload.restart(); } }
+        Timer { id: placeEditUnload; interval: 1500; onTriggered: if (placeEditLoader.item && !placeEditLoader.item.visible) placeEditLoader.active = false }
+    }
+    Loader {
+        id: customizePlacesLoader
+        active: false
+        sourceComponent: Component {
     LoafDialog {
         id: customizePlaces
         title: qsTr("Customize Sidebar")
-        dialogWidth: 440
+        dialogWidth: Math.max(280, Math.min(560, window.width - 32))
         property var all: []
-        onOpened: all = JSON.parse(core.all_places_json() || "[]")
+        property var allDrives: []
+        property string activeTab: "places"
+        onOpened: {
+            all = JSON.parse(core.all_places_json() || "[]");
+            try { allDrives = JSON.parse(core.drives_json || "[]"); } catch (e) { allDrives = []; }
+            activeTab = "places";
+        }
         Connections {
             target: core
             function onPlaces_jsonChanged() {
                 if (customizePlaces.visible)
                     customizePlaces.all = JSON.parse(core.all_places_json() || "[]");
             }
+            function onDrives_jsonChanged() {
+                if (customizePlaces.visible) {
+                    try { customizePlaces.allDrives = JSON.parse(core.drives_json || "[]"); } catch (e) { customizePlaces.allDrives = []; }
+                }
+            }
         }
-        ListView {
-            id: customizePlacesList
-            Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(380, contentHeight)
-            clip: true
-            model: customizePlaces.all
-            ScrollBar.vertical: ScrollBar {}
-            spacing: 4
 
-            delegate: Rectangle {
-                id: placeRow
-                required property var modelData
-                required property int index
-                width: ListView.view.width
-                height: 40
-                radius: theme.radiusM
-                color: dragHandleArea.containsMouse ? theme.hoverOverlay : "transparent"
+        LoafSegmented {
+            Layout.fillWidth: true
+            options: [
+                { value: "places", label: qsTr("Places"), shortLabel: qsTr("Places"), icon: "folder" },
+                { value: "custom", label: qsTr("Custom"), shortLabel: qsTr("Custom"), icon: "tag" },
+                { value: "drives", label: qsTr("Drives"), shortLabel: qsTr("Drives"), icon: "hard-drives" },
+                { value: "network", label: qsTr("Network"), shortLabel: qsTr("Network"), icon: "network" }
+            ]
+            value: customizePlaces.activeTab
+            onSelected: function(v) { customizePlaces.activeTab = v; }
+        }
+
+        // 1. PLACES & BOOKMARKS
+        ColumnLayout {
+            visible: customizePlaces.activeTab === "places"
+            Layout.fillWidth: true
+            spacing: 8
+
+            ListView {
+                id: customizePlacesList
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(380, window.height * 0.42, contentHeight)
+                clip: true
+                model: customizePlaces.all
+                ScrollBar.vertical: ScrollBar {}
+                spacing: 4
+
+                delegate: Rectangle {
+                    id: placeRow
+                    required property var modelData
+                    required property int index
+                    width: ListView.view.width
+                    height: 40
+                    radius: theme.radiusM
+                    color: dragHandleArea.containsMouse ? theme.hoverOverlay : "transparent"
 
                 RowLayout {
                     anchors.fill: parent
@@ -4287,28 +4548,28 @@ ApplicationWindow {
                             size: 16
                             color: dragHandleArea.containsMouse ? theme.primary : theme.outline
                         }
-                        MouseArea {
-                            id: dragHandleArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.SizeVerCursor
-                            property int startY: 0
-                            property int startIdx: -1
-                            onPressed: function(mouse) {
-                                startY = mouse.y;
-                                startIdx = placeRow.index;
-                            }
-                            onPositionChanged: function(mouse) {
-                                if (pressed) {
-                                    var pt = mapToItem(customizePlacesList.contentItem, mouse.x, mouse.y);
-                                    var targetIdx = Math.max(0, Math.min(customizePlaces.all.length - 1, Math.floor(pt.y / 44)));
-                                    if (targetIdx !== placeRow.index) {
-                                        core.move_place(placeRow.modelData.id, targetIdx);
+                            MouseArea {
+                                id: dragHandleArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.SizeVerCursor
+                                property int startY: 0
+                                property int startIdx: -1
+                                onPressed: function(mouse) {
+                                    startY = mouse.y;
+                                    startIdx = placeRow.index;
+                                }
+                                onPositionChanged: function(mouse) {
+                                    if (pressed) {
+                                        var pt = mapToItem(customizePlacesList.contentItem, mouse.x, mouse.y);
+                                        var targetIdx = Math.max(0, Math.min(customizePlaces.all.length - 1, Math.floor(pt.y / 44)));
+                                        if (targetIdx !== placeRow.index) {
+                                            core.move_place(placeRow.modelData.id, targetIdx);
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
 
                     LoafIcon {
                         name: placeRow.modelData.icon || "folder"
@@ -4328,6 +4589,7 @@ ApplicationWindow {
                         icon: placeRow.modelData.hidden ? "eye-slash" : "eye"
                         variant: "text"
                         Accessible.name: placeRow.modelData.hidden ? qsTr("Show in sidebar") : qsTr("Hide from sidebar")
+                        tooltipText: Accessible.name
                         onClicked: core.set_place_hidden(placeRow.modelData.id, !placeRow.modelData.hidden)
                     }
                     LoafButton {
@@ -4335,6 +4597,7 @@ ApplicationWindow {
                         variant: "text"
                         enabled: placeRow.modelData.kind === "bookmark" || (placeRow.modelData.id && placeRow.modelData.id.indexOf("bookmark:") === 0)
                         Accessible.name: qsTr("Remove bookmark")
+                        tooltipText: Accessible.name
                         onClicked: {
                             if (placeRow.modelData.path)
                                 core.remove_bookmark(placeRow.modelData.path);
@@ -4344,36 +4607,609 @@ ApplicationWindow {
                     }
                 }
             }
+            }
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
+            LoafSwitch {
+                label: qsTr("Hide Trash when empty (shows when dragging)")
+                checked: theme.hideTrashWhenEmpty
+                onToggled: function(c) { theme.hideTrashWhenEmpty = c; }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                LoafButton {
+                    text: qsTr("Add Place…")
+                    icon: "plus"
+                    variant: "tonal"
+                    onClicked: window.openLazy(addPlacePromptLoader, "open", [])
+                }
+                LoafButton {
+                    text: qsTr("Reset")
+                    variant: "text"
+                    onClicked: core.reset_places()
+                }
+                Item { Layout.fillWidth: true }
+                LoafButton {
+                    text: qsTr("Done")
+                    variant: "filled"
+                    onClicked: customizePlaces.close()
+                }
+            }
         }
-        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.outlineAlpha(theme.separator) }
-        LoafSwitch {
-            label: qsTr("Hide Trash when empty (shows when dragging)")
-            checked: theme.hideTrashWhenEmpty
-            onToggled: function(c) { theme.hideTrashWhenEmpty = c; }
-        }
-        RowLayout {
+        // 2. CUSTOM TABS
+        ColumnLayout {
+            visible: customizePlaces.activeTab === "custom"
             Layout.fillWidth: true
             spacing: 8
-            LoafButton {
-                text: qsTr("Add Place…")
-                icon: "plus"
-                variant: "tonal"
-                onClicked: addPlacePrompt.open()
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Text {
+                    text: qsTr("Create your own sidebar tabs to group folders")
+                    color: theme.textMuted
+                    font.pixelSize: theme.fs(12)
+                    Layout.fillWidth: true
+                }
+
+                LoafButton {
+                    text: qsTr("New Tab…")
+                    icon: "plus"
+                    variant: "tonal"
+                    onClicked: window.openLazy(newCustomTabPromptLoader, "open", [])
+                }
             }
-            LoafButton {
-                text: qsTr("Reset")
-                variant: "text"
-                onClicked: core.reset_places()
+
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
+
+            Item {
+                visible: !theme.sidebarCustomTabs || theme.sidebarCustomTabs.length === 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: 160
+
+                ColumnLayout {
+                    anchors.centerIn: parent
+                    spacing: 8
+
+                    LoafIcon {
+                        Layout.alignment: Qt.AlignHCenter
+                        name: "folder-plus"
+                        size: 34
+                        color: theme.outline
+                    }
+
+                    Text {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: qsTr("No custom tabs created yet")
+                        color: theme.textMuted
+                        font.pixelSize: theme.fs(13)
+                    }
+
+                    LoafButton {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: qsTr("Create New Tab…")
+                        icon: "plus"
+                        variant: "filled"
+                        onClicked: window.openLazy(newCustomTabPromptLoader, "open", [])
+                    }
+                }
             }
-            Item { Layout.fillWidth: true }
-            LoafButton {
-                text: qsTr("Done")
-                variant: "filled"
-                onClicked: customizePlaces.close()
+
+            ListView {
+                id: customTabsList
+                visible: theme.sidebarCustomTabs && theme.sidebarCustomTabs.length > 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(320, window.height * 0.42, contentHeight)
+                clip: true
+                model: theme.sidebarCustomTabs
+                ScrollBar.vertical: ScrollBar {}
+                spacing: 8
+
+                delegate: Rectangle {
+                    id: tabCard
+                    required property var modelData
+                    required property int index
+                    width: ListView.view.width
+                    height: tabCol.implicitHeight
+                    color: "transparent"
+
+                    ColumnLayout {
+                        id: tabCol
+                        anchors.fill: parent
+                        spacing: 0
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 40
+                            spacing: 10
+
+                            LoafIcon {
+                                name: tabCard.modelData.icon || "tag"
+                                size: 16
+                                color: theme.primary
+                            }
+
+                            Text {
+                                text: tabCard.modelData.name || ""
+                                color: theme.textMain
+                                font.pixelSize: theme.fs(13)
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                text: qsTr("%1 items").arg(tabCard.modelData.items ? tabCard.modelData.items.length : 0)
+                                color: theme.textMuted
+                                font.pixelSize: theme.fs(11)
+                            }
+
+                            LoafButton {
+                                icon: "plus"
+                                variant: "text"
+                                Accessible.name: qsTr("Add folder to tab")
+                                ToolTip.visible: hovered
+                                ToolTip.text: qsTr("Add Folder")
+                                onClicked: window.openLazy(addFolderToTabPromptLoader, "openFor", [tabCard.modelData.id])
+                            }
+
+                            LoafButton {
+                                icon: "pencil-simple"
+                                variant: "text"
+                                Accessible.name: qsTr("Rename tab")
+                                ToolTip.visible: hovered
+                                ToolTip.text: qsTr("Rename")
+                                onClicked: window.openLazy(renameCustomTabPromptLoader, "openFor", [tabCard.modelData.id])
+                            }
+
+                            LoafButton {
+                                icon: "trash"
+                                variant: "danger"
+                                Accessible.name: qsTr("Delete tab")
+                                ToolTip.visible: hovered
+                                ToolTip.text: qsTr("Delete")
+                                onClicked: theme.removeCustomTab(tabCard.modelData.id)
+                            }
+                        }
+
+                        Repeater {
+                            model: tabCard.modelData.items || []
+
+                            delegate: Rectangle {
+                                id: folderRow
+                                required property var modelData
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 40
+                                radius: theme.radiusM
+                                color: itemHover.containsMouse ? theme.hoverOverlay : "transparent"
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 8
+                                    anchors.rightMargin: 8
+                                    spacing: 10
+
+                                    LoafIcon {
+                                        name: folderRow.modelData.icon || "folder"
+                                        size: 16
+                                        color: theme.secondary
+                                    }
+
+                                    Text {
+                                        text: folderRow.modelData.name || ""
+                                        color: theme.textMain
+                                        font.pixelSize: theme.fs(13)
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Text {
+                                        text: folderRow.modelData.path || ""
+                                        color: theme.textMuted
+                                        font.pixelSize: theme.fs(10)
+                                        font.family: "monospace"
+                                        elide: Text.ElideMiddle
+                                        Layout.maximumWidth: 140
+                                    }
+
+                                    LoafButton {
+                                        icon: "x"
+                                        variant: "text"
+                                        Accessible.name: qsTr("Remove folder")
+                                        onClicked: theme.removeCustomTabItem(tabCard.modelData.id, folderRow.modelData.id)
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: itemHover
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    acceptedButtons: Qt.NoButton
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                LoafButton {
+                    text: qsTr("Done")
+                    variant: "filled"
+                    onClicked: customizePlaces.close()
+                }
+            }
+        }
+
+        // 3. STORAGE DRIVES
+        ColumnLayout {
+            visible: customizePlaces.activeTab === "drives"
+            Layout.fillWidth: true
+            spacing: 8
+
+            LoafSwitch {
+                Layout.fillWidth: true
+                label: qsTr("Show internal drives in sidebar")
+                checked: theme.sidebarShowInternalDrives
+                onToggled: function(c) { theme.sidebarShowInternalDrives = c; }
+            }
+
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
+
+            Text {
+                visible: customizePlaces.allDrives.length === 0
+                Layout.fillWidth: true
+                Layout.topMargin: 8
+                Layout.bottomMargin: 8
+                text: qsTr("No drives are currently available.")
+                color: theme.textMuted
+                font.pixelSize: theme.fs(12)
+                wrapMode: Text.Wrap
+            }
+
+            ListView {
+                id: customizeDrivesList
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(320, window.height * 0.42, contentHeight)
+                clip: true
+                model: customizePlaces.allDrives
+                ScrollBar.vertical: ScrollBar {}
+                spacing: 4
+
+                delegate: Rectangle {
+                    id: driveRow
+                    required property var modelData
+                    required property int index
+                    width: ListView.view.width
+                    height: 40
+                    radius: theme.radiusM
+                    color: driveRowHover.containsMouse ? theme.hoverOverlay : "transparent"
+
+                    readonly property string driveId: (modelData && (modelData.device || modelData.name)) || ""
+                    readonly property bool isInternal: modelData && !modelData.is_external && modelData.provider !== "mtp"
+                    readonly property bool isIndividuallyHidden: theme.isDriveHiddenInSidebar(driveId)
+                    readonly property bool isEffectivelyHidden: isIndividuallyHidden || (!theme.sidebarShowInternalDrives && isInternal)
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        spacing: 10
+
+                        Item { width: 20; height: 32 }
+
+                        LoafIcon {
+                            name: modelData.icon || (modelData.provider === "mtp" ? "device-mobile" : (modelData.is_external ? "usb" : "hard-drive"))
+                            size: 16
+                            color: driveRow.isEffectivelyHidden ? theme.outline : theme.primary
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 1
+
+                            Text {
+                                text: theme.resolveRustMessage((modelData.name && String(modelData.name).length > 0 ? modelData.name : modelData.device) || "")
+                                color: driveRow.isEffectivelyHidden ? theme.textMuted : theme.textMain
+                                font.pixelSize: theme.fs(13)
+                                font.bold: true
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                                opacity: driveRow.isEffectivelyHidden ? 0.6 : 1.0
+                            }
+
+                            Text {
+                                text: (driveRow.isInternal ? qsTr("Internal") : qsTr("External"))
+                                    + (modelData.device ? " • " + modelData.device : "")
+                                    + (modelData.mount_point ? " • " + modelData.mount_point : "")
+                                    + (!theme.sidebarShowInternalDrives && driveRow.isInternal ? " (" + qsTr("hidden by setting") + ")" : "")
+                                color: theme.textMuted
+                                font.pixelSize: theme.fs(11)
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                            }
+                        }
+
+                        LoafButton {
+                            icon: driveRow.isEffectivelyHidden ? "eye-slash" : "eye"
+                            variant: "text"
+                            Accessible.name: driveRow.isEffectivelyHidden ? qsTr("Show in sidebar") : qsTr("Hide from sidebar")
+                            tooltipText: Accessible.name
+                            onClicked: {
+                                if (driveRow.isInternal && !theme.sidebarShowInternalDrives) {
+                                    theme.sidebarShowInternalDrives = true;
+                                    if (driveRow.isIndividuallyHidden)
+                                        theme.setDriveHiddenInSidebar(driveRow.driveId, false);
+                                } else {
+                                    theme.setDriveHiddenInSidebar(driveRow.driveId, !driveRow.isIndividuallyHidden);
+                                }
+                            }
+                        }
+
+                        MouseArea {
+                            id: driveRowHover
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.NoButton
+                        }
+                    }
+                }
+            }
+
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                LoafButton {
+                    text: qsTr("Unhide All Drives")
+                    icon: "arrow-counter-clockwise"
+                    variant: "tonal"
+                    enabled: Object.keys(theme.sidebarHiddenDrives).length > 0 || !theme.sidebarShowInternalDrives
+                    onClicked: {
+                        theme.sidebarHiddenDrives = {};
+                        theme.sidebarShowInternalDrives = true;
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                LoafButton {
+                    text: qsTr("Done")
+                    variant: "filled"
+                    onClicked: customizePlaces.close()
+                }
+            }
+        }
+
+        // 4. NETWORK DRIVES
+        ColumnLayout {
+            visible: customizePlaces.activeTab === "network"
+            Layout.fillWidth: true
+            spacing: 8
+
+            Text {
+                visible: customizeNetworkList.count === 0
+                Layout.fillWidth: true
+                Layout.topMargin: 8
+                Layout.bottomMargin: 8
+                text: qsTr("No network locations are currently available.")
+                color: theme.textMuted
+                font.pixelSize: theme.fs(12)
+                wrapMode: Text.Wrap
+            }
+
+            ListView {
+                id: customizeNetworkList
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(320, window.height * 0.42, contentHeight)
+                clip: true
+                model: {
+                    var np = [];
+                    for (var i = 0; i < customizePlaces.all.length; ++i) {
+                        var p = customizePlaces.all[i];
+                        if (p.kind === "network" || p.kind === "smb" || p.kind === "smb-discovery")
+                            np.push(p);
+                    }
+                    return np;
+                }
+                ScrollBar.vertical: ScrollBar {}
+                spacing: 4
+
+                delegate: Rectangle {
+                    id: netRow
+                    required property var modelData
+                    required property int index
+                    width: ListView.view.width
+                    height: 40
+                    radius: theme.radiusM
+                    color: netRowHover.containsMouse ? theme.hoverOverlay : "transparent"
+
+                    readonly property string netId: (modelData && (modelData.id || modelData.path || modelData.name)) || ""
+                    readonly property bool isHidden: theme.isDriveHiddenInSidebar(netId)
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        spacing: 10
+
+                        Item { width: 20; height: 32 }
+
+                        LoafIcon {
+                            name: modelData.icon || "network"
+                            size: 16
+                            color: netRow.isHidden ? theme.outline : theme.primary
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 1
+
+                            Text {
+                                text: theme.resolveRustMessage(modelData.name || modelData.label || modelData.server || "")
+                                color: netRow.isHidden ? theme.textMuted : theme.textMain
+                                font.pixelSize: theme.fs(13)
+                                font.bold: true
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                                opacity: netRow.isHidden ? 0.6 : 1.0
+                            }
+
+                            Text {
+                                text: modelData.path || modelData.server || qsTr("Network share")
+                                color: theme.textMuted
+                                font.pixelSize: theme.fs(11)
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                            }
+                        }
+
+                        LoafButton {
+                            icon: netRow.isHidden ? "eye-slash" : "eye"
+                            variant: "text"
+                            Accessible.name: netRow.isHidden ? qsTr("Show in sidebar") : qsTr("Hide from sidebar")
+                            tooltipText: Accessible.name
+                            onClicked: theme.setDriveHiddenInSidebar(netRow.netId, !netRow.isHidden)
+                        }
+
+                        LoafButton {
+                            icon: "trash"
+                            variant: "text"
+                            enabled: !!modelData.profile_id
+                                || modelData.kind === "smb-discovery"
+                                || (modelData.kind === "network" && !!modelData.path)
+                            Accessible.name: qsTr("Remove network share")
+                            tooltipText: enabled ? Accessible.name : ""
+                            onClicked: {
+                                if (modelData.profile_id) {
+                                    window.removeNetworkDrive(modelData.profile_id, modelData.name);
+                                } else if (modelData.kind === "smb-discovery") {
+                                    core.ignore_smb_server(modelData.server);
+                                } else if (modelData.kind === "network" && modelData.path) {
+                                    core.remove_bookmark(modelData.path);
+                                }
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: netRowHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        acceptedButtons: Qt.NoButton
+                    }
+                }
+            }
+
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                LoafButton {
+                    text: qsTr("Add Network Share…")
+                    icon: "plus"
+                    variant: "tonal"
+                    onClicked: {
+                        customizePlaces.close();
+                        window.openNetworkEditor({});
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                LoafButton {
+                    text: qsTr("Done")
+                    variant: "filled"
+                    onClicked: customizePlaces.close()
+                }
             }
         }
     }
 
+        }
+        Connections { target: customizePlacesLoader.item; ignoreUnknownSignals: true; function onClosed() { customizePlacesUnload.restart(); } }
+        Timer { id: customizePlacesUnload; interval: 1500; onTriggered: if (customizePlacesLoader.item && !customizePlacesLoader.item.visible) customizePlacesLoader.active = false }
+    }
+
+    Loader {
+        id: newCustomTabPromptLoader
+        active: false
+        sourceComponent: Component {
+            LoafTextPrompt {
+                id: newCustomTabPrompt
+                title: qsTr("New Sidebar Tab")
+                label: qsTr("Enter the name for your custom sidebar tab:")
+                placeholder: qsTr("e.g. Work, Projects, Media")
+                confirmText: qsTr("Create Tab")
+                onAccepted: function(text) {
+                    var n = (text || "").trim();
+                    if (n.length > 0) theme.addCustomTab(n);
+                }
+            }
+        }
+        Connections { target: newCustomTabPromptLoader.item; ignoreUnknownSignals: true; function onClosed() { newCustomTabPromptUnload.restart(); } }
+        Timer { id: newCustomTabPromptUnload; interval: 1500; onTriggered: if (newCustomTabPromptLoader.item && !newCustomTabPromptLoader.item.visible) newCustomTabPromptLoader.active = false }
+    }
+
+    Loader {
+        id: renameCustomTabPromptLoader
+        active: false
+        sourceComponent: Component {
+            LoafTextPrompt {
+                id: renameCustomTabPrompt
+                property string tabId: ""
+                title: qsTr("Rename Sidebar Tab")
+                label: qsTr("Enter the new name for this tab:")
+                confirmText: qsTr("Rename")
+                function openFor(id) { tabId = id; open(); }
+                onAccepted: function(text) {
+                    var n = (text || "").trim();
+                    if (n.length > 0 && tabId.length > 0) {
+                        theme.renameCustomTab(tabId, n);
+                    }
+                }
+            }
+        }
+        Connections { target: renameCustomTabPromptLoader.item; ignoreUnknownSignals: true; function onClosed() { renameCustomTabPromptUnload.restart(); } }
+        Timer { id: renameCustomTabPromptUnload; interval: 1500; onTriggered: if (renameCustomTabPromptLoader.item && !renameCustomTabPromptLoader.item.visible) renameCustomTabPromptLoader.active = false }
+    }
+
+    Loader {
+        id: addFolderToTabPromptLoader
+        active: false
+        sourceComponent: Component {
+            LoafTextPrompt {
+                id: addFolderToTabPrompt
+                property string tabId: ""
+                title: qsTr("Add Folder to Tab")
+                label: qsTr("Enter the full path of the folder to add:")
+                placeholder: "/home/user/folder"
+                confirmText: qsTr("Add")
+                selectBasename: false
+                function openFor(id) { tabId = id; open(); }
+                onAccepted: function(pathText) {
+                    var p = (pathText || "").trim();
+                    if (p.length > 0 && tabId.length > 0) {
+                        theme.addCustomTabItem(tabId, { path: p });
+                    }
+                }
+            }
+        }
+        Connections { target: addFolderToTabPromptLoader.item; ignoreUnknownSignals: true; function onClosed() { addFolderToTabPromptUnload.restart(); } }
+        Timer { id: addFolderToTabPromptUnload; interval: 1500; onTriggered: if (addFolderToTabPromptLoader.item && !addFolderToTabPromptLoader.item.visible) addFolderToTabPromptLoader.active = false }
+    }
+
+    Loader {
+        id: addPlacePromptLoader
+        active: false
+        sourceComponent: Component {
     LoafTextPrompt {
         id: addPlacePrompt
         title: qsTr("Add Place to Sidebar")
@@ -4388,6 +5224,14 @@ ApplicationWindow {
             }
         }
     }
+        }
+        Connections { target: addPlacePromptLoader.item; ignoreUnknownSignals: true; function onClosed() { addPlacePromptUnload.restart(); } }
+        Timer { id: addPlacePromptUnload; interval: 1500; onTriggered: if (addPlacePromptLoader.item && !addPlacePromptLoader.item.visible) addPlacePromptLoader.active = false }
+    }
+    Loader {
+        id: customizeContextMenuDialogLoader
+        active: false
+        sourceComponent: Component {
     LoafDialog {
         id: customizeContextMenuDialog
         title: qsTr("Customize Context Menu Actions")
@@ -4568,5 +5412,9 @@ ApplicationWindow {
                 onClicked: customizeContextMenuDialog.close()
             }
         }
+    }
+        }
+        Connections { target: customizeContextMenuDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { customizeContextMenuDialogUnload.restart(); } }
+        Timer { id: customizeContextMenuDialogUnload; interval: 1500; onTriggered: if (customizeContextMenuDialogLoader.item && !customizeContextMenuDialogLoader.item.visible) customizeContextMenuDialogLoader.active = false }
     }
 }

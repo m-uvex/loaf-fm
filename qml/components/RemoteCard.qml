@@ -17,7 +17,7 @@ LoafListRow {
     readonly property bool bookmark: root.r.kind === "bookmark"
     readonly property real totalBytes: Number(root.r.total_bytes) || 0
     readonly property real usedBytes: Number(root.r.used_bytes) || 0
-    readonly property bool hasUsage: root.connected && root.totalBytes > 0
+    readonly property bool hasUsage: root.connected && root.r.protocol === "smb" && root.totalBytes > 0
     readonly property real usage: Math.max(0, Math.min(1, (root.r.percent || 0) / 100))
     readonly property bool almostFull: root.hasUsage && root.usage >= 0.9
 

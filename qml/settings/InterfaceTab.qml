@@ -21,7 +21,7 @@ ColumnLayout {
     }
 
     readonly property bool matchTheme: matches(qsTr("theme appearance light dark auto mode color scheme"))
-    readonly property bool matchOpacity: matches(qsTr("background opacity panel backing transparency translucent translucency frosted blur appearance"))
+    readonly property bool matchOpacity: matches(qsTr("background opacity panel backing transparency translucent translucency frosted blur appearance submenu submenus menus"))
     readonly property bool matchPalette: matches(qsTr("theme palette accent colors wallpaper catppuccin nord tokyonight gruvbox rosepine amber lavender violet ricing"))
     readonly property bool matchIconStyle: matches(qsTr("icon style vector phosphor system adwaita desktop theme custom installed papirus breeze"))
     readonly property bool matchIconWeight: matches(qsTr("phosphor weight variant thin light regular bold fill duotone stroke thickness"))
@@ -113,6 +113,24 @@ ColumnLayout {
                 formatPercent: true
                 accessibleName: qsTr("Panel backing opacity")
                 onMoved: function(v) { theme.panelOpacity = v; }
+            }
+        }
+
+        SettingDivider { visible: root.matchOpacity }
+
+        SettingRow {
+            visible: root.matchOpacity
+            icon: "stack"
+            title: qsTr("Submenu translucency")
+            subtitle: theme.lowPower
+                ? qsTr("Disabled in low-power mode")
+                : qsTr("Uses panel backing opacity for menus and submenus")
+
+            LoafSwitch {
+                checked: theme.submenuEffects
+                enabled: !theme.lowPower
+                Accessible.name: qsTr("Submenu translucency")
+                onToggled: function(c) { theme.submenuEffects = c; }
             }
         }
 
@@ -659,8 +677,8 @@ ColumnLayout {
                     value: theme.contextMenuMode
                     onSelected: function(v) {
                         theme.contextMenuMode = v;
-                        if (v === "custom" && typeof customizeContextMenuDialog !== "undefined") {
-                            customizeContextMenuDialog.open();
+                        if (v === "custom" && typeof customizeContextMenuDialogLoader !== "undefined") {
+                            window.openLazy(customizeContextMenuDialogLoader, "open", []);
                         }
                     }
                 }
@@ -670,7 +688,7 @@ ColumnLayout {
                     text: qsTr("Edit…")
                     icon: "sliders"
                     variant: "tonal"
-                    onClicked: if (typeof customizeContextMenuDialog !== "undefined") customizeContextMenuDialog.open()
+                    onClicked: if (typeof customizeContextMenuDialogLoader !== "undefined") window.openLazy(customizeContextMenuDialogLoader, "open", [])
                 }
             }
         }
@@ -686,7 +704,20 @@ ColumnLayout {
                 text: qsTr("Customize Sidebar…")
                 icon: "sliders-horizontal"
                 variant: "tonal"
-                onClicked: if (typeof customizePlaces !== "undefined") customizePlaces.open()
+                onClicked: if (typeof customizePlacesLoader !== "undefined") window.openLazy(customizePlacesLoader, "open", [])
+            }
+        }
+
+        SettingDivider {}
+
+        SettingRow {
+            icon: "hard-drive"
+            title: qsTr("Show internal drives")
+            subtitle: qsTr("Display internal storage disks and partitions in the navigation rail")
+
+            LoafSwitch {
+                checked: theme.sidebarShowInternalDrives
+                onToggled: function(c) { theme.sidebarShowInternalDrives = c; }
             }
         }
     }
