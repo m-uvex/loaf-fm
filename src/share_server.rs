@@ -37,6 +37,8 @@ pub struct ServedTree {
 pub struct ServerContext {
     pub tree: ServedTree,
     pub token: String,
+    /// Longer code required for requests that arrive through the public tunnel.
+    pub public_token: String,
     pub throttle_kbps: u32,
     pub bytes_sent: Arc<AtomicU64>,
     pub on_download: Box<dyn Fn() + Send + Sync>,
@@ -60,6 +62,7 @@ impl ServerContext {
     pub fn new(
         tree: ServedTree,
         token: String,
+        public_token: String,
         throttle_kbps: u32,
         bytes_sent: Arc<AtomicU64>,
         on_download: Box<dyn Fn() + Send + Sync>,
@@ -67,6 +70,7 @@ impl ServerContext {
         Self {
             tree,
             token,
+            public_token,
             throttle_kbps,
             bytes_sent,
             on_download,
@@ -197,17 +201,28 @@ fn handle_client(mut stream: TcpStream, ctx_arc: Arc<ServerContext>) {
     }
     let head_only = req.method == "HEAD";
 
-    let legacy = format!("/download/{}", ctx.token);
+    let legacy = format!("/download/{}", ctx.public_token);
     if req.path == legacy || req.path == format!("{}/", legacy) {
         serve_whole_share(&mut stream, ctx, head_only);
         return;
     }
 
     // The share lives at /<code>/. Codes are typed by hand, so case is
-    // ignored, and wrong guesses are rate limited.
+    // ignored, and wrong guesses are rate limited. Cloudflare stamps every
+    // tunnelled request with CF-Ray, so those must use the long code while
+    // direct network visitors may use the short one.
+    let via_tunnel =
+        req.headers.contains_key("cf-ray") || req.headers.contains_key("cf-connecting-ip");
     let rest = req.path.trim_start_matches('/');
     let (code, sub) = rest.split_once('/').unwrap_or((rest, ""));
-    if !code.eq_ignore_ascii_case(&ctx.token) {
+    let canonical = if code.eq_ignore_ascii_case(&ctx.public_token) {
+        Some(ctx.public_token.as_str())
+    } else if !via_tunnel && code.eq_ignore_ascii_case(&ctx.token) {
+        Some(ctx.token.as_str())
+    } else {
+        None
+    };
+    let Some(canonical) = canonical else {
         if code != "favicon.ico" && ctx.note_miss() {
             simple(
                 &mut stream,
@@ -219,9 +234,9 @@ fn handle_client(mut stream: TcpStream, ctx_arc: Arc<ServerContext>) {
             simple(&mut stream, 404, "text/plain", b"Not Found");
         }
         return;
-    }
-    if !rest.contains('/') || code != ctx.token {
-        redirect(&mut stream, &format!("/{}/{}", ctx.token, sub));
+    };
+    if !rest.contains('/') || code != canonical {
+        redirect(&mut stream, &format!("/{}/{}", canonical, sub));
         return;
     }
 
@@ -507,7 +522,7 @@ fn serve_whole_share(stream: &mut TcpStream, ctx: &ServerContext, head: bool) {
         };
         send_file(stream, ctx, &dummy, path, name, true, head);
     } else {
-        redirect(stream, &format!("/{}/", ctx.token));
+        redirect(stream, &format!("/{}/", ctx.public_token));
     }
 }
 
@@ -778,3 +793,4 @@ pub fn mime_for(name: &str) -> &'static str {
         _ => "application/octet-stream",
     }
 }
+

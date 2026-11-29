@@ -393,7 +393,8 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
             .unwrap_or_default()
             .as_millis()
     );
-    let token = random_token();
+    let token = random_code(SHORT_CODE_LEN);
+    let public_token = random_code(PUBLIC_CODE_LEN);
 
     let now_sec = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -447,6 +448,7 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
             archive_format: params.format.clone(),
         },
         token.clone(),
+        public_token.clone(),
         params.throttle_kbps,
         bytes_sent.clone(),
         Box::new(move || {
@@ -471,7 +473,7 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
                 links.push(ShareLink {
                     label: "Internet".into(),
                     kind: "internet".into(),
-                    url: format!("{}/{}/", base, token),
+                    url: format!("{}/{}/", base, public_token),
                 });
             }
             Err(e) => tunnel_error = Some(e),
@@ -606,12 +608,15 @@ fn start_tunnel(
 /// Characters for share codes: lowercase letters and digits without the
 /// look-alikes 0/o, 1/l/i, so codes are easy to read out and type.
 const CODE_ALPHABET: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
-const CODE_LEN: usize = 6;
+/// Direct network links: short enough to type, about 887 million codes, and
+/// only reachable from the same network or VPN.
+const SHORT_CODE_LEN: usize = 6;
+/// Public tunnel links: about 79 bits, out of reach of guessing.
+const PUBLIC_CODE_LEN: usize = 16;
 
-/// Short share code from the kernel RNG, falling back to clock and pid noise.
-/// About 887 million combinations; the server rate limits wrong guesses.
-fn random_token() -> String {
-    let mut buf = [0u8; 32];
+/// Random share code from the kernel RNG, falling back to clock and pid noise.
+fn random_code(len: usize) -> String {
+    let mut buf = [0u8; 96];
     let ok = File::open("/dev/urandom")
         .and_then(|mut f| f.read_exact(&mut buf))
         .is_ok();
@@ -621,18 +626,18 @@ fn random_token() -> String {
             .unwrap_or_default()
             .as_nanos();
         let seed = (now ^ ((std::process::id() as u128) << 64)).to_le_bytes();
-        buf[..16].copy_from_slice(&seed);
-        buf[16..].copy_from_slice(&seed);
+        for chunk in buf.chunks_mut(16) {
+            chunk.copy_from_slice(&seed[..chunk.len()]);
+        }
     }
     // Rejection sampling keeps every character equally likely.
     let n = CODE_ALPHABET.len() as u8;
-    let limit = 256 - (256 % n as u16) as u16;
+    let limit = 256 - (256 % n as u16);
     buf.iter()
         .filter(|b| (**b as u16) < limit)
-        .take(CODE_LEN)
         .map(|b| CODE_ALPHABET[(b % n) as usize] as char)
         .chain(std::iter::repeat('x'))
-        .take(CODE_LEN)
+        .take(len)
         .collect()
 }
 
