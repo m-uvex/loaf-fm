@@ -1356,7 +1356,9 @@ fn image_seed_cached(path: &str, mtime: u64) -> Option<String> {
 fn cached_seed(path: &str, mtime: u64, decode: impl FnOnce() -> String) -> Option<String> {
     use std::sync::Mutex;
     static CACHE: Mutex<SeedCache> = Mutex::new(None);
-    let size = fs::metadata(path).ok()?.len();
+    // A missing file must still reach the decode hook: callers (and tests)
+    // may supply a synthetic path, and the cache key only needs a stable size.
+    let size = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     let cached = {
         let cache = crate::util::lock(&CACHE);
         if seed_cache_is_fresh(&cache, path, mtime, size) {
