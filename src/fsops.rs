@@ -568,7 +568,6 @@ fn copy_tree_impl(
             let _ = remove_tree(dst);
         }
     }
-    }
     result
 }
 
