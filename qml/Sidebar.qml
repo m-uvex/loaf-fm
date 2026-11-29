@@ -485,7 +485,7 @@ Rectangle {
                 readonly property bool isDevice: modelData.kind === "device"
                 readonly property bool isCustomPlace: modelData.kind === "custom_place"
                 property alias button: entryButton
-                height: isSection ? (rail.expanded ? 28 : 18) : 44
+                height: isSection ? 18 : 44
 
                 // SECTION HEADER (Places, Custom Tabs, Drives, Network)
                 Item {
@@ -495,66 +495,32 @@ Rectangle {
 
                     readonly property bool isCollapsed: theme.isSectionCollapsed(entry.modelData.sectionKey)
 
-                    // Expanded section header with arrow + title
+                    // Section header: a subtle divider in both rail modes. The
+                    // caret shows on hover, and stays while the section is
+                    // collapsed so hidden content is still discoverable.
                     Item {
-                        visible: rail.expanded
                         anchors.fill: parent
 
                         Rectangle {
-                            anchors.fill: parent
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 8
-                            radius: theme.radiusS
-                            color: secMouse.containsMouse ? theme.hoverOverlay : "transparent"
-                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                        }
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 6
-
-                            LoafIcon {
-                                name: "caret-down"
-                                size: 14
-                                color: secMouse.containsMouse ? theme.textMain : theme.textMuted
-                                rotation: sectionHeader.isCollapsed ? -90 : 0
-                                Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: 80 } }
-                            }
-
-                            Text {
-                                text: entry.modelData.title || entry.modelData.name || ""
-                                color: secMouse.containsMouse ? theme.textMain : theme.textMuted
-                                font.pixelSize: theme.fs(11)
-                                font.bold: true
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                            }
-                        }
-                    }
-
-                    // Collapsed rail mode separator + small arrow
-                    Item {
-                        visible: !rail.expanded
-                        anchors.fill: parent
-
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: parent.width - 24
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: 20
+                            width: parent.width - 40
                             height: 1
                             color: theme.separator
-                            opacity: 0.35
+                            // The first section already sits under the header rule.
+                            visible: entry.index > 0
+                            opacity: secMouse.containsMouse ? 0.6 : 0.3
+                            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
                         }
 
                         Rectangle {
                             anchors.centerIn: parent
-                            width: 16
+                            width: 18
                             height: 14
-                            radius: 3
-                            color: secMouse.containsMouse ? theme.surfaceContainerHighest : theme.surfaceContainer
+                            radius: 7
+                            color: theme.surfaceContainer
+                            opacity: (secMouse.containsMouse || sectionHeader.isCollapsed) ? 1 : 0
+                            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
 
                             LoafIcon {
                                 anchors.centerIn: parent
@@ -586,11 +552,11 @@ Rectangle {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: theme.toggleSectionCollapsed(entry.modelData.sectionKey)
+                        onEntered: if (entry.modelData.title && typeof tooltip !== "undefined")
+                            tooltip.show(secMouse, entry.modelData.title + (sectionHeader.isCollapsed ? " (" + qsTr("collapsed") + ")" : ""))
+                        onExited: if (typeof tooltip !== "undefined") tooltip.hide(secMouse)
                     }
 
-                    ToolTip.visible: !rail.expanded && secMouse.containsMouse && entry.modelData.title
-                    ToolTip.text: (entry.modelData.title || "") + (sectionHeader.isCollapsed ? " (" + qsTr("collapsed") + ")" : "")
-                    ToolTip.delay: 400
                 }
 
                 RailButton {
