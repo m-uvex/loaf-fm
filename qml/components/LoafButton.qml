@@ -36,7 +36,7 @@ Item {
         event.accepted = true;
         root.clicked();
     }
-    Accessible.enabled: root.enabled
+    Accessible.ignored: !root.enabled
 
     // Hover signals for callers that want their own hover handling (e.g.
     // tooltip wiring from outside this file).

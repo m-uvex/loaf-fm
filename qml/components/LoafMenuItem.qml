@@ -245,6 +245,6 @@ Item {
             parts.push(qsTr("Shortcut: %1").arg(root.shortcut));
         return parts.join(" ");
     }
-    Accessible.enabled: root.enabled
+    Accessible.ignored: !root.enabled
     Accessible.checked: root.checkable && root.checked
 }
