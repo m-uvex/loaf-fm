@@ -455,7 +455,10 @@ pub fn uri(profile: &NetworkProfile) -> String {
             if encoded_path.is_empty() {
                 format!("{}://{}{}/", scheme, userinfo, host_port_str)
             } else {
-                format!("{}://{}{}/{}", scheme, userinfo, host_port_str, encoded_path)
+                format!(
+                    "{}://{}{}/{}",
+                    scheme, userinfo, host_port_str, encoded_path
+                )
             }
         }
     }
@@ -972,7 +975,8 @@ mod tests {
 
     #[test]
     fn parses_host_mount_entries() {
-        let sftp = parse_host_mount_entry("sftp:host=shell.example.com,port=22,user=alice").unwrap();
+        let sftp =
+            parse_host_mount_entry("sftp:host=shell.example.com,port=22,user=alice").unwrap();
         assert_eq!(sftp.host, "shell.example.com");
         assert_eq!(sftp.user, "alice");
         assert_eq!(sftp.port, Some(22));

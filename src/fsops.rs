@@ -74,7 +74,10 @@ mod injection_tests {
         inject::CHMOD_ERRNO.store(libc::EACCES, std::sync::atomic::Ordering::SeqCst);
         inject::FS_KIND.store(2, std::sync::atomic::Ordering::SeqCst);
         inject::reset();
-        assert_eq!(inject::CHMOD_ERRNO.load(std::sync::atomic::Ordering::SeqCst), 0);
+        assert_eq!(
+            inject::CHMOD_ERRNO.load(std::sync::atomic::Ordering::SeqCst),
+            0
+        );
         assert_eq!(inject::FS_KIND.load(std::sync::atomic::Ordering::SeqCst), 0);
     }
 
@@ -1214,7 +1217,10 @@ mod tests {
         let (_, fs) = longest_mount(mounts, Path::new("/home/u/f")).unwrap();
         assert_eq!(fs, "ext4");
         // The root mount is a valid longest-prefix match for any absolute path.
-        assert_eq!(longest_mount(mounts, Path::new("/elsewhere/f")).unwrap().1, "ext4");
+        assert_eq!(
+            longest_mount(mounts, Path::new("/elsewhere/f")).unwrap().1,
+            "ext4"
+        );
 
         for fs in ["cifs", "smb3", "vfat", "exfat", "ntfs", "fuse.sshfs"] {
             assert!(is_non_posix_fs(fs), "{fs} must be lenient");
@@ -1254,7 +1260,9 @@ mod tests {
         let probe = std::env::temp_dir().join(format!("loaf-exdev-probe-{}", std::process::id()));
         if !shm.is_dir()
             || fs::symlink_metadata(shm).map(|m| m.dev()).ok()
-                == fs::symlink_metadata(std::env::temp_dir()).map(|m| m.dev()).ok()
+                == fs::symlink_metadata(std::env::temp_dir())
+                    .map(|m| m.dev())
+                    .ok()
         {
             return; // no cross-device pair available here
         }
@@ -1401,7 +1409,10 @@ mod tests {
         let dst_check = dst.clone();
         let worker = std::thread::spawn(move || copy_tree(&src, &dst, &mon));
         await_flag(&waiting);
-        assert!(!dst_check.exists(), "paused copy must not create the destination");
+        assert!(
+            !dst_check.exists(),
+            "paused copy must not create the destination"
+        );
         std::thread::sleep(Duration::from_millis(200));
         assert!(!dst_check.exists(), "paused copy must stay stalled");
         pause.store(false, Ordering::SeqCst);

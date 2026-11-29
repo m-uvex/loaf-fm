@@ -367,7 +367,9 @@ mod tests {
         assert_eq!(info["is_executable"], false);
         assert_eq!(info["trash_original"], "");
         assert_eq!(info["trashed_on"], "");
-        assert!(info["disk_total_bytes"].as_u64().unwrap() >= info["disk_free_bytes"].as_u64().unwrap());
+        assert!(
+            info["disk_total_bytes"].as_u64().unwrap() >= info["disk_free_bytes"].as_u64().unwrap()
+        );
         fs::remove_file(&p).unwrap();
     }
 

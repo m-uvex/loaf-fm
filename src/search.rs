@@ -163,13 +163,7 @@ fn file_contains(
     if buf.iter().take(8192).any(|b| *b == 0) {
         return false; // binary
     }
-    text_matches(
-        &String::from_utf8_lossy(&buf),
-        raw,
-        needle_lower,
-        c,
-        regex,
-    )
+    text_matches(&String::from_utf8_lossy(&buf), raw, needle_lower, c, regex)
 }
 
 /// Runs the search, calling `emit` with batches of matches (roughly every
@@ -359,7 +353,11 @@ mod tests {
             &|| false,
             &mut |b| found.extend(b.into_iter().map(|e| e.name)),
         );
-        assert_eq!(found, vec!["large.log".to_string()], "min size + files only");
+        assert_eq!(
+            found,
+            vec!["large.log".to_string()],
+            "min size + files only"
+        );
 
         let folders = Query {
             text: "sub".into(),

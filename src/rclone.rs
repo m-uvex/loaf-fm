@@ -426,7 +426,11 @@ mod tests {
         std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
         std::env::set_var(
             "PATH",
-            format!("{}:{}", d.display(), std::env::var("PATH").unwrap_or_default()),
+            format!(
+                "{}:{}",
+                d.display(),
+                std::env::var("PATH").unwrap_or_default()
+            ),
         );
         let mon = CancelAfterPolls {
             polls: AtomicUsize::new(0),
@@ -435,8 +439,14 @@ mod tests {
         let start = Instant::now();
         let err = transfer_to_remote(Path::new("/tmp/loaf-rclone-input"), "remote:", false, &mon)
             .unwrap_err();
-        assert_eq!(err, Message::key(MessageKey::ArchiveErrorCancelled).to_string());
-        assert!(start.elapsed() < Duration::from_secs(5), "child was not killed promptly");
+        assert_eq!(
+            err,
+            Message::key(MessageKey::ArchiveErrorCancelled).to_string()
+        );
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "child was not killed promptly"
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 

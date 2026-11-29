@@ -143,9 +143,7 @@ fn run_io(
     stdout: Stdio,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(bool, String), ArchiveError> {
-    cmd.stdin(stdin_mode)
-        .stdout(stdout)
-        .stderr(Stdio::piped());
+    cmd.stdin(stdin_mode).stdout(stdout).stderr(Stdio::piped());
     let mut child = cmd
         .spawn()
         .map_err(|e| ArchiveError::Failed(e.to_string()))?;
@@ -365,7 +363,13 @@ pub fn compress(
             let mut cmd = Command::new(cpio);
             cmd.current_dir(&parent)
                 .args(["--null", "-o", "-H", "newc", "--quiet"]);
-            run_io(cmd, Stdio::piped(), Some(names), Stdio::from(out), cancelled)?
+            run_io(
+                cmd,
+                Stdio::piped(),
+                Some(names),
+                Stdio::from(out),
+                cancelled,
+            )?
         }
         other => {
             return Err(ArchiveError::Failed(
@@ -459,8 +463,11 @@ pub fn extract(
                         let input = fs::File::open(archive)
                             .map_err(|e| ArchiveError::Failed(e.to_string()))?;
                         let mut cmd = Command::new(cpio);
-                        cmd.current_dir(target)
-                            .args(["-idm", "--no-absolute-filenames", "--quiet"]);
+                        cmd.current_dir(target).args([
+                            "-idm",
+                            "--no-absolute-filenames",
+                            "--quiet",
+                        ]);
                         run_io(cmd, Stdio::from(input), None, Stdio::piped(), cancelled)?
                     }
                     _ => return Err(ArchiveError::MissingTool("7z (p7zip / 7zip)")),
@@ -736,7 +743,11 @@ mod tests {
         fs::set_permissions(&stub, fs::Permissions::from_mode(0o755)).unwrap();
         std::env::set_var(
             "PATH",
-            format!("{}:{}", d.display(), std::env::var("PATH").unwrap_or_default()),
+            format!(
+                "{}:{}",
+                d.display(),
+                std::env::var("PATH").unwrap_or_default()
+            ),
         );
         let src = d.join("a.txt");
         fs::write(&src, b"x").unwrap();
@@ -747,17 +758,16 @@ mod tests {
             stopper_flag.store(true, std::sync::atomic::Ordering::SeqCst);
         });
         let start = std::time::Instant::now();
-        let err = compress(
-            &d.join("out.cpio"),
-            &[src],
-            "cpio",
-            "",
-            &|| flag.load(std::sync::atomic::Ordering::SeqCst),
-        )
+        let err = compress(&d.join("out.cpio"), &[src], "cpio", "", &|| {
+            flag.load(std::sync::atomic::Ordering::SeqCst)
+        })
         .unwrap_err();
         stopper.join().unwrap();
         assert_eq!(err, ArchiveError::Cancelled);
-        assert!(start.elapsed() < std::time::Duration::from_secs(5), "stub was not killed");
+        assert!(
+            start.elapsed() < std::time::Duration::from_secs(5),
+            "stub was not killed"
+        );
         let _ = fs::remove_dir_all(&d);
     }
 

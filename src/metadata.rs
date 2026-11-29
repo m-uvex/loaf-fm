@@ -691,7 +691,6 @@ use std::fs::File;
 use std::io::Read;
 use std::process::Stdio;
 
-
 /// Curated exiftool tags in display order: (key emitted with `-G1`, label).
 const EXIF_FIELDS: &[(&str, &str)] = &[
     ("EXIF:Make", "Camera make"),
@@ -923,11 +922,9 @@ pub fn read(path: &Path) -> Value {
     json!({ "source": source, "rows": rows })
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
 
     #[test]
     fn formats_permissions_and_parses_exif_fields() {
@@ -969,7 +966,6 @@ mod tests {
             Some("8192 x 5464")
         );
     }
-
 
     #[test]
     fn dimensions_from_common_headers() {

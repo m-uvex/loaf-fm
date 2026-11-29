@@ -869,11 +869,17 @@ mod tests {
             .unwrap()
             .set_modified(mtime)
             .unwrap();
-        assert_eq!(fs::metadata(&source).unwrap().len(), fs::metadata(&copy).unwrap().len());
+        assert_eq!(
+            fs::metadata(&source).unwrap().len(),
+            fs::metadata(&copy).unwrap().len()
+        );
         assert!(verify_local_hashes(&source, &copy).is_ok());
         fs::write(&copy, vec![9u8; 4096]).unwrap();
         let err = verify_local_hashes(&source, &copy).unwrap_err();
-        assert_eq!(err, Message::key(MessageKey::MtpErrorSourceChanged).to_string());
+        assert_eq!(
+            err,
+            Message::key(MessageKey::MtpErrorSourceChanged).to_string()
+        );
         let _ = fs::remove_dir_all(&temp_dir);
     }
 
