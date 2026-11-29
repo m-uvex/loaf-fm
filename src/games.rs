@@ -858,3 +858,184 @@ pub fn bookshelf_json(dir: &str) -> String {
     let data = build_bookshelf(&p);
     serde_json::to_string(&data).unwrap_or_else(|_| "{\"shelves\":[]}".to_string())
 }
+
+// ---- Recently played ----------------------------------------------------
+
+const RECENT_LAUNCHES_KEY: &str = "recentGameLaunches";
+
+#[derive(Clone, Debug, Serialize)]
+pub struct RecentGame {
+    #[serde(flatten)]
+    pub disc: DiscItem,
+    pub last_played: u64,
+}
+
+fn steam_roots() -> Vec<PathBuf> {
+    let home = util::home();
+    let mut v: Vec<PathBuf> = [
+        home.join(".steam/steam"),
+        home.join(".local/share/Steam"),
+        home.join(".var/app/com.valvesoftware.Steam/.local/share/Steam"),
+        home.join("snap/steam/common/.local/share/Steam"),
+    ]
+    .into_iter()
+    .filter(|p| p.is_dir())
+    .map(|p| p.canonicalize().unwrap_or(p))
+    .collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// appid -> LastPlayed from every Steam user's localconfig.vdf.
+fn steam_last_played() -> HashMap<String, u64> {
+    let mut out: HashMap<String, u64> = HashMap::new();
+    for root in steam_roots() {
+        let Ok(users) = fs::read_dir(root.join("userdata")) else { continue };
+        for u in users.flatten() {
+            let Ok(text) = fs::read_to_string(u.path().join("config/localconfig.vdf")) else { continue };
+            let mut stack: Vec<String> = Vec::new();
+            let mut pending: Option<String> = None;
+            let mut chars = text.chars().peekable();
+            while let Some(c) = chars.next() {
+                match c {
+                    '"' => {
+                        let mut s = String::new();
+                        while let Some(ch) = chars.next() {
+                            if ch == '\\' {
+                                if let Some(n) = chars.next() { s.push(n); }
+                            } else if ch == '"' {
+                                break;
+                            } else {
+                                s.push(ch);
+                            }
+                        }
+                        match pending.take() {
+                            None => pending = Some(s),
+                            Some(k) => {
+                                let n = stack.len();
+                                if k.eq_ignore_ascii_case("LastPlayed") && n >= 2 && stack[n - 2].eq_ignore_ascii_case("apps") {
+                                    if let Ok(ts) = s.parse::<u64>() {
+                                        let e = out.entry(stack[n - 1].clone()).or_insert(0);
+                                        *e = (*e).max(ts);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    '{' => stack.push(pending.take().unwrap_or_default()),
+                    '}' => { stack.pop(); pending = None; }
+                    _ => {}
+                }
+            }
+        }
+    }
+    out
+}
+
+/// "2024-05-01T12:34:56.789Z" -> unix seconds (UTC; offsets ignored).
+fn iso_to_epoch(s: &str) -> Option<u64> {
+    let d = s.get(0..10)?;
+    let mut it = d.split('-');
+    let y: i64 = it.next()?.parse().ok()?;
+    let m: i64 = it.next()?.parse().ok()?;
+    let day: i64 = it.next()?.parse().ok()?;
+    let t = s.get(11..19).unwrap_or("00:00:00");
+    let mut tt = t.split(':');
+    let hh: i64 = tt.next()?.parse().ok()?;
+    let mm: i64 = tt.next()?.parse().ok()?;
+    let ss: i64 = tt.next()?.parse().ok()?;
+    let y2 = if m <= 2 { y - 1 } else { y };
+    let era = y2.div_euclid(400);
+    let yoe = y2 - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146097 + doe - 719468;
+    let secs = days * 86400 + hh * 3600 + mm * 60 + ss;
+    (secs > 0).then_some(secs as u64)
+}
+
+/// Heroic appName -> lastPlayed.
+fn heroic_last_played() -> HashMap<String, u64> {
+    let mut out = HashMap::new();
+    let home = util::home();
+    for root in [home.join(".config/heroic"), home.join(".var/app/com.heroicgameslauncher.hgl/config/heroic")] {
+        let Ok(s) = fs::read_to_string(root.join("store/timestamp.json")) else { continue };
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&s) else { continue };
+        let Some(obj) = v.as_object() else { continue };
+        for (app, e) in obj {
+            let ts = match e.get("lastPlayed") {
+                Some(serde_json::Value::String(x)) => iso_to_epoch(x),
+                Some(serde_json::Value::Number(n)) => n.as_u64().map(|v| if v > 10_000_000_000 { v / 1000 } else { v }),
+                _ => None,
+            };
+            if let Some(ts) = ts {
+                out.insert(app.clone(), ts);
+            }
+        }
+    }
+    out
+}
+
+fn loaf_launches() -> HashMap<String, u64> {
+    state::get(RECENT_LAUNCHES_KEY)
+        .and_then(|s| serde_json::from_str::<HashMap<String, u64>>(&s).ok())
+        .unwrap_or_default()
+}
+
+/// Remembers a launch started from Loaf, keyed by the game folder.
+pub fn record_launch(kind: &str, target: &str) {
+    let dir = match kind {
+        "steam" => {
+            let appid = target.rsplit('/').next().unwrap_or("");
+            steam_index().into_iter().find(|(_, v)| v.appid == appid).map(|(k, _)| PathBuf::from(k))
+        }
+        "heroic" => {
+            let app = target.rsplit('/').next().unwrap_or("");
+            heroic_index().into_iter().find(|(_, v)| v.1 == app).map(|(k, _)| PathBuf::from(k))
+        }
+        _ => Path::new(target).ancestors().skip(1).take(5).find(|a| is_game_dir(a)).map(|a| a.to_path_buf()),
+    };
+    let Some(dir) = dir else { return };
+    let mut map = loaf_launches();
+    map.insert(dir.to_string_lossy().to_string(), now_secs());
+    let mut v: Vec<(String, u64)> = map.into_iter().collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1));
+    v.truncate(50);
+    let map: HashMap<String, u64> = v.into_iter().collect();
+    state::set(RECENT_LAUNCHES_KEY, &serde_json::to_string(&map).unwrap_or_default());
+}
+
+pub fn recent_games(limit: usize) -> Vec<RecentGame> {
+    let mut by_path: HashMap<String, u64> = HashMap::new();
+    let mut bump = |p: String, ts: u64| {
+        let e = by_path.entry(p).or_insert(0);
+        *e = (*e).max(ts);
+    };
+    let steam_lp = steam_last_played();
+    for (path, inst) in steam_index() {
+        if let Some(ts) = steam_lp.get(&inst.appid) {
+            bump(path, *ts);
+        }
+    }
+    let heroic_lp = heroic_last_played();
+    for (path, (_title, app)) in heroic_index() {
+        if let Some(ts) = heroic_lp.get(&app) {
+            bump(path, *ts);
+        }
+    }
+    for (path, ts) in loaf_launches() {
+        bump(path, ts);
+    }
+    let mut v: Vec<(String, u64)> = by_path.into_iter().filter(|(p, ts)| *ts > 0 && Path::new(p).is_dir()).collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1));
+    v.truncate(limit);
+    v.into_iter()
+        .map(|(p, ts)| RecentGame { disc: make_disc(Path::new(&p), true), last_played: ts })
+        .collect()
+}
+
+pub fn recent_games_json(limit: usize) -> String {
+    serde_json::to_string(&recent_games(limit)).unwrap_or_else(|_| "[]".into())
+}

@@ -2650,7 +2650,6 @@ Item {
                                 Layout.maximumWidth: implicitWidth
                                 Layout.fillWidth: true
                                 text: shelfRow.shelfTitle
-                                font.underline: shelfRow.opensFolder && shelfHeaderMouse.containsMouse
                                 font.pixelSize: theme.fs(17)
                                 font.bold: true
                                 font.family: theme.fontFamily

@@ -290,6 +290,9 @@ pub mod qobject {
         /// Launch a bookshelf/play action (steam://, heroic://, desktop, exec).
         #[qinvokable]
         fn launch_action(self: Pin<&mut LoafCore>, kind: &QString, target: &QString);
+        /// Recently played games (Steam, Heroic, Loaf launches), newest first.
+        #[qinvokable]
+        fn recent_games_json(self: &LoafCore, limit: i32) -> QString;
         #[qinvokable]
         fn quick_look(self: &LoafCore, path: &QString) -> QString;
         #[qinvokable]
@@ -2761,9 +2764,17 @@ impl qobject::LoafCore {
         }
     }
 
+    pub fn recent_games_json(&self, limit: i32) -> QString {
+        q(&crate::games::recent_games_json(limit.max(1) as usize))
+    }
+
     pub fn launch_action(mut self: Pin<&mut Self>, kind: &QString, target: &QString) {
         let kind = kind.to_string();
         let target = target.to_string();
+        {
+            let (k, t) = (kind.clone(), target.clone());
+            std::thread::spawn(move || crate::games::record_launch(&k, &t));
+        }
         let ok = match kind.as_str() {
             "steam" | "heroic" => util::which("xdg-open")
                 .map(|b| {
