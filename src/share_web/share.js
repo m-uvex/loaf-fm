@@ -25,8 +25,8 @@ let themeMode = storage.get("theme", "auto");
 function applyTheme() {
   const dark = themeMode === "dark" || (themeMode === "auto" && darkQuery.matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  const icon = document.querySelector("#themeButton i");
-  if (icon) icon.className = "ph " + themeIcons[themeMode];
+  const i = document.querySelector("#themeButton i");
+  if (i) i.className = "ph " + themeIcons[themeMode];
 }
 
 applyTheme();
@@ -47,6 +47,7 @@ const textExt = /\.(txt|md|markdown|rs|py|js|ts|tsx|jsx|css|html?|xml|json|qml|c
 const archiveExt = /\.(zip|7z|rar|tar|gz|tgz|xz|zst|bz2)$/i;
 const thumbLimit = 30 * 1024 * 1024;
 const textLimit = 2 * 1024 * 1024;
+const textShownLines = 20000;
 
 const state = {
   info: null,
@@ -59,7 +60,9 @@ const state = {
   view: storage.get("view", "list"),
   filter: "",
   format: "zip",
+  animateNext: false,
   viewerIndex: -1,
+  viewerCleanup: null,
 };
 
 const el = {};
@@ -94,6 +97,15 @@ function formatSize(bytes) {
   return (i === 0 ? value : value.toFixed(value < 10 ? 1 : 0)) + " " + units[i];
 }
 
+function formatTime(secs) {
+  if (!isFinite(secs)) return "0:00";
+  const s = Math.floor(secs % 60);
+  const m = Math.floor(secs / 60) % 60;
+  const h = Math.floor(secs / 3600);
+  const mm = h ? String(m).padStart(2, "0") : String(m);
+  return (h ? h + ":" : "") + mm + ":" + String(s).padStart(2, "0");
+}
+
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 function formatDate(secs) {
@@ -125,6 +137,15 @@ function node(tag, className, text) {
 
 function icon(name, weight) {
   return node("i", (weight || "ph") + " " + name);
+}
+
+function iconButton(name, label, className) {
+  const b = node("button", "icon-button" + (className ? " " + className : ""));
+  b.type = "button";
+  b.setAttribute("aria-label", label);
+  b.title = label;
+  b.append(icon(name, name.startsWith("ph-play") || name.startsWith("ph-pause") ? "ph-fill" : "ph"));
+  return b;
 }
 
 async function api(path) {
@@ -214,7 +235,7 @@ function showContent() {
     return;
   }
   el.browser.hidden = false;
-  navigate(pathFromHash());
+  routeFromHash();
 }
 
 function startExpiryClock() {
@@ -234,21 +255,52 @@ function startExpiryClock() {
   setInterval(tick, 30000);
 }
 
-/* Navigation */
+/* Routing. The hash holds the folder and, optionally, the file open in the viewer. */
 
-function pathFromHash() {
+function parseHash() {
   const raw = location.hash.replace(/^#\/?/, "");
+  const [pathPart, query] = raw.split("?");
+  let path = "";
+  let view = "";
   try {
-    return decodeURIComponent(raw);
+    path = decodeURIComponent(pathPart || "");
+    view = new URLSearchParams(query || "").get("v") || "";
   } catch (e) {
-    return "";
+    /* malformed hash */
   }
+  return { path, view };
+}
+
+function buildHash(path, view) {
+  let hash = "#/" + encodeURIComponent(path).replace(/%2F/g, "/");
+  if (view) hash += "?v=" + encodeURIComponent(view);
+  return hash;
+}
+
+function setHash(path, view, replace) {
+  const hash = buildHash(path, view);
+  if (location.hash === hash) return false;
+  if (replace) history.replaceState(null, "", hash);
+  else history.pushState(null, "", hash);
+  return true;
 }
 
 function go(path) {
-  const hash = "#/" + encodeURIComponent(path).replace(/%2F/g, "/");
-  if (location.hash === hash) navigate(path);
-  else location.hash = hash;
+  if (setHash(path, "")) routeFromHash();
+  else navigate(path);
+}
+
+async function routeFromHash() {
+  const { path, view } = parseHash();
+  if (path !== state.path || !state.entries.length) await navigate(path);
+  if (view) {
+    const i = state.visible.findIndex((e) => e.name === view);
+    if (i >= 0 && isPreviewable(state.visible[i])) {
+      if (state.viewerIndex !== i) openViewer(i, 0, true);
+      return;
+    }
+  }
+  if (!el.viewer.hidden) closeViewer(true);
 }
 
 async function navigate(path) {
@@ -266,6 +318,7 @@ async function navigate(path) {
     state.entries = [];
     toast("Couldn't open this folder");
   }
+  state.animateNext = true;
   render();
 }
 
@@ -279,8 +332,9 @@ function renderCrumbs() {
   el.crumbs.append(home);
   parts.forEach((part, i) => {
     el.crumbs.append(icon("ph-caret-right crumb-sep"));
-    const b = node("button", "crumb", part);
+    const b = node("button", "crumb");
     b.type = "button";
+    b.append(node("span", "", part));
     const target = parts.slice(0, i + 1).join("/");
     b.addEventListener("click", () => go(target));
     el.crumbs.append(b);
@@ -316,8 +370,9 @@ function fileIcon(entry) {
     img.loading = "lazy";
     img.decoding = "async";
     img.alt = "";
+    img.addEventListener("load", () => img.classList.add("loaded"));
+    img.addEventListener("error", () => img.replaceWith(icon(kindIcons[kind])));
     img.src = rawUrl(joinPath(state.path, entry.name));
-    img.addEventListener("error", () => img.replaceWith(icon(kindIcons[kind], "ph-fill")));
     box.append(img);
   } else {
     box.append(icon(kindIcons[kind], kind === "folder" ? "ph-fill" : "ph"));
@@ -338,10 +393,7 @@ function checkButton(index) {
 }
 
 function moreButton(index) {
-  const b = node("button", "icon-button ghost");
-  b.type = "button";
-  b.setAttribute("aria-label", "More");
-  b.append(icon("ph-dots-three-vertical"));
+  const b = iconButton("ph-dots-three-vertical", "More", "ghost");
   b.addEventListener("click", (ev) => {
     ev.stopPropagation();
     openRowMenu(index, b);
@@ -353,6 +405,8 @@ function render() {
   state.visible = sortedEntries();
   const grid = state.view === "grid";
   el.fileList.classList.toggle("grid", grid);
+  el.fileList.classList.toggle("enter", state.animateNext);
+  state.animateNext = false;
   el.fileList.replaceChildren();
 
   document.querySelectorAll("[data-sort]").forEach((b) => b.classList.toggle("active", b.dataset.sort === state.sort));
@@ -362,7 +416,7 @@ function render() {
   state.visible.forEach((entry, i) => {
     const item = node("div", grid ? "tile" : "row");
     item.setAttribute("role", "listitem");
-    item.style.setProperty("--i", Math.min(i, 30));
+    item.style.setProperty("--i", Math.min(i, 24));
     item.dataset.index = i;
     const name = node("span", "file-name", entry.name);
     name.title = entry.name;
@@ -403,8 +457,7 @@ function render() {
   });
   el.fileList.append(frag);
 
-  const empty = state.visible.length === 0;
-  el.emptyState.hidden = !empty;
+  el.emptyState.hidden = state.visible.length > 0;
   el.emptyText.textContent = state.filter ? "Nothing matches “" + state.filter + "”." : "This folder is empty.";
   syncSelection();
 }
@@ -414,7 +467,8 @@ function render() {
 function toggleSelect(index, range) {
   const name = state.visible[index].name;
   if (range && state.lastClicked >= 0) {
-    const [a, b] = [Math.min(state.lastClicked, index), Math.max(state.lastClicked, index)];
+    const a = Math.min(state.lastClicked, index);
+    const b = Math.max(state.lastClicked, index);
     for (let i = a; i <= b; i++) state.selected.add(state.visible[i].name);
   } else if (state.selected.has(name)) {
     state.selected.delete(name);
@@ -450,14 +504,15 @@ function openEntry(index) {
   if (entry.dir) {
     go(joinPath(state.path, entry.name));
   } else if (isPreviewable(entry)) {
-    openViewer(index);
+    openViewer(index, 0);
   } else {
     triggerDownload(dlUrl(joinPath(state.path, entry.name)));
   }
 }
 
 async function pack(rels, format) {
-  toast("Packing " + (rels.length === 1 ? rels[0].split("/").pop() || state.info.title : rels.length + " items") + "…", true);
+  const label = rels.length === 1 ? rels[0].split("/").pop() : rels.length ? rels.length + " items" : state.info.title;
+  toast("Packing " + label + "…", true);
   try {
     const query = rels.map((r) => "p=" + encodeURIComponent(r)).join("&");
     const { job } = await api("api/pack?format=" + encodeURIComponent(format) + (query ? "&" + query : ""));
@@ -478,11 +533,9 @@ async function pack(rels, format) {
 
 function downloadAll() {
   const info = state.info;
-  if (info.isArchive || (!info.rootIsDir && state.entries.length === 1 && !state.entries[0].dir && state.path === "")) {
-    triggerDownload("all");
-  } else {
-    pack([], state.format);
-  }
+  const singleFile = !info.rootIsDir && state.path === "" && state.entries.length === 1 && !state.entries[0].dir;
+  if (info.isArchive || singleFile) triggerDownload("all");
+  else pack([], state.format);
 }
 
 function downloadSelection() {
@@ -510,7 +563,7 @@ function placeMenu(menu, anchor, x, y) {
   const rect = anchor ? anchor.getBoundingClientRect() : { left: x, right: x, top: y, bottom: y };
   const w = menu.offsetWidth;
   const h = menu.offsetHeight;
-  let left = Math.min(rect.right - (anchor ? w : 0), window.innerWidth - w - 8);
+  const left = Math.min(anchor ? rect.right - w : x, window.innerWidth - w - 8);
   let top = rect.bottom + 4;
   if (top + h > window.innerHeight - 8) top = Math.max(8, rect.top - h - 4);
   menu.style.left = Math.max(8, left) + "px";
@@ -540,7 +593,7 @@ function openRowMenu(index, anchor, x, y) {
     items.push(menuItem("ph-file-archive", "Download as .7z", () => pack([rel], "7z")));
     items.push(menuItem("ph-package", "Download as .tar.gz", () => pack([rel], "tar.gz")));
   } else {
-    if (isPreviewable(entry)) items.push(menuItem("ph-eye", "Preview", () => openViewer(index)));
+    if (isPreviewable(entry)) items.push(menuItem("ph-eye", "Preview", () => openViewer(index, 0)));
     items.push(menuItem("ph-arrow-square-out", "Open in new tab", () => window.open(rawUrl(rel), "_blank", "noopener")));
     items.push(menuItem("ph-download-simple", "Download", () => triggerDownload(dlUrl(rel))));
     items.push(menuItem("ph-file-zip", "Download as .zip", () => pack([rel], "zip")));
@@ -551,7 +604,8 @@ function openRowMenu(index, anchor, x, y) {
       }),
     );
   }
-  items.push(menuItem(state.selected.has(entry.name) ? "ph-minus-circle" : "ph-check-circle", state.selected.has(entry.name) ? "Deselect" : "Select", () => toggleSelect(index, false)));
+  const picked = state.selected.has(entry.name);
+  items.push(menuItem(picked ? "ph-minus-circle" : "ph-check-circle", picked ? "Deselect" : "Select", () => toggleSelect(index, false)));
   el.rowMenu.replaceChildren(...items);
   placeMenu(el.rowMenu, anchor, x, y);
 }
@@ -562,67 +616,239 @@ function previewIndices() {
   return state.visible.map((e, i) => (isPreviewable(e) ? i : -1)).filter((i) => i >= 0);
 }
 
-async function openViewer(index) {
+function spinner() {
+  return node("span", "viewer-loading");
+}
+
+function openViewer(index, direction, fromRoute) {
   closeMenus();
+  if (state.viewerCleanup) state.viewerCleanup();
+  state.viewerCleanup = null;
+
   const entry = state.visible[index];
   const rel = joinPath(state.path, entry.name);
   const kind = kindOf(entry);
+  const list = previewIndices();
+  const pos = list.indexOf(index);
   state.viewerIndex = index;
+  if (!fromRoute) setHash(state.path, entry.name, !el.viewer.hidden);
 
   el.viewerName.textContent = entry.name;
-  el.viewerMeta.textContent = formatSize(entry.size) + " · " + formatDate(entry.mtime);
+  el.viewerMeta.textContent = (list.length > 1 ? pos + 1 + " of " + list.length + " · " : "") + formatSize(entry.size) + " · " + formatDate(entry.mtime);
   el.viewerOpen.href = rawUrl(rel);
   el.viewerDownload.href = dlUrl(rel);
   el.viewerDownload.setAttribute("download", "");
+  el.viewerPrev.hidden = el.viewerNext.hidden = list.length < 2;
+  el.viewerStage.classList.toggle("from-left", direction < 0);
+  el.viewerStage.classList.toggle("from-right", direction > 0);
   el.viewerStage.replaceChildren();
   el.viewer.hidden = false;
   document.body.classList.add("no-scroll");
 
-  const others = previewIndices();
-  el.viewerPrev.hidden = el.viewerNext.hidden = others.length < 2;
+  if (kind === "image") showImage(entry, rel);
+  else if (kind === "video") showVideo(entry, rel);
+  else if (kind === "audio") showAudio(entry, rel);
+  else if (kind === "pdf") showPdf(entry, rel);
+  else if (kind === "text") showText(entry, rel, index);
 
-  if (kind === "image") {
-    const img = node("img", "viewer-image");
-    img.alt = entry.name;
-    img.src = rawUrl(rel);
-    el.viewerStage.append(img);
-  } else if (kind === "video") {
-    const video = node("video", "viewer-video");
-    video.controls = true;
-    video.autoplay = true;
-    video.playsInline = true;
-    video.preload = "metadata";
-    video.src = rawUrl(rel);
-    video.addEventListener("error", () => viewerFallback(entry, rel, "Your browser can't play this video format."));
-    el.viewerStage.append(video);
-  } else if (kind === "audio") {
-    const card = node("div", "audio-card");
-    const disc = node("span", "audio-disc");
-    disc.append(icon("ph-music-notes", "ph-fill"));
-    const audio = node("audio");
-    audio.controls = true;
-    audio.autoplay = true;
-    audio.src = rawUrl(rel);
-    audio.addEventListener("play", () => card.classList.add("playing"));
-    audio.addEventListener("pause", () => card.classList.remove("playing"));
-    audio.addEventListener("ended", () => stepViewer(1, "audio"));
-    audio.addEventListener("error", () => viewerFallback(entry, rel, "Your browser can't play this audio format."));
-    card.append(disc, node("span", "audio-name", entry.name), audio);
-    el.viewerStage.append(card);
-  } else if (kind === "pdf") {
-    const frame = node("iframe", "viewer-frame");
-    frame.title = entry.name;
-    frame.src = rawUrl(rel);
-    el.viewerStage.append(frame);
-  } else if (kind === "text") {
-    const pre = node("pre", "viewer-text", "Loading…");
-    el.viewerStage.append(pre);
-    try {
-      const res = await fetch(rawUrl(rel), { credentials: "same-origin" });
-      if (state.viewerIndex === index) pre.textContent = await res.text();
-    } catch (e) {
-      pre.textContent = "Couldn't load this file.";
+  preloadNeighbours(list, pos);
+}
+
+function preloadNeighbours(list, pos) {
+  [list[pos + 1], list[pos - 1]].forEach((i) => {
+    if (i === undefined) return;
+    const entry = state.visible[i];
+    if (kindOf(entry) === "image") new Image().src = rawUrl(joinPath(state.path, entry.name));
+  });
+}
+
+function showImage(entry, rel) {
+  const frame = node("div", "image-frame");
+  const img = node("img", "viewer-image");
+  const loading = spinner();
+  img.alt = entry.name;
+  img.draggable = false;
+  img.addEventListener("load", () => {
+    loading.remove();
+    img.classList.add("loaded");
+  });
+  img.addEventListener("error", () => viewerFallback(entry, rel, "This image couldn't be shown."));
+  img.src = rawUrl(rel);
+  frame.append(img);
+  el.viewerStage.append(loading, frame);
+
+  const view = { scale: 1, x: 0, y: 0 };
+  const apply = () => {
+    img.style.transform = "translate(" + view.x + "px, " + view.y + "px) scale(" + view.scale + ")";
+    img.classList.toggle("zoomed", view.scale > 1);
+  };
+  const zoomTo = (scale, cx, cy) => {
+    const rect = img.getBoundingClientRect();
+    const ox = cx - (rect.left + rect.width / 2);
+    const oy = cy - (rect.top + rect.height / 2);
+    const next = Math.min(8, Math.max(1, scale));
+    const ratio = next / view.scale;
+    view.x = next === 1 ? 0 : view.x - ox * (ratio - 1);
+    view.y = next === 1 ? 0 : view.y - oy * (ratio - 1);
+    view.scale = next;
+    apply();
+  };
+
+  let drag = null;
+  let moved = false;
+  img.addEventListener("pointerdown", (ev) => {
+    if (view.scale === 1) return;
+    drag = { x: ev.clientX - view.x, y: ev.clientY - view.y };
+    moved = false;
+    img.setPointerCapture(ev.pointerId);
+    img.classList.add("dragging");
+  });
+  img.addEventListener("pointermove", (ev) => {
+    if (!drag) return;
+    view.x = ev.clientX - drag.x;
+    view.y = ev.clientY - drag.y;
+    moved = true;
+    apply();
+  });
+  const endDrag = () => {
+    drag = null;
+    img.classList.remove("dragging");
+  };
+  img.addEventListener("pointerup", endDrag);
+  img.addEventListener("pointercancel", endDrag);
+  img.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    if (moved) {
+      moved = false;
+      return;
     }
+    zoomTo(view.scale > 1 ? 1 : 2.5, ev.clientX, ev.clientY);
+  });
+  frame.addEventListener(
+    "wheel",
+    (ev) => {
+      ev.preventDefault();
+      zoomTo(view.scale * (ev.deltaY < 0 ? 1.2 : 1 / 1.2), ev.clientX, ev.clientY);
+    },
+    { passive: false },
+  );
+  state.viewerZoomed = () => view.scale > 1;
+}
+
+function showVideo(entry, rel) {
+  const video = node("video", "viewer-video");
+  video.controls = true;
+  video.autoplay = true;
+  video.playsInline = true;
+  video.preload = "metadata";
+  video.addEventListener("error", () => viewerFallback(entry, rel, "Your browser can't play this video format. Download it to watch."));
+  video.src = rawUrl(rel);
+  el.viewerStage.append(video);
+  state.viewerCleanup = () => {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  };
+}
+
+function showAudio(entry, rel) {
+  const card = node("div", "audio-card");
+  const art = node("span", "audio-art");
+  art.append(icon("ph-music-notes", "ph-fill"));
+  const audio = node("audio");
+  audio.preload = "metadata";
+
+  const seek = node("input", "slider");
+  seek.type = "range";
+  seek.min = "0";
+  seek.max = "1000";
+  seek.value = "0";
+  seek.setAttribute("aria-label", "Seek");
+  const current = node("span", "", "0:00");
+  const total = node("span", "", "0:00");
+  const times = node("div", "audio-times");
+  times.append(current, total);
+  const seekBox = node("div", "audio-seek");
+  seekBox.append(seek, times);
+
+  const back = iconButton("ph-rewind", "Back 10 seconds");
+  const play = iconButton("ph-play", "Play", "play-button");
+  const fwd = iconButton("ph-fast-forward", "Forward 10 seconds");
+  const controls = node("div", "audio-controls");
+  controls.append(back, play, fwd);
+
+  const sync = () => {
+    const d = audio.duration || 0;
+    const f = d ? (audio.currentTime / d) * 100 : 0;
+    if (!seek.matches(":active")) seek.value = String(Math.round(f * 10));
+    seek.style.setProperty("--fill", f + "%");
+    current.textContent = formatTime(audio.currentTime);
+    total.textContent = formatTime(d);
+  };
+  const setPlaying = (on) => {
+    card.classList.toggle("playing", on);
+    play.querySelector("i").className = "ph-fill " + (on ? "ph-pause" : "ph-play");
+    play.setAttribute("aria-label", on ? "Pause" : "Play");
+  };
+
+  audio.addEventListener("timeupdate", sync);
+  audio.addEventListener("loadedmetadata", sync);
+  audio.addEventListener("play", () => setPlaying(true));
+  audio.addEventListener("pause", () => setPlaying(false));
+  audio.addEventListener("ended", () => stepViewer(1, "audio"));
+  audio.addEventListener("error", () => viewerFallback(entry, rel, "Your browser can't play this audio format. Download it to listen."));
+  seek.addEventListener("input", () => {
+    if (audio.duration) audio.currentTime = (Number(seek.value) / 1000) * audio.duration;
+    sync();
+  });
+  play.addEventListener("click", () => (audio.paused ? audio.play() : audio.pause()));
+  back.addEventListener("click", () => (audio.currentTime = Math.max(0, audio.currentTime - 10)));
+  fwd.addEventListener("click", () => (audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 10)));
+
+  card.append(art, node("span", "audio-title", entry.name), seekBox, controls, audio);
+  card.addEventListener("click", (ev) => ev.stopPropagation());
+  el.viewerStage.append(card);
+  audio.src = rawUrl(rel);
+  audio.play().catch(() => setPlaying(false));
+  state.viewerAudio = audio;
+  state.viewerCleanup = () => {
+    audio.pause();
+    audio.removeAttribute("src");
+    state.viewerAudio = null;
+  };
+}
+
+function showPdf(entry, rel) {
+  const frame = node("iframe", "viewer-frame");
+  frame.title = entry.name;
+  frame.src = rawUrl(rel);
+  el.viewerStage.append(frame);
+}
+
+async function showText(entry, rel, index) {
+  const card = node("div", "text-card");
+  const body = node("div", "text-body");
+  const gutter = node("pre", "text-gutter");
+  const lines = node("pre", "text-lines");
+  body.append(gutter, lines);
+  card.append(body);
+  card.addEventListener("click", (ev) => ev.stopPropagation());
+  const loading = spinner();
+  el.viewerStage.append(loading);
+  try {
+    const res = await fetch(rawUrl(rel), { credentials: "same-origin" });
+    const text = await res.text();
+    if (state.viewerIndex !== index) return;
+    let all = text.replace(/\r\n/g, "\n").split("\n");
+    if (all.length > 1 && all[all.length - 1] === "") all.pop();
+    const cut = all.length > textShownLines;
+    if (cut) all = all.slice(0, textShownLines);
+    gutter.textContent = all.map((_, i) => i + 1).join("\n");
+    lines.textContent = all.join("\n");
+    if (cut) card.append(node("div", "text-note", "Showing the first " + textShownLines.toLocaleString() + " lines. Download the file for the rest."));
+    loading.replaceWith(card);
+  } catch (e) {
+    viewerFallback(entry, rel, "This file couldn't be loaded.");
   }
 }
 
@@ -633,25 +859,48 @@ function viewerFallback(entry, rel, message) {
   const link = node("a", "filled-button big-button");
   link.href = dlUrl(rel);
   link.setAttribute("download", "");
-  link.append(icon("ph-download-simple"), node("span", "", "Download instead"));
+  link.append(icon("ph-download-simple"), node("span", "", "Download"));
   box.append(shape, node("p", "", message), link);
+  box.addEventListener("click", (ev) => ev.stopPropagation());
   el.viewerStage.replaceChildren(box);
 }
 
-function closeViewer() {
+function closeViewer(fromRoute) {
+  if (state.viewerCleanup) state.viewerCleanup();
+  state.viewerCleanup = null;
+  state.viewerZoomed = null;
   el.viewer.hidden = true;
   el.viewerStage.replaceChildren();
   document.body.classList.remove("no-scroll");
   state.viewerIndex = -1;
+  if (!fromRoute) setHash(state.path, "", true);
 }
 
 function stepViewer(dir, onlyKind) {
   const list = previewIndices().filter((i) => !onlyKind || kindOf(state.visible[i]) === onlyKind);
   if (list.length < 2) return;
   const pos = list.indexOf(state.viewerIndex);
-  const next = list[(pos + dir + list.length) % list.length];
   if (onlyKind && pos === list.length - 1 && dir > 0) return;
-  openViewer(next);
+  openViewer(list[(pos + dir + list.length) % list.length], dir);
+}
+
+function bindSwipe() {
+  let start = null;
+  el.viewerStage.addEventListener(
+    "touchstart",
+    (ev) => {
+      start = ev.touches.length === 1 ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY } : null;
+    },
+    { passive: true },
+  );
+  el.viewerStage.addEventListener("touchend", (ev) => {
+    if (!start || (state.viewerZoomed && state.viewerZoomed())) return;
+    const dx = ev.changedTouches[0].clientX - start.x;
+    const dy = ev.changedTouches[0].clientY - start.y;
+    start = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) stepViewer(dx < 0 ? 1 : -1);
+    else if (dy > 120 && Math.abs(dy) > Math.abs(dx) * 1.5) closeViewer();
+  });
 }
 
 /* Events */
@@ -683,10 +932,9 @@ function bindEvents() {
     }
   });
 
-  window.addEventListener("hashchange", () => {
+  window.addEventListener("popstate", () => {
     if (!state.info || state.info.isArchive || state.info.locked) return;
-    closeViewer();
-    navigate(pathFromHash());
+    routeFromHash();
   });
 
   el.searchInput.addEventListener("input", () => {
@@ -704,8 +952,10 @@ function bindEvents() {
 
   document.querySelectorAll("[data-view]").forEach((b) =>
     b.addEventListener("click", () => {
+      if (state.view === b.dataset.view) return;
       state.view = b.dataset.view;
       storage.set("view", state.view);
+      state.animateNext = true;
       render();
     }),
   );
@@ -734,18 +984,25 @@ function bindEvents() {
     if (!ev.target.closest(".menu")) closeMenus();
   });
 
-  el.viewerClose.addEventListener("click", closeViewer);
+  el.viewerClose.addEventListener("click", () => closeViewer());
   el.viewerPrev.addEventListener("click", () => stepViewer(-1));
   el.viewerNext.addEventListener("click", () => stepViewer(1));
-  el.viewer.addEventListener("click", (ev) => {
-    if (ev.target === el.viewerStage) closeViewer();
+  el.viewerStage.addEventListener("click", (ev) => {
+    if (ev.target === el.viewerStage || ev.target.classList.contains("image-frame")) closeViewer();
   });
+  bindSwipe();
 
   document.addEventListener("keydown", (ev) => {
     if (!el.viewer.hidden) {
+      const media = el.viewerStage.querySelector("video") || state.viewerAudio;
       if (ev.key === "Escape") closeViewer();
-      else if (ev.key === "ArrowRight") stepViewer(1);
-      else if (ev.key === "ArrowLeft") stepViewer(-1);
+      else if (ev.key === "ArrowRight" && !(media && ev.shiftKey)) stepViewer(1);
+      else if (ev.key === "ArrowLeft" && !(media && ev.shiftKey)) stepViewer(-1);
+      else if (ev.key === " " && media && document.activeElement.tagName !== "VIDEO") {
+        ev.preventDefault();
+        if (media.paused) media.play();
+        else media.pause();
+      }
       return;
     }
     if (ev.key === "Escape") {
