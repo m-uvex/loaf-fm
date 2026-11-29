@@ -36,13 +36,7 @@ Item {
     property var sectionConfig: pcView.defaultConfig()
     property bool isCustomizing: false
 
-    readonly property bool customizationEnabled: theme.experimentalPcCustomization === true
-    readonly property bool customizing: pcView.customizationEnabled && pcView.isCustomizing
-
-    onCustomizationEnabledChanged: {
-        if (!pcView.customizationEnabled)
-            pcView.isCustomizing = false;
-    }
+    readonly property bool customizing: pcView.isCustomizing
 
     function defaultConfig() {
         return {
@@ -688,7 +682,6 @@ Item {
 
                 LoafButton {
                     id: customizeBtn
-                    visible: pcView.customizationEnabled
                     Layout.alignment: Qt.AlignTop
                     text: pcView.customizing ? qsTr("Done") : qsTr("Customize")
                     icon: pcView.customizing ? "check" : "sliders-horizontal"

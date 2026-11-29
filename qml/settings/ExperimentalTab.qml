@@ -22,18 +22,17 @@ ColumnLayout {
 
     readonly property bool matchIcons: matches("experimental icon styles adwaita desktop system theme vector")
     readonly property bool matchArchives: matches("experimental archives compress cpio tar 7z bz2 xz zst formats compression")
-    readonly property bool matchPcCustom: matches("experimental pc customization dashboard layout sections this pc")
     readonly property bool matchShareLink: matches("experimental share via link cloudflare tunnel p2p host local send")
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchIcons ? 1 : 0) + (matchArchives ? 1 : 0) + (matchPcCustom ? 1 : 0) + (matchShareLink ? 1 : 0))
+        ? ((matchIcons ? 1 : 0) + (matchArchives ? 1 : 0) + (matchShareLink ? 1 : 0))
         : 0
 
     Layout.fillWidth: true
     spacing: 16
 
     SettingCard {
-        visible: root.matchIcons || root.matchArchives || root.matchPcCustom || root.matchShareLink
+        visible: root.matchIcons || root.matchArchives || root.matchShareLink
         title: qsTr("Experimental Features")
         subtitle: qsTr("Cutting-edge capabilities, advanced formats, and preview tools")
         icon: "sparkle"
@@ -51,7 +50,7 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { visible: root.matchIcons && (root.matchArchives || root.matchPcCustom || root.matchShareLink) }
+        SettingDivider { visible: root.matchIcons && (root.matchArchives || root.matchShareLink) }
 
         SettingRow {
             visible: root.matchArchives
@@ -66,22 +65,7 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { visible: root.matchArchives && (root.matchPcCustom || root.matchShareLink) }
-
-        SettingRow {
-            visible: root.matchPcCustom
-            icon: "desktop"
-            title: qsTr("This PC dashboard customization")
-            subtitle: qsTr("Allow reordering, toggling, and customizing storage drives and places sections on the This PC overview")
-
-            LoafSwitch {
-                id: pcCustomSwitch
-                checked: theme.experimentalPcCustomization
-                onToggled: theme.experimentalPcCustomization = checked
-            }
-        }
-
-        SettingDivider { visible: root.matchPcCustom && root.matchShareLink }
+        SettingDivider { visible: root.matchArchives && root.matchShareLink }
 
         SettingRow {
             visible: root.matchShareLink
@@ -113,10 +97,6 @@ ColumnLayout {
         function onShowAdvancedArchivesChanged() {
             if (expArchSwitch.checked !== theme.showAdvancedArchives)
                 expArchSwitch.checked = theme.showAdvancedArchives
-        }
-        function onExperimentalPcCustomizationChanged() {
-            if (pcCustomSwitch.checked !== theme.experimentalPcCustomization)
-                pcCustomSwitch.checked = theme.experimentalPcCustomization
         }
         function onShareViaLinkEnabledChanged() {
             if (shareViaLinkSwitch.checked !== theme.shareViaLinkEnabled)

@@ -51,7 +51,6 @@ Item {
     property string thumbnailShape: "square"
     property bool showExperimentalIcons: false
     property bool showAdvancedArchives: false
-    property bool experimentalPcCustomization: false
     property bool shareViaLinkEnabled: false
     property bool smbAutoDiscovery: true
     property string shareProvider: "local" // "local" (Cloudflare Tunnel), "cloud" (Loaf Cloud - coming soon)
@@ -2406,8 +2405,6 @@ Item {
         if (value.length > 0) showExperimentalIcons = (value === "true");
         value = readSetting("showAdvancedArchives");
         if (value.length > 0) showAdvancedArchives = (value === "true");
-        value = readSetting("experimentalPcCustomization");
-        if (value.length > 0) experimentalPcCustomization = (value === "true");
 
         value = readSetting("shareViaLinkEnabled");
         if (value.length > 0) shareViaLinkEnabled = (value === "true");
@@ -2557,7 +2554,6 @@ Item {
     onThumbnailShapeChanged: writeSetting("thumbnailShape", thumbnailShape)
     onShowExperimentalIconsChanged: writeSetting("showExperimentalIcons", showExperimentalIcons)
     onShowAdvancedArchivesChanged: writeSetting("showAdvancedArchives", showAdvancedArchives)
-    onExperimentalPcCustomizationChanged: writeSetting("experimentalPcCustomization", experimentalPcCustomization)
     onShareViaLinkEnabledChanged: writeSetting("shareViaLinkEnabled", shareViaLinkEnabled)
     onSmbAutoDiscoveryChanged: {
         writeSetting("smbAutoDiscovery", smbAutoDiscovery);
