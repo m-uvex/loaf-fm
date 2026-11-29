@@ -1,11 +1,14 @@
 import QtQuick
 import QtQuick.Layouts
+import M3Shapes
 import app.loaf
 
+// DiscCard -- one cover on a bookshelf shelf. Uses cover art when available,
+// otherwise a tonal container with an M3 shape emblem.
 Item {
     id: card
     width: coverWidth
-    height: coverHeight + 52
+    height: coverHeight + 46
 
     property string itemName: ""
     property string itemPath: ""
@@ -31,24 +34,25 @@ Item {
     readonly property bool hasLaunch: itemLaunch !== null && itemLaunch !== undefined
     readonly property string title: itemDisplayName || itemName
     readonly property bool hovered: mouseArea.containsMouse || playMouse.containsMouse
-    readonly property bool isFile: !itemIsDir && !hasLaunch
 
-    readonly property real hue: {
+    readonly property int seed: {
         var h = 0;
         for (var i = 0; i < title.length; i++)
-            h = (h * 31 + title.charCodeAt(i)) % 3600;
-        return h / 3600;
+            h = (h * 31 + title.charCodeAt(i)) % 100003;
+        return h;
     }
-    readonly property color artTop: Qt.hsla(hue, theme.isDark ? 0.42 : 0.50, theme.isDark ? 0.34 : 0.62, 1.0)
-    readonly property color artBottom: Qt.hsla((hue + 0.08) % 1.0, theme.isDark ? 0.48 : 0.45, theme.isDark ? 0.14 : 0.42, 1.0)
+    readonly property int tone: seed % 3
+    readonly property color toneBg: tone === 0 ? theme.primaryContainer : (tone === 1 ? theme.secondaryContainer : theme.tertiaryContainer)
+    readonly property color toneFg: tone === 0 ? theme.primaryContainerFg : (tone === 1 ? theme.secondaryContainerFg : theme.textMain)
 
-    readonly property string monogram: {
-        var words = title.replace(/[^A-Za-z0-9 ]/g, " ").trim().split(/\s+/).filter(function (w) { return w.length > 0; });
-        if (words.length === 0)
-            return "?";
-        if (words.length === 1)
-            return words[0].substring(0, 2).toUpperCase();
-        return (words[0][0] + words[1][0]).toUpperCase();
+    readonly property var restingShapes: [MaterialShape.Cookie9Sided, MaterialShape.Clover4Leaf, MaterialShape.Flower, MaterialShape.Cookie6Sided, MaterialShape.SoftBurst]
+    readonly property var hoveredShapes: [MaterialShape.Cookie12Sided, MaterialShape.Clover8Leaf, MaterialShape.Sunny, MaterialShape.Cookie9Sided, MaterialShape.Sunny]
+    readonly property int shapeIndex: Math.floor(seed / 3) % restingShapes.length
+
+    readonly property string emblemIcon: {
+        if (hasLaunch || itemSource === "steam" || itemSource === "heroic")
+            return "game-controller";
+        return itemIcon || (itemIsDir ? "folder" : "file");
     }
 
     readonly property string sourceLabel: {
@@ -59,102 +63,53 @@ Item {
     }
 
     Item {
-        id: lift
+        id: coverBox
         width: card.coverWidth
         height: card.coverHeight
-        y: card.hovered && !mouseArea.pressed ? -6 : 0
-        Behavior on y { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-
-        Rectangle {
-            id: shadow
-            anchors.fill: cover
-            anchors.topMargin: card.hovered ? 14 : 6
-            anchors.bottomMargin: card.hovered ? -14 : -4
-            anchors.leftMargin: card.hovered ? 6 : 4
-            anchors.rightMargin: card.hovered ? 6 : 4
-            radius: cover.radius
-            color: theme.shadow
-            opacity: card.hovered ? 0.9 : 0.55
-            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180 } }
-            Behavior on anchors.bottomMargin { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-            Behavior on anchors.topMargin { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-        }
+        scale: mouseArea.pressed ? 0.96 : (card.hovered ? 1.03 : 1.0)
+        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
         Rectangle {
             id: cover
             anchors.fill: parent
-            radius: theme.radiusM
+            radius: card.hovered || card.selected ? theme.radiusXl : theme.radiusL
+            color: card.toneBg
             clip: true
-            color: card.isFile ? theme.backdropSurface(theme.surfaceContainerHigh) : card.artBottom
-
-            Rectangle {
-                id: generatedArt
-                anchors.fill: parent
-                visible: !card.coverReady && !card.isFile
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: card.artTop }
-                    GradientStop { position: 1.0; color: card.artBottom }
-                }
-
-                Text {
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.rightMargin: 10
-                    anchors.topMargin: 2
-                    text: card.monogram
-                    font.pixelSize: card.coverWidth * 0.42
-                    font.weight: Font.Black
-                    font.family: theme.fontFamily
-                    color: Qt.rgba(1, 1, 1, 0.14)
-                }
-
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    height: parent.height * 0.55
-                    gradient: Gradient {
-                        GradientStop { position: 0.0; color: "transparent" }
-                        GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.45) }
-                    }
-                }
-
-                Text {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.margins: 12
-                    anchors.bottomMargin: card.hasLaunch ? 50 : 14
-                    text: card.title
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 4
-                    elide: Text.ElideRight
-                    color: "white"
-                    font.pixelSize: theme.fs(17)
-                    font.weight: Font.Black
-                    font.family: theme.fontFamily
-                }
-            }
+            Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
 
             Item {
                 anchors.fill: parent
-                visible: card.isFile && !card.coverReady
+                visible: !card.coverReady
+
+                MaterialShape {
+                    id: emblem
+                    anchors.centerIn: parent
+                    anchors.verticalCenterOffset: -12
+                    width: card.coverWidth * 0.62
+                    height: width
+                    shape: card.hovered ? card.hoveredShapes[card.shapeIndex] : card.restingShapes[card.shapeIndex]
+                    animationDuration: theme.animate ? 350 : 0
+                    rotation: card.hovered ? 30 : 0
+                    color: Qt.alpha(card.toneFg, 0.12)
+                    Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                }
 
                 LoafIcon {
-                    anchors.centerIn: parent
-                    anchors.verticalCenterOffset: -8
-                    name: card.itemIcon || "file"
-                    size: 40
-                    color: card.selected ? theme.primary : theme.iconColorValue
+                    anchors.centerIn: emblem
+                    name: card.emblemIcon
+                    size: 34
+                    color: card.toneFg
                 }
 
                 Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.left: parent.left
+                    anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 14
-                    text: card.itemName.indexOf(".") > 0 ? card.itemName.split(".").pop().toUpperCase() : ""
-                    color: theme.textMuted
-                    font.pixelSize: theme.fs(10)
+                    anchors.margins: 14
+                    text: card.itemIsDir || card.hasLaunch ? "" : (card.itemName.indexOf(".") > 0 ? card.itemName.split(".").pop().toUpperCase() : "")
+                    color: card.toneFg
+                    opacity: 0.7
+                    font.pixelSize: theme.fs(11)
                     font.bold: true
                     font.letterSpacing: 1.2
                     font.family: theme.fontFamily
@@ -177,38 +132,29 @@ Item {
 
             Rectangle {
                 anchors.fill: parent
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.14) }
-                    GradientStop { position: 0.35; color: "transparent" }
-                }
-                visible: !card.isFile
+                color: card.hovered ? theme.hoverOverlay : "transparent"
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
             }
 
             Rectangle {
                 anchors.left: parent.left
                 anchors.top: parent.top
-                anchors.margins: 8
+                anchors.margins: 10
                 visible: card.sourceLabel.length > 0
-                height: 20
-                width: sourceText.implicitWidth + 14
-                radius: 10
-                color: Qt.rgba(0, 0, 0, 0.55)
+                height: 24
+                width: sourceText.implicitWidth + 20
+                radius: theme.radiusS
+                color: theme.secondaryContainer
 
                 Text {
                     id: sourceText
                     anchors.centerIn: parent
                     text: card.sourceLabel
-                    color: "white"
-                    font.pixelSize: theme.fs(10)
+                    color: theme.secondaryContainerFg
+                    font.pixelSize: theme.fs(11)
                     font.bold: true
                     font.family: theme.fontFamily
                 }
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                color: theme.hoverOverlay
-                visible: card.hovered && card.isFile
             }
 
             MouseArea {
@@ -221,87 +167,56 @@ Item {
                 onDoubleClicked: function(mouse) { card.doubleClicked(mouse); }
             }
 
-            Rectangle {
-                id: playButton
+            Item {
+                id: playFab
                 visible: card.hasLaunch
-                anchors.left: parent.left
+                width: 48
+                height: 48
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.margins: 8
-                height: 34
-                radius: 17
-                color: playMouse.pressed ? Qt.darker(theme.primary, 1.15) : theme.primary
-                opacity: card.hovered || card.selected ? 1.0 : 0.0
-                anchors.bottomMargin: card.hovered || card.selected ? 8 : 0
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 160 } }
-                Behavior on anchors.bottomMargin { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                scale: playMouse.pressed ? 0.88 : (playMouse.containsMouse ? 1.1 : 1.0)
+                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
-                RowLayout {
-                    anchors.centerIn: parent
-                    spacing: 6
-
-                    LoafIcon {
-                        name: "play"
-                        size: 14
-                        color: theme.primaryFg
-                    }
-
-                    Text {
-                        text: (card.itemLaunch && card.itemLaunch.label) ? card.itemLaunch.label : "Play"
-                        color: theme.primaryFg
-                        font.pixelSize: theme.fs(12)
-                        font.bold: true
-                        font.family: theme.fontFamily
-                    }
-                }
-
-                MouseArea {
-                    id: playMouse
+                MaterialShape {
                     anchors.fill: parent
-                    enabled: playButton.opacity > 0.5
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: function(mouse) { mouse.accepted = true; card.playClicked(); }
+                    shape: playMouse.containsMouse ? MaterialShape.Sunny : (card.hovered ? MaterialShape.Cookie9Sided : MaterialShape.Circle)
+                    animationDuration: theme.animate ? 350 : 0
+                    rotation: card.hovered ? 45 : 0
+                    color: card.hovered ? theme.primary : theme.primaryContainer
+                    Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                 }
-            }
-
-            Rectangle {
-                visible: card.hasLaunch && !(card.hovered || card.selected)
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.margins: 10
-                width: 26
-                height: 26
-                radius: 13
-                color: Qt.rgba(0, 0, 0, 0.5)
 
                 LoafIcon {
                     anchors.centerIn: parent
                     anchors.horizontalCenterOffset: 1
                     name: "play"
-                    size: 12
-                    color: "white"
+                    size: 18
+                    color: card.hovered ? theme.primaryFg : theme.primaryContainerFg
                 }
+
+                MouseArea {
+                    id: playMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: function(mouse) { mouse.accepted = true; card.playClicked(); }
+                }
+
+                Accessible.role: Accessible.Button
+                Accessible.name: (card.itemLaunch && card.itemLaunch.label) ? card.itemLaunch.label : qsTr("Play")
             }
         }
 
         Rectangle {
             anchors.fill: cover
-            anchors.margins: -3
-            radius: cover.radius + 3
+            anchors.margins: -4
+            radius: cover.radius + 4
             color: "transparent"
-            border.width: 2
+            border.width: 3
             border.color: theme.primary
             visible: card.selected
-        }
-
-        Rectangle {
-            anchors.fill: cover
-            radius: cover.radius
-            color: "transparent"
-            border.width: 1
-            border.color: Qt.rgba(1, 1, 1, theme.isDark ? 0.08 : 0.0)
-            visible: !card.selected
         }
     }
 
@@ -309,17 +224,18 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: 38
-        spacing: 1
+        anchors.leftMargin: 4
+        anchors.rightMargin: 4
+        height: 34
+        spacing: 0
 
         Text {
             Layout.fillWidth: true
-            visible: card.coverReady || card.isFile
             text: card.title
             elide: Text.ElideRight
             maximumLineCount: 1
             color: card.selected ? theme.primary : theme.textMain
-            font.pixelSize: theme.fs(12)
+            font.pixelSize: theme.fs(13)
             font.bold: true
             font.family: theme.fontFamily
         }
@@ -327,7 +243,7 @@ Item {
         Text {
             Layout.fillWidth: true
             text: card.itemSubtitle
-            visible: text.length > 0 && (card.coverReady || card.isFile)
+            visible: text.length > 0
             elide: Text.ElideRight
             maximumLineCount: 1
             color: theme.textMuted

@@ -1,4 +1,5 @@
 import QtQuick
+import M3Shapes
 import QtQuick.Controls
 import QtQuick.Layouts
 import app.loaf
@@ -2329,7 +2330,8 @@ Item {
                 anchors.rightMargin: 12
                 anchors.topMargin: 8
                 clip: true
-                spacing: 20
+                spacing: 12
+                bottomMargin: 12
                 boundsBehavior: Flickable.StopAtBounds
                 cacheBuffer: theme.lowPower ? 0 : 300
                 model: visible ? (pane.bookshelfData.shelves || []) : []
@@ -2358,118 +2360,120 @@ Item {
                     required property int index
                     required property var modelData
                     width: bookshelfView.width
-                    height: shelfHeader.height + shelfStrip.anchors.topMargin + shelfStrip.height
+                    height: shelfCard.height
 
                     property var shelfItems: modelData.items || []
                     readonly property bool overflows: shelfStrip.contentWidth > shelfStrip.width + 4
+                    readonly property bool hasDirs: shelfItems.some(function (i) { return i.is_dir; })
                     readonly property string shelfTitle: (modelData.name || "").length > 0 ? modelData.name
-                        : (shelfItems.some(function (i) { return i.is_dir; }) ? qsTr("Library") : qsTr("Other files"))
+                        : (hasDirs ? qsTr("Library") : qsTr("Other files"))
 
                     function scrollBy(dir) {
                         var target = shelfStrip.contentX + dir * shelfStrip.width * 0.8;
-                        var maxX = shelfStrip.contentWidth - shelfStrip.width + shelfStrip.originX + shelfStrip.rightMargin;
-                        shelfScrollAnim.to = Math.max(shelfStrip.originX - shelfStrip.leftMargin, Math.min(maxX, target));
+                        var minX = shelfStrip.originX - shelfStrip.leftMargin;
+                        var maxX = shelfStrip.originX + shelfStrip.contentWidth + shelfStrip.rightMargin - shelfStrip.width;
+                        shelfScrollAnim.to = Math.max(minX, Math.min(maxX, target));
                         shelfScrollAnim.restart();
                     }
 
-                    NumberAnimation { id: shelfScrollAnim; target: shelfStrip; property: "contentX"; duration: theme.animate ? 320 : 0; easing.type: Easing.OutCubic }
+                    NumberAnimation { id: shelfScrollAnim; target: shelfStrip; property: "contentX"; duration: theme.animate ? 380 : 0; easing.type: Easing.OutQuart }
+
+                    Rectangle {
+                        id: shelfCard
+                        width: parent.width
+                        height: 16 + shelfHeader.height + 8 + shelfStrip.height + 12
+                        radius: theme.radiusXl
+                        color: theme.backdropSurface(theme.surfaceContainer)
+                    }
 
                     RowLayout {
                         id: shelfHeader
                         anchors.left: parent.left
                         anchors.right: parent.right
-                        anchors.leftMargin: 6
-                        anchors.rightMargin: 2
-                        height: 36
-                        spacing: 10
+                        anchors.top: parent.top
+                        anchors.topMargin: 16
+                        anchors.leftMargin: 16
+                        anchors.rightMargin: 12
+                        height: 44
+                        spacing: 12
 
-                        Text {
-                            text: shelfRow.shelfTitle
-                            font.pixelSize: theme.fs(16)
-                            font.weight: Font.Black
-                            font.family: theme.fontFamily
-                            color: theme.textMain
-                            elide: Text.ElideRight
-                            Layout.maximumWidth: shelfRow.width * 0.55
+                        Item {
+                            Layout.preferredWidth: 44
+                            Layout.preferredHeight: 44
+
+                            MaterialShape {
+                                anchors.fill: parent
+                                shape: headerHover.hovered ? MaterialShape.Cookie12Sided : MaterialShape.Cookie9Sided
+                                animationDuration: theme.animate ? 350 : 0
+                                rotation: headerHover.hovered ? 30 : 0
+                                color: theme.secondaryContainer
+                                Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                            }
+
+                            LoafIcon {
+                                anchors.centerIn: parent
+                                name: shelfRow.hasDirs || (modelData.name || "").length > 0 ? "game-controller" : "file"
+                                size: 20
+                                color: theme.secondaryContainerFg
+                            }
                         }
 
-                        Rectangle {
-                            Layout.preferredHeight: 20
-                            Layout.preferredWidth: countText.implicitWidth + 14
-                            radius: 10
-                            color: theme.backdropSurface(theme.surfaceContainerHigh)
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+
                             Text {
-                                id: countText
-                                anchors.centerIn: parent
-                                text: shelfItems.length
-                                font.pixelSize: theme.fs(10)
+                                Layout.fillWidth: true
+                                text: shelfRow.shelfTitle
+                                font.pixelSize: theme.fs(17)
                                 font.bold: true
+                                font.family: theme.fontFamily
+                                color: theme.textMain
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: theme.plural(shelfItems.length, qsTr("1 item"), qsTr("%1 items"))
+                                font.pixelSize: theme.fs(12)
                                 font.family: theme.fontFamily
                                 color: theme.textMuted
                             }
                         }
 
-                        Item { Layout.fillWidth: true }
+                        LoafButton {
+                            visible: shelfRow.overflows
+                            icon: "caret-left"
+                            variant: "tonal"
+                            enabled: !shelfStrip.atXBeginning
+                            accessibleName: qsTr("Scroll left")
+                            onClicked: shelfRow.scrollBy(-1)
+                        }
 
-                        Repeater {
-                            model: shelfRow.overflows ? [-1, 1] : []
-                            delegate: Rectangle {
-                                required property int modelData
-                                readonly property bool atEdge: modelData < 0 ? shelfStrip.atXBeginning : shelfStrip.atXEnd
-                                Layout.preferredWidth: 30
-                                Layout.preferredHeight: 30
-                                radius: 15
-                                color: arrowMouse.containsMouse && !atEdge ? theme.backdropSurface(theme.surfaceContainerHighest) : theme.backdropSurface(theme.surfaceContainerHigh)
-                                opacity: atEdge ? 0.4 : 1.0
-                                LoafIcon {
-                                    anchors.centerIn: parent
-                                    name: parent.modelData < 0 ? "caret-left" : "caret-right"
-                                    size: 14
-                                    color: theme.textMain
-                                }
-                                MouseArea {
-                                    id: arrowMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    enabled: !parent.atEdge
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: shelfRow.scrollBy(parent.modelData)
-                                }
-                                Accessible.role: Accessible.Button
-                                Accessible.name: modelData < 0 ? qsTr("Scroll left") : qsTr("Scroll right")
-                            }
+                        LoafButton {
+                            visible: shelfRow.overflows
+                            icon: "caret-right"
+                            variant: "tonal"
+                            enabled: !shelfStrip.atXEnd
+                            accessibleName: qsTr("Scroll right")
+                            onClicked: shelfRow.scrollBy(1)
                         }
                     }
 
-                    Rectangle {
-                        id: shelfLedge
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        y: shelfStrip.y + 12 + 210 - 6
-                        height: 14
-                        radius: 7
-                        z: 0
-                        gradient: Gradient {
-                            GradientStop { position: 0.0; color: theme.backdropSurface(theme.surfaceContainerHighest) }
-                            GradientStop { position: 1.0; color: theme.backdropSurface(theme.surfaceContainerHigh) }
-                        }
-                        border.width: 1
-                        border.color: theme.outlineAlpha(theme.outlineVariant)
-                    }
+                    HoverHandler { id: headerHover; target: shelfHeader }
 
                     ListView {
                         id: shelfStrip
-                        z: 1
                         anchors.top: shelfHeader.bottom
-                        anchors.topMargin: 6
+                        anchors.topMargin: 8
                         anchors.left: parent.left
                         anchors.right: parent.right
-                        height: 12 + 210 + 52 + 4
+                        height: 8 + 210 + 46 + 4
                         orientation: ListView.Horizontal
                         clip: true
-                        spacing: 18
-                        leftMargin: 14
-                        rightMargin: 14
+                        spacing: 16
+                        leftMargin: 16
+                        rightMargin: 16
                         boundsBehavior: Flickable.StopAtBounds
                         model: shelfItems
                         reuseItems: true
@@ -2494,7 +2498,7 @@ Item {
 
                             DiscCard {
                                 id: disc
-                                y: 12
+                                y: 8
                                 property var modelData: discCell.modelData
                                 itemSource: modelData.source || ""
                                 itemName: modelData.name || ""
