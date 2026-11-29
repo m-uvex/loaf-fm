@@ -112,6 +112,40 @@ Item {
         return true;
     }
 
+    function sectionIcon(key) {
+        switch (key) {
+        case "games": return "game-controller";
+        case "places": return "folder";
+        case "frequent": return "clock";
+        case "internal": return "hard-drives";
+        case "external": return "usb";
+        case "remotes": return "plugs-connected";
+        default: return "network";
+        }
+    }
+
+    function sectionTitle(key) {
+        switch (key) {
+        case "games": return qsTr("Recently Played");
+        case "places": return qsTr("Places");
+        case "frequent": return qsTr("Frequent");
+        case "internal": return qsTr("Internal Storage");
+        case "external": return qsTr("External Storage");
+        case "remotes": return qsTr("Remotes");
+        default: return qsTr("Network Shares");
+        }
+    }
+
+    // Sections that can switch between a grid and a carousel.
+    function sectionHasViews(key) {
+        return key === "places" || key === "frequent" || key === "games";
+    }
+
+    function setSectionView(secId, view) {
+        if (pcView.sectionView(secId) !== view)
+            pcView.toggleSectionView(secId);
+    }
+
     function saveCustomization() {
         core.set_setting("pcSectionOrder", JSON.stringify(pcView.sectionOrder));
         core.set_setting("pcSectionConfig", JSON.stringify(pcView.sectionConfig));
@@ -662,6 +696,114 @@ Item {
                     onClicked: pcView.isCustomizing = !pcView.isCustomizing
                 }
             }
+            // Customize panel: one row per section with its layout and
+            // visibility; rows slide when reordered and the panel folds open.
+            Item {
+                id: customizePanel
+                Layout.fillWidth: true
+                Layout.preferredHeight: pcView.customizing ? customizeGroup.implicitHeight : 0
+                opacity: pcView.customizing ? 1 : 0
+                visible: Layout.preferredHeight > 0.5
+                clip: true
+
+                Behavior on Layout.preferredHeight { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping * 2.5 } }
+                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic } }
+
+                ListModel { id: customizeModel }
+
+                function sync() {
+                    customizeModel.clear();
+                    for (var i = 0; i < pcView.sectionOrder.length; i++)
+                        customizeModel.append({ key: pcView.sectionOrder[i] });
+                }
+
+                function move(index, direction) {
+                    var to = index + direction;
+                    if (to < 0 || to >= customizeModel.count)
+                        return;
+                    customizeModel.move(index, to, 1);
+                    var order = [];
+                    for (var i = 0; i < customizeModel.count; i++)
+                        order.push(customizeModel.get(i).key);
+                    pcView.sectionOrder = order;
+                    pcView.saveCustomization();
+                }
+
+                Connections {
+                    target: pcView
+                    function onCustomizingChanged() { if (pcView.customizing) customizePanel.sync(); }
+                }
+
+                LoafListGroup {
+                    id: customizeGroup
+                    width: parent.width
+                    height: implicitHeight
+
+                    ListView {
+                        id: customizeList
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: contentHeight
+                        interactive: false
+                        spacing: 2
+                        model: customizeModel
+
+                        move: Transition { enabled: theme.animate; NumberAnimation { property: "y"; duration: theme.durationNormal; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
+                        displaced: Transition { enabled: theme.animate; NumberAnimation { property: "y"; duration: theme.durationNormal; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
+
+                        delegate: LoafListRow {
+                            id: customizeRow
+                            required property string key
+                            required property int index
+                            readonly property bool shown: pcView.sectionVisible(key)
+
+                            width: customizeList.width
+                            icon: pcView.sectionIcon(key)
+                            title: pcView.sectionTitle(key)
+                            subtitle: pcView.sectionExists(key) ? "" : qsTr("Nothing to show right now")
+                            active: shown
+                            onActivated: pcView.toggleSectionVisibility(key)
+
+                            LoafSegmented {
+                                visible: pcView.sectionHasViews(customizeRow.key)
+                                enabled: customizeRow.shown
+                                Layout.fillWidth: false
+                                Layout.preferredWidth: 96
+                                iconOnly: true
+                                value: pcView.sectionView(customizeRow.key)
+                                options: [
+                                    { value: "grid", icon: "squares-four", label: qsTr("Grid") },
+                                    { value: "carousel", icon: "rows", label: qsTr("Carousel") }
+                                ]
+                                onSelected: function(v) { pcView.setSectionView(customizeRow.key, v); }
+                                Accessible.name: qsTr("Layout")
+                            }
+
+                            LoafButton {
+                                icon: "caret-up"
+                                variant: "ghost"
+                                enabled: customizeRow.index > 0
+                                Accessible.name: qsTr("Move up")
+                                onClicked: customizePanel.move(customizeRow.index, -1)
+                            }
+
+                            LoafButton {
+                                icon: "caret-down"
+                                variant: "ghost"
+                                enabled: customizeRow.index < customizeModel.count - 1
+                                Accessible.name: qsTr("Move down")
+                                onClicked: customizePanel.move(customizeRow.index, 1)
+                            }
+
+                            LoafSwitch {
+                                checked: customizeRow.shown
+                                Accessible.name: qsTr("Show section")
+                                onToggled: function(c) { if (c !== customizeRow.shown) pcView.toggleSectionVisibility(customizeRow.key); }
+                            }
+                        }
+                    }
+                }
+            }
+
             Repeater {
                 model: pcView.sectionOrder
 
@@ -670,26 +812,19 @@ Item {
 
                     Layout.fillWidth: true
                     spacing: 12
-                    visible: pcView.sectionExists(modelData)
-                             && (pcView.sectionVisible(modelData) || pcView.customizing)
+                    visible: pcView.sectionExists(modelData) && pcView.sectionVisible(modelData)
 
                     property string secKey: modelData
+
+                    opacity: 0
+                    Component.onCompleted: opacity = 1
+                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic } }
                     property bool secVisible: pcView.sectionVisible(modelData)
                     property string secView: pcView.sectionView(modelData)
                     SectionHeader {
                         Layout.fillWidth: true
-                        icon: sectionDelegate.secKey === "games" ? "game-controller"
-                              : sectionDelegate.secKey === "places" ? "folder"
-                              : (sectionDelegate.secKey === "frequent" ? "clock"
-                              : (sectionDelegate.secKey === "internal" ? "hard-drives"
-                              : (sectionDelegate.secKey === "external" ? "usb"
-                              : (sectionDelegate.secKey === "remotes" ? "plugs-connected" : "network"))))
-                        title: sectionDelegate.secKey === "games" ? qsTr("Recently Played")
-                               : sectionDelegate.secKey === "places" ? qsTr("Places")
-                               : (sectionDelegate.secKey === "frequent" ? qsTr("Frequent")
-                               : (sectionDelegate.secKey === "internal" ? qsTr("Internal Storage")
-                               : (sectionDelegate.secKey === "external" ? qsTr("External Storage")
-                               : (sectionDelegate.secKey === "remotes" ? qsTr("Remotes") : qsTr("Network Shares")))))
+                        icon: pcView.sectionIcon(sectionDelegate.secKey)
+                        title: pcView.sectionTitle(sectionDelegate.secKey)
                         subtitle: sectionDelegate.secKey === "games"
                                   ? theme.plural(pcView.recentGames.length, qsTr("1 game"), qsTr("%1 games"))
                                   : sectionDelegate.secKey === "external"
@@ -731,72 +866,22 @@ Item {
                             onSelected: function(v) { pcView.setGameArt(v); }
                             Accessible.name: qsTr("Game art")
                         }
-                        LoafButton {
-                            visible: pcView.customizing
-                                     && (sectionDelegate.secKey === "places" || sectionDelegate.secKey === "frequent" || sectionDelegate.secKey === "games")
-                            text: sectionDelegate.secView === "carousel" ? qsTr("Carousel") : qsTr("Grid")
-                            icon: sectionDelegate.secView === "carousel" ? "list" : "squares-four"
-                            variant: "tonal"
-                            onClicked: pcView.toggleSectionView(sectionDelegate.secKey)
-                        }
-
-                        LoafButton {
-                            visible: pcView.customizing
-                            icon: "caret-up"
-                            variant: "text"
-                            onClicked: pcView.moveSection(sectionDelegate.secKey, -1)
-                        }
-
-                        LoafButton {
-                            visible: pcView.customizing
-                            icon: "caret-down"
-                            variant: "text"
-                            onClicked: pcView.moveSection(sectionDelegate.secKey, 1)
-                        }
-
-                        LoafButton {
-                            visible: pcView.customizing
-                            icon: sectionDelegate.secVisible ? "x" : "plus"
-                            variant: sectionDelegate.secVisible ? "text" : qsTr("tonal")
-                            onClicked: pcView.toggleSectionVisibility(sectionDelegate.secKey)
-                        }
-                    }
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 52
-                        visible: pcView.customizing && !sectionDelegate.secVisible
-                        radius: theme.radiusM
-                        color: "transparent"
-                        border.color: theme.outlineAlpha(theme.outline)
-                        border.width: 1
-
-                        RowLayout {
-                            anchors.centerIn: parent
-                            spacing: 12
-                            Text {
-                                text: qsTr("Section hidden")
-                                color: theme.textMuted
-                                font.pixelSize: theme.fs(12)
-                            }
-                            LoafButton {
-                                text: qsTr("Restore")
-                                icon: "plus"
-                                variant: "tonal"
-                                onClicked: pcView.toggleSectionVisibility(sectionDelegate.secKey)
-                            }
-                        }
                     }
                     Item {
                         id: gamesBlock
                         Layout.fillWidth: true
                         visible: sectionDelegate.secVisible && sectionDelegate.secKey === "games"
+                        // Smaller than the bookshelf covers: this is a glance, not the shelf.
+                        readonly property int discWidth: 112
+                        readonly property int discHeight: Math.round(discWidth * 1.5) + 46
                         Layout.preferredHeight: !visible ? 0
-                            : (sectionDelegate.secView === "carousel" ? 8 + 210 + 46 + 8 : gamesFlow.implicitHeight + 8)
+                            : (sectionDelegate.secView === "carousel" ? discHeight + 16 : gamesFlow.implicitHeight + 8)
 
                         Component {
                             id: recentDisc
                             DiscCard {
                                 property var game: ({})
+                                coverWidth: gamesBlock.discWidth
                                 itemName: game.name || ""
                                 itemPath: game.path || ""
                                 itemIsDir: true
@@ -836,7 +921,7 @@ Item {
                             model: pcView.recentGames
                             delegate: Item {
                                 required property var modelData
-                                width: 140
+                                width: gamesBlock.discWidth
                                 height: gamesStrip.height
                                 Loader {
                                     y: 8
