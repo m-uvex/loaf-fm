@@ -30,7 +30,7 @@ Item {
     // square while pressed, on the fast spatial spring.
     Rectangle {
         anchors.fill: parent
-        radius: mouseArea.pressed ? Math.min(width, height) * 0.3 : Math.min(width, height) / 2
+        radius: mouseArea.pressed ? theme.scaledRadius(Math.min(width, height) * 0.3) : theme.pillRadius(width, height)
         color: mouseArea.pressed ? theme.secondaryContainer
              : (mouseArea.containsMouse ? theme.hoverOverlay : "transparent")
         border.width: button.activeFocus ? 2 : 0

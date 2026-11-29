@@ -14,7 +14,7 @@ CheckBox {
         x: control.leftPadding
         y: (control.height - height) / 2
         // Expressive: corners soften while pressed, on the fast spring.
-        radius: control.pressed ? 9 : 5
+        radius: theme.scaledRadius(control.pressed ? 9 : 5)
         Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
         color: control.checked ? theme.primary : "transparent"

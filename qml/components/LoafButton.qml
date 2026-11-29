@@ -37,7 +37,7 @@ Item {
     // M3 Expressive shape morph: round at rest, square when toggled on,
     // and corners tighten while pressed (small button: 8dp pressed, 12dp
     // selected), on the fast spatial spring.
-    readonly property real cornerRadius: mouse.pressed ? 8 : (checked ? 12 : height / 2)
+    readonly property real cornerRadius: mouse.pressed ? theme.scaledRadius(8) : (checked ? theme.scaledRadius(12) : theme.pillRadius(width, height))
 
     readonly property color bgColor: {
         switch (variant) {
