@@ -26,8 +26,9 @@ Timer { interval: 200; running: true; onTriggered: {
         }
         function find(item, predicate) {
             if (predicate(item)) return item;
-            for (var child of item.children || []) {
-                var found = find(child, predicate); if (found) return found;
+            var children = item.children || [];
+            for (var i = 0; i < children.length; ++i) {
+                var found = find(children[i], predicate); if (found) return found;
             }
             return null;
         }

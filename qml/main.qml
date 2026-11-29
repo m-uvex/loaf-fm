@@ -2593,6 +2593,13 @@ ApplicationWindow {
                         }
                         cancelReorder();
                     }
+                    // Keep itemAtIndex lookups in JS; Qt 6.4 qmlcachegen miscompiles QQuickItem* QVariant bindings.
+                    function insertionEdge() {
+                        var next = itemAtIndex(insertionIndex);
+                        var last = itemAtIndex(count - 1);
+                        return next ? next.x - spacing / 2
+                            : (last ? last.x + last.width + spacing / 2 : 0);
+                    }
                     onCountChanged: cancelReorder()
                     onVisibleChanged: if (!visible) cancelReorder()
                     Shortcut {
@@ -2623,13 +2630,7 @@ ApplicationWindow {
                         radius: theme.radiusFull
                         color: theme.primary
                         z: 1
-                        x: {
-                            var next = tabStrip.itemAtIndex(tabStrip.insertionIndex);
-                            var last = tabStrip.itemAtIndex(tabStrip.count - 1);
-                            var edge = (next ? next.x - tabStrip.spacing / 2
-                                : (last ? last.x + last.width + tabStrip.spacing / 2 : 0)) - tabStrip.contentX;
-                            return Math.max(0, Math.min(tabStrip.width - width, edge));
-                        }
+                        x: visible ? Math.max(0, Math.min(tabStrip.width - width, tabStrip.insertionEdge() - tabStrip.contentX)) : 0
                     }
 
                     add: Transition {
