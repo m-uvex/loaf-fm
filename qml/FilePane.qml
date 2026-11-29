@@ -771,6 +771,8 @@ Item {
     readonly property int cellH: Math.round(iconBox + 68 * chromeScale * theme.densityFactor)
     readonly property int listRowH: Math.round(38 * Math.max(0.85, Math.min(1.3, zoom)) * theme.densityFactor)
     readonly property int iconSize: Math.round(42 * zoom)
+    // Bookshelf covers follow the icon size; sqrt keeps the 4x-8x levels usable.
+    readonly property int discWidth: Math.round(140 * Math.sqrt(zoom))
     // Thumbnails are requested for the zoom being animated to, not every
     // step of the spring, so a zoom change loads each one once.
     readonly property int thumbBox: Math.round(46 * theme.zoom)
@@ -2947,7 +2949,7 @@ Item {
                         anchors.topMargin: 8
                         anchors.left: parent.left
                         anchors.right: parent.right
-                        height: 8 + 210 + 46 + 4
+                        height: 8 + Math.round(pane.discWidth * 1.5) + 46 + 4
                         orientation: ListView.Horizontal
                         clip: true
                         spacing: 16
@@ -3006,6 +3008,7 @@ Item {
                             DiscCard {
                                 id: disc
                                 y: 8
+                                coverWidth: pane.discWidth
                                 property var modelData: discCell.modelData
                                 itemSource: modelData.source || ""
                                 artMode: pane.bookshelfArt
