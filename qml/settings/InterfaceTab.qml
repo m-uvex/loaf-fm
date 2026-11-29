@@ -744,6 +744,7 @@ ColumnLayout {
 
             RowLayout {
                 spacing: 8
+                Layout.fillWidth: false
                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
 
                 LoafSegmented {

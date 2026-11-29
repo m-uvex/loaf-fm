@@ -98,6 +98,7 @@ RowLayout {
     // No maximumWidth: controls hug the card's trailing edge.
     RowLayout {
         id: controlSlot
+        Layout.fillWidth: false
         Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
         spacing: 10
     }

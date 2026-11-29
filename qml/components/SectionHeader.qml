@@ -55,6 +55,7 @@ Item {
 
         RowLayout {
             id: rightRow
+            Layout.fillWidth: false
             spacing: 8
             Layout.alignment: Qt.AlignVCenter
         }

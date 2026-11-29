@@ -2793,7 +2793,7 @@ ApplicationWindow {
                             }
                             Item {
                                 Layout.fillWidth: true
-                                height: parent.height
+                                Layout.fillHeight: true
                                 Text {
                                     id: tabLeftLabel
                                     anchors.verticalCenter: parent.verticalCenter
@@ -2809,15 +2809,15 @@ ApplicationWindow {
                             }
                             Rectangle {
                                 visible: tabDelegate.isSplit
-                                width: 1
-                                height: 16
+                                Layout.preferredWidth: 1
+                                Layout.preferredHeight: 16
                                 color: tabDelegate.current ? theme.secondaryContainerFg : theme.outlineAlpha(theme.outlineVariant)
                                 opacity: 0.35
                             }
                             Item {
                                 visible: tabDelegate.isSplit
                                 Layout.fillWidth: true
-                                height: parent.height
+                                Layout.fillHeight: true
                                 Text {
                                     id: tabRightLabel
                                     anchors.verticalCenter: parent.verticalCenter
@@ -4972,6 +4972,7 @@ ApplicationWindow {
                         name: placeRow.modelData.icon || "folder"
                         size: 16
                         color: placeRow.modelData.hidden ? theme.outline : theme.primary
+                        Layout.alignment: Qt.AlignVCenter
                     }
 
                     Text {

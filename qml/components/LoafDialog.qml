@@ -77,6 +77,10 @@ Popup {
             policy: dialogFlick.contentHeight > dialogFlick.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
         }
 
+        ColumnLayout {
+            id: dialogColumn
+            width: dialogFlick.width
+            spacing: 14
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
@@ -99,10 +103,6 @@ Popup {
             }
         }
 
-        ColumnLayout {
-            id: dialogColumn
-            width: dialogFlick.width
-            spacing: 14
 
 
             ColumnLayout {
