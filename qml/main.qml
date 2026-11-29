@@ -2635,7 +2635,7 @@ ApplicationWindow {
                         width: 3
                         height: tabStrip.height - 4
                         y: 2
-                        radius: theme.radiusFull
+                        radius: theme.pillRadius(width, height)
                         color: theme.primary
                         z: 1
                         x: visible ? Math.max(0, Math.min(tabStrip.width - width, tabStrip.insertionEdge() - tabStrip.contentX)) : 0

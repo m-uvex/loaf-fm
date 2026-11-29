@@ -891,7 +891,7 @@ Item {
                 visible: pane.selectedCount > 0
                 Layout.preferredHeight: 28
                 Layout.preferredWidth: gameSelLabel.implicitWidth + 20
-                radius: theme.radiusFull
+                radius: theme.pillRadius(width, height)
                 color: theme.primaryContainer
                 Text {
                     id: gameSelLabel
@@ -906,7 +906,7 @@ Item {
             Rectangle {
                 Layout.preferredHeight: 28
                 Layout.preferredWidth: gameCountLabel.implicitWidth + 18
-                radius: theme.radiusFull
+                radius: theme.pillRadius(width, height)
                 color: theme.surfaceContainerHigh
                 Text {
                     id: gameCountLabel
@@ -2652,6 +2652,7 @@ Item {
             }
             }
                 }
+            }
 
             ListView {
                 id: bookshelfView
@@ -2699,7 +2700,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 height: 24
                                 width: othersCount.implicitWidth + 16
-                                radius: theme.radiusFull
+                                radius: theme.pillRadius(width, height)
                                 color: theme.surfaceContainerHigh
                                 Text {
                                     id: othersCount
@@ -3048,7 +3049,6 @@ Item {
                         }
                     }
                 }
-            }
             }
         }
     }
