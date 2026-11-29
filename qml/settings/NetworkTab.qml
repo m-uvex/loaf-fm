@@ -119,7 +119,7 @@ ColumnLayout {
         SettingRow {
             icon: "plus-circle"
             title: root.profiles.length === 0 ? qsTr("No saved drives yet") : qsTr("Add a drive")
-            subtitle: qsTr("SMB, SFTP, WebDAV or cloud storage. Mounted drives also show in the sidebar")
+            subtitle: qsTr("SMB, SFTP, WebDAV or cloud storage")
 
             LoafButton {
                 text: qsTr("Add Drive")

@@ -159,6 +159,7 @@ ColumnLayout {
             required property var modelData
             visible: root.groupHasMatches(modelData)
             title: modelData.title
+            collapsible: true
             subtitle: modelData.subtitle
             icon: modelData.icon
 

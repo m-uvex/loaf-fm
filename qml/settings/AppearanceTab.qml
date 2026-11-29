@@ -60,7 +60,6 @@ ColumnLayout {
             visible: root.matchTheme
             icon: "circle-half"
             title: qsTr("Color scheme")
-            subtitle: qsTr("Follow system preferences, or force dark or light theme")
 
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
@@ -172,7 +171,7 @@ ColumnLayout {
                 && theme.availableWallpaperPaletteSources.length > 0
             icon: "image"
             title: qsTr("Wallpaper palette source")
-            subtitle: qsTr("Read generated palette JSON or KDE accent colors on startup")
+            subtitle: qsTr("Where the wallpaper colors are read from")
 
             LoafSelect {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact)
@@ -205,7 +204,7 @@ ColumnLayout {
                 ? qsTr("Disabled in low-power mode")
                 : (theme.backgroundOpacity < 0.999 && !nativeBridge.alphaBuffer
                     ? qsTr("Restart Loaf to apply transparency")
-                    : qsTr("Fades the window itself so the desktop shows through margins and gaps"))
+                    : qsTr("Lets the desktop show through"))
 
             LoafSlider {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
@@ -228,7 +227,7 @@ ColumnLayout {
             title: qsTr("Panel backing opacity")
             subtitle: theme.lowPower
                 ? qsTr("Disabled in low-power mode")
-                : qsTr("Fades file panes, sidebar and cards while keeping text and icons solid")
+                : qsTr("Also used for menus")
 
             LoafSlider {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
@@ -243,55 +242,26 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { visible: root.matchOpacity }
-
-        SettingRow {
-            visible: root.matchOpacity
-            icon: "stack"
-            title: qsTr("Submenu translucency")
-            subtitle: theme.lowPower
-                ? qsTr("Disabled in low-power mode")
-                : qsTr("Uses panel backing opacity for menus and submenus")
-
-            LoafSwitch {
-                checked: theme.submenuEffects
-                enabled: !theme.lowPower
-                Accessible.name: qsTr("Submenu translucency")
-                onToggled: function(c) { theme.submenuEffects = c; }
-            }
-        }
-
         SettingDivider { visible: root.matchOpacity && root.matchOutlines }
 
         SettingRow {
             visible: root.matchOutlines
             icon: "frame-corners"
             title: qsTr("Outlines")
-            subtitle: qsTr("Draw borders around floating pills, cards and inputs. Intensity controls how strong they read")
-
-            LoafSwitch {
-                checked: theme.showOutlines
-                onToggled: function(c) { theme.showOutlines = c; }
-            }
-        }
-
-        SettingDivider { visible: root.matchOutlines && theme.showOutlines }
-
-        SettingRow {
-            visible: root.matchOutlines && theme.showOutlines
-            icon: "squares-four"
-            title: qsTr("Outline intensity")
-            subtitle: qsTr("How visible the outline borders are, from faint to strong")
+            subtitle: qsTr("Borders around cards, pills and inputs. 0 turns them off")
 
             LoafSlider {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
-                from: 10.0
-                to: 100.0
+                from: 0
+                to: 100
                 stepSize: 5
-                value: theme.outlineIntensity
-                enabled: theme.showOutlines
-                accessibleName: qsTr("Outline intensity")
-                onMoved: function(v) { theme.outlineIntensity = v; }
+                value: theme.showOutlines ? theme.outlineIntensity : 0
+                customValueText: value <= 0 ? qsTr("Off") : Math.round(value) + "%"
+                accessibleName: qsTr("Outlines")
+                onMoved: function(v) {
+                    theme.showOutlines = v > 0;
+                    if (v > 0) theme.outlineIntensity = Math.max(10, v);
+                }
             }
         }
     }
@@ -307,7 +277,6 @@ ColumnLayout {
             visible: theme.showExperimentalIcons && root.matchIconStyle
             icon: "app-window"
             title: qsTr("Icon set")
-            subtitle: qsTr("Phosphor, system desktop theme, GNOME Adwaita, or installed icon theme")
 
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
@@ -331,7 +300,6 @@ ColumnLayout {
             visible: theme.showExperimentalIcons && theme.iconSource === "custom" && root.matchIconStyle
             icon: "folder-simple"
             title: qsTr("Icon theme")
-            subtitle: qsTr("Any icon theme installed on this system")
 
             LoafSelect {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 260
@@ -353,7 +321,6 @@ ColumnLayout {
             visible: theme.iconSource === "phosphor" && root.matchIconWeight
             icon: "text-b"
             title: qsTr("Icon weight")
-            subtitle: qsTr("Stroke thickness and styling variant for Phosphor icons")
 
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
@@ -380,7 +347,7 @@ ColumnLayout {
             visible: root.matchIconColor
             icon: "drop-half"
             title: qsTr("Colorize icons")
-            subtitle: qsTr("Tint all icons, files, folders or none with the icon color")
+            subtitle: qsTr("Which icons get tinted")
 
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
@@ -402,7 +369,6 @@ ColumnLayout {
             visible: root.matchIconColor && theme.iconColorMode !== "none"
             icon: "drop"
             title: qsTr("Icon color")
-            subtitle: qsTr("Foreground Material color used for the colorized file-view icons")
 
             RowLayout {
                 spacing: 10
@@ -464,7 +430,6 @@ ColumnLayout {
         SettingRow {
             icon: "arrow-u-up-left"
             title: qsTr("Back and forward buttons")
-            subtitle: qsTr("Show both navigation arrows, only Forward when available, or hide them")
 
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
@@ -486,7 +451,6 @@ ColumnLayout {
         SettingRow {
             icon: "tabs"
             title: qsTr("New tab button")
-            subtitle: qsTr("Show the quick New Tab action on the top bar (Ctrl+T)")
 
             LoafSwitch {
                 checked: theme.showNewTabButton
@@ -499,7 +463,6 @@ ColumnLayout {
         SettingRow {
             icon: "app-window"
             title: qsTr("New window button")
-            subtitle: qsTr("Show the quick New Window action on the top bar (Ctrl+N)")
 
             LoafSwitch {
                 checked: theme.showNewWindowButton
@@ -512,7 +475,6 @@ ColumnLayout {
         SettingRow {
             icon: "bread"
             title: qsTr("Path bar display")
-            subtitle: qsTr("Choose between clickable breadcrumb chips or raw editable path text")
 
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
@@ -539,7 +501,7 @@ ColumnLayout {
             visible: root.matchMenus
             icon: "list-bullets"
             title: qsTr("Context menu layout")
-            subtitle: qsTr("Minimal hides common shortcuts like cut, copy, and delete to keep menus compact")
+            subtitle: qsTr("Minimal hides cut, copy and delete")
 
             RowLayout {
                 spacing: 8
@@ -579,7 +541,6 @@ ColumnLayout {
             visible: root.matchMenus
             icon: "sidebar-simple"
             title: qsTr("Navigation sidebar")
-            subtitle: qsTr("Reorder, pin, or hide drives, standard locations, and custom bookmarks")
 
             LoafButton {
                 text: qsTr("Customize Sidebar…")
@@ -595,7 +556,6 @@ ColumnLayout {
             visible: root.matchMenus
             icon: "hard-drive"
             title: qsTr("Show internal drives")
-            subtitle: qsTr("Display internal storage disks and partitions in the navigation rail")
 
             LoafSwitch {
                 checked: theme.sidebarShowInternalDrives

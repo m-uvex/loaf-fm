@@ -41,7 +41,7 @@ ColumnLayout {
             visible: root.matchIcons
             icon: "shapes"
             title: qsTr("Extended icon styles")
-            subtitle: qsTr("Unlock system desktop themes, Adwaita vector icons, and third-party icon packs in Appearance settings")
+            subtitle: qsTr("Adds the icon set picker to Appearance")
 
             LoafSwitch {
                 id: expIconSwitch
@@ -56,7 +56,7 @@ ColumnLayout {
             visible: root.matchArchives
             icon: "archive"
             title: qsTr("Advanced archive formats")
-            subtitle: qsTr("Enable specialized compression algorithms (.7z, .tar.bz2, .tar.xz, .tar.zst, .cpio) in Compress menus")
+            subtitle: qsTr(".7z, .tar.xz, .tar.zst and more in Compress")
 
             LoafSwitch {
                 id: expArchSwitch
@@ -71,7 +71,7 @@ ColumnLayout {
             visible: root.matchShareLink
             icon: "broadcast"
             title: qsTr("P2P share via link")
-            subtitle: qsTr("Serve files directly from your machine using an encrypted Cloudflare tunnel and unlock the Share settings tab")
+            subtitle: qsTr("Share files from your machine over a Cloudflare tunnel")
 
             LoafSwitch {
                 id: shareViaLinkSwitch

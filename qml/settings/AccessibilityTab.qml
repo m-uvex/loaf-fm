@@ -44,7 +44,6 @@ ColumnLayout {
             visible: root.matchHighContrast
             icon: "circle-half"
             title: qsTr("High contrast")
-            subtitle: qsTr("Increase contrast across all text, borders, and interactive surfaces for improved readability")
 
             LoafSwitch {
                 checked: theme.highContrast
@@ -58,7 +57,7 @@ ColumnLayout {
             visible: root.matchTooltips
             icon: "chat-teardrop-text"
             title: qsTr("Show tooltips")
-            subtitle: qsTr("Reveal a hover label after one second on controls that only show an icon")
+            subtitle: qsTr("On icon-only buttons")
 
             LoafSwitch {
                 checked: theme.showTooltips
@@ -78,7 +77,6 @@ ColumnLayout {
             visible: root.matchMotion
             icon: "sparkle"
             title: qsTr("Reduce motion")
-            subtitle: qsTr("Disable spring animations, slide transitions, and layout micro-effects")
 
             LoafSwitch {
                 checked: theme.reduceMotionSetting
@@ -92,7 +90,6 @@ ColumnLayout {
             visible: root.matchShapes
             icon: "shapes"
             title: qsTr("Background decorative shapes")
-            subtitle: qsTr("Display floating ambient gradient shapes in the window background")
 
             LoafSwitch {
                 checked: theme.showBackgroundShapes

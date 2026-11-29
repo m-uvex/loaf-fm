@@ -43,7 +43,6 @@ ColumnLayout {
             visible: root.matchFontChoice
             icon: "text-t"
             title: qsTr("Font chooser")
-            subtitle: qsTr("Choose the interface typography (System uses the default desktop font)")
 
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
@@ -62,7 +61,6 @@ ColumnLayout {
             visible: root.matchFontChoice && theme.fontChoice === "custom"
             icon: "text-aa"
             title: qsTr("Custom font family")
-            subtitle: qsTr("Pick any installed system font for the interface")
 
             LoafSelect {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 260
@@ -83,7 +81,7 @@ ColumnLayout {
             visible: root.matchFontChoice
             icon: "code"
             title: qsTr("Monospace font")
-            subtitle: qsTr("Font used for paths, permissions, checksums, and terminal commands")
+            subtitle: qsTr("Used for paths, checksums and commands")
 
             LoafSelect {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 260
@@ -104,7 +102,6 @@ ColumnLayout {
             visible: root.matchFontChoice
             icon: "text-b"
             title: qsTr("Font weight")
-            subtitle: qsTr("Adjust text stroke weight from light to bold across the interface")
 
             LoafSlider {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
@@ -124,7 +121,6 @@ ColumnLayout {
             visible: root.matchTextScale
             icon: "text-aa"
             title: qsTr("Text scaling")
-            subtitle: qsTr("Adjust font sizing proportionally across panes, sidebars, and dialogs")
 
             LoafSlider {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
@@ -142,14 +138,13 @@ ColumnLayout {
     SettingCard {
         visible: root.matchLanguage
         title: qsTr("Language")
-        subtitle: core.language_overridden_by_env() ? qsTr("Set by the LOAF_LANG environment variable") : qsTr("Applies immediately")
         icon: "translate"
 
         SettingRow {
             visible: true
             icon: "translate"
-            title: qsTr("Language")
-            subtitle: core.language_overridden_by_env() ? qsTr("Set by the LOAF_LANG environment variable") : qsTr("Applies immediately")
+            title: qsTr("Interface language")
+            subtitle: core.language_overridden_by_env() ? qsTr("Set by the LOAF_LANG environment variable") : ""
 
             LoafSelect {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 260

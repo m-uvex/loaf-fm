@@ -9,7 +9,8 @@ Rectangle {
     property string title: ""
     property string subtitle: ""
     property string icon: ""
-    property bool collapsible: root.title.length > 0
+    // Only long cards opt in; short ones stay open without a chevron.
+    property bool collapsible: false
     property bool collapsed: false
     property alias headerActions: headerActionsSlot.data
 
@@ -99,7 +100,8 @@ Rectangle {
                     }
 
                     Text {
-                        visible: !root.isCompact && root.subtitle.length > 0
+                        // Card subtitles are no longer shown; rows carry the detail.
+                        visible: false
                         text: root.subtitle
                         color: theme.textMuted
                         font.pixelSize: theme.fs(12)

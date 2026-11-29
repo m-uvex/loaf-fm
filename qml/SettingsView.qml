@@ -23,7 +23,7 @@ Item {
         var t = [
             { id: "appearance", index: 0, name: qsTr("Appearance"), iconName: "palette", subtitle: qsTr("Theme, surfaces, icons, top bar and sidebar") },
             { id: "text", index: 1, name: qsTr("Text & Language"), iconName: "text-aa", subtitle: qsTr("Fonts, text size and interface language") },
-            { id: "files", index: 2, name: qsTr("Files & Views"), iconName: "squares-four", subtitle: qsTr("Density, icon size, thumbnails and what shows in folders") },
+            { id: "files", index: 2, name: qsTr("Files & Views"), iconName: "squares-four", subtitle: qsTr("Density, thumbnails and search") },
             { id: "behavior", index: 3, name: qsTr("Behavior"), iconName: "cursor-click", subtitle: qsTr("Opening, mouse and scrolling, and startup") },
             { id: "apps", index: 4, name: qsTr("Default Apps"), iconName: "app-window", subtitle: qsTr("Terminal, file type handlers and integrations") },
             { id: "accessibility", index: 5, name: qsTr("Accessibility"), iconName: "person-arms-spread", subtitle: qsTr("Contrast, tooltips, motion and performance") },

@@ -122,7 +122,7 @@ ColumnLayout {
             visible: root.matchTerminal
             icon: "terminal"
             title: qsTr("Terminal emulator")
-            subtitle: qsTr("Used by Open in Terminal; System default follows your desktop settings")
+            subtitle: qsTr("Used by Open in Terminal")
 
             LoafSelect {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 320
@@ -138,6 +138,7 @@ ColumnLayout {
     SettingCard {
         visible: root.matchDefaultApps
         title: qsTr("File Types")
+        collapsible: true
         subtitle: qsTr("Which app opens each kind of file")
         icon: "app-window"
 
@@ -179,11 +180,14 @@ ColumnLayout {
             }
         }
 
-        SettingRow {
+        Text {
             visible: root.matchDefaultApps
-            icon: "info"
-            title: qsTr("Other file types")
-            subtitle: qsTr("Less common types show up here once you open one in Loaf")
+            Layout.fillWidth: true
+            Layout.topMargin: 10
+            wrapMode: Text.Wrap
+            color: theme.textMuted
+            font.pixelSize: theme.fs(11)
+            text: qsTr("Less common types show up here once you open one in Loaf.")
         }
     }
 
@@ -198,7 +202,7 @@ ColumnLayout {
             visible: root.matchSgdb
             icon: "game-controller"
             title: qsTr("SteamGridDB API key")
-            subtitle: qsTr("Used to fetch game covers and names for Bookshelf view. Leave empty to use local metadata only.")
+            subtitle: qsTr("Game covers and names for Bookshelf view. Optional")
 
             LoafTextField {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 320

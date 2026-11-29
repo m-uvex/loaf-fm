@@ -47,7 +47,6 @@ ColumnLayout {
             visible: root.matchOpenDirs
             icon: "folder-open"
             title: qsTr("Open folders in")
-            subtitle: qsTr("Where newly clicked directories should navigate")
 
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
@@ -68,7 +67,6 @@ ColumnLayout {
             visible: root.matchClickToOpen
             icon: "cursor-click"
             title: qsTr("Click to open")
-            subtitle: qsTr("Choose whether a single click or a double click opens files and folders")
 
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
@@ -87,7 +85,6 @@ ColumnLayout {
             visible: root.matchArchives
             icon: "archive"
             title: qsTr("Open archives on Enter")
-            subtitle: qsTr("Choose whether pressing Enter or double-clicking an archive browses, extracts, or opens it")
 
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
@@ -107,7 +104,7 @@ ColumnLayout {
             visible: root.matchNewWindow
             icon: "app-window"
             title: qsTr("Open in new window")
-            subtitle: qsTr("Open folders in a new window instead of a tab in the running instance")
+            subtitle: qsTr("Otherwise opens as a tab in the running window")
 
             LoafSwitch {
                 checked: typeof core !== "undefined" && core ? core.get_setting("openInNewWindow") !== "false" : true
@@ -127,7 +124,7 @@ ColumnLayout {
             visible: root.matchDrag
             icon: "cursor-click"
             title: qsTr("Left-click drag action")
-            subtitle: qsTr("Choose whether dragging on empty space creates a selection box or pans the view")
+            subtitle: qsTr("Dragging on empty space")
 
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
@@ -146,7 +143,7 @@ ColumnLayout {
             visible: root.matchScrollStrength
             icon: "sliders-horizontal"
             title: qsTr("Scroll strength")
-            subtitle: qsTr("Adjust wheel and touchpad scrolling sensitivity (33% is original speed)")
+            subtitle: qsTr("33% is the default speed")
 
             LoafSlider {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
@@ -167,7 +164,7 @@ ColumnLayout {
             visible: root.matchRename
             icon: "pencil-simple-line"
             title: qsTr("Click selected item to rename")
-            subtitle: qsTr("Clicking an already selected item triggers inline renaming (F2 always renames)")
+            subtitle: qsTr("F2 always renames")
 
             LoafSwitch {
                 checked: theme.clickToRename
@@ -187,7 +184,7 @@ ColumnLayout {
             visible: root.matchSession
             icon: "clock-counter-clockwise"
             title: qsTr("Restore session on launch")
-            subtitle: qsTr("Automatically reopen tabs, visited folders, and split panes on startup")
+            subtitle: qsTr("Reopen tabs and split panes on launch")
 
             LoafSwitch {
                 checked: typeof core !== "undefined" && core ? core.get_setting("restoreSession") !== "false" : true

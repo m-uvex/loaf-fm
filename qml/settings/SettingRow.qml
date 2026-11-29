@@ -11,6 +11,7 @@ RowLayout {
 
     property string title: ""
     property string subtitle: ""
+    // Kept for compatibility; rows no longer draw an icon.
     property string icon: ""
 
     readonly property bool isCompact: (typeof settingsView !== "undefined" && settingsView.isCompact) || root.width < 460
@@ -28,38 +29,6 @@ RowLayout {
         Layout.minimumWidth: 0
         spacing: 12
         Layout.alignment: Qt.AlignVCenter
-
-        Item {
-            visible: root.icon.length > 0
-            Layout.preferredWidth: 24
-            Layout.preferredHeight: 24
-            Layout.alignment: Qt.AlignVCenter
-
-            Item {
-                id: iconWrapper
-                anchors.centerIn: parent
-                width: parent.width
-                height: parent.height
-
-                LoafIcon {
-                    id: rowIcon
-                    anchors.centerIn: parent
-                    name: root.icon
-                    size: root.isCompact ? 18 : 20
-                    color: theme.primary
-                    scale: rowMouse.containsMouse ? 1.15 : 1.0
-
-                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                }
-
-                MouseArea {
-                    id: rowMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    acceptedButtons: Qt.NoButton
-                }
-            }
-        }
 
         ColumnLayout {
             Layout.fillWidth: true
