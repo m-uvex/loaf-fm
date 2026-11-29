@@ -31,7 +31,6 @@ pub struct ShareItem {
     pub error_message: Option<String>,
     pub bytes_sent: u64,
     pub download_count: u32,
-    pub provider: String,
     pub links: Vec<ShareLink>,
     #[serde(skip)]
     pub temp_file_to_delete: Option<PathBuf>,
@@ -251,9 +250,6 @@ pub struct CreateShareParams {
     pub password: String,
     pub expiration_hours: u32, // 0 for none
     pub throttle_kbps: u32,    // 0 for unlimited
-    /// "tunnel" exposes the share through a Cloudflare quick tunnel; "lan"
-    /// serves it straight from this machine's network addresses.
-    pub provider: String,
 }
 
 /// Spawns the sharing pipeline in background thread.
@@ -276,14 +272,7 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         return Err(Message::key(MessageKey::ShareErrorNoFiles).to_string());
     }
 
-    let lan = params.provider == "lan";
-    let cloudflared_bin = if lan {
-        None
-    } else {
-        Some(find_cloudflared().ok_or_else(|| {
-            Message::key(MessageKey::ShareErrorCloudflaredMissing).to_string()
-        })?)
-    };
+    let cloudflared_bin = find_cloudflared();
 
     // Determine target file to serve
     let single = params.paths.len() == 1;
@@ -383,17 +372,13 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
     };
     let file_size: u64 = roots.iter().map(|(_, p)| tree_size(p)).sum();
 
-    // Tunnel shares only listen on loopback; local shares listen on every
-    // interface so other devices can reach them.
-    // Local shares prefer a fixed port range so one firewall rule covers them.
-    let listener = if lan {
-        (LAN_PORT_FIRST..=LAN_PORT_LAST)
-            .find_map(|p| TcpListener::bind(("0.0.0.0", p)).ok())
-            .map(Ok)
-            .unwrap_or_else(|| TcpListener::bind("0.0.0.0:0"))
-    } else {
-        TcpListener::bind("127.0.0.1:0")
-    };
+    // Listen on every interface so devices on the network or a VPN can
+    // reach the share directly; a fixed port range lets one firewall rule
+    // cover it. The tunnel connects through loopback.
+    let listener = (LAN_PORT_FIRST..=LAN_PORT_LAST)
+        .find_map(|p| TcpListener::bind(("0.0.0.0", p)).ok())
+        .map(Ok)
+        .unwrap_or_else(|| TcpListener::bind("0.0.0.0:0"));
     let listener = listener.map_err(|e| {
         Message::key(MessageKey::ShareErrorBindPort)
             .text(e.to_string())
@@ -439,7 +424,6 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         error_message: None,
         bytes_sent: 0,
         download_count: 0,
-        provider: params.provider.clone(),
         links: Vec::new(),
         temp_file_to_delete: temp_file.clone(),
     };
@@ -475,36 +459,37 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
     let srv_stop = stop_flag.clone();
     thread::spawn(move || share_server::run(listener, ctx, srv_stop));
 
-    let (child, links) = if let Some(bin) = cloudflared_bin {
-        match start_tunnel(&bin, local_port, &stop_flag) {
-            Ok((child, base)) => {
-                let link = ShareLink {
-                    label: "Public link".into(),
+    // Public tunnel link first, then every direct address. A tunnel failure
+    // still leaves the direct links working.
+    let mut links: Vec<ShareLink> = Vec::new();
+    let mut child = None;
+    let mut tunnel_error = None;
+    match cloudflared_bin {
+        Some(bin) => match start_tunnel(&bin, local_port, &stop_flag) {
+            Ok((c, base)) => {
+                child = Some(c);
+                links.push(ShareLink {
+                    label: "Internet".into(),
                     kind: "internet".into(),
                     url: format!("{}/s/{}/", base, token),
-                };
-                (Some(child), vec![link])
+                });
             }
-            Err(e) => {
-                get_manager().stop_share(&share_id);
-                return Err(e);
-            }
+            Err(e) => tunnel_error = Some(e),
+        },
+        None => {
+            tunnel_error = Some(Message::key(MessageKey::ShareErrorCloudflaredMissing).to_string())
         }
-    } else {
-        let links: Vec<ShareLink> = netaddr::usable_addresses()
-            .into_iter()
-            .map(|a| ShareLink {
-                url: format!("http://{}:{}/s/{}/", a.ip, local_port, token),
-                label: a.label,
-                kind: a.kind,
-            })
-            .collect();
-        if links.is_empty() {
-            get_manager().stop_share(&share_id);
-            return Err(Message::key(MessageKey::ShareErrorNoNetwork).to_string());
-        }
-        (None, links)
-    };
+    }
+    links.extend(netaddr::usable_addresses().into_iter().map(|a| ShareLink {
+        url: format!("http://{}:{}/s/{}/", a.ip, local_port, token),
+        label: a.label,
+        kind: a.kind,
+    }));
+    if links.is_empty() {
+        get_manager().stop_share(&share_id);
+        return Err(tunnel_error
+            .unwrap_or_else(|| Message::key(MessageKey::ShareErrorNoNetwork).to_string()));
+    }
     let direct_url = links[0].url.clone();
 
     // Save active handle

@@ -10,7 +10,6 @@ LoafDialog {
     id: dialog
 
     property string phase: "loading" // "loading", "ready", "error"
-    property string provider: "tunnel"
     property string errorText: ""
     property var links: []
     property int linkIndex: 0
@@ -24,8 +23,7 @@ LoafDialog {
     dialogWidth: 400
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
-    function showLoading(prov) {
-        provider = prov;
+    function showLoading() {
         phase = "loading";
         links = [];
         linkIndex = 0;
@@ -134,9 +132,7 @@ LoafDialog {
             wrapMode: Text.WordWrap
             color: theme.textMuted
             font.pixelSize: theme.fs(14)
-            text: dialog.provider === "lan"
-                ? qsTr("Starting a server on your network…")
-                : qsTr("Opening a secure tunnel. This can take a few seconds…")
+            text: qsTr("Starting the share and opening a public tunnel. This can take a few seconds…")
         }
 
         RowLayout {

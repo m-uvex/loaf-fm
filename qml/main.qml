@@ -3427,13 +3427,12 @@ ApplicationWindow {
                         text: qsTr("Share via Link"),
                         icon: "link",
                         action: function() {
-                            var lan = theme.shareProvider === "lan";
-                            if (!lan && !core.is_cloudflared_installed()) {
+                            if (!core.is_cloudflared_installed()) {
                                 window.toast("info", qsTr("Installing Cloudflare Tunnel agent..."));
                                 core.install_cloudflared();
                             }
                             shareDialogLoader.active = true;
-                            shareDialogLoader.item.showLoading(lan ? "lan" : "tunnel");
+                            shareDialogLoader.item.showLoading();
                             core.start_share(JSON.stringify(paths));
                         }
                     });

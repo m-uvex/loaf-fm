@@ -55,7 +55,7 @@ Item {
     property bool showAdvancedArchives: false
     property bool shareViaLinkEnabled: false
     property bool smbAutoDiscovery: true
-    property string shareProvider: "local" // "local" (Cloudflare Tunnel), "lan" (local network only), "cloud" (Loaf Cloud - coming soon)
+    property string shareProvider: "local" // "local" (Cloudflare Tunnel), "cloud" (Loaf Cloud - coming soon)
     property bool shareCompressFolders: true
     property bool shareCompressFiles: false
     property string shareCompressFormat: "zip" // "zip", "7z", "tar.gz"

@@ -50,20 +50,17 @@ ColumnLayout {
         SettingRow {
             icon: "hard-drives"
             title: qsTr("Provider")
-            subtitle: theme.shareProvider === "lan"
-                ? qsTr("Served straight from this computer to devices on your network or VPN, never the internet")
-                : qsTr("A public link through a Cloudflare tunnel, served from this computer")
+            subtitle: qsTr("Host directly from your machine or use hosted cloud relay")
 
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
-                    { value: "local", label: qsTr("Internet"), icon: "globe-hemisphere-west" },
-                    { value: "lan", label: qsTr("Local"), icon: "wifi-high" },
-                    { value: "cloud", label: qsTr("Loaf Cloud (Soon)"), shortLabel: qsTr("Cloud"), icon: "cloud", disabled: true }
+                    { value: "local", label: qsTr("Own Machine"), icon: "desktop" },
+                    { value: "cloud", label: qsTr("Loaf Cloud (Soon)"), icon: "cloud", disabled: true }
                 ]
                 value: theme.shareProvider
                 onSelected: function(v) {
-                    if (v === "local" || v === "lan") theme.shareProvider = v;
+                    if (v === "local") theme.shareProvider = "local";
                 }
             }
         }
@@ -212,7 +209,7 @@ ColumnLayout {
     // Settings below only apply to "local" provider
     // 3. Compression & Archives Card
     SettingCard {
-        visible: theme.shareProvider !== "cloud" && root.matchCompression
+        visible: theme.shareProvider === "local" && root.matchCompression
         title: qsTr("Compression & Archives")
         subtitle: qsTr("Per-type compression options and optional archive password protection")
         icon: "archive"
@@ -290,14 +287,13 @@ ColumnLayout {
 
     // 4. Advanced Category Card (Collapsed by default)
     SettingCard {
-        visible: theme.shareProvider !== "cloud" && root.matchAdvanced
+        visible: theme.shareProvider === "local" && root.matchAdvanced
         title: qsTr("Advanced")
         subtitle: qsTr("Cloudflare tunnel daemon status, link expiration, and bandwidth throttle")
         icon: "sliders"
         collapsed: true
 
         SettingRow {
-            visible: theme.shareProvider !== "lan"
             icon: "cloud"
             title: qsTr("Cloudflare tunnel agent")
             subtitle: (typeof core !== "undefined" && core && core.cloudflared_ready)
@@ -343,7 +339,7 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { visible: theme.shareProvider !== "lan" }
+        SettingDivider {}
 
         SettingRow {
             icon: "timer"

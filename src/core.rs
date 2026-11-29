@@ -3738,11 +3738,6 @@ impl qobject::LoafCore {
             password,
             expiration_hours,
             throttle_kbps,
-            provider: if self.get_setting(&q("shareProvider")).to_string() == "lan" {
-                "lan".to_string()
-            } else {
-                "tunnel".to_string()
-            },
         };
 
         let thread = self.qt_thread();
