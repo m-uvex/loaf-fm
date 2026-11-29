@@ -1,7 +1,7 @@
 use crate::archive;
 use crate::message::{Message, MessageKey};
-use crate::share_server;
 use crate::netaddr;
+use crate::share_server;
 use crate::util;
 use std::collections::HashMap;
 use std::fs::File;
@@ -471,7 +471,7 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
                 links.push(ShareLink {
                     label: "Internet".into(),
                     kind: "internet".into(),
-                    url: format!("{}/s/{}/", base, token),
+                    url: format!("{}/{}/", base, token),
                 });
             }
             Err(e) => tunnel_error = Some(e),
@@ -481,7 +481,7 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         }
     }
     links.extend(netaddr::usable_addresses().into_iter().map(|a| ShareLink {
-        url: format!("http://{}:{}/s/{}/", a.ip, local_port, token),
+        url: format!("http://{}:{}/{}/", a.ip, local_port, token),
         label: a.label,
         kind: a.kind,
     }));
@@ -601,12 +601,17 @@ fn start_tunnel(
             Err(Message::key(MessageKey::ShareErrorTimeout).to_string())
         }
     }
-
 }
 
-/// 128-bit URL token from the kernel RNG, falling back to clock and pid noise.
+/// Characters for share codes: lowercase letters and digits without the
+/// look-alikes 0/o, 1/l/i, so codes are easy to read out and type.
+const CODE_ALPHABET: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
+const CODE_LEN: usize = 6;
+
+/// Short share code from the kernel RNG, falling back to clock and pid noise.
+/// About 887 million combinations; the server rate limits wrong guesses.
 fn random_token() -> String {
-    let mut buf = [0u8; 16];
+    let mut buf = [0u8; 32];
     let ok = File::open("/dev/urandom")
         .and_then(|mut f| f.read_exact(&mut buf))
         .is_ok();
@@ -615,9 +620,20 @@ fn random_token() -> String {
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_nanos();
-        buf = (now ^ ((std::process::id() as u128) << 64)).to_le_bytes();
+        let seed = (now ^ ((std::process::id() as u128) << 64)).to_le_bytes();
+        buf[..16].copy_from_slice(&seed);
+        buf[16..].copy_from_slice(&seed);
     }
-    buf.iter().map(|b| format!("{:02x}", b)).collect()
+    // Rejection sampling keeps every character equally likely.
+    let n = CODE_ALPHABET.len() as u8;
+    let limit = 256 - (256 % n as u16) as u16;
+    buf.iter()
+        .filter(|b| (**b as u16) < limit)
+        .take(CODE_LEN)
+        .map(|b| CODE_ALPHABET[(b % n) as usize] as char)
+        .chain(std::iter::repeat('x'))
+        .take(CODE_LEN)
+        .collect()
 }
 
 fn tree_size(path: &std::path::Path) -> u64 {

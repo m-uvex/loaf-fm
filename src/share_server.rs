@@ -13,6 +13,8 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+const MAX_MISSES_PER_MINUTE: u32 = 30;
+
 const PAGE_HTML: &str = include_str!("share_web/index.html");
 const PAGE_CSS: &str = include_str!("share_web/share.css");
 const PAGE_JS: &str = include_str!("share_web/share.js");
@@ -40,6 +42,7 @@ pub struct ServerContext {
     pub on_download: Box<dyn Fn() + Send + Sync>,
     jobs: Mutex<HashMap<String, PackJob>>,
     job_counter: AtomicU64,
+    misses: Mutex<(Instant, u32)>,
 }
 
 #[derive(Clone)]
@@ -69,7 +72,20 @@ impl ServerContext {
             on_download,
             jobs: Mutex::new(HashMap::new()),
             job_counter: AtomicU64::new(0),
+            misses: Mutex::new((Instant::now(), 0)),
         }
+    }
+
+    /// Records a request with a wrong share code. Returns true once there have
+    /// been too many in the current minute, which keeps short codes from being
+    /// guessed.
+    fn note_miss(&self) -> bool {
+        let mut m = self.misses.lock().unwrap();
+        if m.0.elapsed() > Duration::from_secs(60) {
+            *m = (Instant::now(), 0);
+        }
+        m.1 += 1;
+        m.1 > MAX_MISSES_PER_MINUTE
     }
 
     /// Deletes every archive packed for visitors.
@@ -187,15 +203,27 @@ fn handle_client(mut stream: TcpStream, ctx_arc: Arc<ServerContext>) {
         return;
     }
 
-    let base = format!("/s/{}", ctx.token);
-    if req.path == base {
-        redirect(&mut stream, &format!("{}/", base));
+    // The share lives at /<code>/. Codes are typed by hand, so case is
+    // ignored, and wrong guesses are rate limited.
+    let rest = req.path.trim_start_matches('/');
+    let (code, sub) = rest.split_once('/').unwrap_or((rest, ""));
+    if !code.eq_ignore_ascii_case(&ctx.token) {
+        if code != "favicon.ico" && ctx.note_miss() {
+            simple(
+                &mut stream,
+                429,
+                "text/plain",
+                b"Too many attempts, try again later",
+            );
+        } else {
+            simple(&mut stream, 404, "text/plain", b"Not Found");
+        }
         return;
     }
-    let Some(sub) = req.path.strip_prefix(&format!("{}/", base)) else {
-        simple(&mut stream, 404, "text/plain", b"Not Found");
+    if !rest.contains('/') || code != ctx.token {
+        redirect(&mut stream, &format!("/{}/{}", ctx.token, sub));
         return;
-    };
+    }
 
     match sub {
         "" => asset(
@@ -479,7 +507,7 @@ fn serve_whole_share(stream: &mut TcpStream, ctx: &ServerContext, head: bool) {
         };
         send_file(stream, ctx, &dummy, path, name, true, head);
     } else {
-        redirect(stream, &format!("/s/{}/", ctx.token));
+        redirect(stream, &format!("/{}/", ctx.token));
     }
 }
 
