@@ -11,6 +11,7 @@ pub mod icons;
 pub mod info;
 pub mod kdeconnect;
 pub mod listing;
+pub mod metadata;
 pub mod message;
 pub mod mtp;
 pub mod mtp_ops;

@@ -292,6 +292,12 @@ void LoafNative::setClipboardText(const QString &text)
     QGuiApplication::clipboard()->setText(text);
 }
 
+QString LoafNative::clipboardText() const
+{
+    QClipboard *cb = QGuiApplication::clipboard();
+    return cb ? cb->text() : QString();
+}
+
 void LoafNative::clearClipboardIfOurs()
 {
     const QMimeData *data = QGuiApplication::clipboard()->mimeData();
@@ -445,6 +451,11 @@ void LoafNative::setAnimate(bool value)
         m_animate = value;
         Q_EMIT animateChanged();
     }
+}
+
+void LoafNative::setQuickLookHoldEnabled(bool enabled)
+{
+    m_quickLookHoldEnabled = enabled;
 }
 
 void LoafNative::cancelScrollAnimation()
@@ -616,7 +627,7 @@ protected:
             default:
                 break;
             }
-            if (ke->key() == Qt::Key_Space && !ke->isAutoRepeat()
+            if (m_native->quickLookHoldEnabled() && ke->key() == Qt::Key_Space && !ke->isAutoRepeat()
                     && ke->modifiers() == Qt::NoModifier && !m_spaceHeld) {
                 m_spacePressTime = QDateTime::currentMSecsSinceEpoch();
                 m_spaceHeld = true;

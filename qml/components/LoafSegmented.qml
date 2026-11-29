@@ -37,37 +37,6 @@ Item {
     // labels on their own when narrow.
     readonly property bool effectiveIconOnly: iconOnly
 
-    transform: Translate { id: segTranslate; y: 0 }
-
-    ParallelAnimation {
-        id: segPopAnim
-        property int delayMs: 0
-        SequentialAnimation {
-            PauseAnimation { duration: segPopAnim.delayMs }
-            ParallelAnimation {
-                NumberAnimation { target: segTranslate; property: "y"; from: -10; to: 0; duration: 200; easing.type: Easing.OutCubic }
-                NumberAnimation { target: root; property: "scale"; from: 0.90; to: 1.0; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
-                NumberAnimation { target: root; property: "opacity"; from: 0.0; to: 1.0; duration: 160; easing.type: Easing.OutCubic }
-            }
-        }
-    }
-
-    function popIn(delayMs) {
-        segPopAnim.stop();
-        segTranslate.y = -10;
-        root.scale = 0.90;
-        root.opacity = 0.0;
-        segPopAnim.delayMs = delayMs || 0;
-        segPopAnim.start();
-    }
-    function playPop(delayMs) { popIn(delayMs); }
-    function reset() {
-        segPopAnim.stop();
-        segTranslate.y = 0;
-        root.scale = 1.0;
-        root.opacity = 1.0;
-    }
-
     readonly property int currentIndex: {
         var opts = root.options || [];
         for (var i = 0; i < opts.length; i++) {
@@ -128,7 +97,7 @@ Item {
                         readonly property bool last: index === track.count - 1
                         readonly property real outer: height / 2
                         readonly property real inner: isCurrent ? height / 2 : (segMouse.pressed ? 4 : 8)
-                        readonly property color fg: isCurrent ? theme.primaryFg : theme.textMain
+                        readonly property color fg: isCurrent ? theme.primaryContainerFg : theme.textMain
 
                         // Fit order when space runs out: full label with icon,
                         // full label alone, short label, then elide.
@@ -147,7 +116,7 @@ Item {
 
                         SideRoundedRect {
                             anchors.fill: parent
-                            color: segItem.isCurrent ? theme.primary
+                            color: segItem.isCurrent ? theme.primaryContainer
                                 : (segMouse.containsMouse ? Qt.lighter(theme.surfaceContainerHighest, 1.12) : theme.surfaceContainerHighest)
                             leftRadius: segItem.first ? segItem.outer : segItem.inner
                             rightRadius: segItem.last ? segItem.outer : segItem.inner

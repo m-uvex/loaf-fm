@@ -7,7 +7,7 @@ import app.loaf
 LoafDialog {
     id: dlg
     title: conflicts.length === 1 ? qsTr("Replace “%1”?").arg(conflicts[0].name) : qsTr("%n item(s) already exist", "", conflicts.length)
-    dialogWidth: Math.min(window.width - 80, 480)
+    dialogWidth: 480
 
     property var conflicts: []
     property var paths: []

@@ -88,7 +88,7 @@ Item {
                 // M3 Expressive: the bar handle narrows while dragged.
                 width: trackMouse.pressed ? 3 : 6
                 height: trackMouse.pressed ? 32 : (trackMouse.containsMouse ? 30 : 26)
-                radius: width / 2
+                radius: theme.radiusFull
                 color: theme.primary
 
                 Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }

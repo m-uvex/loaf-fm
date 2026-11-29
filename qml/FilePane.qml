@@ -58,6 +58,7 @@ Item {
         // hidden items must not stay selected (Delete would hit them).
         onFilter_textChanged: Qt.callLater(pane.trimSelection)
         onShow_hiddenChanged: Qt.callLater(pane.trimSelection)
+        onShow_backupChanged: Qt.callLater(pane.trimSelection)
         onSort_byChanged: pane.updateVisualRows()
         onItem_countChanged: pane.updateVisualRows()
         onModelReset: pane.updateVisualRows()
@@ -125,6 +126,57 @@ Item {
 
     function resetColWidth(key) {
         pane.setColWidth(key, pane.defaultColumnWidth(key), true);
+    }
+
+    // Columns chosen in View > Columns. Stored under the shared
+    // listVisibleColumns key so the chooser and the detail list agree.
+    readonly property var optionalColumns: [
+        { key: "modified", label: qsTr("Date Modified"), minWidth: 560 },
+        { key: "type", label: qsTr("Type"), minWidth: 720 },
+        { key: "size", label: qsTr("Size"), minWidth: 640 }
+    ]
+    property var visibleColumnKeys: pane.loadVisibleColumns()
+
+    function columnMinWidth(key) {
+        for (var i = 0; i < pane.optionalColumns.length; ++i) {
+            if (pane.optionalColumns[i].key === key)
+                return pane.optionalColumns[i].minWidth;
+        }
+        return 0;
+    }
+
+    function loadVisibleColumns() {
+        try {
+            var raw = typeof core !== "undefined" && core ? core.get_setting("listVisibleColumns") : "";
+            var parsed = JSON.parse(raw || "[]");
+            if (Array.isArray(parsed))
+                return parsed.filter(function(k) { return pane.columnMinWidth(k) > 0; });
+        } catch (e) {}
+        return ["modified", "type", "size"];
+    }
+
+    function columnVisible(key) {
+        return pane.visibleColumnKeys.indexOf(key) !== -1;
+    }
+
+    function toggleColumn(key) {
+        if (pane.columnMinWidth(key) === 0)
+            return;
+        var copy = pane.visibleColumnKeys.slice();
+        var idx = copy.indexOf(key);
+        if (idx === -1)
+            copy.push(key);
+        else
+            copy.splice(idx, 1);
+        pane.visibleColumnKeys = copy;
+        if (typeof core !== "undefined" && core)
+            core.set_setting("listVisibleColumns", JSON.stringify(copy));
+    }
+
+    function resetColumns() {
+        pane.visibleColumnKeys = ["modified", "type", "size"];
+        if (typeof core !== "undefined" && core)
+            core.set_setting("listVisibleColumns", JSON.stringify(pane.visibleColumnKeys));
     }
 
     function isGroupedGrid() {
@@ -581,7 +633,11 @@ Item {
     // their size, so a bigger zoom makes the icons fill the cells.
     readonly property real chromeScale: Math.min(1, zoom)
     readonly property int iconBox: Math.round(46 * zoom)
-    readonly property int cellW: Math.round(Math.max(124 * chromeScale, iconBox + 48))
+    // A cell must never be wider than the pane: at 800% zoom in a narrow split
+    // GridView only scrolls vertically, so an oversized cell clips its card.
+    readonly property int cellW: Math.round(Math.min(
+        Math.max(124 * chromeScale, iconBox + 48),
+        pane.width > 148 ? pane.width - 8 : 124))
     readonly property int cellH: Math.round(iconBox + 68 * chromeScale * theme.densityFactor)
     readonly property int listRowH: Math.round(38 * Math.max(0.85, Math.min(1.3, zoom)) * theme.densityFactor)
     readonly property int iconSize: Math.round(42 * zoom)
@@ -621,11 +677,13 @@ Item {
             }
 
             Rectangle {
-                visible: pane.selectedCount > 0
+                visible: pane.selectedCount > 0 && pane.width >= 420
                 Layout.preferredHeight: 28
                 Layout.preferredWidth: selLabel.implicitWidth + 20
                 radius: theme.radiusFull
                 color: theme.primaryContainer
+                Accessible.role: Accessible.StaticText
+                Accessible.name: selLabel.text
                 Text {
                     id: selLabel
                     anchors.centerIn: parent
@@ -644,10 +702,13 @@ Item {
             }
 
             Rectangle {
+                visible: pane.width >= 420
                 Layout.preferredHeight: 28
                 Layout.preferredWidth: countLabel.implicitWidth + 18
                 radius: theme.radiusFull
                 color: theme.surfaceContainerHigh
+                Accessible.role: Accessible.StaticText
+                Accessible.name: countLabel.text
                 Text {
                     id: countLabel
                     anchors.centerIn: parent
@@ -1205,6 +1266,9 @@ Item {
                         : (paneEngine.location_kind === "trash" ? qsTr("Trash is empty")
                         : (paneEngine.location_kind === "recent" ? qsTr("No recent files")
                         : (paneEngine.location_kind === "starred" ? qsTr("Nothing starred yet") : qsTr("This folder is empty"))))))
+                    width: Math.min(implicitWidth, parent.width - 32)
+                    wrapMode: Text.Wrap
+                    horizontalAlignment: Text.AlignHCenter
                     color: theme.textMuted
                     font.pixelSize: theme.fs(14)
                     font.bold: true
@@ -1677,9 +1741,9 @@ Item {
                     Repeater {
                         model: [
                             { key: "name", label: qsTr("Name"), fill: true, show: true, defaultAsc: true },
-                            { key: "modified", label: qsTr("Date Modified"), fill: false, show: pane.width >= 560, defaultAsc: true },
-                            { key: "type", label: qsTr("Type"), fill: false, show: pane.width >= 720, defaultAsc: true },
-                            { key: "size", label: qsTr("Size"), fill: false, show: pane.width >= 640, defaultAsc: false }
+                            { key: "modified", label: qsTr("Date Modified"), fill: false, show: pane.columnVisible("modified") && pane.width >= 560, defaultAsc: true },
+                            { key: "type", label: qsTr("Type"), fill: false, show: pane.columnVisible("type") && pane.width >= 720, defaultAsc: true },
+                            { key: "size", label: qsTr("Size"), fill: false, show: pane.columnVisible("size") && pane.width >= 640, defaultAsc: false }
                         ]
                         delegate: Item {
                             id: headerCell
@@ -1689,12 +1753,16 @@ Item {
                             Layout.minimumWidth: modelData.fill ? 100 : 56
                             Layout.fillHeight: true
 
-                            // Left-edge drag handle on every resizable column (dragging left widens this column and shrinks Name).
+                            // Edge drag handle on every resizable column. In RTL the
+                            // columns are mirrored, so the handle sits on the right
+                            // and dragging right widens this column and shrinks Name.
                             Item {
                                 visible: !modelData.fill
                                 width: 10
-                                anchors.left: parent.left
-                                anchors.leftMargin: -11
+                                anchors.left: Qt.application.layoutDirection === Qt.RightToLeft ? undefined : parent.left
+                                anchors.right: Qt.application.layoutDirection === Qt.RightToLeft ? parent.right : undefined
+                                anchors.leftMargin: Qt.application.layoutDirection === Qt.RightToLeft ? 0 : -11
+                                anchors.rightMargin: Qt.application.layoutDirection === Qt.RightToLeft ? -11 : 0
                                 anchors.top: parent.top
                                 anchors.bottom: parent.bottom
                                 z: 4
@@ -1725,7 +1793,9 @@ Item {
                                     onPositionChanged: function(mouse) {
                                         if (!pressed)
                                             return;
-                                        var delta = startGlobalX - mapToGlobal(mouse.x, 0).x;
+                                        var delta = Qt.application.layoutDirection === Qt.RightToLeft
+                                            ? mapToGlobal(mouse.x, 0).x - startGlobalX
+                                            : startGlobalX - mapToGlobal(mouse.x, 0).x;
                                         pane.setColWidth(modelData.key, startWidth + delta, false);
                                     }
                                     onReleased: pane.setColWidth(modelData.key, pane.colWidth(modelData.key), true)
@@ -1848,7 +1918,7 @@ Item {
                     parent: listView.contentItem
                     z: 100
                     visible: false
-                    color: Qt.rgba(theme.primary.r, theme.primary.g, theme.primary.b, theme.isDark ? 0.22 : 0.16)
+                    color: theme.selectionBox
                     border.color: theme.primary
                     border.width: 1.5
                     radius: theme.radiusM
@@ -2066,6 +2136,17 @@ Item {
                         border.width: row.isCursor ? 2 : 0
                     }
 
+                    // Selected rows need a real fill, not just bold text: in
+                    // light themes secondaryContainerFg is too close to
+                    // textMain to signal bulk/keyboard selection on its own.
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 2
+                        radius: theme.radiusM
+                        color: theme.secondaryContainer
+                        visible: row.isSelected
+                    }
+
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 12
@@ -2134,6 +2215,7 @@ Item {
                                     ColumnLayout {
                                         spacing: 0
                                         Text {
+                                            id: fileNameText
                                             Layout.fillWidth: true
                                             text: paneEngine.is_searching_everywhere ? (row.display_name || row.name) : row.name
                                             color: row.isSelected ? theme.secondaryContainerFg : theme.textMain
@@ -2141,8 +2223,16 @@ Item {
                                             font.bold: row.is_dir || row.isSelected
                                             font.weight: theme.fw(row.is_dir || row.isSelected)
                                             font.family: theme.fontFamily
-                                            elide: Text.ElideMiddle
+                                            elide: Text.ElideRight
                                             verticalAlignment: Text.AlignVCenter
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                acceptedButtons: Qt.NoButton
+                                                hoverEnabled: true
+                                                onEntered: if (fileNameText.truncated && typeof tooltip !== "undefined") tooltip.show(fileNameText, fileNameText.text)
+                                                onExited: if (typeof tooltip !== "undefined") tooltip.hide(fileNameText)
+                                            }
                                         }
                                         Text {
                                             // Where search / recent / trash items live.
@@ -2150,7 +2240,7 @@ Item {
                                             Layout.fillWidth: true
                                             text: row.detail
                                             color: theme.textMuted
-                                            font.pixelSize: theme.fs(10)
+                                            font.pixelSize: theme.fs(12)
                                             font.weight: theme.fontWeight
                                             font.family: theme.fontFamily
                                             elide: Text.ElideMiddle
@@ -2178,7 +2268,7 @@ Item {
                         }
 
                         Text {
-                            visible: pane.width >= 560
+                            visible: pane.columnVisible("modified") && pane.width >= 560
                             Layout.preferredWidth: pane.colWidth("modified")
                             Layout.minimumWidth: 56
                             text: theme.relativeTime(row.modified)
@@ -2187,7 +2277,7 @@ Item {
                             elide: Text.ElideRight
                         }
                         Text {
-                            visible: pane.width >= 720
+                            visible: pane.columnVisible("type") && pane.width >= 720
                             Layout.preferredWidth: pane.colWidth("type")
                             Layout.minimumWidth: 56
                             text: theme.categoryName(row.category)
@@ -2196,7 +2286,7 @@ Item {
                             elide: Text.ElideRight
                         }
                         Text {
-                            visible: pane.width >= 640
+                            visible: pane.columnVisible("size") && pane.width >= 640
                             Layout.preferredWidth: pane.colWidth("size")
                             Layout.minimumWidth: 56
                             text: row.size_str

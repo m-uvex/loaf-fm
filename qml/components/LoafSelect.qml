@@ -57,7 +57,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         // Expressive: round at rest, tighter corners while pressed or open.
-        radius: mouse.pressed ? 8 : (root.open ? 12 : height / 2)
+        radius: mouse.pressed ? 8 : (root.open ? 12 : theme.radiusFull)
         Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
         color: mouse.containsMouse || root.open ? Qt.lighter(theme.surfaceContainerHigh, 1.08) : theme.surfaceContainerHigh
         border.width: root.open ? 2 : 1

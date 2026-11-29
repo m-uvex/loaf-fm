@@ -230,6 +230,8 @@ Item {
                 color: theme.textMuted
                 font.pixelSize: theme.fs(11)
                 horizontalAlignment: Text.AlignRight
+                Layout.maximumWidth: Math.max(60, root.width * 0.55)
+                elide: Text.ElideRight
             }
         }
 

@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import M3Shapes
 import app.loaf
+import "components"
 
 // Navigation rail: This PC, Recent, Starred, the user's (localized) folders,
 // GTK bookmarks and Trash, from core.places_json. Scrolls when the window is
@@ -14,6 +15,8 @@ Rectangle {
     // Portal picker: Settings, This PC, Recent, Starred and Trash have no
     // meaning there and are hidden.
     property bool pickerMode: false
+    // Which pane fills the rail: "places", "tree" or "info".
+    property string paneMode: "places"
     // Id of the highlighted entry ("pc", "settings", "home", "bookmark:/x", ...).
     property string activeId: ""
     property var focusedButton: null
@@ -126,7 +129,18 @@ Rectangle {
     onPlacesChanged: { rebuildEntries(); Qt.callLater(updateHighlight); }
     onDrivesChanged: { rebuildEntries(); Qt.callLater(updateHighlight); }
     onPickerModeChanged: { rebuildEntries(); Qt.callLater(updateHighlight); }
-    Component.onCompleted: rebuildEntries()
+    Component.onCompleted: {
+        rebuildEntries();
+        var saved = core.get_setting("sidebarPane");
+        if (saved === "tree" || saved === "info")
+            rail.paneMode = saved;
+    }
+
+    function selectPane(mode) {
+        rail.paneMode = mode;
+        core.set_setting("sidebarPane", mode);
+        Qt.callLater(rail.updateHighlight);
+    }
 
     readonly property var trashPlace: {
         for (var i = 0; i < places.length; ++i) {
@@ -167,7 +181,7 @@ Rectangle {
         x: 12
         width: rail.expanded ? (rail.width - 24) : 44
         height: 44
-        radius: 22
+        radius: theme.radiusFull
         color: theme.primaryContainer
         visible: opacity > 0.01
         opacity: targetY >= 0 ? 1.0 : 0.0
@@ -248,7 +262,7 @@ Rectangle {
                 x: 12
                 width: rail.expanded ? (parent.width - 24) : 44
                 height: 44
-                radius: 22
+                radius: theme.radiusFull
                 color: headerToggleItem.isHovered ? theme.hoverOverlay : "transparent"
                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                 Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
@@ -327,7 +341,7 @@ Rectangle {
             }
         }
 
-        // Divider between header and places
+        // Divider between header and the pane switcher
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 1
@@ -337,10 +351,29 @@ Rectangle {
             opacity: 0.45
         }
 
+        // Pane switcher: Places / folder tree / information. Icon-only so it
+        // fits the collapsed rail; labels remain for accessibility.
+        LoafSegmented {
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            Layout.rightMargin: 8
+            Layout.maximumHeight: 32
+            iconOnly: true
+            options: [
+                { value: "places", label: qsTr("Places"), icon: "list" },
+                { value: "tree", label: qsTr("Folder tree"), icon: "tree" },
+                { value: "info", label: qsTr("Information"), icon: "info" }
+            ]
+            value: rail.paneMode
+            onSelected: function(mode) { rail.selectPane(mode); }
+        }
+
         ListView {
             id: placeList
+            visible: rail.paneMode === "places"
             Layout.fillWidth: true
-            Layout.fillHeight: true
+            Layout.fillHeight: rail.paneMode === "places"
+            Layout.preferredHeight: 0
             clip: true
             spacing: 6
             boundsBehavior: Flickable.StopAtBounds
@@ -433,6 +466,25 @@ Rectangle {
                     }
                 }
             }
+        }
+
+        // Folder tree and information panes share the rail with Places.
+        Loader {
+            id: treePaneLoader
+            visible: rail.paneMode === "tree"
+            Layout.fillWidth: true
+            Layout.fillHeight: rail.paneMode === "tree"
+            Layout.preferredHeight: 0
+            sourceComponent: rail.paneMode === "tree" ? folderTreeComponent : null
+        }
+
+        Loader {
+            id: infoPaneLoader
+            visible: rail.paneMode === "info"
+            Layout.fillWidth: true
+            Layout.fillHeight: rail.paneMode === "info"
+            Layout.preferredHeight: 0
+            sourceComponent: rail.paneMode === "info" ? infoPaneComponent : null
         }
 
         // Animated Pinned Trash right above Settings
@@ -554,7 +606,7 @@ Rectangle {
             x: 12
             width: 44
             height: 44
-            opacity: btn.dimmed ? 0.45 : 1.0
+            opacity: btn.dimmed ? 0.65 : 1.0
             scale: mouse.pressed ? 0.88 : (mouse.containsMouse ? 1.10 : 1.0)
             Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
@@ -610,7 +662,7 @@ Rectangle {
             anchors.rightMargin: btn.showLabel ? 52 : 16
             anchors.verticalCenter: parent.verticalCenter
             visible: opacity > 0.01
-            opacity: btn.showLabel ? (btn.dimmed ? 0.5 : 1.0) : 0.0
+            opacity: btn.showLabel ? (btn.dimmed ? 0.7 : 1.0) : 0.0
             scale: btn.showLabel ? 1.0 : 0.4
             transformOrigin: Item.Left
             transform: Translate {
@@ -674,6 +726,199 @@ Rectangle {
                     btn.emptyTrashRequested();
                 } else {
                     btn.clicked();
+                }
+            }
+        }
+    }
+
+    // Folder tree: rows are built lazily from core.listing (the shared
+    // listing scanner). Only expanded folders are scanned, one level at a
+    // time, so a large home directory never blocks startup.
+    Component {
+        id: folderTreeComponent
+        Rectangle {
+            color: "transparent"
+            clip: true
+
+            property var childCache: ({})
+            property var expandedPaths: ({})
+            property var rows: []
+            readonly property string rootPath: core.user_dir("HOME")
+
+            function childrenOf(path) {
+                if (!Object.prototype.hasOwnProperty.call(childCache, path)) {
+                    var list = [];
+                    try { list = JSON.parse(core.listing(path) || "[]"); } catch (e) { list = []; }
+                    childCache[path] = list;
+                }
+                return childCache[path];
+            }
+
+            function rebuild() {
+                var out = [];
+                function add(path, name, depth) {
+                    var isOpen = !!expandedPaths[path];
+                    out.push({ path: path, name: name, depth: depth, expanded: isOpen });
+                    if (isOpen) {
+                        var kids = childrenOf(path);
+                        for (var i = 0; i < kids.length; ++i)
+                            add(kids[i].path, kids[i].name, depth + 1);
+                    }
+                }
+                var roots = childrenOf(rootPath);
+                for (var r = 0; r < roots.length; ++r)
+                    add(roots[r].path, roots[r].name, 0);
+                rows = out;
+            }
+
+            function toggle(path) {
+                if (expandedPaths[path]) delete expandedPaths[path];
+                else expandedPaths[path] = true;
+                childrenOf(path);
+                rebuild();
+            }
+
+            Component.onCompleted: rebuild()
+
+            ListView {
+                id: treeList
+                anchors.fill: parent
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: parent.rows
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded; width: 6 }
+
+                delegate: Item {
+                    id: treeRow
+                    width: treeList.width
+                    height: 32
+                    required property var modelData
+                    readonly property bool current: modelData.path === window.engine.current_path
+
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 2
+                        radius: 8
+                        color: treeRow.current ? theme.primaryContainer
+                            : (rowMouse.containsMouse ? theme.hoverOverlay : "transparent")
+                    }
+
+                    MouseArea {
+                        id: rowMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: function(m) {
+                            if (m.x < chevron.x + chevron.width) {
+                                toggle(modelData.path);
+                            } else {
+                                rail.placeClicked({ path: modelData.path, kind: "place", name: modelData.name }, false);
+                                if (!expandedPaths[modelData.path]) toggle(modelData.path);
+                            }
+                        }
+                    }
+
+                    Item {
+                        id: chevron
+                        x: 6 + modelData.depth * 12
+                        width: 16
+                        height: 32
+                        LoafIcon {
+                            anchors.centerIn: parent
+                            name: modelData.expanded ? "caret-down" : "caret-right"
+                            size: 12
+                            color: theme.textMuted
+                        }
+                    }
+
+                    Text {
+                        anchors.left: chevron.right
+                        anchors.leftMargin: 4
+                        anchors.right: parent.right
+                        anchors.rightMargin: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData.name
+                        color: treeRow.current ? theme.primaryContainerFg : theme.textMain
+                        font.pixelSize: theme.fs(12)
+                        elide: Text.ElideRight
+                    }
+
+                    Accessible.role: Accessible.TreeItem
+                    Accessible.name: modelData.name
+                }
+            }
+        }
+    }
+
+    // Optional information panel: one selected item, or the current folder.
+    Component {
+        id: infoPaneComponent
+        ColumnLayout {
+            id: infoPane
+            spacing: 8
+            property var info: ({})
+
+            function refresh() {
+                var paths = window.selectedPaths();
+                var p = paths.length === 1 ? paths[0] : window.engine.current_path;
+                var data = {};
+                if (p && p.indexOf("mtp://") !== 0) {
+                    try { data = JSON.parse(core.get_item_info(p) || "{}"); } catch (e) { data = {}; }
+                }
+                info = data;
+            }
+
+            readonly property var rows: {
+                var i = info || {};
+                var all = [
+                    { label: qsTr("Name"), value: i.exists ? (i.name || "") : "" },
+                    { label: qsTr("Type"), value: i.type || "" },
+                    { label: qsTr("Size"), value: i.is_dir ? "" : (i.size_str || "") },
+                    { label: qsTr("Items"), value: i.is_dir ? String(i.items || 0) : "" },
+                    { label: qsTr("Owner"), value: i.owner || "" },
+                    { label: qsTr("Permissions"), value: i.mode_str || "" },
+                    { label: qsTr("Free space"), value: i.is_dir ? (i.free_space || "") : "" }
+                ];
+                return all.filter(function(r) { return r.value.length > 0; });
+            }
+
+            Component.onCompleted: refresh()
+            Connections {
+                target: window.engine
+                function onCurrent_pathChanged() { infoPane.refresh() }
+            }
+            Connections {
+                target: window
+                function onActiveViewChanged() { infoPane.refresh() }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: qsTr("Information")
+                color: theme.textMain
+                font.pixelSize: theme.fs(13)
+                font.bold: true
+                elide: Text.ElideRight
+            }
+
+            Repeater {
+                model: infoPane.rows
+                delegate: ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 1
+                    Text {
+                        Layout.fillWidth: true
+                        text: modelData.label
+                        color: theme.textMuted
+                        font.pixelSize: theme.fs(10)
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: modelData.value
+                        color: theme.textMain
+                        font.pixelSize: theme.fs(12)
+                        wrapMode: Text.Wrap
+                    }
                 }
             }
         }

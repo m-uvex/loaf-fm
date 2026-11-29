@@ -19,7 +19,7 @@ RadioButton {
             anchors.centerIn: parent
             width: 32
             height: 32
-            radius: width / 2
+            radius: theme.radiusFull
             color: theme.primary
             opacity: control.hovered ? 0.12 : 0.0
             visible: opacity > 0.01

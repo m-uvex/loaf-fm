@@ -185,7 +185,7 @@ ColumnLayout {
                     LoafButton {
                         visible: modelData.url && modelData.url.length > 0
                         icon: "copy"
-                        variant: "ghost"
+                        variant: "text"
                         Accessible.name: qsTr("Copy URL")
                         onClicked: if (typeof core !== "undefined" && core) core.copy_text(modelData.url)
                     }

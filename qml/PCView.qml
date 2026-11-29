@@ -177,7 +177,7 @@ Item {
                     ssl: p.ssl !== false,
                     connected: p.connected === true,
                     path: p.path || "",
-                    icon: p.icon || (p.protocol === "webdav" ? "globe" : "network"),
+                    icon: p.icon || ((p.protocol === "webdav" || p.protocol === "ftp") ? "globe" : "network"),
                     total_bytes: Number(p.total_bytes) || 0,
                     used_bytes: Number(p.used_bytes) || 0,
                     free_bytes: Number(p.free_bytes) || 0,
@@ -716,7 +716,7 @@ Item {
                         LoafButton {
                             visible: pcView.customizing
                             icon: sectionDelegate.secVisible ? "x" : "plus"
-                            variant: sectionDelegate.secVisible ? "text" : qsTr("tonal")
+                            variant: sectionDelegate.secVisible ? "text" : "tonal"
                             onClicked: pcView.toggleSectionVisibility(sectionDelegate.secKey)
                         }
                     }
@@ -1200,7 +1200,7 @@ Item {
 
                                     LoafButton {
                                         icon: "eye-slash"
-                                        variant: "ghost"
+                                        variant: "text"
                                         Accessible.name: qsTr("Hide this server")
                                         onClicked: core.ignore_smb_server(entry.server)
                                     }
