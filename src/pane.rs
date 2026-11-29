@@ -1706,7 +1706,9 @@ impl qobject::LoafEngine {
     }
 
     pub fn game_info_json(&self) -> QString {
-        QString::from(&*crate::games::game_info_json(&self.current_path().to_string()))
+        QString::from(&*crate::games::game_info_json(
+            &self.current_path().to_string(),
+        ))
     }
 
     pub fn is_games_location(&self) -> bool {
