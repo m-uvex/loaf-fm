@@ -116,6 +116,7 @@ Legend: `[x]` done, `[~]` partial / missing a piece, `[ ]` not started
 - [x] **Keyring Integration**: Secure password storage in system keyring for SMB and encrypted volumes.
 
 - [ ] **QR Code for P2P Share Links**: Show a scannable QR next to the generated local share link so phones can open it without typing. (From Sigma File Manager.)
+- [ ] **Stream Shared Media in the Browser**: Shared video and audio play directly on the receiving device's browser page (range requests, seekable) instead of having to download first. (From Sigma File Manager.)
 ---
 
 ## CLI & Runtime Options
