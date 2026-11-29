@@ -45,7 +45,7 @@ Item {
         anchors.fill: parent
         spacing: 12
 
-        // Interactive Slider Track Area
+        // Track
         Item {
             id: trackArea
             Layout.fillWidth: true
@@ -55,7 +55,7 @@ Item {
 
             readonly property real handleX: root.normalized * (trackArea.width - 6)
 
-            // Inactive Track (Full background)
+            // Inactive track (full width)
             Rectangle {
                 id: bgTrack
                 anchors.left: parent.left
@@ -66,7 +66,7 @@ Item {
                 color: theme.surfaceContainerHighest
                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
 
-                // Active Track (Filled progress with M3E stop gap)
+                // Active track, with the M3 Expressive gap before the thumb
                 Rectangle {
                     id: fillTrack
                     anchors.left: parent.left
@@ -80,7 +80,7 @@ Item {
                 }
             }
 
-            // Material 3 Expressive Thumb Handle
+            // Thumb
             Rectangle {
                 id: thumb
                 x: trackArea.handleX
@@ -95,7 +95,7 @@ Item {
                 Behavior on height { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
 
-                // Subtle focus / active halo
+                // Focus halo
                 Rectangle {
                     anchors.centerIn: parent
                     width: parent.width + 12
@@ -127,7 +127,7 @@ Item {
             }
         }
 
-        // Live Value Pill Badge
+        // Value label shown while dragging
         Rectangle {
             visible: root.showValue
             Layout.alignment: Qt.AlignVCenter

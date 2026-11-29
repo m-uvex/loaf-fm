@@ -11,7 +11,7 @@ RowLayout {
 
     property string title: ""
     property string subtitle: ""
-    // Kept for compatibility; rows no longer draw an icon.
+    // Unused (rows don't draw an icon); kept so existing callers still load.
     property string icon: ""
 
     readonly property bool isCompact: (typeof settingsView !== "undefined" && settingsView.isCompact) || root.width < 460

@@ -64,7 +64,7 @@ Rectangle {
             }
         }
 
-        // 1. Places Section
+        // Places
         if (!rail.pickerMode) {
             list.push({
                 id: "section:places",
@@ -79,7 +79,7 @@ Rectangle {
             list = list.concat(standardPlaces);
         }
 
-        // 2. Custom Tabs Sections
+        // Custom sections
         if (!rail.pickerMode && theme.sidebarCustomTabs && theme.sidebarCustomTabs.length > 0) {
             for (var c = 0; c < theme.sidebarCustomTabs.length; ++c) {
                 var tab = theme.sidebarCustomTabs[c];
@@ -113,7 +113,7 @@ Rectangle {
             }
         }
 
-        // 3. Local Storage Drives Section
+        // Drives
         var availableDrives = drives.filter(function(d) {
             if (rail.pickerMode && (d.provider === "mtp" || d.provider === "kdeconnect"))
                 return false;
@@ -256,13 +256,13 @@ Rectangle {
         }
     }
 
-    // Traveling selection highlight that smoothly glides between places, trash, and settings
+    // Selection highlight that slides between places, Trash and Settings.
     Rectangle {
         id: selectionHighlight
         z: 1
         x: 12
         width: rail.expanded ? (rail.width - 24) : 44
-        // Height will adapt to the highlighted item
+        // Height follows the highlighted item.
         property real targetHeight: 44
         height: targetHeight
         radius: theme.scaledRadius(22)
@@ -339,7 +339,7 @@ Rectangle {
         Qt.callLater(updateHighlight);
         expandSettleTimer.restart();
     }
-    // Re-run every frame the sidebar animates its width so the highlight tracks instantly
+    // Re-run on every frame of the width animation so the highlight keeps up.
     onWidthChanged: Qt.callLater(updateHighlight)
 
     // After the sidebar width animation settles, re-sync the highlight position.
@@ -485,7 +485,6 @@ Rectangle {
                 property alias button: entryButton
                 height: isSection ? 18 : 44
 
-                // SECTION HEADER (Places, Custom Tabs, Drives, Network)
                 Item {
                     id: sectionHeader
                     visible: entry.isSection
@@ -629,7 +628,7 @@ Rectangle {
             }
         }
 
-        // Animated Pinned Trash right above Settings
+        // Trash, pinned above Settings.
         Item {
             id: trashContainer
             Layout.fillWidth: true

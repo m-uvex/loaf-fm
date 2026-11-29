@@ -217,7 +217,7 @@ pub fn scan(dir: &Path, cancelled: &dyn Fn() -> bool) -> std::io::Result<Vec<Ent
 /// Natural, case-insensitive comparison: "file2" < "file10", "a" == "A".
 ///
 /// No allocations: digit runs are compared as byte slices with the leading
-/// zeros stripped, which is exactly what the old `String` copies produced.
+/// zeros stripped.
 pub fn natural_cmp(a: &str, b: &str) -> Ordering {
     // Peek carries the byte index, so digit runs can be sliced for free.
     let mut ai = a.char_indices().peekable();
@@ -698,8 +698,7 @@ pub fn date_bucket_key(ts: i64, ctx: &DateGroupContext) -> DateBucketKey {
     }
 }
 
-// Compile-time verified NUL-terminated CStr for strftime, compatible with Rust 1.75+.
-// ASCII for "%B %Y\0"
+// "%B %Y" for strftime, as a C string checked at compile time.
 const MONTH_YEAR_FMT_BYTES: &[u8; 6] = &[b'%', b'B', b' ', b'%', b'Y', 0];
 const MONTH_YEAR_FMT_CSTR: &std::ffi::CStr =
     match std::ffi::CStr::from_bytes_with_nul(MONTH_YEAR_FMT_BYTES) {
@@ -890,7 +889,7 @@ fn parse_size_filter(filter_lower: &str) -> Option<(u8, u64)> {
 }
 
 /// Which entries are shown: hidden files only when asked, unless the
-/// filter starts with a dot (so ".bashrc" can be found, issue #12).
+/// filter starts with a dot (so ".bashrc" can be found).
 /// `filter_lower` comes from `lower_filter`.
 /// Supports plain substring, `*`/`?` globs (`*.rs`), and size predicates (`>10mb`).
 pub fn visible(e: &Entry, show_hidden: bool, filter_lower: &str) -> bool {
@@ -1023,7 +1022,7 @@ pub fn disambiguate(entries: &mut [Entry]) {
 
 /// [`disambiguate`] for shared entries. Search results arrive in batches, so
 /// only names that just became ambiguous are rebuilt; the rest keep their
-/// `Arc` (previously every batch re-copying every entry).
+/// `Arc`.
 pub fn disambiguate_shared(entries: &mut [Arc<Entry>]) {
     // Owned keys: the map must not borrow into entries, as later batches
     // replace shared entries in place.
@@ -1250,7 +1249,7 @@ mod tests {
         assert_eq!(asc_names[2], "yesterday.txt");
         assert_eq!(&asc_names[3..], &["unknown1.txt", "unknown2.txt"]);
 
-        // 2. Descending sort (oldest first: Yesterday, Today, Future): Unknown MUST STILL BE LAST!
+        // 2. Descending sort (oldest first: Yesterday, Today, Future): unknown dates still go last.
         let mut desc = items.clone();
         sort_with_ctx(
             &mut desc,
@@ -1349,7 +1348,7 @@ mod tests {
             d_yest.clone(),
         ];
 
-        // Folders FIRST (ascending = newest groups first):
+        // Folders first (ascending = newest groups first):
         let mut list_first = items.clone();
         sort_with_ctx(
             &mut list_first,
@@ -1368,7 +1367,7 @@ mod tests {
             vec!["dir_today", "file_today.txt", "dir_yest", "file_yest.txt"]
         );
 
-        // Folders LAST (ascending = newest groups first):
+        // Folders last (ascending = newest groups first):
         let mut list_last = items.clone();
         sort_with_ctx(
             &mut list_last,

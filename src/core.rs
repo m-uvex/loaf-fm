@@ -794,7 +794,7 @@ fn build_places(hostname: &str, device_type: &str) -> Vec<serde_json::Value> {
             .cloned()
             .unwrap_or((p.name.clone(), p.path.clone()));
         if !Path::new(&path).is_dir() {
-            continue; // issue #22: only show folders that exist
+            continue; // only show folders that exist
         }
         shown_paths.insert(path.clone());
         items.push(serde_json::json!({"id": p.id, "kind": "place", "name": if cfg.overrides.contains_key(&p.id) { Message::raw(&name).to_string() } else { name }, "path": path, "icon": p.icon, "system_icon": format!("{}-symbolic", p.system_icon)}));
@@ -4333,12 +4333,12 @@ impl cxx_qt::Initialize for qobject::LoafCore {
         // Populate the sidebar on a fresh launch, before the first hotplug or
         // mount-table event. Discovery runs off the GUI thread.
         self.as_mut().load_drives();
-        // Monitor real-time system color-scheme changes (desktop portal & gsettings)
+        // Follow system color-scheme changes (portal and gsettings).
         let t_portal = self.qt_thread();
         std::thread::Builder::new()
             .name("loaf-theme-monitor".into())
             .spawn(move || {
-                // Monitor XDG desktop portal SettingChanged signal
+                // Portal SettingChanged signal.
                 if let Ok(mut child) = std::process::Command::new("gdbus")
                     .args([
                         "monitor",

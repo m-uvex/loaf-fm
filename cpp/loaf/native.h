@@ -73,7 +73,7 @@ public:
     Q_INVOKABLE bool isWritable(const QString &path) const;
     // Makes a picker window transient for the caller's window on X11
     // ("x11:0x..." handles); Wayland needs xdg-foreign, which Qt Quick does
-    // not expose, so there we degrade gracefully.
+    // not expose, so there the picker opens unattached.
     Q_INVOKABLE void setPickerTransient(QWindow *window, const QString &parentWindow, bool modal) const;
 
     void queueOpen(const QStringList &paths, const QString &mode);

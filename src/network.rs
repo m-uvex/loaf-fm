@@ -117,7 +117,7 @@ pub fn new_id() -> String {
 }
 
 pub fn profiles() -> Vec<NetworkProfile> {
-    // 1. Try reading unified networkProfiles
+    // Current format.
     if let Some(s) = state::get("networkProfiles") {
         if let Ok(list) = serde_json::from_str::<Vec<NetworkProfile>>(&s) {
             return list
@@ -127,7 +127,7 @@ pub fn profiles() -> Vec<NetworkProfile> {
         }
     }
 
-    // 2. Migration: Check legacy smbProfiles
+    // Older versions stored SMB profiles separately: migrate them.
     if let Some(s) = state::get("smbProfiles") {
         #[derive(Deserialize)]
         struct LegacySmbProfile {
@@ -177,7 +177,7 @@ pub fn profiles() -> Vec<NetworkProfile> {
 pub fn save(list: &[NetworkProfile]) {
     let json = serde_json::to_string(list).unwrap_or_else(|_| "[]".into());
     state::set("networkProfiles", &json);
-    // Maintain backwards compatibility for any legacy readers
+    // Older versions still read smbProfiles.
     state::set("smbProfiles", &json);
 }
 

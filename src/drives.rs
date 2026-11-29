@@ -42,7 +42,7 @@ pub fn statvfs(mount: &str) -> Option<(u64, u64)> {
     if unsafe { libc::statvfs(c.as_ptr(), &mut st) } != 0 {
         return None;
     }
-    // Explicit numeric widening to u64 ensures portability across 32-bit and 64-bit systems.
+    // statvfs fields are narrower than u64 on some targets.
     #[allow(clippy::unnecessary_cast)]
     let total = st.f_blocks as u64 * st.f_frsize as u64;
     #[allow(clippy::unnecessary_cast)]

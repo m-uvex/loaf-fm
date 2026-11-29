@@ -2,7 +2,7 @@
 //! columns: filesystem, EXIF camera/photo, audio/video media, and documents).
 //!
 //! Runs on worker threads only. Uses `exiftool` (batched per directory) when
-//! available, with graceful fallback to `ffprobe` and pure-Rust `stat` metadata.
+//! available, falling back to `ffprobe` and plain `stat` metadata.
 
 use crate::util;
 use serde::Serialize;

@@ -36,7 +36,7 @@ LoafPopup {
 
     // Width is computed imperatively (on model change) so the TextMetrics
     // measurement below never takes part in a property-binding loop. Consumers
-    // that assign an explicit `width` simply take precedence over autoWidth.
+    // that assign an explicit `width` take precedence over autoWidth.
     property real autoWidth: menu.menuMinWidth
     width: menu.autoWidth
 

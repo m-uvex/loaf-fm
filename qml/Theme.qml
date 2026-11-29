@@ -203,7 +203,7 @@ Item {
         return parts.join("+");
     }
 
-    // Low-power mode activates automatically when running on software rendering or low-end hardware.
+    // Low-power mode turns on by itself with software rendering or on low-end hardware.
     property string lowPowerSetting: "auto" // "auto", "on", "off"
     property bool reduceMotionSetting: false
     readonly property bool softwareRendering: GraphicsInfo.api === GraphicsInfo.Software
@@ -2324,7 +2324,7 @@ Item {
     readonly property color borderSubtle: outlineVariant
     readonly property color separator: outlineVariant
 
-    // Radii & Motion (12 px preserves the original card and surface radii)
+    // Corner radius setting. 12 is the default; every radius scales relative to it.
     property int cornerRadius: 12
     function scaledRadius(base: real): real {
         return base * cornerRadius / 12;

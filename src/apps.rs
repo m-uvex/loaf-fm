@@ -1221,7 +1221,7 @@ mod tests {
             vec!["--dir=/tmp"]
         );
 
-        // 4. Stale/unavailable executable in desktop preference falls back gracefully.
+        // 4. Stale/unavailable executable in desktop preference falls back to an installed terminal.
         fs::write(
             &kde_cfg,
             "[General]\nTerminalApplication=nonexistent-term --opt\n",
@@ -1344,11 +1344,11 @@ mod tests {
             vec!["start", "--some-flag", "--cwd", "/tmp/my folder"]
         );
 
-        // Also for Terminal=true command execution: 'start' must not be duplicated in for_command()!
+        // Also for Terminal=true command execution: 'start' must not be duplicated in for_command().
         let (_, w_cmd_configured) = res_configured.for_command();
         assert_eq!(w_cmd_configured, vec!["start", "--some-flag", "--"]);
 
-        // 13. kgx, gnome-terminal, ghostty, xfce4-terminal, tilix verified working-directory arguments.
+        // 13. kgx, gnome-terminal, ghostty, xfce4-terminal, tilix working-directory arguments.
         let fake_gnome = |name: &str| match name {
             "gnome-terminal" => Some(PathBuf::from("/bin/gnome-terminal")),
             _ => None,

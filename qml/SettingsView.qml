@@ -54,7 +54,7 @@ Item {
     // their match counts), not all at once when Settings opens.
     property var loadedTabs: ({})
     // Only one rail item shows hover at a time; a late exit event from the
-    // previous item can no longer leave a second pill behind.
+    // previous item can't leave a second pill behind.
     property string hoveredTab: ""
     function ensureLoaded(index) {
         if (loadedTabs[index]) return;
@@ -137,7 +137,7 @@ Item {
         anchors.fill: parent
         spacing: settingsView.isCompact ? 10 : 16
 
-        // Left Navigation Rail (Matches main Sidebar architecture)
+        // Navigation rail, laid out like the main sidebar.
         Rectangle {
             id: navRail
             Layout.fillHeight: true
@@ -152,7 +152,7 @@ Item {
             }
             Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
 
-            // Traveling selection highlight that smoothly glides with spring animation
+            // Selection highlight that springs to the current tab.
             Rectangle {
                 id: selectionHighlight
                 z: 1
@@ -187,7 +187,7 @@ Item {
                 spacing: 8
                 z: 2
 
-                // Header block (Icon + Settings Title)
+                // Icon and title.
                 Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 44
@@ -223,7 +223,6 @@ Item {
                     }
                 }
 
-                // Top Divider
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
@@ -232,7 +231,7 @@ Item {
                     color: theme.outlineAlpha(theme.separator)
                 }
 
-                // Scrollable Category Tabs List (matches Sidebar.qml ListView)
+                // Tab list (same structure as the sidebar's ListView).
                 ListView {
                     id: tabNavList
                     Layout.fillWidth: true
@@ -286,7 +285,7 @@ Item {
                                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                             }
 
-                            // Compact search match indicator
+                            // Search match count.
                             Rectangle {
                                 visible: settingsView.isCompact && settingsView.searchQuery.length > 0 && tabMatches > 0
                                 anchors.top: parent.top
@@ -355,7 +354,6 @@ Item {
                     }
                 }
 
-                // Bottom Divider
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
@@ -364,7 +362,7 @@ Item {
                     color: theme.outlineAlpha(theme.separator)
                 }
 
-                // Bottom Pinned: About Loaf Button (Matches main Sidebar Settings position)
+                // About Loaf, pinned to the bottom like Settings in the sidebar.
                 Item {
                     id: aboutNavBtn
                     Layout.fillWidth: true
@@ -403,7 +401,7 @@ Item {
                             Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                         }
 
-                        // Compact search indicator
+                        // Search match count.
                         Rectangle {
                             visible: settingsView.isCompact && settingsView.searchQuery.length > 0 && aboutNavBtn.aboutMatches > 0
                             anchors.top: parent.top
@@ -451,7 +449,7 @@ Item {
             }
         }
 
-        // Right Content View
+        // Page content.
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -473,7 +471,6 @@ Item {
                     width: contentScroll.availableWidth
                     spacing: settingsView.isCompact ? 14 : 20
 
-                    // Header Block
                     ColumnLayout {
                         Layout.fillWidth: true
                         Layout.bottomMargin: settingsView.isCompact ? 2 : 8
@@ -530,7 +527,7 @@ Item {
                         }
                     }
 
-                    // Empty Search Result State
+                    // No search results.
                     ColumnLayout {
                         Layout.fillWidth: true
                         Layout.topMargin: 40

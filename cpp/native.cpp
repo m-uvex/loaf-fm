@@ -691,7 +691,7 @@ protected:
                     }
 
                     const qreal strength = m_native->scrollStrength();
-                    // Keep the 33% baseline while extending the upper range to the previous 125%.
+                    // 33 is 1.0x; above it the slider ramps up to 125/33 at 100.
                     const qreal extendedStrength = strength <= 33.0 ? strength
                         : 33.0 + (strength - 33.0) * (125.0 - 33.0) / (100.0 - 33.0);
                     const qreal factor = extendedStrength / 33.0;
@@ -719,7 +719,7 @@ protected:
                     if (targetAxis == Axis::None)
                         return false;
 
-                    // If continuous gesture, pixelDelta, or animation disabled: cancel animation & apply immediately
+                    // Touchpad gestures, pixel deltas and disabled animation scroll immediately.
                     if (isContinuous || !m_native->animate()) {
                         cancelAnimation();
                         if (targetAxis == Axis::Y) {
@@ -733,7 +733,7 @@ protected:
                         return true;
                     }
 
-                    // Discrete wheel event with animate == true
+                    // Mouse wheel with animation on: ease toward the target.
                     if (m_activeItem != flickable || m_activeAxis != targetAxis) {
                         cancelAnimation();
                         m_activeItem = flickable;
@@ -1201,7 +1201,7 @@ rust::String list_mtp_directory(rust::Str url)
     }
     const QString targetUdi = QString::fromUtf8(udiBytes);
 
-    // 1. Locate device
+    // Find the device.
     QDBusReply<QList<QDBusObjectPath>> reply = mtpCall(QStringLiteral("/modules/kmtpd"),
         QStringLiteral("org.kde.kmtp.Daemon"), QStringLiteral("listDevices"));
     if (!reply.isValid()) {
@@ -1221,7 +1221,7 @@ rust::String list_mtp_directory(rust::Str url)
         return mtpError(Mtp::tr("Device is disconnected"));
     }
 
-    // 2. Query storages
+    // List its storages.
     QDBusReply<QList<QDBusObjectPath>> storagesReply = mtpCall(devicePath.path(),
         QStringLiteral("org.kde.kmtp.Device"), QStringLiteral("listStorages"));
     if (!storagesReply.isValid() || storagesReply.value().isEmpty()) {
@@ -1283,7 +1283,7 @@ rust::String list_mtp_directory(rust::Str url)
         subPath += decodedSeg;
     }
 
-    // Call getFilesAndFolders on storage with 30000ms timeout
+    // Large folders are slow over MTP, hence the 30 s timeout.
     auto callMsg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.kmtpd5"),
         targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"), QStringLiteral("getFilesAndFolders"));
     callMsg.setArguments({subPath});

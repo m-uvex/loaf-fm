@@ -100,7 +100,7 @@ Rectangle {
                     }
 
                     Text {
-                        // Card subtitles are no longer shown; rows carry the detail.
+                        // Card subtitles are hidden; rows carry the detail.
                         visible: false
                         text: root.subtitle
                         color: theme.textMuted

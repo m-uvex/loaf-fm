@@ -1,7 +1,7 @@
 //! Optional rclone integration: detects active `fuse.rclone` mounts (including
 //! custom `--config` and `--rc-addr` flags), lists configured remotes, and runs
 //! common cloud actions (public link, remote info/quota, size, VFS refresh,
-//! copy/move to remote). Degrades gracefully when `rclone` is not installed.
+//! copy/move to remote). Does nothing when `rclone` is not installed.
 
 use crate::util;
 use serde::Serialize;

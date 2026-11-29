@@ -43,7 +43,7 @@ Item {
     }
 
     readonly property bool isCompact: (typeof settingsView !== "undefined" && settingsView.isCompact) || root.width < (root.options ? root.options.length * 68 : 150)
-    // Icon-only is opt-in now; segments shed icons and switch to short
+    // Icon-only is opt-in; segments shed icons and switch to short
     // labels on their own when narrow.
     readonly property bool effectiveIconOnly: iconOnly
 

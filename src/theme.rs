@@ -265,7 +265,7 @@ pub fn normalize_wallpaper_colors(content: &str) -> String {
         .and_then(|c| c.get("light"))
         .and_then(|l| l.as_object());
 
-    // Fallback pywal 16 colors
+    // Otherwise pywal's 16 colors.
     let pywal_colors = val.get("colors").and_then(|c| c.as_object());
     let pywal_special = val.get("special").and_then(|s| s.as_object());
 
@@ -300,11 +300,11 @@ pub fn normalize_wallpaper_colors(content: &str) -> String {
     let tint_h = if bg_s > 0.05 { bg_h } else { p_h };
     let tint_s = bg_s.clamp(0.04, 0.25);
 
-    // Is the source data itself fundamentally light (e.g. light mode matugen generated colors)?
+    // Light source colors (e.g. matugen in light mode)?
     let source_is_light = relative_lum(bg_rgb) > 0.40;
 
     // Build dark palette:
-    // If source is light, do NOT reuse light surfaces for dark mode! Invert or derive proper dark tones.
+    // A light source can't lend its surfaces to the dark palette: derive dark tones instead.
     let dark_bg = if source_is_light {
         val.get("inverse_surface")
             .and_then(|v| v.as_str())
@@ -518,7 +518,7 @@ pub fn normalize_wallpaper_colors(content: &str) -> String {
     };
 
     // Build light palette:
-    // If source is already light, use its native light tokens directly!
+    // A light source already has light tokens: use them as is.
     let light_bg = if source_is_light {
         val.get("background")
             .and_then(|v| v.as_str())
@@ -1405,7 +1405,7 @@ pub fn read_wallpaper_colors_source_for(preferred: &str) -> Option<(String, Stri
     let want_auto = preferred.is_empty() || preferred == "auto";
 
     // Order candidates so a named provider is tried first, then every source
-    // in preference order as a graceful fallback.
+    // in preference order as fallbacks.
     let mut candidates: Vec<&WallpaperSourceEntry> = Vec::new();
     if !want_auto {
         if let Some(chosen) = sources.iter().find(|s| s.id == preferred) {

@@ -364,7 +364,7 @@ Item {
         window.unmountDrive(d);
     }
 
-    // Folder shortcuts: the user's real (localized) folders, issue #21/#22.
+    // Folder shortcuts: the user's real (localized) folders.
     readonly property var quickPlaces: {
         try {
             return JSON.parse(core.places_json || "[]").filter(function(p) { return p.kind === "place"; });

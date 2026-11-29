@@ -142,7 +142,7 @@ fn install_cloudflared_sync() -> Result<PathBuf, String> {
         arch
     );
 
-    // Try using curl, python3, or wget
+    // Download with whichever of curl, python3 or wget is installed.
     let downloaded = if let Some(curl) = util::which("curl") {
         let status = Command::new(curl)
             .args(["-fsSL", "-o", tmp_bin.to_str().unwrap(), &url])
@@ -169,7 +169,6 @@ fn install_cloudflared_sync() -> Result<PathBuf, String> {
         return Err(Message::key(MessageKey::ShareErrorDownloadFailed).to_string());
     }
 
-    // Set executable permission (0o755)
     if let Ok(meta) = std::fs::metadata(&tmp_bin) {
         let mut perms = meta.permissions();
         perms.set_mode(0o755);
@@ -191,7 +190,6 @@ impl ShareManager {
             guard.values().cloned().collect()
         };
 
-        // Update real-time stats
         {
             let handles = self.handles.lock().unwrap();
             for s in &mut shares {
@@ -274,7 +272,6 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
 
     let cloudflared_bin = find_cloudflared();
 
-    // Determine target file to serve
     let single = params.paths.len() == 1;
     let single_path = &params.paths[0];
     let is_dir = single_path.is_dir();
@@ -317,7 +314,6 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         let _ = std::fs::create_dir_all(&temp_dir);
         let archive_target = temp_dir.join(format!("{}.{}", base, ext));
 
-        // Create the archive
         archive::compress(
             &archive_target,
             &params.paths,
@@ -409,7 +405,6 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
     let stop_flag = Arc::new(AtomicBool::new(false));
     let bytes_sent = Arc::new(AtomicU64::new(0));
 
-    // Register initial share item in manager
     let item = ShareItem {
         id: share_id.clone(),
         name: serve_name.clone(),
@@ -434,7 +429,6 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         guard.insert(share_id.clone(), item);
     }
 
-    // Spawn HTTP server thread
     let counter_id = share_id.clone();
     let ctx = Arc::new(share_server::ServerContext::new(
         share_server::ServedTree {
@@ -494,7 +488,6 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
     }
     let direct_url = links[0].url.clone();
 
-    // Save active handle
     {
         let mut h_guard = get_manager().handles.lock().unwrap();
         h_guard.insert(
@@ -508,7 +501,6 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         );
     }
 
-    // Update share record with final URL and ready status
     {
         let mut s_guard = get_manager().shares.lock().unwrap();
         if let Some(s) = s_guard.get_mut(&share_id) {
@@ -518,7 +510,7 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         }
     }
 
-    // If expiration configured, spawn background timer to auto-close
+    // Close the share once it expires.
     if params.expiration_hours > 0 {
         let exp_id = share_id.clone();
         let exp_hours = params.expiration_hours;

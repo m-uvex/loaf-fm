@@ -16,7 +16,7 @@ Item {
     property real thickness: 4
     property real amplitude: 3
     property real wavelength: 40
-    // Phase of the wavy line; animated so the usage bar undulates smoothly.
+    // Phase of the wavy line (animated).
     property real phase: 0
 
     Layout.fillWidth: true
@@ -28,8 +28,8 @@ Item {
     property real shown: root.clampedValue
     Behavior on shown { enabled: theme.animate; NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
 
-    // Continuously undulate the wavy line so it looks alive instead of static.
-    // Automatically stops in Low-Power Mode or when Reduce Motion is enabled.
+    // Animates the wave phase.
+    // Stops in low-power mode and with reduced motion.
     NumberAnimation on phase {
         running: theme.animate
         from: 0; to: 2 * Math.PI; duration: 2400; loops: Animation.Infinite
