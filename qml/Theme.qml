@@ -2428,6 +2428,7 @@ Item {
         if (value.length > 0) smbAutoDiscovery = (value !== "false");
 
         value = readSetting("shareProvider");
+        if (value === "lan") value = "local";
         if (value.length > 0) shareProvider = value;
 
         value = readSetting("shareCompressFolders");
