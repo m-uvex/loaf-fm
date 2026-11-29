@@ -13,6 +13,7 @@ pub mod kdeconnect;
 pub mod listing;
 pub mod metadata;
 pub mod message;
+pub mod metadata;
 pub mod mtp;
 pub mod mtp_ops;
 pub mod native;

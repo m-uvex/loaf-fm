@@ -30,12 +30,13 @@ Item {
 
     readonly property bool isSelected: !!(viewPane && viewPane.selection && viewPane.selection[itemPath])
     readonly property bool isCut: !!(hostWindow && hostWindow.cutSet && hostWindow.cutSet[itemPath])
+    readonly property bool isRenaming: !!(viewPane && viewPane.renamingPath === itemPath)
     readonly property int cols: viewPane ? viewPane.cols() : 1
     readonly property int col: itemIndex % Math.max(1, cols)
     readonly property int rowIdx: Math.floor(itemIndex / Math.max(1, cols))
 
     readonly property bool isDropTarget: itemIsDir && folderDrop.containsDrag
-    readonly property bool hasThumb: theme.showThumbnails && itemThumbable && thumbImg.status === Image.Ready
+    readonly property bool hasThumb: theme.showThumbnails && itemThumbable && thumbImg.status === Image.Ready && (thumbImg.implicitWidth > 1 || thumbImg.implicitHeight > 1)
     readonly property bool isCursor: !!(hostWindow && hostWindow.keyboardNavActive && viewPane && viewPane.isActive && viewPane.cursorPath === itemPath)
 
     Accessible.role: Accessible.ListItem
@@ -78,7 +79,7 @@ Item {
 
     ColumnLayout {
         id: cardContentCol
-        opacity: card.isCut ? 0.52 : 1.0
+        opacity: card.isCut ? 0.52 : (card.itemName.startsWith(".") && !card.isRenaming ? 0.75 : 1.0)
         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
         anchors.fill: parent
         anchors.margins: 12 * (viewPane ? viewPane.chromeScale : 1)
@@ -170,7 +171,7 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 30
             active: true
-            sourceComponent: (viewPane && viewPane.renamingPath === card.itemPath) ? renameEditor : nameLabel
+            sourceComponent: card.isRenaming ? renameEditor : nameLabel
 
             Component {
                 id: nameLabel
@@ -266,7 +267,7 @@ Item {
                     hostWindow.openItemMenu(viewPane, card.itemIndex, pt.x, pt.y);
                 }
             } else {
-                if (typeof contextMenu !== "undefined" && contextMenu) contextMenu.close();
+                if (hostWindow && hostWindow.closeContextMenu) hostWindow.closeContextMenu();
                 if (!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) && theme.clickToOpen === "single") {
                     if (viewPane) viewPane.openRow(card.itemIndex);
                     return;
