@@ -13,6 +13,8 @@ Item {
     signal removeNetworkDriveRequested(string id, string label)
 
     readonly property bool isCompact: width < 660
+    // Width of one segmented-control button across every settings page.
+    readonly property real segmentWidth: isCompact ? 64 : 92
 
     // Tab order in the rail. `index` is the stable tab id used by
     // window.settingsTab and the settings:// URL slugs in main.qml.
@@ -48,21 +50,55 @@ Item {
         return allTabsModel[0];
     }
 
-    readonly property var tabItems: ({
+    // Tabs are built the first time they are opened (or when a search needs
+    // their match counts), not all at once when Settings opens.
+    property var loadedTabs: ({})
+    // Only one rail item shows hover at a time; a late exit event from the
+    // previous item can no longer leave a second pill behind.
+    property string hoveredTab: ""
+    function ensureLoaded(index) {
+        if (loadedTabs[index]) return;
+        var t = Object.assign({}, loadedTabs);
+        t[index] = true;
+        loadedTabs = t;
+    }
+    function wantTab(index) {
+        return !!loadedTabs[index] || searchQuery.length > 0;
+    }
+    Component.onCompleted: { ensureLoaded(activeTab); warmTimer.start(); }
+
+    // Build the remaining tabs in the background, one at a time, so later
+    // clicks switch instantly.
+    Timer {
+        id: warmTimer
+        interval: 250
+        repeat: true
+        property int next: 0
+        onTriggered: {
+            while (next <= settingsView.aboutIndex && settingsView.loadedTabs[next]) next++;
+            if (next > settingsView.aboutIndex) { stop(); return; }
+            settingsView.ensureLoaded(next);
+        }
+    }
+
+    function countOf(loader) {
+        return loader.item ? loader.item.matchCount : 0;
+    }
+    readonly property var tabLoaders: ({
         appearance: tabAppearance, text: tabText, files: tabFiles, behavior: tabBehavior,
         apps: tabApps, accessibility: tabAccessibility, network: tabNetwork,
         share: tabShare, shortcuts: tabShortcuts, experimental: tabExperimental, about: tabAbout
     })
 
-    readonly property int totalMatches: tabAppearance.matchCount + tabText.matchCount
-        + tabFiles.matchCount + tabBehavior.matchCount + tabApps.matchCount
-        + tabAccessibility.matchCount + tabNetwork.matchCount
-        + (theme.shareViaLinkEnabled ? tabShare.matchCount : 0)
-        + tabShortcuts.matchCount + tabExperimental.matchCount + tabAbout.matchCount
+    readonly property int totalMatches: countOf(tabAppearance) + countOf(tabText)
+        + countOf(tabFiles) + countOf(tabBehavior) + countOf(tabApps)
+        + countOf(tabAccessibility) + countOf(tabNetwork)
+        + (theme.shareViaLinkEnabled ? countOf(tabShare) : 0)
+        + countOf(tabShortcuts) + countOf(tabExperimental) + countOf(tabAbout)
 
     function getTabMatchCount(tabId) {
-        var t = tabItems[tabId];
-        return t ? t.matchCount : 0;
+        var l = tabLoaders[tabId];
+        return l ? countOf(l) : 0;
     }
 
     // A tab page is shown when it is the active tab, or when a search is
@@ -94,7 +130,7 @@ Item {
         selectionHighlight.targetY = -100;
     }
 
-    onActiveTabChanged: Qt.callLater(updateHighlight)
+    onActiveTabChanged: { ensureLoaded(activeTab); Qt.callLater(updateHighlight); }
     onIsCompactChanged: Qt.callLater(updateHighlight)
 
     RowLayout {
@@ -217,7 +253,7 @@ Item {
                         height: 44
 
                         readonly property bool isCurrent: modelData.index === settingsView.activeTab
-                        readonly property bool isHovered: tabMouse.containsMouse
+                        readonly property bool isHovered: tabMouse.containsMouse && settingsView.hoveredTab === modelData.id
                         readonly property int tabMatches: settingsView.getTabMatchCount(modelData.id)
 
 
@@ -229,8 +265,9 @@ Item {
                             Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                             color: tabMouse.pressed ? theme.secondaryContainer
                                 : ((tabItem.isHovered && !tabItem.isCurrent) ? theme.hoverOverlay : "transparent")
-                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                            Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                            // Fade in only; drop instantly so it never overlaps the travelling highlight.
+                            Behavior on color { enabled: theme.animate && tabItem.isHovered && !tabItem.isCurrent; ColorAnimation { duration: theme.durationFast } }
+                            Behavior on width { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                         }
 
                         Item {
@@ -238,7 +275,7 @@ Item {
                             x: 12
                             width: 44
                             height: 44
-                            scale: tabMouse.pressed ? 0.88 : (tabMouse.containsMouse ? 1.10 : 1.0)
+                            scale: tabMouse.pressed ? 0.88 : (tabItem.isHovered ? 1.08 : 1.0)
                             Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
                             LoafIcon {
@@ -305,8 +342,8 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onEntered: if (settingsView.isCompact) tooltip.show(tabMouse, modelData.name)
-                            onExited: tooltip.hide(tabMouse)
+                            onEntered: { settingsView.hoveredTab = modelData.id; if (settingsView.isCompact) tooltip.show(tabMouse, modelData.name); }
+                            onExited: { if (settingsView.hoveredTab === modelData.id) settingsView.hoveredTab = ""; tooltip.hide(tabMouse); }
                             onClicked: {
                                 if (settingsView.searchQuery.length > 0) {
                                     settingsView.searchCleared();
@@ -335,7 +372,7 @@ Item {
                     height: 44
 
                     readonly property bool isCurrent: settingsView.activeTab === settingsView.aboutIndex
-                    readonly property bool isHovered: aboutMouse.containsMouse
+                    readonly property bool isHovered: aboutMouse.containsMouse && settingsView.hoveredTab === "about"
                     readonly property int aboutMatches: settingsView.getTabMatchCount("about")
 
 
@@ -346,8 +383,8 @@ Item {
                         radius: aboutMouse.pressed ? 14 : 22
                         Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                         color: (aboutNavBtn.isHovered && !aboutNavBtn.isCurrent) ? theme.hoverOverlay : "transparent"
-                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                        Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        Behavior on color { enabled: theme.animate && aboutNavBtn.isHovered && !aboutNavBtn.isCurrent; ColorAnimation { duration: theme.durationFast } }
+                        Behavior on width { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                     }
 
                     Item {
@@ -355,7 +392,7 @@ Item {
                         x: 12
                         width: 44
                         height: 44
-                        scale: aboutMouse.pressed ? 0.88 : (aboutMouse.containsMouse ? 1.10 : 1.0)
+                        scale: aboutMouse.pressed ? 0.88 : (aboutNavBtn.isHovered ? 1.08 : 1.0)
                         Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
                         LoafIcon {
@@ -400,8 +437,8 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onEntered: if (settingsView.isCompact) tooltip.show(aboutMouse, qsTr("About Loaf"))
-                        onExited: tooltip.hide(aboutMouse)
+                        onEntered: { settingsView.hoveredTab = "about"; if (settingsView.isCompact) tooltip.show(aboutMouse, qsTr("About Loaf")); }
+                        onExited: { if (settingsView.hoveredTab === "about") settingsView.hoveredTab = ""; tooltip.hide(aboutMouse); }
                         onClicked: {
                             if (settingsView.searchQuery.length > 0) {
                                 settingsView.searchCleared();
@@ -528,138 +565,131 @@ Item {
                         }
                     }
 
-                    AppearanceTab {
+                    Loader {
                         id: tabAppearance
-                        searchQuery: settingsView.searchQuery
-                        visible: settingsView.tabShown(0, tabAppearance.matchCount)
+                        Layout.fillWidth: true
+                        asynchronous: true
+                        active: settingsView.wantTab(0)
+                        visible: settingsView.tabShown(0, settingsView.countOf(tabAppearance))
+                        sourceComponent: Component { AppearanceTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(0) ? 1.0 : 0.0
-                        transform: Translate {
-                            y: settingsView.tabRevealed(0) ? 0 : 8
-                            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                        }
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
 
-                    TextTab {
+                    Loader {
                         id: tabText
-                        searchQuery: settingsView.searchQuery
-                        visible: settingsView.tabShown(1, tabText.matchCount)
+                        Layout.fillWidth: true
+                        asynchronous: true
+                        active: settingsView.wantTab(1)
+                        visible: settingsView.tabShown(1, settingsView.countOf(tabText))
+                        sourceComponent: Component { TextTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(1) ? 1.0 : 0.0
-                        transform: Translate {
-                            y: settingsView.tabRevealed(1) ? 0 : 8
-                            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                        }
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
 
-                    FilesTab {
+                    Loader {
                         id: tabFiles
-                        searchQuery: settingsView.searchQuery
-                        visible: settingsView.tabShown(2, tabFiles.matchCount)
+                        Layout.fillWidth: true
+                        asynchronous: true
+                        active: settingsView.wantTab(2)
+                        visible: settingsView.tabShown(2, settingsView.countOf(tabFiles))
+                        sourceComponent: Component { FilesTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(2) ? 1.0 : 0.0
-                        transform: Translate {
-                            y: settingsView.tabRevealed(2) ? 0 : 8
-                            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                        }
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
 
-                    BehaviorTab {
+                    Loader {
                         id: tabBehavior
-                        searchQuery: settingsView.searchQuery
-                        visible: settingsView.tabShown(3, tabBehavior.matchCount)
+                        Layout.fillWidth: true
+                        asynchronous: true
+                        active: settingsView.wantTab(3)
+                        visible: settingsView.tabShown(3, settingsView.countOf(tabBehavior))
+                        sourceComponent: Component { BehaviorTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(3) ? 1.0 : 0.0
-                        transform: Translate {
-                            y: settingsView.tabRevealed(3) ? 0 : 8
-                            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                        }
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
 
-                    DefaultAppsTab {
+                    Loader {
                         id: tabApps
-                        searchQuery: settingsView.searchQuery
-                        visible: settingsView.tabShown(4, tabApps.matchCount)
+                        Layout.fillWidth: true
+                        asynchronous: true
+                        active: settingsView.wantTab(4)
+                        visible: settingsView.tabShown(4, settingsView.countOf(tabApps))
+                        sourceComponent: Component { DefaultAppsTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(4) ? 1.0 : 0.0
-                        transform: Translate {
-                            y: settingsView.tabRevealed(4) ? 0 : 8
-                            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                        }
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
 
-                    AccessibilityTab {
+                    Loader {
                         id: tabAccessibility
-                        searchQuery: settingsView.searchQuery
-                        visible: settingsView.tabShown(5, tabAccessibility.matchCount)
+                        Layout.fillWidth: true
+                        asynchronous: true
+                        active: settingsView.wantTab(5)
+                        visible: settingsView.tabShown(5, settingsView.countOf(tabAccessibility))
+                        sourceComponent: Component { AccessibilityTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(5) ? 1.0 : 0.0
-                        transform: Translate {
-                            y: settingsView.tabRevealed(5) ? 0 : 8
-                            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                        }
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
 
-                    NetworkTab {
+                    Loader {
                         id: tabNetwork
-                        searchQuery: settingsView.searchQuery
-                        onOpenNetworkEditorRequested: function(p) { settingsView.openNetworkEditorRequested(p); }
-                        onRemoveNetworkDriveRequested: function(id, l) { settingsView.removeNetworkDriveRequested(id, l); }
-                        visible: settingsView.tabShown(6, tabNetwork.matchCount)
+                        Layout.fillWidth: true
+                        asynchronous: true
+                        active: settingsView.wantTab(6)
+                        visible: settingsView.tabShown(6, settingsView.countOf(tabNetwork))
+                        sourceComponent: Component { NetworkTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(6) ? 1.0 : 0.0
-                        transform: Translate {
-                            y: settingsView.tabRevealed(6) ? 0 : 8
-                            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Connections {
+                            target: tabNetwork.item
+                            ignoreUnknownSignals: true
+                            function onOpenNetworkEditorRequested(p) { settingsView.openNetworkEditorRequested(p); }
+                            function onRemoveNetworkDriveRequested(id, l) { settingsView.removeNetworkDriveRequested(id, l); }
                         }
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                     }
 
-                    ShareTab {
+                    Loader {
                         id: tabShare
-                        searchQuery: settingsView.searchQuery
-                        visible: theme.shareViaLinkEnabled && settingsView.tabShown(7, tabShare.matchCount)
+                        Layout.fillWidth: true
+                        asynchronous: true
+                        active: settingsView.wantTab(7)
+                        visible: theme.shareViaLinkEnabled && settingsView.tabShown(7, settingsView.countOf(tabShare))
+                        sourceComponent: Component { ShareTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(7) ? 1.0 : 0.0
-                        transform: Translate {
-                            y: settingsView.tabRevealed(7) ? 0 : 8
-                            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                        }
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
 
-                    ShortcutsTab {
+                    Loader {
                         id: tabShortcuts
-                        searchQuery: settingsView.searchQuery
-                        visible: settingsView.tabShown(8, tabShortcuts.matchCount)
+                        Layout.fillWidth: true
+                        asynchronous: true
+                        active: settingsView.wantTab(8)
+                        visible: settingsView.tabShown(8, settingsView.countOf(tabShortcuts))
+                        sourceComponent: Component { ShortcutsTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(8) ? 1.0 : 0.0
-                        transform: Translate {
-                            y: settingsView.tabRevealed(8) ? 0 : 8
-                            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                        }
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
 
-                    ExperimentalTab {
+                    Loader {
                         id: tabExperimental
-                        searchQuery: settingsView.searchQuery
-                        visible: settingsView.tabShown(9, tabExperimental.matchCount)
+                        Layout.fillWidth: true
+                        asynchronous: true
+                        active: settingsView.wantTab(9)
+                        visible: settingsView.tabShown(9, settingsView.countOf(tabExperimental))
+                        sourceComponent: Component { ExperimentalTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(9) ? 1.0 : 0.0
-                        transform: Translate {
-                            y: settingsView.tabRevealed(9) ? 0 : 8
-                            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                        }
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
 
-                    AboutTab {
+                    Loader {
                         id: tabAbout
-                        searchQuery: settingsView.searchQuery
-                        visible: settingsView.tabShown(settingsView.aboutIndex, tabAbout.matchCount)
+                        Layout.fillWidth: true
+                        asynchronous: true
+                        active: settingsView.wantTab(settingsView.aboutIndex)
+                        visible: settingsView.tabShown(settingsView.aboutIndex, settingsView.countOf(tabAbout))
+                        sourceComponent: Component { AboutTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(settingsView.aboutIndex) ? 1.0 : 0.0
-                        transform: Translate {
-                            y: settingsView.tabRevealed(settingsView.aboutIndex) ? 0 : 8
-                            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                        }
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
                 }
             }

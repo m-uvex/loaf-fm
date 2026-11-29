@@ -46,7 +46,7 @@ ColumnLayout {
             subtitle: qsTr("Choose the interface typography (System uses the default desktop font)")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     { value: "system", label: qsTr("System"), shortLabel: qsTr("System") },
                     { value: "google_flex", label: qsTr("Google Flex Sans"), shortLabel: qsTr("Flex") },

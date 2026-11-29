@@ -53,7 +53,7 @@ ColumnLayout {
             subtitle: qsTr("Host directly from your machine or use hosted cloud relay")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     { value: "local", label: qsTr("Own Machine"), icon: "desktop" },
                     { value: "cloud", label: qsTr("Loaf Cloud (Soon)"), icon: "cloud", disabled: true }
@@ -220,7 +220,7 @@ ColumnLayout {
             subtitle: qsTr("Select archive format for shared folders or stream raw files")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     { value: "off", label: qsTr("Off"), shortLabel: qsTr("Off") },
                     { value: "zip", label: ".zip", shortLabel: ".zip" },
@@ -247,7 +247,7 @@ ColumnLayout {
             subtitle: qsTr("Compress standalone files into an archive before uploading")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     { value: "off", label: qsTr("Off"), shortLabel: qsTr("Off") },
                     { value: "zip", label: ".zip", shortLabel: ".zip" },
@@ -347,7 +347,7 @@ ColumnLayout {
             subtitle: qsTr("Automatically terminate the stream and revoke the link after this period")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     //: Short label for 1 Hour expiration. Must stay short.
                     { value: 1, label: qsTr("1 Hour"), shortLabel: qsTr("1h") },

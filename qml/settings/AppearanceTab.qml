@@ -29,10 +29,20 @@ ColumnLayout {
     readonly property bool matchIconColor: matches(qsTr("icon color colour tint colorize colorise accent monochrome folders files all none hue saturation"))
     readonly property bool matchTopBar: matches(qsTr("top bar toolbar operations undo redo new tab new window path bar chips text breadcrumb"))
     readonly property bool matchMenus: matches(qsTr("menus context menu right click sidebar customize places navigation layout minimal"))
-    readonly property bool matchThisPc: matches(qsTr("this pc computer hostname name label device system"))
+
+    readonly property var paletteOptions: [
+        { id: "wallpaper", label: qsTr("Wallpaper") },
+        { id: "lavender", label: qsTr("Loaf Violet") },
+        { id: "amber", label: qsTr("Loaf Amber") },
+        { id: "catppuccin", label: qsTr("Catppuccin") },
+        { id: "nord", label: qsTr("Nord") },
+        { id: "tokyonight", label: qsTr("Tokyo Night") },
+        { id: "gruvbox", label: qsTr("Gruvbox") },
+        { id: "rosepine", label: qsTr("Rosé Pine") }
+    ]
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchTheme ? 1 : 0) + (matchPalette ? 1 : 0) + (matchOpacity ? 1 : 0) + (matchOutlines ? 1 : 0) + (matchIconStyle ? 1 : 0) + (matchIconWeight ? 1 : 0) + (matchIconColor ? 1 : 0) + (matchTopBar ? 1 : 0) + (matchMenus ? 1 : 0) + (matchThisPc ? 1 : 0))
+        ? ((matchTheme ? 1 : 0) + (matchPalette ? 1 : 0) + (matchOpacity ? 1 : 0) + (matchOutlines ? 1 : 0) + (matchIconStyle ? 1 : 0) + (matchIconWeight ? 1 : 0) + (matchIconColor ? 1 : 0) + (matchTopBar ? 1 : 0) + (matchMenus ? 1 : 0))
         : 0
 
     Layout.fillWidth: true
@@ -53,7 +63,7 @@ ColumnLayout {
             subtitle: qsTr("Follow system preferences, or force dark or light theme")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     { value: "auto", label: qsTr("Auto"), icon: "circle-half" },
                     { value: "light", label: qsTr("Light"), icon: "sun" },
@@ -66,94 +76,98 @@ ColumnLayout {
 
         SettingDivider { visible: schemeRow.visible && root.matchPalette }
 
-        Flow {
-            id: palFlow
+        SettingRow {
+            id: paletteRow
             visible: root.matchPalette
-            Layout.topMargin: 12
-            Layout.bottomMargin: 12
-            Layout.fillWidth: true
-            spacing: 10
+            icon: "paint-brush"
+            title: qsTr("Accent palette")
+            subtitle: {
+                for (var i = 0; i < root.paletteOptions.length; ++i)
+                    if (root.paletteOptions[i].id === theme.accentName) return root.paletteOptions[i].label;
+                return "";
+            }
 
-            Repeater {
-                model: [
-                    { id: "wallpaper", label: qsTr("Wallpaper") },
-                    { id: "lavender", label: qsTr("Loaf Violet") },
-                    { id: "amber", label: qsTr("Loaf Amber") },
-                    { id: "catppuccin", label: qsTr("Catppuccin") },
-                    { id: "nord", label: qsTr("Nord") },
-                    { id: "tokyonight", label: qsTr("Tokyo Night") },
-                    { id: "gruvbox", label: qsTr("Gruvbox") },
-                    { id: "rosepine", label: qsTr("Rosé Pine") }
-                ]
+            Flow {
+                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                Layout.maximumWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 4 * 40 : 8 * 40
+                Layout.preferredWidth: Layout.maximumWidth
+                spacing: 8
+                layoutDirection: Qt.RightToLeft
 
-                delegate: Item {
-                    width: (typeof settingsView !== "undefined" && settingsView.isCompact)
-                        ? Math.max(120, Math.floor((palFlow.width - 10) / 2))
-                        : 142
-                    height: 42
+                Repeater {
+                    // Reversed so the right-to-left flow reads left to right.
+                    model: root.paletteOptions.slice().reverse()
 
-                    readonly property var swatch: theme.palettes[modelData.id] ? theme.palettes[modelData.id] : theme.palettes["lavender"]
-                    readonly property bool isSelected: theme.accentName === modelData.id
+                    delegate: Item {
+                        id: palSwatch
+                        width: 32
+                        height: 32
+                        readonly property var pal: theme.palettes[modelData.id] || theme.palettes["lavender"]
+                        readonly property bool isSelected: theme.accentName === modelData.id
+                        readonly property color primaryColor: modelData.id === "wallpaper" && isSelected
+                            ? theme.primary : (theme.isDark ? pal.darkPrimary : pal.lightPrimary)
+                        readonly property color surfaceColor: theme.isDark ? pal.darkSurfaceHighest : pal.lightSurfaceHighest
 
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: theme.radiusM
-                        color: isSelected ? theme.primaryContainer : theme.surfaceContainerHigh
-                        border.width: isSelected ? 2 : 1
-                        border.color: isSelected ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
+                        // Selection ring sits outside the swatch.
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: parent.width + 6
+                            height: width
+                            radius: width / 2
+                            color: "transparent"
+                            border.width: 2
+                            border.color: theme.primary
+                            opacity: palSwatch.isSelected ? 1 : 0
+                            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                        }
 
-                        scale: palMouse.pressed ? 0.95 : (palMouse.containsMouse ? 1.02 : 1.0)
-
-                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                        Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-
-                        RowLayout {
+                        Rectangle {
                             anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 8
+                            radius: width / 2
+                            color: palSwatch.surfaceColor
+                            border.width: 1
+                            border.color: theme.outlineAlpha(theme.outlineVariant)
+                            scale: palMouse.pressed ? 0.9 : (palMouse.containsMouse ? 1.08 : 1.0)
+                            Behavior on scale { enabled: theme.animate; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
                             Rectangle {
-                                implicitWidth: 14
-                                implicitHeight: 14
-                                radius: 7
-                                color: swatch ? swatch.darkPrimary : theme.primary
-                                border.width: 1
-                                border.color: theme.outlineAlpha(theme.outlineVariant)
-                            }
-
-                            Text {
-                                text: modelData.label
-                                color: isSelected ? theme.primaryContainerFg : theme.textMain
-                                font.pixelSize: theme.fs(11)
-                                font.bold: isSelected
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                                anchors.centerIn: parent
+                                width: 18
+                                height: 18
+                                radius: 9
+                                color: palSwatch.primaryColor
                             }
 
                             LoafIcon {
-                                visible: isSelected
-                                name: "check"
-                                size: 14
-                                color: theme.primaryContainerFg
+                                anchors.centerIn: parent
+                                visible: modelData.id === "wallpaper" || palSwatch.isSelected
+                                name: palSwatch.isSelected ? "check" : "image"
+                                size: 12
+                                color: theme.onColor(palSwatch.primaryColor)
                             }
                         }
-                    }
 
-                    MouseArea {
-                        id: palMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: theme.accentName = modelData.id
+                        MouseArea {
+                            id: palMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onEntered: if (typeof tooltip !== "undefined") tooltip.show(palMouse, modelData.label)
+                            onExited: if (typeof tooltip !== "undefined") tooltip.hide(palMouse)
+                            onClicked: theme.accentName = modelData.id
+                        }
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: modelData.label
+                        Accessible.checked: isSelected
                     }
                 }
             }
         }
 
+        SettingDivider { visible: paletteRow.visible && wallpaperSourceRow.visible }
+
         SettingRow {
+            id: wallpaperSourceRow
             visible: root.matchPalette && theme.accentName === "wallpaper"
                 && theme.availableWallpaperPaletteSources.length > 0
             icon: "image"
@@ -296,7 +310,7 @@ ColumnLayout {
             subtitle: qsTr("Phosphor, system desktop theme, GNOME Adwaita, or installed icon theme")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     { value: "phosphor", label: qsTr("Phosphor"), icon: "sparkle" },
                     { value: "system", label: qsTr("System"), icon: "desktop" },
@@ -342,7 +356,7 @@ ColumnLayout {
             subtitle: qsTr("Stroke thickness and styling variant for Phosphor icons")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     //: Short label for Thin icon weight. Must stay short.
                     { value: "thin", label: qsTr("Thin"), shortLabel: qsTr("Th") },
@@ -369,7 +383,7 @@ ColumnLayout {
             subtitle: qsTr("Tint all icons, files, folders or none with the icon color")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     { value: "all", label: qsTr("All"), shortLabel: "All", icon: "shapes" },
                     { value: "none", label: qsTr("None"), shortLabel: "Non", icon: "minus" },
@@ -453,7 +467,7 @@ ColumnLayout {
             subtitle: qsTr("Show both navigation arrows, only Forward when available, or hide them")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     //: Short label for Automatic toolbar buttons. Must stay short.
                     { value: "auto", label: qsTr("Automatic"), icon: "arrows-clockwise", shortLabel: qsTr("Auto") },
@@ -501,7 +515,7 @@ ColumnLayout {
             subtitle: qsTr("Choose between clickable breadcrumb chips or raw editable path text")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     //: Short label for Breadcrumbs path bar mode. Must stay short.
                     { value: "chips", label: qsTr("Breadcrumbs"), icon: "bread", shortLabel: qsTr("Chips") },
@@ -516,9 +530,9 @@ ColumnLayout {
 
     // Sidebar & menus
     SettingCard {
-        visible: root.matchMenus || root.matchThisPc
+        visible: root.matchMenus
         title: qsTr("Sidebar & Menus")
-        subtitle: qsTr("Sidebar contents, This PC name and context menus")
+        subtitle: qsTr("Sidebar contents and context menus")
         icon: "sliders"
 
         SettingRow {
@@ -532,7 +546,7 @@ ColumnLayout {
                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
 
                 LoafSegmented {
-                    Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
+                    segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                     options: [
                         { value: "full", label: qsTr("Full"), shortLabel: qsTr("Full"), icon: "list-bullets" },
                         //: Short label for Minimal context menu mode. Must stay short.
@@ -586,27 +600,6 @@ ColumnLayout {
             LoafSwitch {
                 checked: theme.sidebarShowInternalDrives
                 onToggled: function(c) { theme.sidebarShowInternalDrives = c; }
-            }
-        }
-
-        SettingDivider { visible: root.matchMenus && root.matchThisPc }
-
-        SettingRow {
-            visible: root.matchThisPc
-            icon: "desktop"
-            title: qsTr("Display name")
-            subtitle: qsTr("Custom label for the This PC page, tab, and sidebar entry. Leave empty to use the hostname (%1)")
-                .arg((typeof core !== "undefined" && core && core.hostname.length > 0) ? core.hostname : qsTr("This PC"))
-
-            LoafTextField {
-                id: pcNameField
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 260
-                text: (typeof core !== "undefined" && core) ? core.pc_name : ""
-                placeholderText: (typeof core !== "undefined" && core && core.hostname.length > 0) ? core.hostname : qsTr("This PC")
-                onEditingFinished: if (typeof core !== "undefined" && core && text.trim() !== core.pc_name)
-                    core.set_pc_custom_name(text.trim())
-                onAccepted: if (typeof core !== "undefined" && core)
-                    core.set_pc_custom_name(text.trim())
             }
         }
     }

@@ -49,7 +49,7 @@ ColumnLayout {
             subtitle: qsTr("Adjust vertical spacing and row height in file lists and grids")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 360
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     { value: "compact", label: qsTr("Compact"), shortLabel: qsTr("Compact") },
                     { value: "comfortable", label: qsTr("Comfortable"), shortLabel: qsTr("Normal") },
@@ -89,7 +89,7 @@ ColumnLayout {
             subtitle: qsTr("Crop picture thumbnails to a square, or keep their original aspect ratio")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 enabled: theme.showThumbnails
                 options: [
                     { value: "square", label: qsTr("Square"), shortLabel: qsTr("Square"), icon: "square" },

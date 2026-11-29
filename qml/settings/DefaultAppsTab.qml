@@ -29,6 +29,10 @@ ColumnLayout {
         : 0
 
     property var mimeTypeOptions: []
+    // App lists per MIME type, filled one per frame by appFiller so the tab
+    // opens instantly instead of scanning every type up front.
+    property var appOptionsByMime: ({})
+    property int fillIndex: 0
     property var terminalEmulatorOptions: []
     property string selectedTerminalEmulator: ""
 
@@ -56,6 +60,8 @@ ColumnLayout {
             mimeTypeOptions = types.map(function(type) {
                 return { mime: type.mime, label: type.label, icon: type.icon || "file", archive: !!type.archive };
             });
+            fillIndex = 0;
+            appFiller.start();
         } catch (e) {
             console.warn("Could not load supported file types: " + e);
             mimeTypeOptions = [];
@@ -86,8 +92,21 @@ ColumnLayout {
         selectedTerminalEmulator = name;
     }
 
-    onVisibleChanged: if (visible) loadDefaultAppSettings()
-    Component.onCompleted: loadDefaultAppSettings()
+    Component.onCompleted: Qt.callLater(loadDefaultAppSettings)
+
+    Timer {
+        id: appFiller
+        interval: 1
+        repeat: true
+        onTriggered: {
+            if (root.fillIndex >= root.mimeTypeOptions.length) { stop(); return; }
+            var mime = root.mimeTypeOptions[root.fillIndex].mime;
+            var next = Object.assign({}, root.appOptionsByMime);
+            next[mime] = root.loadAppOptions(mime);
+            root.appOptionsByMime = next;
+            root.fillIndex++;
+        }
+    }
 
     Layout.fillWidth: true
     spacing: 16
@@ -128,7 +147,7 @@ ColumnLayout {
             SettingRow {
                 id: mimeRow
                 required property var modelData
-                property var appOptions: root.loadAppOptions(modelData.mime)
+                property var appOptions: root.appOptionsByMime[modelData.mime] || [{ value: "", label: qsTr("System default") }]
                 property string userApp: core.user_default_app_for_mime(modelData.mime)
                 readonly property string currentApp: userApp
 

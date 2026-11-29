@@ -11,7 +11,17 @@ import app.loaf
 Item {
     id: root
 
+    // segmentWidth > 0 gives every segment the same fixed width, so groups
+    // with the same button count line up row to row. The group still
+    // shrinks if the row is too narrow.
+    property real segmentWidth: 0
+    readonly property real naturalWidth: segmentWidth > 0
+        ? segmentWidth * Math.max(1, (options ? options.length : 1)) + 2 * Math.max(0, (options ? options.length : 1) - 1)
+        : -1
+
     Layout.fillWidth: true
+    Layout.maximumWidth: naturalWidth > 0 ? naturalWidth : Number.POSITIVE_INFINITY
+    Layout.preferredWidth: naturalWidth > 0 ? naturalWidth : -1
     Layout.preferredHeight: 36
     implicitHeight: 36
     implicitWidth: 160

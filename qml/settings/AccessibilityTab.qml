@@ -117,7 +117,7 @@ ColumnLayout {
                 : qsTr("Disables background effects, blur masks, and complex transitions for older machines and battery savings")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     //: Short label for Auto in low-power segment control. Must stay short.
                     { value: "auto", label: qsTr("Auto"), shortLabel: qsTr("A"), icon: "gauge" },

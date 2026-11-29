@@ -50,7 +50,7 @@ ColumnLayout {
             subtitle: qsTr("Where newly clicked directories should navigate")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     { value: "current", label: qsTr("Current"), icon: "folder", shortLabel: qsTr("Current") },
                     { value: "split", label: qsTr("Split"), icon: "columns", shortLabel: qsTr("Split") },
@@ -71,7 +71,7 @@ ColumnLayout {
             subtitle: qsTr("Choose whether a single click or a double click opens files and folders")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     { value: "double", label: qsTr("Double-click"), shortLabel: qsTr("Double"), icon: "cursor-click" },
                     { value: "single", label: qsTr("Single-click"), shortLabel: qsTr("Single"), icon: "cursor" }
@@ -90,7 +90,7 @@ ColumnLayout {
             subtitle: qsTr("Choose whether pressing Enter or double-clicking an archive browses, extracts, or opens it")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 140 : 280
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     { value: "browse", label: qsTr("Browse"), icon: "folder-open", shortLabel: "Browse" },
                     { value: "extract", label: qsTr("Extract"), icon: "archive", shortLabel: "Extract" },
@@ -130,7 +130,7 @@ ColumnLayout {
             subtitle: qsTr("Choose whether dragging on empty space creates a selection box or pans the view")
 
             LoafSegmented {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 220 : 380
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     { value: "select", label: qsTr("Selection Box"), icon: "bounding-box" },
                     { value: "scroll", label: qsTr("Pan View"), icon: "hand-grabbing" }

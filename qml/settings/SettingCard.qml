@@ -41,6 +41,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: headerRow.implicitHeight + (root.collapsible ? 8 : 0)
             Layout.bottomMargin: root.collapsed ? 0 : (root.isCompact ? 10 : 16)
+            Behavior on Layout.bottomMargin { enabled: theme.animate; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
             Rectangle {
                 anchors.fill: parent
@@ -128,14 +129,33 @@ Rectangle {
             }
         }
 
-        ColumnLayout {
-            id: innerCol
+        // Body clips to an animated height so collapsing slides instead of snapping.
+        Item {
+            id: bodyClip
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            spacing: 0
-            visible: !root.collapsed
+            Layout.preferredHeight: root.collapsed ? 0 : innerCol.implicitHeight
+            implicitHeight: Layout.preferredHeight
+            clip: animating
+            visible: Layout.preferredHeight > 0.5
+            property bool animating: false
 
-            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on Layout.preferredHeight {
+                enabled: theme.animate
+                SequentialAnimation {
+                    PropertyAction { target: bodyClip; property: "animating"; value: true }
+                    NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+                    PropertyAction { target: bodyClip; property: "animating"; value: false }
+                }
+            }
+
+            ColumnLayout {
+                id: innerCol
+                width: parent.width
+                spacing: 0
+                opacity: root.collapsed ? 0 : 1
+                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            }
         }
     }
 }
