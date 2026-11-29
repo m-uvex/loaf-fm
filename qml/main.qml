@@ -2534,17 +2534,21 @@ ApplicationWindow {
                     currentIndex: pressedTab
                     property int insertionIndex: -1
                     property bool reordering: false
+                    readonly property bool visualReorder: reordering && !theme.lowPower
                     property real pressX: 0
+                    property real grabOffset: 0
                     property real pointerX: 0
                     property real pointerY: 0
 
                     function cancelReorder() {
+                        reordering = false;
                         pressedTab = -1;
                         insertionIndex = -1;
-                        reordering = false;
                     }
                     function beginReorder(index, x, y) {
                         nativeBridge.cancelScrollAnimation();
+                        var item = itemAtIndex(index);
+                        grabOffset = item ? x + contentX - item.x : 0;
                         pressedTab = index;
                         pressX = pointerX = x;
                         pointerY = y;
@@ -2567,6 +2571,19 @@ ApplicationWindow {
                         if (!reordering && Math.abs(x - pressX) > threshold)
                             reordering = true;
                         if (reordering) updateInsertion();
+                    }
+                    function dragOffset(index, itemX, itemWidth) {
+                        if (!visualReorder) return 0;
+                        if (index === pressedTab) {
+                            var left = Math.max(0, Math.min(Math.max(0, width - itemWidth), pointerX - grabOffset));
+                            return left + contentX - itemX;
+                        }
+                        var dragged = itemAtIndex(pressedTab);
+                        var gap = dragged ? dragged.width + spacing : 0;
+                        var to = insertionIndex > pressedTab ? insertionIndex - 1 : insertionIndex;
+                        if (index > pressedTab && index <= to) return -gap;
+                        if (index >= to && index < pressedTab) return gap;
+                        return 0;
                     }
                     function finishReorder() {
                         if (reordering && pointerY >= -12 && pointerY <= height + 12) {
@@ -2598,7 +2615,7 @@ ApplicationWindow {
                     Rectangle {
                         id: tabInsertionMarker
                         parent: tabStrip
-                        visible: tabStrip.reordering
+                        visible: tabStrip.reordering && !tabStrip.visualReorder
                         width: 3
                         height: tabStrip.height - 4
                         y: 2
@@ -2629,7 +2646,16 @@ ApplicationWindow {
                     delegate: Rectangle {
                         id: tabDelegate
                         required property int index
-                        opacity: tabStrip.reordering && tabStrip.pressedTab === index ? 0.55 : 1
+                        readonly property bool visualDragSource: tabStrip.visualReorder && tabStrip.pressedTab === index
+                        opacity: tabStrip.reordering && !tabStrip.visualReorder && tabStrip.pressedTab === index ? 0.55 : 1
+                        z: visualDragSource ? 2 : 0
+                        transform: Translate {
+                            x: tabStrip.dragOffset(tabDelegate.index, tabDelegate.x, tabDelegate.width)
+                            Behavior on x {
+                                enabled: theme.animate && tabStrip.visualReorder && !tabDelegate.visualDragSource
+                                NumberAnimation { duration: theme.durationFast; easing.type: Easing.OutCubic }
+                            }
+                        }
                         readonly property bool current: index === window.currentTab
                         readonly property bool isSplit: current ? window.splitView
                             : !!(window.tabs[index] && window.tabs[index].split)
@@ -2658,11 +2684,12 @@ ApplicationWindow {
                         height: 34
                         radius: theme.radiusFull
                         border.width: 1
-                        border.color: current ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
+                        border.color: (current || visualDragSource) ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
                         Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
-                        color: current ? theme.backdropSurface(theme.secondaryContainer) : (tabMouse.containsMouse ? theme.hoverOverlay : theme.backdropSurface(theme.surfaceContainer))
-                        Behavior on width { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                        color: visualDragSource ? (current ? theme.secondaryContainer : theme.surfaceContainerHigh)
+                            : (current ? theme.backdropSurface(theme.secondaryContainer) : (tabMouse.containsMouse ? theme.hoverOverlay : theme.backdropSurface(theme.surfaceContainer)))
+                        Behavior on width { enabled: theme.animate && !tabStrip.reordering; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                        Behavior on color { enabled: theme.animate && !tabStrip.reordering; ColorAnimation { duration: theme.durationFast } }
 
                         MouseArea {
                             id: tabMouse

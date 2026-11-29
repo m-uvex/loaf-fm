@@ -50,6 +50,7 @@ Timer { interval: 200; running: true; onTriggered: {
         function unchanged(before) { return before.length === window.tabs.length && before.every(function(t, i) { return window.tabs[i] === t; }); }
         window.width = 1280; window.height = 800;
         theme.reduceMotionSetting = true;
+        theme.lowPowerSetting = __LOW_POWER_SETTING__;
         pane0.engine.set_path(TESTDIR + "/A"); window.saveCurrentTab();
         window.newTab(TESTDIR + "/Medium folder name");
         window.newTab(TESTDIR + "/A much longer folder name for width coverage");
@@ -57,6 +58,55 @@ Timer { interval: 200; running: true; onTriggered: {
         pane0.selectPaths([TESTDIR + "/Medium folder name/selected.txt"]);
         check(pane0.selectedCount === 1, "Selection fixture failed");
         var original = order(), active = original[1], state = pane0.engine.get_state();
+        for (var power of ["on", "off"]) {
+            theme.lowPowerSetting = power;
+            theme.reduceMotionSetting = power === "on";
+            reorderTest.wait(300); tabStrip.forceLayout();
+            var source = tab(0), neighbor = tab(1);
+            var sourceStart = source.x - tabStrip.contentX;
+            var neighborStart = neighbor.x - tabStrip.contentX;
+            var pointer = center(2) + 12;
+            var grabbedAt = center(0) - sourceStart;
+            press(0); move(pointer);
+            if (power === "on") {
+                check(tabInsertionMarker.visible, "Low-power insertion marker missing");
+                check(Math.abs(source.mapToItem(tabStrip, 0, 0).x - sourceStart) < 1, "Low-power tab should stay in its slot");
+                check(Math.abs(neighbor.mapToItem(tabStrip, 0, 0).x - neighborStart) < 1, "Low-power neighbors should not move while dragging");
+            } else {
+                check(Math.abs(source.mapToItem(tabStrip, 0, 0).x + grabbedAt - pointer) < 1, "Normal-mode tab did not follow pointer");
+                check(source.opacity === 1 && source.z > neighbor.z, "Dragged tab must stay visible above neighbors");
+                check(!tabInsertionMarker.visible, "Normal drag retained low-power insertion marker");
+                reorderTest.wait(40);
+                var intermediate = neighbor.mapToItem(tabStrip, 0, 0).x;
+                check(intermediate < neighborStart && intermediate > neighborStart - source.width - tabStrip.spacing,
+                    "Normal-mode neighbors did not animate into gap");
+                reorderTest.wait(250);
+                check(Math.abs(neighbor.mapToItem(tabStrip, 0, 0).x - (neighborStart - source.width - tabStrip.spacing)) < 1,
+                    "Neighbor gap has wrong width");
+                if (ARTIFACTS) reorderTest.grabImage(window.contentItem).save(ARTIFACTS + "/normal-drag.png");
+                theme.reduceMotionSetting = true;
+                move(center(0)); reorderTest.wait(30);
+                check(Math.abs(neighbor.mapToItem(tabStrip, 0, 0).x - neighborStart) < 1, "Reduce-motion gap did not update immediately");
+                theme.lowPowerSetting = "on"; reorderTest.wait(30);
+                check(tabInsertionMarker.visible && Math.abs(source.mapToItem(tabStrip, 0, 0).x - sourceStart) < 1,
+                    "Changing power mode left a floating tab");
+            }
+            if (power === "on" && ARTIFACTS) reorderTest.grabImage(window.contentItem).save(ARTIFACTS + "/low-power-drag.png");
+            tabStrip.cancelReorder(); release(pointer);
+            check(unchanged(original) && Math.abs(source.mapToItem(tabStrip, 0, 0).x - sourceStart) < 1,
+                "Cancelled visual drag left stale order or transforms");
+            check(Math.abs(neighbor.mapToItem(tabStrip, 0, 0).x - neighborStart) < 1, "Cancel left a shifted neighbor");
+        }
+        theme.lowPowerSetting = "off"; theme.reduceMotionSetting = false; reorderTest.wait(250);
+        var draggedWidth = tab(0).width;
+        drag(0, 2);
+        check(window.tabs[2] === original[0] && Math.abs(tab(2).width - draggedWidth) < 1, "Animated drop stretched the dragged tab");
+        for (var i = 0; i < 3; ++i)
+            check(Math.abs(tab(i).mapToItem(tabStrip, 0, 0).x - (tab(i).x - tabStrip.contentX)) < 1, "Drop left a stale transform");
+        reorderTest.wait(200); drag(2, 0); reorderTest.wait(200);
+        check(unchanged(original), "Animated drag did not restore original order");
+        theme.lowPowerSetting = __LOW_POWER_SETTING__; theme.reduceMotionSetting = true;
+        console.log("TAB_DRAG_VISUAL_POWER_MODES_PASS");
         drag(0, 2);
         check(window.tabs[2] === original[0], "Left drag did not reorder tab to the right");
         check(window.tabs[window.currentTab] === active && pane0.engine.get_state() === state, "Reorder changed active pane state");
@@ -142,13 +192,15 @@ Timer { interval: 200; running: true; onTriggered: {
         nativeBridge.cancelScrollAnimation(); tabStrip.positionViewAtBeginning(); reorderTest.wait(100);
         var first = window.tabs[0];
         press(0); move(tabStrip.width - 2);
-        check(tabInsertionMarker.visible && tabInsertionMarker.x + tabInsertionMarker.width <= tabStrip.width, "Right insertion marker clipped");
+        check(tabStrip.visualReorder ? !tabInsertionMarker.visible
+            : (tabInsertionMarker.visible && tabInsertionMarker.x + tabInsertionMarker.width <= tabStrip.width), "Right insertion marker clipped");
         until(function() { return tabStrip.contentX >= tabStrip.originX + tabStrip.contentWidth - tabStrip.width - 1; }, "Edge drag did not scroll right", 6500);
         release(tabStrip.width - 2);
         check(window.tabs[window.tabs.length - 1] === first, "Edge drag did not move tab to end");
         reorderTest.wait(100);
         press(window.tabs.length - 1); move(2);
-        check(tabInsertionMarker.visible && tabInsertionMarker.x >= 0, "Left insertion marker clipped");
+        check(tabStrip.visualReorder ? !tabInsertionMarker.visible
+            : (tabInsertionMarker.visible && tabInsertionMarker.x >= 0), "Left insertion marker clipped");
         until(function() { return tabStrip.contentX <= tabStrip.originX + 1; }, "Edge drag did not scroll left", 6500);
         release(2); check(window.tabs[0] === first, "Edge drag did not move tab to beginning");
         var beforeCancel = order(); press(0); move(tabStrip.width - 2);
@@ -189,9 +241,12 @@ def main():
     parser.add_argument("--binary", type=Path)
     parser.add_argument("--platform", default="offscreen", choices=("offscreen", "wayland"))
     parser.add_argument("--log", type=Path)
+    parser.add_argument("--low-power", choices=("auto", "on", "off"), default="auto")
+    parser.add_argument("--artifacts", type=Path)
     args = parser.parse_args()
     root = Path(__file__).resolve().parent.parent
     binary = (args.binary or root / "target/debug/loaf").resolve()
+    if args.artifacts: args.artifacts.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="loaf-tab-reorder-") as directory:
         sandbox = Path(directory)
         files = sandbox / "files"
@@ -209,7 +264,9 @@ def main():
         for item in (root / "qml").iterdir():
             if item.name != "main.qml": (sandbox / item.name).symlink_to(item)
         source = (root / "qml/main.qml").read_text().replace("import app.loaf", "import app.loaf\nimport QtTest\nimport loaf.test 1.0", 1)
-        (sandbox / "main.qml").write_text(source.rsplit("}", 1)[0] + QML.replace("TESTDIR", json.dumps(str(files))) + "}\n")
+        harness = QML.replace("TESTDIR", json.dumps(str(files))).replace("__LOW_POWER_SETTING__", json.dumps(args.low_power))
+        harness = harness.replace("ARTIFACTS", json.dumps(str(args.artifacts.resolve()) if args.artifacts else ""))
+        (sandbox / "main.qml").write_text(source.rsplit("}", 1)[0] + harness + "}\n")
         env = os.environ.copy()
         env.pop("QT_LOGGING_RULES", None)
         env.update(LOAF_QML=str(sandbox / "main.qml"), LD_PRELOAD=str(library), QT_QPA_PLATFORM=args.platform, QT_QUICK_CONTROLS_STYLE="Basic", QT_FORCE_STDERR_LOGGING="1")
