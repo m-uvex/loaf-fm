@@ -57,10 +57,10 @@ Item {
         onLoaded: pane.afterLoad()
         // Filtering and hidden-file toggles hide rows without a reload:
         // hidden items must not stay selected (Delete would hit them).
-        onFilter_textChanged: Qt.callLater(pane.trimSelection)
+        onFilter_textChanged: { Qt.callLater(pane.trimSelection); Qt.callLater(pane.rebuildBookshelfOthers); }
         onShow_hiddenChanged: Qt.callLater(pane.trimSelection)
         onSort_byChanged: pane.updateVisualRows()
-        onItem_countChanged: pane.updateVisualRows()
+        onItem_countChanged: { pane.updateVisualRows(); Qt.callLater(pane.rebuildBookshelfOthers); }
         onModelReset: pane.updateVisualRows()
         onLayoutChanged: pane.updateVisualRows()
         onView_modeChanged: { pane.updateVisualRows(); if (paneEngine.view_mode === "bookshelf") { pane.reloadBookshelf(); paneEngine.refresh_bookshelf_metadata(); } }
@@ -79,8 +79,11 @@ Item {
     property var groupedGroupTops: []
     property var groupedFileToVisual: []
 
-    property var bookshelfData: ({ shelves: [] })
+    property var bookshelfData: ({ shelves: [], shelved: [] })
     property bool bookshelfLoading: false
+    property var bookshelfOthers: []
+    property var gameInfo: ({ is_game: false, execs: [] })
+    readonly property bool showGameCarousel: !isBookshelf() && gameInfo.is_game === true && (gameInfo.execs || []).length > 0
 
     function reloadBookshelf() {
         if (paneEngine.view_mode !== "bookshelf")
@@ -89,9 +92,39 @@ Item {
         try {
             bookshelfData = JSON.parse(paneEngine.bookshelf_json());
         } catch (e) {
-            bookshelfData = { shelves: [] };
+            bookshelfData = { shelves: [], shelved: [] };
         }
         bookshelfLoading = false;
+        rebuildBookshelfOthers();
+    }
+
+    // Everything in the folder the shelves don't hold, as real model rows.
+    function rebuildBookshelfOthers() {
+        if (paneEngine.view_mode !== "bookshelf") {
+            bookshelfOthers = [];
+            return;
+        }
+        var shelved = {};
+        (bookshelfData.shelved || []).forEach(function (p) { shelved[p] = true; });
+        var rows = [];
+        try {
+            rows = JSON.parse(paneEngine.items_json_slice(0, paneEngine.item_count));
+        } catch (e) {
+            rows = [];
+        }
+        bookshelfOthers = rows.filter(function (r) { return !shelved[r.path]; });
+    }
+
+    function reloadGameInfo() {
+        if (paneEngine.location_kind !== "dir" || !paneEngine.is_game_location()) {
+            gameInfo = { is_game: false, execs: [] };
+            return;
+        }
+        try {
+            gameInfo = JSON.parse(paneEngine.game_info_json());
+        } catch (e) {
+            gameInfo = { is_game: false, execs: [] };
+        }
     }
 
     property var columnWidths: pane.loadColumnWidths()
@@ -249,6 +282,7 @@ Item {
     }
 
     function afterLoad() {
+        reloadGameInfo();
         if (paneEngine.view_mode === "bookshelf") {
             reloadBookshelf();
             paneEngine.refresh_bookshelf_metadata();
@@ -683,6 +717,17 @@ Item {
                     font.pixelSize: theme.fs(11)
                     font.bold: true
                 }
+            }
+        }
+
+        GameLaunchCarousel {
+            Layout.fillWidth: true
+            Layout.preferredHeight: implicitHeight
+            visible: pane.showGameCarousel
+            info: pane.gameInfo
+            onLaunchRequested: function(launch) {
+                if (launch && launch.kind && launch.target)
+                    core.launch_action(launch.kind, launch.target);
             }
         }
 
@@ -2335,6 +2380,54 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 cacheBuffer: theme.lowPower ? 0 : 300
                 model: visible ? (pane.bookshelfData.shelves || []) : []
+
+                footer: Item {
+                    width: bookshelfView.width
+                    height: pane.bookshelfOthers.length > 0 ? othersCol.implicitHeight + 12 : 0
+                    visible: pane.bookshelfOthers.length > 0
+
+                    Column {
+                        id: othersCol
+                        y: 12
+                        width: parent.width
+                        spacing: 8
+
+                        Text {
+                            leftPadding: 16
+                            text: (pane.bookshelfData.shelves || []).length > 0 ? qsTr("Other files") : ""
+                            visible: text.length > 0
+                            font.pixelSize: theme.fs(17)
+                            font.bold: true
+                            font.family: theme.fontFamily
+                            color: theme.textMain
+                        }
+
+                        Flow {
+                            width: parent.width
+                            Repeater {
+                                model: pane.bookshelfOthers
+                                delegate: FileGridCard {
+                                    required property var modelData
+                                    viewPane: pane
+                                    hostWindow: window
+                                    engineModel: paneEngine
+                                    fileDragManager: dragManager
+                                    itemIndex: modelData.index
+                                    itemName: modelData.name
+                                    itemPath: modelData.path
+                                    itemIsDir: modelData.is_dir
+                                    itemIsSymlink: modelData.is_symlink
+                                    itemIcon: modelData.icon
+                                    itemSystemIcon: modelData.system_icon
+                                    itemThumbable: modelData.thumbable
+                                    itemThumbId: modelData.thumb_id
+                                    itemDisplayName: modelData.display_name
+                                    itemStarred: modelData.starred
+                                }
+                            }
+                        }
+                    }
+                }
                 Accessible.role: Accessible.List
                 Accessible.name: paneEngine.current_dir_name
 

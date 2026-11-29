@@ -208,6 +208,12 @@ pub mod qobject {
         /// Whether current path is a Games-like directory.
         #[qinvokable]
         fn is_games_location(self: &LoafEngine) -> bool;
+        /// Whether the current dir is itself a single game.
+        #[qinvokable]
+        fn is_game_location(self: &LoafEngine) -> bool;
+        /// Game title, cover and launchable executables for the current dir.
+        #[qinvokable]
+        fn game_info_json(self: &LoafEngine) -> QString;
     }
 
     impl cxx_qt::Threading for LoafEngine {}
@@ -1555,6 +1561,15 @@ impl qobject::LoafEngine {
                 engine.as_mut().bookshelf_changed();
             });
         });
+    }
+
+    pub fn is_game_location(&self) -> bool {
+        let p = std::path::PathBuf::from(self.current_path().to_string());
+        crate::games::is_game_location(&p)
+    }
+
+    pub fn game_info_json(&self) -> QString {
+        QString::from(&*crate::games::game_info_json(&self.current_path().to_string()))
     }
 
     pub fn is_games_location(&self) -> bool {

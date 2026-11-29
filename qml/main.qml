@@ -136,7 +136,9 @@ ApplicationWindow {
             if (!eng)
                 return;
             var p = scopeFor(eng.current_path, eng);
-            if (eng.location_kind === "dir" && !resolveEntry(eng.current_path) && eng.is_games_location()) {
+            if (eng.location_kind === "dir" && p.view === "bookshelf" && eng.is_game_location()) {
+                p = Object.assign({}, p, { view: "grid" });
+            } else if (eng.location_kind === "dir" && !resolveEntry(eng.current_path) && eng.is_games_location()) {
                 p = Object.assign({}, p, { view: "bookshelf" });
             }
             applyTo(eng, p, eng === window.engine);

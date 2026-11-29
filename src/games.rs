@@ -66,6 +66,9 @@ fn now_secs() -> u64 {
 }
 
 pub fn is_games_dir(path: &Path) -> bool {
+    if steam_common(path).is_some() {
+        return true;
+    }
     let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
         return false;
     };
@@ -128,6 +131,27 @@ pub struct Shelf {
 #[derive(Clone, Debug, Serialize)]
 pub struct BookshelfData {
     pub shelves: Vec<Shelf>,
+    /// Immediate children of the current dir that the shelves account for.
+    pub shelved: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct GameExec {
+    pub name: String,
+    pub path: String,
+    pub rel: String,
+    pub platform: String, // "steam", "heroic", "linux", "windows", "desktop", "script"
+    pub size: u64,
+    pub launch: LaunchAction,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct GameInfo {
+    pub is_game: bool,
+    pub title: String,
+    pub cover: String,
+    pub source: String,
+    pub execs: Vec<GameExec>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -326,36 +350,9 @@ fn detect_launch(path: &Path, is_dir: bool) -> Option<LaunchAction> {
             });
         }
     }
-    // Generic: single obvious executable
-    let Ok(rd) = fs::read_dir(path) else { return None };
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    for e in rd.flatten() {
-        let p = e.path();
-        if p.is_dir() { continue; }
-        let ext = p.extension().and_then(|x| x.to_str()).unwrap_or("").to_lowercase();
-        if ext == "desktop" || ext == "appimage" {
-            candidates.push(p);
-            continue;
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            if let Ok(m) = p.metadata() {
-                if m.permissions().mode() & 0o111 != 0 && ext != "so" && ext != "dll" {
-                    // avoid obvious non-game scripts? keep conservative
-                    if ext.is_empty() || ext == "sh" || ext == "x86_64" {
-                        candidates.push(p);
-                    }
-                }
-            }
-        }
-    }
-    if candidates.len() == 1 {
-        let t = candidates.remove(0);
-        let kind = if t.extension().and_then(|x| x.to_str()) == Some("desktop") { "desktop" } else { "exec" };
-        return Some(LaunchAction { kind: kind.into(), target: t.to_string_lossy().to_string(), label: "Run".into() });
-    }
-    None
+    let (best, plat, _) = find_executables_in(path, 3, true).into_iter().next()?;
+    let kind = if plat == "desktop" { "desktop" } else if plat == "windows" { "file" } else { "exec" };
+    Some(LaunchAction { kind: kind.into(), target: best.to_string_lossy().to_string(), label: "Run".into() })
 }
 
 fn clean_name(raw: &str) -> String {
@@ -536,39 +533,211 @@ pub fn refresh_bookshelf_metadata(dir: &Path) {
 }
 
 fn build_bookshelf_paths(dir: &Path) -> Vec<(PathBuf, bool, String)> {
-    let mut out = Vec::new();
-    let Ok(rd) = fs::read_dir(dir) else { return out };
-    for e in rd.flatten() {
-        let p = e.path();
-        let name = p
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("")
-            .to_string();
-        if name.starts_with('.') {
-            continue;
+    build_bookshelf(dir)
+        .shelves
+        .into_iter()
+        .flat_map(|sh| sh.items.into_iter())
+        .map(|i| (PathBuf::from(&i.path), i.is_dir, i.name))
+        .collect()
+}
+
+const SKIP_DIRS: &[&str] = &[
+    "lib", "lib32", "lib64", "libs", "_commonredist", "commonredist", "redist", "redistributables",
+    "__macosx", "jre", "java", "mono", "dotnet", "directx", "vcredist", "engine", "plugins",
+    "steamworks shared", "__installer", "_installer", "installers", "support",
+];
+const SKIP_EXEC_WORDS: &[&str] = &[
+    "crash", "unins", "redist", "setup", "dxsetup", "install", "report", "helper", "updater",
+    "cefprocess", "subprocess", "webhelper", "diagnostic", "benchmark",
+];
+const BIN_DIRS: &[&str] = &[
+    "bin", "bin32", "bin64", "x64", "x86", "x86_64", "amd64", "binaries", "linux", "linux64",
+    "linux_x64", "win64", "win32", "windows", "game", "app", "build", "release", "shipping",
+];
+const STEAM_TOOL_PREFIXES: &[&str] = &["proton", "steam linux runtime", "steamworks shared", "steamlinuxruntime"];
+
+fn sorted_children(dir: &Path) -> Vec<PathBuf> {
+    let Ok(rd) = fs::read_dir(dir) else { return Vec::new() };
+    let mut v: Vec<PathBuf> = rd
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| !p.file_name().and_then(|n| n.to_str()).unwrap_or(".").starts_with('.'))
+        .collect();
+    v.sort_by_key(|p| p.file_name().unwrap_or_default().to_string_lossy().to_lowercase());
+    v
+}
+
+fn is_elf(p: &Path) -> bool {
+    use std::io::Read;
+    let mut buf = [0u8; 4];
+    fs::File::open(p).and_then(|mut f| f.read_exact(&mut buf)).is_ok() && buf == *b"\x7fELF"
+}
+
+fn exec_platform(p: &Path) -> Option<&'static str> {
+    let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_lowercase();
+    if SKIP_EXEC_WORDS.iter().any(|w| name.contains(w)) || name.contains(".so") {
+        return None;
+    }
+    let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    match ext.as_str() {
+        "desktop" => return Some("desktop"),
+        "appimage" => return Some("linux"),
+        "exe" => return Some("windows"),
+        "dll" | "pak" | "dat" | "json" | "txt" | "png" | "jpg" | "ini" | "cfg" | "pck" | "bin" | "py" => return None,
+        _ => {}
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let exec_bit = p.metadata().map(|m| m.permissions().mode() & 0o111 != 0).unwrap_or(false);
+        if !exec_bit {
+            return None;
         }
-        if p.is_dir() {
-            if let Ok(crd) = fs::read_dir(&p) {
-                for c in crd.flatten() {
-                    let cp = c.path();
-                    let cn = cp
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("")
-                        .to_string();
-                    if cn.starts_with('.') {
-                        continue;
-                    }
-                    let cdir = cp.is_dir();
-                    out.push((cp, cdir, cn));
-                }
-            }
-        } else {
-            out.push((p, false, name));
+        if ext == "sh" {
+            return Some("script");
+        }
+        if is_elf(p) {
+            return Some("linux");
+        }
+        if ext == "x86_64" || ext == "x86" {
+            return Some("linux");
         }
     }
+    None
+}
+
+/// Launchable files under `root`, best guess first.
+fn find_executables(root: &Path, max_depth: usize) -> Vec<(PathBuf, &'static str, usize)> {
+    find_executables_in(root, max_depth, false)
+}
+
+/// `bin_only` descends only through bin-style folders, so a folder of games
+/// is not mistaken for a game itself.
+fn find_executables_in(root: &Path, max_depth: usize, bin_only: bool) -> Vec<(PathBuf, &'static str, usize)> {
+    let mut out = Vec::new();
+    let mut stack = vec![(root.to_path_buf(), 0usize)];
+    let mut seen = 0usize;
+    while let Some((dir, depth)) = stack.pop() {
+        for p in sorted_children(&dir) {
+            seen += 1;
+            if seen > 4000 {
+                break;
+            }
+            if p.is_dir() {
+                let n = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_lowercase();
+                let allowed = if bin_only { BIN_DIRS.contains(&n.as_str()) } else { !SKIP_DIRS.contains(&n.as_str()) && !n.ends_with("_data") };
+                if depth < max_depth && allowed {
+                    stack.push((p, depth + 1));
+                }
+            } else if let Some(plat) = exec_platform(&p) {
+                out.push((p, plat, depth));
+            }
+        }
+    }
+    let root_name = clean_name(&root.file_name().and_then(|n| n.to_str()).unwrap_or("")).to_lowercase().replace(' ', "");
+    let score = |p: &Path, plat: &str, depth: usize| -> i64 {
+        let stem = clean_name(p.file_stem().and_then(|n| n.to_str()).unwrap_or("")).to_lowercase().replace(' ', "");
+        let mut s = 0i64;
+        if !root_name.is_empty() && (stem.contains(&root_name) || root_name.contains(&stem)) { s += 40; }
+        s -= depth as i64 * 10;
+        s += match plat { "desktop" => 25, "linux" => 20, "script" => 10, "windows" => 5, _ => 0 };
+        if stem.contains("launcher") || stem.starts_with("start") || stem.starts_with("run") { s += 8; }
+        s += (p.metadata().map(|m| m.len()).unwrap_or(0) / (8 * 1024 * 1024)).min(15) as i64;
+        s
+    };
+    out.sort_by_key(|(p, plat, d)| -score(p, plat, *d));
     out
+}
+
+fn steam_common(dir: &Path) -> Option<PathBuf> {
+    let c = dir.join("steamapps").join("common");
+    if c.is_dir() {
+        return Some(c);
+    }
+    let n = dir.file_name().and_then(|n| n.to_str()).unwrap_or("").to_lowercase();
+    if n == "steamapps" && dir.join("common").is_dir() {
+        return Some(dir.join("common"));
+    }
+    if n == "common" && dir.parent().and_then(|p| p.file_name()).and_then(|n| n.to_str()).map(|n| n.eq_ignore_ascii_case("steamapps")).unwrap_or(false) {
+        return Some(dir.to_path_buf());
+    }
+    None
+}
+
+fn steam_games_in(common: &Path) -> Vec<DiscItem> {
+    sorted_children(common)
+        .into_iter()
+        .filter(|p| p.is_dir())
+        .filter(|p| {
+            let n = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_lowercase();
+            !STEAM_TOOL_PREFIXES.iter().any(|t| n.starts_with(t))
+        })
+        .map(|p| {
+            let mut d = make_disc(&p, true);
+            if d.source == "file" {
+                d.subtitle = "Steam".into();
+                d.source = "steam".into();
+            }
+            d
+        })
+        .collect()
+}
+
+/// A folder is a game when Steam/Heroic know it or it holds a launchable file.
+pub fn is_game_dir(dir: &Path) -> bool {
+    if !dir.is_dir() || steam_common(dir).is_some() {
+        return false;
+    }
+    find_steam_install(dir).is_some()
+        || find_heroic_install(dir).is_some()
+        || !find_executables_in(dir, 3, true).is_empty()
+}
+
+/// A game folder the user is browsing: Steam/Heroic know it, or it holds a
+/// launchable file and sits under a games-like folder or Steam library.
+pub fn is_game_location(dir: &Path) -> bool {
+    if !dir.is_dir() || steam_common(dir).is_some() {
+        return false;
+    }
+    if find_steam_install(dir).is_some() || find_heroic_install(dir).is_some() {
+        return true;
+    }
+    let under_games = dir.ancestors().skip(1).take(4).any(|a| is_games_dir(a) || steam_common(a).is_some()
+        || a.file_name().and_then(|n| n.to_str()).map(|n| n.eq_ignore_ascii_case("common")).unwrap_or(false));
+    under_games && !find_executables_in(dir, 3, true).is_empty()
+}
+
+pub fn game_info(dir: &Path) -> GameInfo {
+    let base = dir.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+    let (title, cover, source) = enrich_disc(dir, true, &base);
+    let mut execs = Vec::new();
+    if let Some(l) = detect_launch(dir, true).filter(|l| l.kind == "steam" || l.kind == "heroic") {
+        execs.push(GameExec {
+            name: title.clone(),
+            path: dir.to_string_lossy().to_string(),
+            rel: if l.kind == "steam" { "Steam".into() } else { "Heroic".into() },
+            platform: l.kind.clone(),
+            size: 0,
+            launch: l,
+        });
+    }
+    for (p, plat, _) in find_executables(dir, 3).into_iter().take(24) {
+        let kind = if plat == "desktop" { "desktop" } else if plat == "windows" { "file" } else { "exec" };
+        let rel = p.strip_prefix(dir).map(|r| r.to_string_lossy().to_string()).unwrap_or_default();
+        execs.push(GameExec {
+            name: p.file_stem().and_then(|n| n.to_str()).unwrap_or("").to_string(),
+            path: p.to_string_lossy().to_string(),
+            rel,
+            platform: plat.to_string(),
+            size: p.metadata().map(|m| m.len()).unwrap_or(0),
+            launch: LaunchAction { kind: kind.into(), target: p.to_string_lossy().to_string(), label: "Run".into() },
+        });
+    }
+    GameInfo { is_game: is_game_location(dir), title, cover, source, execs }
+}
+
+pub fn game_info_json(dir: &str) -> String {
+    serde_json::to_string(&game_info(Path::new(dir))).unwrap_or_else(|_| "{}".into())
 }
 
 fn make_disc(path: &Path, is_dir: bool) -> DiscItem {
@@ -595,7 +764,9 @@ fn make_disc(path: &Path, is_dir: bool) -> DiscItem {
         "steam" => "Steam".to_string(),
         "heroic" => "Heroic".to_string(),
         _ => {
-            if is_dir {
+            if is_dir && launch.is_some() {
+                "Game".to_string()
+            } else if is_dir {
                 "Folder".to_string()
             } else {
                 category.to_string()
@@ -620,59 +791,55 @@ fn make_disc(path: &Path, is_dir: bool) -> DiscItem {
 
 pub fn build_bookshelf(dir: &Path) -> BookshelfData {
     let mut shelves: Vec<Shelf> = Vec::new();
-    let mut root_items: Vec<DiscItem> = Vec::new();
+    let mut library: Vec<DiscItem> = Vec::new();
+    let mut shelved: Vec<String> = Vec::new();
 
-    let Ok(rd) = fs::read_dir(dir) else { return BookshelfData { shelves }; };
-    let mut entries: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
-    entries.sort_by(|a, b| a.file_name().unwrap_or_default().to_string_lossy().to_lowercase().cmp(&b.file_name().unwrap_or_default().to_string_lossy().to_lowercase()));
-
-    for p in entries {
-        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        if name.starts_with('.') { continue; }
-        let is_dir = p.is_dir();
-        let is_collection = is_dir
-            && fs::read_dir(&p).map(|rd| rd.flatten().any(|e| {
-                let n = e.file_name();
-                !n.to_string_lossy().starts_with('.') && e.path().is_dir()
-            })).unwrap_or(false);
-        if is_collection {
-            let mut items = Vec::new();
-            if let Ok(crd) = fs::read_dir(&p) {
-                let mut children: Vec<PathBuf> = crd.flatten().map(|e| e.path()).collect();
-                children.sort_by(|a, b| a.file_name().unwrap_or_default().to_string_lossy().to_lowercase().cmp(&b.file_name().unwrap_or_default().to_string_lossy().to_lowercase()));
-                for c in children {
-                    let cn = c.file_name().and_then(|n| n.to_str()).unwrap_or("");
-                    if cn.starts_with('.') { continue; }
-                    let cdir = c.is_dir();
-                    items.push(make_disc(&c, cdir));
-                }
+    if let Some(common) = steam_common(dir) {
+        library.extend(steam_games_in(&common));
+        if let Ok(rel) = common.strip_prefix(dir) {
+            if let Some(first) = rel.components().next() {
+                shelved.push(dir.join(first).to_string_lossy().to_string());
             }
-            shelves.push(Shelf {
-                name: name.to_string(),
-                path: p.to_string_lossy().to_string(),
-                items,
-            });
-        } else {
-            root_items.push(make_disc(&p, is_dir));
         }
     }
 
-    if !root_items.is_empty() {
-        let has_dirs = root_items.iter().any(|i| i.is_dir);
-        let at = if has_dirs { 0 } else { shelves.len() };
-        shelves.insert(at, Shelf {
-            name: String::new(),
-            path: dir.to_string_lossy().to_string(),
-            items: root_items,
-        });
+    for p in sorted_children(dir) {
+        if !p.is_dir() {
+            continue;
+        }
+        let key = p.to_string_lossy().to_string();
+        if shelved.contains(&key) {
+            continue;
+        }
+        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+        if is_game_dir(&p) {
+            library.push(make_disc(&p, true));
+            shelved.push(key);
+            continue;
+        }
+        let games: Vec<DiscItem> = match steam_common(&p) {
+            Some(common) => steam_games_in(&common),
+            None => sorted_children(&p)
+                .into_iter()
+                .filter(|c| is_game_dir(c))
+                .map(|c| make_disc(&c, true))
+                .collect(),
+        };
+        if !games.is_empty() {
+            shelves.push(Shelf { name, path: key.clone(), items: games });
+            shelved.push(key);
+        }
     }
 
-    BookshelfData { shelves }
+    if !library.is_empty() {
+        shelves.insert(0, Shelf { name: String::new(), path: dir.to_string_lossy().to_string(), items: library });
+    }
+    BookshelfData { shelves, shelved }
 }
 
 pub fn bookshelf_json(dir: &str) -> String {
     let p = PathBuf::from(dir);
-    if !p.is_dir() { return "{\"shelves\":[]}".to_string(); }
+    if !p.is_dir() { return "{\"shelves\":[],\"shelved\":[]}".to_string(); }
     let data = build_bookshelf(&p);
     serde_json::to_string(&data).unwrap_or_else(|_| "{\"shelves\":[]}".to_string())
 }

@@ -135,6 +135,7 @@ fn main() {
             .qml_file("qml/Toast.qml")
             .qml_file("qml/components/FileGridCard.qml")
             .qml_file("qml/components/DiscCard.qml")
+            .qml_file("qml/components/GameLaunchCarousel.qml")
             .qml_file("qml/components/InlineRename.qml")
             .qml_file("qml/components/LoafCheckBox.qml")
             .qml_file("qml/components/LoafRadio.qml")
