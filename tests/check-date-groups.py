@@ -249,14 +249,10 @@ function runAllTests() {
     waitMs(150);
     var vm = viewMenuLoader.item;
     check(vm && (vm.opened || vm.visible), "View menu opened at 640x420");
-    var candidates = vm.contentHost.children;
-    for (var ci = 0; ci < candidates.length; ++ci) {
-        console.log("V candidates[" + ci + "]=" + candidates[ci].toString().split("(")[0] + " count=" + candidates[ci].count + " ch=" + candidates[ci].contentHeight + " h=" + candidates[ci].height);
-    }
     var vf = null;
-    var vkids = vm.contentHost.children;
-    for (var vi = 0; vi < vkids.length; ++vi) {
-        if (vkids[vi].contentY !== undefined && vkids[vi].count !== undefined) vf = vkids[vi];
+    var menuChildren = vm.contentHost.children;
+    for (var mi = 0; mi < menuChildren.length; ++mi) {
+        if (menuChildren[mi].contentY !== undefined && menuChildren[mi].count !== undefined) vf = menuChildren[mi];
     }
     check(vf !== null, "View menu rows view found");
     check(vf.contentHeight > vf.height + 20, "Lower View controls reachable via scroll");
