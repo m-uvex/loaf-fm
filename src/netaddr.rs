@@ -12,8 +12,8 @@ pub struct NetAddress {
 }
 
 const IGNORED_PREFIXES: &[&str] = &[
-    "lo", "docker", "br-", "veth", "virbr", "vnet", "podman", "cni", "flannel", "kube",
-    "lxc", "lxd", "vmnet", "vboxnet", "waydroid",
+    "lo", "docker", "br-", "veth", "virbr", "vnet", "podman", "cni", "flannel", "kube", "lxc",
+    "lxd", "vmnet", "vboxnet", "waydroid",
 ];
 
 fn classify(iface: &str, ip: Ipv4Addr) -> Option<(&'static str, &'static str)> {
@@ -113,4 +113,3 @@ pub fn usable_addresses() -> Vec<NetAddress> {
         })
         .collect()
 }
-

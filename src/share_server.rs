@@ -793,4 +793,3 @@ pub fn mime_for(name: &str) -> &'static str {
         _ => "application/octet-stream",
     }
 }
-
