@@ -31,6 +31,10 @@ pub mod ffi {
         /// Dominant vivid colour of an image ("#rrggbb"), empty on failure.
         fn image_seed_color(path: &str) -> String;
 
+        /// "W × H" pixel size of an image, read from its header (empty when
+        /// Qt can't read the format).
+        fn image_dimensions(path: &str) -> String;
+
         /// Sets the application name / desktop file id (Wayland app id, X11
         /// WM_CLASS) to `window_class`.
         fn set_application_identity(version: &str, window_class: &str);

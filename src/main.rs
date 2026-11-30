@@ -5,6 +5,7 @@ pub mod archive;
 // because item-level allow does not reach into macro-generated Qt bridge glue.
 #[allow(clippy::too_many_arguments)]
 pub mod core;
+pub mod custom_icons;
 pub mod drives;
 pub mod fsops;
 pub mod games;

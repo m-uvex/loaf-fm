@@ -240,6 +240,9 @@ rust::String mime_comment_for(rust::Str mime);
 // seed the wallpaper palette when only the wallpaper image is known.
 rust::String image_seed_color(rust::Str path);
 
+// "W × H" from the image header, without decoding it (empty on failure).
+rust::String image_dimensions(rust::Str path);
+
 // Sets the application name / desktop file id (Wayland app id, X11 window
 // class) from `window_class`.
 void set_application_identity(rust::Str version, rust::Str window_class);

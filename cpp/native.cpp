@@ -1020,6 +1020,18 @@ rust::String mime_comment_for(rust::Str mime)
     return toRust(db.mimeTypeForName(toQString(mime)).comment());
 }
 
+rust::String image_dimensions(rust::Str path)
+{
+    QImageReader reader(toQString(path));
+    reader.setAutoTransform(true);
+    QSize size = reader.size();
+    if (!size.isValid())
+        return toRust(QString());
+    if (reader.transformation() & QImageIOHandler::TransformationRotate90)
+        size.transpose();
+    return toRust(QStringLiteral("%1 \u00d7 %2").arg(size.width()).arg(size.height()));
+}
+
 rust::String image_seed_color(rust::Str path)
 {
     QImageReader reader(toQString(path));
