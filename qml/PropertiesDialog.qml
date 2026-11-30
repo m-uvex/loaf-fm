@@ -973,7 +973,7 @@ LoafDialog {
                             Layout.preferredWidth: 88
                             Layout.preferredHeight: 88
                             MaterialShape { anchors.fill: parent; shape: MaterialShape.Cookie12Sided; color: theme.primaryContainer }
-                            LoafIcon { anchors.centerIn: parent; name: "hard-drives"; size: 38; color: theme.primaryContainerFg }
+                            LoafIcon { anchors.centerIn: parent; name: dlg.info.is_dir ? "folder" : "file"; size: 38; color: theme.primaryContainerFg }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true
@@ -981,23 +981,26 @@ LoafDialog {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Text {
-                                    text: dlg.info.free_space || "–"
+                                    text: dlg.info.is_dir
+                                        ? (dlg.dirSize ? dlg.sizeText.split(" (")[0].split(",")[0] : qsTr("Calculating…"))
+                                        : ((dlg.info.size_str || "").split(" (")[0] || "–")
                                     color: theme.textMain
                                     font.pixelSize: theme.fs(24)
                                     font.bold: true
                                 }
                                 Text {
-                                    text: qsTr("free")
+                                    text: dlg.info.is_dir ? qsTr("total size") : qsTr("size")
                                     color: theme.textMuted
                                     font.pixelSize: theme.fs(13)
                                     Layout.alignment: Qt.AlignBaseline
                                 }
                                 Item { Layout.fillWidth: true }
                                 Text {
-                                    text: Math.round((dlg.info.used_fraction || 0) * 100) + "%"
-                                    color: (dlg.info.used_fraction || 0) > 0.9 ? theme.danger : theme.primary
-                                    font.pixelSize: theme.fs(15)
-                                    font.bold: true
+                                    text: dlg.info.is_dir
+                                        ? (dlg.dirSize ? qsTr("%n item(s)", "", dlg.dirSize.items) : "")
+                                        : (dlg.info.size_on_disk_str || "")
+                                    color: theme.textMuted
+                                    font.pixelSize: theme.fs(12)
                                 }
                             }
                             UsageBar {
@@ -1008,7 +1011,7 @@ LoafDialog {
                                 barColor: (dlg.info.used_fraction || 0) > 0.9 ? theme.danger : theme.primary
                             }
                             Text {
-                                text: qsTr("of %1 on %2").arg(dlg.info.total_space || "–").arg(dlg.info.mount_point || "/")
+                                text: qsTr("%1 free of %2 on %3").arg(dlg.info.free_space || "–").arg(dlg.info.total_space || "–").arg(dlg.info.mount_point || "/")
                                 color: theme.textMuted
                                 font.pixelSize: theme.fs(12)
                             }
