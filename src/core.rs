@@ -311,6 +311,12 @@ pub mod qobject {
         fn set_custom_icon(self: Pin<&mut LoafCore>, path: &QString, image: &QString) -> QString;
         #[qinvokable]
         fn clear_custom_icon(self: Pin<&mut LoafCore>, path: &QString);
+        /// Uses a picked icon: {"kind":"glyph"|"theme","name","color","weight"}.
+        #[qinvokable]
+        fn set_custom_icon_spec(self: Pin<&mut LoafCore>, path: &QString, spec_json: &QString) -> QString;
+        /// Icon names of an icon theme ("system", "adwaita" or a theme id).
+        #[qinvokable]
+        fn theme_icon_names_json(self: &LoafCore, theme_name: &QString) -> QString;
         #[qinvokable]
         fn set_permissions(
             self: Pin<&mut LoafCore>,
@@ -2930,6 +2936,23 @@ impl qobject::LoafCore {
             Ok(()) => QString::default(),
             Err(e) => q(&e),
         }
+    }
+
+    pub fn set_custom_icon_spec(self: Pin<&mut Self>, path: &QString, spec_json: &QString) -> QString {
+        match crate::custom_icons::set_spec(&path.to_string(), &spec_json.to_string()) {
+            Ok(()) => QString::default(),
+            Err(e) => q(&e),
+        }
+    }
+
+    pub fn theme_icon_names_json(&self, theme_name: &QString) -> QString {
+        let t = theme_name.to_string();
+        let t = match t.as_str() {
+            "" | "system" => self.icon_theme().to_string(),
+            "adwaita" => "Adwaita".to_string(),
+            other => other.to_string(),
+        };
+        q(&serde_json::to_string(&icons::theme_icon_names(&t)).unwrap_or_else(|_| "[]".into()))
     }
 
     pub fn clear_custom_icon(self: Pin<&mut Self>, path: &QString) {

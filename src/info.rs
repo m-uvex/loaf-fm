@@ -321,6 +321,7 @@ pub fn item_info(path: &Path) -> serde_json::Value {
         "total_space": total,
         "used_fraction": used_fraction,
         "custom_icon": custom_icon,
+        "custom_icon_spec": crate::custom_icons::spec(&path.to_string_lossy()).unwrap_or_default(),
         "icon": entry.as_ref().map(|e| e.icon).unwrap_or(if is_dir { "folder" } else { "file" }),
         "system_icon": entry.as_ref().map(|e| e.system_icon).unwrap_or(""),
         "thumb_id": thumb_id,

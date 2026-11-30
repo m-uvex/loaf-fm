@@ -1,10 +1,12 @@
 //! Custom icons for files and folders.
 //!
-//! The chosen image is copied into `$XDG_DATA_HOME/loaf/custom-icons/` so the
-//! icon survives the original image being moved or deleted. The mapping
-//! (item path -> copied image) lives in Loaf's settings, which keeps lookups
-//! cheap enough for the file views. It is also written to the GIO
-//! `metadata::custom-icon` attribute so Nautilus and Dolphin show it too.
+//! An icon is either a picked icon, stored as a JSON spec
+//! (`{"kind":"glyph"|"theme","name":..,"color":..,"weight":..}`), or an
+//! image copied into `$XDG_DATA_HOME/loaf/custom-icons/`. The mapping
+//! (item path -> spec or image path) lives in Loaf's settings, which keeps
+//! lookups cheap enough for the file views. Theme icons and images are also
+//! written to GIO metadata so Nautilus and Dolphin show them too; Phosphor
+//! glyphs only exist inside Loaf.
 
 use crate::{state, util};
 use std::collections::HashMap;
@@ -31,11 +33,75 @@ fn save(map: &HashMap<String, String>) {
     state::set(KEY, &serde_json::to_string(map).unwrap_or_else(|_| "{}".into()));
 }
 
+fn raw(path: &str) -> Option<String> {
+    let mut guard = util::lock(&CACHE);
+    guard.get_or_insert_with(load).get(path).cloned()
+}
+
 /// The image used as the icon of `path`, if one was set and still exists.
 pub fn get(path: &str) -> Option<String> {
-    let mut guard = util::lock(&CACHE);
-    let map = guard.get_or_insert_with(load);
-    map.get(path).filter(|p| Path::new(p).is_file()).cloned()
+    raw(path).filter(|p| p.starts_with('/') && Path::new(p).is_file())
+}
+
+/// The picked icon of `path` as its JSON spec, if it has one.
+pub fn spec(path: &str) -> Option<String> {
+    raw(path).filter(|s| s.starts_with('{'))
+}
+
+/// Uses a picked icon for `path`. `spec_json` is
+/// `{"kind":"glyph"|"theme","name":..,"color":..,"weight":..}`.
+pub fn set_spec(path: &str, spec_json: &str) -> Result<(), String> {
+    if !Path::new(path).exists() {
+        return Err(format!("{path} does not exist"));
+    }
+    let v: serde_json::Value = serde_json::from_str(spec_json).map_err(|e| e.to_string())?;
+    let kind = v["kind"].as_str().unwrap_or("");
+    let name = v["name"].as_str().unwrap_or("");
+    if !matches!(kind, "glyph" | "theme") || name.is_empty() {
+        return Err("invalid icon".into());
+    }
+    let clean = serde_json::json!({
+        "kind": kind,
+        "name": name,
+        "color": v["color"].as_str().unwrap_or(""),
+        "weight": v["weight"].as_str().unwrap_or(""),
+    })
+    .to_string();
+    let old = {
+        let mut guard = util::lock(&CACHE);
+        let map = guard.get_or_insert_with(load);
+        let old = map.insert(path.to_string(), clean);
+        save(map);
+        old
+    };
+    if let Some(old) = old.filter(|o| o.starts_with('/')) {
+        let _ = fs::remove_file(old);
+    }
+    gio_set(path, None);
+    if kind == "theme" {
+        gio_set_name(path, Some(name));
+    }
+    Ok(())
+}
+
+fn gio_set_name(path: &str, name: Option<&str>) {
+    let Some(gio) = util::which("gio") else {
+        return;
+    };
+    let mut cmd = std::process::Command::new(gio);
+    cmd.arg("set");
+    match name {
+        Some(n) => {
+            cmd.arg(path).arg("metadata::custom-icon-name").arg(n);
+        }
+        None => {
+            cmd.args(["-t", "unset"]).arg(path).arg("metadata::custom-icon-name");
+        }
+    }
+    let _ = cmd
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
 }
 
 fn gio_set(path: &str, icon: Option<&Path>) {
@@ -118,7 +184,13 @@ pub fn moved(from: &str, to: &str) {
         save(map);
         icon
     };
-    gio_set(to, Some(Path::new(&icon)));
+    if icon.starts_with('/') {
+        gio_set(to, Some(Path::new(&icon)));
+    } else if let Ok(v) = serde_json::from_str::<serde_json::Value>(&icon) {
+        if v["kind"] == "theme" {
+            gio_set_name(to, v["name"].as_str());
+        }
+    }
 }
 
 /// Goes back to the normal icon for `path`.
@@ -130,10 +202,11 @@ pub fn clear(path: &str) {
         save(map);
         old
     };
-    if let Some(old) = old {
+    if let Some(old) = old.filter(|o| o.starts_with('/')) {
         let _ = fs::remove_file(old);
     }
     gio_set(path, None);
+    gio_set_name(path, None);
 }
 
 #[cfg(test)]

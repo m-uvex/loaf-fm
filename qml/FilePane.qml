@@ -1719,6 +1719,7 @@ Item {
                     required property string thumb_id
                     required property string display_name
                     required property bool starred
+                    required property string custom_icon
 
                     itemIndex: index
                     itemName: name
@@ -1727,6 +1728,7 @@ Item {
                     itemIsSymlink: is_symlink
                     itemIcon: icon
                     itemSystemIcon: system_icon
+                    itemCustomIcon: custom_icon
                     itemThumbable: thumbable
                     itemThumbId: thumb_id
                     itemDisplayName: display_name
@@ -1971,6 +1973,7 @@ Item {
                                     itemIsSymlink: modelData.is_symlink
                                     itemIcon: modelData.icon
                                     itemSystemIcon: modelData.system_icon
+                                    itemCustomIcon: modelData.custom_icon || ""
                                     itemThumbable: modelData.thumbable
                                     itemThumbId: modelData.thumb_id
                                     itemDisplayName: modelData.display_name
@@ -2403,9 +2406,13 @@ Item {
                     required property string detail
                     required property string display_name
                     required property bool starred
+                    required property string custom_icon
 
                     readonly property bool isSelected: !!pane.selection[path]
                     readonly property bool isCut: !!window.cutSet[path]
+                    readonly property var customIcon: custom_icon.length > 0 ? JSON.parse(custom_icon) : null
+                    readonly property bool customGlyph: !!customIcon && customIcon.kind === "glyph" && !isCut
+                    readonly property bool customTheme: !!customIcon && customIcon.kind === "theme" && !isCut
                     readonly property bool isDropTarget: listDrop.containsDrag
                     readonly property bool hasThumb: theme.showThumbnails && thumbable && listThumb.status === Image.Ready && (listThumb.implicitWidth > 1 || listThumb.implicitHeight > 1)
                     readonly property bool isCursor: window.keyboardNavActive && pane.isActive && pane.cursorPath === path
@@ -2443,17 +2450,21 @@ Item {
                                 Layout.alignment: Qt.AlignVCenter
 
                                 LoafIcon {
-                                    visible: !row.hasThumb && theme.iconSource === "phosphor"
+                                    visible: !row.hasThumb && !row.customTheme && (theme.iconSource === "phosphor" || row.customGlyph)
                                     anchors.centerIn: parent
-                                    name: row.isCut ? (row.is_dir ? "folder-dashed" : "file-dashed") : (row.icon || "file")
+                                    name: row.customGlyph ? row.customIcon.name
+                                        : (row.isCut ? (row.is_dir ? "folder-dashed" : "file-dashed") : (row.icon || "file"))
+                                    weight: row.customGlyph ? (row.customIcon.weight || "") : ""
                                     size: 18
-                                    color: row.isSelected ? theme.secondaryContainerFg
+                                    color: row.customGlyph && row.customIcon.color ? row.customIcon.color
+                                        : row.isSelected ? theme.secondaryContainerFg
                                         : (theme.tintIcon(row.is_dir) ? theme.iconColorValue : theme.textMain)
                                 }
                                 Image {
-                                    visible: !row.hasThumb && theme.iconSource !== "phosphor"
+                                    visible: !row.hasThumb && !row.customGlyph && (theme.iconSource !== "phosphor" || row.customTheme)
                                     anchors.centerIn: parent
-                                    source: theme.iconSource !== "phosphor" ? window.systemIcon(row.system_icon) : ""
+                                    source: row.customTheme ? window.systemIcon(row.customIcon.name)
+                                        : theme.iconSource !== "phosphor" ? window.systemIcon(row.system_icon) : ""
                                     width: 18; height: 18
                                     sourceSize.width: 36; sourceSize.height: 36
                                     fillMode: Image.PreserveAspectFit
@@ -2732,6 +2743,7 @@ Item {
                                     itemIsSymlink: modelData.is_symlink
                                     itemIcon: modelData.icon
                                     itemSystemIcon: modelData.system_icon
+                                    itemCustomIcon: modelData.custom_icon || ""
                                     itemThumbable: modelData.thumbable
                                     itemThumbId: modelData.thumb_id
                                     itemDisplayName: modelData.display_name

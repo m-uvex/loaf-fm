@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Dialogs
 import QtQuick.Layouts
 import M3Shapes
 import app.loaf
@@ -139,26 +138,18 @@ LoafDialog {
         }
     }
 
-    FileDialog {
+    IconPickerDialog {
         id: iconPicker
-        title: qsTr("Choose an Icon")
-        currentFolder: dlg.info.parent ? "file://" + encodeURI(dlg.info.parent) : ""
-        nameFilters: [qsTr("Images (*.png *.jpg *.jpeg *.webp *.svg *.gif *.bmp *.ico)")]
-        onAccepted: {
-            var err = core.set_custom_icon(dlg.paths[0], selectedFile.toString());
-            if (err.length > 0) {
-                window.toast("error", err);
-                return;
-            }
-            dlg.reloadInfo();
-            window.refreshPanes();
-        }
+        onChanged: dlg.reloadInfo()
     }
 
     readonly property bool hasCustomIcon: (info.custom_icon || "").length > 0
+    readonly property var iconSpec: (info.custom_icon_spec || "").length > 0 ? JSON.parse(info.custom_icon_spec) : null
     readonly property bool canEdit: !multiple && info.writable === true
     readonly property var tabs: {
-        var t = [{ value: 0, label: qsTr("General"), icon: "info" }];
+        var t = [{ value: 0, label: qsTr("Overview"), icon: "info" }];
+        if (!multiple)
+            t.push({ value: 5, label: qsTr("Storage"), icon: "hard-drives" });
         if (isFile)
             t.push({ value: 1, label: qsTr("Details"), icon: "list-bullets" });
         if (!multiple)
@@ -367,11 +358,24 @@ LoafDialog {
                     Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
                 }
                 LoafIcon {
-                    visible: !iconTile.hasImage
+                    visible: !iconTile.hasImage && !(dlg.iconSpec && dlg.iconSpec.kind === "theme")
                     anchors.centerIn: parent
-                    name: dlg.multiple ? "files" : (dlg.info.icon || "file")
+                    name: dlg.multiple ? "files"
+                        : (dlg.iconSpec && dlg.iconSpec.kind === "glyph" ? dlg.iconSpec.name : (dlg.info.icon || "file"))
+                    weight: dlg.iconSpec && dlg.iconSpec.kind === "glyph" ? (dlg.iconSpec.weight || "") : ""
                     size: 48
-                    color: dlg.info.is_dir ? theme.primaryContainerFg : theme.textMain
+                    color: dlg.iconSpec && dlg.iconSpec.color ? dlg.iconSpec.color
+                        : (dlg.info.is_dir ? theme.primaryContainerFg : theme.textMain)
+                }
+                Image {
+                    visible: !iconTile.hasImage && !!dlg.iconSpec && dlg.iconSpec.kind === "theme"
+                    anchors.centerIn: parent
+                    width: 56
+                    height: 56
+                    source: dlg.iconSpec && dlg.iconSpec.kind === "theme" ? window.systemIcon(dlg.iconSpec.name) : ""
+                    sourceSize.width: 112
+                    sourceSize.height: 112
+                    fillMode: Image.PreserveAspectFit
                 }
                 Rectangle {
                     anchors.fill: parent
@@ -413,7 +417,7 @@ LoafDialog {
                     enabled: dlg.canEdit
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: iconPicker.open()
+                    onClicked: iconPicker.showFor(dlg.paths[0], dlg.info)
                     Accessible.name: qsTr("Change icon")
                     Accessible.role: Accessible.Button
                 }
@@ -514,28 +518,6 @@ LoafDialog {
                     }
                 }
 
-                RowLayout {
-                    visible: dlg.canEdit
-                    Layout.leftMargin: 4
-                    spacing: 6
-                    LoafButton {
-                        text: dlg.hasCustomIcon ? qsTr("Change Icon") : qsTr("Custom Icon")
-                        icon: "image"
-                        variant: "tonal"
-                        onClicked: iconPicker.open()
-                    }
-                    LoafButton {
-                        visible: dlg.hasCustomIcon
-                        text: qsTr("Reset")
-                        icon: "arrow-counter-clockwise"
-                        variant: "text"
-                        onClicked: {
-                            core.clear_custom_icon(dlg.paths[0]);
-                            dlg.reloadInfo();
-                            window.refreshPanes();
-                        }
-                    }
-                }
             }
         }
     }
@@ -561,7 +543,7 @@ LoafDialog {
             width: body.availableWidth
             currentIndex: dlg.tab
 
-            // General
+            // Overview
             ColumnLayout {
                 spacing: 8
 
@@ -585,74 +567,91 @@ LoafDialog {
                     }
                     StatTile {
                         visible: !dlg.multiple
-                        icon: "clock"
-                        label: qsTr("Modified")
-                        value: theme.relativeTime(dlg.info.modified_ts || 0)
+                        icon: dlg.info.icon || "file"
+                        label: (dlg.info.mime || "").length > 0 ? dlg.info.mime : qsTr("Type")
+                        value: dlg.info.is_dir ? theme.categoryName("folder") : (dlg.info.type || "–")
                         shape: MaterialShape.SoftBurst
                         tone: theme.tertiaryContainer
                         toneFg: theme.textMain
                     }
                 }
 
-                SectionTitle { text: qsTr("Where"); visible: !dlg.multiple }
-                LoafListGroup {
+                RowLayout {
                     visible: !dlg.multiple
-                    InfoRow { label: qsTr("Location"); value: dlg.info.parent || "" }
-                    InfoRow { visible: dlg.info.is_symlink === true; label: qsTr("Link to"); value: dlg.info.link_target || "" }
-                    InfoRow { label: qsTr("Type"); value: dlg.info.is_dir ? theme.categoryName("folder") : (dlg.info.type || "") }
-                    InfoRow { label: qsTr("MIME type"); value: dlg.info.mime || ""; mono: true }
-                    InfoRow { visible: dlg.isFile && (dlg.info.extension || "").length > 0; label: qsTr("Extension"); value: "." + (dlg.info.extension || "") }
-                }
-
-                SectionTitle { text: qsTr("Dates"); visible: !dlg.multiple }
-                LoafListGroup {
-                    visible: !dlg.multiple
-                    InfoRow { label: qsTr("Created"); value: (dlg.info.created_ts || 0) > 0 ? dlg.absoluteTime(dlg.info.created_ts) : qsTr("Unknown"); note: (dlg.info.created_ts || 0) > 0 ? theme.relativeTime(dlg.info.created_ts) : "" }
-                    InfoRow { label: qsTr("Modified"); value: dlg.absoluteTime(dlg.info.modified_ts); note: theme.relativeTime(dlg.info.modified_ts || 0) }
-                    InfoRow { label: qsTr("Accessed"); value: dlg.absoluteTime(dlg.info.accessed_ts); note: theme.relativeTime(dlg.info.accessed_ts || 0) }
-                }
-
-                SectionTitle { text: qsTr("Storage"); visible: !dlg.multiple }
-                LoafListGroup {
-                    visible: !dlg.multiple
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.margins: 12
-                        spacing: 8
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Text {
-                                text: qsTr("%1 free").arg(dlg.info.free_space || "–")
-                                color: theme.textMain
-                                font.pixelSize: theme.fs(14)
-                                font.bold: true
-                            }
-                            Item { Layout.fillWidth: true }
-                            Text {
-                                text: qsTr("of %1").arg(dlg.info.total_space || "–")
-                                color: theme.textMuted
-                                font.pixelSize: theme.fs(12)
-                            }
-                        }
-                        UsageBar {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 12
-                            value: dlg.info.used_fraction || 0
-                            barColor: (dlg.info.used_fraction || 0) > 0.9 ? theme.danger : theme.primary
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Repeater {
+                        model: [
+                            { label: qsTr("Created"), ts: dlg.info.created_ts || 0, icon: "plus-circle", shape: MaterialShape.Cookie6Sided },
+                            { label: qsTr("Modified"), ts: dlg.info.modified_ts || 0, icon: "pencil-simple", shape: MaterialShape.Cookie9Sided },
+                            { label: qsTr("Opened"), ts: dlg.info.accessed_ts || 0, icon: "eye", shape: MaterialShape.Flower }
+                        ]
+                        delegate: StatTile {
+                            required property var modelData
+                            icon: modelData.icon
+                            shape: modelData.shape
+                            value: modelData.ts > 0 ? theme.relativeTime(modelData.ts) : qsTr("Unknown")
+                            label: modelData.ts > 0 ? modelData.label + " · " + dlg.absoluteTime(modelData.ts) : modelData.label
+                            tone: theme.surfaceContainerHighest
+                            toneFg: theme.textMain
                         }
                     }
-                    InfoRow { label: qsTr("File system"); value: dlg.info.fs_type || "" }
-                    InfoRow { label: qsTr("Mounted at"); value: dlg.info.mount_point || "" }
-                    InfoRow { label: qsTr("Device"); value: dlg.info.device || ""; mono: true }
                 }
 
-                SectionTitle { text: qsTr("Advanced"); visible: !dlg.multiple }
-                LoafListGroup {
+                // Where it lives, with a shortcut to show it in its folder.
+                Rectangle {
                     visible: !dlg.multiple
-                    InfoRow { label: qsTr("Your access"); value: dlg.accessText() }
-                    InfoRow { label: qsTr("Hidden"); value: dlg.info.is_hidden ? qsTr("Yes") : qsTr("No") }
-                    InfoRow { label: qsTr("Inode"); value: String(dlg.info.inode || ""); mono: true }
-                    InfoRow { visible: dlg.isFile; label: qsTr("Hard links"); value: String(dlg.info.hard_links || "") }
+                    Layout.fillWidth: true
+                    implicitHeight: 64
+                    radius: theme.radiusL
+                    color: theme.surfaceContainer
+                    border.width: 1
+                    border.color: theme.outlineAlpha(theme.borderSubtle)
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 14
+                        anchors.rightMargin: 10
+                        spacing: 12
+                        Item {
+                            Layout.preferredWidth: 36
+                            Layout.preferredHeight: 36
+                            MaterialShape { anchors.fill: parent; shape: MaterialShape.Cookie9Sided; color: theme.primaryContainer }
+                            LoafIcon { anchors.centerIn: parent; name: dlg.info.is_symlink ? "link" : "folder-open"; size: 18; color: theme.primaryContainerFg }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            TextEdit {
+                                Layout.fillWidth: true
+                                text: dlg.info.parent || ""
+                                color: theme.textMain
+                                font.pixelSize: theme.fs(13)
+                                wrapMode: Text.WrapAnywhere
+                                readOnly: true
+                                selectByMouse: true
+                                selectionColor: theme.primary
+                                selectedTextColor: theme.primaryFg
+                            }
+                            Text {
+                                visible: dlg.info.is_symlink === true
+                                Layout.fillWidth: true
+                                text: "→ " + (dlg.info.link_target || "")
+                                color: theme.textMuted
+                                font.pixelSize: theme.fs(11)
+                                elide: Text.ElideMiddle
+                            }
+                        }
+                        LoafButton {
+                            icon: "arrow-square-out"
+                            accessibleName: qsTr("Show in folder")
+                            tooltipText: qsTr("Show in folder")
+                            onClicked: {
+                                window.activePane.pendingSelect = [dlg.paths[0]];
+                                window.engine.set_path(dlg.info.parent);
+                                dlg.close();
+                            }
+                        }
+                    }
                 }
                 Item { Layout.preferredHeight: 4 }
             }
@@ -953,6 +952,83 @@ LoafDialog {
                         }
                     }
                 }
+            }
+
+            // Storage
+            ColumnLayout {
+                spacing: 8
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 132
+                    radius: theme.radiusXl
+                    color: theme.surfaceContainer
+                    border.width: 1
+                    border.color: theme.outlineAlpha(theme.borderSubtle)
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 18
+                        spacing: 20
+                        Item {
+                            Layout.preferredWidth: 88
+                            Layout.preferredHeight: 88
+                            MaterialShape { anchors.fill: parent; shape: MaterialShape.Cookie12Sided; color: theme.primaryContainer }
+                            LoafIcon { anchors.centerIn: parent; name: "hard-drives"; size: 38; color: theme.primaryContainerFg }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    text: dlg.info.free_space || "–"
+                                    color: theme.textMain
+                                    font.pixelSize: theme.fs(24)
+                                    font.bold: true
+                                }
+                                Text {
+                                    text: qsTr("free")
+                                    color: theme.textMuted
+                                    font.pixelSize: theme.fs(13)
+                                    Layout.alignment: Qt.AlignBaseline
+                                }
+                                Item { Layout.fillWidth: true }
+                                Text {
+                                    text: Math.round((dlg.info.used_fraction || 0) * 100) + "%"
+                                    color: (dlg.info.used_fraction || 0) > 0.9 ? theme.danger : theme.primary
+                                    font.pixelSize: theme.fs(15)
+                                    font.bold: true
+                                }
+                            }
+                            UsageBar {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 14
+                                value: dlg.info.used_fraction || 0
+                                thickness: 6
+                                barColor: (dlg.info.used_fraction || 0) > 0.9 ? theme.danger : theme.primary
+                            }
+                            Text {
+                                text: qsTr("of %1 on %2").arg(dlg.info.total_space || "–").arg(dlg.info.mount_point || "/")
+                                color: theme.textMuted
+                                font.pixelSize: theme.fs(12)
+                            }
+                        }
+                    }
+                }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 3
+                    rowSpacing: 8
+                    columnSpacing: 8
+                    StatTile { icon: "hard-drive"; label: qsTr("File system"); value: dlg.info.fs_type || "–" }
+                    StatTile { icon: "cpu"; label: qsTr("Device"); value: (dlg.info.device || "–").replace("/dev/", ""); shape: MaterialShape.Clover4Leaf; tone: theme.secondaryContainer; toneFg: theme.secondaryContainerFg }
+                    StatTile { icon: dlg.info.writable ? "lock-open" : "lock"; label: qsTr("Your access"); value: dlg.accessText(); shape: MaterialShape.SoftBurst; tone: theme.tertiaryContainer; toneFg: theme.textMain }
+                    StatTile { icon: "hash"; label: qsTr("Inode"); value: String(dlg.info.inode || "–"); tone: theme.surfaceContainerHighest; toneFg: theme.textMain }
+                    StatTile { icon: "link-simple"; label: qsTr("Hard links"); value: String(dlg.info.hard_links || "–"); shape: MaterialShape.Clover4Leaf; tone: theme.surfaceContainerHighest; toneFg: theme.textMain }
+                    StatTile { icon: dlg.info.is_hidden ? "eye-slash" : "eye"; label: qsTr("Visibility"); value: dlg.info.is_hidden ? qsTr("Hidden") : qsTr("Visible"); shape: MaterialShape.SoftBurst; tone: theme.surfaceContainerHighest; toneFg: theme.textMain }
+                }
+                Item { Layout.preferredHeight: 4 }
             }
         }
     }

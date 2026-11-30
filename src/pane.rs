@@ -448,7 +448,7 @@ impl Default for PaneRust {
 
 // Model roles (Qt::UserRole + n).
 const ROLE_BASE: i32 = 0x0100;
-const ROLES: [&str; 19] = [
+const ROLES: [&str; 20] = [
     "name",
     "path",
     "is_dir",
@@ -468,6 +468,7 @@ const ROLES: [&str; 19] = [
     "parent_path",
     "date_group",
     "group_label",
+    "custom_icon",
 ];
 
 pub fn hex_path(p: &str) -> String {
@@ -507,6 +508,7 @@ fn entry_json(
         "starred": starred,
         "date_group": date_group,
         "group_label": group_label,
+        "custom_icon": crate::custom_icons::spec(&e.path).unwrap_or_default(),
     })
 }
 
@@ -689,6 +691,7 @@ impl qobject::LoafEngine {
                     s(&listing::group_label(e, &gb, &self.date_ctx))
                 }
             }
+            19 => s(&crate::custom_icons::spec(&e.path).unwrap_or_default()),
             _ => QVariant::default(),
         }
     }

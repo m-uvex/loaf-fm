@@ -129,6 +129,7 @@ fn main() {
             .qml_file("qml/PickerWindow.qml")
             .qml_file("qml/QuickLook.qml")
             .qml_file("qml/PropertiesDialog.qml")
+            .qml_file("qml/IconPickerDialog.qml")
             .qml_file("qml/BatchRenameDialog.qml")
             .qml_file("qml/ConflictDialog.qml")
             .qml_file("qml/ShareLinkDialog.qml")

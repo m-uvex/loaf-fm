@@ -342,6 +342,25 @@ Item {
                                               light: "Phosphor-Light", thin: "Phosphor-Thin" })[phosphorWeight] || "Phosphor"
     FontLoader { id: iconFont; source: "qrc:/loaf/fonts/" + iconFontFile + ".ttf" }
 
+    // The other weights load only once a custom icon or the icon picker
+    // needs them.
+    property bool allIconWeights: readSetting("customIcons").indexOf("glyph") >= 0
+    readonly property var iconWeightFiles: ({ regular: "Phosphor", bold: "Phosphor-Bold", fill: "Phosphor-Fill",
+                                             duotone: "Phosphor-Duotone", light: "Phosphor-Light", thin: "Phosphor-Thin" })
+    FontLoader { id: wRegular; source: theme.allIconWeights ? "qrc:/loaf/fonts/Phosphor.ttf" : "" }
+    FontLoader { id: wBold; source: theme.allIconWeights ? "qrc:/loaf/fonts/Phosphor-Bold.ttf" : "" }
+    FontLoader { id: wFill; source: theme.allIconWeights ? "qrc:/loaf/fonts/Phosphor-Fill.ttf" : "" }
+    FontLoader { id: wDuotone; source: theme.allIconWeights ? "qrc:/loaf/fonts/Phosphor-Duotone.ttf" : "" }
+    FontLoader { id: wLight; source: theme.allIconWeights ? "qrc:/loaf/fonts/Phosphor-Light.ttf" : "" }
+    FontLoader { id: wThin; source: theme.allIconWeights ? "qrc:/loaf/fonts/Phosphor-Thin.ttf" : "" }
+
+    function iconFontFor(weight) {
+        if (!weight || weight === phosphorWeight)
+            return getFontFamily();
+        var l = ({ regular: wRegular, bold: wBold, fill: wFill, duotone: wDuotone, light: wLight, thin: wThin })[weight];
+        return l && l.status === FontLoader.Ready ? l.name : getFontFamily();
+    }
+
     property string fontChoice: "system" // "system", "google_flex", "opendyslexic", "custom"
     property string customFontFamily: ""
     property string monoFontFamily: ""

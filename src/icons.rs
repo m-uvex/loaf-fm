@@ -331,6 +331,33 @@ pub fn installed_themes() -> Vec<(String, String)> {
     out
 }
 
+/// Every icon name in `theme` itself (not inherited themes), sorted, for
+/// the icon picker. Symbolic variants are left out: they are monochrome
+/// duplicates of the full-color icons.
+pub fn theme_icon_names(theme: &str) -> Vec<String> {
+    let Some(t) = load_theme(theme) else {
+        return Vec::new();
+    };
+    let mut names = std::collections::BTreeSet::new();
+    for root in &t.roots {
+        for d in &t.dirs {
+            let Ok(entries) = fs::read_dir(root.join(&d.path)) else {
+                continue;
+            };
+            for e in entries.flatten() {
+                let file = e.file_name().to_string_lossy().to_string();
+                let Some((stem, ext)) = file.rsplit_once('.') else {
+                    continue;
+                };
+                if EXTS.contains(&ext) && !stem.ends_with("-symbolic") {
+                    names.insert(stem.to_string());
+                }
+            }
+        }
+    }
+    names.into_iter().collect()
+}
+
 static SYSTEM_THEME: Mutex<Option<String>> = Mutex::new(None);
 
 pub fn reload_system_theme() {

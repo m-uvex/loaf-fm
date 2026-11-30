@@ -5,6 +5,8 @@ Item {
     property string name: "file"
     property real size: 20
     property color color: (typeof theme !== "undefined" && theme && theme.textMain) ? theme.textMain : "currentColor"
+    // Phosphor weight for this icon only; empty follows the theme setting.
+    property string weight: ""
 
     width: size
     height: size
@@ -13,8 +15,8 @@ Item {
     // Each icon is a single PUA glyph; duotone renders base (codepoint) + overlay (codepoint+1).
 
     readonly property string primaryGlyph: (typeof theme !== "undefined" && theme.glyphs[name]) || "\ue230"
-    readonly property bool isDuotone: (typeof theme !== "undefined" && theme.phosphorWeight === "duotone")
-    readonly property string fontFamily: (typeof theme !== "undefined" && theme.getFontFamily) ? theme.getFontFamily() : "Phosphor"
+    readonly property bool isDuotone: (typeof theme !== "undefined" && (weight || theme.phosphorWeight) === "duotone")
+    readonly property string fontFamily: (typeof theme !== "undefined" && theme.iconFontFor) ? theme.iconFontFor(weight) : "Phosphor"
 
     Text {
         anchors.centerIn: parent

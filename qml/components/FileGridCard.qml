@@ -18,6 +18,10 @@ Item {
     property bool itemIsSymlink: false
     property string itemIcon: ""
     property string itemSystemIcon: ""
+    property string itemCustomIcon: ""
+    readonly property var customIcon: itemCustomIcon.length > 0 ? JSON.parse(itemCustomIcon) : null
+    readonly property bool customGlyph: !!customIcon && customIcon.kind === "glyph" && !isCut
+    readonly property bool customTheme: !!customIcon && customIcon.kind === "theme" && !isCut
     property bool itemThumbable: false
     property string itemThumbId: ""
     property string itemDisplayName: ""
@@ -93,18 +97,23 @@ Item {
             Layout.preferredHeight: viewPane ? viewPane.iconBox : 48
 
             LoafIcon {
-                visible: !card.hasThumb && theme.iconSource === "phosphor"
+                visible: !card.hasThumb && !card.customTheme && (theme.iconSource === "phosphor" || card.customGlyph)
                 anchors.centerIn: parent
-                name: card.isCut ? (card.itemIsDir ? "folder-dashed" : "file-dashed") : (card.itemIcon || "file")
+                name: card.customGlyph ? card.customIcon.name
+                    : (card.isCut ? (card.itemIsDir ? "folder-dashed" : "file-dashed") : (card.itemIcon || "file"))
+                weight: card.customGlyph ? (card.customIcon.weight || "") : ""
                 size: viewPane ? viewPane.iconSize : 24
-                color: card.isSelected ? theme.secondaryContainerFg
+                color: card.customGlyph && card.customIcon.color ? card.customIcon.color
+                    : card.isSelected ? theme.secondaryContainerFg
                     : (theme.tintIcon(card.itemIsDir) ? theme.iconColorValue : theme.textMain)
             }
 
             Image {
-                visible: !card.hasThumb && theme.iconSource !== "phosphor"
+                visible: !card.hasThumb && !card.customGlyph && (theme.iconSource !== "phosphor" || card.customTheme)
                 anchors.centerIn: parent
-                source: (theme.iconSource !== "phosphor" && hostWindow) ? hostWindow.systemIcon(card.itemSystemIcon) : ""
+                source: !hostWindow ? ""
+                    : card.customTheme ? hostWindow.systemIcon(card.customIcon.name)
+                    : theme.iconSource !== "phosphor" ? hostWindow.systemIcon(card.itemSystemIcon) : ""
                 width: (viewPane ? viewPane.iconSize : 24) + 2
                 height: (viewPane ? viewPane.iconSize : 24) + 2
                 sourceSize.width: 64 * (viewPane ? viewPane.zoom : 1)
