@@ -212,6 +212,31 @@ pub fn mode_string(mode: u32, is_dir: bool, is_link: bool) -> String {
     s
 }
 
+/// The mount that holds `path`: (mount point, filesystem type, device).
+fn mount_of(path: &Path) -> Option<(String, String, String)> {
+    let path = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let mounts = fs::read_to_string("/proc/self/mounts").ok()?;
+    let mut best: Option<(String, String, String)> = None;
+    for line in mounts.lines() {
+        let mut f = line.split_whitespace();
+        let (Some(dev), Some(mp), Some(fs_type)) = (f.next(), f.next(), f.next()) else {
+            continue;
+        };
+        let mp = crate::trash::unescape_mount(mp);
+        if path.starts_with(&mp) && best.as_ref().map_or(true, |b| mp.len() >= b.0.len()) {
+            best = Some((mp, fs_type.to_string(), crate::trash::unescape_mount(dev)));
+        }
+    }
+    best
+}
+
+fn access_ok(path: &Path, mode: libc::c_int) -> bool {
+    let Ok(c) = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()) else {
+        return false;
+    };
+    unsafe { libc::access(c.as_ptr(), mode) == 0 }
+}
+
 pub fn item_info(path: &Path) -> serde_json::Value {
     let lmeta = fs::symlink_metadata(path);
     let Ok(lmeta) = lmeta else {
@@ -236,7 +261,25 @@ pub fn item_info(path: &Path) -> serde_json::Value {
         .map(|(_, f)| util::format_size(f))
         .unwrap_or_else(|| "-".into());
     let mode = meta.permissions().mode() & 0o7777;
-    serde_json::json!({
+    let mount = mount_of(path);
+    let entry = listing::entries_for_paths(&[path.to_path_buf()]).into_iter().next();
+    let custom_icon = crate::custom_icons::get(&path.to_string_lossy()).unwrap_or_default();
+    let thumb_id = if !custom_icon.is_empty() {
+        format!("{}-0", crate::pane::hex_path(&custom_icon))
+    } else if entry.as_ref().is_some_and(|e| e.thumbable) {
+        format!("{}-{}", crate::pane::hex_path(&path.to_string_lossy()), meta.mtime())
+    } else {
+        String::new()
+    };
+    let usage = path
+        .parent()
+        .and_then(|p| crate::drives::statvfs(&p.to_string_lossy()));
+    let total = usage.map(|(t, _)| util::format_size(t)).unwrap_or_default();
+    let used_fraction = usage
+        .filter(|(t, _)| *t > 0)
+        .map(|(t, f)| (t - f) as f64 / t as f64)
+        .unwrap_or(0.0);
+    let mut value = serde_json::json!({
         "exists": true,
         "name": path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "/".into()),
         "path": path.to_string_lossy(),
@@ -262,7 +305,30 @@ pub fn item_info(path: &Path) -> serde_json::Value {
         "group": group_name(meta.gid()),
         "is_owner": meta.uid() == unsafe { libc::getuid() },
         "free_space": free,
-    })
+    });
+    let extra = serde_json::json!({
+        "size_on_disk": if is_dir { 0 } else { meta.blocks() * 512 },
+        "size_on_disk_str": if is_dir { "-".to_string() } else { util::format_size(meta.blocks() * 512) },
+        "inode": meta.ino(),
+        "hard_links": meta.nlink(),
+        "extension": if is_dir { String::new() } else { listing::extension(&path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()) },
+        "is_hidden": path.file_name().map(|n| n.to_string_lossy().starts_with('.')).unwrap_or(false),
+        "readable": access_ok(path, libc::R_OK),
+        "writable": access_ok(path, libc::W_OK),
+        "mount_point": mount.as_ref().map(|m| m.0.clone()).unwrap_or_default(),
+        "fs_type": mount.as_ref().map(|m| m.1.clone()).unwrap_or_default(),
+        "device": mount.as_ref().map(|m| m.2.clone()).unwrap_or_default(),
+        "total_space": total,
+        "used_fraction": used_fraction,
+        "custom_icon": custom_icon,
+        "icon": entry.as_ref().map(|e| e.icon).unwrap_or(if is_dir { "folder" } else { "file" }),
+        "system_icon": entry.as_ref().map(|e| e.system_icon).unwrap_or(""),
+        "thumb_id": thumb_id,
+    });
+    if let (Some(obj), serde_json::Value::Object(extra)) = (value.as_object_mut(), extra) {
+        obj.extend(extra);
+    }
+    value
 }
 
 /// Applies `mode` to `path` (and below, if `recursive`). Files never gain

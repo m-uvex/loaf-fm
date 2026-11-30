@@ -61,6 +61,9 @@ pub mod qobject {
         fn password_required(self: Pin<&mut LoafCore>, request_json: QString);
         #[qsignal]
         fn dir_size_ready(self: Pin<&mut LoafCore>, key: QString, info_json: QString);
+        /// Extra metadata for the Properties dialog: [{label, value, category}].
+        #[qsignal]
+        fn item_details_ready(self: Pin<&mut LoafCore>, path: QString, details_json: QString);
         #[qsignal]
         fn starred_changed(self: Pin<&mut LoafCore>);
         #[qsignal]
@@ -301,6 +304,13 @@ pub mod qobject {
         fn get_item_info(self: &LoafCore, path: &QString) -> QString;
         #[qinvokable]
         fn start_dir_size(self: Pin<&mut LoafCore>, key: &QString, paths_json: &QString);
+        #[qinvokable]
+        fn start_item_details(self: Pin<&mut LoafCore>, path: &QString);
+        /// Uses a copy of `image` as the item's icon. Returns "" or an error.
+        #[qinvokable]
+        fn set_custom_icon(self: Pin<&mut LoafCore>, path: &QString, image: &QString) -> QString;
+        #[qinvokable]
+        fn clear_custom_icon(self: Pin<&mut LoafCore>, path: &QString);
         #[qinvokable]
         fn set_permissions(
             self: Pin<&mut LoafCore>,
@@ -2880,6 +2890,52 @@ impl qobject::LoafCore {
         q(&info::item_info(Path::new(&path.to_string())).to_string())
     }
 
+    pub fn start_item_details(self: Pin<&mut Self>, path: &QString) {
+        let path = path.to_string();
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let keys: Vec<String> = crate::metadata::EXTRA_COLUMNS
+                .iter()
+                .filter(|c| c.category != "File System")
+                .map(|c| c.key.to_string())
+                .collect();
+            let found = crate::metadata::extract_batch(std::slice::from_ref(&path), &keys);
+            let mut values = found.get(&path).cloned().unwrap_or_default();
+            // Without exiftool, image sizes still come from the file header.
+            if values.get("dimensions").map_or(true, |v| v.trim().is_empty()) {
+                let dims = crate::native::ffi::image_dimensions(&path);
+                if !dims.is_empty() {
+                    values.insert("dimensions".into(), dims);
+                }
+            }
+            let values = Some(&values);
+            let rows: Vec<serde_json::Value> = crate::metadata::EXTRA_COLUMNS
+                .iter()
+                .filter_map(|c| {
+                    let v = values?.get(c.key)?.trim();
+                    (!v.is_empty()).then(|| {
+                        serde_json::json!({ "label": c.label, "value": v, "category": c.category })
+                    })
+                })
+                .collect();
+            let json = serde_json::Value::Array(rows).to_string();
+            let _ = thread.queue(move |mut core| core.as_mut().item_details_ready(q(&path), q(&json)));
+        });
+    }
+
+    pub fn set_custom_icon(self: Pin<&mut Self>, path: &QString, image: &QString) -> QString {
+        let image = image.to_string();
+        let image = crate::portal::uri::file_uri_to_path(&image).unwrap_or_else(|| PathBuf::from(&image));
+        match crate::custom_icons::set(&path.to_string(), &image) {
+            Ok(()) => QString::default(),
+            Err(e) => q(&e),
+        }
+    }
+
+    pub fn clear_custom_icon(self: Pin<&mut Self>, path: &QString) {
+        crate::custom_icons::clear(&path.to_string());
+    }
+
     pub fn start_dir_size(self: Pin<&mut Self>, key: &QString, paths_json: &QString) {
         let gen = self.size_generation.fetch_add(1, Ordering::SeqCst) + 1;
         let gen_ref = self.size_generation.clone();
@@ -3541,6 +3597,7 @@ impl qobject::LoafCore {
                     let _ = xdg::set_starred(&from, false);
                     let _ = xdg::set_starred(&to, true);
                 }
+                crate::custom_icons::moved(&from.to_string_lossy(), &to.to_string_lossy());
                 self.as_mut().record_undo(UndoEntry {
                     label: Message::key(MessageKey::UndoRename).to_string(),
                     action: UndoAction::Rename(vec![(from, to)]),

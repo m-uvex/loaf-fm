@@ -461,6 +461,13 @@ ApplicationWindow {
         && !pathInput.activeFocus && !anyModalOpen && !!activePane && activePane.renamingPath === ""
     // helpers used by the panes and dialogs
 
+    // Reloads the visible panes from scratch, for changes a listing diff
+    // can't see (a custom icon keeps the same path and mtime).
+    function refreshPanes() {
+        pane0.engine.refresh_with_reset();
+        if (pane1Loader.item) pane1Loader.item.engine.refresh_with_reset();
+    }
+
     function toast(kind, text) {
         toastItem.show(kind, text);
     }

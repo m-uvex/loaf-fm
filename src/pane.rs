@@ -662,9 +662,13 @@ impl qobject::LoafEngine {
             8 => s(e.icon),
             9 => s(e.system_icon),
             10 => s(e.category),
-            11 => QVariant::from(&e.thumbable),
+            11 => QVariant::from(&(e.thumbable || crate::custom_icons::get(&e.path).is_some())),
             12 => {
-                if e.thumbable {
+                // A custom icon is shown through the thumbnail path. Its file
+                // name changes with every change, so no mtime is needed.
+                if let Some(icon) = crate::custom_icons::get(&e.path) {
+                    s(&format!("{}-0", hex_path(&icon)))
+                } else if e.thumbable {
                     use std::fmt::Write;
                     let mut id = hex_path(&e.path);
                     let _ = write!(id, "-{}", e.modified);
