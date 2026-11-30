@@ -435,7 +435,7 @@ sys.exit(0)
         existing_snap.chmod(0o755)
 
         # 1. Simulate failure during shutil.copy2 when staging snapshot
-        with mock.patch("scripts.test_dev_loaf.dev_loaf.get_repo_root", return_value=repo_dir):
+        with mock.patch.object(dev_loaf, "get_repo_root", return_value=repo_dir):
             with mock.patch("shutil.copy2", side_effect=OSError("Disk full during snapshot copy")):
                 rc = dev_loaf.main(["build", "--keep", "new-snap"])
                 self.assertNotEqual(rc, 0)
@@ -515,6 +515,38 @@ sys.exit(0)
         self.assertTrue(dev_desktop.exists())
         self.assertEqual(prod_desktop.read_bytes(), prod_desktop_content)
         self.assertEqual(mimeapps_list.read_bytes(), mimeapps_content)
+
+    def test_launch_exports_source_root_without_building(self):
+        """run_launch sets LOAF_SOURCE_ROOT to resolved repo root and never invokes cargo."""
+        repo_dir = self.create_mock_repo("repo-source-root")
+        launcher_dir = repo_dir / "target" / "dev-launcher"
+        launcher_dir.mkdir(parents=True)
+
+        env_dump = repo_dir / "launched_env.json"
+        published = launcher_dir / "loaf"
+        published.write_text(f"""#!/usr/bin/env python3
+import json, os
+with open({repr(str(env_dump))}, "w") as f:
+    json.dump({{"LOAF_SOURCE_ROOT": os.environ.get("LOAF_SOURCE_ROOT")}}, f)
+""")
+        published.chmod(0o755)
+
+        bin_dir = Path(self.test_dir) / "bin_fail_cargo"
+        bin_dir.mkdir(parents=True)
+        bad_cargo = bin_dir / "cargo"
+        bad_cargo.write_text("#!/bin/sh\necho MUST_NOT_RUN >&2\nexit 99\n")
+        bad_cargo.chmod(0o755)
+
+        env = os.environ.copy()
+        env["PATH"] = f"{bin_dir}:{env['PATH']}"
+        env["LOAF_SOURCE_ROOT"] = "/stale/wrong/path"
+
+        helper = repo_dir / "scripts" / "dev-loaf"
+        proc = subprocess.run([str(helper), "run"], env=env, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, f"run failed: {proc.stderr}")
+        self.assertNotIn("MUST_NOT_RUN", proc.stderr)
+        data = json.loads(env_dump.read_text())
+        self.assertEqual(data["LOAF_SOURCE_ROOT"], str(repo_dir.resolve()))
 
 
 if __name__ == "__main__":

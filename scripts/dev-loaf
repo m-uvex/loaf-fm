@@ -76,6 +76,22 @@ def release_build_lock(lock_handle) -> None:
         lock_handle.close()
 
 
+def publish_binary(executable_path: Path, dest_binary: Path) -> None:
+    """Stage copy in destination directory and atomically rename."""
+    dest_binary.parent.mkdir(parents=True, exist_ok=True)
+    tmp_dest = dest_binary.parent / f".{dest_binary.name}.tmp.{os.getpid()}"
+    try:
+        shutil.copy2(executable_path, tmp_dest)
+        os.replace(tmp_dest, dest_binary)
+        tmp_dest = None
+    finally:
+        if tmp_dest and tmp_dest.exists():
+            try:
+                tmp_dest.unlink()
+            except OSError:
+                pass
+
+
 def run_build(repo_root: Path, keep_name: str | None = None) -> int:
     """Build Loaf via Cargo, stage copy, and atomically replace the current binary."""
     launcher_dir = get_launcher_dir(repo_root)
@@ -100,7 +116,6 @@ def run_build(repo_root: Path, keep_name: str | None = None) -> int:
 
     lock_handle = acquire_build_lock(launcher_dir)
     tmp_snapshot: Path | None = None
-    tmp_dest: Path | None = None
     try:
         # If --keep requested, re-check under lock and copy current to snapshot before build
         if keep_name is not None:
@@ -176,11 +191,8 @@ def run_build(repo_root: Path, keep_name: str | None = None) -> int:
             return 1
 
         # Stage copy in destination directory and atomically rename
-        tmp_dest = launcher_dir / f".loaf.tmp.{os.getpid()}"
         try:
-            shutil.copy2(executable_path, tmp_dest)
-            os.replace(tmp_dest, current_binary)
-            tmp_dest = None
+            publish_binary(executable_path, current_binary)
         except OSError as err:
             sys.stderr.write(f"Error: Failed to publish binary to {current_binary}: {err}\n")
             return 1
@@ -191,11 +203,6 @@ def run_build(repo_root: Path, keep_name: str | None = None) -> int:
         if tmp_snapshot and tmp_snapshot.exists():
             try:
                 tmp_snapshot.unlink()
-            except OSError:
-                pass
-        if tmp_dest and tmp_dest.exists():
-            try:
-                tmp_dest.unlink()
             except OSError:
                 pass
         release_build_lock(lock_handle)
@@ -223,6 +230,7 @@ def run_launch(repo_root: Path, keep_name: str | None = None, extra_args: list[s
             return 1
 
     set_qt_env_fallbacks()
+    os.environ["LOAF_SOURCE_ROOT"] = str(repo_root.resolve())
     cmd = [str(target_exe)] + (extra_args or [])
     try:
         os.execv(str(target_exe), cmd)

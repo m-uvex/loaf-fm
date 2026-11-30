@@ -111,6 +111,14 @@ To iterate without invoking Cargo on every run or risking broken builds:
 - **Platform support**: Linux only (X11 / Wayland).
 - **Checkout relocation**: The desktop entry (`loaf-dev.desktop`) records the absolute checkout path. If you move or rename the repository directory, re-run `./scripts/dev-loaf install-desktop`.
 
+#### In-App Source Updates (`scripts/update-loaf`)
+
+- **Source-managed cached launches only**: In-app updates are enabled only when running the cached `target/dev-launcher/loaf` binary launched via `scripts/dev-loaf` (`LOAF_SOURCE_ROOT` matching the real Git worktree top-level) with `python3`, `git`, and `cargo` available. Packaged, Nix, Flatpak, AppImage, and system builds explain why updates are unavailable and should be updated through their package manager.
+- **Update channels**: **Settings → About Loaf** provides **Update to latest release** (latest non-prerelease GitHub release of `m-uvex/loaf-fm`); **Settings → Experimental** provides **Update from main** (`refs/heads/main`, which may contain unfinished changes). Both share one detached background operation and disable while busy.
+- **Preservation & forward-only semantics**: `scripts/update-loaf` tests the merge and local changes (commits, staged/unstaged separation, untracked files, symlinks, modes) in a temporary candidate worktree and builds it before touching your checkout. Updates never downgrade or discard newer local commits; if the target is already an ancestor, Loaf rebuilds your preserved source.
+- **Cached launch & non-disruptive completion**: Normal `./scripts/dev-loaf run` remains cached without Cargo. A successful update atomically replaces `target/dev-launcher/loaf` so it is ready for the next launch without closing open windows.
+- **Conflicts & recovery**: Merge, overlay, build, or concurrent-edit failures keep the original source and old cached binary active and display conflicting paths. If final integration is interrupted, Loaf preserves a marker-identified backup stash and `loaf-updater-journal.json` in the Git common directory—inspect `git status` and compare against the backup stash before removing the journal rather than blindly replaying the stash.
+
 ---
 
 ## 🧱 Codebase Architecture

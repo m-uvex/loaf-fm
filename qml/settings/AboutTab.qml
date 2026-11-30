@@ -38,9 +38,10 @@ ColumnLayout {
     }
 
     readonly property bool matchAbout: matches("about loaf version credits github contributors license repo description website discord community issue bug report")
+    readonly property bool matchUpdates: matches("update updates release upgrade source rebuild git latest")
     readonly property bool matchContributors: matches("contributors people team authors credits github")
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchAbout ? 1 : 0) + (matchContributors ? 1 : 0))
+        ? ((matchAbout ? 1 : 0) + (matchUpdates ? 1 : 0) + (matchContributors ? 1 : 0))
         : 0
 
     Timer {
@@ -302,6 +303,33 @@ ColumnLayout {
                 }
             }
         }
+    }
+
+    SettingCard {
+        visible: root.matchUpdates
+        title: qsTr("Updates")
+        subtitle: qsTr("Rebuild Loaf from upstream releases while keeping local source changes")
+        icon: "arrow-clockwise"
+
+        SettingRow {
+            title: qsTr("Stable release")
+            subtitle: qsTr("Merges the latest upstream release into your preserved local source and rebuilds")
+
+            LoafButton {
+                id: releaseUpdateButton
+                text: qsTr("Update to latest release")
+                icon: "download"
+                variant: "filled"
+                enabled: typeof core !== "undefined" && core && core.update_supported && !core.update_busy
+                Accessible.role: Accessible.Button
+                activeFocusOnTab: true
+                Keys.onReturnPressed: if (enabled) clicked()
+                Keys.onSpacePressed: if (enabled) clicked()
+                onClicked: core.start_source_update("release")
+            }
+        }
+
+        SourceUpdateStatus {}
     }
 
     SettingCard {

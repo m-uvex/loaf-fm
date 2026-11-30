@@ -40,6 +40,10 @@ pub mod qobject {
         #[qproperty(bool, cloudflared_ready)]
         /// Little RAM or few CPU cores: low-power mode's "Auto" turns on.
         #[qproperty(bool, low_end_hardware)]
+        #[qproperty(bool, update_supported)]
+        #[qproperty(bool, update_busy)]
+        #[qproperty(QString, update_status)]
+        #[qproperty(QString, update_details_json)]
         type LoafCore = super::CoreRust;
     }
 
@@ -388,6 +392,10 @@ pub mod qobject {
         fn remove_share(self: Pin<&mut LoafCore>, share_id: &QString) -> bool;
         #[qinvokable]
         fn share_to_kdeconnect(self: Pin<&mut LoafCore>, device_id: &QString, paths_json: &QString);
+        #[qinvokable]
+        fn start_source_update(self: Pin<&mut LoafCore>, channel: &QString);
+        #[qinvokable]
+        fn refresh_source_update(self: Pin<&mut LoafCore>);
     }
 
     impl cxx_qt::Threading for LoafCore {}
@@ -398,6 +406,7 @@ use crate::archive::{self, ArchiveError};
 use crate::fsops::{self, Monitor};
 use crate::message::{Message, MessageKey};
 use crate::share;
+use crate::update;
 use crate::{
     apps, drives, icons, info, native, network, smb, state, theme, trash, util, watcher, xdg,
 };
@@ -572,6 +581,10 @@ pub struct CoreRust {
     trash_empty: bool,
     cloudflared_ready: bool,
     low_end_hardware: bool,
+    update_supported: bool,
+    update_busy: bool,
+    update_status: QString,
+    update_details_json: QString,
 
     ops: Vec<Arc<Op>>,
     next_op: u64,
@@ -613,6 +626,10 @@ impl Default for CoreRust {
             trash_empty: true,
             cloudflared_ready: share::is_cloudflared_installed(),
             low_end_hardware: is_low_end_hardware(),
+            update_supported: false,
+            update_busy: false,
+            update_status: QString::default(),
+            update_details_json: QString::from("{}"),
             ops: Vec::new(),
             next_op: 1,
             undo_stack: Vec::new(),
@@ -3692,6 +3709,14 @@ impl qobject::LoafCore {
         }));
     }
 
+    pub fn start_source_update(self: Pin<&mut Self>, channel: &QString) {
+        update::start_source_update(&channel.to_string());
+    }
+
+    pub fn refresh_source_update(self: Pin<&mut Self>) {
+        update::refresh_source_update();
+    }
+
     pub fn start_share(self: Pin<&mut Self>, paths_json: &QString) {
         let paths = parse_paths(paths_json);
         if paths.is_empty() {
@@ -4307,8 +4332,62 @@ fn replay(action: &UndoAction, op: &Op) -> Partial {
     }
 }
 
+fn apply_update_snapshot(mut core: Pin<&mut qobject::LoafCore>, snap: &update::UpdateSnapshot) {
+    if *core.update_supported() != snap.supported {
+        core.as_mut().set_update_supported(snap.supported);
+    }
+    if *core.update_busy() != snap.busy {
+        core.as_mut().set_update_busy(snap.busy);
+    }
+    if core.update_status().to_string() != snap.status {
+        core.as_mut().set_update_status(q(&snap.status));
+    }
+    if core.update_details_json().to_string() != snap.details_json {
+        core.as_mut().set_update_details_json(q(&snap.details_json));
+    }
+}
+
+static UPDATE_SUBSCRIBERS: Mutex<Vec<(u64, CxxQtThread<qobject::LoafCore>)>> =
+    Mutex::new(Vec::new());
+static NEXT_UPDATE_SUB_ID: AtomicU64 = AtomicU64::new(1);
+static UPDATE_LISTENER_INIT: std::sync::Once = std::sync::Once::new();
+
+fn register_update_subscriber(thread: CxxQtThread<qobject::LoafCore>) {
+    UPDATE_LISTENER_INIT.call_once(|| {
+        update::set_listener(Arc::new(|_snap, toast| {
+            let subscribers = util::lock(&UPDATE_SUBSCRIBERS).clone();
+            let mut dead_ids = Vec::new();
+            for (sub_id, t) in subscribers {
+                let tst = toast.clone();
+                if t.queue(move |mut core| {
+                    let current = update::manager().snapshot();
+                    apply_update_snapshot(core.as_mut(), &current);
+                    if let Some((ok, msg)) = tst {
+                        if !current.busy && current.status == msg {
+                            let kind = if ok { "info" } else { "error" };
+                            core.as_mut()
+                                .notify(q(kind), q(&Message::raw(&msg).to_string()));
+                        }
+                    }
+                })
+                .is_err()
+                {
+                    dead_ids.push(sub_id);
+                }
+            }
+            if !dead_ids.is_empty() {
+                util::lock(&UPDATE_SUBSCRIBERS).retain(|(id, _)| !dead_ids.contains(id));
+            }
+        }));
+    });
+    let sub_id = NEXT_UPDATE_SUB_ID.fetch_add(1, Ordering::Relaxed);
+    util::lock(&UPDATE_SUBSCRIBERS).push((sub_id, thread));
+}
+
 impl cxx_qt::Initialize for qobject::LoafCore {
     fn initialize(mut self: Pin<&mut Self>) {
+        register_update_subscriber(self.qt_thread());
+        self.as_mut().refresh_source_update();
         self.as_mut().refresh_system_theme();
         // Show the last scan immediately; the background refresh below
         // updates it once the network has been queried.

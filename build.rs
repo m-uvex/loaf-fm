@@ -166,6 +166,7 @@ fn main() {
             .qml_file("qml/settings/SettingDivider.qml")
             .qml_file("qml/settings/SettingRow.qml")
             .qml_file("qml/settings/SettingCard.qml")
+            .qml_file("qml/settings/SourceUpdateStatus.qml")
             .qml_file("qml/settings/AppearanceTab.qml")
             .qml_file("qml/settings/TextTab.qml")
             .qml_file("qml/settings/FilesTab.qml")
