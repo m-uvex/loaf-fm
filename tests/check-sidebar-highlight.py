@@ -93,13 +93,18 @@ Timer { interval: 200; running: true; onTriggered: {
         clickButton(qsTr("Home"));
         until(function() { return sidebar.activeId === "home"; }, "Home did not activate in low power");
         check(Math.abs(highlight.y - highlight.targetY) < 0.2, "Low-power mode did not snap highlight");
+        sidebar.expanded = false;
+        sidebarTest.wait(40);
+        check(Math.abs(highlight.width - 44) < 0.2, "Low-power mode did not snap highlight width");
+        sidebar.expanded = true;
+        sidebarTest.wait(40);
         theme.lowPowerSetting = "off";
 
         sidebar.expanded = false;
-        sidebarTest.wait(220);
+        until(function() { return Math.abs(highlight.width - 44) < 0.5; }, "Highlight width did not collapse");
         waitSettled();
         sidebar.expanded = true;
-        sidebarTest.wait(220);
+        until(function() { return Math.abs(highlight.width - (sidebar.width - 24)) < 0.5; }, "Highlight width did not expand");
         waitSettled();
         console.log("SIDEBAR_MODES_RETARGET_PASS");
 

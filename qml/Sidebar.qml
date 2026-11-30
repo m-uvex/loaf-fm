@@ -278,12 +278,14 @@ Rectangle {
             NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
         }
         Behavior on height {
-            enabled: theme.animate
-            SpringAnimation { spring: 6.0; damping: 0.5; epsilon: 0.5 }
+            enabled: theme.animate && !placeList.moving && !placeList.flicking
+            // Track height at display refresh without overflowing viewport clip during scroll.
+            NumberAnimation { duration: theme.durationFast; easing.type: Easing.OutCubic }
         }
         Behavior on width {
             enabled: theme.animate
-            SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping }
+            // Match the sidebar width transition so expand and collapse move together.
+            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
         }
         Behavior on opacity {
             enabled: theme.animate
