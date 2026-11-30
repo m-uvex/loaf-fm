@@ -1339,7 +1339,7 @@ pub fn record_launch(kind: &str, target: &str) {
     let mut map = loaf_launches();
     map.insert(dir.to_string_lossy().to_string(), now_secs());
     let mut v: Vec<(String, u64)> = map.into_iter().collect();
-    v.sort_by(|a, b| b.1.cmp(&a.1));
+    v.sort_by_key(|x| std::cmp::Reverse(x.1));
     v.truncate(50);
     let map: HashMap<String, u64> = v.into_iter().collect();
     state::set(
@@ -1373,7 +1373,7 @@ pub fn recent_games(limit: usize) -> Vec<RecentGame> {
         .into_iter()
         .filter(|(p, ts)| *ts > 0 && Path::new(p).is_dir())
         .collect();
-    v.sort_by(|a, b| b.1.cmp(&a.1));
+    v.sort_by_key(|x| std::cmp::Reverse(x.1));
     v.truncate(limit);
     v.into_iter()
         .map(|(p, ts)| RecentGame {

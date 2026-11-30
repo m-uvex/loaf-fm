@@ -85,6 +85,12 @@ pub mod qobject {
         fn get_setting(self: &LoafCore, key: &QString) -> QString;
         #[qinvokable]
         fn set_setting(self: Pin<&mut LoafCore>, key: &QString, value: &QString);
+        /// Update status as JSON: state, message, channel, label, remote.
+        #[qinvokable]
+        fn update_status_json(self: &LoafCore) -> QString;
+        /// Checks for a newer build; with `apply`, downloads it for the next launch.
+        #[qinvokable]
+        fn start_update(self: Pin<&mut LoafCore>, apply: bool);
         /// Sets (or clears, with an empty string) the custom "This PC" label.
         #[qinvokable]
         fn set_pc_custom_name(self: Pin<&mut LoafCore>, name: &QString);
@@ -313,7 +319,11 @@ pub mod qobject {
         fn clear_custom_icon(self: Pin<&mut LoafCore>, path: &QString);
         /// Uses a picked icon: {"kind":"glyph"|"theme","name","color","weight"}.
         #[qinvokable]
-        fn set_custom_icon_spec(self: Pin<&mut LoafCore>, path: &QString, spec_json: &QString) -> QString;
+        fn set_custom_icon_spec(
+            self: Pin<&mut LoafCore>,
+            path: &QString,
+            spec_json: &QString,
+        ) -> QString;
         /// Icon names of an icon theme ("system", "adwaita" or a theme id).
         #[qinvokable]
         fn theme_icon_names_json(self: &LoafCore, theme_name: &QString) -> QString;
@@ -1158,6 +1168,14 @@ impl qobject::LoafCore {
 
     pub fn set_setting(self: Pin<&mut Self>, key: &QString, value: &QString) {
         state::set(&key.to_string(), &value.to_string());
+    }
+
+    pub fn update_status_json(&self) -> QString {
+        q(&crate::selfupdate::status_json())
+    }
+
+    pub fn start_update(self: Pin<&mut Self>, apply: bool) {
+        crate::selfupdate::start(apply);
     }
 
     pub fn set_pc_custom_name(mut self: Pin<&mut Self>, name: &QString) {
@@ -2908,7 +2926,7 @@ impl qobject::LoafCore {
             let found = crate::metadata::extract_batch(std::slice::from_ref(&path), &keys);
             let mut values = found.get(&path).cloned().unwrap_or_default();
             // Without exiftool, image sizes still come from the file header.
-            if values.get("dimensions").map_or(true, |v| v.trim().is_empty()) {
+            if values.get("dimensions").is_none_or(|v| v.trim().is_empty()) {
                 let dims = crate::native::ffi::image_dimensions(&path);
                 if !dims.is_empty() {
                     values.insert("dimensions".into(), dims);
@@ -2925,20 +2943,26 @@ impl qobject::LoafCore {
                 })
                 .collect();
             let json = serde_json::Value::Array(rows).to_string();
-            let _ = thread.queue(move |mut core| core.as_mut().item_details_ready(q(&path), q(&json)));
+            let _ =
+                thread.queue(move |mut core| core.as_mut().item_details_ready(q(&path), q(&json)));
         });
     }
 
     pub fn set_custom_icon(self: Pin<&mut Self>, path: &QString, image: &QString) -> QString {
         let image = image.to_string();
-        let image = crate::portal::uri::file_uri_to_path(&image).unwrap_or_else(|| PathBuf::from(&image));
+        let image =
+            crate::portal::uri::file_uri_to_path(&image).unwrap_or_else(|| PathBuf::from(&image));
         match crate::custom_icons::set(&path.to_string(), &image) {
             Ok(()) => QString::default(),
             Err(e) => q(&e),
         }
     }
 
-    pub fn set_custom_icon_spec(self: Pin<&mut Self>, path: &QString, spec_json: &QString) -> QString {
+    pub fn set_custom_icon_spec(
+        self: Pin<&mut Self>,
+        path: &QString,
+        spec_json: &QString,
+    ) -> QString {
         match crate::custom_icons::set_spec(&path.to_string(), &spec_json.to_string()) {
             Ok(()) => QString::default(),
             Err(e) => q(&e),

@@ -1358,13 +1358,39 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("copyPath"); enabled: window.gridKeyboardReady; onActivated: window.copyPathOfSelection() }
     Shortcut {
         sequences: [theme.shortcutFor("properties"), "Alt+Enter"]
-        enabled: window.gridKeyboardReady
+        enabled: window.gridKeyboardReady || !!(window.propsDialog && window.propsDialog.visible)
         onActivated: {
+            if (window.propsDialog && window.propsDialog.visible) {
+                window.propsDialog.close();
+                return;
+            }
             var p = window.selectedPaths();
             window.showProperties(p.length > 0 ? p : [engine.current_path]);
         }
     }
     Shortcut { sequence: theme.shortcutFor("quit"); onActivated: window.close() }
+
+    // In-app updates: check at startup and every six hours. With auto-update
+    // on (the default), a newer build is downloaded for the next launch.
+    function checkForUpdates() {
+        core.start_update(core.get_setting("autoUpdate") !== "false");
+    }
+    property string lastUpdateState: ""
+    Timer { interval: 15000; running: true; onTriggered: window.checkForUpdates() }
+    Timer { interval: 6 * 60 * 60 * 1000; running: true; repeat: true; onTriggered: window.checkForUpdates() }
+    Timer {
+        interval: 5000
+        running: true
+        repeat: true
+        onTriggered: {
+            var status = JSON.parse(core.update_status_json() || "{}");
+            // The first reading only records what was already there; a
+            // toast is for an update finished while this window is open.
+            if (window.lastUpdateState !== "" && status.state === "ready" && window.lastUpdateState !== "ready")
+                window.toast("info", status.message);
+            window.lastUpdateState = status.state;
+        }
+    }
     Shortcut { sequence: "Shift+Up"; enabled: window.gridKeyboardReady; onActivated: { window.keyboardNavActive = true; window.activePane.moveSelection(0, -1, true); } }
     Shortcut { sequence: "Shift+Down"; enabled: window.gridKeyboardReady; onActivated: { window.keyboardNavActive = true; window.activePane.moveSelection(0, 1, true); } }
     Shortcut { sequence: "Shift+Left"; enabled: window.gridKeyboardReady && !window.activePane.isList(); onActivated: { window.keyboardNavActive = true; window.activePane.moveSelection(-1, 0, true); } }

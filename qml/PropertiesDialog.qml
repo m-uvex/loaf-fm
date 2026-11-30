@@ -11,6 +11,8 @@ import app.loaf
 LoafDialog {
     id: dlg
     dialogWidth: Math.min(window.width - 64, 640)
+    // Clicking outside closes it too, like a dismissible sheet.
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     property var paths: []
     property var info: ({})

@@ -223,7 +223,7 @@ fn mount_of(path: &Path) -> Option<(String, String, String)> {
             continue;
         };
         let mp = crate::trash::unescape_mount(mp);
-        if path.starts_with(&mp) && best.as_ref().map_or(true, |b| mp.len() >= b.0.len()) {
+        if path.starts_with(&mp) && best.as_ref().is_none_or(|b| mp.len() >= b.0.len()) {
             best = Some((mp, fs_type.to_string(), crate::trash::unescape_mount(dev)));
         }
     }
@@ -262,12 +262,18 @@ pub fn item_info(path: &Path) -> serde_json::Value {
         .unwrap_or_else(|| "-".into());
     let mode = meta.permissions().mode() & 0o7777;
     let mount = mount_of(path);
-    let entry = listing::entries_for_paths(&[path.to_path_buf()]).into_iter().next();
+    let entry = listing::entries_for_paths(&[path.to_path_buf()])
+        .into_iter()
+        .next();
     let custom_icon = crate::custom_icons::get(&path.to_string_lossy()).unwrap_or_default();
     let thumb_id = if !custom_icon.is_empty() {
         format!("{}-0", crate::pane::hex_path(&custom_icon))
     } else if entry.as_ref().is_some_and(|e| e.thumbable) {
-        format!("{}-{}", crate::pane::hex_path(&path.to_string_lossy()), meta.mtime())
+        format!(
+            "{}-{}",
+            crate::pane::hex_path(&path.to_string_lossy()),
+            meta.mtime()
+        )
     } else {
         String::new()
     };

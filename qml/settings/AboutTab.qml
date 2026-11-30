@@ -37,10 +37,41 @@ ColumnLayout {
         return true;
     }
 
+    // Update status is written by the updater to a file, so it is re-read on a
+    // timer and reflects checks started from any window.
+    property var updateStatus: ({ state: "idle", message: "", label: "", channel: "" })
+    readonly property bool updateBusy: updateStatus.state === "checking" || updateStatus.state === "downloading"
+    // Packaged (Nix, pacman, apt, Flatpak...) and source installs are updated elsewhere.
+    readonly property bool updateUnsupported: updateStatus.state === "managed" || updateStatus.state === "source"
+
+    function refreshUpdateStatus() {
+        if (typeof core === "undefined" || !core)
+            return;
+        try {
+            updateStatus = JSON.parse(core.update_status_json());
+        } catch (e) {
+            // Keep the last known status if the reply is unreadable.
+        }
+    }
+
+    function checkForUpdates(apply) {
+        core.start_update(apply);
+        refreshUpdateStatus();
+    }
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.visible
+        triggeredOnStart: true
+        onTriggered: root.refreshUpdateStatus()
+    }
+
     readonly property bool matchAbout: matches("about loaf version credits github contributors license repo description website discord community issue bug report")
+    readonly property bool matchUpdates: matches("update updates version nightly channel automatic auto release build")
     readonly property bool matchContributors: matches("contributors people team authors credits github")
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchAbout ? 1 : 0) + (matchContributors ? 1 : 0))
+        ? ((matchAbout ? 1 : 0) + (matchUpdates ? 1 : 0) + (matchContributors ? 1 : 0))
         : 0
 
     Timer {
@@ -258,7 +289,9 @@ ColumnLayout {
                         Text {
                             id: verTxt
                             anchors.centerIn: parent
-                            text: qsTr("Version %1").arg(Qt.application.version)
+                            text: root.updateStatus.label.indexOf("Nightly") === 0
+                                ? root.updateStatus.label
+                                : qsTr("Version %1").arg(root.updateStatus.label || Qt.application.version)
                             color: theme.secondaryContainerFg
                             font.pixelSize: theme.fs(11)
                             font.bold: true
@@ -301,6 +334,87 @@ ColumnLayout {
                     ][index]);
                 }
             }
+        }
+    }
+
+    SettingCard {
+        visible: root.matchUpdates
+        title: qsTr("Updates")
+        subtitle: root.updateUnsupported
+            ? qsTr("Updated outside Loaf")
+            : qsTr("Loaf checks GitHub for new builds and installs them for the next launch")
+        icon: "arrow-clockwise"
+
+        // Shown instead of the controls when another tool owns this install.
+        ColumnLayout {
+            visible: root.updateUnsupported
+            Layout.fillWidth: true
+            spacing: 10
+
+            LoafIcon {
+                Layout.alignment: Qt.AlignHCenter
+                name: "info"
+                size: 28
+                color: theme.primary
+            }
+            Text {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: root.updateStatus.message
+                color: theme.textMain
+                font.pixelSize: theme.fs(14)
+            }
+        }
+
+        ColumnLayout {
+            visible: !root.updateUnsupported
+            Layout.fillWidth: true
+            spacing: 0
+
+        SettingRow {
+            icon: "download-simple"
+            title: root.updateStatus.label || qsTr("Loaf")
+            subtitle: root.updateStatus.message || qsTr("Not checked yet")
+
+            LoafButton {
+                visible: root.updateStatus.state !== "ready"
+                enabled: !root.updateBusy && root.updateStatus.state !== "managed"
+                variant: root.updateStatus.state === "available" ? "filled" : "tonal"
+                icon: root.updateStatus.state === "available" ? "download-simple" : "arrow-clockwise"
+                text: root.updateStatus.state === "available" ? qsTr("Install update") : (root.updateBusy ? qsTr("Checking…") : qsTr("Check for updates"))
+                onClicked: root.checkForUpdates(root.updateStatus.state === "available")
+            }
+        }
+
+        SettingDivider { }
+
+        SettingRow {
+            icon: "arrow-circle-down"
+            title: qsTr("Update automatically")
+            subtitle: qsTr("Download new builds in the background and use them on the next launch")
+
+            LoafSwitch {
+                checked: typeof core !== "undefined" && core ? core.get_setting("autoUpdate") !== "false" : true
+                onToggled: if (typeof core !== "undefined" && core) core.set_setting("autoUpdate", checked ? "true" : "false")
+            }
+        }
+
+        SettingDivider { }
+
+        SettingRow {
+            icon: "git-branch"
+            title: qsTr("Follow nightly builds")
+            subtitle: qsTr("Use the rolling nightly instead of tagged releases")
+
+            LoafSwitch {
+                checked: root.updateStatus.channel === "nightly"
+                onToggled: {
+                    core.set_setting("updateChannel", checked ? "nightly" : "stable");
+                    root.checkForUpdates(false);
+                }
+            }
+        }
         }
     }
 

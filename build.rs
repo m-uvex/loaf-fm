@@ -116,6 +116,27 @@ fn compile_translations() -> Option<PathBuf> {
 }
 
 fn main() {
+    // Channel and commit shown in About and used by the in-app updater.
+    // The nightly workflow sets LOAF_CHANNEL=nightly; everything else is stable.
+    println!("cargo:rerun-if-env-changed=LOAF_CHANNEL");
+    println!("cargo:rerun-if-env-changed=LOAF_BUILD_COMMIT");
+    println!("cargo:rerun-if-changed=.git/HEAD");
+    let channel = std::env::var("LOAF_CHANNEL").unwrap_or_else(|_| "stable".to_string());
+    println!("cargo:rustc-env=LOAF_CHANNEL={channel}");
+    let commit = std::env::var("LOAF_BUILD_COMMIT")
+        .ok()
+        .filter(|c| !c.is_empty())
+        .or_else(|| {
+            std::process::Command::new("git")
+                .args(["rev-parse", "--short=7", "HEAD"])
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        })
+        .unwrap_or_else(|| "unknown".to_string());
+    println!("cargo:rustc-env=LOAF_BUILD_COMMIT={commit}");
+
     let builder = CxxQtBuilder::new_qml_module(
         QmlModule::new("app.loaf")
             .qml_file("qml/main.qml")

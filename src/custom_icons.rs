@@ -30,7 +30,10 @@ fn load() -> HashMap<String, String> {
 }
 
 fn save(map: &HashMap<String, String>) {
-    state::set(KEY, &serde_json::to_string(map).unwrap_or_else(|_| "{}".into()));
+    state::set(
+        KEY,
+        &serde_json::to_string(map).unwrap_or_else(|_| "{}".into()),
+    );
 }
 
 fn raw(path: &str) -> Option<String> {
@@ -95,7 +98,9 @@ fn gio_set_name(path: &str, name: Option<&str>) {
             cmd.arg(path).arg("metadata::custom-icon-name").arg(n);
         }
         None => {
-            cmd.args(["-t", "unset"]).arg(path).arg("metadata::custom-icon-name");
+            cmd.args(["-t", "unset"])
+                .arg(path)
+                .arg("metadata::custom-icon-name");
         }
     }
     let _ = cmd
@@ -117,7 +122,9 @@ fn gio_set(path: &str, icon: Option<&Path>) {
                 .arg(crate::portal::uri::path_to_file_uri(icon));
         }
         None => {
-            cmd.args(["-t", "unset"]).arg(path).arg("metadata::custom-icon");
+            cmd.args(["-t", "unset"])
+                .arg(path)
+                .arg("metadata::custom-icon");
         }
     }
     let _ = cmd

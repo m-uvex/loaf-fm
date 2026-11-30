@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+# Builds made here identify as the nightly channel (About and the in-app updater).
+env:
+  LOAF_CHANNEL: nightly
+
 jobs:
   build-and-test-nightly:
     name: Build & Verify Nightly

@@ -250,7 +250,14 @@ LoafDialog {
                     Layout.fillWidth: true
                     placeholderText: qsTr("Search %n icon(s)", "", picker.allNames.length)
                     text: picker.filter
-                    onTextChanged: picker.filter = text
+                    // Filter after a short pause so fast typing rebuilds the grid once.
+                    onTextChanged: filterTimer.restart()
+                }
+
+                Timer {
+                    id: filterTimer
+                    interval: 150
+                    onTriggered: picker.filter = search.text
                 }
 
                 GridView {
@@ -261,6 +268,8 @@ LoafDialog {
                     cellWidth: Math.floor(width / Math.max(1, Math.floor(width / 60)))
                     cellHeight: 60
                     model: picker.names
+                    reuseItems: true
+                    cacheBuffer: cellHeight * 2
                     boundsBehavior: Flickable.StopAtBounds
                     ScrollBar.vertical: ScrollBar {}
 

@@ -20,30 +20,44 @@ Item {
     readonly property real pressedInnerRadius: 4
     readonly property real pressGrow: 0.15
     property int pressedIndex: -1
+    // Springs stay off until the first layout has settled. Otherwise the
+    // widths animate from the half-measured values (all slots equal, then
+    // squeezed), which is what made the row look stuck halfway on load.
+    property bool settled: false
+    Component.onCompleted: Qt.callLater(function () { root.settled = true })
+
+    // Each slot reports its natural width here. Reading the widths through
+    // rep.itemAt() would not be tracked by QML bindings, so the group would
+    // stay at the width it had when it was first laid out.
+    property var naturals: []
+    readonly property real naturalTotal: {
+        var total = 0;
+        for (var i = 0; i < naturals.length; i++)
+            total += naturals[i] || 0;
+        return total;
+    }
+
+    function setNatural(i, w) {
+        var next = naturals.slice();
+        next[i] = w;
+        naturals = next;
+    }
 
     implicitHeight: 36
-    implicitWidth: {
-        var w = 0;
-        for (var i = 0; i < rep.count; i++)
-            w += rep.itemAt(i) ? rep.itemAt(i).naturalWidth : 0;
-        return w + gap * Math.max(0, rep.count - 1);
-    }
+    implicitWidth: naturalTotal + gap * Math.max(0, buttons.length - 1)
 
     // Width of button i, adjusted while a button is pressed. The pressed one grows, adjacent ones give up the
     // space (split between them; an edge button takes it from its one neighbour).
     function slotWidth(i) {
-        var n = rep.count;
+        var n = buttons.length;
         if (n === 0) return 0;
         // Each button keeps its natural width; spare room (or a shortfall)
         // is spread evenly so the row always fills its width exactly.
-        var natural = 0;
-        for (var k = 0; k < n; k++)
-            natural += rep.itemAt(k) ? rep.itemAt(k).naturalWidth : 0;
-        var own = rep.itemAt(i) ? rep.itemAt(i).naturalWidth : 0;
-        var base = own + (width - gap * (n - 1) - natural) / n;
+        var own = naturals[i] || 0;
+        var base = own + (width - gap * (n - 1) - naturalTotal) / n;
         var p = pressedIndex;
         if (p < 0) return base;
-        var pressedNatural = rep.itemAt(p) ? rep.itemAt(p).naturalWidth : 0;
+        var pressedNatural = naturals[p] || 0;
         var extra = pressedNatural * pressGrow;
         if (i === p) return base + extra;
         var neighbours = (p > 0 ? 1 : 0) + (p < n - 1 ? 1 : 0);
@@ -65,18 +79,21 @@ Item {
                 required property int index
 
                 readonly property bool first: index === 0
-                readonly property bool last: index === rep.count - 1
+                readonly property bool last: index === root.buttons.length - 1
                 readonly property bool pressed: mouse.pressed
                 readonly property real outer: height / 2
                 readonly property real inner: pressed ? root.pressedInnerRadius : root.innerRadius
                 readonly property real naturalWidth: label.implicitWidth + (glyph.visible ? glyph.width + content.spacing : 0) + 28
                 readonly property string variant: modelData.variant || "tonal"
 
+                Component.onCompleted: root.setNatural(index, naturalWidth)
+                onNaturalWidthChanged: root.setNatural(index, naturalWidth)
+
                 width: root.slotWidth(index)
                 height: root.height
 
                 Behavior on width {
-                    enabled: theme.animate
+                    enabled: theme.animate && root.settled
                     SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping; epsilon: 0.25 }
                 }
 
@@ -92,8 +109,8 @@ Item {
                     rightRadius: slot.last ? slot.outer : slot.inner
 
                     Behavior on color { enabled: theme.animate; ColorAnimation { duration: 120 } }
-                    Behavior on leftRadius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                    Behavior on rightRadius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on leftRadius { enabled: theme.animate && root.settled; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on rightRadius { enabled: theme.animate && root.settled; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                 }
 
                 Row {
