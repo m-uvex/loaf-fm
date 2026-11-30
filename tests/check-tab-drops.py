@@ -173,7 +173,11 @@ function runTabDropTests() {
     check((rmbDropMenu && rmbDropMenu.visible), "Drop menu displayed for native tab drop");
     waitMs(50);
 
-    var listView = rmbDropMenu.contentHost.children[0];
+    var listView = null;
+    var kids = rmbDropMenu.contentHost.children;
+    for (var ki = 0; ki < kids.length; ++ki) {
+        if (kids[ki].contentY !== undefined && kids[ki].count !== undefined) listView = kids[ki];
+    }
     check(listView !== null && listView.count >= 3, "Menu rows materialized");
     var copyRowWrap = listView.itemAtIndex(0);
     check(copyRowWrap && copyRowWrap.rowItem && copyRowWrap.rowItem.text === qsTr("Copy Here"), "Row 0 is Copy Here");
@@ -552,7 +556,7 @@ def main():
 
         env = os.environ.copy()
         env.update(
-            QT_QPA_PLATFORM="offscreen",
+            QT_QPA_PLATFORM=os.environ.get("QT_QPA_PLATFORM", "offscreen"),
             QT_QUICK_CONTROLS_STYLE="Basic",
             QT_FORCE_STDERR_LOGGING="1",
             LOAF_QML=str(probe),

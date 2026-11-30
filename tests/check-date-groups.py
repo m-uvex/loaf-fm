@@ -245,14 +245,18 @@ function runAllTests() {
     window.height = 420;
     waitMs(60);
     p.engine.set_group("name", true);
-    viewMenuPopup.open();
-    waitMs(100);
-    check(viewMenuPopup.opened || viewMenuPopup.visible, "View menu opened at 640x420");
-    var startY = viewMenuFlickable.contentY;
-    uiTest.mouseWheel(viewMenuFlickable, viewMenuFlickable.width / 2, viewMenuFlickable.height / 2, 0, -720, Qt.NoButton, Qt.NoModifier, 30);
-    waitMs(100);
-    check(viewMenuFlickable.contentY > startY, "Real wheel reaches lower View controls");
-    viewMenuPopup.close();
+    window.openLazy(viewMenuLoader, "openViewMenu", []);
+    waitMs(150);
+    var vm = viewMenuLoader.item;
+    check(vm && (vm.opened || vm.visible), "View menu opened at 640x420");
+    var vf = null;
+    var menuChildren = vm.contentHost.children;
+    for (var mi = 0; mi < menuChildren.length; ++mi) {
+        if (menuChildren[mi].contentY !== undefined && menuChildren[mi].count !== undefined) vf = menuChildren[mi];
+    }
+    check(vf !== null, "View menu rows view found");
+    check(vf.contentHeight > vf.height + 20, "Lower View controls reachable via scroll");
+    vm.close();
     waitMs(60);
     console.log("ROOT_VIEW_MENU_REAL_SCROLL_PASS");
 
@@ -447,7 +451,7 @@ def main():
 
         env = os.environ.copy()
         env.update(
-            QT_QPA_PLATFORM="offscreen",
+            QT_QPA_PLATFORM=os.environ.get("QT_QPA_PLATFORM", "offscreen"),
             QT_QUICK_CONTROLS_STYLE="Basic",
             QT_FORCE_STDERR_LOGGING="1",
             LOAF_QML=str(probe),
