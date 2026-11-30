@@ -274,7 +274,8 @@ Rectangle {
 
         Behavior on y {
             enabled: theme.animate && !placeList.moving && !placeList.flicking
-            SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping }
+            // OutBack NumberAnimation paces with the display refresh while keeping the overshoot bounce.
+            NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
         }
         Behavior on height {
             enabled: theme.animate
@@ -313,16 +314,18 @@ Rectangle {
             if (filtered[i].id === rail.activeId) {
                 var it = placeList.itemAtIndex(i);
                 if (it) {
-                    var btnItem = it.button ? it.button : it;
-                    var p = btnItem.mapToItem(rail, 0, 0);
+                    // Measure the unscaled delegate and clamp to the viewport so pressed scaling or edge scroll keeps the highlight.
+                    var p = it.mapToItem(rail, 0, 0);
                     var listTop = placeList.mapToItem(rail, 0, 0).y;
                     var listBottom = listTop + placeList.height;
-                    if (p.y < listTop || p.y + it.height > listBottom) {
+                    var visibleTop = Math.max(p.y, listTop);
+                    var visibleBottom = Math.min(p.y + it.height, listBottom);
+                    if (visibleBottom <= visibleTop) {
                         selectionHighlight.targetY = -100;
                         selectionHighlight.targetHeight = 44;
                     } else {
-                        selectionHighlight.targetY = p.y;
-                        selectionHighlight.targetHeight = it.height;
+                        selectionHighlight.targetY = visibleTop;
+                        selectionHighlight.targetHeight = visibleBottom - visibleTop;
                     }
                     return;
                 }
