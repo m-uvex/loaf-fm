@@ -26,6 +26,11 @@
         <p>Loaf 0.5.0: bookshelf view for games folders, recently played games and a customizable PC tab, file sharing with share links, QR codes and short codes, KDE Connect devices, sortable metadata columns, wallpaper-based themes, M3 Expressive motion and controls, reorganized settings, drag-to-reorder tabs, custom terminal, Qt 6.4 support, and faster lazy-loaded views.</p>
       </description>
     </release>
+    <release version="0.5.1" date="2026-12-01">
+      <description>
+        <p>Loaf 0.5.1: in-app updates from release assets with SHA256 verification and .previous rollback, nightly channel switch, auto-update on by default, new icon picker dialog and Properties redesign, Storage tab shows actual item size, About buttons fixed, and managed-install detection for Nix/source/Flatpak/package-manager builds.</p>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-11-21">
       <description>
         <p>Loaf 0.4.0: full interface translations, customizable shortcuts, transfer speed and ETA, quick inline filters, file grouping, redesigned view menu with per-folder views, accessibility and appearance options, file checksums, and many polish and reliability improvements.</p>
