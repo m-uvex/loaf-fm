@@ -66,7 +66,10 @@ def run_case(binary, sandbox, exit_code):
     config = sandbox / 'config' / 'loaf'
     config.mkdir(parents=True)
     (config / 'config.json').write_text(json.dumps(dict(restoreSession='false', autoUpdate='false',
-        sharePassword='not-real-secret', sgdbApiKey='not-real-secret', fontChoice='system')))
+        sharePassword='not-real-secret', sgdbApiKey='not-real-secret', fontChoice='system',
+        sidebarCustomTabs=json.dumps([dict(id='test', name='Test', items=[
+            dict(id='local', name='Fixture', path=str(fixture)),
+            dict(id='remote', name='Remote', path='smb://test:not-real-secret@host/share')])]))))
     fake_dir = sandbox / 'bin'
     fake_dir.mkdir()
     capture = sandbox / 'argv.json'
@@ -106,6 +109,8 @@ def run_case(binary, sandbox, exit_code):
     assert snapshot['system_dark'] == expected['system_dark']
     assert snapshot['settings']['panelOpacity'] == '0.67'
     assert 'not-real-secret' not in json.dumps(snapshot)
+    custom_tabs = json.loads(snapshot['settings']['sidebarCustomTabs'])
+    assert len(custom_tabs) == 1 and custom_tabs[0]['items'] == [dict(id='local', name='Fixture', path=str(fixture))]
     places = json.loads(snapshot['places_json'])
     assert {'pc', 'recent', 'starred', 'trash'} <= {p['id'] for p in places}
     assert all(p.stat().st_uid == os.geteuid() for p in config.iterdir())

@@ -172,7 +172,6 @@ pub const ADMIN_SETTINGS_ALLOWLIST: &[&str] = &[
     "phosphorWeight",
     "showExperimentalIcons",
     "systemIconTheme",
-    "placesConfig",
     "pcName",
     "pcSectionConfig",
     "pcSectionOrder",
@@ -251,6 +250,7 @@ pub fn build_admin_snapshot(
             settings.insert(key.to_string(), val);
         }
     }
+    filter_admin_settings(&mut settings);
     let snapshot = AdminSnapshot {
         version: ADMIN_SNAPSHOT_VERSION,
         settings,
@@ -280,9 +280,7 @@ pub fn parse_admin_snapshot(raw: &str) -> Option<AdminSnapshot> {
     if parsed.version != ADMIN_SNAPSHOT_VERSION {
         return None;
     }
-    parsed.settings.retain(|k, v| {
-        ADMIN_SETTINGS_ALLOWLIST.contains(&k.as_str()) && k.len() <= 128 && v.len() <= 16 * 1024
-    });
+    filter_admin_settings(&mut parsed.settings);
     if let Some(ref f) = parsed.font_family {
         if f.len() > 256 {
             parsed.font_family = None;
@@ -332,6 +330,38 @@ pub fn filter_local_places_json(raw: &str) -> Option<String> {
         })
         .collect();
     serde_json::to_string(&filtered).ok()
+}
+
+fn filter_admin_settings(settings: &mut HashMap<String, String>) {
+    settings.retain(|key, _| ADMIN_SETTINGS_ALLOWLIST.contains(&key.as_str()));
+    if let Some(raw) = settings.remove("sidebarCustomTabs") {
+        if let Ok(tabs) = serde_json::from_str::<Vec<serde_json::Value>>(&raw) {
+            let local_tabs: Vec<_> = tabs
+                .iter()
+                .map(|tab| {
+                    let mut local = serde_json::Map::new();
+                    for key in ["id", "name", "icon"] {
+                        if let Some(value) = tab.get(key).and_then(|v| v.as_str()) {
+                            local.insert(
+                                key.to_owned(),
+                                serde_json::Value::String(value.to_owned()),
+                            );
+                        }
+                    }
+                    let items = tab
+                        .get("items")
+                        .and_then(|items| filter_local_places_json(&items.to_string()))
+                        .and_then(|items| serde_json::from_str::<serde_json::Value>(&items).ok())
+                        .unwrap_or_else(|| serde_json::json!([]));
+                    local.insert("items".to_owned(), items);
+                    serde_json::Value::Object(local)
+                })
+                .collect();
+            if let Ok(filtered) = serde_json::to_string(&local_tabs) {
+                settings.insert("sidebarCustomTabs".to_owned(), filtered);
+            }
+        }
+    }
 }
 
 pub fn init_admin_snapshot_if_root() {
@@ -452,5 +482,21 @@ mod tests {
         assert_eq!(snap.font_factor, Some(1.25));
         let invalid = r#"{"version":1,"font_factor":30}"#;
         assert_eq!(parse_admin_snapshot(invalid).unwrap().font_factor, None);
+    }
+
+    #[test]
+    fn custom_sidebar_snapshot_excludes_remote_and_unknown_data() {
+        let mut settings = HashMap::from([
+            ("sidebarCustomTabs".to_owned(), r#"[{"id":"work","name":"Work","password":"secret","items":[{"id":"local","name":"Local","path":"/home/test"},{"id":"remote","path":"smb://user:secret@host/share"}]}]"#.to_owned()),
+            ("placesConfig".to_owned(), "private override".to_owned()),
+        ]);
+        filter_admin_settings(&mut settings);
+        assert!(!settings.contains_key("placesConfig"));
+        let tabs = &settings["sidebarCustomTabs"];
+        assert!(tabs.contains("/home/test"));
+        assert!(tabs.contains("Work"));
+        assert!(!tabs.contains("secret"));
+        assert!(!tabs.contains("remote"));
+        assert!(!tabs.contains("password"));
     }
 }
