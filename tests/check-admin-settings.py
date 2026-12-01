@@ -60,7 +60,7 @@ Timer { interval: 180; running: true; onTriggered: {
 '''
 
 
-def run_case(binary, sandbox, exit_code):
+def run_case(binary, sandbox, exit_code, expected_executable=None):
     fixture = sandbox / 'café folder 日本語'
     fixture.mkdir()
     config = sandbox / 'config' / 'loaf'
@@ -98,7 +98,7 @@ def run_case(binary, sandbox, exit_code):
     assert proc.returncode == 0 and 'ADMIN_HANDOFF_UI_PASS' in output, f'exit={proc.returncode}\n{output}'
     assert not any(s in output for s in ['ADMIN_HANDOFF_UI_FAIL', 'ReferenceError:', 'TypeError:']), output
     args = json.loads(capture.read_text())
-    assert args[-3:] == [str(binary), '--new-window', str(fixture)], args
+    assert args[-3:] == [str(Path(expected_executable or binary).resolve()), '--new-window', str(fixture)], args
     assignments = dict(a.split('=', 1) for a in args[1:-3])
     assert not set(assignments) & {'HOME', 'XDG_CONFIG_HOME', 'QT_PLUGIN_PATH', 'LOAF_QML', 'QML_IMPORT_PATH'}
     snapshot = json.loads(assignments['LOAF_ADMIN_SETTINGS'])
