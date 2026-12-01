@@ -345,9 +345,6 @@ fn main() {
         }
     };
     let admin = state::is_effective_root();
-    if admin {
-        state::init_admin_snapshot_if_root();
-    }
     native::ffi::set_application_identity(env!("CARGO_PKG_VERSION"), &args.class);
     let env_lang = env_language();
     let language = resolve_language(env_lang.as_deref(), state::get("language").as_deref());

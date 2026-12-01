@@ -32,6 +32,11 @@ fn load_settings() -> HashMap<String, String> {
             }
         }
     }
+    if let Some(snapshot) = imported_admin_snapshot() {
+        for (k, v) in &snapshot.settings {
+            map.insert(k.clone(), v.clone());
+        }
+    }
     map
 }
 
@@ -231,7 +236,7 @@ pub struct AdminSnapshot {
     pub places_json: Option<String>,
 }
 
-static ADMIN_IMPORTED: std::sync::OnceLock<AdminSnapshot> = std::sync::OnceLock::new();
+static ADMIN_IMPORTED: std::sync::OnceLock<Option<AdminSnapshot>> = std::sync::OnceLock::new();
 
 pub fn is_effective_root() -> bool {
     unsafe { libc::geteuid() == 0 }
@@ -305,8 +310,11 @@ pub fn filter_local_places_json(raw: &str) -> Option<String> {
     let filtered: Vec<serde_json::Value> = arr
         .into_iter()
         .filter_map(|item| {
-            let path = item.get("path")?.as_str()?;
-            let id = item.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let serde_json::Value::Object(mut place) = item else {
+                return None;
+            };
+            let path = place.get("path")?.as_str()?;
+            let id = place.get("id").and_then(|v| v.as_str()).unwrap_or("");
             let builtin = matches!(
                 (id, path),
                 ("pc", "")
@@ -317,15 +325,11 @@ pub fn filter_local_places_json(raw: &str) -> Option<String> {
             if !(builtin || path.starts_with('/') && !path.contains("://")) {
                 return None;
             }
-            let mut place = serde_json::Map::new();
-            for key in ["id", "kind", "name", "path", "icon", "system_icon"] {
-                if let Some(value) = item.get(key).and_then(|v| v.as_str()) {
-                    place.insert(key.to_owned(), serde_json::Value::String(value.to_owned()));
-                }
-            }
-            if let Some(missing) = item.get("missing").and_then(|v| v.as_bool()) {
-                place.insert("missing".to_owned(), serde_json::Value::Bool(missing));
-            }
+            place.retain(|k, v| match k.as_str() {
+                "id" | "kind" | "name" | "path" | "icon" | "system_icon" => v.is_string(),
+                "missing" => v.is_boolean(),
+                _ => false,
+            });
             Some(serde_json::Value::Object(place))
         })
         .collect();
@@ -337,22 +341,20 @@ fn filter_admin_settings(settings: &mut HashMap<String, String>) {
     if let Some(raw) = settings.remove("sidebarCustomTabs") {
         if let Ok(tabs) = serde_json::from_str::<Vec<serde_json::Value>>(&raw) {
             let local_tabs: Vec<_> = tabs
-                .iter()
+                .into_iter()
                 .map(|tab| {
-                    let mut local = serde_json::Map::new();
-                    for key in ["id", "name", "icon"] {
-                        if let Some(value) = tab.get(key).and_then(|v| v.as_str()) {
-                            local.insert(
-                                key.to_owned(),
-                                serde_json::Value::String(value.to_owned()),
-                            );
-                        }
-                    }
-                    let items = tab
-                        .get("items")
+                    let mut local = match tab {
+                        serde_json::Value::Object(map) => map,
+                        _ => serde_json::Map::new(),
+                    };
+                    let items = local
+                        .remove("items")
                         .and_then(|items| filter_local_places_json(&items.to_string()))
                         .and_then(|items| serde_json::from_str::<serde_json::Value>(&items).ok())
                         .unwrap_or_else(|| serde_json::json!([]));
+                    local.retain(|k, v| {
+                        matches!(k.as_str(), "id" | "name" | "icon") && v.is_string()
+                    });
                     local.insert("items".to_owned(), items);
                     serde_json::Value::Object(local)
                 })
@@ -364,31 +366,17 @@ fn filter_admin_settings(settings: &mut HashMap<String, String>) {
     }
 }
 
-pub fn init_admin_snapshot_if_root() {
-    if !is_effective_root() {
-        return;
-    }
-    let Ok(raw) = std::env::var(ADMIN_SETTINGS_ENV) else {
-        return;
-    };
-    let Some(snapshot) = parse_admin_snapshot(&raw) else {
-        return;
-    };
-    {
-        let mut guard = lock(&SETTINGS);
-        let map = guard.get_or_insert_with(load_settings);
-        for (k, v) in &snapshot.settings {
-            map.insert(k.clone(), v.clone());
-        }
-    }
-    let _ = ADMIN_IMPORTED.set(snapshot);
-}
-
 pub fn imported_admin_snapshot() -> Option<&'static AdminSnapshot> {
     if !is_effective_root() {
         return None;
     }
-    ADMIN_IMPORTED.get()
+    ADMIN_IMPORTED
+        .get_or_init(|| {
+            std::env::var(ADMIN_SETTINGS_ENV)
+                .ok()
+                .and_then(|raw| parse_admin_snapshot(&raw))
+        })
+        .as_ref()
 }
 
 #[cfg(test)]
