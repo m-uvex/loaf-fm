@@ -133,39 +133,18 @@ fn is_mount_root_in_mountinfo(content: &str, canonical_dir: &Path) -> bool {
 fn is_mount_root(dir: &Path) -> Option<PathBuf> {
     let canon = fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
     let content = fs::read_to_string("/proc/self/mountinfo").ok()?;
-    if is_mount_root_in_mountinfo(&content, &canon) {
-        Some(canon)
-    } else {
-        None
-    }
+    is_mount_root_in_mountinfo(&content, &canon).then_some(canon)
 }
 
 /// Coalescing, single-worker-per-lane background size calculator.
+#[derive(Default)]
 pub struct SizeLane {
     generation: Arc<AtomicU64>,
     in_flight: Arc<AtomicBool>,
     pending: Arc<Mutex<Option<SizeJob>>>,
 }
 
-impl Default for SizeLane {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl SizeLane {
-    pub fn new() -> Self {
-        Self {
-            generation: Arc::new(AtomicU64::new(0)),
-            in_flight: Arc::new(AtomicBool::new(false)),
-            pending: Arc::new(Mutex::new(None)),
-        }
-    }
-
-    pub fn generation(&self) -> &Arc<AtomicU64> {
-        &self.generation
-    }
-
     /// Cancels any in-flight or pending calculation.
     pub fn cancel(&self) {
         self.generation.fetch_add(1, Ordering::SeqCst);
@@ -226,24 +205,22 @@ impl SizeLane {
                 continue;
             }
 
-            if let Some(ref dir_root) = job.dir_root {
-                if let Some(mount_path) = is_mount_root(dir_root) {
-                    let outcome = match crate::drives::statvfs(&mount_path.to_string_lossy()) {
-                        Some((total, free)) if total > 0 => SizeOutcome {
-                            text: util::format_size(total.saturating_sub(free)),
-                            state: "used",
-                        },
-                        _ => SizeOutcome {
-                            text: String::new(),
-                            state: "unavailable",
-                        },
-                    };
-                    if gen_ref.load(Ordering::SeqCst) != job.gen {
-                        continue;
-                    }
-                    (job.deliver)(job.gen, gen_ref.clone(), outcome);
+            if let Some(mount_path) = job.dir_root.as_deref().and_then(is_mount_root) {
+                let outcome = match crate::drives::statvfs(&mount_path.to_string_lossy()) {
+                    Some((total, free)) if total > 0 => SizeOutcome {
+                        text: util::format_size(total.saturating_sub(free)),
+                        state: "used",
+                    },
+                    _ => SizeOutcome {
+                        text: String::new(),
+                        state: "unavailable",
+                    },
+                };
+                if gen_ref.load(Ordering::SeqCst) != job.gen {
                     continue;
                 }
+                (job.deliver)(job.gen, gen_ref.clone(), outcome);
+                continue;
             }
 
             let is_cancelled = || gen_ref.load(Ordering::SeqCst) != job.gen;
@@ -389,7 +366,7 @@ mod tests {
         fs::write(&f1, vec![0u8; 10]).unwrap();
         fs::write(&f2, vec![0u8; 2048]).unwrap();
 
-        let lane = SizeLane::new();
+        let lane = SizeLane::default();
         let (tx, rx) = mpsc::channel();
         lane.request(vec![f1], None, {
             let tx = tx.clone();
@@ -401,7 +378,7 @@ mod tests {
             let _ = tx.send((g, cur.load(Ordering::SeqCst), out));
         });
 
-        let expected_generation = lane.generation().load(Ordering::SeqCst);
+        let expected_generation = lane.generation.load(Ordering::SeqCst);
         let mut latest = None;
         for _ in 0..2 {
             let msg = rx.recv_timeout(Duration::from_secs(3)).unwrap();
@@ -418,7 +395,7 @@ mod tests {
 
         // Cancel invalidates generation.
         lane.cancel();
-        assert_ne!(g, lane.generation().load(Ordering::SeqCst));
+        assert_ne!(g, lane.generation.load(Ordering::SeqCst));
     }
 
     #[test]
@@ -455,7 +432,7 @@ mod tests {
 
     #[test]
     fn mount_root_uses_filesystem_space_without_measuring_paths() {
-        let lane = SizeLane::new();
+        let lane = SizeLane::default();
         let (tx, rx) = mpsc::channel();
         lane.request(
             vec![PathBuf::from("/nonexistent-loaf-size-fixture")],
@@ -475,7 +452,7 @@ mod tests {
         let tmp = TempDir::new("ordinary");
         let file = tmp.0.join("data.bin");
         fs::write(&file, [0u8; 64]).unwrap();
-        let lane = SizeLane::new();
+        let lane = SizeLane::default();
         let (tx, rx) = mpsc::channel();
         lane.request(vec![file], Some(tmp.0.clone()), move |_, _, out| {
             tx.send(out).unwrap();

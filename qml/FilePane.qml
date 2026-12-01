@@ -32,6 +32,7 @@ Item {
     property var selection: ({})
     readonly property int selectedCount: Object.keys(selection).length
     readonly property bool compactHeader: width < 500
+    readonly property real badgeWidthLimit: compactHeader ? width : Math.max(0, (width - 90) / 2)
     onSelectionChanged: paneEngine.set_selected_size_paths(JSON.stringify(selectedPaths()))
 
     function formatCountWithSize(countText, sizeText, sizeState) {
@@ -832,11 +833,10 @@ Item {
 
             Rectangle {
                 id: selBadge
-                readonly property real widthLimit: pane.compactHeader ? pane.width : Math.max(0, (pane.width - 90) / 2)
                 visible: pane.selectedCount > 0
                 Layout.preferredHeight: 28
-                Layout.preferredWidth: Math.min(selLabel.implicitWidth + 20, widthLimit)
-                Layout.maximumWidth: widthLimit
+                Layout.preferredWidth: Math.min(selLabel.implicitWidth + 20, pane.badgeWidthLimit)
+                Layout.maximumWidth: pane.badgeWidthLimit
                 radius: theme.pillRadius(width, height)
                 color: theme.primaryContainer
                 ToolTip.visible: selHover.hovered && selLabel.truncated
@@ -886,10 +886,9 @@ Item {
 
             Rectangle {
                 id: countBadge
-                readonly property real widthLimit: pane.compactHeader ? pane.width : Math.max(0, (pane.width - 90) / 2)
                 Layout.preferredHeight: 28
-                Layout.preferredWidth: Math.min(countLabel.implicitWidth + 18, widthLimit)
-                Layout.maximumWidth: widthLimit
+                Layout.preferredWidth: Math.min(countLabel.implicitWidth + 18, pane.badgeWidthLimit)
+                Layout.maximumWidth: pane.badgeWidthLimit
                 radius: theme.pillRadius(width, height)
                 color: theme.surfaceContainerHigh
                 ToolTip.visible: countHover.hovered && (paneEngine.directory_size_state === "used" || countLabel.truncated)

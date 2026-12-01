@@ -459,8 +459,8 @@ impl Default for PaneRust {
             directory_size_state: QString::default(),
             selection_size_text: QString::default(),
             selection_size_state: QString::default(),
-            dir_size_lane: crate::size_totals::SizeLane::new(),
-            sel_size_lane: crate::size_totals::SizeLane::new(),
+            dir_size_lane: crate::size_totals::SizeLane::default(),
+            sel_size_lane: crate::size_totals::SizeLane::default(),
             last_dir_size_key: None,
         }
     }
