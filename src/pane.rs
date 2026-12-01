@@ -53,6 +53,10 @@ pub mod qobject {
         #[qproperty(bool, dir_only)]
         #[qproperty(QString, portal_filter_json)]
         #[qproperty(i32, meta_revision)]
+        #[qproperty(QString, directory_size_text)]
+        #[qproperty(QString, directory_size_state)]
+        #[qproperty(QString, selection_size_text)]
+        #[qproperty(QString, selection_size_state)]
         type LoafEngine = super::PaneRust;
     }
     unsafe extern "RustQt" {
@@ -151,6 +155,8 @@ pub mod qobject {
         fn set_picker_rules(self: Pin<&mut LoafEngine>, filter_json: &QString, dir_only: bool);
         #[qinvokable]
         fn toggle_show_hidden(self: Pin<&mut LoafEngine>);
+        #[qinvokable]
+        fn set_selected_size_paths(self: Pin<&mut LoafEngine>, paths_json: &QString);
         #[qinvokable]
         fn set_group(self: Pin<&mut LoafEngine>, group_by: &QString, ascending: bool);
         #[qinvokable]
@@ -394,6 +400,13 @@ pub struct PaneRust {
     watcher: Option<watcher::DirWatcher>,
     archive_cache: Option<(PathBuf, i64, Vec<archive::Entry>)>,
     pub date_ctx: listing::DateGroupContext,
+    directory_size_text: QString,
+    directory_size_state: QString,
+    selection_size_text: QString,
+    selection_size_state: QString,
+    dir_size_lane: crate::size_totals::SizeLane,
+    sel_size_lane: crate::size_totals::SizeLane,
+    last_dir_size_key: Option<Vec<String>>,
 }
 
 impl Default for PaneRust {
@@ -442,6 +455,13 @@ impl Default for PaneRust {
             watcher: None,
             archive_cache: None,
             date_ctx: listing::DateGroupContext::default(),
+            directory_size_text: QString::default(),
+            directory_size_state: QString::default(),
+            selection_size_text: QString::default(),
+            selection_size_state: QString::default(),
+            dir_size_lane: crate::size_totals::SizeLane::new(),
+            sel_size_lane: crate::size_totals::SizeLane::new(),
+            last_dir_size_key: None,
         }
     }
 }
@@ -738,6 +758,99 @@ impl qobject::LoafEngine {
         if *self.item_count() != n {
             self.as_mut().set_item_count(n);
         }
+        self.update_directory_size_total();
+    }
+
+    fn is_local_size_loc(&self) -> bool {
+        matches!(
+            self.loc,
+            Loc::Dir(_) | Loc::Search { .. } | Loc::Trash | Loc::Recent | Loc::Starred
+        )
+    }
+
+    fn update_directory_size_total(mut self: Pin<&mut Self>) {
+        if !self.is_local_size_loc() || !self.error_text().is_empty() {
+            self.dir_size_lane.cancel();
+            self.as_mut().rust_mut().last_dir_size_key = None;
+            self.as_mut().set_directory_size_text(QString::default());
+            self.as_mut()
+                .set_directory_size_state(QString::from("unavailable"));
+            return;
+        }
+        if *self.loading() && self.rows.is_empty() {
+            return;
+        }
+        let mut key: Vec<String> = self.rows.iter().map(|e| e.path.clone()).collect();
+        key.sort();
+        if self.last_dir_size_key.as_ref() == Some(&key) && !self.directory_size_state().is_empty()
+        {
+            return;
+        }
+        self.as_mut().rust_mut().last_dir_size_key = Some(key);
+        let dir_root = match &self.loc {
+            Loc::Dir(p) => Some(p.clone()),
+            _ => None,
+        };
+        if self.rows.is_empty() && dir_root.is_none() {
+            self.dir_size_lane.cancel();
+            self.as_mut()
+                .set_directory_size_text(QString::from(&*util::format_size(0)));
+            self.as_mut()
+                .set_directory_size_state(QString::from("ready"));
+            return;
+        }
+        let paths: Vec<PathBuf> = self.rows.iter().map(|e| PathBuf::from(&e.path)).collect();
+        self.as_mut().set_directory_size_text(QString::default());
+        self.as_mut()
+            .set_directory_size_state(QString::from("calculating"));
+        let thread = self.qt_thread();
+        self.dir_size_lane
+            .request(paths, dir_root, move |gen, gen_ref, out| {
+                let _ = thread.queue(move |mut pane| {
+                    if gen_ref.load(Ordering::SeqCst) != gen {
+                        return;
+                    }
+                    pane.as_mut()
+                        .set_directory_size_text(QString::from(&*out.text));
+                    pane.as_mut()
+                        .set_directory_size_state(QString::from(out.state));
+                });
+            });
+    }
+
+    pub fn set_selected_size_paths(mut self: Pin<&mut Self>, paths_json: &QString) {
+        let parsed: Vec<String> =
+            serde_json::from_str::<Vec<String>>(&paths_json.to_string()).unwrap_or_default();
+        if parsed.is_empty() {
+            self.sel_size_lane.cancel();
+            self.as_mut().set_selection_size_text(QString::default());
+            self.as_mut().set_selection_size_state(QString::default());
+            return;
+        }
+        if !self.is_local_size_loc() {
+            self.sel_size_lane.cancel();
+            self.as_mut().set_selection_size_text(QString::default());
+            self.as_mut()
+                .set_selection_size_state(QString::from("unavailable"));
+            return;
+        }
+        let paths: Vec<PathBuf> = parsed.into_iter().map(PathBuf::from).collect();
+        self.as_mut().set_selection_size_text(QString::default());
+        self.as_mut()
+            .set_selection_size_state(QString::from("calculating"));
+        let thread = self.qt_thread();
+        self.sel_size_lane
+            .request(paths, None, move |gen, gen_ref, out| {
+                let _ = thread.queue(move |mut pane| {
+                    if gen_ref.load(Ordering::SeqCst) != gen {
+                        return;
+                    }
+                    pane.as_mut()
+                        .set_selection_size_text(QString::from(&*out.text));
+                    pane.as_mut()
+                        .set_selection_size_state(QString::from(out.state));
+                });
+            });
     }
 
     fn sort_spec(&self) -> SortSpec {
@@ -1014,12 +1127,25 @@ impl qobject::LoafEngine {
             None
         };
         let thread = self.qt_thread();
+        self.as_mut().rust_mut().last_dir_size_key = None;
+        self.dir_size_lane.cancel();
+        self.sel_size_lane.cancel();
+        self.as_mut().set_loading(true);
+        self.as_mut().set_directory_size_text(QString::default());
+        self.as_mut()
+            .set_directory_size_state(QString::from("calculating"));
+        if !reset && !self.selection_size_state().is_empty() {
+            self.as_mut().set_selection_size_text(QString::default());
+            self.as_mut()
+                .set_selection_size_state(QString::from("calculating"));
+        }
         if reset {
+            self.as_mut().set_selection_size_text(QString::default());
+            self.as_mut().set_selection_size_state(QString::default());
             // Show the new location right away instead of the old rows.
             self.as_mut().rust_mut().all.clear();
             self.as_mut().apply_rows(Vec::new(), true);
         }
-        self.as_mut().set_loading(true);
         let started = std::time::Instant::now();
         std::thread::spawn(move || {
             let cancelled = || gen_ref.load(Ordering::SeqCst) != gen;
@@ -1106,6 +1232,7 @@ impl qobject::LoafEngine {
                     }
                 }
                 pane.as_mut().set_loading(false);
+                pane.as_mut().update_directory_size_total();
                 pane.as_mut().loaded();
                 pane.as_mut().trigger_metadata_load();
             });
@@ -1313,6 +1440,7 @@ impl qobject::LoafEngine {
                 }
                 pane.as_mut().set_searching(false);
                 pane.as_mut().set_loading(false);
+                pane.as_mut().update_directory_size_total();
                 pane.as_mut().loaded();
                 pane.as_mut().trigger_metadata_load();
             });
