@@ -76,6 +76,9 @@ fn now_secs() -> u64 {
 }
 
 pub fn is_games_dir(path: &Path) -> bool {
+    if crate::network::is_remote_path(path) {
+        return false;
+    }
     if steam_common(path).is_some() {
         return true;
     }
@@ -204,6 +207,11 @@ pub fn invalidate_library_indexes() {
     if let Some(m) = HEROIC_INDEX.get() {
         *m.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
+}
+
+pub fn warm_library_indexes() {
+    let _ = steam_index();
+    let _ = heroic_index();
 }
 
 fn steam_library_paths() -> Vec<PathBuf> {
@@ -349,24 +357,27 @@ fn build_heroic_index() -> HashMap<String, (String, String)> {
 }
 
 fn find_steam_install(path: &Path) -> Option<SteamInstall> {
-    let idx = steam_index();
     let canon = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     let key = canon.to_string_lossy().to_string();
+    let key2 = path.to_string_lossy().to_string();
+    let m = STEAM_INDEX.get_or_init(|| Mutex::new(None));
+    let mut guard = m.lock().unwrap_or_else(|e| e.into_inner());
+    let idx = guard.get_or_insert_with(build_steam_index);
     if let Some(v) = idx.get(&key) {
         return Some(v.clone());
     }
     // also check parent (sometimes disc is inside installdir)
-    let key2 = path.to_string_lossy().to_string();
     idx.get(&key2).cloned()
 }
 
 fn find_heroic_install(path: &Path) -> Option<(String, String)> {
-    let idx = heroic_index();
     let canon = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     let key = canon.to_string_lossy().to_string();
-    idx.get(&key)
-        .cloned()
-        .or_else(|| idx.get(&path.to_string_lossy().to_string()).cloned())
+    let key2 = path.to_string_lossy().to_string();
+    let m = HEROIC_INDEX.get_or_init(|| Mutex::new(None));
+    let mut guard = m.lock().unwrap_or_else(|e| e.into_inner());
+    let idx = guard.get_or_insert_with(build_heroic_index);
+    idx.get(&key).cloned().or_else(|| idx.get(&key2).cloned())
 }
 
 fn detect_launch(path: &Path, is_dir: bool) -> Option<LaunchAction> {
@@ -636,7 +647,7 @@ fn enrich_disc(path: &Path, is_dir: bool, base_name: &str) -> (String, String, S
 }
 
 pub fn refresh_bookshelf_metadata(dir: &Path) {
-    if sgdb_api_key().is_empty() {
+    if crate::network::is_remote_path(dir) || sgdb_api_key().is_empty() {
         return;
     }
     let data = build_bookshelf_paths(dir);
@@ -947,7 +958,7 @@ fn steam_games_in(common: &Path) -> Vec<DiscItem> {
 
 /// A folder is a game when Steam/Heroic know it or it holds a launchable file.
 pub fn is_game_dir(dir: &Path) -> bool {
-    if !dir.is_dir() || steam_common(dir).is_some() {
+    if crate::network::is_remote_path(dir) || !dir.is_dir() || steam_common(dir).is_some() {
         return false;
     }
     find_steam_install(dir).is_some()
@@ -958,7 +969,7 @@ pub fn is_game_dir(dir: &Path) -> bool {
 /// A game folder the user is browsing: Steam/Heroic know it, or it holds a
 /// launchable file and sits under a games-like folder or Steam library.
 pub fn is_game_location(dir: &Path) -> bool {
-    if !dir.is_dir() || steam_common(dir).is_some() {
+    if crate::network::is_remote_path(dir) || !dir.is_dir() || steam_common(dir).is_some() {
         return false;
     }
     if find_steam_install(dir).is_some() || find_heroic_install(dir).is_some() {
@@ -976,6 +987,17 @@ pub fn is_game_location(dir: &Path) -> bool {
 }
 
 pub fn game_info(dir: &Path) -> GameInfo {
+    let is_game = is_game_location(dir);
+    if !is_game {
+        return GameInfo {
+            is_game,
+            title: String::new(),
+            cover: String::new(),
+            source: "file".into(),
+            execs: Vec::new(),
+        };
+    }
+
     let base = dir
         .file_name()
         .and_then(|n| n.to_str())
@@ -983,7 +1005,22 @@ pub fn game_info(dir: &Path) -> GameInfo {
         .to_string();
     let (title, cover, source) = enrich_disc(dir, true, &base);
     let mut execs = Vec::new();
-    if let Some(l) = detect_launch(dir, true).filter(|l| l.kind == "steam" || l.kind == "heroic") {
+    let install_launch = if let Some(inst) = find_steam_install(dir) {
+        Some(LaunchAction {
+            kind: "steam".into(),
+            target: format!("steam://rungameid/{}", inst.appid),
+            label: "Play".into(),
+        })
+    } else if let Some((_title, app_name)) = find_heroic_install(dir) {
+        (!app_name.is_empty()).then(|| LaunchAction {
+            kind: "heroic".into(),
+            target: format!("heroic://launch/{}", app_name),
+            label: "Play".into(),
+        })
+    } else {
+        None
+    };
+    if let Some(l) = install_launch.as_ref() {
         execs.push(GameExec {
             name: title.clone(),
             path: dir.to_string_lossy().to_string(),
@@ -994,10 +1031,11 @@ pub fn game_info(dir: &Path) -> GameInfo {
             },
             platform: l.kind.clone(),
             size: 0,
-            launch: l,
+            launch: l.clone(),
         });
     }
-    for (p, plat, _) in find_executables(dir, 3).into_iter().take(24) {
+    let executable_candidates = find_executables(dir, 3);
+    for (p, plat, _) in executable_candidates.into_iter().take(24) {
         let kind = if plat == "desktop" {
             "desktop"
         } else if plat == "windows" {
@@ -1027,7 +1065,7 @@ pub fn game_info(dir: &Path) -> GameInfo {
         });
     }
     GameInfo {
-        is_game: is_game_location(dir),
+        is_game,
         title,
         cover,
         source,
@@ -1093,6 +1131,13 @@ fn make_disc(path: &Path, is_dir: bool) -> DiscItem {
 }
 
 pub fn build_bookshelf(dir: &Path) -> BookshelfData {
+    if crate::network::is_remote_path(dir) {
+        return BookshelfData {
+            shelves: Vec::new(),
+            shelved: Vec::new(),
+        };
+    }
+
     let mut shelves: Vec<Shelf> = Vec::new();
     let mut library: Vec<DiscItem> = Vec::new();
     let mut shelved: Vec<String> = Vec::new();

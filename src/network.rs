@@ -553,6 +553,45 @@ fn kernel_cifs_mount_path(want_host: &str, want_share: &str) -> Option<PathBuf> 
     None
 }
 
+fn is_remote_filesystem(fstype: &str) -> bool {
+    matches!(
+        fstype,
+        "nfs" | "nfs4" | "cifs" | "smb3" | "smbfs" | "sshfs" | "9p" | "afs" | "ceph" | "glusterfs"
+    ) || fstype.starts_with("fuse.")
+        && !matches!(fstype, "fuse.ntfs-3g" | "fuse.ntfs" | "fuse.exfat")
+}
+
+fn remote_mount_for_path(path: &Path, mounts: &str) -> bool {
+    let mut matched: Option<(usize, bool)> = None;
+    for line in mounts.lines() {
+        let mut fields = line.split_whitespace();
+        let (Some(_source), Some(mountpoint), Some(fstype)) =
+            (fields.next(), fields.next(), fields.next())
+        else {
+            continue;
+        };
+        let mountpoint = PathBuf::from(crate::trash::unescape_mount(mountpoint));
+        if path.starts_with(&mountpoint)
+            && matched
+                .as_ref()
+                .is_none_or(|(length, _)| mountpoint.as_os_str().len() >= *length)
+        {
+            matched = Some((mountpoint.as_os_str().len(), is_remote_filesystem(fstype)));
+        }
+    }
+    matched.is_some_and(|(_, remote)| remote)
+}
+
+/// Whether path is on a network or FUSE-backed filesystem.
+pub fn is_remote_path(path: &Path) -> bool {
+    if path.starts_with(gvfs_dir()) {
+        return true;
+    }
+    std::fs::read_to_string("/proc/self/mounts")
+        .map(|mounts| remote_mount_for_path(path, &mounts))
+        .unwrap_or(false)
+}
+
 pub fn connected_path(profile: &NetworkProfile) -> Option<PathBuf> {
     let (want_host, host_port) = split_server(&profile.server);
     let want_port = profile.port.or(host_port);
@@ -686,9 +725,16 @@ pub fn gvfs_mount_for_path(path: &Path) -> Option<(PathBuf, String)> {
 fn run_gio(args: &[String]) -> Result<String, String> {
     let bin = util::which("gio")
         .ok_or_else(|| Message::key(MessageKey::NetworkErrorGioMissing).to_string())?;
-    let mut cmd = Command::new(bin);
+    let mut cmd = if let Some(timeout) = util::which("timeout") {
+        let mut command = Command::new(timeout);
+        command.args(["--kill-after=2", "30"]).arg(bin).args(args);
+        command
+    } else {
+        let mut command = Command::new(bin);
+        command.args(args);
+        command
+    };
     cmd.env("LC_MESSAGES", "C");
-    cmd.args(args);
     let (ok, out, err) = util::run_capture(cmd, None);
     if ok {
         Ok(out)
@@ -835,6 +881,29 @@ pub fn list_json() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remote_path_uses_most_specific_mount() {
+        let mounts = concat!(
+            "//nas/roms /mnt/nas cifs rw 0 0\n",
+            "/dev/sda1 /mnt/nas/local ext4 rw 0 0\n",
+        );
+        assert!(remote_mount_for_path(Path::new("/mnt/nas/roms"), mounts));
+        assert!(!remote_mount_for_path(
+            Path::new("/mnt/nas/local/games"),
+            mounts
+        ));
+        assert!(!remote_mount_for_path(Path::new("/mnt/nas-backup"), mounts));
+    }
+
+    #[test]
+    fn remote_path_unescapes_mount_point() {
+        let mounts = "//nas/roms /mnt/NAS\\040Share cifs rw 0 0\n";
+        assert!(remote_mount_for_path(
+            Path::new("/mnt/NAS Share/games"),
+            mounts
+        ));
+    }
 
     #[test]
     fn smb_space_metrics_report_used_and_available_bytes() {

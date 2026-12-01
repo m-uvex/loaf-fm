@@ -218,6 +218,9 @@ pub mod qobject {
         /// Whether the current dir is itself a single game.
         #[qinvokable]
         fn is_game_location(self: &LoafEngine) -> bool;
+        /// Whether current path is on a network or FUSE-backed filesystem.
+        #[qinvokable]
+        fn is_remote_location(self: &LoafEngine) -> bool;
         /// Game title, cover and launchable executables for the current dir.
         #[qinvokable]
         fn game_info_json(self: &LoafEngine) -> QString;
@@ -1741,6 +1744,11 @@ impl qobject::LoafEngine {
     pub fn is_game_location(&self) -> bool {
         let p = std::path::PathBuf::from(self.current_path().to_string());
         crate::games::is_game_location(&p)
+    }
+
+    pub fn is_remote_location(&self) -> bool {
+        let p = std::path::PathBuf::from(self.current_path().to_string());
+        crate::network::is_remote_path(&p)
     }
 
     pub fn game_info_json(&self) -> QString {
