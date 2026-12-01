@@ -323,7 +323,7 @@ void LoafNative::queueOpen(const QStringList &paths, const QString &mode)
 
 bool LoafNative::isAdmin() const
 {
-    return !qEnvironmentVariable("LOAF_ADMIN").isEmpty();
+    return ::geteuid() == 0;
 }
 
 void LoafNative::respondPicker(const QString &handle, uint code, const QString &resultsJson)

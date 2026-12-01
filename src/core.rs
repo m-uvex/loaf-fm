@@ -116,6 +116,10 @@ pub mod qobject {
         #[qinvokable]
         fn all_places_json(self: &LoafCore) -> QString;
         #[qinvokable]
+        fn imported_admin_font_family(self: &LoafCore) -> QString;
+        #[qinvokable]
+        fn imported_admin_font_factor(self: &LoafCore) -> f64;
+        #[qinvokable]
         fn add_bookmark(self: Pin<&mut LoafCore>, path: &QString);
         #[qinvokable]
         fn remove_bookmark(self: Pin<&mut LoafCore>, path: &QString);
@@ -286,7 +290,12 @@ pub mod qobject {
         #[qinvokable]
         fn open_terminal(self: Pin<&mut LoafCore>, dir: &QString);
         #[qinvokable]
-        fn open_as_admin(self: Pin<&mut LoafCore>, path: &QString);
+        fn open_as_admin(
+            self: Pin<&mut LoafCore>,
+            path: &QString,
+            font_family: &QString,
+            font_factor: f64,
+        );
         #[qinvokable]
         fn open_new_window(self: &LoafCore, path: &QString);
         /// Opens a non-file URI (e.g. a remote bookmark from the
@@ -614,11 +623,19 @@ pub struct CoreRust {
 
 impl Default for CoreRust {
     fn default() -> Self {
+        let imported = state::imported_admin_snapshot();
+        let is_dark = imported
+            .and_then(|s| s.system_dark)
+            .unwrap_or_else(|| state::get_bool("systemDark", false));
+        let wallpaper_colors_json = imported
+            .and_then(|s| s.wallpaper_colors_json.as_deref())
+            .map(QString::from)
+            .unwrap_or_else(|| QString::from(&*theme::read_wallpaper_colors()));
         Self {
             // Last known values: detecting them spawns gsettings/gdbus, which must
             // not block the first frame. refresh_system_theme() corrects them.
-            is_dark: state::get_bool("systemDark", false),
-            wallpaper_colors_json: QString::from(&*theme::read_wallpaper_colors()),
+            is_dark,
+            wallpaper_colors_json,
             hostname: QString::from(&*theme::read_system_hostname()),
             pc_name: QString::from(&*state::get("pcName").unwrap_or_default()),
             device_type: QString::from(theme::detect_device_type()),
@@ -1207,6 +1224,12 @@ impl qobject::LoafCore {
     }
 
     pub fn refresh_system_theme(self: Pin<&mut Self>) {
+        if state::imported_admin_snapshot()
+            .and_then(|s| s.system_dark)
+            .is_some()
+        {
+            return;
+        }
         let thread = self.qt_thread();
         std::thread::spawn(move || {
             let dark = theme::detect_system_dark_mode();
@@ -1226,6 +1249,12 @@ impl qobject::LoafCore {
 
     pub fn reload_wallpaper_colors(mut self: Pin<&mut Self>) -> bool {
         icons::reload_system_theme();
+        if state::imported_admin_snapshot()
+            .and_then(|s| s.wallpaper_colors_json.as_ref())
+            .is_some()
+        {
+            return false;
+        }
         let preferred = state::get("wallpaperPaletteSource").unwrap_or_default();
         let Some((_, content, _)) = theme::read_wallpaper_colors_source_for(&preferred) else {
             return false;
@@ -1260,6 +1289,13 @@ impl qobject::LoafCore {
         q(&serde_json::to_string(&themes).unwrap_or_default())
     }
     pub fn load_places(mut self: Pin<&mut Self>) {
+        if let Some(imported_places) = state::imported_admin_snapshot()
+            .and_then(|s| s.places_json.as_deref())
+            .filter(|s| serde_json::from_str::<Vec<serde_json::Value>>(s).is_ok())
+        {
+            self.as_mut().set_places_json(q(imported_places));
+            return;
+        }
         let places: Vec<serde_json::Value> = build_places(
             &self.hostname().to_string(),
             &self.device_type().to_string(),
@@ -1277,6 +1313,18 @@ impl qobject::LoafCore {
             &self.device_type().to_string(),
         ))
         .unwrap_or_default())
+    }
+
+    pub fn imported_admin_font_family(&self) -> QString {
+        q(state::imported_admin_snapshot()
+            .and_then(|s| s.font_family.as_deref())
+            .unwrap_or(""))
+    }
+
+    pub fn imported_admin_font_factor(&self) -> f64 {
+        state::imported_admin_snapshot()
+            .and_then(|s| s.font_factor)
+            .unwrap_or(0.0)
     }
 
     pub fn add_bookmark(mut self: Pin<&mut Self>, path: &QString) {
@@ -2733,7 +2781,12 @@ impl qobject::LoafCore {
         }
     }
 
-    pub fn open_as_admin(mut self: Pin<&mut Self>, path: &QString) {
+    pub fn open_as_admin(
+        mut self: Pin<&mut Self>,
+        path: &QString,
+        font_family: &QString,
+        font_factor: f64,
+    ) {
         let p = PathBuf::from(path.to_string());
         let dir = if p.is_dir() {
             p
@@ -2749,30 +2802,38 @@ impl qobject::LoafCore {
             );
             return;
         };
-        let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("loaf"));
-        let mut cmd = std::process::Command::new(pkexec);
-        cmd.arg("env");
-        // A root GUI needs to reach the user's display server.
-        for var in [
-            "DISPLAY",
-            "WAYLAND_DISPLAY",
-            "XDG_RUNTIME_DIR",
-            "XAUTHORITY",
-            "QT_QPA_PLATFORM",
-            "XDG_CURRENT_DESKTOP",
-            "LANG",
-        ] {
-            if let Ok(v) = std::env::var(var) {
-                cmd.arg(format!("{}={}", var, v));
+        let snapshot_json = match state::build_admin_snapshot(
+            Some(self.wallpaper_colors_json().to_string()),
+            Some(*self.is_dark()),
+            Some(font_family.to_string()),
+            Some(font_factor),
+            state::filter_local_places_json(&self.places_json().to_string()),
+        ) {
+            Ok(s) => s,
+            Err(e) => {
+                self.as_mut().notify(q("error"), q(&e));
+                return;
             }
-        }
-        cmd.arg("LOAF_ADMIN=1")
-            .arg(exe)
-            .arg("--new-window")
-            .arg(&dir);
-        if let Err(e) = util::spawn_detached(cmd) {
-            self.as_mut().notify(q("error"), q(&e.to_string()));
-        }
+        };
+        let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("loaf"));
+        let mut cmd = build_admin_command(&pkexec, &exe, &dir, &snapshot_json);
+        cmd.stdin(std::process::Stdio::null());
+        let mut child = match cmd.spawn() {
+            Ok(c) => c,
+            Err(e) => {
+                self.as_mut().notify(q("error"), q(&e.to_string()));
+                return;
+            }
+        };
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let code = child.wait().ok().and_then(|s| s.code());
+            if let Some(msg) = classify_pkexec_exit(code) {
+                let _ = thread.queue(move |mut obj| {
+                    obj.as_mut().notify(q("error"), q(msg));
+                });
+            }
+        });
     }
 
     pub fn open_new_window(&self, path: &QString) {
@@ -4514,6 +4575,45 @@ fn transfer_success_message(mode: &str, verb_key: MessageKey, n: usize, skipped:
     Message::key(key).count(n).to_string()
 }
 
+fn build_admin_command(
+    pkexec: &Path,
+    exe: &Path,
+    dir: &Path,
+    snapshot_json: &str,
+) -> std::process::Command {
+    let mut cmd = std::process::Command::new(pkexec);
+    cmd.arg("env");
+    // A root GUI needs to reach the user's display server.
+    for var in [
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+        "XDG_RUNTIME_DIR",
+        "XAUTHORITY",
+        "QT_QPA_PLATFORM",
+        "XDG_CURRENT_DESKTOP",
+        "LANG",
+    ] {
+        if let Ok(v) = std::env::var(var) {
+            cmd.arg(format!("{}={}", var, v));
+        }
+    }
+    cmd.arg("LOAF_ADMIN=1")
+        .arg(format!("{}={}", state::ADMIN_SETTINGS_ENV, snapshot_json))
+        .arg(exe)
+        .arg("--new-window")
+        .arg(dir);
+    cmd
+}
+
+fn classify_pkexec_exit(code: Option<i32>) -> Option<&'static str> {
+    match code {
+        Some(0) => None,
+        Some(126) => Some("Administrator authentication was cancelled."),
+        Some(127) => Some("Administrator authentication failed."),
+        Some(_) | None => Some("Could not start administrator window."),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4734,5 +4834,33 @@ mod tests {
         assert_eq!(format_eta(42), "42s left");
         assert_eq!(format_eta(125), "2m 5s left");
         assert_eq!(format_eta(3660), "1h 1m left");
+    }
+
+    #[test]
+    fn admin_command_preserves_spaces_and_unicode_without_shell() {
+        let pkexec = Path::new("/usr/bin/pkexec");
+        let exe = Path::new("/tmp/my loaf/loaf");
+        let dir = Path::new("/tmp/café folder/日本語");
+        let snap = r#"{"version":1,"settings":{}}"#;
+        let cmd = build_admin_command(pkexec, exe, dir, snap);
+        let args: Vec<String> = cmd
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(args.first().map(String::as_str), Some("env"));
+        assert!(args.contains(&format!("{}={}", state::ADMIN_SETTINGS_ENV, snap)));
+        let n = args.len();
+        assert_eq!(args[n - 3], "/tmp/my loaf/loaf");
+        assert_eq!(args[n - 2], "--new-window");
+        assert_eq!(args[n - 1], "/tmp/café folder/日本語");
+    }
+
+    #[test]
+    fn pkexec_exit_codes_are_classified() {
+        assert_eq!(classify_pkexec_exit(Some(0)), None);
+        assert!(classify_pkexec_exit(Some(126)).is_some());
+        assert!(classify_pkexec_exit(Some(127)).is_some());
+        assert!(classify_pkexec_exit(Some(1)).is_some());
+        assert!(classify_pkexec_exit(None).is_some());
     }
 }
