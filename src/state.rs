@@ -32,6 +32,11 @@ fn load_settings() -> HashMap<String, String> {
             }
         }
     }
+    if let Some(snapshot) = imported_admin_snapshot() {
+        for (k, v) in &snapshot.settings {
+            map.insert(k.clone(), v.clone());
+        }
+    }
     map
 }
 
@@ -133,4 +138,353 @@ pub fn frequent(limit: usize) -> Vec<String> {
         .filter(|p| std::path::Path::new(p).is_dir())
         .take(limit)
         .collect()
+}
+
+pub const ADMIN_SETTINGS_ENV: &str = "LOAF_ADMIN_SETTINGS";
+pub const ADMIN_SNAPSHOT_VERSION: u32 = 1;
+pub const ADMIN_SNAPSHOT_MAX_BYTES: usize = 64 * 1024;
+
+/// Allowlisted settings keys safe to carry from the invoking user's Loaf window
+/// into an elevated administrator window. Derived from QML `readSetting` and
+/// Rust `state::get` readers; excludes session restore, visit history,
+/// credentials, share/network secrets, custom commands, and update preferences.
+pub const ADMIN_SETTINGS_ALLOWLIST: &[&str] = &[
+    "themeMode",
+    "systemDark",
+    "accentName",
+    "wallpaperPaletteSource",
+    "backgroundOpacity",
+    "panelOpacity",
+    "cornerRadius",
+    "density",
+    "highContrast",
+    "showBackgroundShapes",
+    "showOutlines",
+    "outlineIntensity",
+    "reduceMotion",
+    "lowPower",
+    "bookshelfArt",
+    "fontChoice",
+    "customFontFamily",
+    "monoFontFamily",
+    "fontScale",
+    "fontWeight",
+    "iconSource",
+    "customIconTheme",
+    "customIcons",
+    "iconColor",
+    "iconColorMode",
+    "phosphorWeight",
+    "showExperimentalIcons",
+    "systemIconTheme",
+    "pcName",
+    "pcSectionConfig",
+    "pcSectionOrder",
+    "sidebarCollapsedSections",
+    "sidebarCustomTabs",
+    "sidebarHiddenDrives",
+    "sidebarShowInternalDrives",
+    "sidebarTab",
+    "hideTrashWhenEmpty",
+    "pathBarMode",
+    "showNewTabButton",
+    "showNewTabWindowButtons",
+    "showNewWindowButton",
+    "toolbarOperations",
+    "showTooltips",
+    "showThumbnails",
+    "thumbnailShape",
+    "scrollStrength",
+    "zoomIndex",
+    "listColumnWidths",
+    "listVisibleColumns",
+    "view_mode",
+    "sort_by",
+    "sort_ascending",
+    "group_by",
+    "group_ascending",
+    "folder_position",
+    "show_hidden",
+    "disambiguate_duplicates",
+    "clickToOpen",
+    "clickToRename",
+    "openFolderMode",
+    "dragAction",
+    "archiveOpenAction",
+    "showAdvancedArchives",
+    "searchContents",
+    "disabledMenuItems",
+    "keybindings",
+    "contextMenuMode",
+    "language",
+];
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct AdminSnapshot {
+    pub version: u32,
+    #[serde(default)]
+    pub settings: HashMap<String, String>,
+    #[serde(default)]
+    pub wallpaper_colors_json: Option<String>,
+    #[serde(default)]
+    pub system_dark: Option<bool>,
+    #[serde(default)]
+    pub font_family: Option<String>,
+    #[serde(default)]
+    pub font_factor: Option<f64>,
+    #[serde(default)]
+    pub places_json: Option<String>,
+}
+
+static ADMIN_IMPORTED: std::sync::OnceLock<Option<AdminSnapshot>> = std::sync::OnceLock::new();
+
+pub fn is_effective_root() -> bool {
+    unsafe { libc::geteuid() == 0 }
+}
+
+pub fn build_admin_snapshot(
+    wallpaper_colors_json: Option<String>,
+    system_dark: Option<bool>,
+    font_family: Option<String>,
+    font_factor: Option<f64>,
+    places_json: Option<String>,
+) -> Result<String, String> {
+    let mut settings = HashMap::new();
+    for &key in ADMIN_SETTINGS_ALLOWLIST {
+        if let Some(val) = get(key) {
+            settings.insert(key.to_string(), val);
+        }
+    }
+    filter_admin_settings(&mut settings);
+    let snapshot = AdminSnapshot {
+        version: ADMIN_SNAPSHOT_VERSION,
+        settings,
+        wallpaper_colors_json,
+        system_dark,
+        font_family,
+        font_factor,
+        places_json,
+    };
+    let json = serde_json::to_string(&snapshot)
+        .map_err(|e| format!("failed to serialize admin snapshot: {e}"))?;
+    if json.len() > ADMIN_SNAPSHOT_MAX_BYTES {
+        return Err(format!(
+            "admin settings snapshot exceeds {} bytes ({} bytes)",
+            ADMIN_SNAPSHOT_MAX_BYTES,
+            json.len()
+        ));
+    }
+    Ok(json)
+}
+
+pub fn parse_admin_snapshot(raw: &str) -> Option<AdminSnapshot> {
+    if raw.is_empty() || raw.len() > ADMIN_SNAPSHOT_MAX_BYTES {
+        return None;
+    }
+    let mut parsed: AdminSnapshot = serde_json::from_str(raw).ok()?;
+    if parsed.version != ADMIN_SNAPSHOT_VERSION {
+        return None;
+    }
+    filter_admin_settings(&mut parsed.settings);
+    if let Some(ref f) = parsed.font_family {
+        if f.len() > 256 {
+            parsed.font_family = None;
+        }
+    }
+    parsed.font_factor = parsed
+        .font_factor
+        .filter(|v| v.is_finite() && (0.8..=1.6).contains(v));
+    if let Some(ref w) = parsed.wallpaper_colors_json {
+        if serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(w).is_err() {
+            parsed.wallpaper_colors_json = None;
+        }
+    }
+    if let Some(ref p) = parsed.places_json {
+        parsed.places_json = filter_local_places_json(p);
+    }
+    Some(parsed)
+}
+
+pub fn filter_local_places_json(raw: &str) -> Option<String> {
+    let arr: Vec<serde_json::Value> = serde_json::from_str(raw).ok()?;
+    let filtered: Vec<serde_json::Value> = arr
+        .into_iter()
+        .filter_map(|item| {
+            let serde_json::Value::Object(mut place) = item else {
+                return None;
+            };
+            let path = place.get("path")?.as_str()?;
+            let id = place.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let builtin = matches!(
+                (id, path),
+                ("pc", "")
+                    | ("recent", "recent:///")
+                    | ("starred", "starred:///")
+                    | ("trash", "trash:///")
+            );
+            if !(builtin || path.starts_with('/') && !path.contains("://")) {
+                return None;
+            }
+            place.retain(|k, v| match k.as_str() {
+                "id" | "kind" | "name" | "path" | "icon" | "system_icon" => v.is_string(),
+                "missing" => v.is_boolean(),
+                _ => false,
+            });
+            Some(serde_json::Value::Object(place))
+        })
+        .collect();
+    serde_json::to_string(&filtered).ok()
+}
+
+fn filter_admin_settings(settings: &mut HashMap<String, String>) {
+    settings.retain(|key, _| ADMIN_SETTINGS_ALLOWLIST.contains(&key.as_str()));
+    if let Some(raw) = settings.remove("sidebarCustomTabs") {
+        if let Ok(tabs) = serde_json::from_str::<Vec<serde_json::Value>>(&raw) {
+            let local_tabs: Vec<_> = tabs
+                .into_iter()
+                .map(|tab| {
+                    let mut local = match tab {
+                        serde_json::Value::Object(map) => map,
+                        _ => serde_json::Map::new(),
+                    };
+                    let items = local
+                        .remove("items")
+                        .and_then(|items| filter_local_places_json(&items.to_string()))
+                        .and_then(|items| serde_json::from_str::<serde_json::Value>(&items).ok())
+                        .unwrap_or_else(|| serde_json::json!([]));
+                    local.retain(|k, v| {
+                        matches!(k.as_str(), "id" | "name" | "icon") && v.is_string()
+                    });
+                    local.insert("items".to_owned(), items);
+                    serde_json::Value::Object(local)
+                })
+                .collect();
+            if let Ok(filtered) = serde_json::to_string(&local_tabs) {
+                settings.insert("sidebarCustomTabs".to_owned(), filtered);
+            }
+        }
+    }
+}
+
+pub fn imported_admin_snapshot() -> Option<&'static AdminSnapshot> {
+    if !is_effective_root() {
+        return None;
+    }
+    ADMIN_IMPORTED
+        .get_or_init(|| {
+            std::env::var(ADMIN_SETTINGS_ENV)
+                .ok()
+                .and_then(|raw| parse_admin_snapshot(&raw))
+        })
+        .as_ref()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_rejects_corrupt_wrong_version_and_oversized() {
+        assert!(parse_admin_snapshot("").is_none());
+        assert!(parse_admin_snapshot("{not json").is_none());
+        assert!(parse_admin_snapshot(r#"{"version":99,"settings":{}}"#).is_none());
+
+        let huge = "x".repeat(ADMIN_SNAPSHOT_MAX_BYTES + 1);
+        assert!(parse_admin_snapshot(&huge).is_none());
+    }
+
+    #[test]
+    fn parse_filters_disallowed_keys_and_remote_places() {
+        let raw = r##"{
+            "version": 1,
+            "settings": {
+                "fontChoice": "custom",
+                "customFontFamily": "JetBrains Mono",
+                "panelOpacity": "0.85",
+                "sidebarCustomTabs": "[]",
+                "sharePassword": "secret",
+                "sgdbApiKey": "secret",
+                "smbProfiles": "creds",
+                "session": "tabs",
+                "openWithCustomCommand": "rm -rf"
+            },
+            "wallpaper_colors_json": "{\"primary\":\"#123456\"}",
+            "system_dark": true,
+            "font_family": "Inter",
+            "places_json": "[{\"name\":\"Home\",\"path\":\"/home/user\"},{\"name\":\"SMB\",\"path\":\"smb://user:pass@host/share\"}]"
+        }"##;
+        let snap = parse_admin_snapshot(raw).expect("valid snapshot");
+        assert_eq!(
+            snap.settings.get("fontChoice").map(String::as_str),
+            Some("custom")
+        );
+        assert_eq!(
+            snap.settings.get("customFontFamily").map(String::as_str),
+            Some("JetBrains Mono")
+        );
+        assert_eq!(
+            snap.settings.get("panelOpacity").map(String::as_str),
+            Some("0.85")
+        );
+        assert_eq!(
+            snap.settings.get("sidebarCustomTabs").map(String::as_str),
+            Some("[]")
+        );
+        assert!(!snap.settings.contains_key("sharePassword"));
+        assert!(!snap.settings.contains_key("sgdbApiKey"));
+        assert!(!snap.settings.contains_key("smbProfiles"));
+        assert!(!snap.settings.contains_key("session"));
+        assert!(!snap.settings.contains_key("openWithCustomCommand"));
+        assert_eq!(snap.system_dark, Some(true));
+        assert_eq!(snap.font_family.as_deref(), Some("Inter"));
+        let places = snap.places_json.as_deref().unwrap_or("");
+        assert!(places.contains("/home/user"));
+        assert!(!places.contains("smb://"));
+    }
+
+    #[test]
+    fn non_root_never_exposes_imported_snapshot() {
+        if !is_effective_root() {
+            assert!(imported_admin_snapshot().is_none());
+        }
+    }
+
+    #[test]
+    fn virtual_places_survive_without_remote_or_extra_data() {
+        let raw = r#"[{"id":"pc","kind":"pc","path":""},{"id":"recent","kind":"recent","path":"recent:///"},{"id":"starred","kind":"starred","path":"starred:///"},{"id":"trash","kind":"trash","path":"trash:///"},{"id":"home","kind":"place","path":"/home/test","password":"secret"},{"id":"remote","path":"smb://user:secret@host/share"}]"#;
+        let filtered = filter_local_places_json(raw).unwrap();
+        let places: Vec<serde_json::Value> = serde_json::from_str(&filtered).unwrap();
+        assert_eq!(places.len(), 5);
+        for id in ["pc", "recent", "starred", "trash", "home"] {
+            assert!(places.iter().any(|p| p["id"] == id));
+        }
+        assert!(!filtered.contains("secret"));
+        assert!(!filtered.contains("password"));
+    }
+
+    #[test]
+    fn imported_font_factor_is_bounded() {
+        let valid = r#"{"version":1,"font_family":"Sans Serif","font_factor":1.25}"#;
+        let snap = parse_admin_snapshot(valid).unwrap();
+        assert_eq!(snap.font_family.as_deref(), Some("Sans Serif"));
+        assert_eq!(snap.font_factor, Some(1.25));
+        let invalid = r#"{"version":1,"font_factor":30}"#;
+        assert_eq!(parse_admin_snapshot(invalid).unwrap().font_factor, None);
+    }
+
+    #[test]
+    fn custom_sidebar_snapshot_excludes_remote_and_unknown_data() {
+        let mut settings = HashMap::from([
+            ("sidebarCustomTabs".to_owned(), r#"[{"id":"work","name":"Work","password":"secret","items":[{"id":"local","name":"Local","path":"/home/test"},{"id":"remote","path":"smb://user:secret@host/share"}]}]"#.to_owned()),
+            ("placesConfig".to_owned(), "private override".to_owned()),
+        ]);
+        filter_admin_settings(&mut settings);
+        assert!(!settings.contains_key("placesConfig"));
+        let tabs = &settings["sidebarCustomTabs"];
+        assert!(tabs.contains("/home/test"));
+        assert!(tabs.contains("Work"));
+        assert!(!tabs.contains("secret"));
+        assert!(!tabs.contains("remote"));
+        assert!(!tabs.contains("password"));
+    }
 }

@@ -234,7 +234,14 @@ Item {
 
     // Text size multiplier (also follows the desktop font size).
     property real fontScaleSetting: 1.0
-    readonly property real systemFontFactor: Math.max(0.8, Math.min(1.6, (Qt.application.font.pointSize > 0 ? Qt.application.font.pointSize : 10) / 10))
+    readonly property real systemFontFactor: {
+        if (typeof nativeBridge !== "undefined" && nativeBridge && nativeBridge.isAdmin && core) {
+            var importedFactor = core.imported_admin_font_factor();
+            if (importedFactor > 0)
+                return importedFactor;
+        }
+        return Math.max(0.8, Math.min(1.6, (Qt.application.font.pointSize > 0 ? Qt.application.font.pointSize : 10) / 10));
+    }
     readonly property real fontScale: fontScaleSetting * systemFontFactor
     function fs(px) {
         return Math.round(px * fontScale);
@@ -377,8 +384,14 @@ Item {
             return openDyslexicFont.status === FontLoader.Ready ? openDyslexicFont.name : "OpenDyslexic";
         if (fontChoice === "custom")
             return customFontFamily;
-        if (typeof nativeBridge !== "undefined" && nativeBridge)
+        if (typeof nativeBridge !== "undefined" && nativeBridge) {
+            if (nativeBridge.isAdmin && core) {
+                var importedFont = core.imported_admin_font_family();
+                if (importedFont !== "")
+                    return importedFont;
+            }
             return nativeBridge.systemFontFamily();
+        }
         return "";
     }
     readonly property string fontFamily: defaultFontFamily

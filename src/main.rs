@@ -344,13 +344,13 @@ fn main() {
             std::process::exit(2);
         }
     };
+    let admin = state::is_effective_root();
     native::ffi::set_application_identity(env!("CARGO_PKG_VERSION"), &args.class);
     let env_lang = env_language();
     let language = resolve_language(env_lang.as_deref(), state::get("language").as_deref());
     native::set_application_language(&language);
     sanitize_display_env();
     let mut app = QGuiApplication::new();
-    let admin = std::env::var("LOAF_ADMIN").is_ok();
     let open_new_window = state::get_bool("openInNewWindow", true);
     // A custom window class is a distinct application identity: the running
     // instance cannot provide it, so this process runs as its own instance.
