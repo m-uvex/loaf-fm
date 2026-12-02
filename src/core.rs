@@ -434,7 +434,7 @@ use crate::fsops::{self, Monitor};
 use crate::message::{Message, MessageKey};
 use crate::share;
 use crate::{
-    apps, drives, icons, info, native, network, smb, state, theme, trash, util, watcher, xdg,
+    apps, drives, games, icons, info, native, network, smb, state, theme, trash, util, watcher, xdg,
 };
 use core::pin::Pin;
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
@@ -4489,6 +4489,7 @@ impl cxx_qt::Initialize for qobject::LoafCore {
         // Warm the application cache off the UI thread.
         std::thread::spawn(|| {
             let _ = apps::all();
+            games::warm_library_indexes();
         });
         let t = self.qt_thread();
         let dw = watcher::DeviceWatcher::new(move || {

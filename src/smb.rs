@@ -35,6 +35,8 @@ static DISCOVERING: AtomicBool = AtomicBool::new(false);
 const DISCOVERY_SETTING: &str = "smbAutoDiscovery";
 const DISCOVERY_CACHE: &str = "smbDiscovered";
 const DISCOVERY_IGNORED: &str = "smbDiscoveryIgnored";
+const MAX_SHARE_PROBES: usize = 16;
+const SHARE_PROBE_BATCH_SIZE: usize = 4;
 
 pub fn discovery_enabled() -> bool {
     state::get_bool(DISCOVERY_SETTING, true)
@@ -173,7 +175,9 @@ fn run_timed(program: &str, args: &[&str], timeout_secs: u64) -> Option<String> 
     let mut cmd = if timeout_secs > 0 {
         let timeout = util::which("timeout")?;
         let mut c = Command::new(timeout);
-        c.arg(timeout_secs.to_string()).arg(&bin).args(args);
+        c.args(["--kill-after=1", &timeout_secs.to_string()])
+            .arg(&bin)
+            .args(args);
         c
     } else {
         let mut c = Command::new(&bin);
@@ -495,7 +499,7 @@ fn discover_inner() -> Vec<Discovered> {
 
     // Avahi/mDNS: Samba and most NAS boxes advertise `_smb._tcp`.
     for service in ["_smb._tcp", "_nmb._tcp", "_workstation._tcp"] {
-        if let Some(out) = run_timed("avahi-browse", &["-rtp", service], 0) {
+        if let Some(out) = run_timed("avahi-browse", &["-rtp", service], 4) {
             for line in out.lines() {
                 parse_avahi_line(line, &mut found);
             }
@@ -503,7 +507,7 @@ fn discover_inner() -> Vec<Discovered> {
     }
 
     // NetBIOS broadcast: finds Windows machines that do not speak mDNS.
-    if let Some(out) = run_timed("nmblookup", &["*"], 0) {
+    if let Some(out) = run_timed("nmblookup", &["*"], 4) {
         parse_nmblookup(&out, &mut found);
     }
 
@@ -522,20 +526,23 @@ fn discover_inner() -> Vec<Discovered> {
     // scan bounded even on unusual networks.
     list.truncate(64);
     if !list.is_empty() && util::which("smbclient").is_some() && util::which("timeout").is_some() {
-        let enumerated: Vec<(usize, Vec<String>)> = std::thread::scope(|scope| {
-            let handles: Vec<_> = list
-                .iter()
-                .enumerate()
-                .map(|(i, d)| {
-                    let server = d.server.clone();
-                    scope.spawn(move || (i, list_shares(&server)))
-                })
-                .collect();
-            handles.into_iter().filter_map(|h| h.join().ok()).collect()
-        });
-        for (i, shares) in enumerated {
-            if let Some(entry) = list.get_mut(i) {
-                entry.shares = shares;
+        for batch_start in (0..list.len().min(MAX_SHARE_PROBES)).step_by(SHARE_PROBE_BATCH_SIZE) {
+            let batch_end = (batch_start + SHARE_PROBE_BATCH_SIZE).min(list.len());
+            let enumerated: Vec<(usize, Vec<String>)> = std::thread::scope(|scope| {
+                let handles: Vec<_> = list[batch_start..batch_end]
+                    .iter()
+                    .enumerate()
+                    .map(|(offset, d)| {
+                        let server = d.server.clone();
+                        scope.spawn(move || (batch_start + offset, list_shares(&server)))
+                    })
+                    .collect();
+                handles.into_iter().filter_map(|h| h.join().ok()).collect()
+            });
+            for (i, shares) in enumerated {
+                if let Some(entry) = list.get_mut(i) {
+                    entry.shares = shares;
+                }
             }
         }
     }

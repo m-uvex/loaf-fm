@@ -124,6 +124,26 @@ Benchmark automation scripts are maintained in `docs/bench/`:
 
 ---
 
+## Benchmark Suite 3: Release Codegen Profile
+
+* **Environment**: Arch Linux, AMD Ryzen 7 5700X (16 logical CPUs), 32 GiB RAM, Hyprland 0.57.2.
+* **Date**: 2026-12-01
+* **Method**: Clean `cargo build --release` runs in separate target directories on the same `/tmp` filesystem; baseline used one codegen unit, candidate used eight. Both retained thin LTO. Runtime tests used the 12,020-entry fixture above.
+
+| Metric | Baseline (1 unit) | Candidate (8 units) | Change |
+| --- | ---: | ---: | ---: |
+| Clean release build | 225.6 s | **190.9 s** | **15.4% faster** |
+| Process start to mapped folder (median of 3) | 361.7 ms | 365.1 ms | +0.9% |
+| 60 Down-key interaction CPU (median of 3) | 510 ms | 510 ms | No measured change |
+
+The codegen setting improves clean release-build time on this machine. The small startup difference and identical interaction CPU are within measurement noise; these tests do not establish a general runtime speedup.
+
+### Current-source follow-up
+
+After moving Steam/Heroic index warming off the UI thread and avoiding full index clones for path lookups, a clean eight-unit release build completed in **183.9 s**. Large-folder startup measured **403.1, 341.0, and 355.4 ms** (median **355.4 ms**). The prior eight-unit median was 365.1 ms, but the wider spread means this small sample does not establish a reliable runtime improvement.
+
+---
+
 ## Reproducing Benchmarks
 
 ### 1. Build Fixture & Release Binary

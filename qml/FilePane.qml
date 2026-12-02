@@ -123,7 +123,7 @@ Item {
     }
 
     function reloadGameInfo() {
-        if (paneEngine.location_kind !== "dir" || !paneEngine.is_game_location()) {
+        if (paneEngine.location_kind !== "dir") {
             gameInfo = { is_game: false, execs: [] };
             return;
         }
