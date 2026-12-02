@@ -50,6 +50,9 @@ LoafPopup {
 
     readonly property bool isAudio: info.kind === "media"
         && /\.(mp3|flac|wav|ogg|oga|m4a|aac|opus|wma)$/i.test(String(info.name || ""))
+    readonly property bool hasThumb: (info.kind === "thumbnail" || info.kind === "media")
+        && quickLookImage.status === Image.Ready
+        && (quickLookImage.implicitWidth > 1 || quickLookImage.implicitHeight > 1)
 
     function mediaIcon() {
         return info.kind === "archive" ? "file-zip" : info.kind === "folder" ? "folder"
@@ -481,7 +484,7 @@ LoafPopup {
         }
 
         Item {
-            visible: quickLook.info.kind === "image" || ((quickLook.info.kind === "thumbnail" || quickLook.info.kind === "media") && quickLookImage.status === Image.Ready)
+            visible: quickLook.info.kind === "image" || quickLook.hasThumb
             Layout.fillWidth: true
             Layout.fillHeight: true
 
@@ -504,6 +507,7 @@ LoafPopup {
             Text {
                 anchors.centerIn: parent
                 visible: quickLookImage.status === Image.Error
+                    || (quickLookImage.status === Image.Ready && quickLookImage.implicitWidth <= 1 && quickLookImage.implicitHeight <= 1)
                 text: qsTr("Could not render this image")
                 color: theme.textMuted
                 font.pixelSize: theme.fs(13)
@@ -540,7 +544,7 @@ LoafPopup {
 
         ColumnLayout {
             visible: quickLook.info.kind !== "image" && quickLook.info.kind !== "text" && quickLook.info.kind !== "archive"
-                && !((quickLook.info.kind === "thumbnail" || quickLook.info.kind === "media") && quickLookImage.status === Image.Ready)
+                && !quickLook.hasThumb
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 8
