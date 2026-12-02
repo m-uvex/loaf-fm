@@ -33,28 +33,57 @@ fn cancelled_err() -> io::Error {
     io::Error::new(io::ErrorKind::Interrupted, "cancelled")
 }
 
-/// Total bytes and entry count below `paths` (symlinks are not followed).
-pub fn measure(paths: &[PathBuf], mon: &dyn Monitor) -> (u64, u64) {
-    let mut bytes = 0u64;
-    let mut count = 0u64;
+/// Detailed recursive measurement result (symlinks are not followed).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MeasureResult {
+    pub bytes: u64,
+    pub count: u64,
+    pub had_errors: bool,
+}
+
+/// Total bytes and entry count below `paths` (symlinks are not followed),
+/// reporting whether any metadata or directory-read errors occurred.
+pub fn measure_detailed(paths: &[PathBuf], mon: &dyn Monitor) -> MeasureResult {
+    let mut res = MeasureResult::default();
     let mut stack: Vec<PathBuf> = paths.to_vec();
     while let Some(p) = stack.pop() {
         if mon.cancelled() {
             break;
         }
-        let Ok(meta) = fs::symlink_metadata(&p) else {
-            continue;
+        let meta = match fs::symlink_metadata(&p) {
+            Ok(m) => m,
+            Err(_) => {
+                res.had_errors = true;
+                continue;
+            }
         };
-        count += 1;
+        res.count = res.count.saturating_add(1);
         if meta.is_dir() {
-            if let Ok(rd) = fs::read_dir(&p) {
-                stack.extend(rd.flatten().map(|e| e.path()));
+            match fs::read_dir(&p) {
+                Ok(rd) => {
+                    for entry in rd {
+                        if mon.cancelled() {
+                            break;
+                        }
+                        match entry {
+                            Ok(e) => stack.push(e.path()),
+                            Err(_) => res.had_errors = true,
+                        }
+                    }
+                }
+                Err(_) => res.had_errors = true,
             }
         } else if meta.is_file() {
-            bytes += meta.len();
+            res.bytes = res.bytes.saturating_add(meta.len());
         }
     }
-    (bytes, count)
+    res
+}
+
+/// Total bytes and entry count below `paths` (symlinks are not followed).
+pub fn measure(paths: &[PathBuf], mon: &dyn Monitor) -> (u64, u64) {
+    let res = measure_detailed(paths, mon);
+    (res.bytes, res.count)
 }
 
 /// True when `inner` is `outer` or lives below it (lexically, after resolving

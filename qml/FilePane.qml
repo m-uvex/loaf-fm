@@ -31,6 +31,23 @@ Item {
     // { "/abs/path": true }
     property var selection: ({})
     readonly property int selectedCount: Object.keys(selection).length
+    readonly property bool compactHeader: width < 500
+    readonly property real badgeWidthLimit: compactHeader ? width : Math.max(0, (width - 90) / 2)
+    onSelectionChanged: paneEngine.set_selected_size_paths(JSON.stringify(selectedPaths()))
+
+    function formatCountWithSize(countText, sizeText, sizeState) {
+        if (sizeState === "calculating")
+            return countText + " · " + qsTr("…");
+        if (sizeState === "ready" && sizeText !== "")
+            return countText + " · " + sizeText;
+        if (sizeState === "used" && sizeText !== "")
+            return countText + " · " + qsTr("%1 used").arg(sizeText);
+        if (sizeState === "partial" && sizeText !== "")
+            return countText + " · " + qsTr("%1 (partial)").arg(sizeText);
+        if (sizeState === "unavailable")
+            return countText + " · " + qsTr("unavailable");
+        return countText;
+    }
     property string anchorPath: ""
     property string cursorPath: ""
     // Path whose name is being edited inline ("" = none).
@@ -55,7 +72,11 @@ Item {
             if (theme.animate)
                 enterAnim.restart();
         }
-        onLoaded: pane.afterLoad()
+        onLoaded: {
+            pane.afterLoad();
+            if (pane.selectedCount > 0)
+                paneEngine.set_selected_size_paths(JSON.stringify(pane.selectedPaths()));
+        }
         // Filtering and hidden-file toggles hide rows without a reload:
         // hidden items must not stay selected (Delete would hit them).
         onFilter_textChanged: { Qt.callLater(pane.trimSelection); Qt.callLater(pane.rebuildBookshelfOthers); }
@@ -788,10 +809,12 @@ Item {
         spacing: 12
 
         // Title, item count and selection count.
-        RowLayout {
+        GridLayout {
             visible: pane.showHeader && !pane.showGameCarousel
             Layout.fillWidth: true
-            spacing: 10
+            columns: pane.compactHeader ? 1 : 5
+            columnSpacing: 10
+            rowSpacing: 6
 
             Text {
                 id: heroTitle
@@ -809,15 +832,31 @@ Item {
             }
 
             Rectangle {
+                id: selBadge
                 visible: pane.selectedCount > 0
                 Layout.preferredHeight: 28
-                Layout.preferredWidth: selLabel.implicitWidth + 20
+                Layout.preferredWidth: Math.min(selLabel.implicitWidth + 20, pane.badgeWidthLimit)
+                Layout.maximumWidth: pane.badgeWidthLimit
                 radius: theme.pillRadius(width, height)
                 color: theme.primaryContainer
+                ToolTip.visible: selHover.hovered && selLabel.truncated
+                ToolTip.text: selLabel.text
+                HoverHandler { id: selHover }
                 Text {
                     id: selLabel
-                    anchors.centerIn: parent
-                    text: qsTr("%n selected", "", pane.selectedCount)
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    text: pane.formatCountWithSize(
+                        qsTr("%n selected", "", pane.selectedCount),
+                        paneEngine.selection_size_text,
+                        paneEngine.selection_size_state
+                    )
+                    Accessible.name: text
                     color: theme.primaryContainerFg
                     font.pixelSize: theme.fs(11)
                     font.bold: true
@@ -846,16 +885,34 @@ Item {
             }
 
             Rectangle {
+                id: countBadge
                 Layout.preferredHeight: 28
-                Layout.preferredWidth: countLabel.implicitWidth + 18
+                Layout.preferredWidth: Math.min(countLabel.implicitWidth + 18, pane.badgeWidthLimit)
+                Layout.maximumWidth: pane.badgeWidthLimit
                 radius: theme.pillRadius(width, height)
                 color: theme.surfaceContainerHigh
+                ToolTip.visible: countHover.hovered && (paneEngine.directory_size_state === "used" || countLabel.truncated)
+                ToolTip.text: paneEngine.directory_size_state === "used"
+                    ? qsTr("Filesystem used space includes system and reserved content and does not follow filters.")
+                    : countLabel.text
+                HoverHandler { id: countHover }
                 Text {
                     id: countLabel
-                    anchors.centerIn: parent
-                    text: paneEngine.is_searching_everywhere
-                        ? qsTr("%n result(s)", "", paneEngine.item_count)
-                        : qsTr("%n item(s)", "", paneEngine.item_count)
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: 9
+                    anchors.rightMargin: 9
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    text: pane.formatCountWithSize(
+                        paneEngine.is_searching_everywhere
+                            ? qsTr("%n result(s)", "", paneEngine.item_count)
+                            : qsTr("%n item(s)", "", paneEngine.item_count),
+                        paneEngine.directory_size_text,
+                        paneEngine.directory_size_state
+                    )
+                    Accessible.name: text
                     color: theme.textMuted
                     font.pixelSize: theme.fs(11)
                     font.bold: true
