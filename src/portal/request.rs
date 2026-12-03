@@ -178,7 +178,8 @@ fn validate_file_name(name: &str, field: &str) -> Result<(), String> {
 }
 
 /// Filters keep their order; malformed entries are dropped so one broken
-/// filter cannot break the whole dialog.
+/// filter cannot break the whole dialog. Each valid filter gets a normalized
+/// `extensions` list (e.g. `[".png"]`) for Save As extension switching.
 fn filter_list(value: &Value) -> Vec<Value> {
     value
         .get("filters")
@@ -186,8 +187,32 @@ fn filter_list(value: &Value) -> Vec<Value> {
         .map(|entries| {
             entries
                 .iter()
-                .filter(|entry| Filter::from_json(entry).is_some())
-                .cloned()
+                .filter_map(|entry| {
+                    let parsed = Filter::from_json(entry)?;
+                    let mut obj = entry.as_object()?.clone();
+                    let mut exts = parsed.extensions();
+                    if let Some(mime_exts) = obj.remove("mime_extensions").and_then(|v| {
+                        v.as_array().map(|arr| {
+                            arr.iter()
+                                .filter_map(Value::as_str)
+                                .map(str::to_lowercase)
+                                .collect::<Vec<_>>()
+                        })
+                    }) {
+                        for ext in mime_exts {
+                            if ext.starts_with('.')
+                                && ext.len() > 1
+                                && !ext.contains('/')
+                                && !ext.contains('\0')
+                                && !exts.contains(&ext)
+                            {
+                                exts.push(ext);
+                            }
+                        }
+                    }
+                    obj.insert("extensions".into(), json!(exts));
+                    Some(Value::Object(obj))
+                })
                 .collect()
         })
         .unwrap_or_default()
@@ -344,6 +369,7 @@ mod tests {
         }));
         assert_eq!(s["filters"].as_array().unwrap().len(), 1);
         assert_eq!(s["filters"][0]["name"], "Images");
+        assert_eq!(s["filters"][0]["extensions"], json!([".png"]));
         assert_eq!(
             spec(
                 json!({"kind": "open", "handle": "/h", "current_filter": {"name": "B", "patterns": []}})
@@ -355,6 +381,28 @@ mod tests {
                 ["current_filter"],
             Value::Null
         );
+    }
+
+    #[test]
+    fn filters_merge_glob_and_mime_extensions() {
+        let s = spec(json!({
+            "kind": "save",
+            "handle": "/h",
+            "filters": [
+                {
+                    "name": "JPEG",
+                    "patterns": [["glob", "*.[jJ][pP][gG]"], ["mime", "image/jpeg"]],
+                    "mime_extensions": [".jpg", ".jpeg", "bad", "/etc"]
+                },
+                {
+                    "name": "All Files",
+                    "patterns": [["glob", "*"]]
+                }
+            ]
+        }));
+        assert_eq!(s["filters"][0]["extensions"], json!([".jpg", ".jpeg"]));
+        assert!(s["filters"][0].get("mime_extensions").is_none());
+        assert_eq!(s["filters"][1]["extensions"], json!([]));
     }
 
     #[test]
