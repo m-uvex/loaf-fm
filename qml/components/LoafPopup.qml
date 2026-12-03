@@ -81,11 +81,13 @@ Popup {
     property alias contentHovered: contentHoverHandler.hovered
 
     function winWidth() {
+        if (Overlay.overlay && Overlay.overlay.width > 0) return Overlay.overlay.width;
         if (typeof window !== "undefined" && window && window.width > 0) return window.width;
         return 1920;
     }
 
     function winHeight() {
+        if (Overlay.overlay && Overlay.overlay.height > 0) return Overlay.overlay.height;
         if (typeof window !== "undefined" && window && window.height > 0) return window.height;
         return 1080;
     }
@@ -96,6 +98,7 @@ Popup {
     // so the clamping is applied right after open().
     property real requestedX: 0
     property real requestedY: 0
+    property real flipVerticalOffset: 0
 
     function openAt(px, py) {
         popup.requestedX = px;
@@ -119,7 +122,7 @@ Popup {
         if (tx + w > winW - margin)
             tx = popup.requestedX - w;
         if (ty + h > winH - margin)
-            ty = popup.requestedY - h;
+            ty = popup.requestedY - popup.flipVerticalOffset - h;
 
         tx = Math.max(margin, Math.min(tx, Math.max(margin, winW - w - margin)));
         ty = Math.max(margin, Math.min(ty, Math.max(margin, winH - h - margin)));
