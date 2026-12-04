@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 // LoafDialog -- centered modal Material 3 dialog.
 // Note: the `closed()` signal is inherited from Popup (Popup already declares

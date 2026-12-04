@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 ColumnLayout {
     id: root
@@ -65,9 +65,9 @@ ColumnLayout {
             LoafSelect {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 260
                 accessibleName: qsTr("Custom font family")
-                options: (theme.fontChoice === "custom" && typeof nativeBridge !== "undefined" && nativeBridge)
+                options: (theme.fontChoice === "custom" && typeof NativeBridge !== "undefined" && NativeBridge)
                     ? [{ value: "", label: qsTr("System Default") }].concat(
-                        nativeBridge.systemFontFamilies().map(function (f) { return { value: f, label: f }; })
+                        NativeBridge.systemFontFamilies().map(function (f) { return { value: f, label: f }; })
                       )
                     : [{ value: "", label: qsTr("System Default") }]
                 value: theme.customFontFamily
@@ -86,9 +86,9 @@ ColumnLayout {
             LoafSelect {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 260
                 accessibleName: qsTr("Monospace font")
-                options: (typeof nativeBridge !== "undefined" && nativeBridge)
+                options: (typeof NativeBridge !== "undefined" && NativeBridge)
                     ? [{ value: "", label: qsTr("System Monospace") }].concat(
-                        nativeBridge.monospaceFontFamilies().map(function (f) { return { value: f, label: f }; })
+                        NativeBridge.monospaceFontFamilies().map(function (f) { return { value: f, label: f }; })
                       )
                     : [{ value: "", label: qsTr("System Monospace") }]
                 value: theme.monoFontFamily

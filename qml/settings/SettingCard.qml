@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 // SettingCard -- grouped, collapsible category card.
 Rectangle {

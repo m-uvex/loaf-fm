@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import M3Shapes
-import app.loaf
+import Loaf
+import "../shaders"
 
 // GameLaunchCarousel -- M3 multi-browse carousel of a game folder's launch
 // targets. One item is expanded (large) at a time; the rest stay compact.
@@ -178,21 +178,11 @@ Rectangle {
                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
                 Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
-                Item {
-                    id: artMask
-                    anchors.fill: parent
-                    visible: false
-                    layer.enabled: true
-                    Rectangle { anchors.fill: parent; radius: body.radius }
-                }
-
-                Image {
+                RoundedImage {
                     anchors.fill: parent
                     visible: tile.primaryTarget && status === Image.Ready
-                    layer.enabled: visible
-                    layer.effect: OpacityMask {
-                        maskSource: artMask
-                    }
+                    cornerRadius: body.radius
+                    lowPower: !theme.animate
                     source: tile.primaryTarget && root.info && root.info.cover ? ("file://" + root.info.cover) : ""
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true

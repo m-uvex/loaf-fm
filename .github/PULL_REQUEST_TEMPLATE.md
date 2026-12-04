@@ -26,8 +26,8 @@
 
 Run from `nix develop` (see CONTRIBUTING):
 
-- [ ] `cargo test` passes
-- [ ] `cargo fmt --check` and `cargo clippy` are clean
+- [ ] `cmake --preset debug && cmake --build --preset debug -- -j 2 && ctest --preset debug` passes
+- [ ] `cmake --build --preset debug --target format_check` is clean
 - [ ] Launched Loaf with no QML warnings or console errors
 
 ## Comments

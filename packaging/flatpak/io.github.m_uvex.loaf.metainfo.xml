@@ -7,7 +7,7 @@
   <summary>Material 3 Expressive File Manager</summary>
   <description>
     <p>
-      Loaf is a fast, expressive file manager for Linux built with Qt6 Quick and Rust.
+      Loaf is a fast, expressive file manager for Linux built with C++26, Qt 6.12 Quick/QML, and GLSL shaders.
       It features Material 3 Expressive design, tabs and split-pane view, background file operations
       with progress and undo, freedesktop trash integration, archive browsing and extraction,
       system drive management, and customizable theme palettes.

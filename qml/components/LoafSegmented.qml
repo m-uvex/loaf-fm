@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 // LoafSegmented -- Material 3 Expressive connected button group
 // (replaces the segmented button). Segments sit 2dp apart with fully round

@@ -31,7 +31,7 @@ If Loaf crashed or logged warnings, run it from the terminal and paste the outpu
 
 **Environment Information:**
  - Loaf Version / Commit: [e.g. v0.1.0-alpha, commit abc1234]
- - Installation Method: [e.g. Nix Flake, Cargo build, Pre-built binary, AUR]
+ - Installation Method: [e.g. Nix Flake, CMake build, Pre-built binary, AUR]
  - Linux Distribution: [e.g. NixOS, Arch, Fedora]
  - Desktop Environment / Window Manager: [e.g. Hyprland, Sway, GNOME]
  - Session Type: Wayland / X11

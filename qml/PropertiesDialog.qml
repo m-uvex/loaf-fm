@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import M3Shapes
-import app.loaf
+import Loaf
 
 // Properties: a hero card with the icon (click to change it), the editable
 // name and quick facts, then tabs for General, Details (media and document
@@ -107,7 +107,7 @@ LoafDialog {
         }
         if (v === 4 && isFile && !checksumLoading && md5Text.length === 0 && checksumError.length === 0) {
             checksumLoading = true;
-            nativeBridge.computeChecksums(paths[0]);
+            NativeBridge.computeChecksums(paths[0]);
         }
     }
 
@@ -129,7 +129,7 @@ LoafDialog {
     }
 
     Connections {
-        target: nativeBridge
+        target: NativeBridge
         function onChecksumsReady(path, md5, sha256, error) {
             if (dlg.paths.length === 1 && path === dlg.paths[0]) {
                 dlg.checksumLoading = false;
@@ -916,7 +916,7 @@ LoafDialog {
                                 icon: "copy"
                                 accessibleName: qsTr("Copy %1").arg(modelData.name)
                                 tooltipText: qsTr("Copy")
-                                onClicked: { nativeBridge.setClipboardText(modelData.value); window.toast("info", qsTr("%1 copied").arg(modelData.name)); }
+                                onClicked: { NativeBridge.setClipboardText(modelData.value); window.toast("info", qsTr("%1 copied").arg(modelData.name)); }
                             }
                         }
                     }

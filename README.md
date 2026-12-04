@@ -2,13 +2,13 @@
 
 # 🍞 Loaf
 
-**A beautiful and fast Rust-based Material 3 Expressive file manager for Linux.**
+**A beautiful and fast C++26 / Qt 6.12 Material 3 Expressive file manager for Linux.**
 
 <img width="1917" height="1078" alt="image" src="https://github.com/user-attachments/assets/df9f8660-61f6-4dd5-a54d-6df0cc399556" />
 
 <br/>
 
-[![Language](https://img.shields.io/badge/Language-Rust_%26_QML-DEA584?style=flat-square&labelColor=1a1a1e)](https://www.rust-lang.org/)
+[![Language](https://img.shields.io/badge/Language-C%2B%2B26_%26_QML-00599C?style=flat-square&labelColor=1a1a1e)](https://isocpp.org/)
 [![Design](https://img.shields.io/badge/Design-Material_3_Expressive-6750A4?style=flat-square&labelColor=1a1a1e)](https://m3.material.io/)
 [![Icons](https://img.shields.io/badge/Icons-Phosphor-f5bd6d?style=flat-square&labelColor=1a1a1e)](https://phosphoricons.com/)
 [![Platform](https://img.shields.io/badge/Platform-Linux-5e81ac?style=flat-square&labelColor=1a1a1e)](#installation)
@@ -22,7 +22,7 @@
 
 ## Overview
 
-Loaf is designed to replace crowded, outdated file managers with an interface that looks modern, runs fast, and doesn't compromise on functionality. Built using **Rust** for native system performance and **Qt6 Quick / QML** for fluid Material 3 Expressive animations.
+Loaf is designed to replace crowded, outdated file managers with an interface that looks modern, runs fast, and doesn't compromise on functionality. Built using **C++26** for native system performance, **Qt 6.12 Quick / QML** for fluid Material 3 Expressive animations, and **GLSL shaders** (Qt Shader Baker) for GPU-accelerated visuals.
 > Note: Loaf is still at a very alpha stage, expect bugs or missing features. Contributions of any kind are very welcome!
 
 ---
@@ -31,7 +31,7 @@ Loaf is designed to replace crowded, outdated file managers with an interface th
 
 ### Performance & Design
 
-* **Fast by Design**: Built with a high-performance Rust backend and hardware acceleration for snappy folder navigation and low memory usage.
+* **Fast by Design**: Built with a native C++26 / Qt 6.12 backend, ahead-of-time QML compilation, and hardware-accelerated GLSL shaders for snappy folder navigation and low memory usage.
 * **Material 3 Expressive UI**: Modern interface with fluid spring animations, modular rounded geometry, and curated icons.
 * **Dynamic Theming & Opacity**: 8 built-in palettes, automatic accent extraction from your desktop wallpaper, and granular slider control over window transparency, foreground, and background opacity.
 * **Low-Power Mode**: Automatically disables animations, transparencies, and blur effects when on battery or low-spec hardware to conserve resources.
@@ -157,23 +157,22 @@ inputs.loaf.url = "github:m-uvex/loaf-fm";
 The dev shell provides all Qt6 dependencies and toolchains automatically:
 
 ```bash
-nix develop --command cargo build --release
-
+nix develop --command bash -lc 'cmake --preset production && cmake --build --preset production -- -j 2'
 ```
 
 ### Option B: Manual Build
 
 #### 1. Dependencies
 
-* **Build tools:** Rust (1.75+), C++17 compiler, CMake, Ninja, `pkg-config`
-* **Qt6 libraries:** `qtbase` (including private headers and QtDBus), `qtdeclarative`, `qtsvg`, `qtwayland`
-* *Fedora:* `sudo dnf install qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel qt6-qtsvg-devel qt6-qtwayland-devel`
-* *Debian/Ubuntu:* `sudo apt install qt6-base-dev qt6-base-private-dev qt6-declarative-dev libqt6svg6-dev qt6-wayland-dev`
-* *Arch:* `sudo pacman -S qt6-base qt6-declarative qt6-svg qt6-wayland`
+* **Build tools:** GCC 16+ (`g++`), CMake (3.28+), Ninja, `pkg-config`, `libqrencode`
+* **Qt 6.12 libraries:** `qtbase` (including QtDBus), `qtdeclarative`, `qtshadertools`, `qtsvg`, `qtwayland`, `qttools` (`lupdate`/`lrelease`)
+* *Fedora:* `sudo dnf install gcc-c++ cmake ninja-build pkgconf qrencode-devel qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtshadertools-devel qt6-qtsvg-devel qt6-qtwayland-devel qt6-qttools-devel`
+* *Debian/Ubuntu:* `sudo apt install g++-16 cmake ninja-build pkg-config libqrencode-dev qt6-base-dev qt6-declarative-dev qt6-shadertools-dev libqt6svg6-dev qt6-wayland-dev qt6-l10n-tools`
+* *Arch:* `sudo pacman -S gcc cmake ninja pkgconf qrencode qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-wayland qt6-tools`
 
 Qt Linguist tools (`lupdate`/`lrelease`) compile the `translations/*.ts` catalogues into the
 binary. The UI language follows the system locale, can be changed in Settings → Text &
-Language → Language, or overridden for one launch with `LOAF_LANG` (e.g. `LOAF_LANG=id_ID ./target/release/loaf`).
+Language → Language, or overridden for one launch with `LOAF_LANG` (e.g. `LOAF_LANG=id_ID ./build/production/loaf`).
 
 Contributors: to regenerate the master catalogue, run
 `lupdate cpp qml translations/loaf_<locale>.ts`. Edit translations with Qt Linguist (`linguist`), compile them with
@@ -202,9 +201,9 @@ Features degrade gracefully if these are not installed:
 #### 3. Compile and Run
 
 ```bash
-cargo build --release
-./target/release/loaf
-
+cmake --preset production
+cmake --build --preset production -- -j 2
+./build/production/loaf
 ```
 
 ---
@@ -277,51 +276,38 @@ loaf [OPTIONS] [PATH...]
 
 ```text
 loaf/
-├── src/
-│   ├── main.rs              Entry point: command line, single instance, QML engine
-│   ├── pane.rs              LoafEngine: one file view as a threaded QAbstractListModel
-│   ├── core.rs              LoafCore: file operations, undo/redo, drives, places, settings
-│   ├── native.rs            Rust side of the C++ helpers (cpp/)
-│   ├── fsops.rs             Copy/move/delete with progress, cancel and filesystem flush
-│   ├── trash.rs             freedesktop.org trash (home and per-drive)
-│   ├── archive.rs           Archive create/extract/list through 7-Zip, tar, cpio
-│   ├── listing.rs           Directory scanning, natural sort, incremental diffs
-│   ├── watcher.rs           inotify folder and device watchers
-│   ├── search.rs            Background recursive search
-│   ├── apps.rs / xdg.rs     Desktop entries, MIME defaults, user dirs, bookmarks, recent
-│   ├── icons.rs / drives.rs Icon themes; block devices through UDisks
-│   └── info.rs / theme.rs   Quick Look and Properties data; dark mode and wallpaper palette
-├── cpp/                     Async thumbnail provider, clipboard, MIME, D-Bus services
+├── cpp/
+│   ├── src/
+│   │   ├── main.cpp             Entry point: CLI, single instance, QML engine
+│   │   ├── core/                CLoafCore, CSettingsStore, CUndoStack, startup, helpers
+│   │   ├── fs/                  CFilePaneModel, CDirectoryScanner, CFolderWatcher, CFileOperationRunner, CTrashService, CArchiveService, CSearchService
+│   │   ├── desktop/             CNativeBridge, CThumbnailProvider, CDesktopIntegration, CDriveManager, CIconResolver, CFileInfoProvider, CThemeEngine, CPortalService
+│   │   ├── network/             CNetworkService (SMB/WebDAV/rclone), CMtpService, CShareService (HTTP + cloudflared + QR)
+│   │   └── graphics/            CQrCodeItem, CSelectionOverlayItem, CThroughputGraphItem
+│   ├── m3shapes/                M3Shapes QML plugin (Material 3 expressive polygon morphing)
+│   ├── pch/                     Precompiled header (loaf_pch.hpp) for production builds
+│   └── tests/                   Qt Test unit test suite
+├── shaders/                     GLSL #version 440 fragment shaders compiled via Qt Shader Baker
 ├── qml/
-│   ├── main.qml             Main window: top bar, tabs, split view, menus and dialogs
-│   ├── FilePane.qml         One file view (grid / list, selection, inline rename)
-│   ├── Sidebar.qml          Places, bookmarks, Recent, Starred and Trash
-│   ├── QuickLook.qml        Space-bar preview
+│   ├── main.qml                 Main window: top bar, tabs, split view, menus and dialogs
+│   ├── FilePane.qml             One file view (grid / list, selection, inline rename)
+│   ├── Sidebar.qml              Places, bookmarks, Recent, Starred and Trash
+│   ├── QuickLook.qml            Space-bar preview
 │   ├── PropertiesDialog.qml / BatchRenameDialog.qml / ConflictDialog.qml
 │   ├── OperationsPanel.qml / Toast.qml   Progress pill and messages
-│   ├── PCView.qml           This PC tab: storage devices and frequent folders
-│   ├── SettingsView.qml     Theme preferences, icons, behavior, and experimental toggles
-│   ├── Theme.qml            Material 3 design token engine & palette derivation
-│   ├── LoafIcon.qml         Vector icon resolver for Phosphor typography
-│   └── components/          Reusable Material 3 component library
-│       ├── LoafPopup.qml        Elevated popup container with smooth transitions
-│       ├── LoafMenu.qml         Cascading menus and keyboard navigation
-│       ├── LoafMenuItem.qml     Individual menu rows with sequential stagger animation
-│       ├── LoafButton.qml       Tonal, filled, outlined, and text button variants
-│       ├── LoafSwitch.qml       Spring-animated Material 3 pill toggle switch
-│       ├── LoafSegmented.qml    Sliding segmented controls for view/sorting modes
-│       ├── LoafDialog.qml       Centered modal dialog surfaces
-│       ├── LoafTextPrompt.qml   Input modals (New Folder, New File, Rename, Password)
-│       ├── LoafCard.qml         Interactive and surface card containers
-│       ├── SectionHeader.qml    Unified dashboard and section headers
-│       ├── UsageBar.qml         Smooth progress/storage capacity bar
-│       └── DriveCard.qml        Mountable, partitioned, and external drive cards
-├── packaging/               Packaging recipes, .desktop entries, icons, and dist artifacts
+│   ├── PCView.qml               This PC tab: storage devices and frequent folders
+│   ├── SettingsView.qml         Theme preferences, icons, behavior, and experimental toggles
+│   ├── Theme.qml                Material 3 design token engine & palette derivation
+│   ├── LoafIcon.qml             Vector icon resolver for Phosphor typography
+│   ├── shaders/                 QML ShaderEffect wrappers (WavyUsageBar, RoundedImage, CircularProgress)
+│   └── components/              Reusable Material 3 component library
+├── packaging/                   Packaging recipes, .desktop entries, icons, and dist artifacts
 ├── assets/
-│   ├── fonts/               Phosphor font weights (Regular, Bold, Fill, Duotone, Light, Thin)
-│   └── resources.qrc        Qt resource manifest
-├── Cargo.toml               Rust package manifest
-└── flake.nix                Nix flake declaring devShell and default package
+│   ├── fonts/                   Phosphor & UI fonts
+│   └── resources.qrc            Qt resource manifest
+├── CMakeLists.txt               CMake build definition (C++26, Qt 6.12, QML AOT, qsb)
+├── CMakePresets.json            Presets: debug, debug-pch, production, asan, analyzer, ci
+└── flake.nix                    Nix flake declaring devShell and default package
 ```
 
 ---

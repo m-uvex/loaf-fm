@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import M3Shapes
-import app.loaf
+import Loaf
 
 // Shown from "Share via Link": a loading state while the share starts, then
 // every address it can be opened at, each with its own QR code.
@@ -58,7 +58,7 @@ LoafDialog {
     function copyCurrent() {
         if (!currentLink)
             return;
-        nativeBridge.setClipboardText(currentLink.url);
+        NativeBridge.setClipboardText(currentLink.url);
         copied = true;
         copiedReset.restart();
     }

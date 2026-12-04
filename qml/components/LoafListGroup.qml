@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 // LoafListGroup -- grouped list surface, the same card look as SettingCard.
 // Rows inside (LoafListRow) use a radius concentric with this one, so their

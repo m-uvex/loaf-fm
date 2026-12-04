@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import M3Shapes
-import app.loaf
+import Loaf
+import "../shaders"
 
 // DiscCard -- one cover on a bookshelf shelf. Uses cover art when available,
 // otherwise a tonal container with an M3 shape emblem.
@@ -167,22 +167,12 @@ Item {
                 }
             }
 
-            Item {
-                id: coverMask
-                anchors.fill: parent
-                visible: false
-                layer.enabled: true
-                Rectangle { anchors.fill: parent; radius: cover.radius }
-            }
-
-            Image {
+            RoundedImage {
                 id: coverImage
                 anchors.fill: parent
                 visible: card.coverReady
-                layer.enabled: card.coverReady
-                layer.effect: OpacityMask {
-                    maskSource: coverMask
-                }
+                cornerRadius: cover.radius
+                lowPower: !theme.animate
                 source: card.hasCover ? ("file://" + card.itemCover) : ""
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true

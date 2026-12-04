@@ -1,14 +1,15 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import app.loaf
+import Loaf
+import "../shaders"
 
 ColumnLayout {
     id: root
 
     property string searchQuery: ""
 
-    property string repoDescription: qsTr("A beautiful and fast Rust-based Material 3 Expressive file manager for Linux.")
+    property string repoDescription: qsTr("A beautiful and fast native C++26 / Qt 6 Material 3 Expressive file manager for Linux.")
     property var contributors: []
     property bool contributorsLoading: false
     property string contributorsError: ""
@@ -491,28 +492,13 @@ ColumnLayout {
                                 }
                             }
 
-                            // Circular GitHub avatar, clipped by the canvas.
-                            Canvas {
+                            // Circular GitHub avatar via GLSL rounded-image shader (no Canvas).
+                            RoundedImage {
                                 anchors.fill: parent
-                                property string src: modelData.avatar || ""
-
-                                onSrcChanged: requestPaint()
-                                onImageLoaded: requestPaint()
-                                onWidthChanged: requestPaint()
-                                Component.onCompleted: requestPaint()
-                                onPaint: {
-                                    var ctx = getContext("2d");
-                                    ctx.save();
-                                    ctx.clearRect(0, 0, width, height);
-                                    if (src.length > 0) {
-                                        ctx.beginPath();
-                                        ctx.arc(width / 2, height / 2, width / 2, 0, Math.PI * 2);
-                                        ctx.closePath();
-                                        ctx.clip();
-                                        ctx.drawImage(src, 0, 0, width, height);
-                                    }
-                                    ctx.restore();
-                                }
+                                source: modelData.avatar || ""
+                                cornerRadius: width / 2
+                                lowPower: !theme.animate
+                                visible: (modelData.avatar || "").length > 0
                             }
                         }
 

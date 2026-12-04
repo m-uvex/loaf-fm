@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import app.loaf
+import Loaf
 TextField {
     id: field
     color: theme.textMain

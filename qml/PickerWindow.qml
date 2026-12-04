@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 import "components"
 
 // Portal file chooser dialog.
@@ -137,7 +137,7 @@ Window {
         var start = request.start_folder || "";
         if (!start && (isSave || isSaveFiles)) {
             var documents = core.user_dir("DOCUMENTS");
-            if (documents && nativeBridge.fileExists(documents))
+            if (documents && NativeBridge.fileExists(documents))
                 start = documents;
         }
         if (start)
@@ -174,7 +174,7 @@ Window {
         // filterOptions; default to the first filter so the selector is never blank.
         if (activeFilter === -1 && appHasCatchAll && filters.length > 0)
             activeFilter = 0;
-        nativeBridge.setPickerTransient(picker, request.parent_window || "", modal);
+        NativeBridge.setPickerTransient(picker, request.parent_window || "", modal);
         applyPickerRules();
     }
 
@@ -263,7 +263,7 @@ Window {
             if (currentFilter)
                 results.current_filter = currentFilter;
         }
-        nativeBridge.respondPicker(request.handle, code, JSON.stringify(results));
+        NativeBridge.respondPicker(request.handle, code, JSON.stringify(results));
         finished(request.handle);
         destroy();
     }
@@ -290,8 +290,8 @@ Window {
             if (pane.engine.location_kind !== "dir")
                 return;
             var target = pane.engine.current_path + "/" + name;
-            if (nativeBridge.fileExists(target)) {
-                if (nativeBridge.isDirectory(target)) {
+            if (NativeBridge.fileExists(target)) {
+                if (NativeBridge.isDirectory(target)) {
                     pane.engine.set_path(target);
                     nameField.text = "";
                     return;
@@ -318,7 +318,7 @@ Window {
                 uris.push(folder + "/" + files[i]);
             var existing = [];
             for (var j = 0; j < uris.length; ++j) {
-                if (nativeBridge.fileExists(uris[j]))
+                if (NativeBridge.fileExists(uris[j]))
                     existing.push(uris[j]);
             }
             if (existing.length > 0) {
@@ -349,7 +349,7 @@ Window {
         var filePaths = [];
         var folderPaths = [];
         for (var index = 0; index < selected.length; ++index) {
-            if (nativeBridge.isDirectory(selected[index]))
+            if (NativeBridge.isDirectory(selected[index]))
                 folderPaths.push(selected[index]);
             else
                 filePaths.push(selected[index]);
@@ -425,7 +425,7 @@ Window {
 
         Item {
             Layout.fillWidth: true
-            Layout.preferredHeight: 56
+            Layout.preferredHeight: 44
 
             Text {
                 anchors.left: parent.left
@@ -433,8 +433,8 @@ Window {
                 anchors.verticalCenter: parent.verticalCenter
                 text: (request.title || "").length > 0 ? request.title : (isSave ? qsTr("Save File") : qsTr("Open File"))
                 color: theme.textMain
-                font.pixelSize: theme.fs(17)
-                font.bold: true
+                font.pixelSize: theme.fs(14)
+                font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 width: Math.min(implicitWidth, parent.width - (filterRow.visible ? filterRow.width + 32 : 20))
             }

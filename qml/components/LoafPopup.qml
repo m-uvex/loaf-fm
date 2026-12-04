@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 // LoafPopup -- Material 3 Expressive surface popup.
 // Rounded elevated surface with spring-ish enter/exit motion and fully

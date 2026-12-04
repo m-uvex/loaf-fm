@@ -1,12 +1,12 @@
 # Contributing to Loaf
 
-Thank you for your interest in contributing to **Loaf**! Loaf is an experimental, modern Material 3 Expressive file manager for Linux, built with Rust, C++, and Qt6 Quick.
+Thank you for your interest in contributing to **Loaf**! Loaf is a modern Material 3 Expressive file manager for Linux, built with C++26, Qt 6.12 Quick/QML, and GLSL shaders.
 
 Whether you are fixing a bug, adding new features, improving packaging, or helping with documentation, all contributions are welcome.
 
 ---
 
-## 🧭 Branching Strategy
+## Branching Strategy
 
 - **`main`** is our primary active development and release branch. **All pull requests must target `main`**.
 
@@ -27,176 +27,131 @@ Whether you are fixing a bug, adding new features, improving packaging, or helpi
 
 ---
 
-## 🛠️ Development Environment
+## Development Environment
 
 ### Using Nix (Recommended)
 
-The repository provides a complete Nix flake containing all Qt6 libraries, Rust toolchains, and build tooling:
+The repository provides a complete Nix flake containing GCC 16, Qt 6.12, `libqrencode`, and build tooling:
 
 ```bash
-# Run Loaf in development mode:
-nix develop --command cargo run
+# Configure and build debug with unit tests:
+nix develop --command bash -lc 'cmake --preset debug && cmake --build --preset debug -- -j 2'
 
 # Run unit tests:
-nix develop --command cargo test
+nix develop --command ctest --preset debug --output-on-failure
 
-# Build an optimized release binary:
-nix develop --command cargo build --release
+# Run Loaf:
+nix develop --command ./build/debug/loaf
+
+# Build an optimized production binary (PCH, LTO, contracts=ignore):
+nix develop --command bash -lc 'cmake --preset production && cmake --build --preset production -- -j 2'
 ```
 
 ### Manual Setup (Without Nix)
 
 If you prefer building directly on your host distribution:
 
-1. **Rust Toolchain**: Rust 1.75+ (`rustc`, `cargo`).
-2. **C++ Compiler**: A modern C++17 compiler (`g++` or `clang++`).
-3. **Qt6 Libraries**:
-   - `qtbase` (including private headers and `QtDBus`)
-   - `qtdeclarative` (QML and Quick engine)
-   - Qt 5 Compatibility graphical effects (rounded cover masks on Qt 6.4 and newer)
+1. **C++ Compiler**: GCC 16 or newer (`g++`) with C++26 support (`-freflection`, `-fcontracts`).
+2. **Qt 6.12 Libraries**:
+   - `qtbase` (including `QtDBus`, `QtNetwork`, `QtConcurrent`)
+   - `qtdeclarative` (QML and Quick engine, `qmlcachegen`, `qmltyperegistrar`)
+   - `qtshadertools` (`qsb` for GLSL shaders)
    - `qtsvg`
    - `qtwayland`
-   - `qttools` (provides `lupdate`/`lrelease` for the translation catalogues)
-4. **Build Tools**: `cmake`, `ninja`, `pkg-config`.
+   - `qttools` (provides `lupdate`/`lrelease` for translation catalogues)
+3. **Other Libraries & Tools**: `cmake` (3.28+), `ninja`, `pkg-config`, `libqrencode`, `clang-format`.
 
-**Fedora / RHEL / CentOS:**
+Then build and test:
 ```bash
-sudo dnf install qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel qt6-qt5compat qt6-qtsvg-devel qt6-qtwayland-devel qt6-qttools-devel cmake ninja-build pkg-config
+cmake --preset debug
+cmake --build --preset debug -- -j 2
+ctest --preset debug --output-on-failure
+./build/debug/loaf
 ```
-
-**Ubuntu / Debian / Pop!_OS:**
-```bash
-sudo apt install build-essential cmake ninja-build pkg-config \
-    qt6-base-dev qt6-base-private-dev qt6-declarative-dev qml6-module-qt5compat-graphicaleffects qt6-svg-dev qt6-tools-dev libqt6waylandclient6-dev
-```
-
-**Arch Linux / Manjaro / EndeavourOS:**
-```bash
-sudo pacman -S --needed base-devel cmake ninja pkgconf qt6-base qt6-declarative qt6-5compat qt6-svg qt6-tools qt6-wayland
-```
-
-Then build and run:
-```bash
-cargo run
-cargo test
-```
-
-### Fast Development Iteration (`scripts/dev-loaf`)
-
-To iterate without invoking Cargo on every run or risking broken builds:
-
-```bash
-# 1. Compile and atomically publish a launchable dev binary:
-./scripts/dev-loaf build
-
-# 2. Run the published build instantly (no Cargo call, caller CWD preserved):
-./scripts/dev-loaf run
-
-# 3. Snapshot previous good binary before building a new experiment:
-./scripts/dev-loaf build --keep my-experiment
-
-# 4. Run a saved snapshot:
-./scripts/dev-loaf run --keep my-experiment
-
-# 5. (Optional) Install an isolated user desktop entry (Loaf (Development)):
-./scripts/dev-loaf install-desktop
-```
-
-#### Prerequisites, Workflow & Known Constraints
-
-- **Python standard library only**: Requires Python 3.8+ (`python3`). Zero third-party Python dependencies.
-- **Explicit build required**: A normal `cargo build` in your terminal builds into Cargo's target directory but does not publish to the dev launcher. You must run `./scripts/dev-loaf build` to compile and publish the active development binary.
-- **Cargo cache preserved**: Does not purge Cargo build caches or object directories. Respects custom `CARGO_TARGET_DIR` and `.cargo/config.toml` target directories via Cargo compiler artifact discovery.
-- **Dynamic Qt & Runtime dependencies**: Loaf dynamically links against Qt6 and host C/C++ libraries. The published development binary relies on host runtime libraries and does not bundle a self-contained environment. When using Nix, run the helper within `nix develop` or ensure equivalent runtime dependencies are available.
-- **Platform support**: Linux only (X11 / Wayland).
-- **Checkout relocation**: The desktop entry (`loaf-dev.desktop`) records the absolute checkout path. If you move or rename the repository directory, re-run `./scripts/dev-loaf install-desktop`.
 
 ---
 
-## 🧱 Codebase Architecture
+## Codebase Architecture
 
-Loaf is organized into three clean layers:
+Loaf is organized into three layers:
 
 ```text
 loaf/
-├── src/                  # Pure-Rust & CXX-Qt engine
-│   ├── core.rs           # LoafCore QObject: drives, bookmarks, settings, background jobs, Open With
-│   ├── pane.rs           # LoafEngine: QAbstractListModel on worker threads with live inotify updates
-│   ├── fsops.rs          # Threaded copy, move, delete with cancel and progress callbacks
-│   ├── trash.rs          # FreeDesktop trash spec with removable drive ($topdir/.Trash-$uid) support
-│   ├── watcher.rs        # inotify directory and device monitoring
-│   ├── apps.rs           # Cached desktop entries and MIME associations
-│   ├── archive.rs        # Safe extraction and compression (zip, 7z, tar, cpio)
-│   ├── drives.rs         # Storage drive discovery and UDisks2 integration
-│   ├── icons.rs          # Icon theme resolution and XDG data lookup
-│   ├── listing.rs        # Directory listing, natural sorting, and hidden file logic
-│   └── xdg.rs            # Localized XDG user dirs, GTK bookmarks, recently-used.xbel, scripts
-├── cpp/                  # Native C++ bridges and async providers
-│   ├── thumbnails.cpp    # QQuickAsyncImageProvider (image://thumb/...) running on QThreadPool
-│   └── native.cpp        # D-Bus single instance, system clipboard interop, MIME detection
+├── cpp/
+│   ├── src/
+│   │   ├── main.cpp      # Entry point: CLI, single instance, QML engine
+│   │   ├── core/         # CLoafCore, CSettingsStore, CUndoStack, startup, helpers
+│   │   ├── fs/           # CFilePaneModel, CDirectoryScanner, CFolderWatcher, CFileOperationRunner, CTrashService, CArchiveService, CSearchService
+│   │   ├── desktop/      # CNativeBridge, CThumbnailProvider, CDesktopIntegration, CDriveManager, CIconResolver, CFileInfoProvider, CThemeEngine, CPortalService
+│   │   ├── network/      # CNetworkService (SMB/WebDAV/rclone), CMtpService, CShareService
+│   │   └── graphics/     # CQrCodeItem, CSelectionOverlayItem, CThroughputGraphItem
+│   ├── m3shapes/         # M3Shapes QML plugin
+│   ├── pch/              # Precompiled header (loaf_pch.hpp)
+│   └── tests/            # Qt Test unit test suite
+├── shaders/              # GLSL #version 440 fragment shaders compiled with Qt Shader Baker
 └── qml/                  # Material 3 Expressive QML Interface
     ├── main.qml          # App shell, global shortcuts, dialog routing, top navigation bar
     ├── FilePane.qml      # Primary file view pane: tabs, split view (F3), grid/list views
     ├── Sidebar.qml       # Collapsible navigation rail: places, drives, bookmarks, trash
-    ├── QuickLook.qml     # Spacebar file preview modal with syntax highlighting & media inspection
-    ├── SettingsView.qml  # Preferences panel (Interface, Behavior, Accessibility, Experimental, About)
+    ├── QuickLook.qml     # Spacebar file preview modal
+    ├── SettingsView.qml  # Preferences panel
     ├── PCView.qml        # "This PC" storage drive cards and frequent directory dashboard
-    ├── ConflictDialog.qml# File transfer conflict resolution dialog (side-by-side comparison)
-    ├── Theme.qml         # Material 3 tokens, dynamic palettes, Pywal/Matugen integration
-    └── components/       # Reusable Material 3 design components (LoafButton, LoafMenu, etc.)
+    ├── ConflictDialog.qml# File transfer conflict resolution dialog
+    ├── Theme.qml         # Material 3 tokens, dynamic palettes, wallpaper extraction
+    ├── shaders/          # QML ShaderEffect wrappers
+    └── components/       # Reusable Material 3 design components
 ```
 
 ---
 
-## 🎨 Design & Coding Guidelines
+## Design & Coding Guidelines
 
 ### 1. Material 3 Expressive Design
-- Loaf strictly adheres to Material 3 Expressive aesthetics: generous paddings, pill-shaped tags, rounded surface containers (`theme.radiusXl`), and smooth spring/cubic transitions.
+- Loaf adheres to Material 3 Expressive aesthetics: generous paddings, pill-shaped tags, rounded surface containers (`theme.radiusXl`), and smooth spring/cubic transitions.
 - Every animation must respect `theme.animate` (which honors the user's Reduce Motion and Low-Power settings).
 - Use reusable components in `qml/components/` (`LoafButton`, `LoafMenu`, `LoafSwitch`, `LoafSegmented`, `LoafDialog`, `LoafCard`) rather than hand-rolling one-off UI primitives.
 
 ### 2. Performance & Responsiveness
-- **Never block the main UI thread**: Filesystem I/O, thumbnail generation, large directory scans, and compression must run on worker threads or async providers.
-- **Image Thumbnails**: All thumbnails use `image://thumb/...` through the native `QQuickAsyncImageProvider`. Always specify an explicit `sourceSize` on `Image` items to avoid decoding full-resolution raw photos into RAM.
-- **QML Layouts**: Avoid circular height/width references in QML items (e.g. making an item's `height` depend on a parent view's `contentHeight`), as this causes binding loops and crash hazards.
+- **Never block the main UI thread**: Filesystem I/O, thumbnail generation, large directory scans, drive queries, and compression must run on worker threads or async providers.
+- **Image Thumbnails**: All thumbnails use `image://thumb/...` through the native `QQuickAsyncImageProvider`. Always specify an explicit `sourceSize` on `Image` items.
+- **QML Layouts**: Avoid circular height/width references in QML items.
 
 ### 3. Broad Linux Distribution Portability
-- **Never hardcode Nix store paths** or distro-specific paths in code or packaging. Use `util::which("binary")` for runtime discovery.
-- Keep dependencies lean and optional where possible (e.g. 7-Zip, ffmpegthumbnailer, and secret-tool are optional runtime enhancements; Loaf degrades gracefully when they are absent).
+- **Never hardcode Nix store paths** or distro-specific paths in code or packaging. Use runtime `PATH` discovery.
+- Keep optional runtime tools (7-Zip, ffmpegthumbnailer, secret-tool, cloudflared) non-fatal when absent.
 
 ### 4. Comments
 Comments are for the next person reading the code. Write them like a person would, and only where they add something.
-- **Explain why, not what.** A comment should say what the code can't: the reason for a choice, a constraint, a gotcha, or the spec it follows. Don't restate the line below it (`// Spawn the server thread`).
-- **Describe the code as it is now.** No history or changelog notes (`no longer`, `previously`, `now uses`, `the old version`). That belongs in the commit message.
+- **Explain why, not what.** A comment should say what the code can't: the reason for a choice, a constraint, a gotcha, or the spec it follows.
+- **Describe the code as it is now.** No history or changelog notes.
 - **No issue or PR numbers.** Put those in the commit message or PR description.
-- **Keep it plain.** Short, normal sentences. No Title Case banners (`// Left Navigation Rail`), no all-caps or exclamation marks for emphasis, no filler like `simply`, `robust`, `seamless`, `gracefully` or `ensures that`.
+- **Keep it plain.** Short, normal sentences.
 - **Delete instead of patching.** If a comment goes stale or stops being useful, remove it.
-- **If you used AI**, check its comments too: it tends to narrate the code and the change it just made. Rewrite or remove those before opening the PR.
 
 ---
 
-## 🧪 Testing Your Changes
+## Testing Your Changes
 
 Before submitting your PR, verify:
 
-1. **Backend Tests**: Run `cargo test` to ensure all pure-Rust unit tests pass:
+1. **Backend Tests**: Run the Qt Test suite:
    ```bash
-   cargo test
+   cmake --preset debug
+   cmake --build --preset debug -- -j 2
+   ctest --preset debug --output-on-failure
    ```
-2. **Formatting**: Ensure your code follows formatting standards:
+2. **Formatting & Static Analysis**:
    ```bash
-   cargo fmt --check
-   cargo clippy
+   cmake --build --preset debug --target format_check
+   cmake --preset asan && cmake --build --preset asan -- -j 2 && ctest --preset asan --output-on-failure
    ```
 3. **Runtime Check**: Launch Loaf and ensure there are no QML warnings or console errors in `stdout` / `stderr`:
    ```bash
-   ./target/debug/loaf
+   ./build/debug/loaf
    ```
 
 ---
 
-## 💡 Feature Ideas & Roadmap
+## Feature Ideas & Roadmap
 
 Check [`TODO.md`](./TODO.md) before submitting large feature suggestions to see existing roadmap items, community requests, and planned view experiments.
-
-If you have questions or want to discuss an architectural change before writing code, feel free to open a Discussion on GitHub or to message me on Discord (m_uvex)!

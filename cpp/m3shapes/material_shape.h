@@ -3,16 +3,18 @@
 #include "m3shapes/morph.h"
 #include "m3shapes/shapes.h"
 
-#include <QColor>
-#include <QEasingCurve>
-#include <QQuickItem>
-#include <QVariantAnimation>
+#include "qcolor.h"
+#include "qeasingcurve.h"
+#include "qqmlintegration.h"
+#include "qquickitem.h"
+#include "qvariantanimation.h"
 
 namespace m3shapes {
 
 class MaterialShape : public QQuickItem
 {
     Q_OBJECT
+    QML_NAMED_ELEMENT(MaterialShape)
     Q_PROPERTY(Shape shape READ shape WRITE setShape NOTIFY shapeChanged)
     Q_PROPERTY(Shape fromShape READ fromShape WRITE setFromShape NOTIFY fromShapeChanged)
     Q_PROPERTY(Shape toShape READ toShape WRITE setToShape NOTIFY toShapeChanged)

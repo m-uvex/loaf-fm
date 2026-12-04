@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: "Release tag (e.g. v0.2.0)"
+        description: "Release tag (e.g. v0.6.0)"
         required: false
         default: ""
 
@@ -23,50 +23,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - name: Install Nix
+        uses: DeterminateSystems/determinate-nix-action@v3
 
-      - name: Rust cache
-        uses: Swatinem/rust-cache@v2
-
-      - name: Install Qt6 and packaging dependencies
+      - name: Install packaging tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
-            build-essential \
-            cmake \
-            ninja-build \
-            mold \
-            pkg-config \
-            qt6-base-dev \
-            qt6-declarative-dev \
-            qt6-l10n-tools \
-            libqt6quick6 \
-            qml6-module-qtquick \
-            qml6-module-qt5compat-graphicaleffects \
-            qml6-module-qtquick-controls \
-            qml6-module-qtquick-layouts \
-            qml6-module-qtquick-templates \
-            qml6-module-qtquick-shapes \
-            qml6-module-qtquick-window \
-            libgl1-mesa-dev \
-            libxkbcommon-dev \
-            libvulkan-dev \
-            libfuse2 \
-            desktop-file-utils \
-            rpm \
-            dpkg-dev \
-            zstd
-          echo "LRELEASE=/usr/lib/qt6/bin/lrelease" >> "$GITHUB_ENV"
+          sudo apt-get install -y desktop-file-utils rpm dpkg-dev zstd libfuse2
 
-      - name: Build release binary
-        run: cargo build --release
+      - name: Build production binary
+        run: nix develop --command bash -lc 'cmake --preset production && cmake --build --preset production -- -j 2'
 
       - name: Build distribution packages
-        run: bash packaging/build-packages.sh
+        run: nix develop --command bash packaging/build-packages.sh
 
       - name: Build standalone AppImage
-        run: bash packaging/build-appimage.sh
+        run: nix develop --command bash packaging/build-appimage.sh
 
       - name: Determine tag name
         id: tag
@@ -76,7 +48,7 @@ jobs:
           elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
             echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
           else
-            VERSION=$(grep -m1 '^version = ' Cargo.toml | cut -d '"' -f2)
+            VERSION=$(grep -m1 -E '^\s*VERSION\s+[0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt | awk '{print $2}')
             echo "tag=v${VERSION}" >> $GITHUB_OUTPUT
           fi
 

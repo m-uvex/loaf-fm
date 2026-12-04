@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 Item {
     id: root

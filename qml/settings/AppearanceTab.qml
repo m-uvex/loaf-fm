@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 ColumnLayout {
     id: root
@@ -163,31 +163,6 @@ ColumnLayout {
                 }
             }
         }
-
-        SettingDivider { visible: paletteRow.visible && wallpaperSourceRow.visible }
-
-        SettingRow {
-            id: wallpaperSourceRow
-            visible: root.matchPalette && theme.accentName === "wallpaper"
-                && theme.availableWallpaperPaletteSources.length > 0
-            icon: "image"
-            title: qsTr("Wallpaper palette source")
-            subtitle: qsTr("Where the wallpaper colors are read from")
-
-            LoafSelect {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact)
-                    ? 180
-                    : 260
-                accessibleName: qsTr("Wallpaper palette source")
-                options: [
-                    { value: "auto", label: qsTr("Automatic") }
-                ].concat(theme.availableWallpaperPaletteSources.map(function (s) {
-                    return { value: s.id, label: s.label };
-                }))
-                value: theme.wallpaperPaletteSource
-                onSelected: function (v) { theme.wallpaperPaletteSource = v; }
-            }
-        }
     }
 
     // Surfaces: window translucency and outlines
@@ -203,7 +178,7 @@ ColumnLayout {
             title: qsTr("Background opacity")
             subtitle: theme.lowPower
                 ? qsTr("Disabled in low-power mode")
-                : (theme.backgroundOpacity < 0.999 && !nativeBridge.alphaBuffer
+                : (theme.backgroundOpacity < 0.999 && !NativeBridge.alphaBuffer
                     ? qsTr("Restart Loaf to apply transparency")
                     : qsTr("Lets the desktop show through"))
 

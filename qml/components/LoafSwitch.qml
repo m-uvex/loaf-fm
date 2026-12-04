@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 // LoafSwitch -- Material 3 switch row (label left, springy thumb right).
 Item {

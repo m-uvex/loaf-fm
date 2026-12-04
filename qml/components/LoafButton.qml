@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 // LoafButton -- Material 3 Expressive button.
 // variant: "text" | "filled" | "tonal" | "outlined" | "elevated" | "danger"

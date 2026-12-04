@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import app.loaf
+import Loaf
 
 // LoafTooltip -- the one hover tooltip used across the app.
 //

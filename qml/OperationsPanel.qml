@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic as Basic
 import M3Shapes
-import app.loaf
+import Loaf
+import "shaders"
 
 // Bottom-right progress pill for running file operations; click to expand
 // the list, each entry can be cancelled.
@@ -79,29 +80,15 @@ Item {
                 }
             }
 
-            Canvas {
+            CircularProgress {
                 id: ring
                 anchors.fill: parent
-                property real progress: panel.ops.length > 0 ? panel.ops[0].progress : 0
-                property color trackColor: theme.outlineAlpha(theme.outlineVariant)
-                property color progressColor: theme.primary
-                onProgressChanged: requestPaint()
-                onTrackColorChanged: requestPaint()
-                onProgressColorChanged: requestPaint()
-                onPaint: {
-                    var ctx = getContext("2d");
-                    ctx.reset();
-                    ctx.lineWidth = 3;
-                    ctx.strokeStyle = trackColor;
-                    ctx.beginPath();
-                    ctx.arc(12, 12, 9, 0, Math.PI * 2);
-                    ctx.stroke();
-                    ctx.strokeStyle = progressColor;
-                    ctx.beginPath();
-                    var p = progress < 0 ? 0.25 : progress;
-                    ctx.arc(12, 12, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
-                    ctx.stroke();
-                }
+                progress: panel.ops.length > 0 ? panel.ops[0].progress : 0
+                trackColor: theme.outlineAlpha(theme.outlineVariant)
+                activeColor: theme.primary
+                thickness: 3
+                lowPower: !theme.animate
+
                 RotationAnimator on rotation {
                     running: panel.visible && ring.progress < 0 && theme.animate
                     from: 0; to: 360; duration: 1000; loops: Animation.Infinite

@@ -1,11 +1,10 @@
 # RPM spec for Loaf (Fedora / RHEL / openSUSE-compatible).
 #
-# Build from a source tarball (needs network access for crates.io unless the
-# crates are vendored):
-#   git archive --prefix=loaf-0.2.0/ -o ~/rpmbuild/SOURCES/loaf-0.2.0.tar.gz HEAD
+# Build from a source tarball:
+#   git archive --prefix=loaf-0.6.0/ -o ~/rpmbuild/SOURCES/loaf-0.6.0.tar.gz HEAD
 #   rpmbuild -ba packaging/rpm/loaf.spec
 #
-# Or package an already built binary (target/release/loaf) without
+# Or package an already built binary (build/production/loaf) without
 # compiling again:
 #   rpmbuild -bb --define "_prebuilt 1" --define "_sourcedir $PWD" packaging/rpm/loaf.spec
 
@@ -13,78 +12,73 @@
 %define _prefix /usr
 
 Name:           loaf
-Version:        0.3.0
+Version:        0.6.0
 Release:        1%{?dist}
-Summary:        Material 3 Expressive file manager built with Rust and Qt 6
+Summary:        Material 3 Expressive file manager built with C++26, Qt 6.12, QML, and GLSL
 License:        MIT
 URL:            https://github.com/m-uvex/loaf-fm
 Source0:        %{name}-%{version}.tar.gz
 
 %if 0%{!?_prebuilt:1}
-BuildRequires:  cargo
-BuildRequires:  rust
-BuildRequires:  gcc-c++
-BuildRequires:  cmake
+BuildRequires:  gcc-c++ >= 16
+BuildRequires:  cmake >= 3.28
+BuildRequires:  ninja-build
 BuildRequires:  pkgconfig
-BuildRequires:  qt6-qtbase-devel
-BuildRequires:  qt6-qtbase-private-devel
-BuildRequires:  qt6-qtdeclarative-devel
+BuildRequires:  qrencode-devel
+BuildRequires:  qt6-qtbase-devel >= 6.12
+BuildRequires:  qt6-qtdeclarative-devel >= 6.12
+BuildRequires:  qt6-qtshadertools-devel >= 6.12
+BuildRequires:  qt6-qtsvg-devel >= 6.12
+BuildRequires:  qt6-qttools-devel >= 6.12
 %endif
 BuildRequires:  desktop-file-utils
 
-Requires:       qt6-qtbase-gui
-Requires:       qt6-qtdeclarative
-Requires:       qt6-qtsvg
+Requires:       qrencode-libs
+Requires:       qt6-qtbase-gui >= 6.12
+Requires:       qt6-qtdeclarative >= 6.12
+Requires:       qt6-qtsvg >= 6.12
 Requires:       hicolor-icon-theme
 Requires:       gvfs
 %if 0%{?suse_version}
-Requires:       qt6-qt5compat-imports
 Requires:       gvfs-backend-samba
 %else
-Requires:       qt6-qt5compat
 Requires:       gvfs-smb
 %endif
 Recommends:     qt6-qtwayland
-# Archives: 7-Zip handles zip/7z/rar/iso and encrypted archives.
 Recommends:     (7zip or p7zip)
 Recommends:     tar
 Recommends:     zstd
-# Drives: mount, eject, unlock encrypted (LUKS) volumes, rename labels.
 Recommends:     udisks2
-# Video / PDF thumbnails through the freedesktop thumbnailer system.
 Recommends:     ffmpegthumbnailer
 Suggests:       evince-thumbnailer
-# Open files with their default application, remember passwords.
 Recommends:     xdg-utils
 Recommends:     libsecret
 Suggests:       polkit
 
 %description
-Loaf is a fast file manager for Linux with a Material 3 Expressive design:
-tabs and split view, background file operations with progress and undo,
-the freedesktop trash (including trash folders on other drives), archive
-browsing and extraction, thumbnails shared with other file managers,
-GTK bookmarks, Recent and Starred files, and a low-power mode for older
-computers.
+Loaf is a fast file manager for Linux with a Material 3 Expressive design
+built with C++26, Qt 6.12 Quick/QML, and GLSL shaders: tabs and split view,
+background file operations with progress and undo, freedesktop trash,
+archive browsing and extraction, shared thumbnails, GTK bookmarks, Recent
+and Starred files, and a low-power mode for older computers.
 
 %prep
 %if 0%{?_prebuilt:1}
-# Prebuilt: take the binary and assets straight from the checkout.
 %setup -q -c -T -n %{name}-%{version}
 cp -a "%{_sourcedir}/packaging" "%{_sourcedir}/README.md" "%{_sourcedir}/LICENSE" "%{_sourcedir}/THIRD-PARTY-LICENSES.md" .
-install -Dm755 "%{_sourcedir}/target/release/loaf" target/release/loaf
+install -Dm755 "%{_sourcedir}/build/production/loaf" build/production/loaf
 %else
 %autosetup -n %{name}-%{version}
 %endif
 
 %build
 %if 0%{!?_prebuilt:1}
-export QMAKE=%{_libdir}/qt6/bin/qmake
-cargo build --release --locked
+cmake --preset production -DCMAKE_INSTALL_PREFIX=%{_prefix}
+cmake --build --preset production
 %endif
 
 %install
-install -Dm755 target/release/loaf %{buildroot}%{_bindir}/loaf
+install -Dm755 build/production/loaf %{buildroot}%{_bindir}/loaf
 install -Dm644 packaging/assets/loaf.desktop %{buildroot}%{_datadir}/applications/loaf.desktop
 install -Dm644 packaging/assets/loaf.portal %{buildroot}%{_datadir}/xdg-desktop-portal/portals/loaf.portal
 install -Dm644 packaging/assets/org.freedesktop.impl.portal.desktop.loaf.service %{buildroot}%{_datadir}/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service
@@ -111,8 +105,5 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/loaf.desktop
 %{_datadir}/licenses/%{name}/
 
 %changelog
-* Mon Oct 26 2026 Loaf contributors - 0.2.0-1
-- Release v0.2.0: SMB network shares, P2P Cloudflare sharing, tab/split view, batch rename, and asynchronous thumbnail pipeline.
-
-* Tue Oct 20 2026 Loaf contributors - 0.1.0-1
-- First RPM package.
+* Fri Dec 05 2026 Loaf contributors - 0.6.0-1
+- Pure C++26 / Qt 6.12 / QML / GLSL native rewrite; removed Rust, Cargo, cxx-qt, and Qt5Compat.

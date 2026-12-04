@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 // LoafMenuItem -- a single Material 3 Expressive menu row.
 // Self-contained: never references an external menu id.

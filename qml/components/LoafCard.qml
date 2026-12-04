@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 // LoafCard -- Material 3 surface card with an optional outline and hover state.
 Rectangle {

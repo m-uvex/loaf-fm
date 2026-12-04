@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import app.loaf
+import Loaf
 
 RadioButton {
     id: control

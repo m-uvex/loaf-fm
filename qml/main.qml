@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 import "components"
 
 ApplicationWindow {
@@ -11,7 +11,7 @@ ApplicationWindow {
     minimumWidth: 640
     minimumHeight: 420
     background: null
-    title: (nativeBridge.isAdmin ? qsTr("[Administrator] ") : "") + "Loaf - " + (activeView === "settings"
+    title: (NativeBridge.isAdmin ? qsTr("[Administrator] ") : "") + "Loaf - " + (activeView === "settings"
         ? qsTr("Settings")
         : activeView === "pc" ? (core.pc_name || core.hostname || qsTr("This PC"))
         : (engine.is_searching_everywhere ? qsTr("Search") : engine.current_dir_name))
@@ -20,7 +20,7 @@ ApplicationWindow {
 
     // Portal activation (--portal) starts without a main window; it shows
     // up when a normal open request arrives.
-    readonly property bool portalOnly: nativeBridge.portalOnly
+    readonly property bool portalOnly: NativeBridge.portalOnly
     visible: !portalOnly
 
     // Mirror the whole layout for right-to-left languages.
@@ -535,7 +535,7 @@ ApplicationWindow {
     }
 
     function refreshCutSet() {
-        var c = nativeBridge.clipboardFiles();
+        var c = NativeBridge.clipboardFiles();
         var s = {};
         if (c.cut) {
             for (var i = 0; i < c.paths.length; ++i)
@@ -562,7 +562,7 @@ ApplicationWindow {
     }
 
     Connections {
-        target: nativeBridge
+        target: NativeBridge
         function onClipboardChanged() {
             window.mtpClipboardPaths = [];
             window.mtpClipboardCut = false;
@@ -680,7 +680,7 @@ ApplicationWindow {
             return;
         if (engine.location_kind === "mtp") {
             if (cut && engine.read_only) return;
-            nativeBridge.setClipboardFiles(paths, cut);
+            NativeBridge.setClipboardFiles(paths, cut);
             mtpClipboardPaths = paths.slice();
             mtpClipboardCut = cut;
             var selected = {};
@@ -689,7 +689,7 @@ ApplicationWindow {
             toast("info", qsTr("%n phone item(s) copied to Loaf's clipboard", "", paths.length))
             return;
         }
-        nativeBridge.setClipboardFiles(paths, cut);
+        NativeBridge.setClipboardFiles(paths, cut);
         toast("info", cut ? qsTr("%n item(s) cut", "", paths.length) : qsTr("%n item(s) copied", "", paths.length));
     }
 
@@ -697,7 +697,7 @@ ApplicationWindow {
         var paths = selectedPaths();
         if (paths.length === 0)
             paths = [engine.current_path];
-        nativeBridge.setClipboardText(paths.join("\n"));
+        NativeBridge.setClipboardText(paths.join("\n"));
         toast("info", qsTr("Path copied"));
     }
 
@@ -706,14 +706,14 @@ ApplicationWindow {
             transfer(mtpClipboardPaths.slice(), dest, mtpClipboardCut ? "move" : "copy", mtpClipboardCut);
             return;
         }
-        var c = nativeBridge.clipboardFiles();
+        var c = NativeBridge.clipboardFiles();
         if (!c.paths || c.paths.length === 0 || !dest)
             return;
         transfer(c.paths, dest, c.cut ? "move" : "copy", c.cut);
     }
 
     function afterCutPaste() {
-        nativeBridge.clearClipboardIfOurs();
+        NativeBridge.clearClipboardIfOurs();
     }
 
     // Starts a copy/move, asking first when names clash. `fromCut` is set
@@ -741,7 +741,7 @@ ApplicationWindow {
 
     function canLinkDrop(paths, destDir) {
         return paths && paths.length > 0 && destDir && destDir.indexOf("/") === 0
-            && nativeBridge.isDirectory(destDir) && nativeBridge.isWritable(destDir)
+            && NativeBridge.isDirectory(destDir) && NativeBridge.isWritable(destDir)
             && paths.every(function(path) { return path.indexOf("/") === 0; });
     }
 
@@ -751,7 +751,7 @@ ApplicationWindow {
             return false;
         }
         if (destDir.indexOf("/") === 0) {
-            if (!nativeBridge.isWritable(destDir) || !nativeBridge.isDirectory(destDir)) {
+            if (!NativeBridge.isWritable(destDir) || !NativeBridge.isDirectory(destDir)) {
                 if (drop) drop.accept(Qt.IgnoreAction);
                 return false;
             }
@@ -768,13 +768,13 @@ ApplicationWindow {
             if (drop) drop.accept(Qt.IgnoreAction);
             return false;
         }
-        var rightButton = isInternal ? dragManager.isRmb : !!(nativeBridge.dropButtons() & Qt.RightButton);
+        var rightButton = isInternal ? dragManager.isRmb : !!(NativeBridge.dropButtons() & Qt.RightButton);
         if (rightButton) {
             if (drop) drop.accept(acknowledgement);
             window.showRmbDropMenu(px, py, paths, destDir, supported);
             return true;
         }
-        var asCopy = isInternal ? dragManager.asCopy : !!(nativeBridge.dropModifiers() & Qt.ControlModifier);
+        var asCopy = isInternal ? dragManager.asCopy : !!(NativeBridge.dropModifiers() & Qt.ControlModifier);
         var mode = asCopy ? ((supported & Qt.CopyAction) ? "copy" : "")
             : ((supported & Qt.MoveAction) ? "move"
                 : ((supported & Qt.CopyAction) ? "copy" : (canLink ? "link" : "")));
@@ -1000,7 +1000,7 @@ ApplicationWindow {
             else if (loc.indexOf("~/") === 0)
                 loc = core.user_dir("HOME") + loc.substring(1);
             if (loc.indexOf("/") === 0 && loc.indexOf("trash:") !== 0 && loc.indexOf("recent:") !== 0 && loc.indexOf("starred:") !== 0 && loc.indexOf("archive://") !== 0) {
-                if (!nativeBridge.isDirectory(loc))
+                if (!NativeBridge.isDirectory(loc))
                     return "";
                 return loc;
             }
@@ -1149,7 +1149,7 @@ ApplicationWindow {
 
     // geometryOnly: started with explicit paths, so open just those.
     function restoreSession(geometryOnly) {
-        if (core.get_setting("restoreSession") === "false" || nativeBridge.isAdmin)
+        if (core.get_setting("restoreSession") === "false" || NativeBridge.isAdmin)
             return false;
         var raw = core.get_setting("session");
         if (!raw)
@@ -1251,9 +1251,9 @@ ApplicationWindow {
     Component.onCompleted: {
         viewPrefs.load();
         refreshCutSet();
-        var pending = nativeBridge.takePendingOpen();
+        var pending = NativeBridge.takePendingOpen();
         var restored = restoreSession(pending.length > 0);
-        if (nativeBridge.startupMode === "mini") {
+        if (NativeBridge.startupMode === "mini") {
             sidebar.expanded = false;
             viewPrefs.setZoom(1);
         }
@@ -1503,8 +1503,8 @@ ApplicationWindow {
                 pane0.engine.refresh();
                 if (pane1Loader.item) pane1Loader.item.engine.refresh();
                 if (ok && r.mode === "move") {
-                    var clip = nativeBridge.clipboardFiles();
-                    if (clip.cut && JSON.stringify(clip.paths) === JSON.stringify(r.sources)) nativeBridge.clearClipboardIfOurs();
+                    var clip = NativeBridge.clipboardFiles();
+                    if (clip.cut && JSON.stringify(clip.paths) === JSON.stringify(r.sources)) NativeBridge.clearClipboardIfOurs();
                 }
                 if (ok && r.mode === "move" && JSON.stringify(r.sources) === JSON.stringify(window.mtpClipboardPaths)) {
                     window.mtpClipboardPaths = [];
@@ -1567,7 +1567,7 @@ ApplicationWindow {
                 window.toast("error", qsTr("Could not share via link: %1").arg(text));
         }
         onRclone_link_ready: function(url) {
-            nativeBridge.setClipboardText(url);
+            NativeBridge.setClipboardText(url);
             window.toast("info", qsTr("rclone link copied to clipboard"));
         }
         onStarred_changed: {
@@ -1683,7 +1683,7 @@ ApplicationWindow {
 
             Rectangle {
                 id: adminBadge
-                visible: nativeBridge.isAdmin
+                visible: NativeBridge.isAdmin
                 Layout.preferredWidth: adminRow.implicitWidth + 24
                 Layout.preferredHeight: 42
                 radius: theme.pillRadius(width, height)
@@ -2459,7 +2459,7 @@ ApplicationWindow {
                 id: sidebar
                 Layout.fillHeight: true
                 Layout.preferredWidth: implicitWidth
-                Behavior on Layout.preferredWidth { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on Layout.preferredWidth { enabled: theme.animate && !sidebar.resizing; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                 activeId: {
                     if (window.activeView === "settings")
                         return "settings";
@@ -2589,7 +2589,7 @@ ApplicationWindow {
                         insertionIndex = -1;
                     }
                     function beginReorder(index, x, y) {
-                        nativeBridge.cancelScrollAnimation();
+                        NativeBridge.cancelScrollAnimation();
                         var item = itemAtIndex(index);
                         grabOffset = item ? x + contentX - item.x : 0;
                         pressedTab = index;
@@ -3341,7 +3341,7 @@ ApplicationWindow {
         if (item.is_dir) {
             m.push({ text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(item.path); } });
         }
-        m.push({ text: qsTr("Copy Location"), icon: "link", separatorBefore: true, action: function() { nativeBridge.setClipboardText(paths.join("\n")); } });
+        m.push({ text: qsTr("Copy Location"), icon: "link", separatorBefore: true, action: function() { NativeBridge.setClipboardText(paths.join("\n")); } });
         m.push({ text: qsTr("Properties"), icon: "info", action: function() { window.showProperties(paths); } });
         contextMenu.model = m;
         contextMenu.openAt(mx, my);
@@ -3369,7 +3369,7 @@ ApplicationWindow {
                 if (single) m.push({ text: qsTr("Rename…"), icon: "pencil-simple", shortcut: "F2", action: function() { pane.startRename(); } });
                 m.push({ text: qsTr("Delete Permanently"), icon: "trash", danger: true, action: function() { window.deleteSelection(); } });
             }
-            m.push({ text: qsTr("Copy Location"), icon: "link", action: function() { nativeBridge.setClipboardText(paths.join("\n")); } });
+            m.push({ text: qsTr("Copy Location"), icon: "link", action: function() { NativeBridge.setClipboardText(paths.join("\n")); } });
             window.openContextMenu(m, mx, my);
             return;
         }
@@ -3435,7 +3435,7 @@ ApplicationWindow {
 
             m.push({ text: qsTr("Cut"), icon: "scissors", shortcut: "Ctrl+X", itemKey: "cut", separatorBefore: true, action: function() { window.copySelection(true); } });
             m.push({ text: qsTr("Copy"), icon: "copy", shortcut: "Ctrl+C", itemKey: "copy", action: function() { window.copySelection(false); } });
-            if (item.is_dir && single && nativeBridge.clipboardHasFiles())
+            if (item.is_dir && single && NativeBridge.clipboardHasFiles())
                 m.push({ text: qsTr("Paste Into Folder"), icon: "clipboard", itemKey: "paste", action: function() { window.pasteInto(item.path); } });
             m.push({ text: qsTr("Copy Path"), icon: "copy-simple", shortcut: theme.shortcutFor("copyPath"), itemKey: "copy_path", action: function() { window.copyPathOfSelection(); } });
             if (single)
@@ -3514,7 +3514,7 @@ ApplicationWindow {
                             text: qsTr("Copy Remote Path (%1)").arg(rcCtx.remote),
                             icon: "copy-simple",
                             action: function() {
-                                nativeBridge.setClipboardText(rcCtx.remote_path);
+                                NativeBridge.setClipboardText(rcCtx.remote_path);
                                 window.toast("info", qsTr("Remote path copied"));
                             }
                         });
@@ -3596,7 +3596,7 @@ ApplicationWindow {
                 m.push({ text: qsTr("Scripts"), icon: "scroll", itemKey: "scripts", submenu: menuFromTree(scripts, function(script) {
                     core.run_script(script, kind === "dir" ? pane.engine.current_path : item.parent_path, JSON.stringify(paths));
                 }) });
-            if (!nativeBridge.isAdmin && item.is_dir && single)
+            if (!NativeBridge.isAdmin && item.is_dir && single)
                 m.push({ text: qsTr("Open as Administrator"), icon: "shield-check", itemKey: "admin", action: function() { core.open_as_admin(item.path, theme.fontFamily, theme.systemFontFactor); } });
 
             m.push({ text: qsTr("Move to Trash"), icon: "trash", shortcut: "Del", danger: true, itemKey: "delete", separatorBefore: true, action: function() { window.trashSelection(); } });
@@ -3658,7 +3658,7 @@ ApplicationWindow {
                 }) });
             }
             m.push({ text: qsTr("New…"), icon: "plus-circle", itemKey: "new", submenu: newSub });
-            if (nativeBridge.clipboardHasFiles() || window.mtpClipboardPaths.length > 0)
+            if (NativeBridge.clipboardHasFiles() || window.mtpClipboardPaths.length > 0)
                 m.push({ text: qsTr("Paste"), icon: "clipboard", shortcut: "Ctrl+V", itemKey: "paste", separatorBefore: true, action: function() { window.pasteInto(e.current_path); } });
         }
         if (e.item_count > 0) {
@@ -3677,7 +3677,7 @@ ApplicationWindow {
             var scripts = JSON.parse(core.scripts_json() || "[]");
             if (scripts.length > 0)
                 m.push({ text: qsTr("Scripts"), icon: "scroll", itemKey: "scripts", submenu: menuFromTree(scripts, function(script) { core.run_script(script, e.current_path, "[]"); }) });
-            if (!nativeBridge.isAdmin)
+            if (!NativeBridge.isAdmin)
                 m.push({ text: qsTr("Open as Administrator"), icon: "shield-check", itemKey: "admin", action: function() { core.open_as_admin(e.current_path, theme.fontFamily, theme.systemFontFactor); } });
             m.push({ text: qsTr("Properties"), icon: "info", itemKey: "properties", separatorBefore: true, action: function() { window.showProperties([e.current_path]); } });
         }
@@ -3721,8 +3721,8 @@ ApplicationWindow {
                 return;
             model = [
                 { text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(path); } },
-                { text: qsTr("Paste Into Folder"), icon: "clipboard", enabled: nativeBridge.clipboardHasFiles(), action: function() { window.pasteInto(path); } },
-                { text: qsTr("Copy Path"), icon: "copy-simple", action: function() { nativeBridge.setClipboardText(path); window.toast("info", qsTr("Path copied")); } },
+                { text: qsTr("Paste Into Folder"), icon: "clipboard", enabled: NativeBridge.clipboardHasFiles(), action: function() { window.pasteInto(path); } },
+                { text: qsTr("Copy Path"), icon: "copy-simple", action: function() { NativeBridge.setClipboardText(path); window.toast("info", qsTr("Path copied")); } },
                 { text: qsTr("Add to Sidebar"), icon: "push-pin", action: function() { core.add_bookmark(path); } },
                 { text: qsTr("Properties"), icon: "info", separatorBefore: true, action: function() { window.showProperties([path]); } }
             ];

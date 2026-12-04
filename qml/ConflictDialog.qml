@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 // Shown when pasting / dropping onto names that already exist.
 LoafDialog {

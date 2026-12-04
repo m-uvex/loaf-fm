@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 // Snackbar for short messages; "undo" messages carry an Undo button.
 Rectangle {

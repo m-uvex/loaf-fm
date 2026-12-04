@@ -2,7 +2,7 @@ import QtQuick
 import M3Shapes
 import QtQuick.Controls
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 import "components"
 
 // One file view (grid + list) bound to its own LoafEngine model. Used for
@@ -62,8 +62,8 @@ Item {
     LoafEngine {
         id: paneEngine
         onCurrent_pathChanged: {
-            if (typeof nativeBridge !== "undefined" && nativeBridge && "cancelScrollAnimation" in nativeBridge)
-                nativeBridge.cancelScrollAnimation();
+            if (typeof NativeBridge !== "undefined" && NativeBridge && "cancelScrollAnimation" in NativeBridge)
+                NativeBridge.cancelScrollAnimation();
             pane.clearSelection();
             pane.renamingPath = "";
             // Pending selections belong to the folder they were made for.
@@ -376,9 +376,9 @@ Item {
                 title: grp.title,
                 groupIndex: g,
                 y: currentY,
-                height: 28
+                height: pane.sectionHeaderH
             });
-            currentY += 28;
+            currentY += pane.sectionHeaderH;
             var count = grp.count;
             var start = grp.start;
             for (var offset = 0; offset < count; offset += c) {
@@ -790,7 +790,12 @@ Item {
     readonly property int iconBox: Math.round(46 * zoom)
     readonly property int cellW: Math.round(Math.max(124 * chromeScale, iconBox + 48))
     readonly property int cellH: Math.round(iconBox + 68 * chromeScale * theme.densityFactor)
-    readonly property int listRowH: Math.round(38 * Math.max(0.85, Math.min(1.3, zoom)) * theme.densityFactor)
+    readonly property int sectionHeaderH: 36
+    readonly property bool listHasDetail: paneEngine.location_kind === "recent" || paneEngine.location_kind === "starred" || paneEngine.location_kind === "trash" || paneEngine.location_kind === "search"
+    readonly property int listRowH: Math.max(
+        Math.round((listHasDetail ? 50 : 38) * Math.max(0.85, Math.min(1.3, zoom)) * theme.densityFactor),
+        Math.ceil(theme.fs(13) + (listHasDetail ? theme.fs(10) + 20 : 18))
+    )
     readonly property int iconSize: Math.round(42 * zoom)
     // Bookshelf covers follow the icon size; sqrt keeps the 4x-8x levels usable.
     readonly property int discWidth: Math.round(140 * Math.sqrt(zoom))
@@ -991,11 +996,14 @@ Item {
             // convex corners get a quadratic curve, and concave (inner) corners
             // get an arc from the neighbouring cells. Delegates only keep their
             // content and hover state, so no seam rectangles are needed.
-            Canvas {
+            SelectionOverlay {
                 id: selectionCanvas
                 anchors.fill: parent
                 z: 0
-                antialiasing: true
+                fillColor: theme.secondaryContainer
+                cornerRadius: ctxRadius()
+
+                function requestPaint() { paintSelection(); }
                 Connections {
                     target: theme
                     function onCornerRadiusChanged() { selectionCanvas.requestPaint(); }
@@ -1138,12 +1146,12 @@ Item {
                     for (var f = 1; f < visible.length; ++f) {
                         var fi = visible[f], fp = visible[f - 1];
                         if (itemY[fi] === undefined && fp === fi - 1 && itemY[fp] !== undefined)
-                            itemY[fi] = itemY[fp] + pitch + (sameGrp(fp, fi) ? 0 : 28);
+                            itemY[fi] = itemY[fp] + pitch + (sameGrp(fp, fi) ? 0 : pane.sectionHeaderH);
                     }
                     for (var b = visible.length - 2; b >= 0; --b) {
                         var bi = visible[b], bn = visible[b + 1];
                         if (itemY[bi] === undefined && bn === bi + 1 && itemY[bn] !== undefined)
-                            itemY[bi] = itemY[bn] - pitch - (sameGrp(bi, bn) ? 0 : 28);
+                            itemY[bi] = itemY[bn] - pitch - (sameGrp(bi, bn) ? 0 : pane.sectionHeaderH);
                     }
                     var ly = {};
                     var baseOffset = lv.y - lv.contentY;
@@ -1151,7 +1159,7 @@ Item {
                         var ki = visible[k];
                         var yVal = itemY[ki];
                         if (yVal === undefined)
-                            yVal = lv.originY + ki * pitch + (groups && groupOf[ki] >= 0 ? (groupOf[ki] + 1) * 28 : 0);
+                            yVal = lv.originY + ki * pitch + (groups && groupOf[ki] >= 0 ? (groupOf[ki] + 1) * pane.sectionHeaderH : 0);
                         ly[ki] = Math.round(baseOffset + yVal);
                     }
                     return {
@@ -1172,73 +1180,28 @@ Item {
                         + "," + Math.round(c.b * 255) + "," + c.a + ")";
                 }
 
-                property int paintErrors: 0
-                onPaint: {
-                    try { paintSelection(); } catch (e) {
-                        if (paintErrors++ < 3) console.error("selection paint failed: " + e + " / " + e.stack);
-                    }
-                }
-
                 function paintSelection() {
-                    var ctx = getContext("2d");
-                    ctx.clearRect(0, 0, width, height);
-                    if (pane.selectedCount <= 0)
+                    if (pane.selectedCount <= 0) {
+                        rectangles = [];
                         return;
+                    }
                     var visible = visibleIndices();
                     var sel = collectSelection(visible);
-                    paintBlock(ctx, sel, visible);
-                }
-
-                // Traces the outline of the selected cells and fills it.
-                function paintBlock(ctx, sel, visible) {
-                    // Every side of a selected cell that faces an unselected
-                    // cell becomes a directed edge (clockwise, interior on the
-                    // right). One row of slack on each side of the viewport
-                    // keeps shapes that leave the screen open instead of
-                    // closing them off at the edge.
                     var isList = pane.isList();
                     var cols = isList ? 1 : pane.cols();
-                    var segs = [];
-                    visible = visible || visibleIndices();
-                    // Neighbours only count when they are traced too, otherwise
-                    // the walk dead-ends and the fill gets cut off at the edge.
                     var traced = {};
                     for (var t = 0; t < visible.length; ++t)
                         traced[visible[t]] = true;
                     var listLayout = isList ? buildListLayout(visible, parseListGroups()) : null;
+                    var rects = [];
                     for (var k = 0; k < visible.length; ++k) {
                         var idx = visible[k];
                         if (!sel[idx])
                             continue;
                         var g = baseRect(idx, sel, cols, traced, listLayout);
-                        if (!g.up) segs.push([g.x0, g.y0, g.x1, g.y0]);
-                        if (!g.right) segs.push([g.x1, g.y0, g.x1, g.y1]);
-                        if (!g.down) segs.push([g.x1, g.y1, g.x0, g.y1]);
-                        if (!g.left) segs.push([g.x0, g.y1, g.x0, g.y0]);
+                        rects.push(Qt.rect(g.x0, g.y0, g.x1 - g.x0, g.y1 - g.y0));
                     }
-                    if (segs.length === 0)
-                        return;
-                    var loops = traceLoops(segs);
-                    var rad = ctxRadius();
-                    ctx.save();
-                    if (isList && pane.listView) {
-                        // Clip to listView so scrolled-up selections never bleed
-                        // into the header gap or behind listHeader.
-                        ctx.beginPath();
-                        ctx.rect(pane.listView.x, pane.listView.y, pane.listView.width, pane.listView.height);
-                        ctx.clip();
-                    }
-                    ctx.beginPath();
-                    for (var l = 0; l < loops.length; ++l)
-                        addLoop(ctx, loops[l], rad);
-
-                    ctx.fillStyle = cssColor(theme.secondaryContainer);
-                    ctx.fill();
-                    ctx.strokeStyle = cssColor(theme.primary);
-                    ctx.lineWidth = 1.5;
-                    ctx.lineJoin = "round";
-                    ctx.stroke();
-                    ctx.restore();
+                    rectangles = rects;
                 }
 
                 // Final rect of one row/index in canvas coordinates. Selected
@@ -1379,7 +1342,7 @@ Item {
                         if (groups) {
                             for (var g = 0; g < groups.length; ++g) {
                                 var grp = groups[g];
-                                var headerOffset = lv.originY + (g + 1) * 28;
+                                var headerOffset = lv.originY + (g + 1) * pane.sectionHeaderH;
                                 var min_i = Math.max(grp.start, Math.floor((topY - pitch - headerOffset) / pitch));
                                 var max_i = Math.min(grp.start + grp.count - 1, Math.ceil((bottomY + pitch - headerOffset) / pitch));
                                 for (var r = min_i; r <= max_i; ++r)
@@ -1979,7 +1942,7 @@ Item {
                 delegate: Item {
                     id: visualRowItem
                     width: groupedListView.width
-                    height: modelData.isHeader ? 28 : pane.cellH
+                    height: modelData.isHeader ? pane.sectionHeaderH : pane.cellH
 
                     // Header row
                     Item {
@@ -1989,6 +1952,8 @@ Item {
                             anchors.fill: parent
                             anchors.leftMargin: 12
                             anchors.rightMargin: 12
+                            anchors.topMargin: 6
+                            anchors.bottomMargin: 4
                             spacing: 8
                             Text {
                                 text: modelData.title || ""
@@ -2195,11 +2160,11 @@ Item {
                 id: listView
                 z: 1
                 anchors.top: listHeader.bottom
-                anchors.topMargin: 6
+                anchors.topMargin: 8
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                spacing: 3
+                spacing: 4
                 clip: true
                 cacheBuffer: theme.lowPower ? 0 : 400
                 reuseItems: true
@@ -2210,11 +2175,13 @@ Item {
                 section.delegate: Item {
                     required property string section
                     width: listView.width
-                    height: 28
+                    height: pane.sectionHeaderH
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 12
                         anchors.rightMargin: 12
+                        anchors.topMargin: 6
+                        anchors.bottomMargin: 4
                         spacing: 8
                         Text {
                             text: section
@@ -2334,7 +2301,7 @@ Item {
                                 try { groups = JSON.parse(paneEngine.groups_json()); } catch (e) { groups = []; }
                                 for (var g = 0; g < groups.length; ++g) {
                                     var grp = groups[g];
-                                    var headerOffset = listView.originY + (g + 1) * 28;
+                                    var headerOffset = listView.originY + (g + 1) * pane.sectionHeaderH;
                                     var min_i = Math.max(grp.start, Math.floor((y - headerOffset) / pitch));
                                     var max_i = Math.min(grp.start + grp.count - 1, Math.floor((y + h - headerOffset) / pitch));
                                     for (var r = min_i; r <= max_i; ++r) {
@@ -2557,12 +2524,13 @@ Item {
                             Loader {
                                 id: listNameLoader
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 26
+                                Layout.alignment: Qt.AlignVCenter
+                                Layout.preferredHeight: item ? item.implicitHeight : (row.detail.length > 0 ? 34 : 24)
                                 sourceComponent: pane.renamingPath === row.path ? listRename : listName
                                 Component {
                                     id: listName
                                     ColumnLayout {
-                                        spacing: 0
+                                        spacing: 2
                                         Text {
                                             Layout.fillWidth: true
                                             text: paneEngine.is_searching_everywhere ? (row.display_name || row.name) : row.name
@@ -2579,7 +2547,8 @@ Item {
                                             visible: row.detail.length > 0
                                             Layout.fillWidth: true
                                             text: row.detail
-                                            color: theme.textMuted
+                                            color: row.isSelected ? theme.secondaryContainerFg : theme.textMuted
+                                            opacity: row.isSelected ? 0.8 : 1.0
                                             font.pixelSize: theme.fs(10)
                                             font.weight: theme.fontWeight
                                             font.family: theme.fontFamily

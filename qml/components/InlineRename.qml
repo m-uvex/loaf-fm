@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import app.loaf
+import Loaf
 
 // In-place name editor (F2). Selects the name without its extension,
 // commits on Enter or when focus leaves, cancels on Escape.

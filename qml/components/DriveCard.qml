@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import M3Shapes
-import app.loaf
+import Loaf
 
 // DriveCard -- storage drive row for the PC dashboard, built on LoafListRow.
 // drive: { name, label, device, mountpoint, is_external, mounted, fs_type,

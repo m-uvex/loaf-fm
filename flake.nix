@@ -1,5 +1,5 @@
 {
-  description = "loaf - Material 3 Expressive file manager in Rust and QML";
+  description = "loaf - Material 3 Expressive file manager in C++26, Qt 6.12, QML, and GLSL";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -14,53 +14,38 @@
           qtEnv = pkgs.qt6.env "qt6-env" [
             pkgs.qt6.qtbase
             pkgs.qt6.qtdeclarative
-            pkgs.qt6.qt5compat
+            pkgs.qt6.qtshadertools
             pkgs.qt6.qtsvg
             pkgs.qt6.qtwayland
           ];
-        in pkgs.rustPlatform.buildRustPackage {
+        in pkgs.gcc16Stdenv.mkDerivation {
           pname = "loaf";
-          version = "0.5.1";
+          version = "0.6.0";
           src = ./.;
-          cargoLock = {
-            lockFile = ./Cargo.lock;
-          };
+
           nativeBuildInputs = with pkgs; [
-            pkg-config
             cmake
             ninja
             mold
+            pkg-config
             qt6.qttools
+            qt6.qtshadertools
             qt6.wrapQtAppsHook
           ];
-          RUSTFLAGS = "-C link-arg=-fuse-ld=mold";
-          dontUseCmakeConfigure = true;
-          dontUseNinjaBuild = true;
-          dontUseNinjaInstall = true;
+
           buildInputs = [
             qtEnv
             pkgs.libGL
+            pkgs.qrencode
             pkgs.p7zip
             pkgs.zip
             pkgs.shared-mime-info
           ];
-          QMAKE = "${qtEnv}/bin/qmake";
-          postPatch = ''
-            export QMAKE="${qtEnv}/bin/qmake"
-          '';
-          QT_PLUGIN_PATH = "${qtEnv}/lib/qt-6/plugins";
-          QML2_IMPORT_PATH = "${qtEnv}/lib/qt-6/qml";
-          LD_LIBRARY_PATH = "${pkgs.lib.makeLibraryPath [ qtEnv pkgs.libGL ]}";
-          XDG_DATA_DIRS = "${pkgs.shared-mime-info}/share";
-          postInstall = ''
-            install -Dm644 packaging/assets/loaf.desktop $out/share/applications/loaf.desktop
-            install -Dm644 packaging/assets/loaf.portal $out/share/xdg-desktop-portal/portals/loaf.portal
-            install -Dm644 packaging/assets/org.freedesktop.impl.portal.desktop.loaf.service $out/share/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service
-            substituteInPlace $out/share/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service \
-              --replace-fail "Exec=/usr/bin/loaf" "Exec=$out/bin/loaf"
-            mkdir -p $out/share/icons
-            cp -r packaging/assets/icons/hicolor $out/share/icons/
-          '';
+
+          cmakeFlags = [
+            "-DLOAF_PRODUCTION=ON"
+            "-DLOAF_ENABLE_TESTS=OFF"
+          ];
         };
     in
     (flake-utils.lib.eachDefaultSystem (system:
@@ -69,7 +54,7 @@
         qtEnv = pkgs.qt6.env "qt6-env" [
           pkgs.qt6.qtbase
           pkgs.qt6.qtdeclarative
-          pkgs.qt6.qt5compat
+          pkgs.qt6.qtshadertools
           pkgs.qt6.qtsvg
           pkgs.qt6.qtwayland
         ];
@@ -81,23 +66,23 @@
           program = "${self.packages.${system}.default}/bin/loaf";
         };
 
-        devShells.default = pkgs.mkShell {
+        devShells.default = (pkgs.mkShell.override { stdenv = pkgs.gcc16Stdenv; }) {
           nativeBuildInputs = with pkgs; [
-            pkg-config
             cmake
             ninja
+            pkg-config
             mold
-            rustc
-            cargo
-            rustfmt
-            clippy
+            ccache
+            clang-tools
             patchelf
             qt6.qttools
+            qt6.qtshadertools
           ];
 
           buildInputs = [
             qtEnv
             pkgs.libGL
+            pkgs.qrencode
             pkgs.p7zip
             pkgs.zip
             pkgs.shared-mime-info
@@ -105,20 +90,12 @@
 
           QMAKE = "${qtEnv}/bin/qmake";
           shellHook = ''
-            # qtbase's setup-hook exports QMAKE=<qtbase>/bin/qmake, which lacks
-            # modules like Qml (no libQt6Qml.prl). qt-build-utils runs qmake with
-            # env cleared, dropping QMAKEPATH, so point QMAKE at the qt6-env
-            # wrapper whose compiled-in prefix contains all modules.
             export QMAKE="${qtEnv}/bin/qmake"
-            case " ''${RUSTFLAGS:-} " in
-              *-fuse-ld*) ;;
-              *) export RUSTFLAGS="''${RUSTFLAGS:+$RUSTFLAGS }-C link-arg=-fuse-ld=mold" ;;
-            esac
           '';
           QT_PLUGIN_PATH = "${qtEnv}/lib/qt-6/plugins";
           QML2_IMPORT_PATH = "${qtEnv}/lib/qt-6/qml";
-          LD_LIBRARY_PATH = "${pkgs.lib.makeLibraryPath [ qtEnv pkgs.libGL ]}:$LD_LIBRARY_PATH";
-          LIBRARY_PATH = "${pkgs.lib.makeLibraryPath [ qtEnv pkgs.libGL ]}:$LIBRARY_PATH";
+          LD_LIBRARY_PATH = "${pkgs.lib.makeLibraryPath [ qtEnv pkgs.libGL pkgs.qrencode ]}:$LD_LIBRARY_PATH";
+          LIBRARY_PATH = "${pkgs.lib.makeLibraryPath [ qtEnv pkgs.libGL pkgs.qrencode ]}:$LIBRARY_PATH";
           XDG_DATA_DIRS = "${pkgs.shared-mime-info}/share:$XDG_DATA_DIRS";
         };
       })

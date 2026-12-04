@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 // Quick Look (Space): preview images, text/code/markdown, archives, and
 // large thumbnails of videos, PDFs and fonts without opening an app.

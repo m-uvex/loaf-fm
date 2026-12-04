@@ -1,16 +1,14 @@
 # Maintainer: m_uvex <m_uvex@localhost>
 # Contributor: 9M2PJU <9m2pju@gmail.com>
 pkgname=loaf-fm
-pkgver=0.5.1
+pkgver=0.6.0
 pkgrel=1
-pkgdesc="Material 3 Expressive File Manager built with Qt6 Quick and Rust"
+pkgdesc="Material 3 Expressive File Manager built with C++26, Qt 6.12 Quick/QML, and GLSL"
 arch=('x86_64')
 url="https://github.com/m-uvex/loaf-fm"
 license=('MIT')
-depends=('qt6-base' 'qt6-declarative' 'qt6-5compat' 'qt6-svg' 'qt6-wayland' 'glibc' 'gcc-libs' 'hicolor-icon-theme' 'gvfs' 'gvfs-smb')
-makedepends=('cargo' 'rust' 'cmake' 'ninja' 'pkgconf' 'clang')
-# GCC LTO objects from the cxx-qt C++ side can't be linked by rustc
-options=('!lto')
+depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'qrencode' 'glibc' 'gcc-libs' 'hicolor-icon-theme' 'gvfs' 'gvfs-smb')
+makedepends=('gcc>=16' 'cmake' 'ninja' 'pkgconf' 'qt6-shadertools' 'qt6-tools')
 optdepends=('7zip: zip/7z/rar/iso and encrypted archives'
             'udisks2: mount, eject and unlock drives'
             'ffmpegthumbnailer: video thumbnails'
@@ -20,25 +18,17 @@ optdepends=('7zip: zip/7z/rar/iso and encrypted archives'
 provides=('loaf')
 conflicts=('loaf')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/m-uvex/loaf-fm/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('ba026a30b7af9a1e94601b3dac9af890601ec4aa006b07488b3df87d57600fdf')
+sha256sums=('SKIP')
 
 build() {
     cd "$pkgname-$pkgver"
-    cargo build --release --locked
+    cmake --preset production -DCMAKE_INSTALL_PREFIX=/usr
+    cmake --build --preset production
 }
 
 package() {
     cd "$pkgname-$pkgver"
-    install -Dm755 "target/release/loaf" "$pkgdir/usr/bin/loaf"
-    install -Dm644 "packaging/assets/loaf.desktop" "$pkgdir/usr/share/applications/loaf.desktop"
-    install -Dm644 "packaging/assets/loaf.portal" "$pkgdir/usr/share/xdg-desktop-portal/portals/loaf.portal"
-    install -Dm644 "packaging/assets/org.freedesktop.impl.portal.desktop.loaf.service" "$pkgdir/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service"
-    for sz in 16 32 48 64 128 256 512; do
-        install -Dm644 "packaging/assets/icons/hicolor/${sz}x${sz}/apps/loaf.png" \
-            "$pkgdir/usr/share/icons/hicolor/${sz}x${sz}/apps/loaf.png"
-    done
-    install -Dm644 "packaging/assets/icons/hicolor/scalable/apps/loaf.svg" \
-        "$pkgdir/usr/share/icons/hicolor/scalable/apps/loaf.svg"
+    DESTDIR="$pkgdir" cmake --install build/production
     install -Dm644 "LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     install -Dm644 "THIRD-PARTY-LICENSES.md" "$pkgdir/usr/share/licenses/$pkgname/THIRD-PARTY-LICENSES.md"
 }

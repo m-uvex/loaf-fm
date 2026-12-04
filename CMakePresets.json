@@ -1,0 +1,94 @@
+{
+    "version": 6,
+    "configurePresets": [
+        {
+            "name": "debug",
+            "displayName": "Debug (PCH, Contracts Enforce)",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/debug",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "LOAF_PRODUCTION": "OFF",
+                "LOAF_NO_PCH": "OFF",
+                "LOAF_ENABLE_TESTS": "ON",
+                "LOAF_CONTRACTS": "enforce"
+            }
+        },
+        {
+            "name": "debug-nopch",
+            "displayName": "Debug (No PCH)",
+            "inherits": "debug",
+            "binaryDir": "${sourceDir}/build/debug-nopch",
+            "cacheVariables": {
+                "LOAF_NO_PCH": "ON"
+            }
+        },
+        {
+            "name": "production",
+            "displayName": "Production (Release, PCH, LTO, Contracts Ignore)",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/production",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "LOAF_PRODUCTION": "ON",
+                "LOAF_NO_PCH": "OFF",
+                "LOAF_ENABLE_TESTS": "OFF",
+                "LOAF_CONTRACTS": "ignore"
+            }
+        },
+        {
+            "name": "asan",
+            "displayName": "ASan + UBSan + Contracts Enforce",
+            "inherits": "debug",
+            "binaryDir": "${sourceDir}/build/asan",
+            "cacheVariables": {
+                "LOAF_ENABLE_SANITIZERS": "ON",
+                "LOAF_CONTRACTS": "enforce"
+            }
+        },
+        {
+            "name": "analyzer",
+            "displayName": "GCC Static Analyzer (-fanalyzer -Werror)",
+            "inherits": "debug",
+            "binaryDir": "${sourceDir}/build/analyzer",
+            "cacheVariables": {
+                "LOAF_ENABLE_ANALYZER": "ON",
+                "LOAF_ENABLE_WERROR": "ON"
+            }
+        },
+        {
+            "name": "ci",
+            "displayName": "CI (-Werror, Tests, Contracts Enforce)",
+            "inherits": "debug",
+            "binaryDir": "${sourceDir}/build/ci",
+            "cacheVariables": {
+                "LOAF_ENABLE_WERROR": "ON"
+            }
+        }
+    ],
+    "buildPresets": [
+        { "name": "debug", "configurePreset": "debug" },
+        { "name": "debug-nopch", "configurePreset": "debug-nopch" },
+        { "name": "production", "configurePreset": "production" },
+        { "name": "asan", "configurePreset": "asan" },
+        { "name": "analyzer", "configurePreset": "analyzer" },
+        { "name": "ci", "configurePreset": "ci" }
+    ],
+    "testPresets": [
+        {
+            "name": "debug",
+            "configurePreset": "debug",
+            "output": { "outputOnFailure": true }
+        },
+        {
+            "name": "asan",
+            "configurePreset": "asan",
+            "output": { "outputOnFailure": true }
+        },
+        {
+            "name": "ci",
+            "configurePreset": "ci",
+            "output": { "outputOnFailure": true }
+        }
+    ]
+}

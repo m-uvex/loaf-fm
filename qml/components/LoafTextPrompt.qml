@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 // LoafTextPrompt -- single-line text input dialog.
 LoafDialog {

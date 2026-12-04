@@ -1,0 +1,245 @@
+#include "util.hpp"
+
+#include "qprocess.h"
+
+#include <atomic>
+#include <cstdlib>
+#include <format>
+#include <fstream>
+#include <mutex>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <unordered_map>
+#include <utility>
+
+namespace loaf {
+
+    namespace {
+
+        std::mutex                                                            gWhichMutex;
+        std::unordered_map<std::string, std::optional<std::filesystem::path>> gWhichCache;
+
+        std::string                                                           envOrEmpty(const char* name) {
+            const char* val = std::getenv(name);
+            return val ? std::string(val) : std::string();
+        }
+
+    } // namespace
+
+    CScopedFd::~CScopedFd() {
+        reset();
+    }
+
+    CScopedFd::CScopedFd(CScopedFd&& other) noexcept : mFd(std::exchange(other.mFd, -1)) {}
+
+    CScopedFd& CScopedFd::operator=(CScopedFd&& other) noexcept {
+        if (this != &other)
+            reset(other.release());
+        return *this;
+    }
+
+    int CScopedFd::release() noexcept {
+        return std::exchange(mFd, -1);
+    }
+
+    void CScopedFd::reset(int fd) noexcept {
+        if (mFd >= 0)
+            ::close(mFd);
+        mFd = fd;
+    }
+
+    bool isExecutable(const std::filesystem::path& path) {
+        struct stat st{};
+        if (::stat(path.c_str(), &st) != 0)
+            return false;
+        return S_ISREG(st.st_mode) && (st.st_mode & 0111) != 0;
+    }
+
+    std::optional<std::filesystem::path> which(std::string_view name) {
+        if (name.empty())
+            return std::nullopt;
+
+        const std::string key(name);
+        {
+            std::scoped_lock lock(gWhichMutex);
+            if (const auto it = gWhichCache.find(key); it != gWhichCache.end())
+                return it->second;
+        }
+
+        std::vector<std::filesystem::path> dirs;
+        const std::string                  pathEnv = envOrEmpty("PATH");
+        std::size_t                        start   = 0;
+        while (start <= pathEnv.size()) {
+            const std::size_t colon = pathEnv.find(':', start);
+            const std::string part  = (colon == std::string::npos) ? pathEnv.substr(start) : pathEnv.substr(start, colon - start);
+            if (!part.empty())
+                dirs.emplace_back(part);
+            if (colon == std::string::npos)
+                break;
+            start = colon + 1;
+        }
+
+        const std::string home = envOrEmpty("HOME");
+        const std::string user = envOrEmpty("USER");
+        dirs.emplace_back("/run/current-system/sw/bin");
+        dirs.emplace_back("/run/wrappers/bin");
+        if (!user.empty())
+            dirs.emplace_back(std::format("/etc/profiles/per-user/{}/bin", user));
+        if (!home.empty())
+            dirs.emplace_back(std::format("{}/.nix-profile/bin", home));
+        dirs.emplace_back("/usr/local/bin");
+        dirs.emplace_back("/usr/bin");
+        dirs.emplace_back("/bin");
+
+        std::optional<std::filesystem::path> found;
+        for (const auto& dir : dirs) {
+            const auto candidate = dir / key;
+            if (isExecutable(candidate)) {
+                found = candidate;
+                break;
+            }
+        }
+
+        {
+            std::scoped_lock lock(gWhichMutex);
+            gWhichCache.insert_or_assign(key, found);
+        }
+        return found;
+    }
+
+    std::optional<std::filesystem::path> whichAny(std::span<const std::string_view> names) {
+        for (const auto name : names) {
+            if (auto found = which(name); found.has_value())
+                return found;
+        }
+        return std::nullopt;
+    }
+
+    bool spawnDetached(const QString& program, const QStringList& args, const QString& workingDir) {
+        return QProcess::startDetached(program, args, workingDir);
+    }
+
+    SProcessOutput runCapture(const QString& program, const QStringList& args, std::optional<QByteArrayView> stdinData) {
+        QProcess proc;
+        proc.setProgram(program);
+        proc.setArguments(args);
+        proc.start();
+        if (!proc.waitForStarted())
+            return {false, {}, proc.errorString().toStdString()};
+
+        if (stdinData.has_value()) {
+            proc.write(stdinData->data(), stdinData->size());
+            proc.closeWriteChannel();
+        } else {
+            proc.closeWriteChannel();
+        }
+
+        if (!proc.waitForFinished(-1))
+            return {false, {}, proc.errorString().toStdString()};
+
+        const bool ok = proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0;
+        return {
+            ok,
+            proc.readAllStandardOutput().toStdString(),
+            proc.readAllStandardError().toStdString(),
+        };
+    }
+
+    std::filesystem::path homeDir() {
+        const std::string home = envOrEmpty("HOME");
+        return home.empty() ? std::filesystem::path("/") : std::filesystem::path(home);
+    }
+
+    std::filesystem::path configHome() {
+        const std::string xdg = envOrEmpty("XDG_CONFIG_HOME");
+        return xdg.empty() ? (homeDir() / ".config") : std::filesystem::path(xdg);
+    }
+
+    std::filesystem::path dataHome() {
+        const std::string xdg = envOrEmpty("XDG_DATA_HOME");
+        return xdg.empty() ? (homeDir() / ".local/share") : std::filesystem::path(xdg);
+    }
+
+    std::filesystem::path cacheHome() {
+        const std::string xdg = envOrEmpty("XDG_CACHE_HOME");
+        return xdg.empty() ? (homeDir() / ".cache") : std::filesystem::path(xdg);
+    }
+
+    std::vector<std::filesystem::path> dataDirs() {
+        std::string raw = envOrEmpty("XDG_DATA_DIRS");
+        if (raw.find_first_not_of(" \t\r\n") == std::string::npos)
+            raw = "/usr/local/share:/usr/share";
+
+        std::vector<std::filesystem::path> dirs;
+        std::size_t                        start = 0;
+        while (start <= raw.size()) {
+            const std::size_t colon = raw.find(':', start);
+            const std::string part  = (colon == std::string::npos) ? raw.substr(start) : raw.substr(start, colon - start);
+            if (!part.empty())
+                dirs.emplace_back(part);
+            if (colon == std::string::npos)
+                break;
+            start = colon + 1;
+        }
+
+        for (const char* extra : {"/run/current-system/sw/share", "/var/lib/flatpak/exports/share"}) {
+            const std::filesystem::path extraPath(extra);
+            if (std::find(dirs.begin(), dirs.end(), extraPath) == dirs.end())
+                dirs.push_back(extraPath);
+        }
+        return dirs;
+    }
+
+    TResult<void> writeAtomic(const std::filesystem::path& path, std::span<const std::byte> data) {
+        std::error_code ec;
+        if (path.has_parent_path()) {
+            std::filesystem::create_directories(path.parent_path(), ec);
+            if (ec)
+                return std::unexpected(SError{EErrorCode::IoError, ec.message()});
+        }
+
+        static std::atomic<std::uint64_t> seq{0};
+        const std::string                 tmpName = std::format(".{}.loaf-tmp-{}-{}", path.filename().string(), ::getpid(), seq.fetch_add(1, std::memory_order_relaxed));
+        const std::filesystem::path       tmpPath = path.parent_path() / tmpName;
+
+        {
+            std::ofstream out(tmpPath, std::ios::binary | std::ios::trunc);
+            if (!out)
+                return std::unexpected(SError{EErrorCode::IoError, std::format("failed to open temp file {}", tmpPath.string())});
+            if (!data.empty()) {
+                out.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
+                if (!out) {
+                    std::filesystem::remove(tmpPath, ec);
+                    return std::unexpected(SError{EErrorCode::IoError, std::format("failed to write temp file {}", tmpPath.string())});
+                }
+            }
+        }
+
+        std::filesystem::rename(tmpPath, path, ec);
+        if (ec) {
+            std::error_code rmEc;
+            std::filesystem::remove(tmpPath, rmEc);
+            return std::unexpected(SError{EErrorCode::IoError, ec.message()});
+        }
+        return {};
+    }
+
+    TResult<void> writeAtomic(const std::filesystem::path& path, std::string_view data) {
+        return writeAtomic(path, std::as_bytes(std::span{data.data(), data.size()}));
+    }
+
+    std::string formatSize(std::uint64_t bytes) {
+        static constexpr const char* kUnits[] = {"B", "KB", "MB", "GB", "TB"};
+        if (bytes < 1024)
+            return std::format("{} B", bytes);
+
+        double      value = static_cast<double>(bytes);
+        std::size_t idx   = 0;
+        while (value >= 1024.0 && idx < 4) {
+            value /= 1024.0;
+            ++idx;
+        }
+        return std::format("{:.1f} {}", value, kUnits[idx]);
+    }
+
+} // namespace loaf

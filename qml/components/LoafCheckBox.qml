@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import app.loaf
+import Loaf
 
 // Checkbox drawn with the theme colors (the stock style ignores them).
 CheckBox {

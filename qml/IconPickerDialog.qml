@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import M3Shapes
-import app.loaf
+import Loaf
 
 // Icon picker for a file or folder. The left column previews the choice
 // with its options (Phosphor weight and style, color); the right side lists
@@ -53,7 +53,7 @@ LoafDialog {
         weightIndex = Math.max(0, weights.indexOf(w === "fill" || w === "duotone" ? "regular" : w));
         if (usesGlyphs) {
             theme.allIconWeights = true;
-            allNames = Object.keys(theme.glyphs).sort();
+            allNames = NativeBridge.phosphorGlyphNames();
         } else {
             allNames = JSON.parse(core.theme_icon_names_json(theme.iconSource === "custom" ? theme.customIconTheme : theme.iconSource) || "[]");
         }

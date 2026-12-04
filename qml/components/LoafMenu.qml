@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 // LoafMenu -- Material 3 Expressive menu with model-driven rows, separators
 // and cascading submenus.
@@ -246,7 +246,7 @@ LoafPopup {
             parentItem = menu.parent;
         var obj = null;
         try {
-            obj = Qt.createQmlObject("import QtQuick\nimport app.loaf\nLoafMenu { }",
+            obj = Qt.createQmlObject("import QtQuick\nimport Loaf\nLoafMenu { }",
                                      parentItem ? parentItem : menu, "LoafSubmenu");
         } catch (e) {
             console.warn("LoafMenu: could not create submenu: " + e);

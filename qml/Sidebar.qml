@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import M3Shapes
-import app.loaf
+import Loaf
 
 // Navigation rail: This PC, Recent, Starred, the user's (localized) folders,
 // GTK bookmarks and Trash, from core.places_json. Scrolls when the window is
@@ -11,6 +11,11 @@ Rectangle {
     id: rail
 
     property bool expanded: false
+    property real expandedWidth: {
+        var v = Number(theme.readSetting("sidebarWidth"));
+        return (isFinite(v) && v >= 160 && v <= 420) ? v : 200;
+    }
+    property bool resizing: false
     // Portal picker: Settings, This PC, Recent, Starred and Trash have no
     // meaning there and are hidden.
     property bool pickerMode: false
@@ -239,8 +244,60 @@ Rectangle {
     border.width: 1
     border.color: theme.outlineAlpha(theme.outlineVariant)
     clip: true
-    implicitWidth: expanded ? 200 : 68
-    Behavior on implicitWidth { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+    implicitWidth: expanded ? expandedWidth : 68
+    Behavior on implicitWidth { enabled: theme.animate && !rail.resizing; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
+    // Right-edge resize handle when sidebar is expanded.
+    Item {
+        id: resizeHandle
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.right: parent.right
+        width: 8
+        z: 50
+        visible: rail.expanded
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: 3
+            height: 36
+            radius: 2
+            color: theme.primary
+            opacity: resizeMouse.pressed ? 0.85 : (resizeMouse.containsMouse ? 0.5 : 0.0)
+            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 120 } }
+        }
+
+        MouseArea {
+            id: resizeMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.SizeHorCursor
+            preventStealing: true
+            property real startX: 0
+            property real startWidth: 200
+
+            onPressed: function(mouse) {
+                var pt = mapToItem(rail.parent, mouse.x, 0);
+                startX = pt.x;
+                startWidth = rail.expandedWidth;
+                rail.resizing = true;
+            }
+            onPositionChanged: function(mouse) {
+                if (!pressed)
+                    return;
+                var pt = mapToItem(rail.parent, mouse.x, 0);
+                var dir = Qt.application.layoutDirection === Qt.RightToLeft ? -1 : 1;
+                rail.expandedWidth = Math.max(160, Math.min(420, Math.round(startWidth + (pt.x - startX) * dir)));
+            }
+            onReleased: {
+                rail.resizing = false;
+                theme.writeSetting("sidebarWidth", String(Math.round(rail.expandedWidth)));
+            }
+            onCanceled: {
+                rail.resizing = false;
+            }
+        }
+    }
 
     Accessible.role: Accessible.Pane
     Accessible.name: qsTr("Sidebar")

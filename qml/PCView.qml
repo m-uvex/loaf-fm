@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import M3Shapes
-import app.loaf
+import Loaf
 
 // PC Dashboard: hostname header with device type icon, plus reorderable /
 // customizable sections (places, frequent, internal drives, external drives).

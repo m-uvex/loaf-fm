@@ -38,7 +38,7 @@ def main() -> int:
     if not (root / "qml" / "main.qml").is_file():
         root = pathlib.Path.cwd()
     source = (root / "qml" / "main.qml").read_text().replace(
-        "import app.loaf", "import app.loaf\nimport QtQuick", 1
+        "import Loaf", "import Loaf\nimport QtQuick", 1
     )
     probe = source.rsplit("}", 1)[0] + f"""
     Timer {{

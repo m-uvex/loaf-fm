@@ -1,5 +1,5 @@
 import QtQuick
-import app.loaf
+import Loaf
 
 // LoafButtonGroup -- Material 3 Expressive button group, small size.
 // Buttons sit 2dp apart with fully round outer corners and tight 8dp

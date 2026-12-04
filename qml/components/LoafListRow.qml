@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import M3Shapes
-import app.loaf
+import Loaf
 
 // LoafListRow -- one clickable row inside a LoafListGroup: a Material shape
 // icon, a title (optional subtitle), a flexible middle slot and trailing

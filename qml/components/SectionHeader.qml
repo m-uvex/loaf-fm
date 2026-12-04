@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import app.loaf
+import Loaf
 
 // SectionHeader -- title / subtitle block with an optional icon and a
 // right-aligned controls slot (declared children are laid out there).

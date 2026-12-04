@@ -10,8 +10,6 @@ on:
 
 jobs:
   build-and-test:
-    # Oldest Qt we ship to (Ubuntu 24.04 = Qt 6.4), same as the nightly, so
-    # QML that only loads on newer Qt fails here instead of in the nightly.
     runs-on: ubuntu-24.04
     env:
       QT_QPA_PLATFORM: offscreen
@@ -20,57 +18,29 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+      - uses: DeterminateSystems/nix-installer-action@v16
+      - uses: DeterminateSystems/magic-nix-cache-action@v12
 
-      - name: Rust cache
-        uses: Swatinem/rust-cache@v2
-
-      - name: Install Qt6 and test dependencies
+      - name: Format, QML lint, Debug build & Qt Test suite
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            build-essential cmake ninja-build mold pkg-config \
-            qt6-base-dev qt6-declarative-dev qt6-l10n-tools libqt6quick6 \
-            qml6-module-qtqml qml6-module-qtqml-workerscript qml6-module-qtquick \
-            qml6-module-qt5compat-graphicaleffects \
-            qml6-module-qtquick-controls qml6-module-qtquick-layouts \
-            qml6-module-qtquick-templates qml6-module-qtquick-shapes \
-            qml6-module-qtquick-window qml6-module-qtquick-dialogs \
-            qml6-module-qttest \
-            python3-dbus python3-gi dbus \
-            libgl1-mesa-dev libgl1-mesa-dri libxkbcommon-dev libvulkan-dev xvfb \
-            p7zip-full zip unzip shared-mime-info
-          echo "LRELEASE=/usr/lib/qt6/bin/lrelease" >> "$GITHUB_ENV"
+          nix develop --command bash -lc '
+            cmake --preset ci
+            cmake --build --preset ci -- -j 2
+            ctest --preset ci --output-on-failure
+            cmake --build --preset ci --target format_check all_qmllint -- -j 2
+          '
 
-      - name: Format and lint
+      - name: ASan/UBSan + C++26 contracts=enforce
         run: |
-          cargo fmt --check
-          cargo clippy --all-targets -- -D warnings
+          nix develop --command bash -lc '
+            cmake --preset asan
+            cmake --build --preset asan -- -j 2
+            ctest --preset asan --output-on-failure
+          '
 
-      - name: Build and run Rust tests
+      - name: GCC -fanalyzer static analysis
         run: |
-          cargo test
-          cargo build
-
-      - name: Python backend tests
-        run: timeout 120s python3 -m unittest scripts.test_dev_loaf
-
-      - name: QML integration suites
-        env:
-          QT_QPA_PLATFORM: xcb
-        run: |
-          # Synthetic-input suites are informative but not gating: Qt 6.4's
-          # offscreen/XCB input plumbing drops injected events intermittently
-          # in CI. The strict responsive-startup smoke below is the gate.
-          for suite in check-date-groups check-tab-drops check-devices-sidebar check-mtp-devices; do
-            timeout 150s xvfb-run -a python3 "tests/${suite}.py" ./target/debug/loaf \
-              || echo "::warning::${suite} did not pass in this environment"
-          done
-
-      # A frozen UI can stay alive for six seconds: require a D-Bus reply and
-      # real QML heartbeat ticks instead of `sleep 6; kill -0`.
-      - name: Responsive startup smoke
-        run: dbus-run-session -- timeout 90s python3 scripts/smoke_ready.py ./target/debug/loaf /tmp
+          nix develop --command bash -lc '
+            cmake --preset analyzer
+            cmake --build --preset analyzer -- -j 1
+          '

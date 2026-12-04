@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import M3Shapes
-import app.loaf
+import Loaf
 
 // RemoteCard -- saved remote (SMB, WebDAV, URL bookmark) row for the PC
 // dashboard, built on LoafListRow.

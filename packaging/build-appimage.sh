@@ -6,17 +6,17 @@ DIST="$DIR/packaging/dist"
 APPDIR="$DIR/packaging/AppDir"
 
 if [ -z "${VERSION:-}" ]; then
-    VERSION="$(grep -m1 '^version = ' "$DIR/Cargo.toml" | cut -d '"' -f2)"
-    VERSION="${VERSION:-0.3.0}"
+    VERSION="$(grep -m1 -E '^\s*VERSION\s+[0-9]+\.[0-9]+\.[0-9]+' "$DIR/CMakeLists.txt" | awk '{print $2}')"
+    VERSION="${VERSION:-0.6.0}"
 fi
 
-BIN="$DIR/target/release/loaf"
+BIN="$DIR/build/production/loaf"
 if [ ! -f "$BIN" ]; then
-    if [ -f "$DIR/target/debug/loaf" ]; then
-        BIN="$DIR/target/debug/loaf"
+    if [ -f "$DIR/build/debug/loaf" ]; then
+        BIN="$DIR/build/debug/loaf"
     else
-        echo "Binary not found at $BIN. Building release binary..."
-        (cd "$DIR" && cargo build --release)
+        echo "Binary not found at $BIN. Building production binary..."
+        (cd "$DIR" && cmake --preset production && cmake --build --preset production -- -j 2)
     fi
 fi
 
@@ -61,14 +61,12 @@ download_tool() {
     local filename="$3"
 
     echo "Fetching $filename..."
-    # 1. Try direct GitHub release download
     if curl -fsSL --retry 3 --max-time 60 -o "$target" \
         "https://github.com/$repo/releases/download/continuous/$filename" 2>/dev/null; then
         chmod +x "$target"
         return 0
     fi
 
-    # 2. Fallback: resolve asset via GitHub API (bypasses fastly/cloudflare 504 on direct release downloads)
     echo "Direct download failed, resolving asset ID via GitHub API for $filename..."
     local asset_id
     asset_id=$(curl -sL "https://api.github.com/repos/$repo/releases/tags/continuous" | \
