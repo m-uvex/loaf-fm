@@ -40,7 +40,7 @@ Loaf is designed to replace crowded, outdated file managers with an interface th
 
 * **Tabs & Split View**: Multi-task efficiently with browser-style tabs (`Ctrl+T`) and side-by-side dual pane view (`F3`).
 * **Flexible View Modes**: Responsive Grid and Detailed List views featuring connected, fluid item selection.
-* **Drive & Storage Dashboard**: A dedicated "This PC" hub with partition usage bars, mount/eject controls, and customizable layouts.
+* **Drive & Storage Dashboard**: A dedicated "This PC" hub with partition usage bars, mount/eject controls, and customizable layouts. Right-click an `.iso`, `.img`, `.raw`, or `.bin` image in Files and choose **Flash to USB** to write it to a removable drive. Loaf checks the target and capacity, asks for confirmation, and requests authorization; flashing erases all data on the selected drive.
 
 ### Deep Customization & Extensibility
 
