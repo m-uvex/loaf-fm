@@ -162,6 +162,18 @@ Timer {
             deviceSettled();
             deviceCheck(engine.current_path === testFolder("stay"), "Unlock mount failure changed folder");
             console.log("DEVICES_CASE password cancel/retry and post-unlock mount failure");
+
+            flashImageDialogLoader.active = true;
+            deviceWait(function() { return !!flashImageDialogLoader.item; }, "Flash dialog did not load");
+            flashImageDialogLoader.item.showFor(testFolder("flash-test.iso"));
+            deviceWait(function() { return flashImageDialogLoader.item.visible; }, "Flash dialog did not open");
+            deviceCheck(flashImageDialogLoader.item.imageName === "flash-test.iso", "Flash dialog lost selected image");
+            deviceWait(function() { return flashImageDialogLoader.item.selectedTarget !== null; }, "Flash dialog did not select a USB target");
+            deviceCheck(flashImageDialogLoader.item.targets.length === 1, "Flash dialog did not filter USB targets");
+            deviceCheck(flashImageDialogLoader.item.selectedTarget.disk === "/dev/loaf-test-disk", "Flash dialog selected the wrong target");
+            deviceCheck(!flashImageDialogLoader.item.eraseConfirmed, "Flash dialog skipped the erase confirmation");
+            flashImageDialogLoader.item.close();
+            console.log("DEVICES_CASE flash dialog image, USB target and erase confirmation");
             console.log("DEVICES_UI_TEST_ALL_PASS");
         } catch (error) {
             console.error("DEVICES_UI_TEST_FAIL: " + error.message);

@@ -24,6 +24,7 @@ pub mod qobject {
         #[qproperty(QString, device_type)]
         #[qproperty(QString, icon_theme)]
         #[qproperty(QString, drives_json)]
+        #[qproperty(QString, flash_targets_json)]
         #[qproperty(QString, frequent_dirs_json)]
         #[qproperty(QString, places_json)]
         #[qproperty(QString, network_profiles_json)]
@@ -161,6 +162,8 @@ pub mod qobject {
         fn unmount_drive(self: Pin<&mut LoafCore>, device: &QString);
         #[qinvokable]
         fn eject_drive(self: Pin<&mut LoafCore>, disk: &QString);
+        #[qinvokable]
+        fn flash_drive(self: Pin<&mut LoafCore>, image: &QString, disk: &QString);
         #[qinvokable]
         fn unlock_drive(
             self: Pin<&mut LoafCore>,
@@ -592,6 +595,7 @@ pub struct CoreRust {
     device_type: QString,
     icon_theme: QString,
     drives_json: QString,
+    flash_targets_json: QString,
     frequent_dirs_json: QString,
     places_json: QString,
     network_profiles_json: QString,
@@ -641,6 +645,7 @@ impl Default for CoreRust {
             device_type: QString::from(theme::detect_device_type()),
             icon_theme: QString::from(&*state::get_or("systemIconTheme", "hicolor")),
             drives_json: QString::from("[]"),
+            flash_targets_json: QString::from("[]"),
             frequent_dirs_json: QString::from("[]"),
             places_json: QString::from("[]"),
             network_profiles_json: QString::from("[]"),
@@ -1479,6 +1484,7 @@ impl qobject::LoafCore {
         let requested = generation.fetch_add(1, Ordering::Relaxed) + 1;
         std::thread::spawn(move || {
             let list = drives::list();
+            let flash_targets = drives::flash_targets();
             let _ = thread.queue(move |mut core| {
                 if generation.load(Ordering::Relaxed) != requested {
                     return;
@@ -1487,6 +1493,11 @@ impl qobject::LoafCore {
                 core.as_mut().rust_mut().drives = list;
                 if core.drives_json().to_string() != json {
                     core.as_mut().set_drives_json(q(&json));
+                }
+                let flash_targets_json =
+                    serde_json::to_string(&flash_targets).unwrap_or_else(|_| "[]".into());
+                if core.flash_targets_json().to_string() != flash_targets_json {
+                    core.as_mut().set_flash_targets_json(q(&flash_targets_json));
                 }
             });
         });
@@ -1615,6 +1626,31 @@ impl qobject::LoafCore {
                     serde_json::json!({
                         "action": "eject",
                         "disk": disk_clone
+                    }),
+                )),
+            },
+        );
+    }
+
+    pub fn flash_drive(self: Pin<&mut Self>, image: &QString, disk: &QString) {
+        let image = image.to_string();
+        let disk = disk.to_string();
+        let image_clone = image.clone();
+        let disk_clone = disk.clone();
+        self.drive_job(
+            "Writing image to USB drive".to_string(),
+            disk.clone(),
+            move || match drives::flash_image(Path::new(&image_clone), &disk_clone) {
+                Ok(()) => Ok(serde_json::json!({
+                    "action": "flash",
+                    "device": disk_clone,
+                    "message": "Image written successfully"
+                })),
+                Err(error) => Err((
+                    error,
+                    serde_json::json!({
+                        "action": "flash",
+                        "device": disk_clone
                     }),
                 )),
             },
