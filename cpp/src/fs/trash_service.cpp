@@ -420,8 +420,11 @@ namespace loaf {
                 continue;
             const auto      top = rootTopdir(root);
             std::error_code ec;
-            for (const auto& entry : std::filesystem::directory_iterator(root / "info", ec)) {
-                const std::string      fname = entry.path().filename().string();
+            auto            it = std::filesystem::directory_iterator(root / "info", ec);
+            while (!ec && it != std::filesystem::directory_iterator{}) {
+                const auto entryPath = it->path();
+                it.increment(ec);
+                const std::string      fname = entryPath.filename().string();
                 const std::string_view sv(fname);
                 if (!sv.ends_with(".trashinfo"))
                     continue;
@@ -430,7 +433,7 @@ namespace loaf {
                 struct stat       st{};
                 if (::lstat(trashed.c_str(), &st) != 0)
                     continue;
-                std::ifstream in(entry.path());
+                std::ifstream in(entryPath);
                 if (!in)
                     continue;
                 std::ostringstream ss;
@@ -463,7 +466,7 @@ namespace loaf {
                     else
                         continue;
                 }
-                out.push_back(STrashedItem{std::move(original), trashed, entry.path(), deleted});
+                out.push_back(STrashedItem{std::move(original), trashed, entryPath, deleted});
             }
         }
         return out;

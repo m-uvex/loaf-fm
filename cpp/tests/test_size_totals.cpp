@@ -172,10 +172,8 @@ namespace loaf {
 
         lane.request({std::filesystem::path("/nonexistent-loaf-size-fixture")}, std::filesystem::path("/"),
                      [&](std::uint64_t, std::shared_ptr<std::atomic<std::uint64_t>>, SSizeOutcome out) {
-                         {
-                             std::scoped_lock lock(mtx);
-                             result = std::move(out);
-                         }
+                         std::scoped_lock lock(mtx);
+                         result = std::move(out);
                          cv.notify_all();
                      });
 
@@ -200,10 +198,8 @@ namespace loaf {
         std::optional<SSizeOutcome> result;
 
         lane.request({file}, tmp, [&](std::uint64_t, std::shared_ptr<std::atomic<std::uint64_t>>, SSizeOutcome out) {
-            {
-                std::scoped_lock lock(mtx);
-                result = std::move(out);
-            }
+            std::scoped_lock lock(mtx);
+            result = std::move(out);
             cv.notify_all();
         });
 

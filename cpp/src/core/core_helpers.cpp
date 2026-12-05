@@ -105,10 +105,14 @@ namespace loaf {
 
         std::vector<std::string> matches;
         std::error_code          ec;
-        for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
-            if (!entry.is_directory(ec))
+        auto                     it = std::filesystem::directory_iterator(dir, ec);
+        while (!ec && it != std::filesystem::directory_iterator{}) {
+            std::error_code dirEc;
+            const bool      isDir = it->is_directory(dirEc) && !dirEc;
+            const auto      name  = it->path().filename().string();
+            it.increment(ec);
+            if (!isDir)
                 continue;
-            const std::string name = entry.path().filename().string();
             if (!showHidden && name.starts_with('.') && !prefix.starts_with('.'))
                 continue;
             std::string nameLower = name;

@@ -247,8 +247,10 @@ namespace loaf {
             const auto childLoc = location.child(name);
             if (!childLoc)
                 continue;
-            const bool isDir      = item.value(QStringLiteral("is_dir")).toBool(false);
-            const auto classified = CDirectoryScanner::classify(name, isDir);
+            const bool   isDir      = item.value(QStringLiteral("is_dir")).toBool(false);
+            const auto   classified = CDirectoryScanner::classify(name, isDir);
+            const double rawSize    = item.value(QStringLiteral("size")).toDouble(0.0);
+            const double rawMod     = item.value(QStringLiteral("modified")).toDouble(0.0);
             out.push_back(SFileEntry{
                 .name        = name,
                 .nameLower   = toLowerCopy(name),
@@ -256,8 +258,8 @@ namespace loaf {
                 .isDir       = isDir,
                 .isSymlink   = false,
                 .isHidden    = name.starts_with('.'),
-                .size        = static_cast<std::uint64_t>(item.value(QStringLiteral("size")).toDouble(0.0)),
-                .modified    = static_cast<std::int64_t>(item.value(QStringLiteral("modified")).toDouble(0.0)),
+                .size        = (std::isfinite(rawSize) && rawSize >= 0.0 && rawSize < 18446744073709551616.0) ? static_cast<std::uint64_t>(rawSize) : 0ULL,
+                .modified    = (std::isfinite(rawMod) && rawMod >= -9223372036854775808.0 && rawMod < 9223372036854775808.0) ? static_cast<std::int64_t>(rawMod) : 0LL,
                 .icon        = classified.icon,
                 .systemIcon  = classified.systemIcon,
                 .category    = classified.category,
@@ -283,10 +285,16 @@ namespace loaf {
             resp.name = obj.value(QStringLiteral("name")).toString().toStdString();
         if (obj.value(QStringLiteral("is_dir")).isBool())
             resp.isDir = obj.value(QStringLiteral("is_dir")).toBool();
-        if (obj.value(QStringLiteral("size")).isDouble())
-            resp.size = static_cast<std::uint64_t>(obj.value(QStringLiteral("size")).toDouble());
-        if (obj.value(QStringLiteral("modified")).isDouble())
-            resp.modified = static_cast<std::int64_t>(obj.value(QStringLiteral("modified")).toDouble());
+        if (obj.value(QStringLiteral("size")).isDouble()) {
+            const double d = obj.value(QStringLiteral("size")).toDouble();
+            if (std::isfinite(d) && d >= 0.0 && d < 18446744073709551616.0)
+                resp.size = static_cast<std::uint64_t>(d);
+        }
+        if (obj.value(QStringLiteral("modified")).isDouble()) {
+            const double d = obj.value(QStringLiteral("modified")).toDouble();
+            if (std::isfinite(d) && d >= -9223372036854775808.0 && d < 9223372036854775808.0)
+                resp.modified = static_cast<std::int64_t>(d);
+        }
         if (obj.value(QStringLiteral("error")).isString())
             resp.error = obj.value(QStringLiteral("error")).toString().toStdString();
         return resp;

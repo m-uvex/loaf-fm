@@ -92,15 +92,17 @@ namespace loaf {
             auto            it = std::filesystem::directory_iterator(dir, ec);
             if (ec)
                 continue;
-            for (const auto& entry : it) {
+            while (!ec && it != std::filesystem::directory_iterator{}) {
                 if (total >= query.maxResults || cancelled())
                     break;
-                const std::string name = entry.path().filename().string();
+                const auto        entryPath = it->path();
+                const std::string name      = entryPath.filename().string();
+                it.increment(ec);
                 if (!query.showHidden && name.starts_with('.') && !needle.starts_with('.'))
                     continue;
 
                 struct stat lmeta{};
-                if (::lstat(entry.path().c_str(), &lmeta) != 0)
+                if (::lstat(entryPath.c_str(), &lmeta) != 0)
                     continue;
 
                 const std::string nameLower = CDirectoryScanner::lowerFilter(name);
@@ -109,12 +111,13 @@ namespace loaf {
                 if (S_ISDIR(lmeta.st_mode)) {
                     const bool isNoise = std::ranges::find(kNoiseDirs, name) != kNoiseDirs.end();
                     if (!isNoise && depth < 24 && !excluded.contains(lmeta.st_dev) && visitedDirs.insert({lmeta.st_dev, lmeta.st_ino}).second)
-                        queue.emplace_back(entry.path(), depth + 1);
+                        queue.emplace_back(entryPath, depth + 1);
                 }
 
-                const bool contentHit = !nameHit && query.contents && S_ISREG(lmeta.st_mode) && fileContains(entry.path(), needle, static_cast<std::uint64_t>(lmeta.st_size));
+                const bool contentHit =
+                    !nameHit && query.contents && S_ISREG(lmeta.st_mode) && lmeta.st_size >= 0 && fileContains(entryPath, needle, static_cast<std::uint64_t>(lmeta.st_size));
                 if (nameHit || contentHit) {
-                    if (auto item = CDirectoryScanner::entryFor(entry.path(), name, emptyHidden); item.has_value()) {
+                    if (auto item = CDirectoryScanner::entryFor(entryPath, name, emptyHidden); item.has_value()) {
                         item->detail = dir.string();
                         batch.push_back(std::move(*item));
                         ++total;

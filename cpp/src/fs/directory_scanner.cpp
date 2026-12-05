@@ -253,7 +253,10 @@ namespace loaf {
             else
                 return std::nullopt;
 
-            return std::pair{op, static_cast<std::uint64_t>(num * mult)};
+            const double scaled = num * mult;
+            if (!std::isfinite(scaled) || scaled < 0.0 || scaled >= 18446744073709551616.0)
+                return std::nullopt;
+            return std::pair{op, static_cast<std::uint64_t>(scaled)};
         }
 
         std::unordered_set<std::string> dotHidden(const std::filesystem::path& dir) {
@@ -650,7 +653,7 @@ namespace loaf {
             return {3, false};
         if (year == ctx.year && mon == ctx.mon)
             return {4, false};
-        const std::int64_t monthsAgo = static_cast<std::int64_t>((ctx.year * 12 + ctx.mon) - (year * 12 + mon));
+        const std::int64_t monthsAgo = (static_cast<std::int64_t>(ctx.year) * 12 + ctx.mon) - (static_cast<std::int64_t>(year) * 12 + mon);
         return {10 + std::max<std::int64_t>(0, monthsAgo), false};
     }
 

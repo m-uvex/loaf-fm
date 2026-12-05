@@ -225,21 +225,23 @@ namespace loaf {
         if (!in.is_open())
             return {};
         std::error_code     ec;
-        const std::uint64_t len    = std::filesystem::file_size(path, ec);
-        const std::size_t   toRead = static_cast<std::size_t>(std::min<std::uint64_t>(kPreviewBytes, ec ? kPreviewBytes : len));
+        const std::uint64_t len      = std::filesystem::file_size(path, ec);
+        const bool          haveSize = !ec;
+        const std::size_t   toRead   = static_cast<std::size_t>(std::min<std::uint64_t>(kPreviewBytes, haveSize ? len : kPreviewBytes));
 
         std::string         buf(toRead, '\0');
         in.read(buf.data(), static_cast<std::streamsize>(toRead));
         buf.resize(static_cast<std::size_t>(in.gcount()));
+        const bool        truncated = haveSize ? (len > kPreviewBytes) : (buf.size() == kPreviewBytes && in.peek() != std::char_traits<char>::eof());
 
         const std::size_t checkLen = std::min<std::size_t>(buf.size(), 8192);
         const bool        binary   = std::find(buf.begin(), buf.begin() + static_cast<std::ptrdiff_t>(checkLen), '\0') != buf.begin() + static_cast<std::ptrdiff_t>(checkLen);
         if (binary)
-            return {{}, len > kPreviewBytes, true};
+            return {{}, truncated, true};
 
         const std::size_t validLen = validUtf8PrefixLength(buf);
         buf.resize(validLen);
-        return {std::move(buf), len > kPreviewBytes, false};
+        return {std::move(buf), truncated, false};
     }
 
     SQuickLook CFileInfoProvider::quickLook(const std::filesystem::path& path) {
@@ -258,9 +260,10 @@ namespace loaf {
         if (S_ISDIR(st.st_mode)) {
             std::size_t     count = 0;
             std::error_code ec;
-            for (const auto& entry : std::filesystem::directory_iterator(path, ec)) {
-                (void)entry;
+            auto            it = std::filesystem::directory_iterator(path, ec);
+            while (!ec && it != std::filesystem::directory_iterator{}) {
                 ++count;
+                it.increment(ec);
             }
             q.kind = "folder";
             q.note = SMessage::key(EMessageKey::InfoFolderItems).count(count).toJsonString();
@@ -376,14 +379,16 @@ namespace loaf {
         const auto          usage        = parentStr.empty() ? std::nullopt : CDriveManager::statvfsMount(parentStr);
         const std::string   freeStr      = usage ? formatSize(usage->second) : "-";
         const std::string   totalStr     = usage ? formatSize(usage->first) : "";
-        const double        usedFraction = (usage && usage->first > 0) ? static_cast<double>(usage->first - usage->second) / static_cast<double>(usage->first) : 0.0;
+        const std::uint64_t usedBytes    = (usage && usage->first > usage->second) ? (usage->first - usage->second) : 0ULL;
+        const double        usedFraction = (usage && usage->first > 0) ? static_cast<double>(usedBytes) / static_cast<double>(usage->first) : 0.0;
 
         std::size_t         itemsCount = 0;
         if (isDir) {
             std::error_code ec;
-            for (const auto& e : std::filesystem::directory_iterator(path, ec)) {
-                (void)e;
+            auto            it = std::filesystem::directory_iterator(path, ec);
+            while (!ec && it != std::filesystem::directory_iterator{}) {
                 ++itemsCount;
+                it.increment(ec);
             }
         }
 
@@ -484,15 +489,18 @@ namespace loaf {
                 std::filesystem::directory_iterator it(d, ec);
                 if (ec)
                     return std::unexpected(SError::io(ec.message()));
-                for (const auto& entry : it) {
-                    const auto st = entry.symlink_status(ec);
-                    if (ec || std::filesystem::is_symlink(st))
+                while (!ec && it != std::filesystem::directory_iterator{}) {
+                    const auto      entryPath = it->path();
+                    std::error_code stEc;
+                    const auto      st = it->symlink_status(stEc);
+                    it.increment(ec);
+                    if (stEc || std::filesystem::is_symlink(st))
                         continue;
                     const bool isDir = std::filesystem::is_directory(st);
-                    if (auto res = apply(entry.path(), isDir); !res)
+                    if (auto res = apply(entryPath, isDir); !res)
                         return res;
                     if (isDir)
-                        stack.push_back(entry.path());
+                        stack.push_back(entryPath);
                 }
             }
         }

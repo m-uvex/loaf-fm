@@ -147,10 +147,11 @@ namespace loaf {
         if (side <= 0.0F)
             return root;
 
-        const float                       total = static_cast<float>(n + 2 * mQuietModules);
+        const int                         quiet = std::max(0, mQuietModules);
+        const float                       total = static_cast<float>(n + 2 * quiet);
         const float                       m     = side / total;
-        const float                       offX  = (static_cast<float>(width()) - side) * 0.5F + static_cast<float>(mQuietModules) * m;
-        const float                       offY  = (static_cast<float>(height()) - side) * 0.5F + static_cast<float>(mQuietModules) * m;
+        const float                       offX  = (static_cast<float>(width()) - side) * 0.5F + static_cast<float>(quiet) * m;
+        const float                       offY  = (static_cast<float>(height()) - side) * 0.5F + static_cast<float>(quiet) * m;
 
         std::vector<QSGGeometry::Point2D> moduleVerts;
         std::vector<QSGGeometry::Point2D> cutoutVerts;

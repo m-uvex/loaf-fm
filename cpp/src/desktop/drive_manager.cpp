@@ -68,8 +68,10 @@ namespace loaf {
                 return v.toBool();
             if (v.isString())
                 return v.toString() == QLatin1StringView("1");
-            if (v.isDouble())
-                return static_cast<std::uint64_t>(v.toDouble()) == 1;
+            if (v.isDouble()) {
+                const double d = v.toDouble();
+                return std::isfinite(d) && d == 1.0;
+            }
             return false;
         }
 
@@ -77,7 +79,11 @@ namespace loaf {
             const QJsonValue v = obj.value(key);
             if (v.isDouble()) {
                 const double d = v.toDouble();
-                return d >= 0.0 ? static_cast<std::uint64_t>(d) : 0;
+                if (!std::isfinite(d) || d < 0.0)
+                    return 0;
+                if (d >= 18446744073709551616.0)
+                    return std::numeric_limits<std::uint64_t>::max();
+                return static_cast<std::uint64_t>(d);
             }
             return 0;
         }
@@ -324,8 +330,9 @@ namespace loaf {
         const std::string path(mount);
         if (::statvfs(path.c_str(), &st) != 0)
             return std::nullopt;
-        const std::uint64_t total = static_cast<std::uint64_t>(st.f_blocks) * static_cast<std::uint64_t>(st.f_frsize);
-        const std::uint64_t free  = static_cast<std::uint64_t>(st.f_bavail) * static_cast<std::uint64_t>(st.f_frsize);
+        const std::uint64_t frag  = (st.f_frsize > 0) ? static_cast<std::uint64_t>(st.f_frsize) : static_cast<std::uint64_t>(st.f_bsize);
+        const std::uint64_t total = static_cast<std::uint64_t>(st.f_blocks) * frag;
+        const std::uint64_t free  = static_cast<std::uint64_t>(st.f_bavail) * frag;
         return std::make_pair(total, free);
     }
 

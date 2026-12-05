@@ -89,8 +89,10 @@ namespace loaf {
         std::optional<std::string> findLiveWaylandSocket(const std::filesystem::path& runtimeDir) {
             std::error_code                                    ec;
             std::vector<std::pair<std::uint64_t, std::string>> candidates;
-            for (const auto& entry : std::filesystem::directory_iterator(runtimeDir, ec)) {
-                const std::string      name = entry.path().filename().string();
+            auto                                               it = std::filesystem::directory_iterator(runtimeDir, ec);
+            while (!ec && it != std::filesystem::directory_iterator{}) {
+                const std::string name = it->path().filename().string();
+                it.increment(ec);
                 const std::string_view sv(name);
                 if (!sv.starts_with("wayland-") || sv.ends_with(".lock"))
                     continue;
@@ -129,8 +131,11 @@ namespace loaf {
         std::optional<std::string> findLiveX11Display(const std::filesystem::path& x11Dir) {
             std::error_code                                              ec;
             std::vector<std::pair<std::uint32_t, std::filesystem::path>> candidates;
-            for (const auto& entry : std::filesystem::directory_iterator(x11Dir, ec)) {
-                const std::string      name = entry.path().filename().string();
+            auto                                                         it = std::filesystem::directory_iterator(x11Dir, ec);
+            while (!ec && it != std::filesystem::directory_iterator{}) {
+                const auto entryPath = it->path();
+                it.increment(ec);
+                const std::string      name = entryPath.filename().string();
                 const std::string_view sv(name);
                 if (!sv.starts_with('X'))
                     continue;
@@ -138,7 +143,7 @@ namespace loaf {
                 std::uint32_t          num    = 0;
                 const auto             res    = std::from_chars(numStr.data(), numStr.data() + numStr.size(), num);
                 if (res.ec == std::errc{} && res.ptr == numStr.data() + numStr.size())
-                    candidates.emplace_back(num, entry.path());
+                    candidates.emplace_back(num, entryPath);
             }
             std::ranges::sort(candidates, [](const auto& a, const auto& b) { return a.first < b.first; });
             for (const auto& [num, path] : candidates) {

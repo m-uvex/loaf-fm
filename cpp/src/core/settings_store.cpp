@@ -12,6 +12,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -26,9 +27,11 @@ namespace loaf {
         Q_LOGGING_CATEGORY(lcSettings, "loaf.settings")
 
         std::mutex                                          gSettingsMutex;
+        std::mutex                                          gSettingsDiskMutex;
         std::optional<std::map<std::string, std::string>>   gSettingsCache;
 
         std::mutex                                          gVisitsMutex;
+        std::mutex                                          gVisitsDiskMutex;
         std::optional<std::map<std::string, std::uint32_t>> gVisitsCache;
 
         constexpr std::array<std::string_view, 68>          kAllowlist = {
@@ -139,12 +142,19 @@ namespace loaf {
 
         std::map<std::string, std::string> loadSettingsUnlocked() {
             std::map<std::string, std::string> map;
-            if (const auto content = readFileText(settingsFile()); content.has_value()) {
-                const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(*content));
-                if (doc.isObject()) {
+            const auto                         path = settingsFile();
+            if (const auto content = readFileText(path); content.has_value()) {
+                QJsonParseError     parseErr{};
+                const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(*content), &parseErr);
+                if (parseErr.error == QJsonParseError::NoError && doc.isObject()) {
                     const QJsonObject obj = doc.object();
                     for (auto it = obj.constBegin(); it != obj.constEnd(); ++it)
                         map.insert_or_assign(it.key().toStdString(), jsonValueToString(it.value()));
+                } else if (!content->empty()) {
+                    std::error_code ec;
+                    const auto      backup = path.parent_path() / std::format("config.json.corrupt.{}", static_cast<long long>(std::time(nullptr)));
+                    std::filesystem::copy_file(path, backup, std::filesystem::copy_options::overwrite_existing, ec);
+                    qCWarning(lcSettings) << "Corrupted config.json backed up to" << QString::fromStdString(backup.string());
                 }
             }
             if (const auto& snapshot = CSettingsStore::importedAdminSnapshot(); snapshot.has_value()) {
@@ -203,6 +213,7 @@ namespace loaf {
     }
 
     void CSettingsStore::set(std::string_view key, std::string_view value) {
+        std::scoped_lock                   diskLock(gSettingsDiskMutex);
         std::map<std::string, std::string> snapshot;
         {
             std::scoped_lock lock(gSettingsMutex);
@@ -234,6 +245,7 @@ namespace loaf {
         if (path == home || path == "/" || !path.starts_with('/'))
             return;
 
+        std::scoped_lock                     diskLock(gVisitsDiskMutex);
         std::map<std::string, std::uint32_t> snapshot;
         {
             std::scoped_lock lock(gVisitsMutex);

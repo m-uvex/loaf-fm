@@ -60,11 +60,14 @@ namespace loaf {
                     out.hadErrors = true;
                     return;
                 }
-                for (const auto& entry : it) {
+                while (!ec && it != std::filesystem::directory_iterator{}) {
                     if (cancelled())
                         return;
-                    measureOne(entry.path(), cancelled, out);
+                    measureOne(it->path(), cancelled, out);
+                    it.increment(ec);
                 }
+                if (ec)
+                    out.hadErrors = true;
                 out.count += 1;
             }
         }
@@ -239,13 +242,22 @@ namespace loaf {
             return;
 
         auto state = mState;
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [state = std::move(state)]() {
+        (void)QtConcurrent::run(bulkThreadPool(), [state = std::move(state)]() {
+            struct SInFlightGuard {
+                std::shared_ptr<SState> st;
+                ~SInFlightGuard() {
+                    if (st)
+                        st->inFlight.store(false, std::memory_order_seq_cst);
+                }
+            } guard{state};
+
             for (;;) {
                 std::optional<SJob> job;
                 {
                     std::scoped_lock lock(state->mutex);
                     if (!state->pending.has_value()) {
                         state->inFlight.store(false, std::memory_order_seq_cst);
+                        guard.st.reset();
                         break;
                     }
                     job = std::move(state->pending);

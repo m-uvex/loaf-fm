@@ -450,12 +450,14 @@ namespace loaf {
             std::filesystem::directory_iterator it(dir, ec);
             if (ec)
                 return out;
-            for (const auto& entry : it) {
-                const auto        p    = entry.path();
+            while (!ec && it != std::filesystem::directory_iterator{}) {
+                const auto        p    = it->path();
                 const std::string name = p.filename().string();
+                it.increment(ec);
                 if (name.starts_with('.'))
                     continue;
-                if (std::filesystem::is_directory(p, ec) && !ec) {
+                std::error_code dirEc;
+                if (std::filesystem::is_directory(p, dirEc) && !dirEc) {
                     if (depth < 3) {
                         auto children = buildMenuTree(p, want, depth + 1);
                         if (!children.empty())

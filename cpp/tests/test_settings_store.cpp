@@ -3,7 +3,12 @@
 #include "qjsonarray.h"
 #include "qjsondocument.h"
 #include "qjsonobject.h"
+#include "qtemporarydir.h"
 #include "qtest.h"
+
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 
 namespace loaf {
 
@@ -17,6 +22,7 @@ namespace loaf {
         void virtualPlacesSurviveWithoutRemoteOrExtraData();
         void importedFontFactorIsBounded();
         void customSidebarSnapshotExcludesRemoteAndUnknownData();
+        void corruptConfigCreatesBackupFile();
     };
 
     void CSettingsStoreTest::parseRejectsCorruptWrongVersionAndOversized() {
@@ -115,6 +121,36 @@ namespace loaf {
         QVERIFY(tabs.find("secret") == std::string::npos);
         QVERIFY(tabs.find("remote") == std::string::npos);
         QVERIFY(tabs.find("password") == std::string::npos);
+    }
+
+    void CSettingsStoreTest::corruptConfigCreatesBackupFile() {
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        const QByteArray oldXdg = qgetenv("XDG_CONFIG_HOME");
+        qputenv("XDG_CONFIG_HOME", tempDir.path().toUtf8());
+
+        const std::filesystem::path loafDir = std::filesystem::path(tempDir.path().toStdString()) / "loaf";
+        std::filesystem::create_directories(loafDir);
+        const auto cfgPath = loafDir / "config.json";
+        {
+            std::ofstream out(cfgPath, std::ios::binary);
+            out << "{corrupt json";
+        }
+
+        const auto val = CSettingsStore::get("anyKey");
+        QVERIFY(!val.has_value());
+
+        bool foundBackup = false;
+        for (const auto& entry : std::filesystem::directory_iterator(loafDir)) {
+            if (entry.path().filename().string().starts_with("config.json.corrupt."))
+                foundBackup = true;
+        }
+        QVERIFY(foundBackup);
+
+        if (oldXdg.isEmpty())
+            qunsetenv("XDG_CONFIG_HOME");
+        else
+            qputenv("XDG_CONFIG_HOME", oldXdg);
     }
 
 } // namespace loaf
