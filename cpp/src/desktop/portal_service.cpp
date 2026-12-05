@@ -1,5 +1,7 @@
 #include "portal_service.hpp"
 
+#include "../core/util.hpp"
+
 #include "native_bridge.hpp"
 
 #include "qcoreapplication.h"
@@ -23,13 +25,6 @@ namespace loaf {
 
     namespace portal {
         namespace {
-
-            std::string toLowerCopy(std::string_view input) {
-                std::string out(input);
-                for (char& c : out)
-                    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-                return out;
-            }
 
             std::string normalizeGlob(std::string_view pattern) {
                 std::string out;

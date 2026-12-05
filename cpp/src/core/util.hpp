@@ -57,18 +57,22 @@ namespace loaf {
     [[nodiscard]] bool                                 isExecutable(const std::filesystem::path& path);
 
     [[nodiscard]] bool                                 spawnDetached(const QString& program, const QStringList& args, const QString& workingDir = {});
-    [[nodiscard]] SProcessOutput                       runCapture(const QString& program, const QStringList& args, std::optional<QByteArrayView> stdinData = std::nullopt);
+    [[nodiscard]] SProcessOutput        runCapture(const QString& program, const QStringList& args, std::optional<QByteArrayView> stdinData = std::nullopt, int timeoutMs = -1,
+                                                   bool cLocale = false);
 
-    [[nodiscard]] std::filesystem::path                homeDir();
-    [[nodiscard]] std::filesystem::path                configHome();
-    [[nodiscard]] std::filesystem::path                dataHome();
-    [[nodiscard]] std::filesystem::path                cacheHome();
-    [[nodiscard]] std::vector<std::filesystem::path>   dataDirs();
+    [[nodiscard]] std::string           trimCopy(std::string_view input);
+    [[nodiscard]] std::string           toLowerCopy(std::string_view input);
 
-    [[nodiscard]] TResult<void>                        writeAtomic(const std::filesystem::path& path, std::span<const std::byte> data);
-    [[nodiscard]] TResult<void>                        writeAtomic(const std::filesystem::path& path, std::string_view data);
+    [[nodiscard]] std::filesystem::path homeDir();
+    [[nodiscard]] std::filesystem::path configHome();
+    [[nodiscard]] std::filesystem::path dataHome();
+    [[nodiscard]] std::filesystem::path cacheHome();
+    [[nodiscard]] std::vector<std::filesystem::path> dataDirs();
 
-    [[nodiscard]] std::string                          formatSize(std::uint64_t bytes);
+    [[nodiscard]] TResult<void>                      writeAtomic(const std::filesystem::path& path, std::span<const std::byte> data);
+    [[nodiscard]] TResult<void>                      writeAtomic(const std::filesystem::path& path, std::string_view data);
+
+    [[nodiscard]] std::string                        formatSize(std::uint64_t bytes);
 
     // Separate pools prevent multi-GiB transfers/archives/lsblk from starving interactive scans.
     [[nodiscard]] QThreadPool* interactiveThreadPool();

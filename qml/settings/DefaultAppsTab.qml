@@ -15,9 +15,8 @@ ColumnLayout {
 
     readonly property bool matchDefaultApps: matches("default apps applications folders directories text txt plain text png images image file type mime formats")
     readonly property bool matchTerminal: matches("terminal emulator console shell kitty ghostty foot alacritty wezterm konsole default apps")
-    readonly property bool matchSgdb: matches("steamgriddb steam grid api key game covers bookshelf integrations")
 
-    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0) ? ((matchTerminal ? 1 : 0) + (matchDefaultApps ? 1 : 0) + (matchSgdb ? 1 : 0)) : 0
+    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0) ? ((matchTerminal ? 1 : 0) + (matchDefaultApps ? 1 : 0)) : 0
 
     property var mimeTypeOptions: []
     // App lists per MIME type, filled one per frame by appFiller so the tab
@@ -215,30 +214,6 @@ ColumnLayout {
             color: theme.textMuted
             font.pixelSize: theme.fs(11)
             text: qsTr("Less common types show up here once you open one in Loaf.")
-        }
-    }
-
-    // Integrations
-    SettingCard {
-        visible: root.matchSgdb
-        title: qsTr("Integrations")
-        subtitle: qsTr("Online services Loaf can use for metadata")
-        icon: "game-controller"
-
-        SettingRow {
-            visible: root.matchSgdb
-            icon: "game-controller"
-            title: qsTr("SteamGridDB API key")
-            subtitle: qsTr("Game covers and names for Bookshelf view. Optional")
-
-            LoafTextField {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 320
-                placeholderText: qsTr("Paste API key")
-                text: core.get_setting("sgdbApiKey")
-                echoMode: TextInput.Password
-                onTextEdited: core.set_setting("sgdbApiKey", text.trim())
-                onEditingFinished: core.set_setting("sgdbApiKey", text.trim())
-            }
         }
     }
 }

@@ -375,13 +375,8 @@ namespace loaf {
         Q_INVOKABLE QString all_columns_json() const;
         Q_INVOKABLE void    set_extra_columns(const QString& columnsJson);
         Q_INVOKABLE QString entry_meta(const QString& path, const QString& key) const;
-        Q_INVOKABLE QString bookshelf_json() const;
-        Q_INVOKABLE QString game_info_json() const;
-        Q_INVOKABLE void    refresh_bookshelf_metadata();
         Q_INVOKABLE void    set_picker_rules(const QString& filterJson, bool directoriesOnly);
         Q_INVOKABLE bool    is_remote_location() const;
-        Q_INVOKABLE bool    is_game_location() const;
-        Q_INVOKABLE bool    is_games_location() const;
 
         // Exposed for unit testing incremental model diffs directly.
         void applyRowsForTesting(std::vector<EntryPtr> nextRows);
@@ -413,7 +408,6 @@ namespace loaf {
         void searchingChanged();
         void meta_revisionChanged();
         void selection_changed();
-        void bookshelf_changed();
         void loaded();
 
       private:

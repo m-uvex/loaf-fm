@@ -23,7 +23,6 @@ namespace loaf {
         Q_INVOKABLE QString relativeTime(qint64 timestampSeconds) const;
         Q_INVOKABLE QString categoryName(const QString& key) const;
         Q_INVOKABLE QString substitute(const QString& tmpl, const QVariantList& values) const;
-        Q_INVOKABLE QString gameEmblemIcon(const QString& title) const;
         Q_INVOKABLE QString formatQuickLookHtml(const QString& text, const QString& kind, const QString& language, bool lowPower, const QVariantMap& colors) const;
 
       private:

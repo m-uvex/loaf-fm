@@ -3,6 +3,7 @@
 #include "../core/message.hpp"
 #include "../core/util.hpp"
 #include "../fs/file_operation_runner.hpp"
+#include "../network/mtp_service.hpp"
 
 #include "qdbusconnection.h"
 #include "qdbusmessage.h"
@@ -24,23 +25,6 @@
 
 namespace loaf {
     namespace {
-
-        std::string trimCopy(std::string_view input) {
-            std::size_t start = 0;
-            while (start < input.size() && std::isspace(static_cast<unsigned char>(input[start])) != 0)
-                ++start;
-            std::size_t end = input.size();
-            while (end > start && std::isspace(static_cast<unsigned char>(input[end - 1])) != 0)
-                --end;
-            return std::string(input.substr(start, end - start));
-        }
-
-        std::string toLowerCopy(std::string_view input) {
-            std::string out(input);
-            for (char& c : out)
-                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            return out;
-        }
 
         bool sysfsRemovable(std::string_view name) {
             std::error_code ec;
@@ -306,7 +290,7 @@ namespace loaf {
             std::optional<QByteArrayView> qStdin;
             if (stdinData)
                 qStdin = QByteArrayView(stdinData->data(), static_cast<qsizetype>(stdinData->size()));
-            const auto res = runCapture(QString::fromStdString(bin->string()), qArgs, qStdin);
+            const auto res = runCapture(QString::fromStdString(bin->string()), qArgs, qStdin, 15000, true);
             if (res.ok)
                 return res.stdoutText;
 
@@ -434,11 +418,13 @@ namespace loaf {
             return {};
         auto res =
             runCapture(QString::fromStdString(lsblk->string()),
-                       {QStringLiteral("-J"), QStringLiteral("-b"), QStringLiteral("-o"), QStringLiteral("NAME,PATH,LABEL,MOUNTPOINTS,FSTYPE,SIZE,RM,HOTPLUG,TRAN,MODEL,TYPE")});
+                       {QStringLiteral("-J"), QStringLiteral("-b"), QStringLiteral("-o"), QStringLiteral("NAME,PATH,LABEL,MOUNTPOINTS,FSTYPE,SIZE,RM,HOTPLUG,TRAN,MODEL,TYPE")},
+                       std::nullopt, 5000, true);
         if (!res.ok) {
             res =
                 runCapture(QString::fromStdString(lsblk->string()),
-                           {QStringLiteral("-J"), QStringLiteral("-b"), QStringLiteral("-o"), QStringLiteral("NAME,PATH,LABEL,MOUNTPOINT,FSTYPE,SIZE,RM,HOTPLUG,TRAN,MODEL,TYPE")});
+                           {QStringLiteral("-J"), QStringLiteral("-b"), QStringLiteral("-o"), QStringLiteral("NAME,PATH,LABEL,MOUNTPOINT,FSTYPE,SIZE,RM,HOTPLUG,TRAN,MODEL,TYPE")},
+                           std::nullopt, 5000, true);
         }
         if (!res.ok)
             return {};
@@ -446,7 +432,36 @@ namespace loaf {
     }
 
     std::vector<SDrive> CDriveManager::list() {
-        return listBlock();
+        auto drives = listBlock();
+        for (const SMtpDevice& dev : CMtpService::listDevices()) {
+            const std::uint64_t total = dev.totalBytes;
+            const std::uint64_t free  = std::min(dev.freeBytes, total);
+            const std::uint64_t used  = total > free ? total - free : 0;
+            const double        pct   = total > 0 ? std::round((static_cast<double>(used) / static_cast<double>(total)) * 1000.0) / 10.0 : 0.0;
+            drives.push_back(SDrive{
+                .name        = SMessage::raw(dev.name).toJsonString(),
+                .device      = dev.url,
+                .disk        = {},
+                .mountPoint  = {},
+                .isMounted   = false,
+                .isExternal  = true,
+                .isLocked    = false,
+                .isEncrypted = false,
+                .cryptDevice = {},
+                .fsType      = "mtp",
+                .totalBytes  = total,
+                .usedBytes   = used,
+                .freeBytes   = free,
+                .totalStr    = formatSize(total),
+                .usedStr     = formatSize(used),
+                .freeStr     = formatSize(free),
+                .percent     = pct,
+                .model       = dev.name,
+                .provider    = "mtp",
+                .icon        = "device-mobile",
+            });
+        }
+        return drives;
     }
 
     std::string CDriveManager::udisksObjectPath(std::string_view device) {

@@ -16,29 +16,12 @@
 namespace loaf {
     namespace {
 
-        std::string trimCopy(std::string_view input) {
-            std::size_t start = 0;
-            while (start < input.size() && std::isspace(static_cast<unsigned char>(input[start])) != 0)
-                ++start;
-            std::size_t end = input.size();
-            while (end > start && std::isspace(static_cast<unsigned char>(input[end - 1])) != 0)
-                --end;
-            return std::string(input.substr(start, end - start));
-        }
-
         std::string_view trimView(std::string_view input) {
             while (!input.empty() && std::isspace(static_cast<unsigned char>(input.front())) != 0)
                 input.remove_prefix(1);
             while (!input.empty() && std::isspace(static_cast<unsigned char>(input.back())) != 0)
                 input.remove_suffix(1);
             return input;
-        }
-
-        std::string toLowerCopy(std::string_view input) {
-            std::string out(input);
-            for (char& c : out)
-                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            return out;
         }
 
         bool eqIgnoreCase(std::string_view a, std::string_view b) {
@@ -215,8 +198,9 @@ namespace loaf {
     }
 
     std::string CNetworkService::normalizedServer(std::string_view server) {
-        const auto [host, _port] = splitServer(server);
-        std::string out          = trimCopy(host);
+        const auto [host, unusedPort] = splitServer(server);
+        (void)unusedPort;
+        std::string out = trimCopy(host);
         while (!out.empty() && out.back() == '.')
             out.pop_back();
         return toLowerCopy(out);
@@ -623,61 +607,203 @@ namespace loaf {
         }
     }
 
-    std::optional<std::pair<std::string, std::string>> CNetworkService::parseRcloneMountLine(std::string_view line) {
-        std::istringstream ss{std::string(line)};
-        std::string        rawSrc;
-        std::string        rawTarget;
-        std::string        fstype;
-        if (!(ss >> rawSrc >> rawTarget >> fstype))
-            return std::nullopt;
-        if (fstype != "fuse.rclone")
-            return std::nullopt;
-        return std::make_pair(unescapeMountField(rawSrc), unescapeMountField(rawTarget));
-    }
+    std::optional<std::filesystem::path> CNetworkService::findMountPoint(const SNetworkProfile& profile) {
+        const auto [rawHost, hostPort]               = splitServer(profile.server);
+        const std::string                  host      = normalizedServer(rawHost);
+        const std::optional<std::uint16_t> port      = profile.port ? profile.port : hostPort;
+        std::string                        wantShare = trimCopy(profile.share);
+        while (!wantShare.empty() && wantShare.front() == '/')
+            wantShare.erase(wantShare.begin());
+        while (!wantShare.empty() && wantShare.back() == '/')
+            wantShare.pop_back();
 
-    std::optional<std::tuple<std::string, std::string, std::string>> CNetworkService::parseRcloneCmdline(const std::vector<std::string>& args, std::string_view mountPoint) {
-        if (args.empty() || std::filesystem::path(args.front()).filename().string() != "rclone")
-            return std::nullopt;
-        if (std::ranges::find(args, mountPoint) == args.end())
-            return std::nullopt;
-        const auto mountIt = std::ranges::find(args, std::string_view("mount"));
-        if (mountIt == args.end())
-            return std::nullopt;
-        const auto  mountIdx = static_cast<std::size_t>(std::distance(args.begin(), mountIt));
-
-        std::string configPath;
-        std::string rcAddr;
-        std::string remote;
-        for (std::size_t i = 1; i < args.size(); ++i) {
-            const std::string& a = args[i];
-            if (a == "--config" && i + 1 < args.size()) {
-                configPath = args[++i];
-            } else if (a.starts_with("--config=")) {
-                configPath = a.substr(9);
-            } else if (a == "--rc-addr" && i + 1 < args.size()) {
-                rcAddr = args[++i];
-            } else if (a.starts_with("--rc-addr=")) {
-                rcAddr = a.substr(10);
-            } else if (i > mountIdx && remote.empty() && !a.starts_with('-') && a != mountPoint) {
-                remote = a;
+        std::error_code ec;
+        const auto      gdir = gvfsDir();
+        if (std::filesystem::is_directory(gdir, ec)) {
+            for (const auto& entry : std::filesystem::directory_iterator(gdir, ec)) {
+                const std::string fname = entry.path().filename().string();
+                if (profile.protocol == ENetworkProtocol::Smb) {
+                    const auto parsed = parseSmbMountEntry(fname);
+                    if (!parsed)
+                        continue;
+                    if (normalizedServer(parsed->server) != host)
+                        continue;
+                    if (!wantShare.empty() && !eqIgnoreCase(parsed->share, wantShare))
+                        continue;
+                    if (port && parsed->port && *port != *parsed->port)
+                        continue;
+                    return entry.path();
+                }
+                const auto parsed = parseDavMountEntry(fname);
+                if (!parsed)
+                    continue;
+                if (normalizedServer(parsed->host) != host)
+                    continue;
+                if (port && parsed->port && *port != *parsed->port)
+                    continue;
+                return entry.path();
             }
         }
-        return std::make_tuple(remote, configPath, rcAddr);
+
+        if (profile.protocol == ENetworkProtocol::Smb && !wantShare.empty()) {
+            std::ifstream mounts("/proc/self/mounts");
+            std::string   line;
+            while (std::getline(mounts, line)) {
+                if (const auto mp = parseCifsMountLine(line, host, wantShare))
+                    return mp;
+            }
+        }
+        return std::nullopt;
     }
 
-    std::string CNetworkService::remotePathFor(const SRcloneMount& mount, const std::filesystem::path& path) {
-        std::error_code ec;
-        const auto      relPath = std::filesystem::relative(path, mount.mountPoint, ec);
-        std::string     rel     = ec ? std::string{} : relPath.string();
-        if (rel == ".")
-            rel.clear();
-        while (!rel.empty() && rel.front() == '/')
-            rel.erase(rel.begin());
-        if (rel.empty())
-            return mount.remote;
-        if (mount.remote.ends_with(':') || mount.remote.ends_with('/'))
-            return mount.remote + rel;
-        return mount.remote + "/" + rel;
+    std::optional<std::string> CNetworkService::lookupKeyringPassword(const SNetworkProfile& profile) {
+        const auto bin = which("secret-tool");
+        if (!bin)
+            return std::nullopt;
+        QStringList args{QStringLiteral("lookup")};
+        for (const auto& a : keyringAttributes(profile))
+            args.append(QString::fromStdString(a));
+        const auto res = runCapture(QString::fromStdString(bin->string()), args, std::nullopt, 4000, true);
+        if (!res.ok)
+            return std::nullopt;
+        std::string pw = res.stdoutText;
+        while (!pw.empty() && (pw.back() == '\n' || pw.back() == '\r'))
+            pw.pop_back();
+        if (pw.empty())
+            return std::nullopt;
+        return pw;
+    }
+
+    bool CNetworkService::storeKeyringPassword(const SNetworkProfile& profile, std::string_view password) {
+        const auto bin = which("secret-tool");
+        if (!bin || password.empty())
+            return false;
+        QStringList args{QStringLiteral("store"), QStringLiteral("--label=Loaf network password (%1)").arg(QString::fromStdString(profile.label()))};
+        for (const auto& a : keyringAttributes(profile))
+            args.append(QString::fromStdString(a));
+        const QByteArray payload(password.data(), static_cast<qsizetype>(password.size()));
+        const auto       res = runCapture(QString::fromStdString(bin->string()), args, QByteArrayView(payload), 4000, true);
+        return res.ok;
+    }
+
+    void CNetworkService::clearKeyringPassword(const SNetworkProfile& profile) {
+        const auto bin = which("secret-tool");
+        if (!bin)
+            return;
+        QStringList args{QStringLiteral("clear")};
+        for (const auto& a : keyringAttributes(profile))
+            args.append(QString::fromStdString(a));
+        (void)runCapture(QString::fromStdString(bin->string()), args, std::nullopt, 4000, true);
+    }
+
+    std::vector<SDiscoveredServer> CNetworkService::discoverSmbServers() {
+        std::map<std::string, SDiscoveredServer> found;
+
+        if (const auto avahi = which("avahi-browse")) {
+            const auto res = runCapture(QString::fromStdString(avahi->string()), {QStringLiteral("-rtpk"), QStringLiteral("_smb._tcp")}, std::nullopt, 3500, true);
+            if (res.ok || !res.stdoutText.empty()) {
+                std::istringstream ss(res.stdoutText);
+                std::string        line;
+                while (std::getline(ss, line))
+                    parseAvahiLine(line, found);
+            }
+        }
+
+        if (const auto nmb = which("nmblookup")) {
+            const auto res = runCapture(QString::fromStdString(nmb->string()), {QStringLiteral("-S"), QStringLiteral("*")}, std::nullopt, 2500, true);
+            if (res.ok || !res.stdoutText.empty())
+                parseNmblookup(res.stdoutText, found);
+        }
+
+        if (const auto gio = which("gio")) {
+            const auto res = runCapture(QString::fromStdString(gio->string()), {QStringLiteral("list"), QStringLiteral("network:///")}, std::nullopt, 3500, true);
+            if (res.ok || !res.stdoutText.empty())
+                parseGioNetwork(res.stdoutText, found);
+        }
+
+        const auto                     smbclient = which("smbclient");
+        std::vector<SDiscoveredServer> out;
+        out.reserve(found.size());
+        std::size_t probed = 0;
+        for (auto& [key, srv] : found) {
+            if (smbclient && probed < 12) {
+                ++probed;
+                const std::string target = srv.address.empty() ? srv.server : srv.address;
+                const auto        res    = runCapture(QString::fromStdString(smbclient->string()),
+                                                      {QStringLiteral("-g"), QStringLiteral("-N"), QStringLiteral("-L"), QString::fromStdString(target)}, std::nullopt, 2500, true);
+                if (!res.stdoutText.empty())
+                    srv.shares = parseSmbclientShares(res.stdoutText);
+            }
+            out.push_back(std::move(srv));
+        }
+        return out;
+    }
+
+    SMountResult CNetworkService::mountProfile(const SNetworkProfile& profile, std::optional<std::string_view> password, bool remember) {
+        if (const auto existing = findMountPoint(profile))
+            return {true, false, existing->string(), {}};
+
+        const auto gio = which("gio");
+        if (!gio)
+            return {false, false, {}, "gio is not installed"};
+
+        std::string resolvedPw;
+        bool        hasExplicitPw = password.has_value() && !password->empty();
+        if (hasExplicitPw) {
+            resolvedPw = std::string(*password);
+        } else if (const auto cached = lookupKeyringPassword(profile)) {
+            resolvedPw = *cached;
+        }
+
+        const QString uri = QString::fromStdString(buildUri(profile));
+        QStringList   args{QStringLiteral("mount")};
+        if (resolvedPw.empty() && trimCopy(profile.username).empty())
+            args.append(QStringLiteral("--anonymous"));
+        args.append(uri);
+
+        std::optional<QByteArray> stdinBuf;
+        if (!resolvedPw.empty()) {
+            // gio mount prompts sequentially (User/Domain/Password as needed);
+            // when URI already embeds user/domain, stdin supplies the password line.
+            QByteArray buf = QByteArray::fromStdString(resolvedPw);
+            buf.append('\n');
+            stdinBuf = std::move(buf);
+        }
+
+        const auto res = runCapture(QString::fromStdString(gio->string()), args, stdinBuf ? std::optional<QByteArrayView>(*stdinBuf) : std::nullopt, 15000, true);
+        if (res.ok) {
+            if (remember && hasExplicitPw)
+                (void)storeKeyringPassword(profile, resolvedPw);
+            const auto mp = findMountPoint(profile);
+            return {true, false, mp ? mp->string() : std::string{}, {}};
+        }
+
+        const std::string errLower = toLowerCopy(res.stderrText + " " + res.stdoutText);
+        const bool        authFail = errLower.find("permission denied") != std::string::npos || errLower.find("authentication") != std::string::npos ||
+            errLower.find("logon failure") != std::string::npos || errLower.find("unauthorized") != std::string::npos || errLower.find("password") != std::string::npos ||
+            errLower.find("401") != std::string::npos || errLower.find("mount failed: invalid argument") != std::string::npos;
+        if (authFail)
+            return {false, true, {}, trimCopy(res.stderrText)};
+
+        // Might already be mounted despite non-zero exit ("Location is already mounted").
+        if (const auto mp = findMountPoint(profile))
+            return {true, false, mp->string(), {}};
+
+        const std::string errMsg = trimCopy(res.stderrText);
+        return {false, false, {}, errMsg.empty() ? "Could not mount network share" : errMsg};
+    }
+
+    TResult<void> CNetworkService::unmountProfile(const SNetworkProfile& profile) {
+        const auto gio = which("gio");
+        if (!gio)
+            return std::unexpected(SError::notFound("gio is not installed"));
+        const QString uri = QString::fromStdString(buildUri(profile));
+        const auto    res = runCapture(QString::fromStdString(gio->string()), {QStringLiteral("mount"), QStringLiteral("-u"), uri}, std::nullopt, 8000, true);
+        if (!res.ok) {
+            const std::string err = trimCopy(res.stderrText);
+            return std::unexpected(SError::io(err.empty() ? "Could not unmount network share" : err));
+        }
+        return {};
     }
 
 } // namespace loaf

@@ -62,10 +62,6 @@ class CNetworkServiceTest : public QObject {
     void parsesKernelCifsMountsAndUsage();
     void friendlyGvfsMountNameExtractsShareOrServer();
 
-    // rclone.rs (2 tests)
-    void parsesRcloneMountAndCmdline();
-    void buildsRemotePath();
-
     // WP-02 security tests
     void buildUriBracketsIpv6AndSanitizesHost();
     void shareServiceAuthSanitizationStreamingAndRateLimit();
@@ -294,29 +290,6 @@ void CNetworkServiceTest::friendlyGvfsMountNameExtractsShareOrServer() {
     QCOMPARE(CNetworkService::friendlyGvfsMountName("smb-share:server=192.168.1.50,share=share3,user=haris"), std::optional<std::string>("share3"));
     QCOMPARE(CNetworkService::friendlyGvfsMountName("smb-share:server=nas.local,share=,user=alice"), std::optional<std::string>("nas.local"));
     QVERIFY(!CNetworkService::friendlyGvfsMountName("unrelated-dir").has_value());
-}
-
-void CNetworkServiceTest::parsesRcloneMountAndCmdline() {
-    const std::string line   = "Personal\\040Drive /home/alice/Personal\\040Drive fuse.rclone rw,relatime 0 0";
-    const auto        parsed = CNetworkService::parseRcloneMountLine(line);
-    QVERIFY(parsed.has_value());
-    QCOMPARE(parsed->first, std::string("Personal Drive"));
-    QCOMPARE(parsed->second, std::string("/home/alice/Personal Drive"));
-
-    const std::vector<std::string> args{
-        "/usr/bin/rclone", "--config", "/tmp/rclone.conf", "mount", "gdrive:", "/home/alice/Personal Drive", "--rc", "--rc-addr", "unix:///tmp/rc.sock",
-    };
-    const auto meta = CNetworkService::parseRcloneCmdline(args, "/home/alice/Personal Drive");
-    QVERIFY(meta.has_value());
-    QCOMPARE(std::get<0>(*meta), std::string("gdrive:"));
-    QCOMPARE(std::get<1>(*meta), std::string("/tmp/rclone.conf"));
-    QCOMPARE(std::get<2>(*meta), std::string("unix:///tmp/rc.sock"));
-}
-
-void CNetworkServiceTest::buildsRemotePath() {
-    const SRcloneMount mount{"/mnt/gdrive", "gdrive:", {}, {}};
-    QCOMPARE(CNetworkService::remotePathFor(mount, "/mnt/gdrive/Docs/report.pdf"), std::string("gdrive:Docs/report.pdf"));
-    QCOMPARE(CNetworkService::remotePathFor(mount, "/mnt/gdrive"), std::string("gdrive:"));
 }
 
 void CNetworkServiceTest::buildUriBracketsIpv6AndSanitizesHost() {

@@ -30,24 +30,7 @@ namespace loaf {
 
         constexpr std::array<std::string_view, 3> kExtensions = {"svg", "png", "xpm"};
 
-        std::string                               trimCopy(std::string_view input) {
-            std::size_t start = 0;
-            while (start < input.size() && std::isspace(static_cast<unsigned char>(input[start])) != 0)
-                ++start;
-            std::size_t end = input.size();
-            while (end > start && std::isspace(static_cast<unsigned char>(input[end - 1])) != 0)
-                --end;
-            return std::string(input.substr(start, end - start));
-        }
-
-        std::string toLowerCopy(std::string_view input) {
-            std::string out(input);
-            for (char& c : out)
-                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            return out;
-        }
-
-        std::optional<std::string> readTextFile(const std::filesystem::path& path) {
+        std::optional<std::string>                readTextFile(const std::filesystem::path& path) {
             std::ifstream in(path);
             if (!in.is_open())
                 return std::nullopt;

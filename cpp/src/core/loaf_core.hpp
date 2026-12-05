@@ -225,11 +225,9 @@ namespace loaf {
         Q_INVOKABLE QString templates_json() const;
         Q_INVOKABLE QString scripts_json() const;
         Q_INVOKABLE void    run_script(const QString& scriptPath, const QString& currentDir, const QString& selectedJson);
-        Q_INVOKABLE void    launch_action(const QString& kind, const QString& target);
-        Q_INVOKABLE QString recent_games_json(int limit) const;
         Q_INVOKABLE void    preview_mtp(const QString& path);
 
-        // Network, SMB, rclone, sharing, self-update
+        // Network, SMB, sharing
         Q_INVOKABLE QString save_network_profile(const QString& id, const QString& protocol, const QString& name, const QString& server, const QString& share,
                                                  const QString& username, const QString& domain, int port, bool ssl);
         Q_INVOKABLE void    remove_network_profile(const QString& id);
@@ -240,17 +238,12 @@ namespace loaf {
         Q_INVOKABLE void    add_smb_discovered(const QString& server, const QString& share);
         Q_INVOKABLE void    ignore_smb_server(const QString& server);
         Q_INVOKABLE void    unignore_smb_server(const QString& server);
-        Q_INVOKABLE QString rclone_context(const QString& path) const;
-        Q_INVOKABLE void    rclone_action(const QString& action, const QString& path, const QString& remote);
         Q_INVOKABLE void    start_share(const QString& pathsJson);
         Q_INVOKABLE void    cancel_share(const QString& shareId);
         Q_INVOKABLE QString list_shares_json() const;
         Q_INVOKABLE QString share_links_json(const QString& shareId) const;
         Q_INVOKABLE bool    is_cloudflared_installed() const;
         Q_INVOKABLE void    install_cloudflared();
-        Q_INVOKABLE void    share_to_kdeconnect(const QString& deviceId, const QString& pathsJson);
-        Q_INVOKABLE QString update_status_json() const;
-        Q_INVOKABLE void    start_update(bool apply);
 
       signals:
         void is_darkChanged();
@@ -277,7 +270,6 @@ namespace loaf {
         void smb_mounted(const QString& profileId, const QString& path);
         void share_link_ready(const QString& shareId, const QString& url);
         void share_link_error(const QString& message);
-        void rclone_link_ready(const QString& url);
         void starred_changed();
         void mtp_preview_ready(const QString& path);
         void dir_size_ready(const QString& key, const QString& json);

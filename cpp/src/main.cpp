@@ -48,16 +48,16 @@ int main(int argc, char* argv[]) {
     const auto        stored  = loaf::CSettingsStore::get("language");
     const std::string language =
         loaf::resolveLanguage(envLang ? std::optional<std::string_view>(*envLang) : std::nullopt, stored ? std::optional<std::string_view>(*stored) : std::nullopt);
-    loaf::CNativeBridge::setApplicationLanguage(QString::fromStdString(language));
     loaf::sanitizeDisplayEnv();
 
     QGuiApplication app(argc, argv);
+    loaf::CNativeBridge::setApplicationLanguage(QString::fromStdString(language));
 
-    const bool      openNewWindow = loaf::CSettingsStore::getBool("openInNewWindow", true);
-    const bool      skipForward   = cli.newWindow || admin || cli.windowClass != loaf::kDefaultWindowClass || (openNewWindow && !cli.portal);
-    const bool      noDbusService = cli.newWindow || admin || cli.windowClass != loaf::kDefaultWindowClass;
+    const bool  openNewWindow = loaf::CSettingsStore::getBool("openInNewWindow", true);
+    const bool  skipForward   = cli.newWindow || admin || cli.windowClass != loaf::kDefaultWindowClass || (openNewWindow && !cli.portal);
+    const bool  noDbusService = cli.newWindow || admin || cli.windowClass != loaf::kDefaultWindowClass;
 
-    QStringList     qPaths;
+    QStringList qPaths;
     qPaths.reserve(static_cast<qsizetype>(cli.paths.size()));
     for (const auto& p : cli.paths)
         qPaths.append(QString::fromStdString(p));

@@ -15,30 +15,10 @@ import Loaf.FilePane
 Item {
     id: pcView
 
-    readonly property var knownSections: ["places", "frequent", "games", "internal", "external", "remotes", "network"]
+    readonly property var knownSections: ["places", "frequent", "internal", "external", "remotes", "network"]
 
-    property var sectionOrder: ["places", "frequent", "games", "internal", "external", "remotes", "network"]
+    property var sectionOrder: ["places", "frequent", "internal", "external", "remotes", "network"]
 
-    property var recentGames: []
-    property string gameArt: theme.readSetting("bookshelfArt") === "icon" ? "icon" : "cover"
-
-    function reloadRecentGames() {
-        try {
-            pcView.recentGames = JSON.parse(core.recent_games_json(20));
-        } catch (e) {
-            pcView.recentGames = [];
-        }
-    }
-
-    function setGameArt(mode) {
-        pcView.gameArt = mode;
-        theme.writeSetting("bookshelfArt", mode);
-    }
-
-    onVisibleChanged: if (visible) {
-        reloadRecentGames();
-        gameArt = theme.readSetting("bookshelfArt") === "icon" ? "icon" : "cover";
-    }
     property var sectionConfig: pcView.defaultConfig()
     property bool isCustomizing: false
 
@@ -51,10 +31,6 @@ Item {
                 view: "grid"
             },
             "frequent": {
-                visible: true,
-                view: "carousel"
-            },
-            "games": {
                 visible: true,
                 view: "carousel"
             },
@@ -120,8 +96,6 @@ Item {
     // A section only exists when it has something to show. External Storage in
     // particular must never appear (not even while customizing) with no drives.
     function sectionExists(secKey) {
-        if (secKey === "games")
-            return pcView.recentGames.length > 0;
         if (secKey === "external")
             return pcView.externalDrives.length > 0;
         if (secKey === "internal")
@@ -135,8 +109,6 @@ Item {
 
     function sectionIcon(key) {
         switch (key) {
-        case "games":
-            return "game-controller";
         case "places":
             return "folder";
         case "frequent":
@@ -154,8 +126,6 @@ Item {
 
     function sectionTitle(key) {
         switch (key) {
-        case "games":
-            return qsTr("Recently Played");
         case "places":
             return qsTr("Places");
         case "frequent":
@@ -440,8 +410,7 @@ Item {
         var mounted = pcView.isMounted(d);
         var external = d && d.is_external === true;
         var isMtp = d && d.provider === "mtp";
-        var isKdeConnect = d && d.provider === "kdeconnect";
-        var isVirtual = isMtp || isKdeConnect;
+        var isVirtual = isMtp;
         var items = [];
 
         items.push({
@@ -603,7 +572,6 @@ Item {
     }
 
     Component.onCompleted: {
-        pcView.reloadRecentGames();
         try {
             var order = core.get_setting("pcSectionOrder");
             if (order && order.length > 0)
@@ -959,7 +927,7 @@ Item {
                         Layout.fillWidth: true
                         icon: pcView.sectionIcon(sectionDelegate.secKey)
                         title: pcView.sectionTitle(sectionDelegate.secKey)
-                        subtitle: sectionDelegate.secKey === "games" ? theme.plural(pcView.recentGames.length, qsTr("1 game"), qsTr("%1 games")) : sectionDelegate.secKey === "external" ? theme.plural(pcView.externalDrives.length, qsTr("1 drive connected"), qsTr("%1 drives connected")) : (sectionDelegate.secKey === "remotes" ? (pcView.connectedRemotes > 0 ? qsTr("%1 connected · %2 total").arg(pcView.connectedRemotes).arg(pcView.remoteItems.length) : theme.plural(pcView.remoteItems.length, qsTr("1 remote saved"), qsTr("%1 remotes saved"))) : (sectionDelegate.secKey === "network" ? theme.plural(pcView.discoveredServers.length, qsTr("1 server found"), qsTr("%1 servers found")) : (sectionDelegate.secKey === "internal" && pcView.totalInternalBytes > 0 ? qsTr("%1 free").arg(LoafFormat.formatBytes(pcView.freeInternalBytes)) : "")))
+                        subtitle: sectionDelegate.secKey === "external" ? theme.plural(pcView.externalDrives.length, qsTr("1 drive connected"), qsTr("%1 drives connected")) : (sectionDelegate.secKey === "remotes" ? (pcView.connectedRemotes > 0 ? qsTr("%1 connected · %2 total").arg(pcView.connectedRemotes).arg(pcView.remoteItems.length) : theme.plural(pcView.remoteItems.length, qsTr("1 remote saved"), qsTr("%1 remotes saved"))) : (sectionDelegate.secKey === "network" ? theme.plural(pcView.discoveredServers.length, qsTr("1 server found"), qsTr("%1 servers found")) : (sectionDelegate.secKey === "internal" && pcView.totalInternalBytes > 0 ? qsTr("%1 free").arg(LoafFormat.formatBytes(pcView.freeInternalBytes)) : "")))
                         LoafButton {
                             visible: sectionDelegate.secKey === "network" && !pcView.customizing
                             text: qsTr("Scan")
@@ -974,147 +942,6 @@ Item {
                             icon: "plus"
                             variant: "tonal"
                             onClicked: window.openSmbEditor({})
-                        }
-                        LoafSegmented {
-                            visible: sectionDelegate.secKey === "games" && !pcView.customizing
-                            Layout.fillWidth: false
-                            Layout.preferredWidth: 96
-                            iconOnly: true
-                            value: pcView.gameArt
-                            options: [
-                                {
-                                    value: "cover",
-                                    icon: "image",
-                                    label: qsTr("Covers")
-                                },
-                                {
-                                    value: "icon",
-                                    icon: "shapes",
-                                    label: qsTr("Icons")
-                                }
-                            ]
-                            onSelected: function (v) {
-                                pcView.setGameArt(v);
-                            }
-                            Accessible.name: qsTr("Game art")
-                        }
-                    }
-                    Item {
-                        id: gamesBlock
-                        Layout.fillWidth: true
-                        visible: sectionDelegate.secVisible && sectionDelegate.secKey === "games"
-                        // Smaller than the bookshelf covers: this is a glance, not the shelf.
-                        readonly property int discWidth: 112
-                        readonly property int discHeight: Math.round(discWidth * 1.5) + 46
-                        Layout.preferredHeight: !visible ? 0 : (sectionDelegate.secView === "carousel" ? discHeight + 16 : gamesFlow.implicitHeight + 8)
-
-                        Component {
-                            id: recentDisc
-                            DiscCard {
-                                property var game: ({})
-                                coverWidth: gamesBlock.discWidth
-                                itemName: game.name || ""
-                                itemPath: game.path || ""
-                                itemIsDir: true
-                                itemIcon: game.icon || "folder"
-                                itemCover: game.cover || ""
-                                itemDisplayName: game.display_name || game.name || ""
-                                itemSubtitle: game.last_played ? theme.relativeTime(game.last_played) : ""
-                                itemSource: game.source || ""
-                                itemLaunch: game.launch || null
-                                artMode: pcView.gameArt
-                                onClicked: function (mouse) {
-                                    if (mouse.button === Qt.RightButton) {
-                                        var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
-                                        window.openBookshelfMenu(window.activePane || null, game, pt.x, pt.y);
-                                    } else {
-                                        window.showFiles();
-                                        engine.set_path(game.path);
-                                    }
-                                }
-                                onPlayClicked: {
-                                    if (game.launch && game.launch.kind && game.launch.target) {
-                                        core.launch_action(game.launch.kind, game.launch.target);
-                                        Qt.callLater(pcView.reloadRecentGames);
-                                    }
-                                }
-                            }
-                        }
-
-                        ListView {
-                            id: gamesStrip
-                            visible: sectionDelegate.secView === "carousel"
-                            anchors.fill: parent
-                            orientation: ListView.Horizontal
-                            spacing: 16
-                            clip: true
-                            interactive: false
-                            model: pcView.recentGames
-                            delegate: Item {
-                                required property var modelData
-                                width: gamesBlock.discWidth
-                                height: gamesStrip.height
-                                Loader {
-                                    y: 8
-                                    sourceComponent: recentDisc
-                                    onLoaded: item.game = Qt.binding(function () {
-                                        return modelData;
-                                    })
-                                }
-                            }
-
-                            WheelHandler {
-                                target: null
-                                onWheel: function (event) {
-                                    var sideways = (event.modifiers & Qt.ShiftModifier) || Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y);
-                                    if (!sideways || gamesStrip.contentWidth <= gamesStrip.width) {
-                                        event.accepted = false;
-                                        return;
-                                    }
-                                    var raw = Math.abs(event.angleDelta.x) > 0 ? event.angleDelta.x : event.angleDelta.y;
-                                    var d = event.pixelDelta.x !== 0 ? event.pixelDelta.x : raw * theme.scrollStrength / 33;
-                                    var maxX = Math.max(0, gamesStrip.contentWidth - gamesStrip.width);
-                                    gamesStrip.contentX = Math.max(0, Math.min(maxX, gamesStrip.contentX - d));
-                                }
-                            }
-
-                            ScrollBar.horizontal: ScrollBar {
-                                id: gamesScrollBar
-                                policy: gamesStrip.contentWidth > gamesStrip.width ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
-                                height: 10
-                                padding: 3
-                                background: Item {}
-                                contentItem: Rectangle {
-                                    implicitHeight: 4
-                                    radius: height / 2
-                                    color: gamesScrollBar.pressed ? theme.primary : (gamesScrollBar.hovered ? theme.outline : theme.outlineVariant)
-                                    opacity: gamesScrollBar.active || gamesScrollBar.hovered ? 1.0 : 0.0
-                                    Behavior on opacity {
-                                        enabled: theme.animate
-                                        NumberAnimation {
-                                            duration: 200
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Flow {
-                            id: gamesFlow
-                            visible: sectionDelegate.secView !== "carousel"
-                            width: parent.width
-                            y: 8
-                            spacing: 16
-                            Repeater {
-                                model: sectionDelegate.secView !== "carousel" ? pcView.recentGames : []
-                                delegate: Loader {
-                                    required property var modelData
-                                    sourceComponent: recentDisc
-                                    onLoaded: item.game = Qt.binding(function () {
-                                        return modelData;
-                                    })
-                                }
-                            }
                         }
                     }
 

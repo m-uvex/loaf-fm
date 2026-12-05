@@ -39,6 +39,14 @@ namespace loaf {
         std::optional<std::string>   error;
     };
 
+    struct SMtpDevice {
+        std::string   udi;
+        std::string   name;
+        std::string   url;
+        std::uint64_t totalBytes = 0;
+        std::uint64_t freeBytes  = 0;
+    };
+
     class CMtpService {
       public:
         [[nodiscard]] static std::string                                   hexEncode(std::string_view bytes);
@@ -52,6 +60,11 @@ namespace loaf {
         [[nodiscard]] static std::pair<std::string_view, std::string_view> splitName(std::string_view name);
         [[nodiscard]] static std::string                                   sanitizeFilename(std::string_view name);
         [[nodiscard]] static std::string                                   findUniqueLocalName(const std::filesystem::path& dir, std::string_view originalName);
+
+        // Live kmtpd5 / kiod6 D-Bus operations
+        [[nodiscard]] static std::vector<SMtpDevice>          listDevices();
+        [[nodiscard]] static TResult<std::vector<SFileEntry>> listLocation(const SMtpLocation& location);
+        [[nodiscard]] static TResult<std::filesystem::path>   downloadToTemp(const SMtpLocation& location);
     };
 
 } // namespace loaf

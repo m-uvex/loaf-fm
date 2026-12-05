@@ -221,8 +221,6 @@ target_sources(loaf_core_lib PRIVATE
     cpp/src/desktop/file_info_provider.cpp
     cpp/src/desktop/portal_service.hpp
     cpp/src/desktop/portal_service.cpp
-    cpp/src/desktop/self_update_service.hpp
-    cpp/src/desktop/self_update_service.cpp
     cpp/src/network/network_service.hpp
     cpp/src/network/network_service.cpp
     cpp/src/network/mtp_service.hpp
@@ -277,6 +275,7 @@ qt_add_qml_module(loaf_qml_core
     VERSION 1.0
     RESOURCE_PREFIX /qt/qml
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Loaf/Core"
+    DEPENDENCIES QtQuick
     SOURCES
         cpp/src/qml_types.hpp
 )
@@ -400,10 +399,8 @@ qt_add_qml_module(loaf_qml_filepane
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Loaf/FilePane"
     DEPENDENCIES Loaf.Core Loaf.Theme Loaf.Shaders Loaf.Components M3Shapes
     QML_FILES
-        qml/filepane/DiscCard.qml
         qml/filepane/FileGridCard.qml
         qml/filepane/FilePane.qml
-        qml/filepane/GameLaunchCarousel.qml
 )
 
 qt_add_library(loaf_qml_dialogs STATIC)

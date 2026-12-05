@@ -358,13 +358,32 @@ QtObject {
 
     property bool highContrast: false
 
+    readonly property string activeIconFontFamily: iconFont.status === FontLoader.Ready ? iconFont.name : iconFontFile
+
     function getFontFamily() {
-        return iconFont.status === FontLoader.Ready ? iconFont.name : iconFontFile;
+        return activeIconFontFamily;
     }
 
     readonly property bool isDark: themeMode === "dark" ? true : (themeMode === "light" ? false : ((typeof core !== "undefined" && core && typeof core.is_dark === "boolean") ? core.is_dark : false))
 
-    readonly property var activePalette: ThemePalette.paletteFor(accentName, (typeof core !== "undefined" && core) ? (core.wallpaper_colors_json || "{}") : "{}")
+    readonly property string wallpaperColorsJson: (typeof core !== "undefined" && core) ? (core.wallpaper_colors_json || "{}") : "{}"
+
+    function paletteFor(name) {
+        return ThemePalette.paletteFor(name || "lavender", wallpaperColorsJson);
+    }
+
+    readonly property var palettes: ({
+            wallpaper: ThemePalette.paletteFor("wallpaper", wallpaperColorsJson),
+            lavender: ThemePalette.paletteFor("lavender", "{}"),
+            amber: ThemePalette.paletteFor("amber", "{}"),
+            catppuccin: ThemePalette.paletteFor("catppuccin", "{}"),
+            nord: ThemePalette.paletteFor("nord", "{}"),
+            tokyonight: ThemePalette.paletteFor("tokyonight", "{}"),
+            gruvbox: ThemePalette.paletteFor("gruvbox", "{}"),
+            rosepine: ThemePalette.paletteFor("rosepine", "{}")
+        })
+
+    readonly property var activePalette: ThemePalette.paletteFor(accentName || "lavender", wallpaperColorsJson)
 
     // Background & Surfaces
     readonly property color background: highContrast ? (isDark ? "#000000" : "#ffffff") : (isDark ? activePalette.darkBg : activePalette.lightBg)

@@ -9,6 +9,7 @@
 #include "icon_resolver.hpp"
 #include "native_bridge.hpp"
 
+#include "qimagereader.h"
 #include "qjsonarray.h"
 #include "qjsondocument.h"
 
@@ -439,14 +440,25 @@ namespace loaf {
         obj.insert(QStringLiteral("size"), static_cast<qint64>(sizeBytes));
         obj.insert(QStringLiteral("size_str"), isDir ? QStringLiteral("-") : QString::fromStdString(std::format("{} ({} bytes)", formatSize(sizeBytes), sizeBytes)));
         obj.insert(QStringLiteral("items"), static_cast<qint64>(itemsCount));
+        const std::int64_t birthTs = [&]() -> std::int64_t {
+            struct statx sx{};
+            if (::statx(AT_FDCWD, path.c_str(), AT_SYMLINK_NOFOLLOW, STATX_BTIME, &sx) == 0 && (sx.stx_mask & STATX_BTIME) != 0)
+                return static_cast<std::int64_t>(sx.stx_btime.tv_sec);
+            return 0;
+        }();
         obj.insert(QStringLiteral("modified_ts"), static_cast<qint64>(st.st_mtim.tv_sec));
         obj.insert(QStringLiteral("accessed_ts"), static_cast<qint64>(st.st_atim.tv_sec));
-        obj.insert(QStringLiteral("created_ts"), qint64{0});
+        obj.insert(QStringLiteral("created_ts"), static_cast<qint64>(birthTs));
         obj.insert(QStringLiteral("mime"), QString::fromStdString(mime));
         obj.insert(QStringLiteral("type"), isDir ? QStringLiteral("Folder") : CNativeBridge::instance()->mimeComment(QString::fromStdString(pathStr)));
         obj.insert(QStringLiteral("modified"), QString());
         obj.insert(QStringLiteral("accessed"), QString());
-        obj.insert(QStringLiteral("created"), QStringLiteral("-"));
+        obj.insert(QStringLiteral("created"), birthTs > 0 ? QString::fromStdString(formatTimestamp(birthTs)) : QStringLiteral("-"));
+        if (!isDir && (CDirectoryScanner::isImageExt(CDirectoryScanner::extension(nameStr)) || mime.starts_with("image/"))) {
+            QImageReader reader(QString::fromStdString(pathStr));
+            if (const QSize sz = reader.size(); sz.isValid() && sz.width() > 0 && sz.height() > 0)
+                obj.insert(QStringLiteral("dimensions"), QStringLiteral("%1 x %2").arg(sz.width()).arg(sz.height()));
+        }
         obj.insert(QStringLiteral("mode"), QString::fromStdString(std::format("{:o}", mode)));
         obj.insert(QStringLiteral("mode_bits"), static_cast<int>(mode));
         obj.insert(QStringLiteral("mode_str"), QString::fromStdString(modeString(mode, isDir, isLink)));
@@ -647,7 +659,7 @@ namespace loaf {
 
         const std::unordered_set<std::string> want(requested.begin(), requested.end());
         const bool needsStat = want.contains("extension") || want.contains("created") || want.contains("accessed") || want.contains("permissions") || want.contains("owner") ||
-            want.contains("group") || want.contains("symlink_target") || want.contains("links") || want.contains("inode");
+            want.contains("group") || want.contains("symlink_target") || want.contains("links") || want.contains("inode") || want.contains("dimensions");
         const bool needsExternal = std::ranges::any_of(kExtraColumns, [&](const SColumnDef& c) { return c.needsExternal && want.contains(std::string(c.key)); });
 
         std::unordered_map<std::uint32_t, std::string> uidCache;
@@ -671,8 +683,21 @@ namespace loaf {
                     map["extension"] = std::move(ext);
                 }
             }
+            if (want.contains("created")) {
+                struct statx sx{};
+                if (::statx(AT_FDCWD, p.c_str(), AT_SYMLINK_NOFOLLOW, STATX_BTIME, &sx) == 0 && (sx.stx_mask & STATX_BTIME) != 0 && sx.stx_btime.tv_sec > 0)
+                    map["created"] = formatTimestamp(static_cast<std::int64_t>(sx.stx_btime.tv_sec));
+            }
             if (want.contains("accessed"))
                 map["accessed"] = formatTimestamp(static_cast<std::int64_t>(st.st_atim.tv_sec));
+            if (want.contains("dimensions") && S_ISREG(st.st_mode)) {
+                const std::string ext = CDirectoryScanner::extension(std::filesystem::path(p).filename().string());
+                if (CDirectoryScanner::isImageExt(ext)) {
+                    QImageReader reader(QString::fromStdString(p));
+                    if (const QSize sz = reader.size(); sz.isValid() && sz.width() > 0 && sz.height() > 0)
+                        map["dimensions"] = std::format("{} x {}", sz.width(), sz.height());
+                }
+            }
             if (want.contains("permissions"))
                 map["permissions"] = formatPermissionBits(static_cast<std::uint32_t>(st.st_mode));
             if (want.contains("owner")) {

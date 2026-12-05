@@ -61,13 +61,11 @@ namespace loaf {
         std::string              source;
     };
 
-    struct SRcloneMount {
+    struct SMountResult {
+        bool        ok           = false;
+        bool        authRequired = false;
         std::string mountPoint;
-        std::string remote;
-        std::string configPath;
-        std::string rcAddr;
-
-        bool        operator==(const SRcloneMount&) const = default;
+        std::string error;
     };
 
     class CNetworkService {
@@ -97,10 +95,14 @@ namespace loaf {
         [[nodiscard]] static std::optional<std::string>      hostFromUrl(std::string_view url);
         static void                                          parseWsDiscoveryResponse(std::string_view xml, std::map<std::string, SDiscoveredServer>& found);
 
-        // Rclone helpers (rclone.rs)
-        [[nodiscard]] static std::optional<std::pair<std::string, std::string>>               parseRcloneMountLine(std::string_view line);
-        [[nodiscard]] static std::optional<std::tuple<std::string, std::string, std::string>> parseRcloneCmdline(const std::vector<std::string>& args, std::string_view mountPoint);
-        [[nodiscard]] static std::string                                                      remotePathFor(const SRcloneMount& mount, const std::filesystem::path& path);
+        // Live SMB/WebDAV discovery, mount/unmount & libsecret keyring integration
+        [[nodiscard]] static std::optional<std::filesystem::path> findMountPoint(const SNetworkProfile& profile);
+        [[nodiscard]] static std::optional<std::string>           lookupKeyringPassword(const SNetworkProfile& profile);
+        [[nodiscard]] static bool                                 storeKeyringPassword(const SNetworkProfile& profile, std::string_view password);
+        static void                                               clearKeyringPassword(const SNetworkProfile& profile);
+        [[nodiscard]] static std::vector<SDiscoveredServer>       discoverSmbServers();
+        [[nodiscard]] static SMountResult                         mountProfile(const SNetworkProfile& profile, std::optional<std::string_view> password, bool remember);
+        [[nodiscard]] static TResult<void>                        unmountProfile(const SNetworkProfile& profile);
     };
 
 } // namespace loaf

@@ -17,9 +17,8 @@ LoafListRow {
 
     readonly property var d: root.drive || {}
     readonly property bool isMounted: root.d.mounted !== undefined ? root.d.mounted === true : root.d.is_mounted === true
-    readonly property bool isPhone: root.d.provider === "kdeconnect"
-    readonly property bool isBrowsable: root.d.provider === "mtp" || root.isPhone
-    readonly property bool showUsage: root.isMounted && !root.isPhone
+    readonly property bool isBrowsable: root.d.provider === "mtp"
+    readonly property bool showUsage: root.isMounted
     readonly property real usedBytes: Number(root.d.used_bytes) || 0
     readonly property real totalBytes: Number(root.d.size_bytes !== undefined ? root.d.size_bytes : root.d.total_bytes) || 0
     readonly property real usage: Math.max(0, Math.min(1, (root.d.percent || 0) / 100))

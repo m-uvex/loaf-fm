@@ -438,6 +438,8 @@ namespace loaf {
 
     void CNativeBridge::setApplicationLanguage(const QString& language) {
         gPendingLanguage = language.trimmed();
+        if (QCoreApplication::instance() != nullptr)
+            (void)applyLanguage(gPendingLanguage, instance()->mEngine);
     }
 
     bool CNativeBridge::applyLanguage(const QString& language, QQmlApplicationEngine* engine) {

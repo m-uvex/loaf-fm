@@ -5,6 +5,7 @@
 #include "../desktop/desktop_integration.hpp"
 #include "../desktop/file_info_provider.hpp"
 #include "../desktop/icon_resolver.hpp"
+#include "../network/mtp_service.hpp"
 #include "../network/network_service.hpp"
 #include "archive_service.hpp"
 #include "search_service.hpp"
@@ -702,6 +703,10 @@ namespace loaf {
     }
 
     bool CFilePaneModel::readOnly() const {
+        if (mLocation.kind == ELocationKind::Mtp) {
+            const auto parsed = SMtpLocation::parse(mLocation.path.string());
+            return !parsed || parsed->isRoot();
+        }
         return mLocation.kind == ELocationKind::Trash || mLocation.kind == ELocationKind::Recent || mLocation.kind == ELocationKind::Starred ||
             mLocation.kind == ELocationKind::Archive;
     }
@@ -723,6 +728,11 @@ namespace loaf {
                 inner            = (slash == std::string::npos) ? std::string{} : inner.substr(0, slash);
                 navigateTo(SPaneLocation{ELocationKind::Archive, mLocation.path, std::move(inner), {}, false}, true);
             }
+            return;
+        }
+        if (mLocation.kind == ELocationKind::Mtp) {
+            if (const auto parsed = SMtpLocation::parse(mLocation.path.string()); parsed && parsed->parent())
+                navigateTo(SPaneLocation{ELocationKind::Mtp, std::filesystem::path(parsed->parent()->url()), {}, {}, false}, true);
             return;
         }
         if (mLocation.kind != ELocationKind::Dir)
@@ -1451,20 +1461,6 @@ namespace loaf {
         return QString::fromStdString(kit->second);
     }
 
-    QString CFilePaneModel::bookshelf_json() const {
-        return QStringLiteral(R"({"shelves":[],"shelved":[]})");
-    }
-
-    QString CFilePaneModel::game_info_json() const {
-        return QStringLiteral(R"({"is_game":false,"execs":[]})");
-    }
-
-    void CFilePaneModel::refresh_bookshelf_metadata() {
-        ++mMetaRevision;
-        emit meta_revisionChanged();
-        emit bookshelf_changed();
-    }
-
     void CFilePaneModel::set_picker_rules(const QString& filterJson, bool directoriesOnly) {
         mDirsOnlyPicker = directoriesOnly;
         mPickerFilter.reset();
@@ -1516,14 +1512,6 @@ namespace loaf {
             return true;
         if (mLocation.kind == ELocationKind::Dir)
             return CNetworkService::isRemotePath(mLocation.path);
-        return false;
-    }
-
-    bool CFilePaneModel::is_game_location() const {
-        return false;
-    }
-
-    bool CFilePaneModel::is_games_location() const {
         return false;
     }
 
@@ -1614,6 +1602,9 @@ namespace loaf {
         } else if (mLocation.kind == ELocationKind::Archive) {
             mCurrentDirName = mLocation.inner.empty() ? QString::fromStdString(mLocation.path.filename().string()) :
                                                         QString::fromStdString(std::filesystem::path(mLocation.inner).filename().string());
+        } else if (mLocation.kind == ELocationKind::Mtp) {
+            const auto parsed = SMtpLocation::parse(mLocation.path.string());
+            mCurrentDirName   = parsed ? QString::fromStdString(parsed->title()) : QStringLiteral("Phone");
         } else {
             mCurrentDirName = mCurrentPath;
         }
@@ -1668,6 +1659,20 @@ namespace loaf {
                     if (slash == std::string::npos)
                         break;
                     pos = slash + 1;
+                }
+            }
+        } else if (mLocation.kind == ELocationKind::Mtp) {
+            if (const auto parsed = SMtpLocation::parse(mLocation.path.string())) {
+                const auto mtpCrumbs = parsed->breadcrumbs();
+                for (std::size_t idx = 0; idx < mtpCrumbs.size(); ++idx) {
+                    QJsonObject c;
+                    c.insert(QStringLiteral("name"), QString::fromStdString(mtpCrumbs[idx].first));
+                    c.insert(QStringLiteral("path"), QString::fromStdString(mtpCrumbs[idx].second));
+                    c.insert(QStringLiteral("is_forward"), false);
+                    c.insert(QStringLiteral("is_root_place"), idx == 0);
+                    c.insert(QStringLiteral("icon"), idx == 0 ? QStringLiteral("device-mobile") : QStringLiteral("folder"));
+                    c.insert(QStringLiteral("system_icon"), idx == 0 ? QStringLiteral("phone-symbolic") : QStringLiteral("folder"));
+                    crumbs.append(c);
                 }
             }
         }
@@ -1810,6 +1815,17 @@ namespace loaf {
                     shared.reserve(children.size());
                     for (const auto& e : children)
                         shared.push_back(std::make_shared<const SFileEntry>(e));
+                } else {
+                    errText = listed.error().toQString();
+                }
+            } else if (loc.kind == ELocationKind::Mtp) {
+                const auto parsed = SMtpLocation::parse(loc.path.string());
+                if (!parsed) {
+                    errText = QStringLiteral("Invalid MTP path");
+                } else if (auto listed = CMtpService::listLocation(*parsed); listed.has_value()) {
+                    shared.reserve(listed->size());
+                    for (auto& e : *listed)
+                        shared.push_back(std::make_shared<const SFileEntry>(std::move(e)));
                 } else {
                     errText = listed.error().toQString();
                 }

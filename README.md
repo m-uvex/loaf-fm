@@ -2,7 +2,7 @@
 
 # 🍞 Loaf
 
-**A beautiful and fast C++26 / Qt 6.12 Material 3 Expressive file manager for Linux.**
+**A beautiful and fast C++26 / Qt 6.12 Material 3 Expressive file manager for NixOS.**
 
 <img width="1917" height="1078" alt="image" src="https://github.com/user-attachments/assets/df9f8660-61f6-4dd5-a54d-6df0cc399556" />
 
@@ -11,7 +11,7 @@
 [![Language](https://img.shields.io/badge/Language-C%2B%2B26_%26_QML-00599C?style=flat-square&labelColor=1a1a1e)](https://isocpp.org/)
 [![Design](https://img.shields.io/badge/Design-Material_3_Expressive-6750A4?style=flat-square&labelColor=1a1a1e)](https://m3.material.io/)
 [![Icons](https://img.shields.io/badge/Icons-Phosphor-f5bd6d?style=flat-square&labelColor=1a1a1e)](https://phosphoricons.com/)
-[![Platform](https://img.shields.io/badge/Platform-Linux-5e81ac?style=flat-square&labelColor=1a1a1e)](#installation)
+[![Platform](https://img.shields.io/badge/Platform-NixOS-5e81ac?style=flat-square&labelColor=1a1a1e)](#installation)
 [![License](https://img.shields.io/badge/License-MIT-888888?style=flat-square&labelColor=1a1a1e)](LICENSE)
 
 <br/>
@@ -56,85 +56,22 @@ Loaf is designed to replace crowded, outdated file managers with an interface th
 
 ### Connectivity & System Integration
 
-* **Network Storage**: Connect and browse network shares effortlessly over SMB, WebDAV, and other standard protocols.
-* **P2P Link Sharing**: Generate a local link to instantly beam files and folders to any phone, PC, or browser on your network.
+* **Network Storage**: Discover and connect to SMB / CIFS and WebDAV shares with libsecret keyring integration (`secret-tool`).
+* **MTP Devices**: Browse and preview files on USB Android/MTP devices via KDE's session D-Bus `kmtpd` service (`pkgs.kdePackages.kio-extras`).
+* **P2P Link Sharing**: Generate a local link (with optional Cloudflare Tunnel) and QR code to share files and folders on your network.
 * **Native XDG File Picker**: Built-in desktop file portal integration that replaces generic system dialogs with Loaf's full interface across all your apps.
 
 ---
 
-## Installation
+## Installation (NixOS)
 
-### Quick Install
-
-Install or update Loaf using the interactive script:
-
-```bash
-curl -sSL https://raw.githubusercontent.com/m-uvex/loaf-fm/main/install.sh | bash
-
-```
-
----
-
-### Pre-built Packages
-
-Download pre-compiled binaries from the **[Releases](https://github.com/m-uvex/loaf-fm/releases)** page.
-
-#### AppImage (Universal)
-
-```bash
-chmod +x Loaf-*.AppImage
-./Loaf-*.AppImage
-
-```
-
-For SMB network shares, GVfs and its SMB backend must be installed on the host.
-The install script and native `.deb`, Arch, and RPM packages install these
-automatically; for a manually run AppImage, install `gvfs` plus `gvfs-smb`
-(Arch/Fedora), `gvfs-backends` (Debian/Ubuntu), or `gvfs-backend-samba`
-(openSUSE).
-
-#### Debian / Ubuntu / Mint (`.deb`)
-
-```bash
-sudo apt install ./loaf_*_amd64.deb
-
-```
-
-#### Arch / Manjaro / CachyOS
-
-Install from the AUR *(Community maintained)*:
-
-```bash
-yay -S loaf-fm-bin
-# or
-paru -S loaf-fm-bin
-
-```
-
-*Or install the downloaded package manually:*
-
-```bash
-sudo pacman -U ./loaf-*.pkg.tar.zst
-
-```
-
-#### Fedora / RHEL / openSUSE (`.rpm`)
-
-```bash
-sudo dnf install ./loaf-*.rpm
-
-```
-
-#### Nix / NixOS (Recommended, Tested)
-
-Run directly:
+Run directly with Flakes:
 
 ```bash
 nix run github:m-uvex/loaf-fm
-
 ```
 
-Declarative setup via Flakes:
+Declarative NixOS setup via Flakes:
 
 ```nix
 # flake.nix
@@ -144,67 +81,41 @@ inputs.loaf.url = "github:m-uvex/loaf-fm";
 { inputs, pkgs, ... }: {
   nixpkgs.overlays = [ inputs.loaf.overlays.default ];
   environment.systemPackages = [ pkgs.loaf ];
-}
 
+  # Optional: GVfs for SMB/WebDAV network shares
+  services.gvfs.enable = true;
+
+  # Optional: MTP USB phone browsing via kmtpd D-Bus service
+  # environment.systemPackages = [ pkgs.kdePackages.kio-extras ];
+  # services.dbus.packages = [ pkgs.kdePackages.kio-extras ];
+}
 ```
 
 ---
 
-## Building from Source
+## Building & Testing from Source (Nix)
 
-### Option A: Using Nix (Recommended)
-
-The dev shell provides all Qt6 dependencies and toolchains automatically:
+The flake dev shell (`nix/shell.nix`) provides GCC 16, Qt 6.12, CMake, Ninja, `mold`, `clang-format`, `qmlformat`, and `qmllint` automatically:
 
 ```bash
-nix develop --command bash -lc 'cmake --preset production && cmake --build --preset production -- -j 2'
+# Run unit tests + formatting checks via Nix CI
+nix flake check
+
+# Build the Nix package
+nix build
+
+# Or build interactively inside the dev shell
+nix develop --command bash -lc 'cmake --preset debug && cmake --build --preset debug'
+nix develop --command bash -lc 'cmake --preset ci && cmake --build --preset ci --target loaf_tests format_check qml_format_check && ctest --preset ci --output-on-failure'
 ```
 
-### Option B: Manual Build
+Qt Linguist tools (`lupdate`/`lrelease`) compile the `translations/*.ts` catalogues into the binary. The UI language follows the system locale, can be switched live in Settings → Text & Language → Language, or overridden for one launch with `LOAF_LANG` (e.g. `LOAF_LANG=id_ID loaf`).
 
-#### 1. Dependencies
-
-* **Build tools:** GCC 16+ (`g++`), CMake (3.28+), Ninja, `pkg-config`, `libqrencode`
-* **Qt 6.12 libraries:** `qtbase` (including QtDBus), `qtdeclarative`, `qtshadertools`, `qtsvg`, `qtwayland`, `qttools` (`lupdate`/`lrelease`)
-* *Fedora:* `sudo dnf install gcc-c++ cmake ninja-build pkgconf qrencode-devel qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtshadertools-devel qt6-qtsvg-devel qt6-qtwayland-devel qt6-qttools-devel`
-* *Debian/Ubuntu:* `sudo apt install g++-16 cmake ninja-build pkg-config libqrencode-dev qt6-base-dev qt6-declarative-dev qt6-shadertools-dev libqt6svg6-dev qt6-wayland-dev qt6-l10n-tools`
-* *Arch:* `sudo pacman -S gcc cmake ninja pkgconf qrencode qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-wayland qt6-tools`
-
-Qt Linguist tools (`lupdate`/`lrelease`) compile the `translations/*.ts` catalogues into the
-binary. The UI language follows the system locale, can be changed in Settings → Text &
-Language → Language, or overridden for one launch with `LOAF_LANG` (e.g. `LOAF_LANG=id_ID ./build/production/loaf`).
-
-Contributors: to regenerate the master catalogue, run
-`lupdate cpp qml translations/loaf_<locale>.ts`. Edit translations with Qt Linguist (`linguist`), compile them with
-`lrelease translations/loaf_<locale>.ts -qm loaf_<locale>.qm`, and list each locale in
-`qml/settings/languages.json` so the Language picker shows it.
-
-Optional at runtime (features degrade gracefully without them):
-- `7zip`/`p7zip` (zip, 7z, rar, iso, encrypted archives), `tar`, `zstd`, `cpio`
-- `udisks2` (mount, eject, unlock encrypted drives, rename labels)
-- `gvfs` and its SMB backend (`gvfs-smb` on Arch/Fedora, `gvfs-backends` on Debian/Ubuntu, `gvfs-backend-samba` on openSUSE) for SMB network shares when running a manually built binary
-- Optional MTP USB phone support: `kio-extras` package on Arch (`pacman -S kio-extras`), Debian/Ubuntu (`apt install kio-extras`), or `pkgs.kdePackages.kio-extras` on NixOS. This package provides the canonical session D-Bus service `org.kde.kmtpd5` (executed via `kio-extras-service`/`kiod6`) for USB phone browsing and read/write transfers. On NixOS, install it at the system level (`environment.systemPackages = [ pkgs.kdePackages.kio-extras ];` and `services.dbus.packages = [ pkgs.kdePackages.kio-extras ];`) so its D-Bus service is registered in the session activation registry, rather than merely in a transient `nix-shell`. A full KDE Plasma desktop environment or manually running daemon is not required (the host D-Bus session bus activates the service on demand across Hyprland, Sway, GNOME, etc., provided the service file is registered). When absent or unregistered, MTP devices degrade cleanly without affecting local disk browsing or causing UI hangs; KIOFuse is not required.
-- `ffmpegthumbnailer` / `evince-thumbnailer` (video and PDF thumbnails)
-- `xdg-utils`, `libsecret` (`secret-tool`, to remember drive passphrases), `polkit` (Open as Administrator)
-
-
-#### 2. Optional Runtime Dependencies
-
-Features degrade gracefully if these are not installed:
-
-* `kio-extras` – MTP USB phone support (requires session D-Bus registration)
-* `7zip` / `p7zip`, `tar`, `zstd` – Archive browsing and extraction
-* `udisks2` – Drive management, mounting, and passphrase unlocking
-* `ffmpegthumbnailer`, `evince-thumbnailer` – Video and PDF thumbnails
-* `polkit` – Admin file operations
-
-#### 3. Compile and Run
-
-```bash
-cmake --preset production
-cmake --build --preset production -- -j 2
-./build/production/loaf
-```
+Optional runtime integrations on NixOS (features degrade gracefully without them):
+* `services.gvfs.enable = true` (plus `avahi` / `samba` for LAN SMB discovery)
+* `pkgs.kdePackages.kio-extras` in `environment.systemPackages` and `services.dbus.packages` for MTP USB devices
+* `ffmpegthumbnailer` / `evince` for video and PDF thumbnails
+* `udisks2` (mount, eject, unlock encrypted drives, rename labels) and `polkit` (Open as Administrator)
 
 ---
 
@@ -282,32 +193,28 @@ loaf/
 │   │   ├── core/                CLoafCore, CSettingsStore, CUndoStack, startup, helpers
 │   │   ├── fs/                  CFilePaneModel, CDirectoryScanner, CFolderWatcher, CFileOperationRunner, CTrashService, CArchiveService, CSearchService
 │   │   ├── desktop/             CNativeBridge, CThumbnailProvider, CDesktopIntegration, CDriveManager, CIconResolver, CFileInfoProvider, CThemeEngine, CPortalService
-│   │   ├── network/             CNetworkService (SMB/WebDAV/rclone), CMtpService, CShareService (HTTP + cloudflared + QR)
-│   │   └── graphics/            CQrCodeItem, CSelectionOverlayItem, CThroughputGraphItem
+│   │   ├── network/             CNetworkService (SMB/WebDAV + libsecret keyring), CMtpService (kmtpd D-Bus), CShareService (HTTP + cloudflared + QR)
+│   │   ├── graphics/            CQrCodeItem, CSelectionOverlayItem
+│   │   └── ui/                  CLoafFormat, CKeymapRegistry, CThemePalette, CBatchRenameModel
 │   ├── m3shapes/                M3Shapes QML plugin (Material 3 expressive polygon morphing)
-│   ├── pch/                     Precompiled header (loaf_pch.hpp) for production builds
+│   ├── pch/                     Precompiled header (loaf_pch.hpp)
 │   └── tests/                   Qt Test unit test suite
 ├── shaders/                     GLSL #version 440 fragment shaders compiled via Qt Shader Baker
-├── qml/
-│   ├── main.qml                 Main window: top bar, tabs, split view, menus and dialogs
-│   ├── FilePane.qml             One file view (grid / list, selection, inline rename)
-│   ├── Sidebar.qml              Places, bookmarks, Recent, Starred and Trash
-│   ├── QuickLook.qml            Space-bar preview
-│   ├── PropertiesDialog.qml / BatchRenameDialog.qml / ConflictDialog.qml
-│   ├── OperationsPanel.qml / Toast.qml   Progress pill and messages
-│   ├── PCView.qml               This PC tab: storage devices and frequent folders
-│   ├── SettingsView.qml         Theme preferences, icons, behavior, and experimental toggles
-│   ├── Theme.qml                Material 3 design token engine & palette derivation
-│   ├── LoafIcon.qml             Vector icon resolver for Phosphor typography
-│   ├── shaders/                 QML ShaderEffect wrappers (WavyUsageBar, RoundedImage, CircularProgress)
-│   └── components/              Reusable Material 3 component library
-├── packaging/                   Packaging recipes, .desktop entries, icons, and dist artifacts
-├── assets/
-│   ├── fonts/                   Phosphor & UI fonts
-│   └── resources.qrc            Qt resource manifest
-├── CMakeLists.txt               CMake build definition (C++26, Qt 6.12, QML AOT, qsb)
+├── qml/                         Acyclic Qt 6 QML sub-modules (Loaf.Core -> Loaf.Theme -> Loaf.Shaders -> Loaf.Components -> {Loaf.FilePane, Loaf.Dialogs, Loaf.Settings} -> Loaf.App -> Loaf)
+│   ├── theme/                   Theme.qml, Messages.qml
+│   ├── shaders/                 CircularProgress, RoundedImage, WavyUsageBar
+│   ├── components/              Reusable Material 3 component library
+│   ├── filepane/                FilePane, FileGridCard
+│   ├── dialogs/                 PropertiesDialog, QuickLook (+ lazy preview views), BatchRenameDialog, ConfirmDialog, ConflictDialog, IconPickerDialog, NetworkDriveDialog, PasswordDialog, PlaceEditDialog, ShareLinkDialog
+│   ├── settings/                SettingsView, SettingsNavButton, SettingsSearch, and settings tabs
+│   ├── app/                     Sidebar, PCView, PickerWindow, OperationsPanel, Toast, DriveCard, RemoteCard
+│   └── main.qml                 Application shell
+├── nix/                         NixOS packaging (default.nix) and devShell (shell.nix)
+├── packaging/assets/            .desktop entry, icons, portal & D-Bus service files
+├── assets/                      Phosphor & UI fonts and Qt resource manifest
+├── CMakeLists.txt               CMake build definition (C++26, Qt 6.12, QML sub-modules, qsb)
 ├── CMakePresets.json            Presets: debug, debug-pch, production, asan, analyzer, ci
-└── flake.nix                    Nix flake declaring devShell and default package
+└── flake.nix                    Nix flake entrypoint (package, overlay, checks, devShell)
 ```
 
 ---

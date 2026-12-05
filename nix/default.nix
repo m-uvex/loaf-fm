@@ -66,7 +66,7 @@
 
         buildPhase = ''
             runHook preBuild
-            ninja loaf_tests format_check
+            ninja loaf_tests format_check qml_format_check
             runHook postBuild
         '';
 

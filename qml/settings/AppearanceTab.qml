@@ -134,7 +134,7 @@ ColumnLayout {
                         id: palSwatch
                         width: 32
                         height: 32
-                        readonly property var pal: theme.palettes[modelData.id] || theme.palettes["lavender"]
+                        readonly property var pal: theme.paletteFor(modelData.id)
                         readonly property bool isSelected: theme.accentName === modelData.id
                         readonly property color primaryColor: modelData.id === "wallpaper" && isSelected ? theme.primary : (theme.isDark ? pal.darkPrimary : pal.lightPrimary)
                         readonly property color surfaceColor: theme.isDark ? pal.darkSurfaceHighest : pal.lightSurfaceHighest

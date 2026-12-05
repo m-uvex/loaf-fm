@@ -26,9 +26,6 @@ namespace loaf {
             QCOMPARE(fmt->plural(1, QStringLiteral("1 item"), QStringLiteral("%1 items")), QStringLiteral("1 item"));
             QCOMPARE(fmt->plural(3, QStringLiteral("1 item"), QStringLiteral("%1 items")), QStringLiteral("3 items"));
             QCOMPARE(fmt->substitute(QStringLiteral("Hello %1 (%2)"), QVariantList{QStringLiteral("Loaf"), 42}), QStringLiteral("Hello Loaf (42)"));
-            QCOMPARE(fmt->gameEmblemIcon(QStringLiteral("Stardew Valley")), QStringLiteral("plant"));
-            QCOMPARE(fmt->gameEmblemIcon(QStringLiteral("Elden Ring")), QStringLiteral("sword"));
-            QCOMPARE(fmt->gameEmblemIcon(QStringLiteral("Totally Unknown Title")), QString());
         }
 
         void loafFormatQuickLookHtml() {

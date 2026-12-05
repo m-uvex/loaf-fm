@@ -4,13 +4,13 @@
 #include "../desktop/file_info_provider.hpp"
 #include "../desktop/icon_resolver.hpp"
 #include "../desktop/native_bridge.hpp"
-#include "../desktop/self_update_service.hpp"
 #include "../desktop/theme_engine.hpp"
 #include "../fs/archive_service.hpp"
 #include "../fs/file_operation_runner.hpp"
 #include "../fs/folder_watcher.hpp"
 #include "../fs/size_totals.hpp"
 #include "../fs/trash_service.hpp"
+#include "../network/mtp_service.hpp"
 #include "../network/share_service.hpp"
 #include "core_helpers.hpp"
 #include "message.hpp"
@@ -117,6 +117,8 @@ namespace loaf {
         }
 
         QJsonObject profileToJson(const SNetworkProfile& p) {
+            const auto  mp        = CNetworkService::findMountPoint(p);
+            const bool  connected = mp.has_value();
             QJsonObject o;
             o.insert(QStringLiteral("id"), QString::fromStdString(p.id));
             o.insert(QStringLiteral("protocol"), QString::fromLatin1(p.protocolStr()));
@@ -131,8 +133,17 @@ namespace loaf {
             o.insert(QStringLiteral("port"), p.port ? static_cast<int>(*p.port) : 0);
             o.insert(QStringLiteral("ssl"), p.ssl);
             o.insert(QStringLiteral("uri"), QString::fromStdString(CNetworkService::buildUri(p)));
-            o.insert(QStringLiteral("connected"), false);
-            o.insert(QStringLiteral("mount_point"), QString{});
+            o.insert(QStringLiteral("connected"), connected);
+            o.insert(QStringLiteral("mount_point"), connected ? QString::fromStdString(mp->string()) : QString{});
+            if (connected) {
+                if (const auto usage = CDriveManager::statvfsMount(mp->string())) {
+                    const auto [total, used, free, pct] = CNetworkService::computeUsage(usage->first, usage->second);
+                    o.insert(QStringLiteral("total_bytes"), static_cast<double>(total));
+                    o.insert(QStringLiteral("used_bytes"), static_cast<double>(used));
+                    o.insert(QStringLiteral("free_bytes"), static_cast<double>(free));
+                    o.insert(QStringLiteral("percent"), pct);
+                }
+            }
             return o;
         }
 
@@ -1596,18 +1607,23 @@ namespace loaf {
             emit notify(QStringLiteral("error"), res.error().toQString());
     }
 
-    void CLoafCore::launch_action(const QString& kind, const QString& target) {
-        if (kind == QLatin1StringView("uri"))
-            open_uri(target);
-        else
-            open_item(target);
+    void CLoafCore::preview_mtp(const QString& path) {
+        const auto parsed = SMtpLocation::parse(path.toStdString());
+        if (!parsed) {
+            emit notify(QStringLiteral("error"), QStringLiteral("Invalid MTP file path"));
+            return;
+        }
+        const auto token = mDispatcher.token();
+        (void)QtConcurrent::run(interactiveThreadPool(), [this, token, loc = *parsed]() {
+            const auto res = CMtpService::downloadToTemp(loc);
+            CGuiDispatcher::post(token, [this, res]() {
+                if (res.has_value())
+                    emit mtp_preview_ready(QString::fromStdString(res->string()));
+                else
+                    emit notify(QStringLiteral("error"), res.error().toQString());
+            });
+        });
     }
-
-    QString CLoafCore::recent_games_json(int) const {
-        return QStringLiteral("[]");
-    }
-
-    void    CLoafCore::preview_mtp(const QString&) {}
 
     QString CLoafCore::save_network_profile(const QString& id, const QString& protocol, const QString& name, const QString& server, const QString& share, const QString& username,
                                             const QString& domain, int port, bool ssl) {
@@ -1651,26 +1667,58 @@ namespace loaf {
         load_places();
     }
 
-    void CLoafCore::connect_network(const QString& id, const QString&, bool) {
+    void CLoafCore::connect_network(const QString& id, const QString& password, bool remember) {
         const std::string target = id.toStdString();
         for (const auto& p : mNetworkProfiles) {
-            if (p.id == target) {
-                const QString uri = QString::fromStdString(CNetworkService::buildUri(p));
-                QProcess::startDetached(QStringLiteral("gio"), {QStringLiteral("mount"), uri});
-                emit notify(QStringLiteral("info"), QStringLiteral("Connecting to ") + QString::fromStdString(p.label()));
-                return;
-            }
+            if (p.id != target)
+                continue;
+            const SNetworkProfile prof  = p;
+            const std::string     pw    = password.toStdString();
+            const auto            token = mDispatcher.token();
+            emit                  notify(QStringLiteral("info"), QStringLiteral("Connecting to ") + QString::fromStdString(prof.label()));
+            (void)QtConcurrent::run(interactiveThreadPool(), [this, token, prof, pw, remember]() {
+                const auto res = CNetworkService::mountProfile(prof, pw.empty() ? std::nullopt : std::optional<std::string_view>(pw), remember);
+                CGuiDispatcher::post(token, [this, prof, pw, res]() {
+                    if (res.ok) {
+                        loadNetworkProfiles();
+                        load_places();
+                        emit smb_mounted(QString::fromStdString(prof.id), QString::fromStdString(res.mountPoint));
+                        return;
+                    }
+                    if (res.authRequired) {
+                        QJsonObject req;
+                        req.insert(QStringLiteral("kind"), prof.protocol == ENetworkProtocol::Smb ? QStringLiteral("smb") : QStringLiteral("network"));
+                        req.insert(QStringLiteral("id"), QString::fromStdString(prof.id));
+                        req.insert(QStringLiteral("server"), QString::fromStdString(prof.server));
+                        req.insert(QStringLiteral("username"), QString::fromStdString(prof.username));
+                        req.insert(QStringLiteral("error"), !pw.empty());
+                        emit password_required(QString::fromUtf8(QJsonDocument(req).toJson(QJsonDocument::Compact)));
+                        return;
+                    }
+                    emit notify(QStringLiteral("error"), QString::fromStdString(res.error));
+                });
+            });
+            return;
         }
     }
 
     void CLoafCore::disconnect_network(const QString& id) {
         const std::string target = id.toStdString();
         for (const auto& p : mNetworkProfiles) {
-            if (p.id == target) {
-                const QString uri = QString::fromStdString(CNetworkService::buildUri(p));
-                QProcess::startDetached(QStringLiteral("gio"), {QStringLiteral("mount"), QStringLiteral("-u"), uri});
-                return;
-            }
+            if (p.id != target)
+                continue;
+            const SNetworkProfile prof  = p;
+            const auto            token = mDispatcher.token();
+            (void)QtConcurrent::run(interactiveThreadPool(), [this, token, prof]() {
+                const auto res = CNetworkService::unmountProfile(prof);
+                CGuiDispatcher::post(token, [this, res]() {
+                    loadNetworkProfiles();
+                    load_places();
+                    if (!res.has_value())
+                        emit notify(QStringLiteral("error"), res.error().toQString());
+                });
+            });
+            return;
         }
     }
 
@@ -1681,17 +1729,26 @@ namespace loaf {
         emit       smb_discovery_scanningChanged();
         const auto token = mDispatcher.token();
         (void)QtConcurrent::run(interactiveThreadPool(), [this, token]() {
-            std::map<std::string, SDiscoveredServer> found;
-            QProcess                                 proc;
-            proc.start(QStringLiteral("gio"), {QStringLiteral("list"), QStringLiteral("network:///")});
-            if (proc.waitForFinished(4000) && proc.exitCode() == 0)
-                CNetworkService::parseGioNetwork(proc.readAllStandardOutput().toStdString(), found);
+            const auto            discovered = CNetworkService::discoverSmbServers();
+            std::set<std::string> ignored;
+            if (const auto raw = CSettingsStore::get("ignoredSmbServers")) {
+                const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(*raw));
+                if (doc.isArray()) {
+                    for (const QJsonValue& v : doc.array()) {
+                        if (v.isString())
+                            ignored.insert(CNetworkService::normalizedServer(v.toString().toStdString()));
+                    }
+                }
+            }
             QJsonArray arr;
-            for (const auto& [k, srv] : found) {
+            for (const auto& srv : discovered) {
+                if (ignored.contains(CNetworkService::normalizedServer(srv.server)))
+                    continue;
                 QJsonObject o;
                 o.insert(QStringLiteral("server"), QString::fromStdString(srv.server));
                 o.insert(QStringLiteral("name"), QString::fromStdString(srv.name));
                 o.insert(QStringLiteral("address"), QString::fromStdString(srv.address));
+                o.insert(QStringLiteral("source"), QString::fromStdString(srv.source));
                 QJsonArray shares;
                 for (const auto& sh : srv.shares)
                     shares.append(QString::fromStdString(sh));
@@ -1718,15 +1775,49 @@ namespace loaf {
         (void)save_network_profile({}, QStringLiteral("smb"), share.isEmpty() ? server : share, server, share, {}, {}, 0, false);
     }
 
-    void    CLoafCore::ignore_smb_server(const QString&) {}
-
-    void    CLoafCore::unignore_smb_server(const QString&) {}
-
-    QString CLoafCore::rclone_context(const QString&) const {
-        return QStringLiteral(R"({"available":false,"in_mount":false})");
+    void CLoafCore::ignore_smb_server(const QString& server) {
+        const std::string norm = CNetworkService::normalizedServer(server.toStdString());
+        if (norm.empty())
+            return;
+        std::set<std::string> ignored;
+        if (const auto raw = CSettingsStore::get("ignoredSmbServers")) {
+            const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(*raw));
+            if (doc.isArray()) {
+                for (const QJsonValue& v : doc.array()) {
+                    if (v.isString())
+                        ignored.insert(CNetworkService::normalizedServer(v.toString().toStdString()));
+                }
+            }
+        }
+        ignored.insert(norm);
+        QJsonArray arr;
+        for (const auto& s : ignored)
+            arr.append(QString::fromStdString(s));
+        CSettingsStore::set("ignoredSmbServers", QJsonDocument(arr).toJson(QJsonDocument::Compact).toStdString());
+        refresh_smb_discovery();
     }
 
-    void CLoafCore::rclone_action(const QString&, const QString&, const QString&) {}
+    void CLoafCore::unignore_smb_server(const QString& server) {
+        const std::string norm = CNetworkService::normalizedServer(server.toStdString());
+        if (norm.empty())
+            return;
+        std::set<std::string> ignored;
+        if (const auto raw = CSettingsStore::get("ignoredSmbServers")) {
+            const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(*raw));
+            if (doc.isArray()) {
+                for (const QJsonValue& v : doc.array()) {
+                    if (v.isString())
+                        ignored.insert(CNetworkService::normalizedServer(v.toString().toStdString()));
+                }
+            }
+        }
+        ignored.erase(norm);
+        QJsonArray arr;
+        for (const auto& s : ignored)
+            arr.append(QString::fromStdString(s));
+        CSettingsStore::set("ignoredSmbServers", QJsonDocument(arr).toJson(QJsonDocument::Compact).toStdString());
+        refresh_smb_discovery();
+    }
 
     void CLoafCore::start_share(const QString& pathsJson) {
         const auto paths = parseLocalPaths(pathsJson.toStdString());
@@ -1823,28 +1914,6 @@ namespace loaf {
     void CLoafCore::install_cloudflared() {
         emit notify(QStringLiteral("info"), QStringLiteral("Install cloudflared from your system package manager"));
     }
-
-    void CLoafCore::share_to_kdeconnect(const QString& deviceId, const QString& pathsJson) {
-        const auto  paths = parseLocalPaths(pathsJson.toStdString());
-        QStringList args{QStringLiteral("-d"), deviceId};
-        for (const auto& p : paths) {
-            args.append(QStringLiteral("--share"));
-            args.append(QString::fromStdString(p.string()));
-        }
-        QProcess::startDetached(QStringLiteral("kdeconnect-cli"), args);
-    }
-
-    QString CLoafCore::update_status_json() const {
-        QJsonObject o;
-        o.insert(QStringLiteral("state"), QStringLiteral("managed"));
-        o.insert(QStringLiteral("channel"), channel());
-        o.insert(QStringLiteral("version"), version());
-        o.insert(QStringLiteral("commit"), buildCommit());
-        o.insert(QStringLiteral("message"), QString{});
-        return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
-    }
-
-    void CLoafCore::start_update(bool) {}
 
     void CLoafCore::onPortalSettingChanged(const QString& ns, const QString& key, const QDBusVariant& value) {
         if (ns != QLatin1StringView("org.freedesktop.appearance") || key != QLatin1StringView("color-scheme"))

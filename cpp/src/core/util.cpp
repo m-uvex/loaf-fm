@@ -129,12 +129,18 @@ namespace loaf {
         return QProcess::startDetached(program, args, workingDir);
     }
 
-    SProcessOutput runCapture(const QString& program, const QStringList& args, std::optional<QByteArrayView> stdinData) {
+    SProcessOutput runCapture(const QString& program, const QStringList& args, std::optional<QByteArrayView> stdinData, int timeoutMs, bool cLocale) {
         QProcess proc;
         proc.setProgram(program);
         proc.setArguments(args);
+        if (cLocale) {
+            QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+            env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+            env.insert(QStringLiteral("LANG"), QStringLiteral("C"));
+            proc.setProcessEnvironment(env);
+        }
         proc.start();
-        if (!proc.waitForStarted())
+        if (!proc.waitForStarted(timeoutMs > 0 ? std::min(timeoutMs, 5000) : 5000))
             return {false, {}, proc.errorString().toStdString()};
 
         if (stdinData.has_value()) {
@@ -144,8 +150,11 @@ namespace loaf {
             proc.closeWriteChannel();
         }
 
-        if (!proc.waitForFinished(-1))
-            return {false, {}, proc.errorString().toStdString()};
+        if (!proc.waitForFinished(timeoutMs)) {
+            proc.kill();
+            proc.waitForFinished(1000);
+            return {false, proc.readAllStandardOutput().toStdString(), "Command timed out"};
+        }
 
         const bool ok = proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0;
         return {
@@ -153,6 +162,23 @@ namespace loaf {
             proc.readAllStandardOutput().toStdString(),
             proc.readAllStandardError().toStdString(),
         };
+    }
+
+    std::string trimCopy(std::string_view input) {
+        std::size_t start = 0;
+        while (start < input.size() && std::isspace(static_cast<unsigned char>(input[start])) != 0)
+            ++start;
+        std::size_t end = input.size();
+        while (end > start && std::isspace(static_cast<unsigned char>(input[end - 1])) != 0)
+            --end;
+        return std::string(input.substr(start, end - start));
+    }
+
+    std::string toLowerCopy(std::string_view input) {
+        std::string out(input);
+        for (char& c : out)
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return out;
     }
 
     std::filesystem::path homeDir() {

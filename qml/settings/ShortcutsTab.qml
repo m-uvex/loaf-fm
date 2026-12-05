@@ -211,11 +211,6 @@ ColumnLayout {
                     desc: qsTr("Switch to details list layout")
                 },
                 {
-                    id: "viewBookshelf",
-                    label: qsTr("Bookshelf view"),
-                    desc: qsTr("Switch to bookshelf layout for games and media libraries")
-                },
-                {
                     id: "zoomIn",
                     label: qsTr("Zoom in"),
                     desc: qsTr("Increase icon size")

@@ -27,23 +27,6 @@
 namespace loaf {
     namespace {
 
-        std::string trimCopy(std::string_view input) {
-            std::size_t start = 0;
-            while (start < input.size() && std::isspace(static_cast<unsigned char>(input[start])) != 0)
-                ++start;
-            std::size_t end = input.size();
-            while (end > start && std::isspace(static_cast<unsigned char>(input[end - 1])) != 0)
-                --end;
-            return std::string(input.substr(start, end - start));
-        }
-
-        std::string toLowerCopy(std::string_view input) {
-            std::string out(input);
-            for (char& c : out)
-                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            return out;
-        }
-
         bool eqIgnoreCase(std::string_view a, std::string_view b) {
             if (a.size() != b.size())
                 return false;
@@ -1324,7 +1307,8 @@ namespace loaf {
         std::unordered_set<std::string>    seen;
         std::vector<std::filesystem::path> out;
         std::error_code                    ec;
-        for (auto& [p, _stamp] : parseRecent(content)) {
+        for (auto& [p, stamp] : parseRecent(content)) {
+            (void)stamp;
             if (out.size() >= limit)
                 break;
             if (seen.insert(p.string()).second) {

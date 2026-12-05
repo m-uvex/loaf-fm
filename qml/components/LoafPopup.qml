@@ -121,16 +121,18 @@ Popup {
     function winWidth() {
         if (Overlay.overlay && Overlay.overlay.width > 0)
             return Overlay.overlay.width;
-        if (popup.Window.window && popup.Window.window.width > 0)
-            return popup.Window.window.width;
+        var win = (popup.parent ? popup.parent.Window.window : null) || hostColumn.Window.window;
+        if (win && win.width > 0)
+            return win.width;
         return 1920;
     }
 
     function winHeight() {
         if (Overlay.overlay && Overlay.overlay.height > 0)
             return Overlay.overlay.height;
-        if (popup.Window.window && popup.Window.window.height > 0)
-            return popup.Window.window.height;
+        var win = (popup.parent ? popup.parent.Window.window : null) || hostColumn.Window.window;
+        if (win && win.height > 0)
+            return win.height;
         return 1080;
     }
 

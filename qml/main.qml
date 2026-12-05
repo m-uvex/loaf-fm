@@ -153,14 +153,9 @@ ApplicationWindow {
             var p = scopeFor(eng.current_path, eng);
             if (!p)
                 return;
-            if (eng.location_kind === "dir" && p.view === "bookshelf" && (eng.is_remote_location() || eng.is_game_location())) {
+            if (p.view === "bookshelf") {
                 p = Object.assign({}, p, {
-                    view: "grid",
-                    transient: true
-                });
-            } else if (eng.location_kind === "dir" && !resolveEntry(eng.current_path) && eng.is_games_location()) {
-                p = Object.assign({}, p, {
-                    view: "bookshelf"
+                    view: "grid"
                 });
             }
             applyTo(eng, p, eng === window.engine);
@@ -261,7 +256,7 @@ ApplicationWindow {
         }
         function toggleView() {
             var cur = window.engine.view_mode;
-            var next = cur === "grid" ? "list" : (cur === "list" ? "bookshelf" : "grid");
+            var next = cur === "grid" ? "list" : "grid";
             set("view", next);
         }
         function setHidden(v) {
@@ -1685,10 +1680,6 @@ ApplicationWindow {
         onActivated: viewPrefs.setView("list")
     }
     Shortcut {
-        sequence: theme.shortcutFor("viewBookshelf")
-        onActivated: viewPrefs.setView("bookshelf")
-    }
-    Shortcut {
         sequence: theme.shortcutFor("bookmark")
         enabled: engine.location_kind === "dir"
         onActivated: core.add_bookmark(engine.current_path)
@@ -1715,36 +1706,6 @@ ApplicationWindow {
         onActivated: window.close()
     }
 
-    // In-app updates: check at startup and every six hours. With auto-update
-    // on (the default), a newer build is downloaded for the next launch.
-    function checkForUpdates() {
-        core.start_update(core.get_setting("autoUpdate") !== "false");
-    }
-    property string lastUpdateState: ""
-    Timer {
-        interval: 15000
-        running: window.visible && !window.portalOnly
-        onTriggered: window.checkForUpdates()
-    }
-    Timer {
-        interval: 6 * 60 * 60 * 1000
-        running: window.visible && !window.portalOnly
-        repeat: true
-        onTriggered: window.checkForUpdates()
-    }
-    Timer {
-        interval: 5000
-        running: window.visible && !window.portalOnly
-        repeat: true
-        onTriggered: {
-            var status = JSON.parse(core.update_status_json() || "{}");
-            // The first reading only records what was already there; a
-            // toast is for an update finished while this window is open.
-            if (window.lastUpdateState !== "" && status.state === "ready" && window.lastUpdateState !== "ready")
-                window.toast("info", status.message);
-            window.lastUpdateState = status.state;
-        }
-    }
     Shortcut {
         sequence: "Shift+Up"
         enabled: window.gridKeyboardReady
@@ -2001,10 +1962,6 @@ ApplicationWindow {
                 shareDialogLoader.item.showError(text);
             else
                 window.toast("error", qsTr("Could not share via link: %1").arg(text));
-        }
-        onRclone_link_ready: function (url) {
-            NativeBridge.setClipboardText(url);
-            window.toast("info", qsTr("rclone link copied to clipboard"));
         }
         onStarred_changed: {
             pane0.engine.reload_starred();
@@ -2797,7 +2754,7 @@ ApplicationWindow {
 
                         LoafIcon {
                             anchors.centerIn: parent
-                            name: engine.view_mode === "list" ? "list" : (engine.view_mode === "bookshelf" ? "books" : "squares-four")
+                            name: engine.view_mode === "list" ? "list" : "squares-four"
                             size: 16
                             color: viewIconArea.containsMouse || viewIconArea.pressed ? theme.secondaryContainerFg : theme.primary
                         }
@@ -4064,57 +4021,6 @@ ApplicationWindow {
         return copy;
     }
 
-    function openBookshelfMenu(pane, item, mx, my) {
-        setActivePane(pane);
-        var paths = [item.path];
-        var m = [];
-        m.push({
-            text: qsTr("Open"),
-            icon: item.is_dir ? "folder-open" : "arrow-square-out",
-            action: function () {
-                window.openItem(pane, {
-                    path: item.path,
-                    is_dir: item.is_dir,
-                    name: item.name
-                });
-            }
-        });
-        if (item.launch && item.launch.target) {
-            m.push({
-                text: item.launch.label || qsTr("Play"),
-                icon: "play",
-                action: function () {
-                    core.launch_action(item.launch.kind, item.launch.target);
-                }
-            });
-        }
-        if (item.is_dir) {
-            m.push({
-                text: qsTr("Open in New Tab"),
-                icon: "tabs",
-                action: function () {
-                    window.newTab(item.path);
-                }
-            });
-        }
-        m.push({
-            text: qsTr("Copy Location"),
-            icon: "link",
-            separatorBefore: true,
-            action: function () {
-                NativeBridge.setClipboardText(paths.join("\n"));
-            }
-        });
-        m.push({
-            text: qsTr("Properties"),
-            icon: "info",
-            action: function () {
-                window.showProperties(paths);
-            }
-        });
-        openContextMenu(m, mx, my);
-    }
-
     function openItemMenu(pane, row, mx, my) {
         setActivePane(pane);
         var paths = pane.selectedPaths();
@@ -4426,49 +4332,20 @@ ApplicationWindow {
                     }
                 });
             }
-            var kdeConnectDevices = [];
-            try {
-                var allDrives = JSON.parse(core.drives_json || "[]");
-                for (var kdi = 0; kdi < allDrives.length; ++kdi) {
-                    if (allDrives[kdi].provider === "kdeconnect")
-                        kdeConnectDevices.push(allDrives[kdi]);
-                }
-            } catch (e) {}
-            if (theme.shareViaLinkEnabled || kdeConnectDevices.length > 0) {
-                var shareSub = [];
-                if (theme.shareViaLinkEnabled) {
-                    shareSub.push({
-                        text: qsTr("Share via Link"),
-                        icon: "link",
-                        action: function () {
-                            if (!core.is_cloudflared_installed()) {
-                                window.toast("info", qsTr("Installing Cloudflare Tunnel agent..."));
-                                core.install_cloudflared();
-                            }
-                            shareDialogLoader.active = true;
-                            shareDialogLoader.item.showLoading();
-                            core.start_share(JSON.stringify(paths));
-                        }
-                    });
-                }
-                for (var kdj = 0; kdj < kdeConnectDevices.length; ++kdj) {
-                    (function (dev) {
-                            var devId = String(dev.device || "").replace(/^kdeconnect:\/\//, "");
-                            var devName = theme.resolveRustMessage(dev.name || devId);
-                            shareSub.push({
-                                text: qsTr("Share to %1").arg(devName),
-                                icon: dev.icon || "device-mobile",
-                                action: function () {
-                                    core.share_to_kdeconnect(devId, JSON.stringify(paths));
-                                }
-                            });
-                        })(kdeConnectDevices[kdj]);
-                }
+            if (theme.shareViaLinkEnabled) {
                 m.push({
-                    text: qsTr("Share…"),
+                    text: qsTr("Share via Link"),
                     icon: "share-network",
                     itemKey: "share",
-                    submenu: shareSub
+                    action: function () {
+                        if (!core.is_cloudflared_installed()) {
+                            window.toast("info", qsTr("Installing Cloudflare Tunnel agent..."));
+                            core.install_cloudflared();
+                        }
+                        shareDialogLoader.active = true;
+                        shareDialogLoader.item.showLoading();
+                        core.start_share(JSON.stringify(paths));
+                    }
                 });
             }
             m.push({
@@ -4477,109 +4354,6 @@ ApplicationWindow {
                 itemKey: "compress",
                 submenu: compressSubmenu(paths)
             });
-
-            if (single) {
-                var rcCtx = null;
-                try {
-                    rcCtx = JSON.parse(core.rclone_context(item.path) || "{}");
-                } catch (e) {}
-                if (rcCtx && rcCtx.available) {
-                    var rcItems = [];
-                    if (rcCtx.in_mount) {
-                        rcItems.push({
-                            text: qsTr("Copy Public Link"),
-                            icon: "link",
-                            action: function () {
-                                window.toast("info", qsTr("Fetching rclone public link…"));
-                                core.rclone_action("copy_link", item.path, "");
-                            }
-                        });
-                        rcItems.push({
-                            text: qsTr("Open Link in Browser"),
-                            icon: "globe",
-                            action: function () {
-                                window.toast("info", qsTr("Opening rclone link…"));
-                                core.rclone_action("open_link", item.path, "");
-                            }
-                        });
-                        rcItems.push({
-                            text: qsTr("Copy Remote Path (%1)").arg(rcCtx.remote),
-                            icon: "copy-simple",
-                            action: function () {
-                                NativeBridge.setClipboardText(rcCtx.remote_path);
-                                window.toast("info", qsTr("Remote path copied"));
-                            }
-                        });
-                        if (rcCtx.has_rc) {
-                            rcItems.push({
-                                text: qsTr("Refresh Folder Cache"),
-                                icon: "arrow-clockwise",
-                                separatorBefore: true,
-                                action: function () {
-                                    core.rclone_action("refresh_vfs", item.path, "");
-                                }
-                            });
-                        }
-                        rcItems.push({
-                            text: qsTr("Remote Size"),
-                            icon: "hard-drive",
-                            separatorBefore: !rcCtx.has_rc,
-                            action: function () {
-                                window.toast("info", qsTr("Checking remote size…"));
-                                core.rclone_action("size", item.path, "");
-                            }
-                        });
-                        rcItems.push({
-                            text: qsTr("Remote Quota / Info"),
-                            icon: "info",
-                            action: function () {
-                                window.toast("info", qsTr("Checking remote quota…"));
-                                core.rclone_action("about", item.path, "");
-                            }
-                        });
-                    }
-                    if (rcCtx.remotes && rcCtx.remotes.length > 0) {
-                        var copyTargets = [];
-                        var moveTargets = [];
-                        for (var ri = 0; ri < rcCtx.remotes.length; ++ri) {
-                            (function (rem) {
-                                    copyTargets.push({
-                                        text: rem,
-                                        icon: "cloud",
-                                        action: function () {
-                                            core.rclone_action("copy_to_remote", item.path, rem);
-                                        }
-                                    });
-                                    moveTargets.push({
-                                        text: rem,
-                                        icon: "cloud",
-                                        action: function () {
-                                            core.rclone_action("move_to_remote", item.path, rem);
-                                        }
-                                    });
-                                })(rcCtx.remotes[ri]);
-                        }
-                        rcItems.push({
-                            text: qsTr("Copy to Remote"),
-                            icon: "upload-simple",
-                            separatorBefore: rcItems.length > 0,
-                            submenu: copyTargets
-                        });
-                        rcItems.push({
-                            text: qsTr("Move to Remote"),
-                            icon: "arrow-right",
-                            submenu: moveTargets
-                        });
-                    }
-                    if (rcItems.length > 0)
-                        m.push({
-                            text: qsTr("rclone"),
-                            icon: "cloud",
-                            itemKey: "rclone",
-                            submenu: rcItems
-                        });
-                }
-            }
 
             var starred = item.starred === true;
             m.push({
@@ -5569,8 +5343,7 @@ ApplicationWindow {
         var mounted = !!(d.is_mounted && d.mount_point && d.mount_point.length > 0);
         var external = d.is_external === true;
         var isMtp = d.provider === "mtp";
-        var isKdeConnect = d.provider === "kdeconnect";
-        var isVirtual = isMtp || isKdeConnect;
+        var isVirtual = isMtp;
         var items = [];
         items.push({
             text: qsTr("Open"),
@@ -5805,15 +5578,6 @@ ApplicationWindow {
                         checked: engine.view_mode === "list",
                         action: function () {
                             viewPrefs.setView("list");
-                        }
-                    });
-                    m.push({
-                        text: qsTr("Bookshelf"),
-                        icon: "books",
-                        checkable: true,
-                        checked: engine.view_mode === "bookshelf",
-                        action: function () {
-                            viewPrefs.setView("bookshelf");
                         }
                     });
                     m.push({

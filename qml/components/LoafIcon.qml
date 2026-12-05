@@ -1,10 +1,12 @@
 import QtQuick
+import Loaf.Core
+import Loaf.Theme
 
 Item {
     id: iconRoot
     property string name: "file"
     property real size: 20
-    property color color: (typeof theme !== "undefined" && theme && theme.textMain) ? theme.textMain : "currentColor"
+    property color color: (typeof theme !== "undefined" && theme && theme.textMain) ? theme.textMain : "#e6e6e8"
     // Phosphor weight for this icon only; empty follows the theme setting.
     property string weight: ""
 
@@ -16,7 +18,7 @@ Item {
 
     readonly property string primaryGlyph: (typeof NativeBridge !== "undefined" && NativeBridge ? NativeBridge.phosphorGlyph(name) : "") || "\ue230"
     readonly property bool isDuotone: (typeof theme !== "undefined" && (weight || theme.phosphorWeight) === "duotone")
-    readonly property string fontFamily: (typeof theme !== "undefined" && theme.iconFontFor) ? theme.iconFontFor(weight) : "Phosphor"
+    readonly property string fontFamily: (typeof theme !== "undefined" && theme) ? (weight && theme.iconFontFor ? theme.iconFontFor(weight) : theme.activeIconFontFamily) : "Phosphor"
 
     Text {
         anchors.centerIn: parent

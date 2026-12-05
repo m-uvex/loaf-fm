@@ -23,7 +23,7 @@ namespace loaf {
             std::string_view seq;
         };
 
-        constexpr std::array<SDefaultKeybind, 41> kDefaultKeybindings = {{
+        constexpr std::array<SDefaultKeybind, 40> kDefaultKeybindings = {{
             {"undo", "Ctrl+Z"},
             {"redo", "Ctrl+Shift+Z"},
             {"copy", "Ctrl+C"},
@@ -60,7 +60,6 @@ namespace loaf {
             {"zoomReset", "Ctrl+0"},
             {"viewGrid", "Ctrl+1"},
             {"viewList", "Ctrl+2"},
-            {"viewBookshelf", "Ctrl+3"},
             {"bookmark", "Ctrl+D"},
             {"copyPath", "Ctrl+Shift+C"},
             {"properties", "Alt+Return"},

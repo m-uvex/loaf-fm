@@ -209,11 +209,6 @@ namespace loaf {
             return html;
         }
 
-        struct SEmblemRule {
-            const char*                        icon;
-            std::initializer_list<const char*> keywords;
-        };
-
     } // namespace
 
     CLoafFormat::CLoafFormat(QObject* parent) : QObject(parent) {}
@@ -317,60 +312,6 @@ namespace loaf {
         }
         out += tmpl.mid(last);
         return out;
-    }
-
-    QString CLoafFormat::gameEmblemIcon(const QString& title) const {
-        static const std::array<SEmblemRule, 38> kRules = {{
-            {"plant", {"stardew", "farm", "harvest", "garden", "slime rancher", "plant"}},
-            {"cube", {"minecraft", "terraria", "craft", "lego"}},
-            {"car", {"forza", "need for speed", "racing", "kart", "drive", "rally", "truck", "gran turismo", "dirt", "burnout"}},
-            {"airplane", {"flight", "plane", "ace combat", "air"}},
-            {"planet", {"space", "starfield", "star wars", "star citizen", "galax", "planet", "elite", "no man", "outer wilds", "kerbal", "stellar", "mass effect", "cosmo"}},
-            {"rocket", {"rocket", "launch"}},
-            {"sword", {"souls", "elden", "knight", "sword", "blade", "sekiro", "witcher", "zelda", "lies of p", "mount"}},
-            {"crosshair",
-             {"doom", "counter", "call of duty", "halo", "battlefield", "apex", "valorant", "overwatch", "quake", "wolfenstein", "titanfall", "shoot", "borderlands", "half-life",
-              "half life"}},
-            {"skull", {"resident evil", "silent hill", "dead space", "outlast", "amnesia", "phasmo", "horror", "dead by"}},
-            {"ghost", {"ghost", "spirit", "luigi"}},
-            {"gear", {"factorio", "satisfactory", "automat", "shapez", "dyson", "engineer", "machin"}},
-            {"soccer-ball", {"fifa", "fc 2", "football manager", "soccer", "rocket league"}},
-            {"basketball", {"nba", "basket"}},
-            {"football", {"madden", "nfl"}},
-            {"golf", {"golf"}},
-            {"crown", {"chess", "king", "crown", "crusader", "royal"}},
-            {"castle-turret", {"civilization", "total war", "age of", "anno", "strategy", "stronghold", "europa", "hearts of iron", "castle"}},
-            {"puzzle-piece", {"portal", "puzzle", "tetris", "witness", "baba", "talos", "sudoku"}},
-            {"music-notes", {"beat saber", "rhythm", "guitar", "osu", "music", "dance", "hi-fi", "sound"}},
-            {"cards", {"balatro", "slay the spire", "hearthstone", "card", "gwent", "inscryption", "poker", "solitaire"}},
-            {"dice-five", {"dice", "board", "tabletop", "baldur", "d&d", "dungeon"}},
-            {"boat", {"sea", "ocean", "subnautica", "ship", "boat", "pirate", "sail", "sea of thieves"}},
-            {"fish", {"fish"}},
-            {"horse", {"horse", "red dead", "ranch"}},
-            {"tree", {"survival", "forest", "valheim", "rust", "ark", "don't starve", "dont starve", "raft", "green hell"}},
-            {"mountains", {"mountain", "climb", "celeste", "peak", "snow"}},
-            {"robot", {"robot", "mech", "nier", "automaton", "titan"}},
-            {"alien", {"alien", "xcom", "invader"}},
-            {"cat", {"cat", "stray", "kitty"}},
-            {"dog", {"dog", "doggo"}},
-            {"fire", {"hades", "fire", "inferno", "dragon", "diablo", "hell"}},
-            {"magic-wand", {"magic", "wizard", "witch", "hogwarts", "mage", "spell", "arcane"}},
-            {"flask", {"lab", "science", "chem", "alchemy", "potion"}},
-            {"heart", {"sims", "life", "love", "dating", "heart"}},
-            {"bug", {"hollow", "bug", "insect", "grounded", "ant"}},
-            {"lightning", {"lightning", "thunder", "storm", "speed"}},
-            {"shield", {"shield", "defen", "tower"}},
-            {"joystick", {"emulat", "dolphin", "retroarch", "pcsx", "yuzu", "ryujinx", "cemu", "ppsspp", "duckstation", "rpcs3", "mame"}},
-        }};
-
-        const std::string                        lower = title.toLower().toStdString();
-        for (const auto& rule : kRules) {
-            for (const char* kw : rule.keywords) {
-                if (lower.find(kw) != std::string::npos)
-                    return QString::fromLatin1(rule.icon);
-            }
-        }
-        return {};
     }
 
     QString CLoafFormat::formatQuickLookHtml(const QString& text, const QString& kind, const QString& language, bool lowPower, const QVariantMap& colors) const {
