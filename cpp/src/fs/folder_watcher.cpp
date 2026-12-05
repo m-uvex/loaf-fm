@@ -1,9 +1,11 @@
 #include "folder_watcher.hpp"
 
+#include "qloggingcategory.h"
 #include "qsocketnotifier.h"
 #include "qtimer.h"
 
 #include <array>
+#include <cerrno>
 #include <cstring>
 #include <fcntl.h>
 #include <sys/inotify.h>
@@ -13,10 +15,17 @@ namespace loaf {
 
     namespace {
 
+        Q_LOGGING_CATEGORY(lcWatcher, "loaf.watcher")
+
         constexpr std::uint32_t kDirMask = IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO | IN_CLOSE_WRITE | IN_ATTRIB | IN_DELETE_SELF | IN_MOVE_SELF;
 
-        bool                    drainInotifyForWd(int fd, int expectedWd) {
-            bool                        relevant = false;
+        struct SDrainResult {
+            bool relevant = false;
+            bool ignored  = false;
+        };
+
+        SDrainResult drainInotifyForWd(int fd, int expectedWd) {
+            SDrainResult                res;
             std::array<std::byte, 8192> buf{};
             for (;;) {
                 const ssize_t n = ::read(fd, buf.data(), buf.size());
@@ -26,12 +35,18 @@ namespace loaf {
                 while (off + sizeof(inotify_event) <= static_cast<std::size_t>(n)) {
                     inotify_event ev{};
                     std::memcpy(&ev, buf.data() + off, sizeof(inotify_event));
-                    if (ev.wd == expectedWd && (ev.mask & IN_IGNORED) == 0)
-                        relevant = true;
+                    if ((ev.mask & IN_Q_OVERFLOW) != 0U) {
+                        res.relevant = true;
+                    } else if (ev.wd == expectedWd) {
+                        if ((ev.mask & IN_IGNORED) != 0U)
+                            res.ignored = true;
+                        else
+                            res.relevant = true;
+                    }
                     off += sizeof(inotify_event) + ev.len;
                 }
             }
-            return relevant;
+            return res;
         }
 
         void drainFd(int fd) {
@@ -55,11 +70,16 @@ namespace loaf {
         if (mInotifyFd.isValid()) {
             mNotifier = new QSocketNotifier(mInotifyFd.get(), QSocketNotifier::Read, this);
             connect(mNotifier, &QSocketNotifier::activated, this, &CFolderWatcher::onInotifyReadable);
+        } else {
+            qCWarning(lcWatcher) << "inotify_init1 failed:" << std::strerror(errno);
         }
     }
 
     CFolderWatcher::~CFolderWatcher() {
         unwatch();
+        // Destroy QSocketNotifier BEFORE mInotifyFd closes so epoll_ctl(DEL) runs on a live fd.
+        delete mNotifier;
+        mNotifier = nullptr;
     }
 
     void CFolderWatcher::watch(const std::filesystem::path& dir) {
@@ -67,6 +87,8 @@ namespace loaf {
         if (!mInotifyFd.isValid())
             return;
         mWatchDescriptor = ::inotify_add_watch(mInotifyFd.get(), dir.c_str(), kDirMask);
+        if (mWatchDescriptor < 0)
+            qCWarning(lcWatcher) << "inotify_add_watch failed for" << QString::fromStdString(dir.string()) << ":" << std::strerror(errno);
     }
 
     void CFolderWatcher::unwatch() {
@@ -85,9 +107,12 @@ namespace loaf {
     }
 
     void CFolderWatcher::onInotifyReadable() {
-        if (!mInotifyFd.isValid() || mWatchDescriptor < 0)
+        if (!mInotifyFd.isValid())
             return;
-        if (!drainInotifyForWd(mInotifyFd.get(), mWatchDescriptor))
+        const SDrainResult res = drainInotifyForWd(mInotifyFd.get(), mWatchDescriptor);
+        if (res.ignored)
+            mWatchDescriptor = -1;
+        if (!res.relevant)
             return;
         mDirty = true;
         mQuietTimer->start(120);
@@ -102,11 +127,9 @@ namespace loaf {
     void CFolderWatcher::fireIfReady(bool forceOverdue) {
         if (!mDirty)
             return;
-        if (mLastFire.isValid() && mLastFire.elapsed() < mMinIntervalMs) {
+        if (!forceOverdue && mLastFire.isValid() && mLastFire.elapsed() < mMinIntervalMs) {
             const int remaining = static_cast<int>(mMinIntervalMs - mLastFire.elapsed());
             mQuietTimer->start(remaining > 10 ? remaining : 10);
-            if (!forceOverdue)
-                return;
             return;
         }
         mDirty = false;
@@ -138,7 +161,13 @@ namespace loaf {
         }
     }
 
-    CDeviceWatcher::~CDeviceWatcher() = default;
+    CDeviceWatcher::~CDeviceWatcher() {
+        // Destroy notifiers BEFORE CScopedFd members close their file descriptors.
+        delete mInotifyNotifier;
+        mInotifyNotifier = nullptr;
+        delete mMountNotifier;
+        mMountNotifier = nullptr;
+    }
 
     void CDeviceWatcher::onInotifyReadable() {
         if (!mInotifyFd.isValid())

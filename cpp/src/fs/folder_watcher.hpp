@@ -22,9 +22,15 @@ namespace loaf {
         explicit CFolderWatcher(QObject* parent = nullptr);
         ~CFolderWatcher() override;
 
-        void watch(const std::filesystem::path& dir);
-        void unwatch();
-        void setMinIntervalMs(std::int64_t intervalMs);
+        void              watch(const std::filesystem::path& dir);
+        void              unwatch();
+        void              setMinIntervalMs(std::int64_t intervalMs);
+        [[nodiscard]] int inotifyFd() const {
+            return mInotifyFd.get();
+        }
+        [[nodiscard]] int watchDescriptor() const {
+            return mWatchDescriptor;
+        }
 
       signals:
         void directoryChanged();

@@ -6,6 +6,9 @@
 #include "qtemporarydir.h"
 #include "qtest.h"
 
+#include <fstream>
+#include <sstream>
+
 namespace loaf {
 
     class CFolderWatcherTest : public QObject {
@@ -13,6 +16,7 @@ namespace loaf {
 
       private slots:
         void noticesChangesAndDebounces();
+        void unwatchRemovesKernelInotifyWatch();
     };
 
     void CFolderWatcherTest::noticesChangesAndDebounces() {
@@ -43,6 +47,41 @@ namespace loaf {
         QVERIFY(writeAtomic(other / "seen", std::string_view{"x"}).has_value());
         QTest::qWait(500);
         QVERIFY(spy.count() > before);
+    }
+
+    void CFolderWatcherTest::unwatchRemovesKernelInotifyWatch() {
+        QTemporaryDir tmpDir;
+        QVERIFY(tmpDir.isValid());
+        const std::filesystem::path d(tmpDir.path().toStdString());
+
+        CFolderWatcher              watcher;
+        const int                   fd = watcher.inotifyFd();
+        QVERIFY(fd >= 0);
+
+        auto countKernelWatches = [fd]() -> int {
+            std::ifstream in("/proc/self/fdinfo/" + std::to_string(fd));
+            if (!in)
+                return -1;
+            int         count = 0;
+            std::string line;
+            while (std::getline(in, line)) {
+                if (line.starts_with("inotify wd:"))
+                    ++count;
+            }
+            return count;
+        };
+
+        watcher.watch(d);
+        QVERIFY(watcher.watchDescriptor() >= 0);
+        const int whileWatching = countKernelWatches();
+        if (whileWatching >= 0)
+            QCOMPARE(whileWatching, 1);
+
+        watcher.unwatch();
+        QCOMPARE(watcher.watchDescriptor(), -1);
+        const int afterUnwatch = countKernelWatches();
+        if (afterUnwatch >= 0)
+            QCOMPARE(afterUnwatch, 0);
     }
 
 } // namespace loaf
