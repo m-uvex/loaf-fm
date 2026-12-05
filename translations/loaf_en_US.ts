@@ -5,8 +5,8 @@
     <name>AboutTab</name>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="11"/>
-        <source>A beautiful and fast Rust-based Material 3 Expressive file manager for Linux.</source>
-        <translation>A beautiful and fast Rust-based Material 3 Expressive file manager for Linux.</translation>
+        <source>A beautiful and fast native C++26 / Qt 6 Material 3 Expressive file manager for Linux.</source>
+        <translation>A beautiful and fast native C++26 / Qt 6 Material 3 Expressive file manager for Linux.</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="56"/>
