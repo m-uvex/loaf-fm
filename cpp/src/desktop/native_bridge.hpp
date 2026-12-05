@@ -33,6 +33,7 @@ namespace loaf {
         Q_PROPERTY(bool portalOnly READ portalOnly CONSTANT)
         Q_PROPERTY(bool isAdmin READ isAdmin CONSTANT)
         Q_PROPERTY(bool alphaBuffer READ alphaBuffer CONSTANT)
+        Q_PROPERTY(bool softwareRendering READ softwareRendering CONSTANT)
         Q_PROPERTY(double scrollStrength READ scrollStrength WRITE setScrollStrength NOTIFY scrollStrengthChanged)
         Q_PROPERTY(bool animate READ animate WRITE setAnimate NOTIFY animateChanged)
 
@@ -61,6 +62,7 @@ namespace loaf {
         [[nodiscard]] bool alphaBuffer() const {
             return mAlphaBuffer;
         }
+        [[nodiscard]] bool   softwareRendering() const;
         [[nodiscard]] double scrollStrength() const {
             return mScrollStrength;
         }

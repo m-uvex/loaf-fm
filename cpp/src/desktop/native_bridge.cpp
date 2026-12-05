@@ -339,6 +339,13 @@ namespace loaf {
         return instance();
     }
 
+    bool CNativeBridge::softwareRendering() const {
+        if (QQuickWindow::graphicsApi() == QSGRendererInterface::Software)
+            return true;
+        const QByteArray backend = qgetenv("QT_QUICK_BACKEND");
+        return backend == "software" || backend == "softwarecontext";
+    }
+
     QStringList CNativeBridge::decodeOpenPaths(const QStringList& rawPaths) {
         QStringList out;
         out.reserve(rawPaths.size());
