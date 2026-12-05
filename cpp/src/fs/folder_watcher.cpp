@@ -8,6 +8,7 @@
 #include <cerrno>
 #include <cstring>
 #include <fcntl.h>
+#include <string_view>
 #include <sys/inotify.h>
 #include <unistd.h>
 
@@ -24,7 +25,7 @@ namespace loaf {
             bool ignored  = false;
         };
 
-        SDrainResult drainInotifyForWd(int fd, int expectedWd) {
+        SDrainResult drainInotifyForWd(int fd, int expectedWd, std::string_view filterFilename) {
             SDrainResult                res;
             std::array<std::byte, 8192> buf{};
             for (;;) {
@@ -35,15 +36,24 @@ namespace loaf {
                 while (off + sizeof(inotify_event) <= static_cast<std::size_t>(n)) {
                     inotify_event ev{};
                     std::memcpy(&ev, buf.data() + off, sizeof(inotify_event));
+                    const std::size_t eventEnd = off + sizeof(inotify_event) + ev.len;
+                    if (eventEnd > static_cast<std::size_t>(n))
+                        break;
                     if ((ev.mask & IN_Q_OVERFLOW) != 0U) {
                         res.relevant = true;
                     } else if (ev.wd == expectedWd) {
-                        if ((ev.mask & IN_IGNORED) != 0U)
+                        if ((ev.mask & IN_IGNORED) != 0U) {
                             res.ignored = true;
-                        else
+                        } else if (filterFilename.empty() || (ev.mask & (IN_DELETE_SELF | IN_MOVE_SELF)) != 0U) {
                             res.relevant = true;
+                        } else if (ev.len > 0U) {
+                            const char*            rawName = reinterpret_cast<const char*>(buf.data() + off + sizeof(inotify_event));
+                            const std::string_view nameView(rawName, ::strnlen(rawName, ev.len));
+                            if (nameView == filterFilename)
+                                res.relevant = true;
+                        }
                     }
-                    off += sizeof(inotify_event) + ev.len;
+                    off = eventEnd;
                 }
             }
             return res;
@@ -82,10 +92,11 @@ namespace loaf {
         mNotifier = nullptr;
     }
 
-    void CFolderWatcher::watch(const std::filesystem::path& dir) {
+    void CFolderWatcher::watch(const std::filesystem::path& dir, std::string filterFilename) {
         unwatch();
         if (!mInotifyFd.isValid())
             return;
+        mFilterFilename  = std::move(filterFilename);
         mWatchDescriptor = ::inotify_add_watch(mInotifyFd.get(), dir.c_str(), kDirMask);
         if (mWatchDescriptor < 0)
             qCWarning(lcWatcher) << "inotify_add_watch failed for" << QString::fromStdString(dir.string()) << ":" << std::strerror(errno);
@@ -93,6 +104,7 @@ namespace loaf {
 
     void CFolderWatcher::unwatch() {
         mDirty = false;
+        mFilterFilename.clear();
         mQuietTimer->stop();
         mOverdueTimer->stop();
         if (mInotifyFd.isValid() && mWatchDescriptor >= 0) {
@@ -109,7 +121,7 @@ namespace loaf {
     void CFolderWatcher::onInotifyReadable() {
         if (!mInotifyFd.isValid())
             return;
-        const SDrainResult res = drainInotifyForWd(mInotifyFd.get(), mWatchDescriptor);
+        const SDrainResult res = drainInotifyForWd(mInotifyFd.get(), mWatchDescriptor, mFilterFilename);
         if (res.ignored)
             mWatchDescriptor = -1;
         if (!res.relevant)

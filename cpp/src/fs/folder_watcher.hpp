@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <string>
 
 class QSocketNotifier;
 class QTimer;
@@ -22,7 +23,7 @@ namespace loaf {
         explicit CFolderWatcher(QObject* parent = nullptr);
         ~CFolderWatcher() override;
 
-        void              watch(const std::filesystem::path& dir);
+        void              watch(const std::filesystem::path& dir, std::string filterFilename = {});
         void              unwatch();
         void              setMinIntervalMs(std::int64_t intervalMs);
         [[nodiscard]] int inotifyFd() const {
@@ -44,8 +45,9 @@ namespace loaf {
 
         CScopedFd        mInotifyFd;
         int              mWatchDescriptor = -1;
-        std::int64_t     mMinIntervalMs   = 250;
-        bool             mDirty           = false;
+        std::string      mFilterFilename;
+        std::int64_t     mMinIntervalMs = 250;
+        bool             mDirty         = false;
         QElapsedTimer    mLastFire;
         QSocketNotifier* mNotifier     = nullptr;
         QTimer*          mQuietTimer   = nullptr;

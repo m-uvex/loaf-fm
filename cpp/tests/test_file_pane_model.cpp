@@ -24,6 +24,8 @@ namespace loaf {
         void selectionAndGroupedModelOperateInCpp();
         void clearEntriesDropsRowsAndSelection();
         void directoryAndSelectionSizeStayShallow();
+        void navigationSortSyncAvoidsStaleDiffAndGroupedRebuildStorm();
+        void interactiveSortChangeRebuildsGroupedModelOnce();
     };
 
     void CFilePaneModelTest::locationsRoundTrip() {
@@ -265,6 +267,115 @@ namespace loaf {
         model.select_single(QString::fromStdString((root / "top.bin").string()));
         QCOMPARE(model.selectionSizeState(), QStringLiteral("ready"));
         QCOMPARE(model.selectionSizeText(), QString::fromStdString(formatSize(1024)));
+    }
+
+    void CFilePaneModelTest::navigationSortSyncAvoidsStaleDiffAndGroupedRebuildStorm() {
+        QTemporaryDir cfgDir;
+        QTemporaryDir tmpDir;
+        QVERIFY(cfgDir.isValid() && tmpDir.isValid());
+        const QByteArray oldXdg = qgetenv("XDG_CONFIG_HOME");
+        qputenv("XDG_CONFIG_HOME", cfgDir.path().toUtf8());
+
+        const std::filesystem::path root(tmpDir.path().toStdString());
+        const auto                  dirA = root / "dir_a";
+        const auto                  dirB = root / "dir_b";
+        std::filesystem::create_directories(dirA);
+        std::filesystem::create_directories(dirB);
+
+        const auto baseTime = std::filesystem::file_time_type::clock::now() - std::chrono::hours(24 * 60);
+        for (int i = 0; i < 60; ++i) {
+            const auto file = dirA / ("file_" + std::to_string(100 + i) + ".txt");
+            QVERIFY(writeAtomic(file, std::string_view{"a"}).has_value());
+            // Reverse/interleave mtimes so sorting by modified vs name reorders almost every row.
+            const auto offset = std::chrono::hours(24 * ((i * 17) % 60));
+            std::filesystem::last_write_time(file, baseTime + offset);
+        }
+        for (int i = 0; i < 15; ++i) {
+            const auto file = dirB / ("item_" + std::to_string(10 + i) + ".txt");
+            QVERIFY(writeAtomic(file, std::string_view{"b"}).has_value());
+            const auto offset = std::chrono::hours(24 * (15 - i));
+            std::filesystem::last_write_time(file, baseTime + offset);
+        }
+
+        CFilePaneModel model;
+        auto*          grouped = qobject_cast<CGroupedRowsModel*>(model.groupedRowsModel());
+        QVERIFY(grouped != nullptr);
+        model.apply_view_prefs(QStringLiteral("grid"), QStringLiteral("modified"), false, QStringLiteral("modified"), false, QStringLiteral("top"), false, false);
+        model.set_grouped_layout_metrics(4, 140.0, 32.0);
+
+        QSignalSpy loadedSpy(&model, &CFilePaneModel::loaded);
+        model.set_path(QString::fromStdString(dirA.string()));
+        QVERIFY(loadedSpy.wait(3000));
+        QCOMPARE(model.rowCount(), 60);
+        QVERIFY(grouped->rowCount() > 0);
+
+        QObject::connect(&model, &CFilePaneModel::current_pathChanged, &model, [&model, dirB]() {
+            if (model.currentPath() == QString::fromStdString(dirB.string()))
+                model.apply_view_prefs(QStringLiteral("grid"), QStringLiteral("name"), true, QStringLiteral("modified"), false, QStringLiteral("top"), false, false);
+        });
+
+        QSignalSpy resetSpy(&model, &QAbstractItemModel::modelReset);
+        QSignalSpy insertSpy(&model, &QAbstractItemModel::rowsInserted);
+        QSignalSpy removeSpy(&model, &QAbstractItemModel::rowsRemoved);
+        QSignalSpy dataSpy(&model, &QAbstractItemModel::dataChanged);
+        QSignalSpy groupedLayoutSpy(grouped, &CGroupedRowsModel::layoutUpdated);
+        loadedSpy.clear();
+
+        model.set_path(QString::fromStdString(dirB.string()));
+        QVERIFY(loadedSpy.wait(3000));
+
+        QCOMPARE(removeSpy.count(), 0);
+        QCOMPARE(insertSpy.count(), 0);
+        QCOMPARE(dataSpy.count(), 0);
+        QCOMPARE(resetSpy.count(), 1);
+        QCOMPARE(groupedLayoutSpy.count(), 1);
+        QCOMPARE(model.rowCount(), 15);
+        QCOMPARE(model.sortBy(), QStringLiteral("name"));
+        QCOMPARE(model.data(model.index(0, 0), CFilePaneModel::NameRole).toString(), QStringLiteral("item_10.txt"));
+
+        if (oldXdg.isEmpty())
+            qunsetenv("XDG_CONFIG_HOME");
+        else
+            qputenv("XDG_CONFIG_HOME", oldXdg);
+    }
+
+    void CFilePaneModelTest::interactiveSortChangeRebuildsGroupedModelOnce() {
+        QTemporaryDir cfgDir;
+        QTemporaryDir tmpDir;
+        QVERIFY(cfgDir.isValid() && tmpDir.isValid());
+        const QByteArray oldXdg = qgetenv("XDG_CONFIG_HOME");
+        qputenv("XDG_CONFIG_HOME", cfgDir.path().toUtf8());
+
+        const std::filesystem::path dir(tmpDir.path().toStdString());
+        const auto                  baseTime = std::filesystem::file_time_type::clock::now() - std::chrono::hours(24 * 60);
+        for (int i = 0; i < 60; ++i) {
+            const auto ext  = (i % 2 == 0) ? ".txt" : ".png";
+            const auto file = dir / ("entry_" + std::to_string(100 + i) + ext);
+            QVERIFY(writeAtomic(file, std::string_view{"x"}).has_value());
+            const auto offset = std::chrono::hours(24 * ((i * 19) % 60));
+            std::filesystem::last_write_time(file, baseTime + offset);
+        }
+
+        CFilePaneModel model;
+        auto*          grouped = qobject_cast<CGroupedRowsModel*>(model.groupedRowsModel());
+        QVERIFY(grouped != nullptr);
+        model.apply_view_prefs(QStringLiteral("grid"), QStringLiteral("modified"), false, QStringLiteral("type"), true, QStringLiteral("top"), false, false);
+        model.set_grouped_layout_metrics(4, 140.0, 32.0);
+
+        QSignalSpy loadedSpy(&model, &CFilePaneModel::loaded);
+        model.set_path(QString::fromStdString(dir.string()));
+        QVERIFY(loadedSpy.wait(3000));
+        QCOMPARE(model.rowCount(), 60);
+
+        QSignalSpy groupedLayoutSpy(grouped, &CGroupedRowsModel::layoutUpdated);
+        model.set_sort(QStringLiteral("name"), true);
+        QCOMPARE(groupedLayoutSpy.count(), 1);
+        QVERIFY(grouped->rowCount() > 0);
+
+        if (oldXdg.isEmpty())
+            qunsetenv("XDG_CONFIG_HOME");
+        else
+            qputenv("XDG_CONFIG_HOME", oldXdg);
     }
 
 } // namespace loaf

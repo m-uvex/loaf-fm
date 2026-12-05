@@ -13,7 +13,9 @@
 #include "qthreadpool.h"
 
 #include <atomic>
+#include <cstddef>
 #include <memory>
+#include <string_view>
 
 namespace loaf {
 
@@ -21,7 +23,7 @@ namespace loaf {
     class CThumbnailRunnable : public QObject, public QRunnable {
         Q_OBJECT
       public:
-        CThumbnailRunnable(const QByteArray& rawPath, const QSize& requestedSize, bool cover, bool roundCorners, std::shared_ptr<std::atomic<bool>> cancelled,
+        CThumbnailRunnable(const QByteArray& rawPath, qint64 mtimeHint, const QSize& requestedSize, bool cover, bool roundCorners, std::shared_ptr<std::atomic<bool>> cancelled,
                            std::shared_ptr<std::atomic<bool>> shutdown);
         void run() override;
 
@@ -30,6 +32,7 @@ namespace loaf {
 
       private:
         QByteArray                         mRawPath;
+        qint64                             mMtimeHint = 0;
         QSize                              mRequestedSize;
         bool                               mCover        = false;
         bool                               mRoundCorners = false;
@@ -42,7 +45,11 @@ namespace loaf {
       public:
         CThumbnailProvider();
         ~CThumbnailProvider() override;
-        QQuickImageResponse* requestImageResponse(const QString& id, const QSize& requestedSize) override;
+        QQuickImageResponse*             requestImageResponse(const QString& id, const QSize& requestedSize) override;
+
+        static void                      cancelDirectory(std::string_view directoryPath);
+        static void                      clearMemoryCache();
+        [[nodiscard]] static std::size_t memoryCacheBytes();
 
         // Evicts oldest cached thumbnails under root when total size exceeds maxBytes, down to targetBytes.
         static void evictCache(const QString& root, qint64 maxBytes = 256LL * 1024 * 1024, qint64 targetBytes = 200LL * 1024 * 1024);

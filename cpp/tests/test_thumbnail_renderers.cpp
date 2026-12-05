@@ -4,7 +4,10 @@
 #include "../src/desktop/thumbnail_provider.hpp"
 
 #include "qdir.h"
+#include "qelapsedtimer.h"
 #include "qfileinfo.h"
+#include "qimage.h"
+#include "qimagereader.h"
 #include "qsignalspy.h"
 #include "qtemporarydir.h"
 #include "qtest.h"
@@ -39,6 +42,7 @@ namespace loaf {
         void mupdfRendersValidPdfAndRespectsCancellation();
         void ffmpegSupportsMediaMimesAndHandlesInvalidInput();
         void thumbnailProviderHitsDiskCacheWithoutRewriting();
+        void thumbnailProviderMemoryCacheStripsForeignMetadataAndCancelsDirectory();
     };
 
     void CThumbnailRenderersTest::mupdfRendersValidPdfAndRespectsCancellation() {
@@ -129,6 +133,81 @@ namespace loaf {
         QFileInfo refreshed(entries.first().absoluteFilePath());
         refreshed.refresh();
         QCOMPARE(refreshed.lastModified().toMSecsSinceEpoch(), firstMtimeNs);
+
+        if (oldCache.isEmpty())
+            qunsetenv("XDG_CACHE_HOME");
+        else
+            qputenv("XDG_CACHE_HOME", oldCache);
+    }
+
+    void CThumbnailRenderersTest::thumbnailProviderMemoryCacheStripsForeignMetadataAndCancelsDirectory() {
+        QTemporaryDir tmpDir;
+        QTemporaryDir cacheDir;
+        QVERIFY(tmpDir.isValid() && cacheDir.isValid());
+
+        const QByteArray oldCache = qgetenv("XDG_CACHE_HOME");
+        qputenv("XDG_CACHE_HOME", cacheDir.path().toUtf8());
+        CThumbnailProvider::clearMemoryCache();
+        QCOMPARE(CThumbnailProvider::memoryCacheBytes(), static_cast<std::size_t>(0));
+
+        const auto pngPath = std::filesystem::path(tmpDir.path().toStdString()) / "diagram.drawio.png";
+        QImage     src(192, 192, QImage::Format_ARGB32);
+        src.fill(QColor(40, 120, 210));
+        src.setText(QStringLiteral("mxfile"), QString(64 * 1024, QLatin1Char('x')));
+        QVERIFY(src.save(QString::fromStdString(pngPath.string()), "PNG"));
+
+        const qint64       mtimeSec = QFileInfo(QString::fromStdString(pngPath.string())).lastModified().toSecsSinceEpoch();
+        CThumbnailProvider provider;
+        const QString      thumbId = QString::fromLatin1(QByteArray::fromStdString(pngPath.string()).toHex()) + QStringLiteral("-") + QString::number(mtimeSec);
+
+        auto               fetchOnce = [&]() {
+            QQuickImageResponse* response = provider.requestImageResponse(thumbId, QSize(96, 96));
+            QSignalSpy           spy(response, &QQuickImageResponse::finished);
+            if (!spy.wait(5000)) {
+                delete response;
+                return false;
+            }
+            std::unique_ptr<QQuickTextureFactory> factory(response->textureFactory());
+            const bool                            ok = factory != nullptr && !factory->image().isNull() && factory->image().width() > 1;
+            delete response;
+            return ok;
+        };
+
+        QVERIFY(fetchOnce());
+        const QDir          normalDir(cacheDir.path() + QStringLiteral("/thumbnails/normal"));
+        const QFileInfoList entries = normalDir.entryInfoList({QStringLiteral("*.png")}, QDir::Files);
+        QCOMPARE(entries.size(), 1);
+        const qint64 firstMtimeMs = entries.first().lastModified().toMSecsSinceEpoch();
+
+        // Cached thumbnail PNG must not preserve bloated foreign text chunks like mxfile.
+        QImageReader cachedReader(entries.first().absoluteFilePath());
+        QVERIFY(!cachedReader.textKeys().contains(QStringLiteral("mxfile")));
+        QVERIFY(CThumbnailProvider::memoryCacheBytes() > 0);
+
+        // Second fetch hits the in-memory decoded LRU cache without rewriting disk cache.
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        QElapsedTimer memTimer;
+        memTimer.start();
+        QVERIFY(fetchOnce());
+        QVERIFY(memTimer.elapsed() < 50);
+
+        // Clearing memory cache exercises the fast libpng disk-cache reader without rewriting disk cache.
+        CThumbnailProvider::clearMemoryCache();
+        QCOMPARE(CThumbnailProvider::memoryCacheBytes(), static_cast<std::size_t>(0));
+        QVERIFY(fetchOnce());
+        QVERIFY(CThumbnailProvider::memoryCacheBytes() > 0);
+
+        QFileInfo refreshed(entries.first().absoluteFilePath());
+        refreshed.refresh();
+        QCOMPARE(refreshed.lastModified().toMSecsSinceEpoch(), firstMtimeMs);
+
+        // Directory cancellation cancels active requests for that directory cleanly.
+        CThumbnailProvider::clearMemoryCache();
+        QQuickImageResponse* cancelledResponse = provider.requestImageResponse(thumbId, QSize(96, 96));
+        QSignalSpy           cancelSpy(cancelledResponse, &QQuickImageResponse::finished);
+        CThumbnailProvider::cancelDirectory(tmpDir.path().toStdString());
+        QVERIFY(cancelSpy.wait(5000));
+        delete cancelledResponse;
 
         if (oldCache.isEmpty())
             qunsetenv("XDG_CACHE_HOME");

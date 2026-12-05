@@ -129,22 +129,9 @@ ApplicationWindow {
         function applyTo(eng, p, withZoom) {
             if (!eng || !p)
                 return;
-            if (eng.view_mode !== p.view) {
-                if (p.transient)
-                    eng.view_mode = p.view;
-                else
-                    eng.set_view(p.view);
-            }
-            if (eng.sort_by !== p.sort || eng.sort_ascending !== p.sortAsc)
-                eng.set_sort(p.sort, p.sortAsc);
-            if (eng.group_by !== p.group || eng.group_ascending !== p.groupAsc)
-                eng.set_group(p.group, p.groupAsc);
-            if (eng.folder_position !== p.folders)
-                eng.change_folder_position(p.folders);
+            eng.apply_view_prefs(p.view || "", p.sort || "", !!p.sortAsc, p.group || "", !!p.groupAsc, p.folders || "", !!p.hidden, false);
             if (withZoom && theme.zoomIndex !== p.zoom)
                 theme.zoomIndex = p.zoom;
-            if (eng.show_hidden !== p.hidden)
-                eng.toggle_show_hidden();
         }
 
         function syncPane(eng) {

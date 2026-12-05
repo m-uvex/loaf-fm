@@ -310,7 +310,10 @@ namespace loaf {
         CFolderWatcher*              mColorsDirWatcher    = nullptr;
         CFolderWatcher*              mColorsTargetWatcher = nullptr;
         CDeviceWatcher*              mDeviceWatcher       = nullptr;
+        std::filesystem::path        mWatchedColorsDir;
+        std::string                  mWatchedColorsFile;
         std::filesystem::path        mWatchedColorsTargetDir;
+        std::string                  mWatchedColorsTargetFile;
 
         bool                         mIsDark = true;
         QString                      mWallpaperColorsJson;

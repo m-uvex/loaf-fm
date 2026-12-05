@@ -5,6 +5,7 @@
 #include "../desktop/desktop_integration.hpp"
 #include "../desktop/file_info_provider.hpp"
 #include "../desktop/icon_resolver.hpp"
+#include "../desktop/thumbnail_provider.hpp"
 #include "../network/mtp_service.hpp"
 #include "../network/network_service.hpp"
 #include "archive_service.hpp"
@@ -381,6 +382,7 @@ namespace loaf {
         beginResetModel();
         mRows.clear();
         mGroups.clear();
+        ++mRevision;
         endResetModel();
         emit layoutUpdated();
     }
@@ -433,6 +435,7 @@ namespace loaf {
         beginResetModel();
         mGroups = std::move(nextGroups);
         mRows   = std::move(nextRows);
+        ++mRevision;
         endResetModel();
         emit layoutUpdated();
     }
@@ -708,6 +711,7 @@ namespace loaf {
             return;
         mViewMode = mode;
         emit view_modeChanged();
+        syncGroupedRowsModel();
     }
 
     bool CFilePaneModel::readOnly() const {
@@ -793,7 +797,8 @@ namespace loaf {
         mShowHidden = !mShowHidden;
         CSettingsStore::setBool("show_hidden", mShowHidden);
         emit show_hiddenChanged();
-        rebuildVisibleRows(false);
+        if (!mNavigating)
+            rebuildVisibleRows(false);
     }
 
     void CFilePaneModel::setGroup(const QString& key) {
@@ -803,14 +808,16 @@ namespace loaf {
         mSortSpec.groupBy = next;
         CSettingsStore::set("group_by", next);
         emit group_byChanged();
-        rebuildVisibleRows(false);
+        if (!mNavigating)
+            rebuildVisibleRows(false);
     }
 
     void CFilePaneModel::toggleGroupOrder() {
         mSortSpec.groupAscending = !mSortSpec.groupAscending;
         CSettingsStore::setBool("group_ascending", mSortSpec.groupAscending);
         emit group_ascendingChanged();
-        rebuildVisibleRows(false);
+        if (!mNavigating)
+            rebuildVisibleRows(false);
     }
 
     void CFilePaneModel::set_group(const QString& key, bool ascending) {
@@ -827,7 +834,8 @@ namespace loaf {
             emit group_byChanged();
         if (ascChanged)
             emit group_ascendingChanged();
-        rebuildVisibleRows(false);
+        if (!mNavigating)
+            rebuildVisibleRows(false);
     }
 
     void CFilePaneModel::setSort(const QString& key) {
@@ -837,14 +845,16 @@ namespace loaf {
         mSortSpec.key = next;
         CSettingsStore::set("sort_by", next);
         emit sort_byChanged();
-        rebuildVisibleRows(false);
+        if (!mNavigating)
+            rebuildVisibleRows(false);
     }
 
     void CFilePaneModel::toggleSortOrder() {
         mSortSpec.ascending = !mSortSpec.ascending;
         CSettingsStore::setBool("sort_ascending", mSortSpec.ascending);
         emit sort_ascendingChanged();
-        rebuildVisibleRows(false);
+        if (!mNavigating)
+            rebuildVisibleRows(false);
     }
 
     void CFilePaneModel::set_sort(const QString& key, bool ascending) {
@@ -861,7 +871,8 @@ namespace loaf {
             emit sort_byChanged();
         if (ascChanged)
             emit sort_ascendingChanged();
-        rebuildVisibleRows(false);
+        if (!mNavigating)
+            rebuildVisibleRows(false);
     }
 
     void CFilePaneModel::changeFolderPosition(const QString& pos) {
@@ -871,7 +882,8 @@ namespace loaf {
         mSortSpec.folders = next;
         CSettingsStore::set("folder_position", next);
         emit folder_positionChanged();
-        rebuildVisibleRows(false);
+        if (!mNavigating)
+            rebuildVisibleRows(false);
     }
 
     void CFilePaneModel::setView(const QString& mode) {
@@ -880,6 +892,7 @@ namespace loaf {
         mViewMode = mode;
         CSettingsStore::set("view_mode", mode.toStdString());
         emit view_modeChanged();
+        syncGroupedRowsModel();
     }
 
     void CFilePaneModel::toggleViewMode() {
@@ -1047,12 +1060,107 @@ namespace loaf {
         return out;
     }
 
+    void CFilePaneModel::apply_view_prefs(const QString& viewMode, const QString& sortBy, bool sortAscending, const QString& groupBy, bool groupAscending,
+                                          const QString& folderPosition, bool showHidden, bool persist) {
+        const std::string nextSort    = sortBy.toStdString();
+        const std::string nextGroup   = groupBy.toStdString();
+        const std::string nextFolders = folderPosition.toStdString();
+
+        const bool        viewChanged     = !viewMode.isEmpty() && mViewMode != viewMode;
+        const bool        sortChanged     = !nextSort.empty() && mSortSpec.key != nextSort;
+        const bool        sortAscChanged  = mSortSpec.ascending != sortAscending;
+        const bool        groupChanged    = !nextGroup.empty() && mSortSpec.groupBy != nextGroup;
+        const bool        groupAscChanged = mSortSpec.groupAscending != groupAscending;
+        const bool        foldersChanged  = !nextFolders.empty() && mSortSpec.folders != nextFolders;
+        const bool        hiddenChanged   = mShowHidden != showHidden;
+
+        if (!viewChanged && !sortChanged && !sortAscChanged && !groupChanged && !groupAscChanged && !foldersChanged && !hiddenChanged)
+            return;
+
+        if (viewChanged)
+            mViewMode = viewMode;
+        if (sortChanged)
+            mSortSpec.key = nextSort;
+        if (sortAscChanged)
+            mSortSpec.ascending = sortAscending;
+        if (groupChanged)
+            mSortSpec.groupBy = nextGroup;
+        if (groupAscChanged)
+            mSortSpec.groupAscending = groupAscending;
+        if (foldersChanged)
+            mSortSpec.folders = nextFolders;
+        if (hiddenChanged)
+            mShowHidden = showHidden;
+
+        if (persist) {
+            if (viewChanged)
+                CSettingsStore::set("view_mode", mViewMode.toStdString());
+            if (sortChanged)
+                CSettingsStore::set("sort_by", mSortSpec.key);
+            if (sortAscChanged)
+                CSettingsStore::setBool("sort_ascending", mSortSpec.ascending);
+            if (groupChanged)
+                CSettingsStore::set("group_by", mSortSpec.groupBy);
+            if (groupAscChanged)
+                CSettingsStore::setBool("group_ascending", mSortSpec.groupAscending);
+            if (foldersChanged)
+                CSettingsStore::set("folder_position", mSortSpec.folders);
+            if (hiddenChanged)
+                CSettingsStore::setBool("show_hidden", mShowHidden);
+        }
+
+        if (viewChanged)
+            emit view_modeChanged();
+        if (sortChanged)
+            emit sort_byChanged();
+        if (sortAscChanged)
+            emit sort_ascendingChanged();
+        if (groupChanged)
+            emit group_byChanged();
+        if (groupAscChanged)
+            emit group_ascendingChanged();
+        if (foldersChanged)
+            emit folder_positionChanged();
+        if (hiddenChanged)
+            emit show_hiddenChanged();
+
+        if (mNavigating)
+            return;
+        if (sortChanged || sortAscChanged || groupChanged || groupAscChanged || foldersChanged || hiddenChanged)
+            rebuildVisibleRows(false);
+        else if (viewChanged)
+            syncGroupedRowsModel();
+    }
+
+    void CFilePaneModel::set_grouped_layout_metrics(int cols, double cellHeight, double sectionHeaderHeight) {
+        const int safeCols = std::max(0, cols);
+        if (mGroupedCols == safeCols && qFuzzyCompare(mGroupedCellHeight + 1.0, cellHeight + 1.0) && qFuzzyCompare(mGroupedSectionHeaderHeight + 1.0, sectionHeaderHeight + 1.0))
+            return;
+        mGroupedCols                = safeCols;
+        mGroupedCellHeight          = cellHeight;
+        mGroupedSectionHeaderHeight = sectionHeaderHeight;
+        syncGroupedRowsModel();
+    }
+
     void CFilePaneModel::update_grouped_layout(int cols, double cellH, double sectionHeaderH) {
-        if (cols <= 0) {
+        mGroupedCols                = std::max(0, cols);
+        mGroupedCellHeight          = cellH;
+        mGroupedSectionHeaderHeight = sectionHeaderH;
+        if (mGroupedCols <= 0) {
             mGroupedRowsModel->clear();
             return;
         }
-        mGroupedRowsModel->rebuild(mVisibleRows, mSortSpec, mDateCtx, cols, cellH, sectionHeaderH);
+        mGroupedRowsModel->rebuild(mVisibleRows, mSortSpec, mDateCtx, mGroupedCols, mGroupedCellHeight, mGroupedSectionHeaderHeight);
+    }
+
+    void CFilePaneModel::syncGroupedRowsModel() {
+        if (mNavigating)
+            return;
+        if (mViewMode == QLatin1StringView("list") || mSortSpec.groupBy == "none" || mGroupedCols <= 0 || mGroupedCellHeight <= 0.0 || mVisibleRows.empty()) {
+            mGroupedRowsModel->clear();
+            return;
+        }
+        mGroupedRowsModel->rebuild(mVisibleRows, mSortSpec, mDateCtx, mGroupedCols, mGroupedCellHeight, mGroupedSectionHeaderHeight);
     }
 
     void CFilePaneModel::clear_entries() {
@@ -1616,7 +1724,10 @@ namespace loaf {
             releaseRowsIfLarge(prevCount);
         }
         scheduleHeapTrim();
-        if (recordHistory && next != mLocation) {
+        const bool changingLocation = (next != mLocation);
+        if (changingLocation && mLocation.kind == ELocationKind::Dir)
+            CThumbnailProvider::cancelDirectory(mLocation.path.string());
+        if (recordHistory && changingLocation) {
             mBackHistory.push_back(mLocation);
             if (mBackHistory.size() > kMaxHistory)
                 mBackHistory.erase(mBackHistory.begin());
@@ -1626,12 +1737,16 @@ namespace loaf {
         }
         mLocation = std::move(next);
         if (mLocation.kind == ELocationKind::Dir) {
-            CSettingsStore::recordVisit(mLocation.path.string());
+            const std::string visitPath = mLocation.path.string();
+            (void)QtConcurrent::run(bulkThreadPool(), [visitPath]() { CSettingsStore::recordVisit(visitPath); });
             mWatcher->watch(mLocation.path);
         } else {
             mWatcher->unwatch();
         }
+        // Defer row/grouped rebuilds while view-preference slots sync for the incoming folder.
+        mNavigating = true;
         updateLocationProperties();
+        mNavigating = false;
         startScan(true);
     }
 
@@ -1939,6 +2054,7 @@ namespace loaf {
             mVisibleRows = std::move(nextRows);
             endResetModel();
             emit item_countChanged();
+            syncGroupedRowsModel();
             return;
         }
 
@@ -1964,6 +2080,7 @@ namespace loaf {
         }
         if (mVisibleRows.size() != oldCount)
             emit item_countChanged();
+        syncGroupedRowsModel();
     }
 
 } // namespace loaf

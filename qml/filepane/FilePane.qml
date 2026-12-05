@@ -81,20 +81,7 @@ Item {
         // hidden items must not stay selected (Delete would hit them).
         onFilter_textChanged: Qt.callLater(pane.trimSelection)
         onShow_hiddenChanged: Qt.callLater(pane.trimSelection)
-        onSort_byChanged: pane.updateVisualRows()
-        onItem_countChanged: pane.updateVisualRows()
-        onModelReset: pane.updateVisualRows()
-        onLayoutChanged: pane.updateVisualRows()
-        onView_modeChanged: pane.updateVisualRows()
-        onGroup_byChanged: pane.updateVisualRows()
-        onGroup_ascendingChanged: pane.updateVisualRows()
-        onSort_ascendingChanged: pane.updateVisualRows()
-        onRowsInserted: pane.updateVisualRows()
-        onRowsRemoved: pane.updateVisualRows()
-        onDataChanged: pane.updateVisualRows()
     }
-
-    property int groupedVisualRevision: 0
 
     property var columnWidths: pane.loadColumnWidths()
 
@@ -305,7 +292,10 @@ Item {
         }
     }
 
-    Component.onCompleted: pane.syncExtraColumns()
+    Component.onCompleted: {
+        pane.syncExtraColumns();
+        pane.updateVisualRows();
+    }
 
     function isGroupedGrid() {
         return !isList() && paneEngine.group_by !== "none";
@@ -333,12 +323,8 @@ Item {
     }
 
     function updateVisualRows() {
-        if (!isGroupedGrid()) {
-            paneEngine.update_grouped_layout(0, cellH, pane.sectionHeaderH);
-            return;
-        }
-        paneEngine.update_grouped_layout(cols(), cellH, pane.sectionHeaderH);
-        groupedVisualRevision++;
+        var gridCols = Math.max(1, Math.floor(stage.width / pane.cellW));
+        paneEngine.set_grouped_layout_metrics(gridCols, cellH, pane.sectionHeaderH);
     }
 
     // Apply right away when the items are already listed (the watcher may
@@ -1604,6 +1590,7 @@ Item {
                         property alias bgMouse: groupedBgMouse
                         anchors.fill: parent
                         clip: true
+                        cacheBuffer: theme.lowPower ? 0 : pane.cellH
                         reuseItems: true
                         boundsBehavior: Flickable.StopAtBounds
                         interactive: true
@@ -1781,7 +1768,7 @@ Item {
                                 id: cardRowItem
                                 visible: !visualRowItem.isHeader
                                 anchors.fill: parent
-                                property var rowItems: (pane.groupedVisualRevision >= 0 && !visualRowItem.isHeader) ? paneEngine.items_slice(visualRowItem.startIndex, visualRowItem.count) : []
+                                property var rowItems: (paneEngine.grouped_rows_model.revision >= 0 && !visualRowItem.isHeader) ? paneEngine.items_slice(visualRowItem.startIndex, visualRowItem.count) : []
                                 Row {
                                     anchors.left: parent.left
                                     anchors.top: parent.top

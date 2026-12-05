@@ -17,6 +17,7 @@ namespace loaf {
       private slots:
         void noticesChangesAndDebounces();
         void unwatchRemovesKernelInotifyWatch();
+        void filenameFilterIgnoresSiblingFiles();
     };
 
     void CFolderWatcherTest::noticesChangesAndDebounces() {
@@ -82,6 +83,25 @@ namespace loaf {
         const int afterUnwatch = countKernelWatches();
         if (afterUnwatch >= 0)
             QCOMPARE(afterUnwatch, 0);
+    }
+
+    void CFolderWatcherTest::filenameFilterIgnoresSiblingFiles() {
+        QTemporaryDir tmpDir;
+        QVERIFY(tmpDir.isValid());
+        const std::filesystem::path d(tmpDir.path().toStdString());
+
+        CFolderWatcher              watcher;
+        QSignalSpy                  spy(&watcher, &CFolderWatcher::directoryChanged);
+        watcher.watch(d, "colors.json");
+
+        QVERIFY(writeAtomic(d / "visits.json", std::string_view{"{}"}).has_value());
+        QVERIFY(writeAtomic(d / "config.json", std::string_view{"{}"}).has_value());
+        QTest::qWait(400);
+        QCOMPARE(spy.count(), 0);
+
+        QVERIFY(writeAtomic(d / "colors.json", std::string_view{"{\"accent\":\"#fff\"}"}).has_value());
+        QTest::qWait(500);
+        QVERIFY(spy.count() >= 1);
     }
 
 } // namespace loaf

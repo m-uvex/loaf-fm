@@ -5,6 +5,7 @@
 #include "../desktop/icon_resolver.hpp"
 #include "../desktop/native_bridge.hpp"
 #include "../desktop/theme_engine.hpp"
+#include "../desktop/thumbnail_provider.hpp"
 #include "../fs/archive_service.hpp"
 #include "../fs/file_operation_runner.hpp"
 #include "../fs/folder_watcher.hpp"
@@ -274,23 +275,33 @@ namespace loaf {
     void CLoafCore::syncColorsWatchers() {
         const auto      colorsPath = CThemeEngine::colorsFilePath();
         const auto      colorsDir  = colorsPath.parent_path();
+        const auto      colorsFile = colorsPath.filename().string();
         std::error_code ec;
         std::filesystem::create_directories(colorsDir, ec);
-        if (!ec && std::filesystem::is_directory(colorsDir, ec))
-            mColorsDirWatcher->watch(colorsDir);
+        if (!ec && std::filesystem::is_directory(colorsDir, ec)) {
+            if (colorsDir != mWatchedColorsDir || colorsFile != mWatchedColorsFile) {
+                mWatchedColorsDir  = colorsDir;
+                mWatchedColorsFile = colorsFile;
+                mColorsDirWatcher->watch(colorsDir, colorsFile);
+            }
+        }
 
         std::filesystem::path targetDir;
+        std::string           targetFile;
         if (std::filesystem::exists(colorsPath, ec) && !ec) {
             const auto resolved = std::filesystem::canonical(colorsPath, ec);
-            if (!ec && resolved.parent_path() != colorsDir)
-                targetDir = resolved.parent_path();
+            if (!ec && resolved.parent_path() != colorsDir) {
+                targetDir  = resolved.parent_path();
+                targetFile = resolved.filename().string();
+            }
         }
-        if (targetDir != mWatchedColorsTargetDir) {
-            mWatchedColorsTargetDir = targetDir;
+        if (targetDir != mWatchedColorsTargetDir || targetFile != mWatchedColorsTargetFile) {
+            mWatchedColorsTargetDir  = targetDir;
+            mWatchedColorsTargetFile = targetFile;
             if (targetDir.empty())
                 mColorsTargetWatcher->unwatch();
             else
-                mColorsTargetWatcher->watch(targetDir);
+                mColorsTargetWatcher->watch(targetDir, targetFile);
         }
     }
 
@@ -2066,6 +2077,7 @@ namespace loaf {
     }
 
     void CLoafCore::release_heap() const {
+        CThumbnailProvider::clearMemoryCache();
         releaseUnusedHeap();
     }
 

@@ -67,6 +67,7 @@ namespace loaf {
     class CGroupedRowsModel : public QAbstractListModel {
         Q_OBJECT
         Q_PROPERTY(int count READ rowCount NOTIFY layoutUpdated)
+        Q_PROPERTY(int revision READ revision NOTIFY layoutUpdated)
 
       public:
         enum ERole : int {
@@ -100,7 +101,10 @@ namespace loaf {
 
         explicit CGroupedRowsModel(QObject* parent = nullptr);
 
-        [[nodiscard]] int                    rowCount(const QModelIndex& parent = QModelIndex()) const override;
+        [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
+        [[nodiscard]] int revision() const {
+            return mRevision;
+        }
         [[nodiscard]] QVariant               data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
         [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 
@@ -123,7 +127,8 @@ namespace loaf {
 
         std::vector<SVisualRow> mRows;
         std::vector<SGroupSpan> mGroups;
-        int                     mCols = 1;
+        int                     mCols     = 1;
+        int                     mRevision = 0;
     };
 
     // Ownership: QML-parented when instantiated in FilePane / PickerWindow, or C++-parented in tests.
@@ -348,6 +353,9 @@ namespace loaf {
         Q_INVOKABLE QVariantList items_slice(int start, int count) const;
         Q_INVOKABLE QList<int>   rows_matching_list(const QString& pattern) const;
         Q_INVOKABLE QString      groups_json() const;
+        Q_INVOKABLE void         apply_view_prefs(const QString& viewMode, const QString& sortBy, bool sortAscending, const QString& groupBy, bool groupAscending,
+                                                  const QString& folderPosition, bool showHidden, bool persist);
+        Q_INVOKABLE void         set_grouped_layout_metrics(int cols, double cellHeight, double sectionHeaderHeight);
         Q_INVOKABLE void         update_grouped_layout(int cols, double cellH, double sectionHeaderH);
         Q_INVOKABLE void         clear_entries();
         Q_INVOKABLE bool         is_selected(const QString& path) const;
@@ -418,6 +426,7 @@ namespace loaf {
         void                                                                          startScan(bool resetModel);
         void                                                                          rebuildVisibleRows(bool forceReset, bool preSorted = false);
         void                                                                          applyVisibleDiff(std::vector<EntryPtr> nextRows, bool forceReset);
+        void                                                                          syncGroupedRowsModel();
         void                                                                          loadStarredSet();
         void                                                                          startMetadataExtraction();
         void                                                                          notifySelectionChanged();
@@ -462,9 +471,13 @@ namespace loaf {
         SDateGroupContext                                                             mDateCtx;
         std::shared_ptr<std::atomic<std::uint64_t>>                                   mScanGeneration;
         std::shared_ptr<std::atomic<std::uint64_t>>                                   mMetaGeneration;
-        CGroupedRowsModel*                                                            mGroupedRowsModel = nullptr;
-        CFolderWatcher*                                                               mWatcher          = nullptr;
-        QTimer*                                                                       mHeapTrimTimer    = nullptr;
+        CGroupedRowsModel*                                                            mGroupedRowsModel           = nullptr;
+        int                                                                           mGroupedCols                = 0;
+        double                                                                        mGroupedCellHeight          = 0.0;
+        double                                                                        mGroupedSectionHeaderHeight = 0.0;
+        bool                                                                          mNavigating                 = false;
+        CFolderWatcher*                                                               mWatcher                    = nullptr;
+        QTimer*                                                                       mHeapTrimTimer              = nullptr;
         CSizeLane                                                                     mDirSizeLane;
         CSizeLane                                                                     mSelSizeLane;
         CGuiDispatcher                                                                mDispatcher;
