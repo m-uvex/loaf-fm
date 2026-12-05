@@ -15,6 +15,7 @@ layout(std140, binding = 0) uniform buf {
     float waveLength;
     vec4  activeColor;
     vec4  trackColor;
+    float dpr;
 };
 
 float sdSegment(vec2 p, vec2 a, vec2 b) {
@@ -28,7 +29,7 @@ void main() {
     vec2  px      = vec2(qt_TexCoord0.x * widthPx, qt_TexCoord0.y * heightPx);
     float halfH   = heightPx * 0.5;
     float halfStr = strokeWidth * 0.5;
-    float aa      = 1.0;
+    float aa      = 0.75 / max(dpr, 1.0);
 
     float splitX = clamp(progress, 0.0, 1.0) * widthPx;
     float gap    = strokeWidth * 1.5;

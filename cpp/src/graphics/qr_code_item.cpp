@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <vector>
 
 namespace loaf {
@@ -54,21 +55,33 @@ namespace loaf {
             return (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
         }
 
-        QSGGeometryNode* createColorLayer(const std::vector<QSGGeometry::Point2D>& verts, const QColor& color) {
-            auto* node = new QSGGeometryNode();
-            auto* geom = new QSGGeometry(QSGGeometry::defaultAttributes_Point2D(), static_cast<int>(verts.size()));
-            geom->setDrawingMode(QSGGeometry::DrawTriangles);
-            auto* dst = geom->vertexDataAsPoint2D();
-            for (std::size_t i = 0; i < verts.size(); ++i)
-                dst[i] = verts[i];
-            node->setGeometry(geom);
-            node->setFlag(QSGNode::OwnsGeometry);
+        void updateColorLayer(QSGGeometryNode* node, const std::vector<QSGGeometry::Point2D>& verts, const QColor& color) {
+            QSGGeometry* geom = node->geometry();
+            if (geom == nullptr) {
+                geom = new QSGGeometry(QSGGeometry::defaultAttributes_Point2D(), static_cast<int>(verts.size()));
+                geom->setDrawingMode(QSGGeometry::DrawTriangles);
+                node->setGeometry(geom);
+                node->setFlag(QSGNode::OwnsGeometry);
+            } else {
+                geom->allocate(static_cast<int>(verts.size()));
+            }
+            if (!verts.empty()) {
+                auto* dst = geom->vertexDataAsPoint2D();
+                for (std::size_t i = 0; i < verts.size(); ++i)
+                    dst[i] = verts[i];
+            }
+            node->markDirty(QSGNode::DirtyGeometry);
 
-            auto* mat = new QSGFlatColorMaterial();
-            mat->setColor(color);
-            node->setMaterial(mat);
-            node->setFlag(QSGNode::OwnsMaterial);
-            return node;
+            auto* mat = static_cast<QSGFlatColorMaterial*>(node->material());
+            if (mat == nullptr) {
+                mat = new QSGFlatColorMaterial();
+                mat->setColor(color);
+                node->setMaterial(mat);
+                node->setFlag(QSGNode::OwnsMaterial);
+            } else if (mat->color() != color) {
+                mat->setColor(color);
+                node->markDirty(QSGNode::DirtyMaterial);
+            }
         }
 
     } // namespace
@@ -123,29 +136,50 @@ namespace loaf {
         mMatrixBits.clear();
         if (mText.isEmpty())
             return;
-        const QByteArray utf8 = mText.toUtf8();
-        QRcode*          qr   = QRcode_encodeString(utf8.constData(), 0, QR_ECLEVEL_M, QR_MODE_8, 1);
-        if (qr == nullptr)
+        const QByteArray                                      utf8 = mText.toUtf8();
+        const std::unique_ptr<QRcode, decltype(&QRcode_free)> qr(QRcode_encodeString(utf8.constData(), 0, QR_ECLEVEL_M, QR_MODE_8, 1), &QRcode_free);
+        if (!qr)
             return;
         mMatrixSize = qr->width;
         mMatrixBits.reserve(static_cast<qsizetype>(mMatrixSize) * mMatrixSize);
         for (int i = 0; i < mMatrixSize * mMatrixSize; ++i)
             mMatrixBits.append((qr->data[i] & 1U) != 0U ? QLatin1Char('1') : QLatin1Char('0'));
-        QRcode_free(qr);
+    }
+
+    void CQrCodeItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
+        QQuickItem::geometryChange(newGeometry, oldGeometry);
+        if (newGeometry.size() != oldGeometry.size())
+            update();
     }
 
     QSGNode* CQrCodeItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) {
         Q_UNUSED(data);
-        delete oldNode;
+        QSGNode*         root       = oldNode != nullptr ? oldNode : new QSGNode();
+        QSGGeometryNode* moduleNode = nullptr;
+        QSGGeometryNode* cutoutNode = nullptr;
+        QSGGeometryNode* finderNode = nullptr;
+        if (root->childCount() == 3) {
+            moduleNode = static_cast<QSGGeometryNode*>(root->childAtIndex(0));
+            cutoutNode = static_cast<QSGGeometryNode*>(root->childAtIndex(1));
+            finderNode = static_cast<QSGGeometryNode*>(root->childAtIndex(2));
+        } else {
+            root->removeAllChildNodes();
+            moduleNode = new QSGGeometryNode();
+            cutoutNode = new QSGGeometryNode();
+            finderNode = new QSGGeometryNode();
+            root->appendChildNode(moduleNode);
+            root->appendChildNode(cutoutNode);
+            root->appendChildNode(finderNode);
+        }
 
-        auto*     root = new QSGNode();
-        const int n    = mMatrixSize;
-        if (n <= 0 || mMatrixBits.size() < static_cast<qsizetype>(n) * n)
-            return root;
-
+        const int   n    = mMatrixSize;
         const float side = static_cast<float>(std::min(width(), height()));
-        if (side <= 0.0F)
+        if (n <= 0 || mMatrixBits.size() < static_cast<qsizetype>(n) * n || side <= 0.0F) {
+            updateColorLayer(moduleNode, {}, mModuleColor);
+            updateColorLayer(cutoutNode, {}, mCardColor);
+            updateColorLayer(finderNode, {}, mModuleColor);
             return root;
+        }
 
         const int                         quiet = std::max(0, mQuietModules);
         const float                       total = static_cast<float>(n + 2 * quiet);
@@ -179,12 +213,9 @@ namespace loaf {
         addFinder(offX + static_cast<float>(n - 7) * m, offY);
         addFinder(offX, offY + static_cast<float>(n - 7) * m);
 
-        if (!moduleVerts.empty())
-            root->appendChildNode(createColorLayer(moduleVerts, mModuleColor));
-        if (!cutoutVerts.empty())
-            root->appendChildNode(createColorLayer(cutoutVerts, mCardColor));
-        if (!finderInnerVerts.empty())
-            root->appendChildNode(createColorLayer(finderInnerVerts, mModuleColor));
+        updateColorLayer(moduleNode, moduleVerts, mModuleColor);
+        updateColorLayer(cutoutNode, cutoutVerts, mCardColor);
+        updateColorLayer(finderNode, finderInnerVerts, mModuleColor);
         return root;
     }
 

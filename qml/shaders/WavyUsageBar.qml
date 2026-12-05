@@ -14,9 +14,11 @@ Item {
     property real phase: 0
     property bool lowPower: false
 
+    readonly property bool useSoftwareFallback: root.lowPower || GraphicsInfo.api === GraphicsInfo.Software
+
     Loader {
         anchors.fill: parent
-        active: !root.lowPower
+        active: !root.useSoftwareFallback
         sourceComponent: ShaderEffect {
             property real progress: root.value
             property real phase: root.phase
@@ -27,13 +29,14 @@ Item {
             property real waveLength: root.wavelength
             property color activeColor: root.barColor
             property color trackColor: root.trackColor
-            fragmentShader: "qrc:/qt/qml/Loaf/shaders/wavy_usage_bar.frag.qsb"
+            property real dpr: Screen.devicePixelRatio || 1.0
+            fragmentShader: "qrc:/qt/qml/Loaf/Shaders/shaders/wavy_usage_bar.frag.qsb"
         }
     }
 
     Loader {
         anchors.fill: parent
-        active: root.lowPower
+        active: root.useSoftwareFallback
         sourceComponent: Item {
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter

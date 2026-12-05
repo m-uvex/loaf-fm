@@ -8,6 +8,7 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
     vec2 itemSize;
     float cornerRadius;
+    float dpr;
 };
 
 layout(binding = 1) uniform sampler2D source;
@@ -22,7 +23,8 @@ void main() {
     vec2 center = itemSize * 0.5;
     float radius = min(cornerRadius, min(center.x, center.y));
     float d = roundedBoxSdf(px - center, center, radius);
-    float mask = 1.0 - smoothstep(-0.75, 0.75, d);
+    float aa = 0.75 / max(dpr, 1.0);
+    float mask = 1.0 - smoothstep(-aa, aa, d);
     vec4 src = texture(source, qt_TexCoord0);
     fragColor = src * mask * qt_Opacity;
 }

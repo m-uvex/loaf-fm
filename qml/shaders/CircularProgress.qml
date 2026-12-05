@@ -12,9 +12,11 @@ Item {
     property real startAngle: 0
     property bool lowPower: false
 
+    readonly property bool useSoftwareFallback: root.lowPower || GraphicsInfo.api === GraphicsInfo.Software
+
     Loader {
         anchors.fill: parent
-        active: !root.lowPower
+        active: !root.useSoftwareFallback
         sourceComponent: ShaderEffect {
             property color activeColor: root.activeColor
             property color trackColor: root.trackColor
@@ -22,13 +24,14 @@ Item {
             property real progress: root.progress < 0 ? 0.25 : root.progress
             property real thickness: root.thickness
             property real startAngle: root.startAngle
-            fragmentShader: "qrc:/qt/qml/Loaf/shaders/circular_progress.frag.qsb"
+            property real dpr: Screen.devicePixelRatio || 1.0
+            fragmentShader: "qrc:/qt/qml/Loaf/Shaders/shaders/circular_progress.frag.qsb"
         }
     }
 
     Loader {
         anchors.fill: parent
-        active: root.lowPower
+        active: root.useSoftwareFallback
         sourceComponent: Rectangle {
             radius: width / 2
             color: "transparent"

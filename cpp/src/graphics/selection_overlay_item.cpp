@@ -77,6 +77,12 @@ namespace loaf {
         update();
     }
 
+    void CSelectionOverlayItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
+        QQuickItem::geometryChange(newGeometry, oldGeometry);
+        if (newGeometry.size() != oldGeometry.size())
+            update();
+    }
+
     QSGNode* CSelectionOverlayItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) {
         Q_UNUSED(data);
         auto* node = static_cast<QSGGeometryNode*>(oldNode);
@@ -87,8 +93,11 @@ namespace loaf {
             node->setMaterial(mat);
             node->setFlag(QSGNode::OwnsMaterial);
         } else {
-            static_cast<QSGFlatColorMaterial*>(node->material())->setColor(mFillColor);
-            node->markDirty(QSGNode::DirtyMaterial);
+            auto* mat = static_cast<QSGFlatColorMaterial*>(node->material());
+            if (mat->color() != mFillColor) {
+                mat->setColor(mFillColor);
+                node->markDirty(QSGNode::DirtyMaterial);
+            }
         }
 
         std::vector<QSGGeometry::Point2D> verts;
@@ -104,13 +113,20 @@ namespace loaf {
             }
         }
 
-        auto* geom = new QSGGeometry(QSGGeometry::defaultAttributes_Point2D(), static_cast<int>(verts.size()));
-        geom->setDrawingMode(QSGGeometry::DrawTriangles);
-        auto* dst = geom->vertexDataAsPoint2D();
-        for (std::size_t i = 0; i < verts.size(); ++i)
-            dst[i] = verts[i];
-        node->setGeometry(geom);
-        node->setFlag(QSGNode::OwnsGeometry);
+        QSGGeometry* geom = node->geometry();
+        if (geom == nullptr) {
+            geom = new QSGGeometry(QSGGeometry::defaultAttributes_Point2D(), static_cast<int>(verts.size()));
+            geom->setDrawingMode(QSGGeometry::DrawTriangles);
+            node->setGeometry(geom);
+            node->setFlag(QSGNode::OwnsGeometry);
+        } else {
+            geom->allocate(static_cast<int>(verts.size()));
+        }
+        if (!verts.empty()) {
+            auto* dst = geom->vertexDataAsPoint2D();
+            for (std::size_t i = 0; i < verts.size(); ++i)
+                dst[i] = verts[i];
+        }
         node->markDirty(QSGNode::DirtyGeometry);
         return node;
     }

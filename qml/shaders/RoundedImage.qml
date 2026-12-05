@@ -13,7 +13,18 @@ Item {
     property bool cache: true
     property bool mipmap: false
     property bool lowPower: false
+    readonly property bool useSoftwareFallback: root.lowPower || GraphicsInfo.api === GraphicsInfo.Software
     readonly property int status: img.status
+    signal textureRefreshRequested
+
+    function refreshTexture() {
+        textureRefreshRequested();
+    }
+
+    onWidthChanged: refreshTexture()
+    onHeightChanged: refreshTexture()
+    onSourceChanged: refreshTexture()
+    onFillModeChanged: refreshTexture()
 
     Image {
         id: img
@@ -25,21 +36,32 @@ Item {
         cache: root.cache
         smooth: root.smooth
         mipmap: root.mipmap
-        visible: root.lowPower || root.cornerRadius <= 0
+        visible: root.useSoftwareFallback || root.cornerRadius <= 0
+        onStatusChanged: if (status === Image.Ready)
+            root.refreshTexture()
     }
 
     Loader {
+        id: shaderLoader
         anchors.fill: parent
-        active: !root.lowPower && root.cornerRadius > 0 && img.status === Image.Ready
+        active: !root.useSoftwareFallback && root.cornerRadius > 0 && img.status === Image.Ready
         sourceComponent: ShaderEffect {
+            Connections {
+                target: root
+                function onTextureRefreshRequested() {
+                    texSrc.scheduleUpdate();
+                }
+            }
             property variant source: ShaderEffectSource {
+                id: texSrc
                 sourceItem: img
                 hideSource: true
                 live: false
             }
             property size itemSize: Qt.size(width, height)
             property real cornerRadius: root.cornerRadius
-            fragmentShader: "qrc:/qt/qml/Loaf/shaders/rounded_image.frag.qsb"
+            property real dpr: Screen.devicePixelRatio || 1.0
+            fragmentShader: "qrc:/qt/qml/Loaf/Shaders/shaders/rounded_image.frag.qsb"
         }
     }
 }

@@ -55,6 +55,7 @@ namespace loaf {
         void cardColorChanged();
 
       protected:
+        void     geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
         QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
 
       private:
