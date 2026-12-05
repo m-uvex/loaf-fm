@@ -15,16 +15,20 @@ namespace loaf {
 
     namespace {
 
-        constexpr int                       kMaxRenderedEdge = 2048;
+        constexpr int                        kMaxRenderedEdge = 2048;
 
-        std::array<std::mutex, FZ_LOCK_MAX> gMupdfLocks;
+        std::array<std::mutex, FZ_LOCK_MAX>& mupdfLocks() {
+            // Intentionally leaked so MuPDF locks outlive thread_local CMupdfContext destructors on worker-thread exit.
+            static auto* locks = new std::array<std::mutex, FZ_LOCK_MAX>();
+            return *locks;
+        }
 
-        void                                lockMupdf(void*, int lockIndex) {
-            gMupdfLocks[static_cast<std::size_t>(lockIndex)].lock();
+        void lockMupdf(void*, int lockIndex) {
+            mupdfLocks()[static_cast<std::size_t>(lockIndex)].lock();
         }
 
         void unlockMupdf(void*, int lockIndex) {
-            gMupdfLocks[static_cast<std::size_t>(lockIndex)].unlock();
+            mupdfLocks()[static_cast<std::size_t>(lockIndex)].unlock();
         }
 
         const fz_locks_context gMupdfLocksContext = {
