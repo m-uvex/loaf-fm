@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../core/gui_dispatcher.hpp"
 #include "../desktop/mime_matcher.hpp"
 #include "../desktop/portal_service.hpp"
 #include "directory_scanner.hpp"
@@ -10,6 +11,7 @@
 #include "qqmlintegration.h"
 #include "qstring.h"
 #include "qstringlist.h"
+#include "qvariant.h"
 
 #include <atomic>
 #include <cstdint>
@@ -59,6 +61,69 @@ namespace loaf {
     [[nodiscard]] std::vector<SFileEntry>        archiveChildren(const std::filesystem::path& archiveFile, std::string_view innerDir, std::span<const SArchiveListEntry> entries);
     [[nodiscard]] std::vector<SArchiveListEntry> withImpliedArchiveDirs(std::vector<SArchiveListEntry> entries);
 
+    // Virtualized visual-row projection for grouped grid view. Owned by CFilePaneModel.
+    class CGroupedRowsModel : public QAbstractListModel {
+        Q_OBJECT
+        Q_PROPERTY(int count READ rowCount NOTIFY layoutUpdated)
+
+      public:
+        enum ERole : int {
+            IsHeaderRole   = Qt::UserRole,
+            TitleRole      = Qt::UserRole + 1,
+            GroupIndexRole = Qt::UserRole + 2,
+            StartIndexRole = Qt::UserRole + 3,
+            CountRole      = Qt::UserRole + 4,
+            YRole          = Qt::UserRole + 5,
+            HeightRole     = Qt::UserRole + 6,
+        };
+
+        struct SVisualRow {
+            bool    isHeader = false;
+            QString title;
+            int     groupIndex = 0;
+            int     startIndex = 0;
+            int     count      = 0;
+            double  y          = 0.0;
+            double  height     = 0.0;
+        };
+
+        struct SGroupSpan {
+            QString title;
+            int     start          = 0;
+            int     count          = 0;
+            int     firstVisualRow = 0;
+            int     visualRowCount = 0;
+            double  topY           = 0.0;
+        };
+
+        explicit CGroupedRowsModel(QObject* parent = nullptr);
+
+        [[nodiscard]] int                    rowCount(const QModelIndex& parent = QModelIndex()) const override;
+        [[nodiscard]] QVariant               data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
+        [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
+
+        void rebuild(const std::vector<EntryPtr>& visibleRows, const SSortSpec& sortSpec, const SDateGroupContext& dateCtx, int cols, double cellH, double sectionHeaderH);
+        void clear();
+
+        Q_INVOKABLE QVariantMap mapFile(int fileIndex) const;
+        Q_INVOKABLE QVariantMap rowInfo(int visualRow) const;
+        Q_INVOKABLE QList<int> visibleFileIndices(double contentY, double viewportH, double cellH) const;
+        Q_INVOKABLE QList<int>   filesInRect(double x, double y, double w, double h, double cellW, double cellH) const;
+        Q_INVOKABLE int          moveFile(int currentFile, int dx, int dy, int cols) const;
+        [[nodiscard]] QList<int> rectFiles(int fromRow, int toRow, int cols) const;
+        Q_INVOKABLE double       groupTop(int groupIndex) const;
+
+      signals:
+        void layoutUpdated();
+
+      private:
+        [[nodiscard]] int       groupIndexForFile(int fileIndex) const;
+
+        std::vector<SVisualRow> mRows;
+        std::vector<SGroupSpan> mGroups;
+        int                     mCols = 1;
+    };
+
     // Ownership: QML-parented when instantiated in FilePane / PickerWindow, or C++-parented in tests.
     class CFilePaneModel : public QAbstractListModel {
         Q_OBJECT
@@ -90,6 +155,9 @@ namespace loaf {
         Q_PROPERTY(QString search_query READ searchQuery NOTIFY search_queryChanged)
         Q_PROPERTY(bool searching READ searching NOTIFY searchingChanged)
         Q_PROPERTY(int meta_revision READ metaRevision NOTIFY meta_revisionChanged)
+        Q_PROPERTY(int selected_count READ selectedCount NOTIFY selection_changed)
+        Q_PROPERTY(int selection_revision READ selectionRevision NOTIFY selection_changed)
+        Q_PROPERTY(QObject* grouped_rows_model READ groupedRowsModel CONSTANT)
 
       public:
         enum ERole : int {
@@ -113,6 +181,7 @@ namespace loaf {
             DateGroupRole   = Qt::UserRole + 17,
             GroupLabelRole  = Qt::UserRole + 18,
             CustomIconRole  = Qt::UserRole + 19,
+            SelectedRole    = Qt::UserRole + 20,
         };
 
         explicit CFilePaneModel(QObject* parent = nullptr);
@@ -197,6 +266,15 @@ namespace loaf {
         [[nodiscard]] int metaRevision() const {
             return mMetaRevision;
         }
+        [[nodiscard]] int selectedCount() const {
+            return static_cast<int>(mSelectedPaths.size());
+        }
+        [[nodiscard]] int selectionRevision() const {
+            return mSelectionRevision;
+        }
+        [[nodiscard]] QObject* groupedRowsModel() const {
+            return mGroupedRowsModel;
+        }
 
         // C++ camelCase API (kept for tests and internal C++ callers)
         Q_INVOKABLE void        setPath(const QString& path);
@@ -259,13 +337,34 @@ namespace loaf {
         Q_INVOKABLE int row_of(const QString& path) const {
             return rowOf(path);
         }
-        Q_INVOKABLE QString paths_in_range(int a, int b) const;
-        Q_INVOKABLE QString rows_matching(const QString& pattern) const;
-        Q_INVOKABLE QString filter_existing(const QString& pathsJson) const;
-        Q_INVOKABLE QString item_json(int row) const;
-        Q_INVOKABLE QString items_json_slice(int start, int count) const;
-        Q_INVOKABLE QString groups_json() const;
-        Q_INVOKABLE QString get_state() const {
+        Q_INVOKABLE QString      paths_in_range(int a, int b) const;
+        Q_INVOKABLE QString      rows_matching(const QString& pattern) const;
+        Q_INVOKABLE QString      filter_existing(const QString& pathsJson) const;
+        Q_INVOKABLE QString      item_json(int row) const;
+        Q_INVOKABLE QString      items_json_slice(int start, int count) const;
+        Q_INVOKABLE QVariantMap  item_variant(int row) const;
+        Q_INVOKABLE QVariantList items_slice(int start, int count) const;
+        Q_INVOKABLE QList<int>   rows_matching_list(const QString& pattern) const;
+        Q_INVOKABLE QString      groups_json() const;
+        Q_INVOKABLE void         update_grouped_layout(int cols, double cellH, double sectionHeaderH);
+        Q_INVOKABLE void         clear_entries();
+        Q_INVOKABLE bool         is_selected(const QString& path) const;
+        Q_INVOKABLE QStringList  selected_paths() const;
+        Q_INVOKABLE QVariantList selected_items() const;
+        Q_INVOKABLE void         clear_selection();
+        Q_INVOKABLE void         select_single(const QString& path);
+        Q_INVOKABLE void         toggle_selection(const QString& path);
+        Q_INVOKABLE void         select_paths(const QStringList& paths);
+        Q_INVOKABLE void         select_all();
+        Q_INVOKABLE void         invert_selection();
+        Q_INVOKABLE void         select_pattern(const QString& pattern);
+        Q_INVOKABLE void         select_range(int a, int b);
+        Q_INVOKABLE void         select_grid_rect(int fromRow, int toRow, int cols, bool grouped);
+        Q_INVOKABLE void         trim_selection();
+        Q_INVOKABLE void         begin_band_selection(bool additive);
+        Q_INVOKABLE void         update_band_rows(const QList<int>& hitRows);
+        Q_INVOKABLE void         end_band_selection();
+        Q_INVOKABLE QString      get_state() const {
             return getState();
         }
         Q_INVOKABLE void restore_state(const QString& json) {
@@ -313,6 +412,7 @@ namespace loaf {
         void search_queryChanged();
         void searchingChanged();
         void meta_revisionChanged();
+        void selection_changed();
         void bookshelf_changed();
         void loaded();
 
@@ -324,6 +424,9 @@ namespace loaf {
         void                                                                          applyVisibleDiff(std::vector<EntryPtr> nextRows, bool forceReset);
         void                                                                          loadStarredSet();
         void                                                                          startMetadataExtraction();
+        void                                                                          notifySelectionChanged();
+        void                                                                          updateSelectionSize();
+        void                                                                          releaseRowsIfLarge(std::size_t previousCount);
 
         SPaneLocation                                                                 mLocation;
         std::optional<SPaneLocation>                                                  mSearchPreviousLocation;
@@ -352,14 +455,20 @@ namespace loaf {
 
         std::vector<EntryPtr>                                                         mAllRows;
         std::vector<EntryPtr>                                                         mVisibleRows;
+        std::unordered_set<std::string>                                               mSelectedPaths;
+        std::unordered_set<std::string>                                               mBandBasePaths;
+        int                                                                           mSelectionRevision = 0;
         std::unordered_set<std::string>                                               mStarredPaths;
         std::vector<std::string>                                                      mExtraColumns;
         std::unordered_map<std::string, std::unordered_map<std::string, std::string>> mEntryMeta;
         SDateGroupContext                                                             mDateCtx;
         std::shared_ptr<std::atomic<std::uint64_t>>                                   mScanGeneration;
-        CFolderWatcher*                                                               mWatcher = nullptr;
+        std::shared_ptr<std::atomic<std::uint64_t>>                                   mMetaGeneration;
+        CGroupedRowsModel*                                                            mGroupedRowsModel = nullptr;
+        CFolderWatcher*                                                               mWatcher          = nullptr;
         CSizeLane                                                                     mDirSizeLane;
         CSizeLane                                                                     mSelSizeLane;
+        CGuiDispatcher                                                                mDispatcher;
     };
 
 } // namespace loaf

@@ -1,6 +1,7 @@
 #include "../src/core/util.hpp"
 #include "../src/fs/file_pane_model.hpp"
 
+#include "qelapsedtimer.h"
 #include "qsignalspy.h"
 #include "qtemporarydir.h"
 #include "qtest.h"
@@ -16,9 +17,12 @@ namespace loaf {
         void locationsRoundTrip();
         void globbing();
         void globbingMatchesFnmatchCharacterClasses();
+        void globbingAvoidsCatastrophicBacktracking();
         void directoriesRemainVisibleUnderPortalGlobFilter();
         void archiveChildrenListsOneLevel();
         void incrementalDiffEmitsGranularSignals();
+        void selectionAndGroupedModelOperateInCpp();
+        void clearEntriesDropsRowsAndSelection();
     };
 
     void CFilePaneModelTest::locationsRoundTrip() {
@@ -51,6 +55,14 @@ namespace loaf {
         QVERIFY(!fnmatchGlob("a[bc", "abc"));
         QVERIFY(fnmatchGlob("*.[pP][dD][fF]", "doc.PDF"));
         QVERIFY(fnmatchGlob("?.[ab]", "1.b"));
+    }
+
+    void CFilePaneModelTest::globbingAvoidsCatastrophicBacktracking() {
+        const std::string text(64, 'a');
+        QElapsedTimer     timer;
+        timer.start();
+        QVERIFY(!fnmatchGlob("*a*a*a*a*a*a*a*a*a*a*b", text));
+        QVERIFY(timer.elapsed() < 50);
     }
 
     void CFilePaneModelTest::directoriesRemainVisibleUnderPortalGlobFilter() {
@@ -132,6 +144,97 @@ namespace loaf {
         QCOMPARE(resetSpy.count(), 0);
         QCOMPARE(removeSpy.count(), 1);
         QCOMPARE(model.rowCount(), 1);
+    }
+
+    void CFilePaneModelTest::selectionAndGroupedModelOperateInCpp() {
+        QTemporaryDir cfgDir;
+        QVERIFY(cfgDir.isValid());
+        const QByteArray oldXdg = qgetenv("XDG_CONFIG_HOME");
+        qputenv("XDG_CONFIG_HOME", cfgDir.path().toUtf8());
+
+        CFilePaneModel model;
+        auto           makePtr = [](const std::string& name, const char* category) {
+            auto e         = std::make_shared<SFileEntry>();
+            e->name        = name;
+            e->nameLower   = name;
+            e->path        = "/tmp/loaf_sel/" + name;
+            e->category    = category;
+            e->displayName = name;
+            return std::static_pointer_cast<const SFileEntry>(e);
+        };
+
+        model.applyRowsForTesting({
+            makePtr("a.png", "image"),
+            makePtr("b.png", "image"),
+            makePtr("c.png", "image"),
+            makePtr("d.txt", "document"),
+            makePtr("e.txt", "document"),
+        });
+
+        model.select_all();
+        QCOMPARE(model.selectedCount(), 5);
+        QVERIFY(model.is_selected(QStringLiteral("/tmp/loaf_sel/a.png")));
+
+        model.toggle_selection(QStringLiteral("/tmp/loaf_sel/b.png"));
+        QCOMPARE(model.selectedCount(), 4);
+        QVERIFY(!model.is_selected(QStringLiteral("/tmp/loaf_sel/b.png")));
+
+        model.invert_selection();
+        QCOMPARE(model.selectedCount(), 1);
+        QCOMPARE(model.selected_paths(), QStringList{QStringLiteral("/tmp/loaf_sel/b.png")});
+
+        model.select_pattern(QStringLiteral("*.txt"));
+        QCOMPARE(model.selectedCount(), 2);
+        QCOMPARE(model.selected_items().size(), 2);
+
+        model.begin_band_selection(true);
+        model.update_band_rows({0, 1});
+        QCOMPARE(model.selectedCount(), 4);
+        model.end_band_selection();
+
+        model.set_group(QStringLiteral("type"), true);
+        model.applyRowsForTesting({
+            makePtr("a.png", "image"),
+            makePtr("b.png", "image"),
+            makePtr("c.png", "image"),
+            makePtr("d.txt", "document"),
+            makePtr("e.txt", "document"),
+        });
+        model.update_grouped_layout(2, 100.0, 32.0);
+        auto* grouped = qobject_cast<CGroupedRowsModel*>(model.groupedRowsModel());
+        QVERIFY(grouped != nullptr);
+        // Group 0 (3 items -> header + 2 rows) + Group 1 (2 items -> header + 1 row) = 5 visual rows
+        QCOMPARE(grouped->rowCount(), 5);
+        const QVariantMap mapped = grouped->mapFile(2);
+        QVERIFY(mapped.value(QStringLiteral("valid")).toBool());
+        QCOMPARE(mapped.value(QStringLiteral("visualRow")).toInt(), 2);
+        QCOMPARE(mapped.value(QStringLiteral("col")).toInt(), 0);
+        QCOMPARE(grouped->moveFile(0, 0, 1, 2), 2);
+        QCOMPARE(grouped->moveFile(2, 0, 1, 2), 3);
+        QVERIFY(!grouped->visibleFileIndices(0.0, 200.0, 100.0).isEmpty());
+        QCOMPARE(model.items_slice(0, 2).size(), 2);
+
+        if (oldXdg.isEmpty())
+            qunsetenv("XDG_CONFIG_HOME");
+        else
+            qputenv("XDG_CONFIG_HOME", oldXdg);
+    }
+
+    void CFilePaneModelTest::clearEntriesDropsRowsAndSelection() {
+        CFilePaneModel model;
+        auto           e = std::make_shared<SFileEntry>();
+        e->name          = "only.txt";
+        e->nameLower     = "only.txt";
+        e->path          = "/tmp/only.txt";
+        e->displayName   = "only.txt";
+        model.applyRowsForTesting({std::static_pointer_cast<const SFileEntry>(e)});
+        model.select_all();
+        QCOMPARE(model.rowCount(), 1);
+        QCOMPARE(model.selectedCount(), 1);
+
+        model.clear_entries();
+        QCOMPARE(model.rowCount(), 0);
+        QCOMPARE(model.selectedCount(), 0);
     }
 
 } // namespace loaf

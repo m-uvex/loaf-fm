@@ -29,11 +29,27 @@ namespace loaf {
 
     namespace {
 
-        constexpr std::string_view kArchiveScheme = "archive://";
-        constexpr std::size_t      kMaxHistory    = 100;
-        constexpr std::size_t      kResetLimit    = 2000;
+        constexpr std::string_view kArchiveScheme         = "archive://";
+        constexpr std::size_t      kMaxHistory            = 100;
+        constexpr std::size_t      kResetLimit            = 2000;
+        constexpr std::size_t      kLargeDirTrimThreshold = 5000;
 
-        bool                       matchCharClass(std::string_view pattern, std::size_t& pi, char ch) {
+        void                       applyCustomIcon(SFileEntry& entry, const std::unordered_map<std::string, std::string>& customMap) {
+            if (customMap.empty())
+                return;
+            const auto it = customMap.find(entry.path);
+            if (it == customMap.end())
+                return;
+            if (it->second.starts_with('{')) {
+                entry.customIconSpec = it->second;
+            } else if (it->second.starts_with('/')) {
+                std::error_code ec;
+                if (std::filesystem::is_regular_file(it->second, ec) && !ec)
+                    entry.customIconImage = it->second;
+            }
+        }
+
+        bool matchCharClass(std::string_view pattern, std::size_t& pi, char ch) {
             if (pi >= pattern.size() || pattern[pi] != '[')
                 return false;
             std::size_t pos    = pi + 1;
@@ -67,50 +83,48 @@ namespace loaf {
             return negate ? !matched : matched;
         }
 
-        bool globMatchRec(std::string_view pat, std::size_t pi, std::string_view txt, std::size_t ti) {
-            while (pi < pat.size() || ti < txt.size()) {
-                if (pi < pat.size()) {
-                    const char pc = pat[pi];
-                    if (pc == '*') {
-                        while (pi < pat.size() && pat[pi] == '*')
-                            ++pi;
-                        if (pi == pat.size())
-                            return true;
-                        for (std::size_t k = ti; k <= txt.size(); ++k) {
-                            if (globMatchRec(pat, pi, txt, k))
-                                return true;
-                        }
-                        return false;
-                    }
-                    if (pc == '?' && ti < txt.size()) {
+        bool globMatchIter(std::string_view pat, std::string_view txt) {
+            std::size_t pi      = 0;
+            std::size_t ti      = 0;
+            std::size_t starPat = std::string_view::npos;
+            std::size_t starTxt = 0;
+
+            while (ti < txt.size()) {
+                if (pi < pat.size() && pat[pi] == '*') {
+                    while (pi < pat.size() && pat[pi] == '*')
+                        ++pi;
+                    starPat = pi;
+                    starTxt = ti;
+                } else if (pi < pat.size() && pat[pi] == '?') {
+                    ++pi;
+                    ++ti;
+                } else if (pi < pat.size() && pat[pi] == '[') {
+                    std::size_t nextPi = pi;
+                    if (matchCharClass(pat, nextPi, txt[ti])) {
+                        pi = nextPi;
+                        ++ti;
+                    } else if (nextPi == pi && txt[ti] == '[') {
                         ++pi;
                         ++ti;
-                        continue;
-                    }
-                    if (pc == '[' && ti < txt.size()) {
-                        std::size_t nextPi = pi;
-                        if (matchCharClass(pat, nextPi, txt[ti])) {
-                            pi = nextPi;
-                            ++ti;
-                            continue;
-                        }
-                        // Unterminated '[' is treated as a literal '['
-                        if (nextPi == pi && txt[ti] == '[') {
-                            ++pi;
-                            ++ti;
-                            continue;
-                        }
+                    } else if (starPat != std::string_view::npos) {
+                        pi = starPat;
+                        ti = ++starTxt;
+                    } else {
                         return false;
                     }
-                    if (ti < txt.size() && pc == txt[ti]) {
-                        ++pi;
-                        ++ti;
-                        continue;
-                    }
+                } else if (pi < pat.size() && pat[pi] == txt[ti]) {
+                    ++pi;
+                    ++ti;
+                } else if (starPat != std::string_view::npos) {
+                    pi = starPat;
+                    ti = ++starTxt;
+                } else {
+                    return false;
                 }
-                return false;
             }
-            return true;
+            while (pi < pat.size() && pat[pi] == '*')
+                ++pi;
+            return pi == pat.size();
         }
 
         QString hexEncodePath(const std::string& path) {
@@ -165,11 +179,10 @@ namespace loaf {
             obj.insert(QStringLiteral("icon"), QString::fromLatin1(e.icon));
             obj.insert(QStringLiteral("system_icon"), QString::fromLatin1(e.systemIcon));
             obj.insert(QStringLiteral("category"), QString::fromLatin1(e.category));
-            const auto    customImg  = CCustomIconStore::get(e.path);
-            const auto    customSpec = CCustomIconStore::spec(e.path);
-            const bool    thumbable  = e.thumbable || customImg.has_value();
-            const QString thumbId =
-                customImg ? QStringLiteral("%1-0").arg(hexEncodePath(*customImg)) : (e.thumbable ? QStringLiteral("%1-%2").arg(hexEncodePath(e.path)).arg(e.modified) : QString{});
+            const bool    hasCustomImg = !e.customIconImage.empty();
+            const bool    thumbable    = e.thumbable || hasCustomImg;
+            const QString thumbId      = hasCustomImg ? QStringLiteral("%1-0").arg(hexEncodePath(e.customIconImage)) :
+                                                        (e.thumbable ? QStringLiteral("%1-%2").arg(hexEncodePath(e.path)).arg(e.modified) : QString{});
             obj.insert(QStringLiteral("thumbable"), thumbable);
             obj.insert(QStringLiteral("thumb_id"), thumbId);
             obj.insert(QStringLiteral("detail"), QString::fromStdString(e.detail));
@@ -178,8 +191,38 @@ namespace loaf {
             obj.insert(QStringLiteral("parent_path"), QString::fromStdString(std::filesystem::path(e.path).parent_path().string()));
             obj.insert(QStringLiteral("date_group"), QString::fromStdString(CDirectoryScanner::dateGroupLabel(e.modified, dateCtx)));
             obj.insert(QStringLiteral("group_label"), QString::fromStdString(CDirectoryScanner::groupLabel(e, groupBy, dateCtx)));
-            obj.insert(QStringLiteral("custom_icon"), customSpec ? QString::fromStdString(*customSpec) : QString{});
+            obj.insert(QStringLiteral("custom_icon"), e.customIconSpec.empty() ? QString{} : QString::fromStdString(e.customIconSpec));
             return obj;
+        }
+
+        QVariantMap entryToVariant(int rowIndex, const SFileEntry& e, const SDateGroupContext& dateCtx, std::string_view groupBy, bool starred) {
+            QVariantMap map;
+            map.insert(QStringLiteral("index"), rowIndex);
+            map.insert(QStringLiteral("name"), QString::fromStdString(e.name));
+            map.insert(QStringLiteral("path"), QString::fromStdString(e.path));
+            map.insert(QStringLiteral("is_dir"), e.isDir);
+            map.insert(QStringLiteral("is_symlink"), e.isSymlink);
+            map.insert(QStringLiteral("is_hidden"), e.isHidden);
+            map.insert(QStringLiteral("size"), static_cast<qulonglong>(e.size));
+            map.insert(QStringLiteral("size_str"), e.isDir ? QString{} : QString::fromStdString(formatSize(e.size)));
+            map.insert(QStringLiteral("modified"), static_cast<qlonglong>(e.modified));
+            map.insert(QStringLiteral("icon"), QString::fromLatin1(e.icon));
+            map.insert(QStringLiteral("system_icon"), QString::fromLatin1(e.systemIcon));
+            map.insert(QStringLiteral("category"), QString::fromLatin1(e.category));
+            const bool    hasCustomImg = !e.customIconImage.empty();
+            const bool    thumbable    = e.thumbable || hasCustomImg;
+            const QString thumbId      = hasCustomImg ? QStringLiteral("%1-0").arg(hexEncodePath(e.customIconImage)) :
+                                                        (e.thumbable ? QStringLiteral("%1-%2").arg(hexEncodePath(e.path)).arg(e.modified) : QString{});
+            map.insert(QStringLiteral("thumbable"), thumbable);
+            map.insert(QStringLiteral("thumb_id"), thumbId);
+            map.insert(QStringLiteral("detail"), QString::fromStdString(e.detail));
+            map.insert(QStringLiteral("display_name"), QString::fromStdString(e.displayName));
+            map.insert(QStringLiteral("starred"), starred);
+            map.insert(QStringLiteral("parent_path"), QString::fromStdString(std::filesystem::path(e.path).parent_path().string()));
+            map.insert(QStringLiteral("date_group"), QString::fromStdString(CDirectoryScanner::dateGroupLabel(e.modified, dateCtx)));
+            map.insert(QStringLiteral("group_label"), QString::fromStdString(CDirectoryScanner::groupLabel(e, groupBy, dateCtx)));
+            map.insert(QStringLiteral("custom_icon"), e.customIconSpec.empty() ? QString{} : QString::fromStdString(e.customIconSpec));
+            return map;
         }
 
     } // namespace
@@ -224,7 +267,7 @@ namespace loaf {
     }
 
     bool fnmatchGlob(std::string_view pattern, std::string_view text) {
-        return globMatchRec(pattern, 0, text, 0);
+        return globMatchIter(pattern, text);
     }
 
     std::vector<SArchiveListEntry> withImpliedArchiveDirs(std::vector<SArchiveListEntry> entries) {
@@ -297,10 +340,251 @@ namespace loaf {
         return out;
     }
 
+    CGroupedRowsModel::CGroupedRowsModel(QObject* parent) : QAbstractListModel(parent) {}
+
+    int CGroupedRowsModel::rowCount(const QModelIndex& parent) const {
+        if (parent.isValid())
+            return 0;
+        return static_cast<int>(mRows.size());
+    }
+
+    QVariant CGroupedRowsModel::data(const QModelIndex& index, int role) const {
+        if (!index.isValid() || index.row() < 0 || static_cast<std::size_t>(index.row()) >= mRows.size())
+            return {};
+        const SVisualRow& r = mRows[static_cast<std::size_t>(index.row())];
+        switch (role) {
+            case IsHeaderRole: return r.isHeader;
+            case TitleRole: return r.title;
+            case GroupIndexRole: return r.groupIndex;
+            case StartIndexRole: return r.startIndex;
+            case CountRole: return r.count;
+            case YRole: return r.y;
+            case HeightRole: return r.height;
+            default: return {};
+        }
+    }
+
+    QHash<int, QByteArray> CGroupedRowsModel::roleNames() const {
+        return {
+            {IsHeaderRole, "isHeader"}, {TitleRole, "title"}, {GroupIndexRole, "groupIndex"}, {StartIndexRole, "startIndex"},
+            {CountRole, "count"},       {YRole, "y"},         {HeightRole, "height"},
+        };
+    }
+
+    void CGroupedRowsModel::clear() {
+        if (mRows.empty() && mGroups.empty())
+            return;
+        beginResetModel();
+        mRows.clear();
+        mGroups.clear();
+        endResetModel();
+        emit layoutUpdated();
+    }
+
+    void CGroupedRowsModel::rebuild(const std::vector<EntryPtr>& visibleRows, const SSortSpec& sortSpec, const SDateGroupContext& dateCtx, int cols, double cellH,
+                                    double sectionHeaderH) {
+        const int safeCols = std::max(1, cols);
+        mCols              = safeCols;
+        if (sortSpec.groupBy == "none" || visibleRows.empty()) {
+            clear();
+            return;
+        }
+
+        std::vector<SGroupSpan> nextGroups;
+        std::vector<SVisualRow> nextRows;
+        double                  currentY = 0.0;
+
+        auto                    flushGroup = [&](const std::string& title, int start, int count) {
+            const int     gIdx           = static_cast<int>(nextGroups.size());
+            const QString qTitle         = QString::fromStdString(title);
+            const int     firstVisualRow = static_cast<int>(nextRows.size());
+            nextRows.push_back(SVisualRow{true, qTitle, gIdx, start, 0, currentY, sectionHeaderH});
+            currentY += sectionHeaderH;
+
+            int cardRows = 0;
+            for (int offset = 0; offset < count; offset += safeCols) {
+                const int rowCountHere = std::min(safeCols, count - offset);
+                nextRows.push_back(SVisualRow{false, {}, gIdx, start + offset, rowCountHere, currentY, cellH});
+                currentY += cellH;
+                ++cardRows;
+            }
+            nextGroups.push_back(SGroupSpan{qTitle, start, count, firstVisualRow, cardRows, nextRows[static_cast<std::size_t>(firstVisualRow)].y});
+        };
+
+        std::string curTitle;
+        std::size_t curStart = 0;
+        for (std::size_t i = 0; i < visibleRows.size(); ++i) {
+            const std::string title = CDirectoryScanner::groupLabel(*visibleRows[i], sortSpec.groupBy, dateCtx);
+            if (i == 0) {
+                curTitle = title;
+                curStart = 0;
+            } else if (title != curTitle) {
+                flushGroup(curTitle, static_cast<int>(curStart), static_cast<int>(i - curStart));
+                curTitle = title;
+                curStart = i;
+            }
+        }
+        flushGroup(curTitle, static_cast<int>(curStart), static_cast<int>(visibleRows.size() - curStart));
+
+        beginResetModel();
+        mGroups = std::move(nextGroups);
+        mRows   = std::move(nextRows);
+        endResetModel();
+        emit layoutUpdated();
+    }
+
+    int CGroupedRowsModel::groupIndexForFile(int fileIndex) const {
+        if (fileIndex < 0 || mGroups.empty())
+            return -1;
+        auto it = std::upper_bound(mGroups.begin(), mGroups.end(), fileIndex, [](int idx, const SGroupSpan& span) { return idx < span.start; });
+        if (it == mGroups.begin())
+            return -1;
+        --it;
+        if (fileIndex < it->start || fileIndex >= it->start + it->count)
+            return -1;
+        return static_cast<int>(std::distance(mGroups.begin(), it));
+    }
+
+    QVariantMap CGroupedRowsModel::mapFile(int fileIndex) const {
+        const int gIdx = groupIndexForFile(fileIndex);
+        if (gIdx < 0)
+            return {{QStringLiteral("valid"), false}};
+        const SGroupSpan& grp          = mGroups[static_cast<std::size_t>(gIdx)];
+        const int         localIdx     = fileIndex - grp.start;
+        const int         rowInGroup   = localIdx / mCols;
+        const int         col          = localIdx % mCols;
+        const int         visualRowIdx = grp.firstVisualRow + 1 + rowInGroup;
+        if (visualRowIdx < 0 || static_cast<std::size_t>(visualRowIdx) >= mRows.size())
+            return {{QStringLiteral("valid"), false}};
+        const SVisualRow& vRow = mRows[static_cast<std::size_t>(visualRowIdx)];
+        return {
+            {QStringLiteral("valid"), true}, {QStringLiteral("visualRow"), visualRowIdx},     {QStringLiteral("groupIndex"), gIdx},  {QStringLiteral("col"), col},
+            {QStringLiteral("y"), vRow.y},   {QStringLiteral("startIndex"), vRow.startIndex}, {QStringLiteral("count"), vRow.count},
+        };
+    }
+
+    QVariantMap CGroupedRowsModel::rowInfo(int visualRow) const {
+        if (visualRow < 0 || static_cast<std::size_t>(visualRow) >= mRows.size())
+            return {{QStringLiteral("valid"), false}};
+        const SVisualRow& r = mRows[static_cast<std::size_t>(visualRow)];
+        return {
+            {QStringLiteral("valid"), true},
+            {QStringLiteral("isHeader"), r.isHeader},
+            {QStringLiteral("title"), r.title},
+            {QStringLiteral("groupIndex"), r.groupIndex},
+            {QStringLiteral("startIndex"), r.startIndex},
+            {QStringLiteral("count"), r.count},
+            {QStringLiteral("y"), r.y},
+            {QStringLiteral("height"), r.height},
+        };
+    }
+
+    QList<int> CGroupedRowsModel::visibleFileIndices(double contentY, double viewportH, double cellH) const {
+        QList<int> out;
+        if (mRows.empty())
+            return out;
+        const double minY = contentY - cellH;
+        const double maxY = contentY + viewportH + cellH;
+        auto it = std::lower_bound(mRows.begin(), mRows.end(), minY, [cellH](const SVisualRow& r, double threshold) { return (r.y + std::max(r.height, cellH)) < threshold; });
+        for (; it != mRows.end() && it->y <= maxY; ++it) {
+            if (it->isHeader)
+                continue;
+            for (int c = 0; c < it->count; ++c)
+                out.append(it->startIndex + c);
+        }
+        return out;
+    }
+
+    QList<int> CGroupedRowsModel::filesInRect(double x, double y, double w, double h, double cellW, double cellH) const {
+        QList<int> out;
+        if (mRows.empty() || cellW <= 0.0 || cellH <= 0.0)
+            return out;
+        auto it = std::lower_bound(mRows.begin(), mRows.end(), y, [cellH](const SVisualRow& r, double topY) { return (r.y + std::max(r.height, cellH)) <= topY; });
+        for (; it != mRows.end() && it->y < y + h; ++it) {
+            if (it->isHeader)
+                continue;
+            for (int c = 0; c < it->count; ++c) {
+                const double cardX = static_cast<double>(c) * cellW + 4.0;
+                const double cardY = it->y + 4.0;
+                if (x < cardX + cellW - 8.0 && x + w > cardX && y < cardY + cellH - 8.0 && y + h > cardY)
+                    out.append(it->startIndex + c);
+            }
+        }
+        return out;
+    }
+
+    int CGroupedRowsModel::moveFile(int currentFile, int dx, int dy, int cols) const {
+        const int safeCols = std::max(1, cols);
+        const int gIdx     = groupIndexForFile(currentFile);
+        if (gIdx < 0)
+            return currentFile + (dy != 0 ? dy * safeCols : dx);
+        if (dy == 0)
+            return currentFile + dx;
+
+        const SGroupSpan& grp            = mGroups[static_cast<std::size_t>(gIdx)];
+        const int         localIdx       = currentFile - grp.start;
+        const int         rowInGroup     = localIdx / safeCols;
+        const int         col            = localIdx % safeCols;
+        const int         numRowsInGroup = (grp.count + safeCols - 1) / safeCols;
+        if (dy > 0) {
+            if (rowInGroup + 1 < numRowsInGroup) {
+                const int candidate = grp.start + (rowInGroup + 1) * safeCols + col;
+                return std::min(candidate, grp.start + grp.count - 1);
+            }
+            if (static_cast<std::size_t>(gIdx + 1) < mGroups.size()) {
+                const SGroupSpan& nextGrp = mGroups[static_cast<std::size_t>(gIdx + 1)];
+                return nextGrp.start + std::min(col, nextGrp.count - 1);
+            }
+            return currentFile;
+        }
+        if (rowInGroup > 0)
+            return grp.start + (rowInGroup - 1) * safeCols + col;
+        if (gIdx > 0) {
+            const SGroupSpan& prevGrp       = mGroups[static_cast<std::size_t>(gIdx - 1)];
+            const int         lastRowInPrev = (prevGrp.count - 1) / safeCols;
+            return prevGrp.start + std::min(prevGrp.count - 1, lastRowInPrev * safeCols + col);
+        }
+        return currentFile;
+    }
+
+    QList<int> CGroupedRowsModel::rectFiles(int fromRow, int toRow, int cols) const {
+        QList<int> out;
+        const int  safeCols = std::max(1, cols);
+        const int  g1       = groupIndexForFile(fromRow);
+        const int  g2       = groupIndexForFile(toRow);
+        if (g1 >= 0 && g1 == g2) {
+            const SGroupSpan& grp = mGroups[static_cast<std::size_t>(g1)];
+            const int         r1  = (fromRow - grp.start) / safeCols;
+            const int         r2  = (toRow - grp.start) / safeCols;
+            const int         c1  = (fromRow - grp.start) % safeCols;
+            const int         c2  = (toRow - grp.start) % safeCols;
+            for (int r = std::min(r1, r2); r <= std::max(r1, r2); ++r) {
+                for (int c = std::min(c1, c2); c <= std::max(c1, c2); ++c) {
+                    const int idx = grp.start + r * safeCols + c;
+                    if (idx < grp.start + grp.count)
+                        out.append(idx);
+                }
+            }
+            return out;
+        }
+        const int lo = std::min(fromRow, toRow);
+        const int hi = std::max(fromRow, toRow);
+        for (int i = lo; i <= hi; ++i)
+            out.append(i);
+        return out;
+    }
+
+    double CGroupedRowsModel::groupTop(int groupIndex) const {
+        if (groupIndex < 0 || static_cast<std::size_t>(groupIndex) >= mGroups.size())
+            return 0.0;
+        return mGroups[static_cast<std::size_t>(groupIndex)].topY;
+    }
+
     CFilePaneModel::CFilePaneModel(QObject* parent) :
         QAbstractListModel(parent), mLocation{ELocationKind::Dir, homeDir(), {}, {}, false}, mShowHidden(CSettingsStore::getBool("show_hidden", false)),
         mViewMode(QString::fromStdString(CSettingsStore::getOr("view_mode", "grid"))), mDateCtx(SDateGroupContext::create(0)),
-        mScanGeneration(std::make_shared<std::atomic<std::uint64_t>>(0)) {
+        mScanGeneration(std::make_shared<std::atomic<std::uint64_t>>(0)), mMetaGeneration(std::make_shared<std::atomic<std::uint64_t>>(0)),
+        mGroupedRowsModel(new CGroupedRowsModel(this)), mDispatcher(this) {
         mSortSpec.groupBy        = CSettingsStore::getOr("group_by", "none");
         mSortSpec.groupAscending = CSettingsStore::getBool("group_ascending", true);
         mSortSpec.key            = CSettingsStore::getOr("sort_by", "name");
@@ -315,9 +599,20 @@ namespace loaf {
     }
 
     CFilePaneModel::~CFilePaneModel() {
+        mDispatcher.invalidate();
         mScanGeneration->fetch_add(1, std::memory_order_seq_cst);
+        mMetaGeneration->fetch_add(1, std::memory_order_seq_cst);
         mDirSizeLane.cancel();
         mSelSizeLane.cancel();
+        const std::size_t prevCount = mAllRows.size();
+        mAllRows.clear();
+        mAllRows.shrink_to_fit();
+        mVisibleRows.clear();
+        mVisibleRows.shrink_to_fit();
+        decltype(mEntryMeta){}.swap(mEntryMeta);
+        mSelectedPaths.clear();
+        mBandBasePaths.clear();
+        releaseRowsIfLarge(prevCount);
     }
 
     int CFilePaneModel::rowCount(const QModelIndex& parent) const {
@@ -342,10 +637,10 @@ namespace loaf {
             case IconRole: return QString::fromLatin1(e.icon);
             case SystemIconRole: return QString::fromLatin1(e.systemIcon);
             case CategoryRole: return QString::fromLatin1(e.category);
-            case ThumbableRole: return e.thumbable || CCustomIconStore::get(e.path).has_value();
+            case ThumbableRole: return e.thumbable || !e.customIconImage.empty();
             case ThumbIdRole: {
-                if (const auto customImg = CCustomIconStore::get(e.path))
-                    return QStringLiteral("%1-0").arg(hexEncodePath(*customImg));
+                if (!e.customIconImage.empty())
+                    return QStringLiteral("%1-0").arg(hexEncodePath(e.customIconImage));
                 return e.thumbable ? QStringLiteral("%1-%2").arg(hexEncodePath(e.path)).arg(e.modified) : QString{};
             }
             case DetailRole: return QString::fromStdString(e.detail);
@@ -354,10 +649,8 @@ namespace loaf {
             case ParentPathRole: return QString::fromStdString(std::filesystem::path(e.path).parent_path().string());
             case DateGroupRole: return QString::fromStdString(CDirectoryScanner::dateGroupLabel(e.modified, mDateCtx));
             case GroupLabelRole: return QString::fromStdString(CDirectoryScanner::groupLabel(e, mSortSpec.groupBy, mDateCtx));
-            case CustomIconRole: {
-                const auto icon = CCustomIconStore::spec(e.path);
-                return icon ? QString::fromStdString(*icon) : QString{};
-            }
+            case CustomIconRole: return e.customIconSpec.empty() ? QString{} : QString::fromStdString(e.customIconSpec);
+            case SelectedRole: return mSelectedPaths.contains(e.path);
             default: return {};
         }
     }
@@ -384,6 +677,7 @@ namespace loaf {
             {DateGroupRole, "date_group"},
             {GroupLabelRole, "group_label"},
             {CustomIconRole, "custom_icon"},
+            {SelectedRole, "selected"},
         };
     }
 
@@ -704,6 +998,322 @@ namespace loaf {
         return QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact));
     }
 
+    QVariantMap CFilePaneModel::item_variant(int row) const {
+        if (row < 0 || static_cast<std::size_t>(row) >= mVisibleRows.size())
+            return {};
+        const SFileEntry& e = *mVisibleRows[static_cast<std::size_t>(row)];
+        return entryToVariant(row, e, mDateCtx, mSortSpec.groupBy, mStarredPaths.contains(e.path));
+    }
+
+    QVariantList CFilePaneModel::items_slice(int start, int count) const {
+        QVariantList list;
+        if (start < 0 || count <= 0 || static_cast<std::size_t>(start) >= mVisibleRows.size())
+            return list;
+        const std::size_t begin = static_cast<std::size_t>(start);
+        const std::size_t end   = std::min(mVisibleRows.size(), begin + static_cast<std::size_t>(count));
+        list.reserve(static_cast<qsizetype>(end - begin));
+        for (std::size_t i = begin; i < end; ++i) {
+            const SFileEntry& e = *mVisibleRows[i];
+            list.append(entryToVariant(static_cast<int>(i), e, mDateCtx, mSortSpec.groupBy, mStarredPaths.contains(e.path)));
+        }
+        return list;
+    }
+
+    QList<int> CFilePaneModel::rows_matching_list(const QString& pattern) const {
+        const std::string patLower = CDirectoryScanner::lowerFilter(pattern.toStdString());
+        QList<int>        out;
+        for (std::size_t i = 0; i < mVisibleRows.size(); ++i) {
+            if (fnmatchGlob(patLower, mVisibleRows[i]->nameLower))
+                out.append(static_cast<int>(i));
+        }
+        return out;
+    }
+
+    void CFilePaneModel::update_grouped_layout(int cols, double cellH, double sectionHeaderH) {
+        if (cols <= 0) {
+            mGroupedRowsModel->clear();
+            return;
+        }
+        mGroupedRowsModel->rebuild(mVisibleRows, mSortSpec, mDateCtx, cols, cellH, sectionHeaderH);
+    }
+
+    void CFilePaneModel::clear_entries() {
+        mScanGeneration->fetch_add(1, std::memory_order_seq_cst);
+        mMetaGeneration->fetch_add(1, std::memory_order_seq_cst);
+        mWatcher->unwatch();
+        mDirSizeLane.cancel();
+        mSelSizeLane.cancel();
+
+        const std::size_t prevCount = mAllRows.size();
+        if (mLoading) {
+            mLoading = false;
+            emit loadingChanged();
+        }
+        if (mSearching) {
+            mSearching = false;
+            emit searchingChanged();
+        }
+        if (!mDirectorySizeText.isEmpty() || !mDirectorySizeState.isEmpty()) {
+            mDirectorySizeText.clear();
+            mDirectorySizeState.clear();
+            emit directory_size_textChanged();
+            emit directory_size_stateChanged();
+        }
+        if (!mSelectionSizeText.isEmpty() || !mSelectionSizeState.isEmpty()) {
+            mSelectionSizeText.clear();
+            mSelectionSizeState.clear();
+            emit selection_size_textChanged();
+            emit selection_size_stateChanged();
+        }
+        if (!mEntryMeta.empty()) {
+            decltype(mEntryMeta){}.swap(mEntryMeta);
+            ++mMetaRevision;
+            emit meta_revisionChanged();
+        }
+        mBandBasePaths.clear();
+        if (!mSelectedPaths.empty()) {
+            mSelectedPaths.clear();
+            ++mSelectionRevision;
+            emit selection_changed();
+        }
+        mGroupedRowsModel->clear();
+        if (!mVisibleRows.empty()) {
+            beginResetModel();
+            mVisibleRows.clear();
+            mVisibleRows.shrink_to_fit();
+            endResetModel();
+            emit item_countChanged();
+        }
+        mAllRows.clear();
+        mAllRows.shrink_to_fit();
+        releaseRowsIfLarge(prevCount);
+    }
+
+    bool CFilePaneModel::is_selected(const QString& path) const {
+        if (mSelectedPaths.empty() || path.isEmpty())
+            return false;
+        return mSelectedPaths.contains(path.toStdString());
+    }
+
+    QStringList CFilePaneModel::selected_paths() const {
+        QStringList out;
+        out.reserve(static_cast<qsizetype>(mSelectedPaths.size()));
+        std::unordered_set<std::string_view> added;
+        added.reserve(mSelectedPaths.size());
+        for (const auto& entry : mVisibleRows) {
+            if (mSelectedPaths.contains(entry->path)) {
+                out.append(QString::fromStdString(entry->path));
+                added.insert(entry->path);
+            }
+        }
+        if (added.size() < mSelectedPaths.size()) {
+            for (const std::string& p : mSelectedPaths) {
+                if (!added.contains(p))
+                    out.append(QString::fromStdString(p));
+            }
+        }
+        return out;
+    }
+
+    QVariantList CFilePaneModel::selected_items() const {
+        QVariantList out;
+        if (mSelectedPaths.empty())
+            return out;
+        out.reserve(static_cast<qsizetype>(mSelectedPaths.size()));
+        for (std::size_t i = 0; i < mVisibleRows.size(); ++i) {
+            const SFileEntry& e = *mVisibleRows[i];
+            if (mSelectedPaths.contains(e.path))
+                out.append(entryToVariant(static_cast<int>(i), e, mDateCtx, mSortSpec.groupBy, mStarredPaths.contains(e.path)));
+        }
+        return out;
+    }
+
+    void CFilePaneModel::clear_selection() {
+        if (mSelectedPaths.empty())
+            return;
+        mSelectedPaths.clear();
+        notifySelectionChanged();
+    }
+
+    void CFilePaneModel::select_single(const QString& path) {
+        const std::string p = path.toStdString();
+        if (mSelectedPaths.size() == 1 && mSelectedPaths.contains(p))
+            return;
+        mSelectedPaths.clear();
+        if (!p.empty())
+            mSelectedPaths.insert(p);
+        notifySelectionChanged();
+    }
+
+    void CFilePaneModel::toggle_selection(const QString& path) {
+        const std::string p = path.toStdString();
+        if (p.empty())
+            return;
+        if (const auto it = mSelectedPaths.find(p); it != mSelectedPaths.end())
+            mSelectedPaths.erase(it);
+        else
+            mSelectedPaths.insert(p);
+        notifySelectionChanged();
+    }
+
+    void CFilePaneModel::select_paths(const QStringList& paths) {
+        mSelectedPaths.clear();
+        mSelectedPaths.reserve(static_cast<std::size_t>(paths.size()));
+        for (const QString& p : paths) {
+            if (!p.isEmpty())
+                mSelectedPaths.insert(p.toStdString());
+        }
+        notifySelectionChanged();
+    }
+
+    void CFilePaneModel::select_all() {
+        mSelectedPaths.clear();
+        mSelectedPaths.reserve(mVisibleRows.size());
+        for (const auto& e : mVisibleRows)
+            mSelectedPaths.insert(e->path);
+        notifySelectionChanged();
+    }
+
+    void CFilePaneModel::invert_selection() {
+        std::unordered_set<std::string> next;
+        next.reserve(mVisibleRows.size());
+        for (const auto& e : mVisibleRows) {
+            if (!mSelectedPaths.contains(e->path))
+                next.insert(e->path);
+        }
+        mSelectedPaths = std::move(next);
+        notifySelectionChanged();
+    }
+
+    void CFilePaneModel::select_pattern(const QString& pattern) {
+        const std::string patLower = CDirectoryScanner::lowerFilter(pattern.toStdString());
+        mSelectedPaths.clear();
+        for (const auto& e : mVisibleRows) {
+            if (fnmatchGlob(patLower, e->nameLower))
+                mSelectedPaths.insert(e->path);
+        }
+        notifySelectionChanged();
+    }
+
+    void CFilePaneModel::select_range(int a, int b) {
+        mSelectedPaths.clear();
+        if (!mVisibleRows.empty()) {
+            const int lo = std::max(0, std::min(a, b));
+            const int hi = std::min(static_cast<int>(mVisibleRows.size()) - 1, std::max(a, b));
+            mSelectedPaths.reserve(static_cast<std::size_t>(std::max(0, hi - lo + 1)));
+            for (int i = lo; i <= hi; ++i)
+                mSelectedPaths.insert(mVisibleRows[static_cast<std::size_t>(i)]->path);
+        }
+        notifySelectionChanged();
+    }
+
+    void CFilePaneModel::select_grid_rect(int fromRow, int toRow, int cols, bool grouped) {
+        mSelectedPaths.clear();
+        if (mVisibleRows.empty()) {
+            notifySelectionChanged();
+            return;
+        }
+        const int safeCols = std::max(1, cols);
+        if (grouped) {
+            const QList<int> rows = mGroupedRowsModel->rectFiles(fromRow, toRow, safeCols);
+            mSelectedPaths.reserve(static_cast<std::size_t>(rows.size()));
+            for (const int idx : rows) {
+                if (idx >= 0 && static_cast<std::size_t>(idx) < mVisibleRows.size())
+                    mSelectedPaths.insert(mVisibleRows[static_cast<std::size_t>(idx)]->path);
+            }
+        } else {
+            const int r1 = fromRow / safeCols;
+            const int r2 = toRow / safeCols;
+            const int c1 = fromRow % safeCols;
+            const int c2 = toRow % safeCols;
+            for (int r = std::min(r1, r2); r <= std::max(r1, r2); ++r) {
+                for (int c = std::min(c1, c2); c <= std::max(c1, c2); ++c) {
+                    const int idx = r * safeCols + c;
+                    if (idx >= 0 && static_cast<std::size_t>(idx) < mVisibleRows.size())
+                        mSelectedPaths.insert(mVisibleRows[static_cast<std::size_t>(idx)]->path);
+                }
+            }
+        }
+        notifySelectionChanged();
+    }
+
+    void CFilePaneModel::trim_selection() {
+        if (mSelectedPaths.empty())
+            return;
+        std::unordered_set<std::string> present;
+        present.reserve(mVisibleRows.size());
+        for (const auto& e : mVisibleRows)
+            present.insert(e->path);
+        const std::size_t before = mSelectedPaths.size();
+        std::erase_if(mSelectedPaths, [&](const std::string& p) { return !present.contains(p); });
+        if (mSelectedPaths.size() != before)
+            notifySelectionChanged();
+    }
+
+    void CFilePaneModel::begin_band_selection(bool additive) {
+        if (additive)
+            mBandBasePaths = mSelectedPaths;
+        else
+            mBandBasePaths.clear();
+    }
+
+    void CFilePaneModel::update_band_rows(const QList<int>& hitRows) {
+        std::unordered_set<std::string> next = mBandBasePaths;
+        next.reserve(next.size() + static_cast<std::size_t>(hitRows.size()));
+        for (const int row : hitRows) {
+            if (row >= 0 && static_cast<std::size_t>(row) < mVisibleRows.size())
+                next.insert(mVisibleRows[static_cast<std::size_t>(row)]->path);
+        }
+        if (next == mSelectedPaths)
+            return;
+        mSelectedPaths = std::move(next);
+        notifySelectionChanged();
+    }
+
+    void CFilePaneModel::end_band_selection() {
+        mBandBasePaths.clear();
+    }
+
+    void CFilePaneModel::notifySelectionChanged() {
+        ++mSelectionRevision;
+        emit selection_changed();
+        updateSelectionSize();
+    }
+
+    void CFilePaneModel::updateSelectionSize() {
+        if (mSelectedPaths.empty()) {
+            mSelSizeLane.cancel();
+            if (!mSelectionSizeText.isEmpty() || !mSelectionSizeState.isEmpty()) {
+                mSelectionSizeText.clear();
+                mSelectionSizeState.clear();
+                emit selection_size_textChanged();
+                emit selection_size_stateChanged();
+            }
+            return;
+        }
+        std::vector<std::filesystem::path> fsPaths;
+        fsPaths.reserve(mSelectedPaths.size());
+        for (const std::string& p : mSelectedPaths)
+            fsPaths.emplace_back(p);
+
+        const auto token = mDispatcher.token();
+        mSelSizeLane.request(std::move(fsPaths), std::nullopt, [this, token](std::uint64_t gen, std::shared_ptr<std::atomic<std::uint64_t>> cur, SSizeOutcome out) {
+            CGuiDispatcher::post(token, [this, gen, cur = std::move(cur), out = std::move(out)]() {
+                if (cur->load(std::memory_order_seq_cst) != gen)
+                    return;
+                mSelectionSizeText  = QString::fromStdString(out.text);
+                mSelectionSizeState = QString::fromStdString(out.state);
+                emit selection_size_textChanged();
+                emit selection_size_stateChanged();
+            });
+        });
+    }
+
+    void CFilePaneModel::releaseRowsIfLarge(std::size_t previousCount) {
+        if (previousCount > kLargeDirTrimThreshold)
+            releaseUnusedHeap();
+    }
+
     QString CFilePaneModel::groups_json() const {
         if (mSortSpec.groupBy == "none" || mVisibleRows.empty())
             return QStringLiteral("[]");
@@ -782,21 +1392,16 @@ namespace loaf {
         for (const QString& p : paths)
             fsPaths.emplace_back(p.toStdString());
 
-        QPointer<CFilePaneModel> self(this);
-        mSelSizeLane.request(std::move(fsPaths), std::nullopt, [self](std::uint64_t gen, std::shared_ptr<std::atomic<std::uint64_t>> cur, SSizeOutcome out) {
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, gen, cur = std::move(cur), out = std::move(out)]() {
-                    if (!self || cur->load(std::memory_order_seq_cst) != gen)
-                        return;
-                    self->mSelectionSizeText  = QString::fromStdString(out.text);
-                    self->mSelectionSizeState = QString::fromStdString(out.state);
-                    emit self->selection_size_textChanged();
-                    emit self->selection_size_stateChanged();
-                },
-                Qt::QueuedConnection);
+        const auto token = mDispatcher.token();
+        mSelSizeLane.request(std::move(fsPaths), std::nullopt, [this, token](std::uint64_t gen, std::shared_ptr<std::atomic<std::uint64_t>> cur, SSizeOutcome out) {
+            CGuiDispatcher::post(token, [this, gen, cur = std::move(cur), out = std::move(out)]() {
+                if (cur->load(std::memory_order_seq_cst) != gen)
+                    return;
+                mSelectionSizeText  = QString::fromStdString(out.text);
+                mSelectionSizeState = QString::fromStdString(out.state);
+                emit selection_size_textChanged();
+                emit selection_size_stateChanged();
+            });
         });
     }
 
@@ -933,32 +1538,47 @@ namespace loaf {
     }
 
     void CFilePaneModel::startMetadataExtraction() {
-        if (mExtraColumns.empty() || mVisibleRows.empty())
+        const std::uint64_t metaGen = mMetaGeneration->fetch_add(1, std::memory_order_seq_cst) + 1;
+        if (mExtraColumns.empty() || mVisibleRows.empty()) {
+            if (!mEntryMeta.empty()) {
+                mEntryMeta.clear();
+                ++mMetaRevision;
+                emit meta_revisionChanged();
+            }
             return;
+        }
         std::vector<std::string> paths;
         paths.reserve(mVisibleRows.size());
         for (const auto& e : mVisibleRows)
             paths.push_back(e->path);
-        const auto               cols = mExtraColumns;
-        QPointer<CFilePaneModel> self(this);
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, paths = std::move(paths), cols]() {
-            auto batch = CFileInfoProvider::extractBatch(paths, cols);
-            if (!self)
+        const auto cols   = mExtraColumns;
+        auto       genPtr = mMetaGeneration;
+        const auto token  = mDispatcher.token();
+        (void)QtConcurrent::run(interactiveThreadPool(), [this, token, metaGen, genPtr, paths = std::move(paths), cols]() {
+            if (genPtr->load(std::memory_order_seq_cst) != metaGen)
                 return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, batch = std::move(batch)]() mutable {
-                    if (!self)
-                        return;
-                    self->mEntryMeta = std::move(batch);
-                    ++self->mMetaRevision;
-                    emit self->meta_revisionChanged();
-                },
-                Qt::QueuedConnection);
+            auto batch = CFileInfoProvider::extractBatch(paths, cols);
+            if (genPtr->load(std::memory_order_seq_cst) != metaGen)
+                return;
+            CGuiDispatcher::post(token, [this, metaGen, genPtr, batch = std::move(batch)]() mutable {
+                if (genPtr->load(std::memory_order_seq_cst) != metaGen)
+                    return;
+                mEntryMeta = std::move(batch);
+                ++mMetaRevision;
+                emit meta_revisionChanged();
+            });
         });
     }
 
     void CFilePaneModel::navigateTo(SPaneLocation next, bool recordHistory) {
+        mMetaGeneration->fetch_add(1, std::memory_order_seq_cst);
+        decltype(mEntryMeta){}.swap(mEntryMeta);
+        if (mAllRows.size() > kLargeDirTrimThreshold) {
+            const std::size_t prevCount = mAllRows.size();
+            mAllRows.clear();
+            mAllRows.shrink_to_fit();
+            releaseRowsIfLarge(prevCount);
+        }
         if (recordHistory && next != mLocation) {
             mBackHistory.push_back(mLocation);
             if (mBackHistory.size() > kMaxHistory)
@@ -1074,42 +1694,47 @@ namespace loaf {
             emit loadingChanged();
         }
 
-        const SPaneLocation      loc        = mLocation;
-        const bool               showHidden = mShowHidden;
-        auto                     genPtr     = mScanGeneration;
-        QPointer<CFilePaneModel> self(this);
+        const SPaneLocation loc        = mLocation;
+        const bool          showHidden = mShowHidden;
+        auto                genPtr     = mScanGeneration;
+        const auto          token      = mDispatcher.token();
 
         if (loc.kind == ELocationKind::Search) {
             if (!mSearching) {
                 mSearching = true;
                 emit searchingChanged();
             }
-            (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, loc, showHidden, gen, genPtr]() {
+            (void)QtConcurrent::run(bulkThreadPool(), [this, token, loc, showHidden, gen, genPtr]() {
                 auto                  cancelled = [&]() { return genPtr->load(std::memory_order_seq_cst) != gen; };
+                const auto            customMap = CCustomIconStore::snapshot();
                 std::vector<EntryPtr> collected;
                 const SSearchQuery    q{loc.query, loc.path, showHidden, loc.searchContents, 1000};
                 (void)CSearchService::run(q, cancelled, [&](std::vector<SFileEntry> batch) {
-                    for (auto& e : batch)
+                    for (auto& e : batch) {
+                        applyCustomIcon(e, customMap);
                         collected.push_back(std::make_shared<const SFileEntry>(std::move(e)));
+                    }
                 });
-                if (cancelled() || !self)
+                if (cancelled())
                     return;
-                QMetaObject::invokeMethod(
-                    self,
-                    [self, gen, genPtr, collected = std::move(collected)]() mutable {
-                        if (!self || genPtr->load(std::memory_order_seq_cst) != gen)
-                            return;
-                        self->mAllRows = std::move(collected);
-                        self->mErrorText.clear();
-                        self->mLoading   = false;
-                        self->mSearching = false;
-                        emit self->error_textChanged();
-                        emit self->loadingChanged();
-                        emit self->searchingChanged();
-                        self->rebuildVisibleRows(true);
-                        emit self->loaded();
-                    },
-                    Qt::QueuedConnection);
+                CGuiDispatcher::post(token, [this, gen, genPtr, collected = std::move(collected)]() mutable {
+                    if (genPtr->load(std::memory_order_seq_cst) != gen)
+                        return;
+                    const std::size_t prevCount = mAllRows.size();
+                    {
+                        auto oldRows = std::move(mAllRows);
+                        mAllRows     = std::move(collected);
+                    }
+                    mErrorText.clear();
+                    mLoading   = false;
+                    mSearching = false;
+                    emit error_textChanged();
+                    emit loadingChanged();
+                    emit searchingChanged();
+                    rebuildVisibleRows(true);
+                    releaseRowsIfLarge(prevCount);
+                    emit loaded();
+                });
             });
             return;
         }
@@ -1120,34 +1745,32 @@ namespace loaf {
         }
 
         if (loc.kind == ELocationKind::Dir) {
-            mDirSizeLane.request({loc.path}, loc.path, [self](std::uint64_t sizeGen, std::shared_ptr<std::atomic<std::uint64_t>> cur, SSizeOutcome out) {
-                if (!self)
-                    return;
-                QMetaObject::invokeMethod(
-                    self,
-                    [self, sizeGen, cur = std::move(cur), out = std::move(out)]() {
-                        if (!self || cur->load(std::memory_order_seq_cst) != sizeGen)
-                            return;
-                        self->mDirectorySizeText  = QString::fromStdString(out.text);
-                        self->mDirectorySizeState = QString::fromStdString(out.state);
-                        emit self->directory_size_textChanged();
-                        emit self->directory_size_stateChanged();
-                    },
-                    Qt::QueuedConnection);
+            mDirSizeLane.request({loc.path}, loc.path, [this, token](std::uint64_t sizeGen, std::shared_ptr<std::atomic<std::uint64_t>> cur, SSizeOutcome out) {
+                CGuiDispatcher::post(token, [this, sizeGen, cur = std::move(cur), out = std::move(out)]() {
+                    if (cur->load(std::memory_order_seq_cst) != sizeGen)
+                        return;
+                    mDirectorySizeText  = QString::fromStdString(out.text);
+                    mDirectorySizeState = QString::fromStdString(out.state);
+                    emit directory_size_textChanged();
+                    emit directory_size_stateChanged();
+                });
             });
         }
 
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, loc, gen, genPtr, resetModel]() {
+        (void)QtConcurrent::run(interactiveThreadPool(), [this, token, loc, gen, genPtr, resetModel]() {
             auto                  cancelled = [&]() { return genPtr->load(std::memory_order_seq_cst) != gen; };
+            const auto            customMap = CCustomIconStore::snapshot();
             std::vector<EntryPtr> shared;
             QString               errText;
 
             if (loc.kind == ELocationKind::Dir) {
-                const auto res = CDirectoryScanner::scan(loc.path, cancelled);
+                auto res = CDirectoryScanner::scan(loc.path, cancelled);
                 if (res.has_value()) {
                     shared.reserve(res->size());
-                    for (const auto& e : *res)
-                        shared.push_back(std::make_shared<const SFileEntry>(e));
+                    for (auto& e : *res) {
+                        applyCustomIcon(e, customMap);
+                        shared.push_back(std::make_shared<const SFileEntry>(std::move(e)));
+                    }
                 } else {
                     errText = res.error().toQString();
                 }
@@ -1157,6 +1780,7 @@ namespace loaf {
                 for (const auto& item : items) {
                     if (auto entry = entryFromPath(item.trashed, item.original.string()); entry.has_value()) {
                         entry->displayName = item.original.filename().string();
+                        applyCustomIcon(*entry, customMap);
                         shared.push_back(std::make_shared<const SFileEntry>(std::move(*entry)));
                     }
                 }
@@ -1164,15 +1788,19 @@ namespace loaf {
                 const auto items = CDesktopIntegration::recentFiles(200);
                 shared.reserve(items.size());
                 for (const auto& p : items) {
-                    if (auto entry = entryFromPath(p, p.parent_path().string()); entry.has_value())
+                    if (auto entry = entryFromPath(p, p.parent_path().string()); entry.has_value()) {
+                        applyCustomIcon(*entry, customMap);
                         shared.push_back(std::make_shared<const SFileEntry>(std::move(*entry)));
+                    }
                 }
             } else if (loc.kind == ELocationKind::Starred) {
                 const auto items = CDesktopIntegration::starred();
                 shared.reserve(items.size());
                 for (const auto& p : items) {
-                    if (auto entry = entryFromPath(p, p.parent_path().string()); entry.has_value())
+                    if (auto entry = entryFromPath(p, p.parent_path().string()); entry.has_value()) {
+                        applyCustomIcon(*entry, customMap);
                         shared.push_back(std::make_shared<const SFileEntry>(std::move(*entry)));
+                    }
                 }
             } else if (loc.kind == ELocationKind::Archive) {
                 const auto listed = CArchiveService::list(loc.path, {});
@@ -1187,24 +1815,28 @@ namespace loaf {
                 }
             }
 
-            if (cancelled() || !self)
+            if (cancelled())
                 return;
 
-            QMetaObject::invokeMethod(
-                self,
-                [self, gen, genPtr, shared = std::move(shared), errText, resetModel]() mutable {
-                    if (!self || genPtr->load(std::memory_order_seq_cst) != gen)
-                        return;
-                    self->mAllRows   = std::move(shared);
-                    self->mErrorText = errText;
-                    self->mLoading   = false;
-                    emit self->error_textChanged();
-                    emit self->loadingChanged();
-                    self->rebuildVisibleRows(resetModel);
-                    self->startMetadataExtraction();
-                    emit self->loaded();
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, gen, genPtr, shared = std::move(shared), errText, resetModel]() mutable {
+                if (genPtr->load(std::memory_order_seq_cst) != gen)
+                    return;
+                const std::size_t prevCount = mAllRows.size();
+                {
+                    auto oldRows = std::move(mAllRows);
+                    mAllRows     = std::move(shared);
+                }
+                mErrorText = errText;
+                mLoading   = false;
+                emit error_textChanged();
+                emit loadingChanged();
+                rebuildVisibleRows(resetModel);
+                releaseRowsIfLarge(prevCount);
+                startMetadataExtraction();
+                if (!mSelectedPaths.empty())
+                    updateSelectionSize();
+                emit loaded();
+            });
         });
     }
 
