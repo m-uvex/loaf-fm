@@ -12,7 +12,6 @@ namespace loaf {
     // Ownership: QML-parented QQuickItem; scene-graph node owned by Qt Quick render thread.
     class CQrCodeItem : public QQuickItem {
         Q_OBJECT
-        QML_NAMED_ELEMENT(QrCodeView)
 
         Q_PROPERTY(QString text READ text WRITE setText NOTIFY textChanged)
         Q_PROPERTY(QVariantMap matrix READ matrix WRITE setMatrix NOTIFY matrixChanged)

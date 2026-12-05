@@ -4,7 +4,7 @@
 
 #include "qthreadpool.h"
 
-#include <QtConcurrent/qtconcurrentrun.h>
+#include "qtconcurrentrun.h"
 #include <algorithm>
 #include <fstream>
 #include <set>

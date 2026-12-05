@@ -108,7 +108,6 @@ find_package(Qt6 6.12 REQUIRED COMPONENTS
     DBus
     Network
     Concurrent
-    Svg
     ShaderTools
     LinguistTools
 )
@@ -168,10 +167,10 @@ endif()
 
 include(cmake/pch.cmake)
 
-# Backend static library + QML module ("Loaf")
-qt_add_library(loaf_backend STATIC)
+# Pure C++ backend static library (linked directly by unit tests without QML AOT)
+qt_add_library(loaf_core_lib STATIC)
 
-target_sources(loaf_backend PRIVATE
+target_sources(loaf_core_lib PRIVATE
     cpp/src/core/error.hpp
     cpp/src/core/reflection_util.hpp
     cpp/src/core/util.hpp
@@ -238,19 +237,12 @@ target_sources(loaf_backend PRIVATE
     cpp/src/graphics/throughput_graph_item.cpp
 )
 
-target_include_directories(loaf_backend
+target_include_directories(loaf_core_lib
     PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/cpp/src"
-    PRIVATE
-        # qmltyperegistrar emits #include <basename.hpp> for QML_NAMED_ELEMENT headers.
-        "${CMAKE_CURRENT_SOURCE_DIR}/cpp/src/core"
-        "${CMAKE_CURRENT_SOURCE_DIR}/cpp/src/fs"
-        "${CMAKE_CURRENT_SOURCE_DIR}/cpp/src/desktop"
-        "${CMAKE_CURRENT_SOURCE_DIR}/cpp/src/network"
-        "${CMAKE_CURRENT_SOURCE_DIR}/cpp/src/graphics"
 )
 
-target_link_libraries(loaf_backend
+target_link_libraries(loaf_core_lib
     PUBLIC
         Qt6::Core
         Qt6::Gui
@@ -259,12 +251,22 @@ target_link_libraries(loaf_backend
         Qt6::DBus
         Qt6::Network
         Qt6::Concurrent
-        Qt6::Svg
         PkgConfig::QRENCODE
     PRIVATE
         loaf_compile_options
 )
 
+qt_extract_metatypes(loaf_core_lib)
+loaf_pch(loaf_core_lib)
+
+# QML module ("Loaf") — wraps C++ types via QML_FOREIGN + QML files + shaders + translations
+qt_add_library(loaf_backend STATIC)
+target_link_libraries(loaf_backend
+    PUBLIC
+        loaf_core_lib
+    PRIVATE
+        loaf_compile_options
+)
 loaf_pch(loaf_backend)
 
 qt_add_qml_module(loaf_backend
@@ -272,6 +274,8 @@ qt_add_qml_module(loaf_backend
     VERSION 1.0
     RESOURCE_PREFIX /qt/qml
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Loaf"
+    SOURCES
+        cpp/src/qml_types.hpp
     QML_FILES
         qml/main.qml
         qml/BatchRenameDialog.qml
@@ -424,11 +428,13 @@ install(FILES packaging/assets/loaf.desktop DESTINATION "${CMAKE_INSTALL_DATADIR
 install(FILES packaging/assets/loaf.portal DESTINATION "${CMAKE_INSTALL_DATADIR}/xdg-desktop-portal/portals")
 install(DIRECTORY packaging/assets/icons/hicolor DESTINATION "${CMAKE_INSTALL_DATADIR}/icons")
 
-set(LOAF_DBUS_SERVICE_OUT "${CMAKE_CURRENT_BINARY_DIR}/org.freedesktop.impl.portal.desktop.loaf.service")
-file(READ "${CMAKE_CURRENT_SOURCE_DIR}/packaging/assets/org.freedesktop.impl.portal.desktop.loaf.service" LOAF_DBUS_SERVICE_CONTENT)
-string(REPLACE "Exec=/usr/bin/loaf" "Exec=${CMAKE_INSTALL_FULL_BINDIR}/loaf" LOAF_DBUS_SERVICE_CONTENT "${LOAF_DBUS_SERVICE_CONTENT}")
-file(WRITE "${LOAF_DBUS_SERVICE_OUT}" "${LOAF_DBUS_SERVICE_CONTENT}")
-install(FILES "${LOAF_DBUS_SERVICE_OUT}" DESTINATION "${CMAKE_INSTALL_DATADIR}/dbus-1/services")
+install(CODE "
+    file(READ \"${CMAKE_CURRENT_SOURCE_DIR}/packaging/assets/org.freedesktop.impl.portal.desktop.loaf.service\" LOAF_DBUS_CONTENT)
+    string(REPLACE \"Exec=/usr/bin/loaf\" \"Exec=\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/loaf\" LOAF_DBUS_CONTENT \"\${LOAF_DBUS_CONTENT}\")
+    set(LOAF_DBUS_DIR \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/dbus-1/services\")
+    file(MAKE_DIRECTORY \"\${LOAF_DBUS_DIR}\")
+    file(WRITE \"\${LOAF_DBUS_DIR}/org.freedesktop.impl.portal.desktop.loaf.service\" \"\${LOAF_DBUS_CONTENT}\")
+")
 
 # Convenience format-check target
 find_program(CLANG_FORMAT_PROGRAM clang-format)

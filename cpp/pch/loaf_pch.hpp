@@ -20,16 +20,12 @@
 #include "qprocess.h"
 #include "qqmlengine.h"
 #include "qqmlintegration.h"
-#include "qqmlprivate.h"
 #include "qquickitem.h"
 #include "qregularexpression.h"
 #include "qstring.h"
 #include "qstringlist.h"
-#include "qstringview.h"
 #include "qthreadpool.h"
 #include "qtimer.h"
-#include "qtmetamacros.h"
-#include "qtypes.h"
 #include "qurl.h"
 #include "qvariant.h"
 
@@ -47,7 +43,6 @@
 #include <mutex>
 #include <optional>
 #include <print>
-#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>

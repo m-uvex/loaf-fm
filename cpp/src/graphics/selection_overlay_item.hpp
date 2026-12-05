@@ -11,7 +11,6 @@ namespace loaf {
     // Ownership: QML-parented QQuickItem; scene-graph node owned by Qt Quick render thread.
     class CSelectionOverlayItem : public QQuickItem {
         Q_OBJECT
-        QML_NAMED_ELEMENT(SelectionOverlay)
 
         Q_PROPERTY(QVariantList rectangles READ rectangles WRITE setRectangles NOTIFY rectanglesChanged)
         Q_PROPERTY(QColor fillColor READ fillColor WRITE setFillColor NOTIFY fillColorChanged)

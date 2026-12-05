@@ -11,7 +11,6 @@ namespace loaf {
     // Ownership: QML-parented QQuickItem; scene-graph node owned by Qt Quick render thread.
     class CThroughputGraphItem : public QQuickItem {
         Q_OBJECT
-        QML_NAMED_ELEMENT(ThroughputGraph)
 
         Q_PROPERTY(QVariantList samples READ samples WRITE setSamples NOTIFY samplesChanged)
         Q_PROPERTY(QColor lineColor READ lineColor WRITE setLineColor NOTIFY lineColorChanged)

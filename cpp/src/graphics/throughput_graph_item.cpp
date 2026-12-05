@@ -50,9 +50,9 @@ namespace loaf {
         values.reserve(static_cast<std::size_t>(count));
         double maxVal = 1.0;
         for (const QVariant& v : mSamples) {
-            const double d = std::max(0.0, v.toDouble());
-            values.push_back(d);
-            maxVal = std::max(maxVal, d);
+            const double sampleValue = std::max(0.0, v.toDouble());
+            values.push_back(sampleValue);
+            maxVal = std::max(maxVal, sampleValue);
         }
 
         const float dx = w / static_cast<float>(count - 1);
