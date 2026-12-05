@@ -373,8 +373,17 @@ void CNetworkServiceTest::shareServiceAuthSanitizationStreamingAndRateLimit() {
     const QByteArray r4 = sendRaw("HEAD / HTTP/1.1\r\nHost: localhost\r\nX-Loaf-Password: s3cr3t\r\n\r\n");
     QVERIFY2(r4.startsWith("HTTP/1.1 429 "), r4.constData());
 
+    // 4. Stopping share while multiple clients are connected must not invalidate the client map.
+    std::array<QTcpSocket, 3> idleClients;
+    for (QTcpSocket& client : idleClients) {
+        client.connectToHost(QHostAddress::LocalHost, port);
+        QVERIFY(client.waitForConnected(2000));
+    }
+    QCoreApplication::processEvents();
+
     svc.stopShare();
     QVERIFY(!svc.isActive());
+    QCoreApplication::processEvents();
 }
 
 QTEST_GUILESS_MAIN(CNetworkServiceTest)

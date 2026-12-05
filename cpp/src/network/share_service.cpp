@@ -23,6 +23,7 @@
 #include <sys/prctl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <utility>
 
 namespace loaf {
 
@@ -229,11 +230,12 @@ namespace loaf {
 
     void CShareService::stopShare() {
         const bool wasActive = isActive();
-        for (auto it = mClients.begin(); it != mClients.end(); ++it) {
+        // Detach the client map before aborting sockets because abort() emits disconnected synchronously.
+        const auto clients = std::exchange(mClients, {});
+        for (auto it = clients.cbegin(); it != clients.cend(); ++it) {
             if (it.key() != nullptr)
                 it.key()->abort();
         }
-        mClients.clear();
         mRequestTimes.clear();
 
         if (mExpiryTimer != nullptr) {
