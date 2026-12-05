@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtMultimedia
+import QtQuick.Pdf
 import app.loaf
 
 // Quick Look (Space): preview images, text/code/markdown, archives, and
@@ -48,16 +50,28 @@ LoafPopup {
         && info.language !== "" && info.language !== "text"
     readonly property bool isMarkdown: info.language === "markdown"
 
-    readonly property bool isAudio: info.kind === "media"
-        && /\.(mp3|flac|wav|ogg|oga|m4a|aac|opus|wma)$/i.test(String(info.name || ""))
+    readonly property bool isAudio: info.kind === "audio" || (info.kind === "media"
+        && /\.(mp3|flac|wav|ogg|oga|m4a|aac|opus|wma|aiff|ape)$/i.test(String(info.name || "")))
+    readonly property bool isVideo: info.kind === "video"
+    readonly property bool isGif: info.kind === "gif"
+    readonly property bool isPdf: info.kind === "pdf"
+    readonly property bool isExcalidraw: info.kind === "excalidraw"
+    readonly property bool isGit: info.kind === "git"
     readonly property bool hasThumb: (info.kind === "thumbnail" || info.kind === "media")
         && quickLookImage.status === Image.Ready
         && (quickLookImage.implicitWidth > 1 || quickLookImage.implicitHeight > 1)
 
     function mediaIcon() {
-        return info.kind === "archive" ? "file-zip" : info.kind === "folder" ? "folder"
-            : (info.kind === "image" ? "image"
-            : (info.kind === "media" ? (isAudio ? "music" : "video") : "file-text"));
+        if (info.kind === "archive") return "file-zip";
+        if (info.kind === "folder") return "folder";
+        if (info.kind === "pdf") return "file-pdf";
+        if (info.kind === "git") return "git-branch";
+        if (info.kind === "excalidraw") return "pen-nib";
+        if (info.kind === "gif") return "file-image";
+        if (info.kind === "image") return "image";
+        if (isAudio) return "music";
+        if (isVideo) return "video";
+        return "file-text";
     }
 
     function fallbackIcon() {
@@ -224,6 +238,7 @@ LoafPopup {
         info = JSON.parse(raw);
         imageFailed = false;
         previewHtml = buildPreviewHtml();
+        Qt.callLater(function() { excalidrawCanvas.requestPaint(); });
         var offset = (instanceIndex % 8) * 28;
         openAt((window.width - width) / 2 + offset, (window.height - height) / 2 + offset);
     }
@@ -379,12 +394,13 @@ LoafPopup {
     }
 
     function buildPreviewHtml() {
-        if (!info || (info.kind !== "text" && info.kind !== "archive"))
+        if (!info || (info.kind !== "text" && info.kind !== "archive"
+            && info.kind !== "folder" && info.kind !== "git"))
             return "";
         if (info.language === "markdown")
             return renderMarkdown(String(info.text || ""));
         var text = String(info.text || "");
-        if (info.kind === "archive")
+        if (info.kind === "archive" || info.kind === "folder" || info.kind === "git")
             return "<pre style=\"margin:0px\">" + escapeHtml(text) + "</pre>";
         if (!isCode)
             return escapeHtml(text);
@@ -484,6 +500,237 @@ LoafPopup {
         }
 
         Item {
+            visible: quickLook.isPdf
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            PdfDocument {
+                id: pdfDocument
+                source: quickLook.isPdf ? (quickLook.info.media_url || "") : ""
+            }
+
+            PdfMultiPageView {
+                anchors.fill: parent
+                document: pdfDocument
+            }
+        }
+
+        Item {
+            visible: quickLook.isGif
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            AnimatedImage {
+                id: gifImage
+                anchors.fill: parent
+                anchors.bottomMargin: 48
+                source: quickLook.isGif ? (quickLook.info.image_url || "") : ""
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+            }
+
+            RowLayout {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 42
+                spacing: 8
+
+                LoafButton {
+                    Layout.preferredWidth: 38
+                    Layout.preferredHeight: 38
+                    icon: gifImage.paused ? "play" : "pause"
+                    onClicked: gifImage.paused = !gifImage.paused
+                }
+                Slider {
+                    Layout.fillWidth: true
+                    from: 0
+                    to: Math.max(1, gifImage.frameCount - 1)
+                    stepSize: 1
+                    value: gifImage.currentFrame
+                    onMoved: gifImage.currentFrame = value
+                }
+            }
+        }
+
+        Item {
+            visible: quickLook.isVideo
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            MediaPlayer {
+                id: videoPlayer
+                source: quickLook.isVideo ? (quickLook.info.media_url || "") : ""
+                audioOutput: AudioOutput {}
+                videoOutput: videoOutput
+            }
+
+            VideoOutput {
+                id: videoOutput
+                anchors.fill: parent
+                anchors.bottomMargin: 48
+                fillMode: VideoOutput.PreserveAspectFit
+            }
+
+            RowLayout {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 42
+                spacing: 8
+
+                LoafButton {
+                    Layout.preferredWidth: 38
+                    Layout.preferredHeight: 38
+                    icon: videoPlayer.playbackState === MediaPlayer.PlayingState ? "pause" : "play"
+                    onClicked: videoPlayer.playbackState === MediaPlayer.PlayingState ? videoPlayer.pause() : videoPlayer.play()
+                }
+                Slider {
+                    Layout.fillWidth: true
+                    from: 0
+                    to: Math.max(1, videoPlayer.duration)
+                    value: videoPlayer.position
+                    onMoved: videoPlayer.position = value
+                }
+                LoafButton {
+                    Layout.preferredWidth: 38
+                    Layout.preferredHeight: 38
+                    icon: videoPlayer.audioOutput.muted ? "speaker-x" : "speaker-high"
+                    onClicked: videoPlayer.audioOutput.muted = !videoPlayer.audioOutput.muted
+                }
+            }
+        }
+
+        Item {
+            visible: quickLook.isAudio
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            MediaPlayer {
+                id: audioPlayer
+                source: quickLook.isAudio ? (quickLook.info.media_url || "") : ""
+                audioOutput: AudioOutput {}
+            }
+
+            ColumnLayout {
+                anchors.centerIn: parent
+                width: Math.min(parent.width - 40, 560)
+                spacing: 12
+
+                LoafIcon {
+                    Layout.alignment: Qt.AlignHCenter
+                    name: "music-note"
+                    size: 64
+                    color: theme.primary
+                }
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: quickLook.info.name || ""
+                    color: theme.textMain
+                    font.pixelSize: theme.fs(16)
+                    font.bold: true
+                    elide: Text.ElideMiddle
+                }
+                Text {
+                    visible: String(quickLook.info.tags || "").length > 0
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.maximumWidth: parent.width
+                    text: String(quickLook.info.tags || "").replace(/\n/g, "  ·  ")
+                    color: theme.textMuted
+                    font.pixelSize: theme.fs(12)
+                    elide: Text.ElideMiddle
+                    horizontalAlignment: Text.AlignHCenter
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    LoafButton {
+                        Layout.preferredWidth: 38
+                        Layout.preferredHeight: 38
+                        icon: audioPlayer.playbackState === MediaPlayer.PlayingState ? "pause" : "play"
+                        onClicked: audioPlayer.playbackState === MediaPlayer.PlayingState ? audioPlayer.pause() : audioPlayer.play()
+                    }
+                    Slider {
+                        Layout.fillWidth: true
+                        from: 0
+                        to: Math.max(1, audioPlayer.duration)
+                        value: audioPlayer.position
+                        onMoved: audioPlayer.position = value
+                    }
+                    LoafButton {
+                        Layout.preferredWidth: 38
+                        Layout.preferredHeight: 38
+                        icon: audioPlayer.audioOutput.muted ? "speaker-x" : "speaker-high"
+                        onClicked: audioPlayer.audioOutput.muted = !audioPlayer.audioOutput.muted
+                    }
+                }
+            }
+        }
+
+        Canvas {
+            id: excalidrawCanvas
+            visible: quickLook.isExcalidraw
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: {
+                var ctx = getContext("2d");
+                ctx.reset();
+                ctx.fillStyle = theme.menuSurface;
+                ctx.fillRect(0, 0, width, height);
+                var data;
+                try { data = JSON.parse(quickLook.info.text || "{}"); } catch (e) { return; }
+                var elements = data.elements || [];
+                if (!elements.length)
+                    return;
+                var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+                for (var i = 0; i < elements.length; ++i) {
+                    var e = elements[i];
+                    if (e.isDeleted) continue;
+                    minX = Math.min(minX, e.x || 0);
+                    minY = Math.min(minY, e.y || 0);
+                    maxX = Math.max(maxX, (e.x || 0) + (e.width || 0));
+                    maxY = Math.max(maxY, (e.y || 0) + (e.height || 0));
+                }
+                var sx = width / Math.max(1, maxX - minX);
+                var sy = height / Math.max(1, maxY - minY);
+                var scale = Math.min(sx, sy) * 0.92;
+                ctx.save();
+                ctx.translate((width - (maxX - minX) * scale) / 2 - minX * scale,
+                              (height - (maxY - minY) * scale) / 2 - minY * scale);
+                ctx.scale(scale, scale);
+                for (var j = 0; j < elements.length; ++j) {
+                    var el = elements[j];
+                    if (el.isDeleted) continue;
+                    var x = el.x || 0, y = el.y || 0;
+                    var w = el.width || 0, h = el.height || 0;
+                    ctx.strokeStyle = el.strokeColor || "#888";
+                    ctx.fillStyle = el.backgroundColor === "transparent" ? "transparent" : (el.backgroundColor || "transparent");
+                    ctx.lineWidth = Math.max(1, el.strokeWidth || 1) / scale;
+                    ctx.beginPath();
+                    if (el.type === "ellipse") ctx.ellipse(x + w / 2, y + h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, 0, Math.PI * 2);
+                    else if (el.type === "diamond") {
+                        ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w, y + h / 2);
+                        ctx.lineTo(x + w / 2, y + h); ctx.lineTo(x, y + h / 2); ctx.closePath();
+                    } else if (el.type === "line" || el.type === "arrow") {
+                        var pts = el.points || [[0, 0], [w, h]];
+                        ctx.moveTo(x + pts[0][0], y + pts[0][1]);
+                        for (var k = 1; k < pts.length; ++k) ctx.lineTo(x + pts[k][0], y + pts[k][1]);
+                    } else ctx.rect(x, y, w, h);
+                    if (ctx.fillStyle !== "transparent") ctx.fill();
+                    ctx.stroke();
+                    if (el.type === "text" && el.text) {
+                        ctx.fillStyle = el.strokeColor || "#888";
+                        ctx.font = ((el.fontSize || 20) + "px sans-serif");
+                        ctx.fillText(el.text, x, y + (el.fontSize || 20));
+                    }
+                }
+                ctx.restore();
+            }
+        }
+
+        Item {
             visible: quickLook.info.kind === "image" || quickLook.hasThumb
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -517,6 +764,7 @@ LoafPopup {
         Flickable {
             id: previewFlick
             visible: quickLook.info.kind === "text" || quickLook.info.kind === "archive"
+                || quickLook.info.kind === "folder" || quickLook.info.kind === "git"
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -544,6 +792,9 @@ LoafPopup {
 
         ColumnLayout {
             visible: quickLook.info.kind !== "image" && quickLook.info.kind !== "text" && quickLook.info.kind !== "archive"
+                && quickLook.info.kind !== "folder" && quickLook.info.kind !== "git"
+                && quickLook.info.kind !== "pdf" && quickLook.info.kind !== "gif" && quickLook.info.kind !== "video"
+                && quickLook.info.kind !== "audio" && quickLook.info.kind !== "excalidraw"
                 && !quickLook.hasThumb
             Layout.fillWidth: true
             Layout.fillHeight: true
