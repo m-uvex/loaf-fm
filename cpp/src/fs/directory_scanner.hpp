@@ -34,6 +34,8 @@ namespace loaf {
         bool          thumbable  = false;
         std::string   detail;
         std::string   displayName;
+        std::string   customIconSpec  = {};
+        std::string   customIconImage = {};
 
         bool          operator==(const SFileEntry&) const = default;
     };

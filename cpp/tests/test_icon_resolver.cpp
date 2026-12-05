@@ -1,9 +1,14 @@
 #include "../src/desktop/icon_resolver.hpp"
+#include "../src/desktop/thumbnail_provider.hpp"
 
+#include "qdir.h"
+#include "qfile.h"
 #include "qtemporarydir.h"
 #include "qtest.h"
 
+#include <chrono>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -18,6 +23,8 @@ class CIconResolverTest : public QObject {
     void installedThemesAreLoadable();
     void resolvesOnThisMachine();
     void copiesGetDistinctNames();
+    void iconCacheIsBoundedByLru();
+    void thumbnailDiskCacheEvictsOldest();
 };
 
 void CIconResolverTest::fallbackOrder() {
@@ -44,8 +51,10 @@ void CIconResolverTest::indexParsingAndSizes() {
 }
 
 void CIconResolverTest::installedThemesAreLoadable() {
-    for (const auto& [id, _name] : CIconResolver::installedThemes())
+    for (const auto& [id, displayName] : CIconResolver::installedThemes()) {
+        (void)displayName;
         QVERIFY2(CIconResolver::loadTheme(id).has_value(), id.c_str());
+    }
 }
 
 void CIconResolverTest::resolvesOnThisMachine() {
@@ -74,6 +83,41 @@ void CIconResolverTest::copiesGetDistinctNames() {
     std::ifstream in(*a, std::ios::binary);
     std::string   bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     QCOMPARE(bytes, std::string("img"));
+}
+
+void CIconResolverTest::iconCacheIsBoundedByLru() {
+    CIconResolver::clearCache();
+    for (int i = 0; i < 2300; ++i)
+        (void)CIconResolver::resolve("nonexistent-theme-for-lru-test", std::format("missing-icon-{}", i), 48);
+    QVERIFY(CIconResolver::cacheSize() <= 2048U);
+    QCOMPARE(CIconResolver::cacheSize(), std::size_t{2048});
+}
+
+void CIconResolverTest::thumbnailDiskCacheEvictsOldest() {
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    const std::filesystem::path root(tempDir.path().toStdString());
+    const std::filesystem::path normalDir = root / "normal";
+    std::filesystem::create_directories(normalDir);
+
+    const auto now = std::filesystem::file_time_type::clock::now();
+    for (int i = 0; i < 6; ++i) {
+        const auto        p = normalDir / std::format("thumb{}.png", i);
+        std::ofstream     out(p, std::ios::binary);
+        const std::string payload(1024, static_cast<char>('a' + i));
+        out.write(payload.data(), static_cast<std::streamsize>(payload.size()));
+        out.close();
+        std::filesystem::last_write_time(p, now - std::chrono::seconds(60 - i * 10));
+    }
+
+    // 6 KiB total -> cap at 4 KiB, evict oldest down to 2 KiB (keeps newest 2: thumb4, thumb5).
+    CThumbnailProvider::evictCache(QString::fromStdString(root.string()), 4096, 2048);
+    QVERIFY(!std::filesystem::exists(normalDir / "thumb0.png"));
+    QVERIFY(!std::filesystem::exists(normalDir / "thumb1.png"));
+    QVERIFY(!std::filesystem::exists(normalDir / "thumb2.png"));
+    QVERIFY(!std::filesystem::exists(normalDir / "thumb3.png"));
+    QVERIFY(std::filesystem::exists(normalDir / "thumb4.png"));
+    QVERIFY(std::filesystem::exists(normalDir / "thumb5.png"));
 }
 
 QTEST_MAIN(CIconResolverTest)

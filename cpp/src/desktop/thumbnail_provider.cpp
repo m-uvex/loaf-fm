@@ -4,6 +4,7 @@
 #include "qcryptographichash.h"
 #include "qdatetime.h"
 #include "qdir.h"
+#include "qdiriterator.h"
 #include "qfile.h"
 #include "qfileinfo.h"
 #include "qimagereader.h"
@@ -18,7 +19,9 @@
 #include "qthread.h"
 #include "qwaitcondition.h"
 
+#include <algorithm>
 #include <cstring>
+#include <vector>
 
 namespace loaf {
     namespace {
@@ -145,12 +148,14 @@ namespace loaf {
             return args;
         }
 
-        QMutex            gInflightMutex;
-        QWaitCondition    gInflightDone;
-        QSet<QString>     gInflight;
-        std::atomic<bool> gShutdown{false};
+        QMutex                     gInflightMutex;
+        QWaitCondition             gInflightDone;
+        QSet<QString>              gInflight;
+        std::atomic<std::uint64_t> gThumbnailStoreCount{0};
+        std::atomic<bool>          gThumbnailEvictRunning{false};
+        constexpr std::uint64_t    kEvictEveryNStores = 256;
 
-        QByteArray        glibFileUri(const QByteArray& rawPath) {
+        QByteArray                 glibFileUri(const QByteArray& rawPath) {
             static constexpr const char* kSafe = "-_.!~*'()/&=:@+$,";
             QByteArray                   out("file://");
             for (const char raw : rawPath) {
@@ -208,11 +213,13 @@ namespace loaf {
 
         class CThumbnailWork {
           public:
-            CThumbnailWork(const QByteArray& rawPath, const QSize& requested, bool cover, bool roundCorners, const std::atomic<bool>& cancelled) :
-                mRawPath(rawPath), mPath(QFile::decodeName(rawPath)), mRequested(requested), mCover(cover), mRoundCorners(roundCorners), mCancelled(cancelled) {}
+            CThumbnailWork(const QByteArray& rawPath, const QSize& requested, bool cover, bool roundCorners, const std::atomic<bool>& cancelled,
+                           const std::atomic<bool>& shutdown) :
+                mRawPath(rawPath), mPath(QFile::decodeName(rawPath)), mRequested(requested), mCover(cover), mRoundCorners(roundCorners), mCancelled(cancelled),
+                mShutdown(shutdown) {}
 
             [[nodiscard]] bool stopped() const {
-                return mCancelled.load() || gShutdown.load();
+                return mCancelled.load(std::memory_order_relaxed) || mShutdown.load(std::memory_order_relaxed);
             }
 
             QImage  mImage;
@@ -389,10 +396,16 @@ namespace loaf {
                 if (!out.open(QIODevice::WriteOnly))
                     return;
                 out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-                if (img.save(&out, "PNG"))
+                if (img.save(&out, "PNG")) {
                     out.commit();
-                else
+                    const std::uint64_t count = gThumbnailStoreCount.fetch_add(1, std::memory_order_relaxed) + 1;
+                    if (count % kEvictEveryNStores == 0 && !gThumbnailEvictRunning.exchange(true, std::memory_order_acq_rel)) {
+                        CThumbnailProvider::evictCache(cacheRoot());
+                        gThumbnailEvictRunning.store(false, std::memory_order_release);
+                    }
+                } else {
                     out.cancelWriting();
+                }
             }
 
             void loadPlain(const QFileInfo& info) {
@@ -441,6 +454,7 @@ namespace loaf {
             bool                     mCover        = false;
             bool                     mRoundCorners = false;
             const std::atomic<bool>& mCancelled;
+            const std::atomic<bool>& mShutdown;
         };
 
         QByteArray pathFromId(const QString& id) {
@@ -451,25 +465,30 @@ namespace loaf {
 
     } // namespace
 
-    CThumbnailProvider::CThumbnailProvider() {
+    CThumbnailProvider::CThumbnailProvider() : mShutdown(std::make_shared<std::atomic<bool>>(false)) {
         mPool.setMaxThreadCount(qBound(1, QThread::idealThreadCount() / 2, 2));
         mPool.setExpiryTimeout(30000);
     }
 
     CThumbnailProvider::~CThumbnailProvider() {
-        gShutdown.store(true);
+        mShutdown->store(true, std::memory_order_seq_cst);
+        {
+            QMutexLocker lock(&gInflightMutex);
+            gInflightDone.wakeAll();
+        }
         mPool.clear();
         mPool.waitForDone();
     }
 
-    CThumbnailRunnable::CThumbnailRunnable(const QByteArray& rawPath, const QSize& requestedSize, bool cover, bool roundCorners, std::shared_ptr<std::atomic<bool>> cancelled) :
-        mRawPath(rawPath), mRequestedSize(requestedSize), mCover(cover), mRoundCorners(roundCorners), mCancelled(std::move(cancelled)) {
+    CThumbnailRunnable::CThumbnailRunnable(const QByteArray& rawPath, const QSize& requestedSize, bool cover, bool roundCorners, std::shared_ptr<std::atomic<bool>> cancelled,
+                                           std::shared_ptr<std::atomic<bool>> shutdown) :
+        mRawPath(rawPath), mRequestedSize(requestedSize), mCover(cover), mRoundCorners(roundCorners), mCancelled(std::move(cancelled)), mShutdown(std::move(shutdown)) {
         setAutoDelete(true);
     }
 
     void CThumbnailRunnable::run() {
-        CThumbnailWork work(mRawPath, mRequestedSize, mCover, mRoundCorners, *mCancelled);
-        if (!mCancelled->load() && !gShutdown.load())
+        CThumbnailWork work(mRawPath, mRequestedSize, mCover, mRoundCorners, *mCancelled, *mShutdown);
+        if (!mCancelled->load(std::memory_order_relaxed) && !mShutdown->load(std::memory_order_relaxed))
             work.produce();
         Q_EMIT done(work.mImage, work.mError);
     }
@@ -479,10 +498,51 @@ namespace loaf {
         auto*      response     = new CThumbnailResponse(cancelled);
         const bool cover        = id.contains(QLatin1StringView("/cover"));
         const bool roundCorners = id.endsWith(QLatin1StringView("/round"));
-        auto*      runnable     = new CThumbnailRunnable(pathFromId(id), requestedSize, cover, roundCorners, cancelled);
+        auto*      runnable     = new CThumbnailRunnable(pathFromId(id), requestedSize, cover, roundCorners, cancelled, mShutdown);
         QObject::connect(runnable, &CThumbnailRunnable::done, response, &CThumbnailResponse::handleDone, Qt::QueuedConnection);
         mPool.start(runnable);
         return response;
+    }
+
+    void CThumbnailProvider::evictCache(const QString& root, qint64 maxBytes, qint64 targetBytes) {
+        if (root.isEmpty() || maxBytes <= 0)
+            return;
+        const qint64 effectiveTarget = std::clamp<qint64>(targetBytes, 0, maxBytes);
+
+        struct SCachedEntry {
+            QString path;
+            qint64  mtime = 0;
+            qint64  size  = 0;
+        };
+
+        std::vector<SCachedEntry>    entries;
+        qint64                       totalBytes = 0;
+
+        static constexpr const char* kSubDirs[] = {"normal", "large", "x-large", "xx-large", "fail/loaf-1.0"};
+        for (const char* sub : kSubDirs) {
+            const QString dirPath = root + QLatin1Char('/') + QLatin1StringView(sub);
+            QDirIterator  it(dirPath, {QStringLiteral("*.png")}, QDir::Files);
+            while (it.hasNext()) {
+                it.next();
+                const QFileInfo fi = it.fileInfo();
+                const qint64    sz = fi.size();
+                if (sz <= 0)
+                    continue;
+                totalBytes += sz;
+                entries.push_back(SCachedEntry{fi.absoluteFilePath(), fi.lastModified().toMSecsSinceEpoch(), sz});
+            }
+        }
+
+        if (totalBytes <= maxBytes)
+            return;
+
+        std::ranges::sort(entries, [](const SCachedEntry& a, const SCachedEntry& b) { return a.mtime < b.mtime; });
+        for (const SCachedEntry& entry : entries) {
+            if (totalBytes <= effectiveTarget)
+                break;
+            if (QFile::remove(entry.path))
+                totalBytes -= entry.size;
+        }
     }
 
 } // namespace loaf

@@ -17,6 +17,7 @@
 #include <format>
 #include <fstream>
 #include <functional>
+#include <list>
 #include <mutex>
 #include <set>
 #include <sstream>
@@ -100,16 +101,20 @@ namespace loaf {
             }
         };
 
-        std::mutex                                                        gThemesMutex;
-        std::unordered_map<std::string, std::optional<SIconTheme>>        gThemesCache;
+        constexpr std::size_t                                      kMaxIconCacheEntries = 2048;
 
-        std::mutex                                                        gIconCacheMutex;
-        std::unordered_map<SIconCacheKey, std::string, SIconCacheKeyHash> gIconCache;
+        std::mutex                                                 gThemesMutex;
+        std::unordered_map<std::string, std::optional<SIconTheme>> gThemesCache;
 
-        std::mutex                                                        gSystemThemeMutex;
-        std::optional<std::string>                                        gSystemTheme;
+        using TIconLruList = std::list<std::pair<SIconCacheKey, std::string>>;
+        std::mutex                                                                   gIconCacheMutex;
+        TIconLruList                                                                 gIconCacheLru;
+        std::unordered_map<SIconCacheKey, TIconLruList::iterator, SIconCacheKeyHash> gIconCacheIndex;
 
-        std::optional<std::filesystem::path>                              lookupIn(const SIconTheme& theme, std::string_view name, std::uint32_t size) {
+        std::mutex                                                                   gSystemThemeMutex;
+        std::optional<std::string>                                                   gSystemTheme;
+
+        std::optional<std::filesystem::path>                                         lookupIn(const SIconTheme& theme, std::string_view name, std::uint32_t size) {
             std::error_code ec;
             for (const SIconSubDir& dir : theme.dirs) {
                 if (!CIconResolver::matchesSize(dir, size))
@@ -485,8 +490,10 @@ namespace loaf {
         const SIconCacheKey key{std::string(theme), std::string(name), size};
         {
             std::scoped_lock lock(gIconCacheMutex);
-            if (const auto it = gIconCache.find(key); it != gIconCache.end())
-                return it->second;
+            if (const auto it = gIconCacheIndex.find(key); it != gIconCacheIndex.end()) {
+                gIconCacheLru.splice(gIconCacheLru.begin(), gIconCacheLru, it->second);
+                return it->second->second;
+            }
         }
 
         std::optional<std::filesystem::path> found;
@@ -514,7 +521,17 @@ namespace loaf {
 
         const std::string url = found ? ("file://" + CTrashService::encodePath(*found)) : std::string{};
         std::scoped_lock  lock(gIconCacheMutex);
-        gIconCache.emplace(key, url);
+        if (const auto it = gIconCacheIndex.find(key); it != gIconCacheIndex.end()) {
+            it->second->second = url;
+            gIconCacheLru.splice(gIconCacheLru.begin(), gIconCacheLru, it->second);
+        } else {
+            gIconCacheLru.emplace_front(key, url);
+            gIconCacheIndex.emplace(gIconCacheLru.front().first, gIconCacheLru.begin());
+            while (gIconCacheLru.size() > kMaxIconCacheEntries) {
+                gIconCacheIndex.erase(gIconCacheLru.back().first);
+                gIconCacheLru.pop_back();
+            }
+        }
         return url;
     }
 
@@ -523,13 +540,15 @@ namespace loaf {
         std::vector<std::pair<std::string, std::string>> out;
         std::error_code                                  ec;
         for (const auto& base : baseDirs()) {
+            ec.clear();
             std::filesystem::directory_iterator it(base, ec);
-            if (ec)
-                continue;
-            for (const auto& entry : it) {
-                const std::string id    = entry.path().filename().string();
-                const auto        index = entry.path() / "index.theme";
-                if (seen.contains(id) || !std::filesystem::is_regular_file(index, ec) || ec)
+            while (!ec && it != std::filesystem::directory_iterator{}) {
+                const auto entryPath = it->path();
+                it.increment(ec);
+                const std::string id    = entryPath.filename().string();
+                const auto        index = entryPath / "index.theme";
+                std::error_code   regEc;
+                if (seen.contains(id) || !std::filesystem::is_regular_file(index, regEc) || regEc)
                     continue;
                 seen.insert(id);
                 const auto dirs   = iniValue(index, "[Icon Theme]", "Directories");
@@ -552,12 +571,12 @@ namespace loaf {
         std::error_code       ec;
         for (const auto& root : loaded->roots) {
             for (const auto& dir : loaded->dirs) {
+                ec.clear();
                 std::filesystem::directory_iterator it(root / dir.path, ec);
-                if (ec)
-                    continue;
-                for (const auto& entry : it) {
-                    const std::string filename = entry.path().filename().string();
-                    const std::size_t dot      = filename.rfind('.');
+                while (!ec && it != std::filesystem::directory_iterator{}) {
+                    const std::string filename = it->path().filename().string();
+                    it.increment(ec);
+                    const std::size_t dot = filename.rfind('.');
                     if (dot == std::string::npos)
                         continue;
                     const std::string_view stem = std::string_view(filename).substr(0, dot);
@@ -581,6 +600,17 @@ namespace loaf {
             return *gSystemTheme;
         gSystemTheme = detectSystemTheme();
         return *gSystemTheme;
+    }
+
+    std::size_t CIconResolver::cacheSize() {
+        std::scoped_lock lock(gIconCacheMutex);
+        return gIconCacheLru.size();
+    }
+
+    void CIconResolver::clearCache() {
+        std::scoped_lock lock(gIconCacheMutex);
+        gIconCacheIndex.clear();
+        gIconCacheLru.clear();
     }
 
     namespace {
@@ -612,6 +642,13 @@ namespace loaf {
         }
 
     } // namespace
+
+    std::unordered_map<std::string, std::string> CCustomIconStore::snapshot() {
+        std::scoped_lock lock(gCustomIconsMutex);
+        if (!gCustomIconsCache)
+            gCustomIconsCache = loadCustomIcons();
+        return *gCustomIconsCache;
+    }
 
     std::optional<std::string> CCustomIconStore::get(std::string_view path) {
         const auto      val = rawCustomIcon(path);

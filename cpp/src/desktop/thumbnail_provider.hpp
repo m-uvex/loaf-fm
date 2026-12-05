@@ -21,7 +21,8 @@ namespace loaf {
     class CThumbnailRunnable : public QObject, public QRunnable {
         Q_OBJECT
       public:
-        CThumbnailRunnable(const QByteArray& rawPath, const QSize& requestedSize, bool cover, bool roundCorners, std::shared_ptr<std::atomic<bool>> cancelled);
+        CThumbnailRunnable(const QByteArray& rawPath, const QSize& requestedSize, bool cover, bool roundCorners, std::shared_ptr<std::atomic<bool>> cancelled,
+                           std::shared_ptr<std::atomic<bool>> shutdown);
         void run() override;
 
       Q_SIGNALS:
@@ -33,6 +34,7 @@ namespace loaf {
         bool                               mCover        = false;
         bool                               mRoundCorners = false;
         std::shared_ptr<std::atomic<bool>> mCancelled;
+        std::shared_ptr<std::atomic<bool>> mShutdown;
     };
 
     // Registered on QQmlEngine via addImageProvider("thumb", new CThumbnailProvider()); engine takes ownership.
@@ -42,8 +44,12 @@ namespace loaf {
         ~CThumbnailProvider() override;
         QQuickImageResponse* requestImageResponse(const QString& id, const QSize& requestedSize) override;
 
+        // Evicts oldest cached thumbnails under root when total size exceeds maxBytes, down to targetBytes.
+        static void evictCache(const QString& root, qint64 maxBytes = 256LL * 1024 * 1024, qint64 targetBytes = 200LL * 1024 * 1024);
+
       private:
-        QThreadPool mPool;
+        QThreadPool                        mPool;
+        std::shared_ptr<std::atomic<bool>> mShutdown;
     };
 
 } // namespace loaf
