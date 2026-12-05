@@ -1,4 +1,4 @@
-name: "Release Packages"
+name: "Nix Release"
 
 on:
   push:
@@ -15,57 +15,53 @@ permissions:
   contents: write
 
 jobs:
-  build-and-package:
-    name: Build Linux Release Packages
+  nix-release:
+    name: Build, Verify & Cache NixOS Release
     runs-on: ubuntu-24.04
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/determinate-nix-action@v3
 
-      - name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@v3
+      - name: Setup Cachix
+        if: env.CACHIX_AUTH_TOKEN != ''
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        uses: cachix/cachix-action@v15
+        with:
+          name: ${{ vars.CACHIX_CACHE_NAME || 'loaf-fm' }}
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-      - name: Install packaging tools
+      - name: Run Nix flake checks
+        run: nix flake check --print-build-logs
+
+      - name: Build Nix package & smoke test
         run: |
-          sudo apt-get update
-          sudo apt-get install -y desktop-file-utils rpm dpkg-dev zstd libfuse2
-
-      - name: Build production binary
-        run: nix develop --command bash -lc 'cmake --preset production && cmake --build --preset production -- -j 2'
-
-      - name: Build distribution packages
-        run: nix develop --command bash packaging/build-packages.sh
-
-      - name: Build standalone AppImage
-        run: nix develop --command bash packaging/build-appimage.sh
+          nix build .#packages.x86_64-linux.default --print-build-logs
+          TMPHOME="$(mktemp -d)"
+          QT_QPA_PLATFORM=offscreen QT_QUICK_CONTROLS_STYLE=Basic LOAF_AUTOCLOSE=1 \
+            HOME="$TMPHOME" XDG_CONFIG_HOME="$TMPHOME/.config" XDG_DATA_HOME="$TMPHOME/.local/share" \
+            XDG_CACHE_HOME="$TMPHOME/.cache" ./result/bin/loaf --new-window /tmp
 
       - name: Determine tag name
         id: tag
         run: |
           if [ -n "${{ github.event.inputs.tag_name }}" ]; then
-            echo "tag=${{ github.event.inputs.tag_name }}" >> $GITHUB_OUTPUT
+            echo "tag=${{ github.event.inputs.tag_name }}" >> "$GITHUB_OUTPUT"
           elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+            echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
           else
             VERSION=$(grep -m1 -E '^\s*VERSION\s+[0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt | awk '{print $2}')
-            echo "tag=v${VERSION}" >> $GITHUB_OUTPUT
+            echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Create GitHub Release and Upload Assets
+      - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
           name: "Loaf ${{ steps.tag.outputs.tag }}"
           draft: false
           prerelease: false
-          files: |
-            packaging/dist/loaf_*.deb
-            packaging/dist/loaf-*.rpm
-            packaging/dist/loaf-*.pkg.tar.zst
-            packaging/dist/loaf-*.tar.gz
-            packaging/dist/loaf-v*-linux-x86_64
-            packaging/dist/Loaf-*.AppImage
-            packaging/dist/SHA256SUMS
+          generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

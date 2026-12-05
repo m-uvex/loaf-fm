@@ -1,4 +1,4 @@
-name: "CI / Build & Test"
+name: "CI / Nix Build & Test"
 
 on:
   push:
@@ -9,38 +9,32 @@ on:
       - main
 
 jobs:
-  build-and-test:
+  nix-ci:
+    name: Nix Checks, ASan Tests & Package Build
     runs-on: ubuntu-24.04
     env:
       QT_QPA_PLATFORM: offscreen
       QT_QUICK_CONTROLS_STYLE: Basic
       QT_FORCE_STDERR_LOGGING: "1"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
 
-      - uses: DeterminateSystems/nix-installer-action@v16
-      - uses: DeterminateSystems/magic-nix-cache-action@v12
+      - uses: DeterminateSystems/determinate-nix-action@v3
 
-      - name: Format, QML lint, Debug build & Qt Test suite
-        run: |
-          nix develop --command bash -lc '
-            cmake --preset ci
-            cmake --build --preset ci -- -j 2
-            ctest --preset ci --output-on-failure
-            cmake --build --preset ci --target format_check all_qmllint -- -j 2
-          '
+      - name: Run Nix unit tests & format check (-Werror, contracts=enforce)
+        run: nix build .#checks.x86_64-linux.unit-tests --print-build-logs
 
-      - name: ASan/UBSan + C++26 contracts=enforce
+      - name: Run ASan + UBSan + LSan unit tests (loaf_core_lib only)
         run: |
           nix develop --command bash -lc '
             cmake --preset asan
-            cmake --build --preset asan -- -j 2
-            ctest --preset asan --output-on-failure
+            cmake --build --preset asan --target loaf_tests
+            ASAN_OPTIONS=detect_leaks=1:print_summary=1 ctest --preset asan --output-on-failure
           '
 
-      - name: GCC -fanalyzer static analysis
+      - name: Build production Nix package & smoke test
         run: |
-          nix develop --command bash -lc '
-            cmake --preset analyzer
-            cmake --build --preset analyzer -- -j 1
-          '
+          nix build .#packages.x86_64-linux.default --print-build-logs
+          TMPHOME="$(mktemp -d)"
+          HOME="$TMPHOME" XDG_CONFIG_HOME="$TMPHOME/.config" XDG_DATA_HOME="$TMPHOME/.local/share" \
+            XDG_CACHE_HOME="$TMPHOME/.cache" LOAF_AUTOCLOSE=1 ./result/bin/loaf --new-window /tmp

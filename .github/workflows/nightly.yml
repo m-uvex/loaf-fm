@@ -1,4 +1,4 @@
-name: "Nightly Release"
+name: "Nightly Nix Build"
 
 on:
   push:
@@ -9,163 +9,14 @@ on:
 permissions:
   contents: write
 
-env:
-  LOAF_CHANNEL: nightly
-
 jobs:
-  build-and-test-nightly:
-    name: Build & Verify Nightly
+  nix-nightly:
+    name: Build, Verify & Cache Nix Nightly
     runs-on: ubuntu-24.04
 
-    outputs:
-      commit: ${{ steps.find_commit.outputs.commit }}
-      short: ${{ steps.find_commit.outputs.short }}
-      subject: ${{ steps.find_commit.outputs.subject }}
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 5
-
-      - name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@v3
-
-      - name: Install packaging tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y desktop-file-utils rpm dpkg-dev zstd libfuse2
-
-      - name: Find latest working commit
-        id: find_commit
-        run: |
-          COMMITS=$(git rev-list --max-count=5 HEAD)
-          CHOSEN=""
-
-          for COMMIT in $COMMITS; do
-            SHORT=$(git rev-parse --short "$COMMIT")
-            SUBJECT=$(git log -1 --pretty=format:'%s' "$COMMIT")
-            echo "::group::Testing commit $SHORT: $SUBJECT"
-
-            git checkout -f "$COMMIT"
-
-            if ! nix develop --command bash -lc 'cmake --preset production && cmake --build --preset production -- -j 2'; then
-              echo "Commit $SHORT failed production compilation"
-              echo "::endgroup::"
-              continue
-            fi
-
-            rm -f /tmp/loaf-smoke.log
-            if ! nix develop --command bash -lc 'QT_QPA_PLATFORM=offscreen LOAF_AUTOCLOSE=1 ./build/production/loaf --new-window /tmp > /tmp/loaf-smoke.log 2>&1'; then
-              echo "Commit $SHORT crashed or exited with error during startup:"
-              cat /tmp/loaf-smoke.log || true
-              echo "::endgroup::"
-              continue
-            fi
-
-            if grep -Ei "fatal|QQmlApplicationEngine failed to load component|segmentation fault|Type not registered with QtDBus" /tmp/loaf-smoke.log; then
-              echo "Commit $SHORT ran but encountered fatal QML or runtime errors:"
-              cat /tmp/loaf-smoke.log
-              echo "::endgroup::"
-              continue
-            fi
-
-            echo "Commit $SHORT verified functional and running!"
-            echo "::endgroup::"
-            CHOSEN="$COMMIT"
-            break
-          done
-
-          if [ -z "$CHOSEN" ]; then
-            echo "Error: None of the checked commits passed the smoke test!"
-            exit 1
-          fi
-
-          echo "commit=$CHOSEN" >> $GITHUB_OUTPUT
-          echo "short=$(git rev-parse --short $CHOSEN)" >> $GITHUB_OUTPUT
-          echo "subject=$(git log -1 --pretty=format:'%s' $CHOSEN)" >> $GITHUB_OUTPUT
-          {
-            echo 'message<<LOAFMSG'
-            git log -1 --pretty=%B "$CHOSEN"
-            echo LOAFMSG
-          } >> $GITHUB_OUTPUT
-
-      - name: Checkout verified commit
-        run: |
-          git checkout -f ${{ steps.find_commit.outputs.commit }}
-
-      - name: Build distribution packages
-        run: |
-          nix develop --command bash packaging/build-packages.sh
-          nix develop --command bash packaging/build-appimage.sh
-
-      - name: Stage canonical nightly assets
-        run: |
-          cd packaging/dist
-          DEB_FILE=$(ls -1 loaf_*_amd64.deb 2>/dev/null | grep -v 'nightly' | head -n1)
-          RPM_FILE=$(ls -1 loaf-*.rpm 2>/dev/null | grep -v 'nightly' | head -n1)
-          PKG_FILE=$(ls -1 loaf-*-x86_64.pkg.tar.zst 2>/dev/null | grep -v 'nightly' | head -n1)
-          TAR_FILE=$(ls -1 loaf-*-linux-x86_64.tar.gz 2>/dev/null | grep -v 'nightly' | head -n1)
-          BIN_FILE=$(ls -1 loaf-v*-linux-x86_64 2>/dev/null | grep -v 'nightly' | head -n1)
-          APPIMAGE_FILE=$(ls -1 Loaf-*-x86_64.AppImage 2>/dev/null | grep -v 'nightly' | head -n1)
-
-          [ -n "$DEB_FILE" ] && cp -f "$DEB_FILE" loaf_nightly_amd64.deb
-          [ -n "$RPM_FILE" ] && cp -f "$RPM_FILE" loaf-nightly.x86_64.rpm
-          [ -n "$PKG_FILE" ] && cp -f "$PKG_FILE" loaf-nightly-x86_64.pkg.tar.zst
-          [ -n "$TAR_FILE" ] && cp -f "$TAR_FILE" loaf-nightly-linux-x86_64.tar.gz
-          [ -n "$BIN_FILE" ] && cp -f "$BIN_FILE" loaf-nightly-linux-x86_64
-          [ -n "$APPIMAGE_FILE" ] && cp -f "$APPIMAGE_FILE" Loaf-nightly-x86_64.AppImage
-
-          sha256sum loaf* Loaf* > SHA256SUMS
-
-      - name: Update git nightly tag
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag -f nightly ${{ steps.find_commit.outputs.commit }}
-          git push -f origin nightly || true
-
-      - name: Publish Nightly GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: nightly
-          target_commitish: ${{ steps.find_commit.outputs.commit }}
-          name: "Loaf Nightly (${{ steps.find_commit.outputs.short }})"
-          body: |
-            ## What changed
-
-            Rolling nightly of commit [${{ steps.find_commit.outputs.short }}](https://github.com/m-uvex/loaf-fm/commit/${{ steps.find_commit.outputs.commit }}) on `main`:
-
-            ${{ steps.find_commit.outputs.message }}
-
-            This build was compiled in production mode and passed an automated startup smoke test before publishing.
-          draft: false
-          prerelease: true
-          make_latest: false
-          files: |
-            packaging/dist/loaf_*.deb
-            packaging/dist/loaf-*.rpm
-            packaging/dist/loaf-*.pkg.tar.zst
-            packaging/dist/loaf-*.tar.gz
-            packaging/dist/loaf-v*-linux-x86_64
-            packaging/dist/loaf-nightly-linux-x86_64
-            packaging/dist/Loaf-*.AppImage
-            packaging/dist/SHA256SUMS
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  nix-cachix:
-    name: Build & Cache Nix Flake
-    needs: build-and-test-nightly
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout verified commit
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.build-and-test-nightly.outputs.commit }}
-
-      - name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@v3
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/determinate-nix-action@v3
 
       - name: Setup Cachix
         if: env.CACHIX_AUTH_TOKEN != ''
@@ -176,5 +27,25 @@ jobs:
           name: ${{ vars.CACHIX_CACHE_NAME || 'loaf-fm' }}
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-      - name: Build Nix Package
-        run: nix build .#packages.x86_64-linux.default --print-build-logs
+      - name: Run Nix unit tests & build package
+        run: |
+          nix build .#checks.x86_64-linux.unit-tests --print-build-logs
+          nix build .#packages.x86_64-linux.default --print-build-logs
+
+      - name: Startup smoke test
+        run: |
+          TMPHOME="$(mktemp -d)"
+          QT_QPA_PLATFORM=offscreen QT_QUICK_CONTROLS_STYLE=Basic QT_FORCE_STDERR_LOGGING=1 LOAF_AUTOCLOSE=1 \
+            HOME="$TMPHOME" XDG_CONFIG_HOME="$TMPHOME/.config" XDG_DATA_HOME="$TMPHOME/.local/share" \
+            XDG_CACHE_HOME="$TMPHOME/.cache" ./result/bin/loaf --new-window /tmp > /tmp/loaf-smoke.log 2>&1
+          if grep -Ei "fatal|QQmlApplicationEngine failed to load component|segmentation fault|Type not registered with QtDBus" /tmp/loaf-smoke.log; then
+            cat /tmp/loaf-smoke.log
+            exit 1
+          fi
+
+      - name: Update git nightly tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -f nightly HEAD
+          git push -f origin nightly
