@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../desktop/mime_matcher.hpp"
+#include "../desktop/portal_service.hpp"
 #include "directory_scanner.hpp"
 #include "folder_watcher.hpp"
 #include "size_totals.hpp"
@@ -60,7 +62,6 @@ namespace loaf {
     // Ownership: QML-parented when instantiated in FilePane / PickerWindow, or C++-parented in tests.
     class CFilePaneModel : public QAbstractListModel {
         Q_OBJECT
-        QML_NAMED_ELEMENT(LoafEngine)
 
         // Snake-case QML API matching qml/FilePane.qml, qml/main.qml, qml/PickerWindow.qml.
         Q_PROPERTY(QString current_path READ currentPath NOTIFY current_pathChanged)
@@ -346,7 +347,8 @@ namespace loaf {
         bool                                                                          mSearching      = false;
         int                                                                           mMetaRevision   = 0;
         bool                                                                          mDirsOnlyPicker = false;
-        std::vector<std::string>                                                      mPickerPatterns;
+        std::optional<portal::SFilter>                                                mPickerFilter;
+        std::optional<CMimeFilterMatcher>                                             mPickerMimeMatcher;
 
         std::vector<EntryPtr>                                                         mAllRows;
         std::vector<EntryPtr>                                                         mVisibleRows;

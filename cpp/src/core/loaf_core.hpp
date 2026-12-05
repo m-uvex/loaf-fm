@@ -25,7 +25,6 @@ namespace loaf {
     // Ownership: QML-parented when instantiated in the root window, or C++-parented in tests.
     class CLoafCore : public QObject {
         Q_OBJECT
-        QML_NAMED_ELEMENT(LoafCore)
 
         Q_PROPERTY(QString version READ version CONSTANT)
         Q_PROPERTY(QString channel READ channel CONSTANT)
@@ -334,6 +333,7 @@ namespace loaf {
         std::vector<SDrive>          mDrives;
         std::vector<SNetworkProfile> mNetworkProfiles;
         CUndoStack                   mUndoStack;
+        bool                         mUndoBusy = false;
         std::int64_t                 mNextOpId = 1;
         std::vector<SActiveOp>       mActiveOps;
         std::vector<SActiveShare>    mActiveShares;

@@ -8,7 +8,9 @@
 #include "qurl.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
+#include <cstdlib>
 #include <format>
 #include <set>
 #include <sys/stat.h>
@@ -240,10 +242,16 @@ namespace loaf {
         SAdminCommandSpec spec;
         spec.program = pkexec;
         spec.args.emplace_back("env");
+        static constexpr std::array<const char*, 5> kDisplayVars = {"WAYLAND_DISPLAY", "DISPLAY", "XDG_RUNTIME_DIR", "XAUTHORITY", "QT_QPA_PLATFORM"};
+        for (const char* name : kDisplayVars) {
+            if (const char* val = std::getenv(name); val != nullptr && val[0] != '\0')
+                spec.args.push_back(std::format("{}={}", name, val));
+        }
         spec.args.emplace_back("LOAF_ADMIN=1");
         spec.args.push_back(std::format("{}={}", kAdminSettingsEnv, snapshotJson));
         spec.args.push_back(exe.string());
         spec.args.emplace_back("--new-window");
+        spec.args.emplace_back("--");
         spec.args.push_back(dir.string());
         return spec;
     }

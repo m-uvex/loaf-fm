@@ -33,9 +33,12 @@
 #include "qthreadpool.h"
 #include "qurl.h"
 
-#include <QtConcurrent/qtconcurrentrun.h>
+#include "qtconcurrentrun.h"
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
+#include <cstring>
+#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <set>
@@ -155,8 +158,9 @@ namespace loaf {
     CLoafCore::CLoafCore(QObject* parent) :
         QObject(parent), mIsDark(CThemeEngine::detectSystemDarkMode()), mWallpaperColorsJson(QString::fromStdString(CThemeEngine::readWallpaperColors())),
         mHostname(QString::fromStdString(CThemeEngine::readSystemHostname())), mDeviceType(QString::fromStdString(CThemeEngine::detectDeviceType())),
-        mPcName(QString::fromStdString(CSettingsStore::getOr("pcCustomName", ""))), mIconTheme(QString::fromStdString(CIconResolver::systemTheme())),
-        mCloudflaredReady(!QStandardPaths::findExecutable(QStringLiteral("cloudflared")).isEmpty()), mLowEndHardware(detectLowEndHardware()) {
+        mPcName(QString::fromStdString(CSettingsStore::get("pcName").value_or(CSettingsStore::getOr("pcCustomName", "")))),
+        mIconTheme(QString::fromStdString(CIconResolver::systemTheme())), mCloudflaredReady(!QStandardPaths::findExecutable(QStringLiteral("cloudflared")).isEmpty()),
+        mLowEndHardware(detectLowEndHardware()) {
         QDBusConnection bus = QDBusConnection::sessionBus();
         if (bus.isConnected()) {
             bus.connect(QStringLiteral("org.freedesktop.portal.Desktop"), QStringLiteral("/org/freedesktop/portal/desktop"), QStringLiteral("org.freedesktop.portal.Settings"),
@@ -259,21 +263,20 @@ namespace loaf {
     }
 
     QString CLoafCore::imported_admin_font_family() const {
-        return QString::fromStdString(CSettingsStore::getOr("adminFontFamily", ""));
+        if (const auto& snap = CSettingsStore::importedAdminSnapshot(); snap.has_value() && snap->fontFamily.has_value())
+            return QString::fromStdString(*snap->fontFamily);
+        return {};
     }
 
     double CLoafCore::imported_admin_font_factor() const {
-        const auto raw = CSettingsStore::get("adminFontFactor");
-        if (!raw)
-            return 0.0;
-        bool         ok  = false;
-        const double val = QString::fromStdString(*raw).toDouble(&ok);
-        return ok ? val : 0.0;
+        if (const auto& snap = CSettingsStore::importedAdminSnapshot(); snap.has_value() && snap->fontFactor.has_value())
+            return *snap->fontFactor;
+        return 0.0;
     }
 
     void CLoafCore::set_pc_custom_name(const QString& name) {
         const QString trimmed = name.trimmed();
-        CSettingsStore::set("pcCustomName", trimmed.toStdString());
+        CSettingsStore::set("pcName", trimmed.toStdString());
         if (mPcName != trimmed) {
             mPcName = trimmed;
             emit pc_nameChanged();
@@ -316,27 +319,43 @@ namespace loaf {
 
     namespace {
 
+        QJsonObject loadPlacesConfigObj() {
+            if (const auto raw = CSettingsStore::get("placesConfig")) {
+                const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(*raw));
+                if (doc.isObject())
+                    return doc.object();
+            }
+            QJsonObject obj;
+            if (const auto rawHidden = CSettingsStore::get("hiddenPlaces")) {
+                const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(*rawHidden));
+                if (doc.isArray())
+                    obj.insert(QStringLiteral("hidden"), doc.array());
+            }
+            if (const auto rawOrder = CSettingsStore::get("placeOrder")) {
+                const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(*rawOrder));
+                if (doc.isArray())
+                    obj.insert(QStringLiteral("order"), doc.array());
+            }
+            return obj;
+        }
+
+        void savePlacesConfigObj(const QJsonObject& obj) {
+            CSettingsStore::set("placesConfig", QJsonDocument(obj).toJson(QJsonDocument::Compact).toStdString());
+        }
+
         std::set<std::string> loadHiddenPlacesSet() {
             std::set<std::string> hiddenIds;
-            if (const auto raw = CSettingsStore::get("hiddenPlaces")) {
-                const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(*raw));
-                if (doc.isArray()) {
-                    for (const QJsonValue& v : doc.array())
-                        hiddenIds.insert(v.toString().toStdString());
-                }
-            }
+            const QJsonObject     cfg = loadPlacesConfigObj();
+            for (const QJsonValue& v : cfg.value(QStringLiteral("hidden")).toArray())
+                hiddenIds.insert(v.toString().toStdString());
             return hiddenIds;
         }
 
         std::vector<std::string> loadPlaceOrderList() {
             std::vector<std::string> order;
-            if (const auto raw = CSettingsStore::get("placeOrder")) {
-                const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(*raw));
-                if (doc.isArray()) {
-                    for (const QJsonValue& v : doc.array())
-                        order.push_back(v.toString().toStdString());
-                }
-            }
+            const QJsonObject        cfg = loadPlacesConfigObj();
+            for (const QJsonValue& v : cfg.value(QStringLiteral("order")).toArray())
+                order.push_back(v.toString().toStdString());
             return order;
         }
 
@@ -539,20 +558,15 @@ namespace loaf {
             QJsonArray arr;
             for (const auto& s : ids)
                 arr.append(QString::fromStdString(s));
-            CSettingsStore::set("placeOrder", QJsonDocument(arr).toJson(QJsonDocument::Compact).toStdString());
+            QJsonObject cfg = loadPlacesConfigObj();
+            cfg.insert(QStringLiteral("order"), arr);
+            savePlacesConfigObj(cfg);
         }
         load_places();
     }
 
     void CLoafCore::set_place_hidden(const QString& id, bool hidden) {
-        std::set<std::string> hiddenIds;
-        if (const auto raw = CSettingsStore::get("hiddenPlaces")) {
-            const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(*raw));
-            if (doc.isArray()) {
-                for (const QJsonValue& v : doc.array())
-                    hiddenIds.insert(v.toString().toStdString());
-            }
-        }
+        auto hiddenIds = loadHiddenPlacesSet();
         if (hidden)
             hiddenIds.insert(id.toStdString());
         else
@@ -560,13 +574,17 @@ namespace loaf {
         QJsonArray arr;
         for (const auto& s : hiddenIds)
             arr.append(QString::fromStdString(s));
-        CSettingsStore::set("hiddenPlaces", QJsonDocument(arr).toJson(QJsonDocument::Compact).toStdString());
+        QJsonObject cfg = loadPlacesConfigObj();
+        cfg.insert(QStringLiteral("hidden"), arr);
+        savePlacesConfigObj(cfg);
         load_places();
     }
 
     void CLoafCore::reset_places() {
-        CSettingsStore::set("hiddenPlaces", "[]");
-        CSettingsStore::set("placeOrder", "[]");
+        QJsonObject cfg;
+        cfg.insert(QStringLiteral("hidden"), QJsonArray{});
+        cfg.insert(QStringLiteral("order"), QJsonArray{});
+        savePlacesConfigObj(cfg);
         load_places();
     }
 
@@ -702,7 +720,7 @@ namespace loaf {
     void CLoafCore::unlock_drive(const QString& device, const QString& password, bool) {
         if (password.isEmpty()) {
             QJsonObject req;
-            req.insert(QStringLiteral("kind"), QStringLiteral("unlock"));
+            req.insert(QStringLiteral("kind"), QStringLiteral("luks"));
             req.insert(QStringLiteral("device"), device);
             emit password_required(QString::fromUtf8(QJsonDocument(req).toJson(QJsonDocument::Compact)));
             return;
@@ -832,7 +850,14 @@ namespace loaf {
 
                 TResult<void> res;
                 if (isLink) {
-                    res = CFileOperationRunner::replaceWithLink(src, target);
+                    if (exists && resolution == QLatin1StringView("replace")) {
+                        res = CFileOperationRunner::replaceWithLink(src, target);
+                    } else {
+                        std::error_code linkEc;
+                        std::filesystem::create_symlink(src, target, linkEc);
+                        if (linkEc)
+                            res = std::unexpected(SError{EErrorCode::IoError, linkEc.message()});
+                    }
                 } else if (exists && resolution == QLatin1StringView("replace")) {
                     res = CFileOperationRunner::replace(src, target, isMove, monitor);
                 } else if (isMove) {
@@ -1056,13 +1081,15 @@ namespace loaf {
         const auto valid = validateName(name.toStdString());
         if (!valid.has_value())
             return valid.error().toQString();
-        const auto      target = std::filesystem::path(parentDir.toStdString()) / *valid;
-        std::error_code ec;
-        if (std::filesystem::exists(target, ec))
-            return QStringLiteral("An item with that name already exists");
-        std::ofstream out(target);
-        if (!out)
-            return QStringLiteral("Could not create file");
+        const auto target = std::filesystem::path(parentDir.toStdString()) / *valid;
+        CScopedFd  fd(::open(target.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644));
+        if (!fd.isValid()) {
+            if (errno == EEXIST)
+                return QStringLiteral("An item with that name already exists");
+            return QString::fromUtf8(std::strerror(errno));
+        }
+        if (::close(fd.release()) != 0)
+            return QString::fromUtf8(std::strerror(errno));
         mUndoStack.push(SUndoEntry{"New File", SUndoCreate{{target}}});
         refreshUndoSignals();
         return {};
@@ -1122,25 +1149,77 @@ namespace loaf {
     }
 
     void CLoafCore::undo() {
-        const auto res = mUndoStack.undo();
+        if (mUndoBusy || !mUndoStack.canUndo())
+            return;
+        auto entry = mUndoStack.popUndo();
+        if (!entry.has_value())
+            return;
+        mUndoBusy = true;
         refreshUndoSignals();
-        refreshTrashEmpty();
-        if (res.has_value())
-            emit notify(QStringLiteral("info"), QString::fromStdString(*res));
-        else
-            emit notify(QStringLiteral("error"), res.error().toQString());
-        emit operation_finished(QStringLiteral("undo"), res.has_value(), QStringLiteral("{}"));
+        std::shared_ptr<std::atomic<bool>> cancelFlag;
+        const std::int64_t                 opId = beginOp(QStringLiteral("Undoing…"), cancelFlag);
+        QPointer<CLoafCore>                self(this);
+        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, opId, entry = std::move(*entry)]() mutable {
+            auto outcome = CUndoStack::executeUndo(std::move(entry));
+            if (!self)
+                return;
+            QMetaObject::invokeMethod(
+                self,
+                [self, opId, outcome = std::move(outcome)]() mutable {
+                    if (!self)
+                        return;
+                    const auto        err   = outcome.error;
+                    const std::string label = outcome.label;
+                    self->mUndoStack.commitUndo(std::move(outcome));
+                    self->mUndoBusy = false;
+                    self->endOp(opId);
+                    self->refreshUndoSignals();
+                    self->refreshTrashEmpty();
+                    if (!err.has_value())
+                        emit self->notify(QStringLiteral("info"), QString::fromStdString(label));
+                    else
+                        emit self->notify(QStringLiteral("error"), err->toQString());
+                    emit self->operation_finished(QStringLiteral("undo"), !err.has_value(), QStringLiteral("{}"));
+                },
+                Qt::QueuedConnection);
+        });
     }
 
     void CLoafCore::redo() {
-        const auto res = mUndoStack.redo();
+        if (mUndoBusy || !mUndoStack.canRedo())
+            return;
+        auto entry = mUndoStack.popRedo();
+        if (!entry.has_value())
+            return;
+        mUndoBusy = true;
         refreshUndoSignals();
-        refreshTrashEmpty();
-        if (res.has_value())
-            emit notify(QStringLiteral("info"), QString::fromStdString(*res));
-        else
-            emit notify(QStringLiteral("error"), res.error().toQString());
-        emit operation_finished(QStringLiteral("redo"), res.has_value(), QStringLiteral("{}"));
+        std::shared_ptr<std::atomic<bool>> cancelFlag;
+        const std::int64_t                 opId = beginOp(QStringLiteral("Redoing…"), cancelFlag);
+        QPointer<CLoafCore>                self(this);
+        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, opId, entry = std::move(*entry)]() mutable {
+            auto outcome = CUndoStack::executeRedo(std::move(entry));
+            if (!self)
+                return;
+            QMetaObject::invokeMethod(
+                self,
+                [self, opId, outcome = std::move(outcome)]() mutable {
+                    if (!self)
+                        return;
+                    const auto        err   = outcome.error;
+                    const std::string label = outcome.label;
+                    self->mUndoStack.commitRedo(std::move(outcome));
+                    self->mUndoBusy = false;
+                    self->endOp(opId);
+                    self->refreshUndoSignals();
+                    self->refreshTrashEmpty();
+                    if (!err.has_value())
+                        emit self->notify(QStringLiteral("info"), QString::fromStdString(label));
+                    else
+                        emit self->notify(QStringLiteral("error"), err->toQString());
+                    emit self->operation_finished(QStringLiteral("redo"), !err.has_value(), QStringLiteral("{}"));
+                },
+                Qt::QueuedConnection);
+        });
     }
 
     void CLoafCore::cancel_operation(qint64 opId) {
@@ -1157,7 +1236,8 @@ namespace loaf {
             return;
         const std::filesystem::path        parent  = paths.front().parent_path();
         const std::string                  base    = paths.size() == 1 ? paths.front().filename().string() : std::string("Archive");
-        const std::filesystem::path        archive = CFileOperationRunner::uniqueName(parent, base + "." + format.toStdString());
+        const std::string                  ext     = (format == QLatin1StringView("zip_encrypted")) ? std::string("zip") : format.toStdString();
+        const std::filesystem::path        archive = CFileOperationRunner::uniqueName(parent, base + "." + ext);
         std::shared_ptr<std::atomic<bool>> cancelFlag;
         const std::int64_t                 opId = beginOp(QStringLiteral("Compressing…"), cancelFlag);
         QPointer<CLoafCore>                self(this);
@@ -1201,7 +1281,7 @@ namespace loaf {
                 return;
             QMetaObject::invokeMethod(
                 self,
-                [self, opId, res]() {
+                [self, opId, res, archive, intoSubfolder, password]() {
                     if (!self)
                         return;
                     self->endOp(opId);
@@ -1211,6 +1291,13 @@ namespace loaf {
                         for (const auto& p : *res)
                             created.append(QString::fromStdString(p.string()));
                         out.insert(QStringLiteral("created"), created);
+                    } else if (res.error().code == EErrorCode::NeedPassword) {
+                        QJsonObject req;
+                        req.insert(QStringLiteral("kind"), QStringLiteral("archive"));
+                        req.insert(QStringLiteral("archive"), QString::fromStdString(archive.string()));
+                        req.insert(QStringLiteral("into_subfolder"), intoSubfolder);
+                        req.insert(QStringLiteral("error"), !password.isEmpty());
+                        emit self->password_required(QString::fromUtf8(QJsonDocument(req).toJson(QJsonDocument::Compact)));
                     } else {
                         emit self->notify(QStringLiteral("error"), res.error().toQString());
                     }
@@ -1460,11 +1547,24 @@ namespace loaf {
         auto tokens = CDesktopIntegration::tokenize(cmd);
         if (tokens.empty())
             return;
-        const QString prog = QString::fromStdString(tokens.front());
+        const QString prog        = QString::fromStdString(tokens.front());
+        const QString targetUri   = QUrl::fromLocalFile(targetPath).toString();
+        bool          substituted = false;
         QStringList   args;
-        for (std::size_t i = 1; i < tokens.size(); ++i)
-            args.append(QString::fromStdString(tokens[i]));
-        args.append(targetPath);
+        for (std::size_t i = 1; i < tokens.size(); ++i) {
+            const std::string& tok = tokens[i];
+            if (tok == "%f" || tok == "%F") {
+                args.append(targetPath);
+                substituted = true;
+            } else if (tok == "%u" || tok == "%U") {
+                args.append(targetUri);
+                substituted = true;
+            } else {
+                args.append(QString::fromStdString(tok));
+            }
+        }
+        if (!substituted)
+            args.append(targetPath);
         QProcess::startDetached(prog, args);
     }
 
@@ -1491,12 +1591,14 @@ namespace loaf {
             emit notify(QStringLiteral("error"), QStringLiteral("pkexec is not installed"));
             return;
         }
-        QJsonObject snap;
-        snap.insert(QStringLiteral("adminFontFamily"), fontFamily);
-        snap.insert(QStringLiteral("adminFontFactor"), QString::number(fontFactor));
-        const auto  spec = buildAdminCommand(std::filesystem::path(pkexec.toStdString()), std::filesystem::path(QCoreApplication::applicationFilePath().toStdString()),
-                                             std::filesystem::path(path.toStdString()), QJsonDocument(snap).toJson(QJsonDocument::Compact).toStdString());
-        QStringList args;
+        const auto snapRes = CSettingsStore::buildAdminSnapshot(mWallpaperColorsJson.isEmpty() ? std::nullopt : std::optional<std::string>(mWallpaperColorsJson.toStdString()),
+                                                                mIsDark, fontFamily.isEmpty() ? std::nullopt : std::optional<std::string>(fontFamily.toStdString()),
+                                                                fontFactor > 0.0 ? std::optional<double>(fontFactor) : std::nullopt,
+                                                                mPlacesJson.isEmpty() ? std::nullopt : std::optional<std::string>(mPlacesJson.toStdString()));
+        const std::string snapJson = snapRes.has_value() ? *snapRes : std::string(R"({"version":1,"settings":{}})");
+        const auto        spec     = buildAdminCommand(std::filesystem::path(pkexec.toStdString()), std::filesystem::path(QCoreApplication::applicationFilePath().toStdString()),
+                                                       std::filesystem::path(path.toStdString()), snapJson);
+        QStringList       args;
         for (const auto& a : spec.args)
             args.append(QString::fromStdString(a));
         QProcess::startDetached(QString::fromStdString(spec.program.string()), args);
@@ -1665,7 +1767,6 @@ namespace loaf {
         auto*        svc = new CShareService(this);
         SShareConfig cfg;
         cfg.targetPath     = paths.front();
-        cfg.password       = CSettingsStore::getOr("sharePassword", "");
         cfg.useCloudflared = mCloudflaredReady;
         const auto res     = svc->startShare(cfg);
         if (!res.has_value()) {
@@ -1675,17 +1776,32 @@ namespace loaf {
         }
         const QString id = QString::number(mNextShareId++);
         mActiveShares.push_back(SActiveShare{id, *res, QString::fromStdString(paths.front().filename().string()), svc});
+        QObject::connect(svc, &CShareService::shareUrlChanged, this, [this, id](const QString& newUrl) {
+            for (auto& s : mActiveShares) {
+                if (s.id == id) {
+                    s.url = newUrl;
+                    emit share_link_ready(id, newUrl);
+                    break;
+                }
+            }
+        });
+        QObject::connect(svc, &CShareService::shareStopped, this, [this, id, svc]() {
+            std::erase_if(mActiveShares, [&](const SActiveShare& s) { return s.id == id; });
+            svc->deleteLater();
+        });
         emit share_link_ready(id, *res);
     }
 
     void CLoafCore::cancel_share(const QString& shareId) {
         for (auto it = mActiveShares.begin(); it != mActiveShares.end(); ++it) {
             if (it->id == shareId) {
-                if (it->service) {
-                    it->service->stopShare();
-                    it->service->deleteLater();
-                }
+                CShareService* svc = it->service;
                 mActiveShares.erase(it);
+                if (svc != nullptr) {
+                    svc->disconnect(this);
+                    svc->stopShare();
+                    svc->deleteLater();
+                }
                 return;
             }
         }
@@ -1704,15 +1820,28 @@ namespace loaf {
     }
 
     QString CLoafCore::share_links_json(const QString& shareId) const {
+        auto makeEntry = [](const QString& kind, const QString& label, const QString& url) {
+            const SQrMatrix qr = CShareService::encodeQr(url.toStdString());
+            QJsonObject     qrObj;
+            qrObj.insert(QStringLiteral("size"), qr.size);
+            qrObj.insert(QStringLiteral("bits"), QString::fromStdString(qr.bits));
+            QJsonObject o;
+            o.insert(QStringLiteral("kind"), kind);
+            o.insert(QStringLiteral("label"), label);
+            o.insert(QStringLiteral("url"), url);
+            o.insert(QStringLiteral("qr"), qrObj);
+            return o;
+        };
         QJsonArray arr;
         for (const auto& s : mActiveShares) {
-            if (s.id == shareId) {
-                QJsonObject o;
-                o.insert(QStringLiteral("id"), s.id);
-                o.insert(QStringLiteral("name"), s.name);
-                o.insert(QStringLiteral("url"), s.url);
-                arr.append(o);
-            }
+            if (s.id != shareId)
+                continue;
+            const QString tunnelUrl = s.service != nullptr ? s.service->tunnelUrl() : QString{};
+            const QString lanUrl    = s.service != nullptr ? s.service->lanUrl() : s.url;
+            if (!tunnelUrl.isEmpty())
+                arr.append(makeEntry(QStringLiteral("public"), QStringLiteral("Public Link"), tunnelUrl));
+            if (!lanUrl.isEmpty())
+                arr.append(makeEntry(QStringLiteral("lan"), QStringLiteral("Local Network"), lanUrl));
         }
         return QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact));
     }
@@ -1846,7 +1975,15 @@ namespace loaf {
 
     void CLoafCore::loadNetworkProfiles() {
         mNetworkProfiles.clear();
-        if (const auto raw = CSettingsStore::get("networkProfiles")) {
+        auto raw             = CSettingsStore::get("networkProfiles");
+        bool migratedFromSmb = false;
+        if (!raw.has_value() || raw->empty() || *raw == "[]") {
+            if (const auto legacy = CSettingsStore::get("smbProfiles"); legacy.has_value() && !legacy->empty() && *legacy != "[]") {
+                raw             = legacy;
+                migratedFromSmb = true;
+            }
+        }
+        if (raw.has_value()) {
             const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(*raw));
             if (doc.isArray()) {
                 for (const QJsonValue& v : doc.array()) {
@@ -1868,6 +2005,8 @@ namespace loaf {
                 }
             }
         }
+        if (migratedFromSmb && !mNetworkProfiles.empty())
+            saveNetworkProfiles();
         QJsonArray allArr;
         QJsonArray smbArr;
         for (const auto& p : mNetworkProfiles) {

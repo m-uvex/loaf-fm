@@ -78,13 +78,8 @@ int main(int argc, char* argv[]) {
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("thumb"), new loaf::CThumbnailProvider());
-    QStringList modes;
-    modes << (cli.mini ? QStringLiteral("mini") : QStringLiteral("tab"));
-    if (noDbusService)
-        modes << QStringLiteral("new-window");
-    if (cli.portal)
-        modes << QStringLiteral("portal");
-    loaf::CNativeBridge::instance()->configureStartup(qPaths, modes.join(QLatin1Char(',')), &engine);
+    const QString startupMode = cli.mini ? QStringLiteral("mini") : QStringLiteral("tab");
+    loaf::CNativeBridge::instance()->configureStartup(qPaths, startupMode, noDbusService, cli.portal, &engine);
 
     QObject::connect(
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app,

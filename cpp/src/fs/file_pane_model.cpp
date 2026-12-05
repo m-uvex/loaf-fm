@@ -18,7 +18,7 @@
 #include "qthreadpool.h"
 #include "qurl.h"
 
-#include <QtConcurrent/qtconcurrentrun.h>
+#include "qtconcurrentrun.h"
 #include <algorithm>
 #include <filesystem>
 #include <format>
@@ -165,16 +165,20 @@ namespace loaf {
             obj.insert(QStringLiteral("icon"), QString::fromLatin1(e.icon));
             obj.insert(QStringLiteral("system_icon"), QString::fromLatin1(e.systemIcon));
             obj.insert(QStringLiteral("category"), QString::fromLatin1(e.category));
-            obj.insert(QStringLiteral("thumbable"), e.thumbable);
-            obj.insert(QStringLiteral("thumb_id"), e.thumbable ? QStringLiteral("%1-%2").arg(hexEncodePath(e.path)).arg(e.modified) : QString{});
+            const auto    customImg  = CCustomIconStore::get(e.path);
+            const auto    customSpec = CCustomIconStore::spec(e.path);
+            const bool    thumbable  = e.thumbable || customImg.has_value();
+            const QString thumbId =
+                customImg ? QStringLiteral("%1-0").arg(hexEncodePath(*customImg)) : (e.thumbable ? QStringLiteral("%1-%2").arg(hexEncodePath(e.path)).arg(e.modified) : QString{});
+            obj.insert(QStringLiteral("thumbable"), thumbable);
+            obj.insert(QStringLiteral("thumb_id"), thumbId);
             obj.insert(QStringLiteral("detail"), QString::fromStdString(e.detail));
             obj.insert(QStringLiteral("display_name"), QString::fromStdString(e.displayName));
             obj.insert(QStringLiteral("starred"), starred);
             obj.insert(QStringLiteral("parent_path"), QString::fromStdString(std::filesystem::path(e.path).parent_path().string()));
             obj.insert(QStringLiteral("date_group"), QString::fromStdString(CDirectoryScanner::dateGroupLabel(e.modified, dateCtx)));
             obj.insert(QStringLiteral("group_label"), QString::fromStdString(CDirectoryScanner::groupLabel(e, groupBy, dateCtx)));
-            const auto customIcon = CCustomIconStore::get(e.path);
-            obj.insert(QStringLiteral("custom_icon"), customIcon ? QString::fromStdString(*customIcon) : QString{});
+            obj.insert(QStringLiteral("custom_icon"), customSpec ? QString::fromStdString(*customSpec) : QString{});
             return obj;
         }
 
@@ -338,8 +342,12 @@ namespace loaf {
             case IconRole: return QString::fromLatin1(e.icon);
             case SystemIconRole: return QString::fromLatin1(e.systemIcon);
             case CategoryRole: return QString::fromLatin1(e.category);
-            case ThumbableRole: return e.thumbable;
-            case ThumbIdRole: return e.thumbable ? QStringLiteral("%1-%2").arg(hexEncodePath(e.path)).arg(e.modified) : QString{};
+            case ThumbableRole: return e.thumbable || CCustomIconStore::get(e.path).has_value();
+            case ThumbIdRole: {
+                if (const auto customImg = CCustomIconStore::get(e.path))
+                    return QStringLiteral("%1-0").arg(hexEncodePath(*customImg));
+                return e.thumbable ? QStringLiteral("%1-%2").arg(hexEncodePath(e.path)).arg(e.modified) : QString{};
+            }
             case DetailRole: return QString::fromStdString(e.detail);
             case DisplayNameRole: return QString::fromStdString(e.displayName);
             case StarredRole: return mStarredPaths.contains(e.path);
@@ -347,7 +355,7 @@ namespace loaf {
             case DateGroupRole: return QString::fromStdString(CDirectoryScanner::dateGroupLabel(e.modified, mDateCtx));
             case GroupLabelRole: return QString::fromStdString(CDirectoryScanner::groupLabel(e, mSortSpec.groupBy, mDateCtx));
             case CustomIconRole: {
-                const auto icon = CCustomIconStore::get(e.path);
+                const auto icon = CCustomIconStore::spec(e.path);
                 return icon ? QString::fromStdString(*icon) : QString{};
             }
             default: return {};
@@ -854,13 +862,46 @@ namespace loaf {
 
     void CFilePaneModel::set_picker_rules(const QString& filterJson, bool directoriesOnly) {
         mDirsOnlyPicker = directoriesOnly;
-        mPickerPatterns.clear();
+        mPickerFilter.reset();
+        mPickerMimeMatcher.reset();
         if (!filterJson.isEmpty()) {
             const QJsonDocument doc = QJsonDocument::fromJson(filterJson.toUtf8());
             if (doc.isObject()) {
-                for (const QJsonValue& v : doc.object().value(QStringLiteral("patterns")).toArray())
-                    mPickerPatterns.push_back(CDirectoryScanner::lowerFilter(v.toString().toStdString()));
+                QJsonObject obj = doc.object();
+                if (!obj.contains(QStringLiteral("name")))
+                    obj.insert(QStringLiteral("name"), QStringLiteral("filter"));
+                if (auto parsed = portal::SFilter::fromJson(obj); parsed.has_value()) {
+                    mPickerFilter = std::move(*parsed);
+                } else if (obj.value(QStringLiteral("patterns")).isArray()) {
+                    portal::SFilter fallback;
+                    fallback.name = obj.value(QStringLiteral("name")).toString().toStdString();
+                    for (const QJsonValue& v : obj.value(QStringLiteral("patterns")).toArray()) {
+                        if (v.isString()) {
+                            fallback.patterns.push_back(portal::SFilterPattern::create(portal::EFilterKind::Glob, v.toString().toStdString()));
+                        } else if (v.isArray()) {
+                            const QJsonArray pair = v.toArray();
+                            if (pair.size() == 2 && pair.at(0).isString() && pair.at(1).isString()) {
+                                const QString kindStr = pair.at(0).toString();
+                                if (kindStr == QLatin1StringView("glob"))
+                                    fallback.patterns.push_back(portal::SFilterPattern::create(portal::EFilterKind::Glob, pair.at(1).toString().toStdString()));
+                                else if (kindStr == QLatin1StringView("mime"))
+                                    fallback.patterns.push_back(portal::SFilterPattern::create(portal::EFilterKind::MimeType, pair.at(1).toString().toStdString()));
+                            }
+                        }
+                    }
+                    if (!fallback.patterns.empty())
+                        mPickerFilter = std::move(fallback);
+                }
             }
+        }
+        if (mPickerFilter.has_value()) {
+            QStringList mimes;
+            for (const portal::SFilterPattern& pat : mPickerFilter->patterns) {
+                if (pat.kind == portal::EFilterKind::MimeType)
+                    mimes.append(QString::fromStdString(pat.pattern));
+            }
+            if (!mimes.isEmpty())
+                mPickerMimeMatcher.emplace(mimes);
         }
         rebuildVisibleRows(false);
     }
@@ -1176,14 +1217,10 @@ namespace loaf {
                 continue;
             if (mDirsOnlyPicker && !entry->isDir)
                 continue;
-            if (!mPickerPatterns.empty() && !entry->isDir) {
-                bool match = false;
-                for (const auto& pat : mPickerPatterns) {
-                    if (fnmatchGlob(pat, entry->nameLower)) {
-                        match = true;
-                        break;
-                    }
-                }
+            if (mPickerFilter.has_value() && !mPickerFilter->patterns.empty() && !entry->isDir) {
+                const bool match = mPickerFilter->matches(entry->name, [&](std::string_view fname, const portal::SFilter&) {
+                    return mPickerMimeMatcher.has_value() && mPickerMimeMatcher->matches(QString::fromUtf8(fname.data(), static_cast<qsizetype>(fname.size())));
+                });
                 if (!match)
                     continue;
             }

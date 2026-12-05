@@ -9,6 +9,7 @@
 #include "qstringlist.h"
 #include "qvariant.h"
 
+#include <deque>
 #include <memory>
 
 class QJSEngine;
@@ -18,13 +19,12 @@ class QTranslator;
 
 namespace loaf {
 
+    class CInputEventFilter;
     class CPortalService;
 
     // Ownership: C++-owned singleton (QQmlEngine::CppOwnership) exposed to QML as NativeBridge.
     class CNativeBridge : public QObject {
         Q_OBJECT
-        QML_NAMED_ELEMENT(NativeBridge)
-        QML_SINGLETON
 
         Q_PROPERTY(QString startupMode READ startupMode CONSTANT)
         Q_PROPERTY(bool portalOnly READ portalOnly CONSTANT)
@@ -34,18 +34,19 @@ namespace loaf {
         Q_PROPERTY(bool animate READ animate WRITE setAnimate NOTIFY animateChanged)
 
       public:
-        static CNativeBridge*        instance();
-        static CNativeBridge*        create(QQmlEngine* qmlEngine, QJSEngine* jsEngine);
+        static CNativeBridge*     instance();
+        static CNativeBridge*     create(QQmlEngine* qmlEngine, QJSEngine* jsEngine);
 
-        void                         configureStartup(const QStringList& initialPaths, const QString& mode, QQmlApplicationEngine* engine);
+        void                      configureStartup(const QStringList& initialPaths, const QString& startupMode, bool noDbusService, bool portalOnly, QQmlApplicationEngine* engine);
 
-        [[nodiscard]] static bool    forwardToRunningInstance(const QStringList& paths, const QString& mode);
-        static void                  setApplicationIdentity(const QString& version, const QString& windowClass);
-        static void                  setApplicationLanguage(const QString& language);
-        static bool                  applyLanguage(const QString& language, QQmlApplicationEngine* engine);
-        [[nodiscard]] static QString languagesJson();
+        [[nodiscard]] static bool forwardToRunningInstance(const QStringList& paths, const QString& mode);
+        static void               setApplicationIdentity(const QString& version, const QString& windowClass);
+        static void               setApplicationLanguage(const QString& language);
+        static bool               applyLanguage(const QString& language, QQmlApplicationEngine* engine);
+        [[nodiscard]] static QString     languagesJson();
+        [[nodiscard]] static QStringList decodeOpenPaths(const QStringList& rawPaths);
 
-        [[nodiscard]] QString        startupMode() const {
+        [[nodiscard]] QString            startupMode() const {
             return mStartupMode;
         }
         [[nodiscard]] bool portalOnly() const {
@@ -66,7 +67,7 @@ namespace loaf {
         }
         void                    setAnimate(bool value);
 
-        Q_INVOKABLE QVariantMap takePendingOpen();
+        Q_INVOKABLE QStringList takePendingOpen();
         Q_INVOKABLE void        queueOpen(const QStringList& paths, const QString& mode);
 
         Q_INVOKABLE void        setClipboardFiles(const QStringList& paths, bool cut);
@@ -82,7 +83,7 @@ namespace loaf {
         Q_INVOKABLE bool        isWritable(const QString& path) const;
 
         Q_INVOKABLE QString     systemFontFamily() const;
-        Q_INVOKABLE void        setApplicationFont(const QString& family, double factor);
+        Q_INVOKABLE void        setApplicationFont(const QString& family, int weight = 400);
         Q_INVOKABLE QStringList systemFontFamilies() const;
         Q_INVOKABLE QStringList monospaceFontFamilies() const;
 
@@ -109,23 +110,29 @@ namespace loaf {
         void mtpDevicesChanged();
 
       private:
+        struct SPendingOpen {
+            QStringList paths;
+            QString     mode;
+        };
+
         explicit CNativeBridge(QObject* parent = nullptr);
 
-        void                   refreshClipboardCache();
+        void                     refreshClipboardCache();
 
-        QString                mStartupMode;
-        bool                   mPortalOnly     = false;
-        bool                   mIsAdmin        = false;
-        bool                   mAlphaBuffer    = false;
-        double                 mScrollStrength = 1.0;
-        bool                   mAnimate        = true;
-        QStringList            mPendingPaths;
-        QString                mPendingMode;
-        QVariantMap            mClipboardCache;
-        bool                   mClipboardCached = false;
-        QMimeDatabase          mMimeDb;
-        QQmlApplicationEngine* mEngine = nullptr;
-        CPortalService*        mPortal = nullptr;
+        QString                  mStartupMode;
+        bool                     mPortalOnly      = false;
+        bool                     mIsAdmin         = false;
+        bool                     mAlphaBuffer     = false;
+        double                   mScrollStrength  = 1.0;
+        bool                     mAnimate         = true;
+        bool                     mStartupConsumed = false;
+        std::deque<SPendingOpen> mPendingQueue;
+        QVariantMap              mClipboardCache;
+        bool                     mClipboardCached = false;
+        QMimeDatabase            mMimeDb;
+        QQmlApplicationEngine*   mEngine      = nullptr;
+        CPortalService*          mPortal      = nullptr;
+        CInputEventFilter*       mInputFilter = nullptr;
     };
 
 } // namespace loaf
