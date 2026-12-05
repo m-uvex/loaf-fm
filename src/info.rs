@@ -105,16 +105,24 @@ fn pdf_page_count(path: &Path) -> i32 {
         .ok()
         .filter(|o| o.status.success())
         .and_then(|o| {
-            String::from_utf8_lossy(&o.stdout)
-                .lines()
-                .find_map(|line| line.strip_prefix("Pages:").and_then(|v| v.trim().parse().ok()))
+            String::from_utf8_lossy(&o.stdout).lines().find_map(|line| {
+                line.strip_prefix("Pages:")
+                    .and_then(|v| v.trim().parse().ok())
+            })
         })
         .unwrap_or(0)
 }
 
 fn media_duration(path: &Path) -> f64 {
     std::process::Command::new("ffprobe")
-        .args(["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1"])
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+        ])
         .arg(path)
         .output()
         .ok()
@@ -137,7 +145,14 @@ fn format_duration(seconds: f64) -> String {
 
 fn media_tags(path: &Path) -> String {
     std::process::Command::new("ffprobe")
-        .args(["-v", "error", "-show_entries", "format_tags=title,artist,album,album_artist,genre,date", "-of", "default=noprint_wrappers=1"])
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "format_tags=title,artist,album,album_artist,genre,date",
+            "-of",
+            "default=noprint_wrappers=1",
+        ])
         .arg(path)
         .output()
         .ok()
@@ -172,17 +187,31 @@ pub fn quick_look(path: &Path) -> QuickLook {
     };
     q.modified = meta.mtime();
     if meta.is_dir() {
-        if path.join(".git").exists() || fs::read_to_string(path.join(".git"))
-            .is_ok_and(|t| t.starts_with("gitdir:"))
+        if path.join(".git").exists()
+            || fs::read_to_string(path.join(".git")).is_ok_and(|t| t.starts_with("gitdir:"))
         {
             q.kind = "git".into();
             let branch = git_text(path, &["branch", "--show-current"]);
             let remotes = git_text(path, &["remote", "-v"]);
             let status = git_text(path, &["status", "--short", "--branch"]);
-            let history = git_text(path, &["log", "-20", "--graph", "--date=short", "--pretty=%h  %ad  %d  %s"]);
+            let history = git_text(
+                path,
+                &[
+                    "log",
+                    "-20",
+                    "--graph",
+                    "--date=short",
+                    "--pretty=%h  %ad  %d  %s",
+                ],
+            );
             q.text = format!(
                 "Branch\n{branch}\n\nRemotes\n{}\n\nStatus\n{}\n\nRecent commits\n{}",
-                remotes.trim().lines().take(20).collect::<Vec<_>>().join("\n"),
+                remotes
+                    .trim()
+                    .lines()
+                    .take(20)
+                    .collect::<Vec<_>>()
+                    .join("\n"),
                 status.trim(),
                 history.trim()
             );
@@ -196,9 +225,13 @@ pub fn quick_look(path: &Path) -> QuickLook {
         let mut lines = Vec::new();
         let mut stack = vec![path.to_path_buf()];
         while let Some(dir) = stack.pop() {
-            let Ok(entries) = fs::read_dir(&dir) else { continue };
+            let Ok(entries) = fs::read_dir(&dir) else {
+                continue;
+            };
             for entry in entries.flatten() {
-                let Ok(metadata) = entry.metadata() else { continue };
+                let Ok(metadata) = entry.metadata() else {
+                    continue;
+                };
                 items = items.saturating_add(1);
                 let name = entry.file_name().to_string_lossy().to_string();
                 if metadata.is_dir() {
@@ -214,7 +247,9 @@ pub fn quick_look(path: &Path) -> QuickLook {
                     }
                 }
             }
-            if items > 100_000 { break }
+            if items > 100_000 {
+                break;
+            }
         }
         lines.sort();
         q.kind = "folder".into();
