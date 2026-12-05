@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -63,6 +64,8 @@ namespace loaf {
         static void populateFromExifObject(const QJsonObject& obj, const std::unordered_set<std::string>& want, std::unordered_map<std::string, std::string>& out);
         [[nodiscard]] static std::unordered_map<std::string, std::unordered_map<std::string, std::string>> extractBatch(const std::vector<std::string>& paths,
                                                                                                                         const std::vector<std::string>& requested);
+        [[nodiscard]] static std::unordered_map<std::string, std::unordered_map<std::string, std::string>>
+        extractBatch(const std::vector<std::string>& paths, const std::vector<std::string>& requested, std::function_ref<bool()> cancelled);
     };
 
 } // namespace loaf

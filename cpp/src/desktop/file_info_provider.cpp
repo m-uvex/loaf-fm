@@ -12,6 +12,7 @@
 #include "qimagereader.h"
 #include "qjsonarray.h"
 #include "qjsondocument.h"
+#include "qprocess.h"
 
 #include <cerrno>
 #include <fcntl.h>
@@ -653,8 +654,13 @@ namespace loaf {
 
     std::unordered_map<std::string, std::unordered_map<std::string, std::string>> CFileInfoProvider::extractBatch(const std::vector<std::string>& paths,
                                                                                                                   const std::vector<std::string>& requested) {
+        return extractBatch(paths, requested, []() { return false; });
+    }
+
+    std::unordered_map<std::string, std::unordered_map<std::string, std::string>>
+    CFileInfoProvider::extractBatch(const std::vector<std::string>& paths, const std::vector<std::string>& requested, std::function_ref<bool()> cancelled) {
         std::unordered_map<std::string, std::unordered_map<std::string, std::string>> result;
-        if (paths.empty() || requested.empty())
+        if (paths.empty() || requested.empty() || cancelled())
             return result;
 
         const std::unordered_set<std::string> want(requested.begin(), requested.end());
@@ -667,6 +673,8 @@ namespace loaf {
         std::vector<std::string>                       regularFiles;
 
         for (const std::string& p : paths) {
+            if (cancelled())
+                return {};
             struct stat st{};
             if (::lstat(p.c_str(), &st) != 0)
                 continue;
@@ -724,17 +732,46 @@ namespace loaf {
                 map["inode"] = std::to_string(st.st_ino);
         }
 
-        if (needsExternal && !regularFiles.empty()) {
+        if (needsExternal && !regularFiles.empty() && !cancelled()) {
             if (const auto bin = which("exiftool")) {
-                for (std::size_t offset = 0; offset < regularFiles.size(); offset += 200) {
+                constexpr std::size_t kExifChunkSize = 64;
+                for (std::size_t offset = 0; offset < regularFiles.size(); offset += kExifChunkSize) {
+                    if (cancelled())
+                        return {};
                     QStringList       qArgs{QStringLiteral("-j"), QStringLiteral("-q"), QStringLiteral("-q"), QStringLiteral("--")};
-                    const std::size_t end = std::min(regularFiles.size(), offset + 200);
+                    const std::size_t end = std::min(regularFiles.size(), offset + kExifChunkSize);
                     for (std::size_t idx = offset; idx < end; ++idx)
                         qArgs << QString::fromStdString(regularFiles[idx]);
-                    const auto res = runCapture(QString::fromStdString(bin->string()), qArgs);
-                    if (!res.ok)
+
+                    QProcess proc;
+                    proc.setProgram(QString::fromStdString(bin->string()));
+                    proc.setArguments(qArgs);
+                    proc.setStandardErrorFile(QProcess::nullDevice());
+                    proc.start();
+                    if (!proc.waitForStarted(3000))
                         continue;
-                    const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(res.stdoutText));
+                    bool aborted = false;
+                    for (int waited = 0; waited < 15000; waited += 50) {
+                        if (proc.waitForFinished(50))
+                            break;
+                        if (cancelled()) {
+                            proc.kill();
+                            proc.waitForFinished(1000);
+                            aborted = true;
+                            break;
+                        }
+                    }
+                    if (aborted)
+                        return {};
+                    if (proc.state() != QProcess::NotRunning) {
+                        proc.kill();
+                        proc.waitForFinished(1000);
+                        continue;
+                    }
+                    if (proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0)
+                        continue;
+
+                    const QJsonDocument doc = QJsonDocument::fromJson(proc.readAllStandardOutput());
                     if (!doc.isArray())
                         continue;
                     for (const QJsonValue& val : doc.array()) {

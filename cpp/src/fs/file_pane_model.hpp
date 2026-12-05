@@ -13,6 +13,8 @@
 #include "qstringlist.h"
 #include "qvariant.h"
 
+class QTimer;
+
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
@@ -414,12 +416,14 @@ namespace loaf {
         void                                                                          navigateTo(SPaneLocation next, bool recordHistory);
         void                                                                          updateLocationProperties();
         void                                                                          startScan(bool resetModel);
-        void                                                                          rebuildVisibleRows(bool forceReset);
+        void                                                                          rebuildVisibleRows(bool forceReset, bool preSorted = false);
         void                                                                          applyVisibleDiff(std::vector<EntryPtr> nextRows, bool forceReset);
         void                                                                          loadStarredSet();
         void                                                                          startMetadataExtraction();
         void                                                                          notifySelectionChanged();
         void                                                                          updateSelectionSize();
+        void                                                                          updateDirectorySizeSummary();
+        void                                                                          scheduleHeapTrim();
         void                                                                          releaseRowsIfLarge(std::size_t previousCount);
 
         SPaneLocation                                                                 mLocation;
@@ -460,6 +464,7 @@ namespace loaf {
         std::shared_ptr<std::atomic<std::uint64_t>>                                   mMetaGeneration;
         CGroupedRowsModel*                                                            mGroupedRowsModel = nullptr;
         CFolderWatcher*                                                               mWatcher          = nullptr;
+        QTimer*                                                                       mHeapTrimTimer    = nullptr;
         CSizeLane                                                                     mDirSizeLane;
         CSizeLane                                                                     mSelSizeLane;
         CGuiDispatcher                                                                mDispatcher;

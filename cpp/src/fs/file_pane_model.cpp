@@ -17,6 +17,7 @@
 #include "qmetaobject.h"
 #include "qpointer.h"
 #include "qthreadpool.h"
+#include "qtimer.h"
 #include "qurl.h"
 
 #include "qtconcurrentrun.h"
@@ -34,6 +35,8 @@ namespace loaf {
         constexpr std::size_t      kMaxHistory            = 100;
         constexpr std::size_t      kResetLimit            = 2000;
         constexpr std::size_t      kLargeDirTrimThreshold = 5000;
+        constexpr std::size_t      kMaxMetadataEntries    = 2000;
+        constexpr int              kHeapTrimDelayMs       = 2000;
 
         void                       applyCustomIcon(SFileEntry& entry, const std::unordered_map<std::string, std::string>& customMap) {
             if (customMap.empty())
@@ -594,6 +597,11 @@ namespace loaf {
 
         mWatcher = new CFolderWatcher(this);
         connect(mWatcher, &CFolderWatcher::directoryChanged, this, &CFilePaneModel::refresh);
+
+        mHeapTrimTimer = new QTimer(this);
+        mHeapTrimTimer->setSingleShot(true);
+        mHeapTrimTimer->setInterval(kHeapTrimDelayMs);
+        connect(mHeapTrimTimer, &QTimer::timeout, this, []() { releaseUnusedHeap(); });
 
         loadStarredSet();
         updateLocationProperties();
@@ -1291,8 +1299,8 @@ namespace loaf {
     }
 
     void CFilePaneModel::updateSelectionSize() {
+        mSelSizeLane.cancel();
         if (mSelectedPaths.empty()) {
-            mSelSizeLane.cancel();
             if (!mSelectionSizeText.isEmpty() || !mSelectionSizeState.isEmpty()) {
                 mSelectionSizeText.clear();
                 mSelectionSizeState.clear();
@@ -1301,22 +1309,57 @@ namespace loaf {
             }
             return;
         }
-        std::vector<std::filesystem::path> fsPaths;
-        fsPaths.reserve(mSelectedPaths.size());
-        for (const std::string& p : mSelectedPaths)
-            fsPaths.emplace_back(p);
 
-        const auto token = mDispatcher.token();
-        mSelSizeLane.request(std::move(fsPaths), std::nullopt, [this, token](std::uint64_t gen, std::shared_ptr<std::atomic<std::uint64_t>> cur, SSizeOutcome out) {
-            CGuiDispatcher::post(token, [this, gen, cur = std::move(cur), out = std::move(out)]() {
-                if (cur->load(std::memory_order_seq_cst) != gen)
-                    return;
-                mSelectionSizeText  = QString::fromStdString(out.text);
-                mSelectionSizeState = QString::fromStdString(out.state);
-                emit selection_size_textChanged();
-                emit selection_size_stateChanged();
-            });
-        });
+        // Shallow in-memory regular-file sum: never recursively walk selected folders on click.
+        // Full recursive folder sizes remain available on-demand in Properties (start_dir_size).
+        std::uint64_t totalBytes   = 0;
+        bool          hasDirectory = false;
+        bool          hasRegular   = false;
+        for (const auto& entry : mVisibleRows) {
+            if (!mSelectedPaths.contains(entry->path))
+                continue;
+            if (entry->isDir) {
+                hasDirectory = true;
+            } else if (!entry->isSymlink) {
+                totalBytes += entry->size;
+                hasRegular = true;
+            }
+        }
+
+        const QString nextText  = (!hasDirectory && hasRegular) ? QString::fromStdString(formatSize(totalBytes)) : QString{};
+        const QString nextState = QStringLiteral("ready");
+        if (mSelectionSizeText != nextText || mSelectionSizeState != nextState) {
+            mSelectionSizeText  = nextText;
+            mSelectionSizeState = nextState;
+            emit selection_size_textChanged();
+            emit selection_size_stateChanged();
+        }
+    }
+
+    void CFilePaneModel::updateDirectorySizeSummary() {
+        // Compute immediate regular-file byte total directly from scanned rows (0 extra syscalls).
+        std::uint64_t totalBytes = 0;
+        bool          hasRegular = false;
+        for (const auto& entry : mVisibleRows) {
+            if (!entry->isDir && !entry->isSymlink) {
+                totalBytes += entry->size;
+                hasRegular = true;
+            }
+        }
+
+        const QString nextText  = hasRegular ? QString::fromStdString(formatSize(totalBytes)) : QString{};
+        const QString nextState = QStringLiteral("ready");
+        if (mDirectorySizeText != nextText || mDirectorySizeState != nextState) {
+            mDirectorySizeText  = nextText;
+            mDirectorySizeState = nextState;
+            emit directory_size_textChanged();
+            emit directory_size_stateChanged();
+        }
+    }
+
+    void CFilePaneModel::scheduleHeapTrim() {
+        if (mHeapTrimTimer != nullptr)
+            mHeapTrimTimer->start();
     }
 
     void CFilePaneModel::releaseRowsIfLarge(std::size_t previousCount) {
@@ -1389,30 +1432,33 @@ namespace loaf {
     }
 
     void CFilePaneModel::setSelectedSizePaths(const QStringList& paths) {
+        mSelSizeLane.cancel();
         if (paths.isEmpty()) {
-            mSelSizeLane.cancel();
             mSelectionSizeText.clear();
             mSelectionSizeState.clear();
             emit selection_size_textChanged();
             emit selection_size_stateChanged();
             return;
         }
-        std::vector<std::filesystem::path> fsPaths;
-        fsPaths.reserve(static_cast<std::size_t>(paths.size()));
-        for (const QString& p : paths)
-            fsPaths.emplace_back(p.toStdString());
-
-        const auto token = mDispatcher.token();
-        mSelSizeLane.request(std::move(fsPaths), std::nullopt, [this, token](std::uint64_t gen, std::shared_ptr<std::atomic<std::uint64_t>> cur, SSizeOutcome out) {
-            CGuiDispatcher::post(token, [this, gen, cur = std::move(cur), out = std::move(out)]() {
-                if (cur->load(std::memory_order_seq_cst) != gen)
-                    return;
-                mSelectionSizeText  = QString::fromStdString(out.text);
-                mSelectionSizeState = QString::fromStdString(out.state);
-                emit selection_size_textChanged();
-                emit selection_size_stateChanged();
-            });
-        });
+        std::uint64_t totalBytes   = 0;
+        bool          hasDirectory = false;
+        bool          hasRegular   = false;
+        for (const QString& qPath : paths) {
+            const std::string path = qPath.toStdString();
+            struct stat       st{};
+            if (::lstat(path.c_str(), &st) != 0)
+                continue;
+            if (S_ISDIR(st.st_mode)) {
+                hasDirectory = true;
+            } else if (S_ISREG(st.st_mode)) {
+                totalBytes += static_cast<std::uint64_t>(st.st_size);
+                hasRegular = true;
+            }
+        }
+        mSelectionSizeText  = (!hasDirectory && hasRegular) ? QString::fromStdString(formatSize(totalBytes)) : QString{};
+        mSelectionSizeState = QStringLiteral("ready");
+        emit selection_size_textChanged();
+        emit selection_size_stateChanged();
     }
 
     void CFilePaneModel::set_selected_size_paths(const QString& pathsJson) {
@@ -1535,18 +1581,20 @@ namespace loaf {
             }
             return;
         }
+        const std::size_t        extractCount = std::min(mVisibleRows.size(), kMaxMetadataEntries);
         std::vector<std::string> paths;
-        paths.reserve(mVisibleRows.size());
-        for (const auto& e : mVisibleRows)
-            paths.push_back(e->path);
+        paths.reserve(extractCount);
+        for (std::size_t idx = 0; idx < extractCount; ++idx)
+            paths.push_back(mVisibleRows[idx]->path);
         const auto cols   = mExtraColumns;
         auto       genPtr = mMetaGeneration;
         const auto token  = mDispatcher.token();
         (void)QtConcurrent::run(interactiveThreadPool(), [this, token, metaGen, genPtr, paths = std::move(paths), cols]() {
-            if (genPtr->load(std::memory_order_seq_cst) != metaGen)
+            auto cancelled = [&]() { return genPtr->load(std::memory_order_seq_cst) != metaGen; };
+            if (cancelled())
                 return;
-            auto batch = CFileInfoProvider::extractBatch(paths, cols);
-            if (genPtr->load(std::memory_order_seq_cst) != metaGen)
+            auto batch = CFileInfoProvider::extractBatch(paths, cols, cancelled);
+            if (cancelled())
                 return;
             CGuiDispatcher::post(token, [this, metaGen, genPtr, batch = std::move(batch)]() mutable {
                 if (genPtr->load(std::memory_order_seq_cst) != metaGen)
@@ -1567,6 +1615,7 @@ namespace loaf {
             mAllRows.shrink_to_fit();
             releaseRowsIfLarge(prevCount);
         }
+        scheduleHeapTrim();
         if (recordHistory && next != mLocation) {
             mBackHistory.push_back(mLocation);
             if (mBackHistory.size() > kMaxHistory)
@@ -1701,6 +1750,8 @@ namespace loaf {
 
         const SPaneLocation loc        = mLocation;
         const bool          showHidden = mShowHidden;
+        const SSortSpec     sortSpec   = mSortSpec;
+        const auto          dateCtx    = SDateGroupContext::create(0);
         auto                genPtr     = mScanGeneration;
         const auto          token      = mDispatcher.token();
 
@@ -1749,20 +1800,7 @@ namespace loaf {
             emit searchingChanged();
         }
 
-        if (loc.kind == ELocationKind::Dir) {
-            mDirSizeLane.request({loc.path}, loc.path, [this, token](std::uint64_t sizeGen, std::shared_ptr<std::atomic<std::uint64_t>> cur, SSizeOutcome out) {
-                CGuiDispatcher::post(token, [this, sizeGen, cur = std::move(cur), out = std::move(out)]() {
-                    if (cur->load(std::memory_order_seq_cst) != sizeGen)
-                        return;
-                    mDirectorySizeText  = QString::fromStdString(out.text);
-                    mDirectorySizeState = QString::fromStdString(out.state);
-                    emit directory_size_textChanged();
-                    emit directory_size_stateChanged();
-                });
-            });
-        }
-
-        (void)QtConcurrent::run(interactiveThreadPool(), [this, token, loc, gen, genPtr, resetModel]() {
+        (void)QtConcurrent::run(interactiveThreadPool(), [this, token, loc, sortSpec, dateCtx, gen, genPtr, resetModel]() {
             auto                  cancelled = [&]() { return genPtr->load(std::memory_order_seq_cst) != gen; };
             const auto            customMap = CCustomIconStore::snapshot();
             std::vector<EntryPtr> shared;
@@ -1834,19 +1872,32 @@ namespace loaf {
             if (cancelled())
                 return;
 
-            CGuiDispatcher::post(token, [this, gen, genPtr, shared = std::move(shared), errText, resetModel]() mutable {
+            // Pre-sort on the worker thread so large directories do not block the GUI thread.
+            CDirectoryScanner::sortShared(shared, sortSpec, dateCtx);
+            if (cancelled())
+                return;
+
+            CGuiDispatcher::post(token, [this, gen, genPtr, shared = std::move(shared), errText, resetModel, sortSpec, dateCtx]() mutable {
                 if (genPtr->load(std::memory_order_seq_cst) != gen)
                     return;
                 const std::size_t prevCount = mAllRows.size();
                 {
                     auto oldRows = std::move(mAllRows);
                     mAllRows     = std::move(shared);
+                    if (oldRows.size() > kResetLimit) {
+                        (void)QtConcurrent::run(bulkThreadPool(), [rows = std::move(oldRows)]() mutable {
+                            rows.clear();
+                            rows.shrink_to_fit();
+                        });
+                    }
                 }
                 mErrorText = errText;
                 mLoading   = false;
-                emit error_textChanged();
-                emit loadingChanged();
-                rebuildVisibleRows(resetModel);
+                emit       error_textChanged();
+                emit       loadingChanged();
+                const bool stillMatchesSort = (mSortSpec == sortSpec);
+                mDateCtx                    = dateCtx;
+                rebuildVisibleRows(resetModel, stillMatchesSort);
                 releaseRowsIfLarge(prevCount);
                 startMetadataExtraction();
                 if (!mSelectedPaths.empty())
@@ -1856,8 +1907,9 @@ namespace loaf {
         });
     }
 
-    void CFilePaneModel::rebuildVisibleRows(bool forceReset) {
-        mDateCtx = SDateGroupContext::create(0);
+    void CFilePaneModel::rebuildVisibleRows(bool forceReset, bool preSorted) {
+        if (!preSorted)
+            mDateCtx = SDateGroupContext::create(0);
         std::vector<EntryPtr> next;
         next.reserve(mAllRows.size());
         for (const auto& entry : mAllRows) {
@@ -1874,8 +1926,10 @@ namespace loaf {
             }
             next.push_back(entry);
         }
-        CDirectoryScanner::sortShared(next, mSortSpec, mDateCtx);
+        if (!preSorted)
+            CDirectoryScanner::sortShared(next, mSortSpec, mDateCtx);
         applyVisibleDiff(std::move(next), forceReset);
+        updateDirectorySizeSummary();
     }
 
     void CFilePaneModel::applyVisibleDiff(std::vector<EntryPtr> nextRows, bool forceReset) {

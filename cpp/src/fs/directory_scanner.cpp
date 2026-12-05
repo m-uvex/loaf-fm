@@ -1,6 +1,5 @@
 #include "directory_scanner.hpp"
 
-#include "qdirlisting.h"
 #include "qstring.h"
 
 #include <algorithm>
@@ -8,6 +7,8 @@
 #include <cctype>
 #include <charconv>
 #include <ctime>
+#include <dirent.h>
+#include <fcntl.h>
 #include <flat_map>
 #include <format>
 #include <fstream>
@@ -18,6 +19,34 @@ namespace loaf {
 
     namespace {
 
+        class CScopedDir {
+          public:
+            explicit CScopedDir(DIR* handle) noexcept : mHandle(handle) {}
+
+            ~CScopedDir() {
+                if (mHandle != nullptr)
+                    (void)::closedir(mHandle);
+            }
+
+            CScopedDir(const CScopedDir&)                   = delete;
+            CScopedDir&        operator=(const CScopedDir&) = delete;
+
+            [[nodiscard]] DIR* get() const noexcept {
+                return mHandle;
+            }
+
+          private:
+            DIR* mHandle = nullptr;
+        };
+
+        [[nodiscard]] constexpr bool isAsciiDigit(unsigned char c) noexcept {
+            return c >= '0' && c <= '9';
+        }
+
+        [[nodiscard]] constexpr unsigned char toAsciiLower(unsigned char c) noexcept {
+            return (c >= 'A' && c <= 'Z') ? static_cast<unsigned char>(c + ('a' - 'A')) : c;
+        }
+
         const SFileEntry& asEntry(const SFileEntry& e) {
             return e;
         }
@@ -26,6 +55,19 @@ namespace loaf {
         }
 
         std::string toLowerUtf8(std::string_view s) {
+            bool allAscii = true;
+            for (const char ch : s) {
+                if (static_cast<unsigned char>(ch) >= 0x80U) {
+                    allAscii = false;
+                    break;
+                }
+            }
+            if (allAscii) {
+                std::string out(s.size(), '\0');
+                for (std::size_t idx = 0; idx < s.size(); ++idx)
+                    out[idx] = static_cast<char>(toAsciiLower(static_cast<unsigned char>(s[idx])));
+                return out;
+            }
             return QString::fromUtf8(s.data(), static_cast<qsizetype>(s.size())).toLower().toStdString();
         }
 
@@ -553,17 +595,64 @@ namespace loaf {
         if (!std::filesystem::is_directory(dir, ec))
             return std::unexpected(SError{EErrorCode::InvalidArgument, "not a directory"});
 
-        const auto              hidden = dotHidden(dir);
-        std::vector<SFileEntry> out;
+        CScopedDir dirHandle(::opendir(dir.c_str()));
+        if (dirHandle.get() == nullptr)
+            return std::unexpected(SError{EErrorCode::PermissionDenied, "cannot open directory"});
 
-        const QDirListing       listing(QString::fromStdString(dir.string()), QDirListing::IteratorFlag::IncludeHidden | QDirListing::IteratorFlag::IncludeBrokenSymlinks);
-        for (const auto& item : listing) {
-            if (cancelled())
+        const int   dirFd     = ::dirfd(dirHandle.get());
+        const auto  hidden    = dotHidden(dir);
+        std::string dirPrefix = dir.string();
+        if (!dirPrefix.empty() && dirPrefix.back() != '/')
+            dirPrefix.push_back('/');
+
+        std::vector<SFileEntry> out;
+        std::size_t             seenCount = 0;
+
+        while (const dirent* dent = ::readdir(dirHandle.get())) {
+            if ((seenCount++ & 63U) == 0U && cancelled())
                 return std::unexpected(SError{EErrorCode::Cancelled, "cancelled"});
-            const std::string           name     = item.fileName().toStdString();
-            const std::filesystem::path fullPath = dir / name;
-            if (auto entry = entryFor(fullPath, name, hidden); entry.has_value())
-                out.push_back(std::move(*entry));
+
+            const std::string_view name(dent->d_name);
+            if (name == "." || name == "..")
+                continue;
+
+            struct stat lmeta{};
+            if (::fstatat(dirFd, dent->d_name, &lmeta, AT_SYMLINK_NOFOLLOW) != 0)
+                continue;
+
+            const bool  isSymlink = S_ISLNK(lmeta.st_mode);
+            struct stat meta      = lmeta;
+            if (isSymlink) {
+                struct stat target{};
+                if (::fstatat(dirFd, dent->d_name, &target, 0) == 0)
+                    meta = target;
+            }
+
+            const bool            isDir = S_ISDIR(meta.st_mode);
+            const SClassifyResult cls   = classify(name, isDir);
+            std::string           nameStr(name);
+            std::string           fullPath;
+            fullPath.reserve(dirPrefix.size() + name.size());
+            fullPath.append(dirPrefix);
+            fullPath.append(name);
+
+            const bool isHidden = name.starts_with('.') || (!hidden.empty() && hidden.contains(nameStr));
+            out.push_back(SFileEntry{
+                nameStr,
+                toLowerUtf8(name),
+                std::move(fullPath),
+                isDir,
+                isSymlink,
+                isHidden,
+                isDir ? 0ULL : static_cast<std::uint64_t>(meta.st_size),
+                static_cast<std::int64_t>(meta.st_mtime),
+                cls.icon,
+                cls.systemIcon,
+                cls.category,
+                cls.thumbable,
+                {},
+                std::move(nameStr),
+            });
         }
         return out;
     }
@@ -590,12 +679,12 @@ namespace loaf {
         while (ai < a.size() && bi < b.size()) {
             const unsigned char ca = static_cast<unsigned char>(a[ai]);
             const unsigned char cb = static_cast<unsigned char>(b[bi]);
-            if (std::isdigit(ca) != 0 && std::isdigit(cb) != 0) {
+            if (isAsciiDigit(ca) && isAsciiDigit(cb)) {
                 const std::size_t sa = ai;
                 const std::size_t sb = bi;
-                while (ai < a.size() && std::isdigit(static_cast<unsigned char>(a[ai])) != 0)
+                while (ai < a.size() && isAsciiDigit(static_cast<unsigned char>(a[ai])))
                     ++ai;
-                while (bi < b.size() && std::isdigit(static_cast<unsigned char>(b[bi])) != 0)
+                while (bi < b.size() && isAsciiDigit(static_cast<unsigned char>(b[bi])))
                     ++bi;
                 std::string_view ta = a.substr(sa, ai - sa);
                 std::string_view tb = b.substr(sb, bi - sb);
@@ -608,8 +697,8 @@ namespace loaf {
                 if (const auto ord = ta <=> tb; ord != 0)
                     return ord;
             } else {
-                const unsigned char la = static_cast<unsigned char>(std::tolower(ca));
-                const unsigned char lb = static_cast<unsigned char>(std::tolower(cb));
+                const unsigned char la = toAsciiLower(ca);
+                const unsigned char lb = toAsciiLower(cb);
                 if (la != lb)
                     return la <=> lb;
                 ++ai;

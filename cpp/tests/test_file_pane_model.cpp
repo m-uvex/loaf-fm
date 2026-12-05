@@ -23,6 +23,7 @@ namespace loaf {
         void incrementalDiffEmitsGranularSignals();
         void selectionAndGroupedModelOperateInCpp();
         void clearEntriesDropsRowsAndSelection();
+        void directoryAndSelectionSizeStayShallow();
     };
 
     void CFilePaneModelTest::locationsRoundTrip() {
@@ -235,6 +236,35 @@ namespace loaf {
         model.clear_entries();
         QCOMPARE(model.rowCount(), 0);
         QCOMPARE(model.selectedCount(), 0);
+    }
+
+    void CFilePaneModelTest::directoryAndSelectionSizeStayShallow() {
+        QTemporaryDir tmpDir;
+        QVERIFY(tmpDir.isValid());
+        const std::filesystem::path root(tmpDir.path().toStdString());
+        const auto                  nested = root / "nested_folder";
+        std::filesystem::create_directories(nested);
+        QVERIFY(writeAtomic(root / "top.bin", std::string(1024, 'a')).has_value());
+        QVERIFY(writeAtomic(nested / "deep.bin", std::string(8192, 'b')).has_value());
+
+        CFilePaneModel model;
+        QSignalSpy     loadedSpy(&model, &CFilePaneModel::loaded);
+        model.set_path(QString::fromStdString(root.string()));
+        QVERIFY(loadedSpy.wait(3000));
+
+        // Directory status bar reflects immediate regular files only (1 KiB, not 9 KiB).
+        QCOMPARE(model.directorySizeState(), QStringLiteral("ready"));
+        QCOMPARE(model.directorySizeText(), QString::fromStdString(formatSize(1024)));
+
+        // Selecting a folder does not recursively sum nested files.
+        model.select_single(QString::fromStdString(nested.string()));
+        QCOMPARE(model.selectionSizeState(), QStringLiteral("ready"));
+        QVERIFY(model.selectionSizeText().isEmpty());
+
+        // Selecting a regular file sums immediately without recursion.
+        model.select_single(QString::fromStdString((root / "top.bin").string()));
+        QCOMPARE(model.selectionSizeState(), QStringLiteral("ready"));
+        QCOMPARE(model.selectionSizeText(), QString::fromStdString(formatSize(1024)));
     }
 
 } // namespace loaf

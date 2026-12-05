@@ -36,7 +36,9 @@ namespace loaf {
             return n;
         }
 
-        void measureOne(const std::filesystem::path& path, std::function_ref<bool()> cancelled, SMeasureResult& out) {
+        constexpr int kMaxMeasureDepth = 64;
+
+        void          measureOne(const std::filesystem::path& path, std::function_ref<bool()> cancelled, SMeasureResult& out, int depth = 0) {
             if (cancelled())
                 return;
             struct stat lmeta{};
@@ -54,6 +56,11 @@ namespace loaf {
                 return;
             }
             if (S_ISDIR(lmeta.st_mode)) {
+                if (depth >= kMaxMeasureDepth) {
+                    out.hadErrors = true;
+                    out.count += 1;
+                    return;
+                }
                 std::error_code ec;
                 auto            it = std::filesystem::directory_iterator(path, ec);
                 if (ec) {
@@ -63,7 +70,7 @@ namespace loaf {
                 while (!ec && it != std::filesystem::directory_iterator{}) {
                     if (cancelled())
                         return;
-                    measureOne(it->path(), cancelled, out);
+                    measureOne(it->path(), cancelled, out, depth + 1);
                     it.increment(ec);
                 }
                 if (ec)
