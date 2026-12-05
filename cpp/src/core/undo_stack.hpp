@@ -41,6 +41,13 @@ namespace loaf {
         UndoActionVariant action;
     };
 
+    struct SUndoOutcome {
+        std::string               label;
+        std::optional<SUndoEntry> completed;
+        std::optional<SUndoEntry> remaining;
+        std::optional<SError>     error;
+    };
+
     class CUndoStack {
       public:
         static constexpr std::size_t kMaxEntries = 100;
@@ -54,11 +61,19 @@ namespace loaf {
         [[nodiscard]] bool canRedo() const {
             return !mRedo.empty();
         }
-        [[nodiscard]] std::string          undoLabel() const;
-        [[nodiscard]] std::string          redoLabel() const;
+        [[nodiscard]] std::string               undoLabel() const;
+        [[nodiscard]] std::string               redoLabel() const;
 
-        [[nodiscard]] TResult<std::string> undo();
-        [[nodiscard]] TResult<std::string> redo();
+        [[nodiscard]] std::optional<SUndoEntry> popUndo();
+        [[nodiscard]] std::optional<SUndoEntry> popRedo();
+        void                                    commitUndo(SUndoOutcome outcome);
+        void                                    commitRedo(SUndoOutcome outcome);
+
+        [[nodiscard]] static SUndoOutcome       executeUndo(SUndoEntry entry);
+        [[nodiscard]] static SUndoOutcome       executeRedo(SUndoEntry entry);
+
+        [[nodiscard]] TResult<std::string>      undo();
+        [[nodiscard]] TResult<std::string>      redo();
 
       private:
         std::vector<SUndoEntry> mUndo;

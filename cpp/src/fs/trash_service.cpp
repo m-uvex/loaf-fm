@@ -108,7 +108,7 @@ namespace loaf {
             const auto  personal = topdir / std::format(".Trash-{}", currentUid());
             struct stat st{};
             if (::lstat(personal.c_str(), &st) == 0) {
-                if (S_ISDIR(st.st_mode) && st.st_uid == currentUid()) {
+                if (S_ISDIR(st.st_mode) && st.st_uid == currentUid() && (st.st_mode & 0077) == 0) {
                     if (!create || ensureTrashDirs(personal).has_value())
                         return personal;
                 }
@@ -162,7 +162,7 @@ namespace loaf {
                 if (::lstat((filesDir / cand).c_str(), &st) == 0)
                     continue;
                 const auto infoPath = infoDir / std::format("{}.trashinfo", cand);
-                CScopedFd  fd(::open(infoPath.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600));
+                CScopedFd  fd(::open(infoPath.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600));
                 if (!fd.isValid()) {
                     if (errno == EEXIST)
                         continue;
@@ -174,9 +174,17 @@ namespace loaf {
                     if (w < 0) {
                         if (errno == EINTR)
                             continue;
-                        return std::unexpected(SError{EErrorCode::IoError, std::strerror(errno)});
+                        const int err = errno;
+                        fd.reset();
+                        (void)::unlink(infoPath.c_str());
+                        return std::unexpected(SError{EErrorCode::IoError, std::strerror(err)});
                     }
                     written += static_cast<std::size_t>(w);
+                }
+                if (::close(fd.release()) != 0) {
+                    const int err = errno;
+                    (void)::unlink(infoPath.c_str());
+                    return std::unexpected(SError{EErrorCode::IoError, std::strerror(err)});
                 }
                 return cand;
             }
@@ -199,6 +207,19 @@ namespace loaf {
                     return false;
             }
             return true;
+        }
+
+        std::optional<std::filesystem::path> stripPrefixLexical(const std::filesystem::path& p, const std::filesystem::path& prefix) {
+            auto ip = p.begin();
+            auto ix = prefix.begin();
+            for (; ix != prefix.end(); ++ix, ++ip) {
+                if (ip == p.end() || *ip != *ix)
+                    return std::nullopt;
+            }
+            std::filesystem::path rel;
+            for (; ip != p.end(); ++ip)
+                rel /= *ip;
+            return rel;
         }
 
     } // namespace
@@ -239,7 +260,10 @@ namespace loaf {
                 const int hi = hexVal(encoded[i + 1]);
                 const int lo = hexVal(encoded[i + 2]);
                 if (hi >= 0 && lo >= 0) {
-                    out.push_back(static_cast<char>((hi << 4) | lo));
+                    const int decoded = (hi << 4) | lo;
+                    if (decoded == 0)
+                        return {};
+                    out.push_back(static_cast<char>(decoded));
                     i += 3;
                     continue;
                 }
@@ -359,13 +383,13 @@ namespace loaf {
 
         if (pathStartsWith(abs, root))
             return std::unexpected(SError{EErrorCode::InvalidArgument, SMessage::key(EMessageKey::TrashErrorAlready).toJsonString()});
+        if (topdir.has_value() && abs == *topdir)
+            return std::unexpected(SError{EErrorCode::InvalidArgument, SMessage::key(EMessageKey::TrashErrorNoUsable).toJsonString()});
 
         std::filesystem::path shownPath = abs;
         if (topdir.has_value()) {
-            std::error_code ec;
-            const auto      rel = std::filesystem::relative(abs, *topdir, ec);
-            if (!ec)
-                shownPath = rel;
+            if (const auto rel = stripPrefixLexical(abs, *topdir); rel.has_value() && !rel->empty())
+                shownPath = *rel;
         }
 
         const std::string deleted  = localTimestamp();
@@ -376,11 +400,10 @@ namespace loaf {
 
         const auto infoPath    = root / "info" / std::format("{}.trashinfo", *chosen);
         const auto trashedPath = root / "files" / *chosen;
-        if (::rename(abs.c_str(), trashedPath.c_str()) != 0) {
-            const int       err = errno;
+        if (const auto renRes = CFileOperationRunner::renameNoReplace(abs, trashedPath); !renRes.has_value()) {
             std::error_code ec;
             std::filesystem::remove(infoPath, ec);
-            return std::unexpected(SError{EErrorCode::IoError, std::strerror(err)});
+            return std::unexpected(renRes.error());
         }
 
         return STrashedItem{abs, trashedPath, infoPath, deleted};
@@ -486,15 +509,42 @@ namespace loaf {
         for (const auto& root : roots) {
             if (!usableTrash(root))
                 continue;
-            for (const char* sub : {"files", "info"}) {
-                std::error_code ec;
-                for (const auto& entry : std::filesystem::directory_iterator(root / sub, ec)) {
-                    if (auto r = CFileOperationRunner::removeTree(entry.path()); !r.has_value() && !firstErr.has_value())
+            const auto      filesDir = root / "files";
+            const auto      infoDir  = root / "info";
+            std::error_code ec;
+            auto            fileIt = std::filesystem::directory_iterator(filesDir, ec);
+            while (!ec && fileIt != std::filesystem::directory_iterator{}) {
+                const auto entryPath = fileIt->path();
+                const auto stem      = entryPath.filename().string();
+                if (auto r = CFileOperationRunner::removeTree(entryPath); r.has_value()) {
+                    std::error_code rmEc;
+                    std::filesystem::remove(infoDir / std::format("{}.trashinfo", stem), rmEc);
+                } else if (!firstErr.has_value()) {
+                    firstErr = r.error();
+                }
+                fileIt.increment(ec);
+            }
+            ec.clear();
+            auto infoIt = std::filesystem::directory_iterator(infoDir, ec);
+            while (!ec && infoIt != std::filesystem::directory_iterator{}) {
+                const auto             infoPath = infoIt->path();
+                const std::string      fname    = infoPath.filename().string();
+                const std::string_view sv(fname);
+                bool                   removeInfo = true;
+                if (sv.ends_with(".trashinfo")) {
+                    const std::string stem(sv.substr(0, sv.size() - 10));
+                    struct stat       st{};
+                    if (::lstat((filesDir / stem).c_str(), &st) == 0)
+                        removeInfo = false;
+                }
+                if (removeInfo) {
+                    if (auto r = CFileOperationRunner::removeTree(infoPath); !r.has_value() && !firstErr.has_value())
                         firstErr = r.error();
                 }
+                infoIt.increment(ec);
             }
-            std::error_code ec;
-            std::filesystem::remove(root / "directorysizes", ec);
+            std::error_code dsEc;
+            std::filesystem::remove(root / "directorysizes", dsEc);
         }
         if (firstErr.has_value())
             return std::unexpected(*firstErr);

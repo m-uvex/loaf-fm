@@ -2,7 +2,6 @@
 
 #include "../core/message.hpp"
 #include "../core/util.hpp"
-#include "size_totals.hpp"
 
 #include <algorithm>
 #include <array>
@@ -93,14 +92,15 @@ namespace loaf {
             }
         }
 
-        TResult<void> copyFile(const std::filesystem::path& src, const std::filesystem::path& dst, const struct stat& st, ITransferMonitor& monitor) {
-            CScopedFd inFd(::open(src.c_str(), O_RDONLY | O_CLOEXEC));
+        TResult<void> copyFile(const std::filesystem::path& src, const std::filesystem::path& dst, const struct stat& st, ITransferMonitor& monitor, bool& createdDst) {
+            CScopedFd inFd(::open(src.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC));
             if (!inFd.isValid())
                 return std::unexpected(errnoError(errno));
 
-            CScopedFd outFd(::open(dst.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600));
+            CScopedFd outFd(::open(dst.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600));
             if (!outFd.isValid())
                 return std::unexpected(errnoError(errno));
+            createdDst = true;
 
             auto res = copyData(inFd.get(), outFd.get(), src, monitor);
             if (res.has_value()) {
@@ -110,7 +110,9 @@ namespace loaf {
             if (res.has_value())
                 setFdTimes(outFd.get(), st);
 
-            outFd.reset();
+            const int rawOutFd = outFd.release();
+            if (::close(rawOutFd) != 0 && res.has_value())
+                res = std::unexpected(errnoError(errno));
             if (!res.has_value()) {
                 std::error_code ec;
                 std::filesystem::remove(dst, ec);
@@ -118,7 +120,20 @@ namespace loaf {
             return res;
         }
 
-        TResult<void> copyTreeInner(const std::filesystem::path& src, const std::filesystem::path& dst, ITransferMonitor& monitor) {
+        void makeTreeWritableForRemoval(const std::filesystem::path& root) {
+            struct stat st{};
+            if (::lstat(root.c_str(), &st) != 0 || !S_ISDIR(st.st_mode))
+                return;
+            (void)::chmod(root.c_str(), 0700);
+            std::error_code ec;
+            auto            it = std::filesystem::directory_iterator(root, ec);
+            while (!ec && it != std::filesystem::directory_iterator{}) {
+                makeTreeWritableForRemoval(it->path());
+                it.increment(ec);
+            }
+        }
+
+        TResult<void> copyTreeInner(const std::filesystem::path& src, const std::filesystem::path& dst, ITransferMonitor& monitor, bool& createdDst) {
             if (monitor.cancelled())
                 return std::unexpected(SError{EErrorCode::Cancelled, "cancelled"});
 
@@ -131,28 +146,41 @@ namespace loaf {
                 const auto      target = std::filesystem::read_symlink(src, ec);
                 if (ec)
                     return std::unexpected(SError{EErrorCode::IoError, ec.message()});
-                std::filesystem::create_symlink(target, dst, ec);
-                if (ec)
-                    return std::unexpected(SError{EErrorCode::IoError, ec.message()});
+                if (::symlink(target.c_str(), dst.c_str()) != 0)
+                    return std::unexpected(errnoError(errno));
+                createdDst = true;
                 setPathTimes(dst, st);
                 monitor.advance(0, src);
             } else if (S_ISDIR(st.st_mode)) {
                 if (::mkdir(dst.c_str(), 0700) != 0)
                     return std::unexpected(errnoError(errno));
+                createdDst = true;
                 std::error_code ec;
                 auto            it = std::filesystem::directory_iterator(src, ec);
                 if (ec)
                     return std::unexpected(SError{EErrorCode::IoError, ec.message()});
-                for (const auto& entry : it) {
-                    if (auto r = copyTreeInner(entry.path(), dst / entry.path().filename(), monitor); !r.has_value())
+                while (!ec && it != std::filesystem::directory_iterator{}) {
+                    bool childCreated = false;
+                    if (auto r = copyTreeInner(it->path(), dst / it->path().filename(), monitor, childCreated); !r.has_value())
                         return r;
+                    it.increment(ec);
                 }
+                if (ec)
+                    return std::unexpected(SError{EErrorCode::IoError, ec.message()});
                 if (::chmod(dst.c_str(), st.st_mode & 07777) != 0 && !CFileOperationRunner::isUnsupportedPermErrno(errno))
                     return std::unexpected(errnoError(errno));
                 setPathTimes(dst, st);
                 monitor.advance(0, src);
             } else if (S_ISREG(st.st_mode)) {
-                return copyFile(src, dst, st, monitor);
+                return copyFile(src, dst, st, monitor, createdDst);
+            } else if (S_ISFIFO(st.st_mode)) {
+                if (::mkfifo(dst.c_str(), st.st_mode & 07777) != 0)
+                    return std::unexpected(errnoError(errno));
+                createdDst = true;
+                setPathTimes(dst, st);
+                monitor.advance(0, src);
+            } else {
+                return std::unexpected(SError{EErrorCode::Unsupported, "cannot copy special file"});
             }
             return {};
         }
@@ -169,12 +197,13 @@ namespace loaf {
             const auto        parent = dst.has_parent_path() ? dst.parent_path() : std::filesystem::path(".");
             const std::string base   = dst.filename().string();
             const auto        pid    = ::getpid();
-            for (std::uint32_t i = 0;; ++i) {
+            for (std::uint32_t i = 0; i < 1000000U; ++i) {
                 const auto  cand = parent / std::format(".loaf-{}-{}-{}-{}", tag, pid, i, base);
                 struct stat st{};
                 if (::lstat(cand.c_str(), &st) != 0)
                     return cand;
             }
+            return parent / std::format(".loaf-{}-{}-overflow-{}", tag, pid, base);
         }
 
     } // namespace
@@ -182,12 +211,16 @@ namespace loaf {
     bool CFileOperationRunner::isInside(const std::filesystem::path& inner, const std::filesystem::path& outer) {
         auto canon = [](const std::filesystem::path& p) -> std::filesystem::path {
             std::error_code ec;
+            const auto      full = std::filesystem::canonical(p, ec);
+            if (!ec)
+                return full;
             if (p.has_parent_path() && p.has_filename()) {
+                ec.clear();
                 const auto cp = std::filesystem::canonical(p.parent_path(), ec);
                 if (!ec)
                     return cp / p.filename();
             }
-            return p;
+            return p.lexically_normal();
         };
 
         const auto ci = canon(inner);
@@ -208,9 +241,12 @@ namespace loaf {
     TResult<void> CFileOperationRunner::copyTree(const std::filesystem::path& src, const std::filesystem::path& dst, ITransferMonitor& monitor) {
         if (isInside(dst, src))
             return std::unexpected(SError{EErrorCode::InvalidArgument, SMessage::key(EMessageKey::FsopsErrorCopyIntoSelf).toJsonString()});
-        auto res = copyTreeInner(src, dst, monitor);
-        if (!res.has_value())
+        bool createdDst = false;
+        auto res        = copyTreeInner(src, dst, monitor, createdDst);
+        if (!res.has_value() && createdDst) {
+            makeTreeWritableForRemoval(dst);
             (void)removeTree(dst);
+        }
         return res;
     }
 
@@ -242,21 +278,21 @@ namespace loaf {
     TResult<void> CFileOperationRunner::movePath(const std::filesystem::path& src, const std::filesystem::path& dst, ITransferMonitor& monitor) {
         if (isInside(dst, src))
             return std::unexpected(SError{EErrorCode::InvalidArgument, SMessage::key(EMessageKey::FsopsErrorMoveIntoSelf).toJsonString()});
-        struct stat st{};
-        if (::lstat(dst.c_str(), &st) == 0)
-            return std::unexpected(SError{EErrorCode::AlreadyExists, SMessage::key(EMessageKey::FsopsErrorDestExists).toJsonString()});
 
-        if (::rename(src.c_str(), dst.c_str()) == 0) {
-            const auto res = measureDetailed(std::span{&dst, 1}, []() { return false; });
-            monitor.advance(res.bytes, src);
+        const auto renRes = renameNoReplace(src, dst);
+        if (renRes.has_value()) {
+            struct stat         st{};
+            const std::uint64_t bytes = (::lstat(dst.c_str(), &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0) ? static_cast<std::uint64_t>(st.st_size) : 0ULL;
+            monitor.advance(bytes, src);
             return {};
         }
-        const int err = errno;
-        if (err != EXDEV) {
-            const auto parent = dst.has_parent_path() ? dst.parent_path() : std::filesystem::path("/");
-            if (sameDevice(src, parent))
-                return std::unexpected(errnoError(err));
-        }
+        if (renRes.error().code == EErrorCode::AlreadyExists)
+            return std::unexpected(SError{EErrorCode::AlreadyExists, SMessage::key(EMessageKey::FsopsErrorDestExists).toJsonString()});
+
+        const auto parent = dst.has_parent_path() ? dst.parent_path() : std::filesystem::path("/");
+        if (sameDevice(src, parent))
+            return std::unexpected(renRes.error());
+
         if (auto r = copyTree(src, dst, monitor); !r.has_value())
             return r;
         syncFilesystem(dst);
@@ -381,11 +417,12 @@ namespace loaf {
 
         const std::string_view stem = name.substr(0, splitAt);
         const std::string_view ext  = name.substr(splitAt);
-        for (std::uint32_t n = 2;; ++n) {
+        for (std::uint32_t n = 2; n < 1000000U; ++n) {
             const auto cand = dest / std::format("{} ({}){}", stem, n, ext);
             if (::lstat(cand.c_str(), &st) != 0)
                 return cand;
         }
+        return dest / std::format("{} (overflow){}", stem, ext);
     }
 
 } // namespace loaf
