@@ -113,6 +113,16 @@ namespace loaf {
             return std::format("{:04d}-{:02d}-{:02d} {:02d}:{:02d}", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min);
         }
 
+        bool isPathUnderMount(std::string_view target, std::string_view mountPoint) {
+            if (mountPoint.empty())
+                return false;
+            if (mountPoint == "/")
+                return target.starts_with('/');
+            if (target == mountPoint)
+                return true;
+            return target.size() > mountPoint.size() && target.starts_with(mountPoint) && target[mountPoint.size()] == '/';
+        }
+
         std::optional<std::tuple<std::string, std::string, std::string>> mountOf(const std::filesystem::path& path) {
             std::error_code   ec;
             const auto        canon  = std::filesystem::canonical(path, ec);
@@ -121,21 +131,9 @@ namespace loaf {
             std::ifstream     in("/proc/self/mounts");
             if (!in.is_open())
                 return std::nullopt;
-
-            std::optional<std::tuple<std::string, std::string, std::string>> best;
-            std::string                                                      line;
-            while (std::getline(in, line)) {
-                std::istringstream ss(line);
-                std::string        dev;
-                std::string        mp;
-                std::string        fsType;
-                if (!(ss >> dev >> mp >> fsType))
-                    continue;
-                mp = CTrashService::unescapeMount(mp);
-                if (target.starts_with(mp) && (!best || mp.size() >= std::get<0>(*best).size()))
-                    best = std::make_tuple(mp, fsType, CTrashService::unescapeMount(dev));
-            }
-            return best;
+            std::ostringstream content;
+            content << in.rdbuf();
+            return CFileInfoProvider::matchMountFromTable(target, content.str());
         }
 
         std::string jsonFieldStr(const QJsonObject& obj, std::initializer_list<const char*> keys) {
@@ -368,6 +366,24 @@ namespace loaf {
             out.push_back((bits & 1U) != 0 ? 'x' : '-');
         }
         return out;
+    }
+
+    std::optional<std::tuple<std::string, std::string, std::string>> CFileInfoProvider::matchMountFromTable(std::string_view target, std::string_view mountsContent) {
+        std::optional<std::tuple<std::string, std::string, std::string>> best;
+        std::istringstream                                               in{std::string(mountsContent)};
+        std::string                                                      line;
+        while (std::getline(in, line)) {
+            std::istringstream ss(line);
+            std::string        dev;
+            std::string        mp;
+            std::string        fsType;
+            if (!(ss >> dev >> mp >> fsType))
+                continue;
+            mp = CTrashService::unescapeMount(mp);
+            if (isPathUnderMount(target, mp) && (!best || mp.size() >= std::get<0>(*best).size()))
+                best = std::make_tuple(mp, fsType, CTrashService::unescapeMount(dev));
+        }
+        return best;
     }
 
     QJsonObject CFileInfoProvider::itemInfo(const std::filesystem::path& path) {

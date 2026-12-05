@@ -19,6 +19,7 @@ class CFileInfoProviderTest : public QObject {
     Q_OBJECT
   private Q_SLOTS:
     void modes();
+    void mountPrefixRespectsPathBoundary();
     void headIsBounded();
     void recursivePermissionsKeepFileExecBits();
     void formatsPermissionsAndParsesExifFields();
@@ -27,6 +28,25 @@ class CFileInfoProviderTest : public QObject {
 void CFileInfoProviderTest::modes() {
     QCOMPARE(CFileInfoProvider::modeString(0755, true, false), std::string("drwxr-xr-x"));
     QCOMPARE(CFileInfoProvider::modeString(0640, false, false), std::string("-rw-r-----"));
+}
+
+void CFileInfoProviderTest::mountPrefixRespectsPathBoundary() {
+    const std::string mounts = "/dev/sda1 / ext4 rw 0 0\n"
+                               "/dev/sdb1 /mnt/a btrfs rw 0 0\n";
+
+    const auto        sibling = CFileInfoProvider::matchMountFromTable("/mnt/ab/file.txt", mounts);
+    QVERIFY(sibling.has_value());
+    QCOMPARE(std::get<0>(*sibling), std::string("/"));
+    QCOMPARE(std::get<1>(*sibling), std::string("ext4"));
+
+    const auto exact = CFileInfoProvider::matchMountFromTable("/mnt/a", mounts);
+    QVERIFY(exact.has_value());
+    QCOMPARE(std::get<0>(*exact), std::string("/mnt/a"));
+    QCOMPARE(std::get<1>(*exact), std::string("btrfs"));
+
+    const auto child = CFileInfoProvider::matchMountFromTable("/mnt/a/sub/file.txt", mounts);
+    QVERIFY(child.has_value());
+    QCOMPARE(std::get<0>(*child), std::string("/mnt/a"));
 }
 
 void CFileInfoProviderTest::headIsBounded() {

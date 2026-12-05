@@ -7,8 +7,10 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -48,14 +50,15 @@ namespace loaf {
 
     class CFileInfoProvider {
       public:
-        static constexpr std::uint64_t        kPreviewBytes = 256 * 1024;
+        static constexpr std::uint64_t                                                        kPreviewBytes = 256 * 1024;
 
-        [[nodiscard]] static std::string_view previewLanguage(std::string_view ext);
-        [[nodiscard]] static SReadHeadResult  readHead(const std::filesystem::path& path);
-        [[nodiscard]] static SQuickLook       quickLook(const std::filesystem::path& path);
-        [[nodiscard]] static std::string      modeString(std::uint32_t mode, bool isDir, bool isLink);
-        [[nodiscard]] static QJsonObject      itemInfo(const std::filesystem::path& path);
-        [[nodiscard]] static TResult<void>    setPermissions(const std::filesystem::path& path, std::uint32_t mode, bool recursive);
+        [[nodiscard]] static std::string_view                                                 previewLanguage(std::string_view ext);
+        [[nodiscard]] static SReadHeadResult                                                  readHead(const std::filesystem::path& path);
+        [[nodiscard]] static SQuickLook                                                       quickLook(const std::filesystem::path& path);
+        [[nodiscard]] static std::string                                                      modeString(std::uint32_t mode, bool isDir, bool isLink);
+        [[nodiscard]] static std::optional<std::tuple<std::string, std::string, std::string>> matchMountFromTable(std::string_view target, std::string_view mountsContent);
+        [[nodiscard]] static QJsonObject                                                      itemInfo(const std::filesystem::path& path);
+        [[nodiscard]] static TResult<void>                                                    setPermissions(const std::filesystem::path& path, std::uint32_t mode, bool recursive);
 
         // Metadata columns (metadata.rs)
         [[nodiscard]] static std::string metadataCatalogJson();
