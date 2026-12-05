@@ -1,9 +1,12 @@
 #pragma once
 
+#include "../core/gui_dispatcher.hpp"
+
 #include "qjsonarray.h"
 #include "qjsonobject.h"
 #include "qmimedatabase.h"
 #include "qobject.h"
+#include "qpointer.h"
 #include "qqmlintegration.h"
 #include "qstring.h"
 #include "qstringlist.h"
@@ -116,23 +119,25 @@ namespace loaf {
         };
 
         explicit CNativeBridge(QObject* parent = nullptr);
+        ~CNativeBridge() override;
 
-        void                     refreshClipboardCache();
+        void                            refreshClipboardCache();
 
-        QString                  mStartupMode;
-        bool                     mPortalOnly      = false;
-        bool                     mIsAdmin         = false;
-        bool                     mAlphaBuffer     = false;
-        double                   mScrollStrength  = 1.0;
-        bool                     mAnimate         = true;
-        bool                     mStartupConsumed = false;
-        std::deque<SPendingOpen> mPendingQueue;
-        QVariantMap              mClipboardCache;
-        bool                     mClipboardCached = false;
-        QMimeDatabase            mMimeDb;
-        QQmlApplicationEngine*   mEngine      = nullptr;
-        CPortalService*          mPortal      = nullptr;
-        CInputEventFilter*       mInputFilter = nullptr;
+        QString                         mStartupMode;
+        bool                            mPortalOnly      = false;
+        bool                            mIsAdmin         = false;
+        bool                            mAlphaBuffer     = false;
+        double                          mScrollStrength  = 1.0;
+        bool                            mAnimate         = true;
+        bool                            mStartupConsumed = false;
+        std::deque<SPendingOpen>        mPendingQueue;
+        QVariantMap                     mClipboardCache;
+        bool                            mClipboardCached = false;
+        QMimeDatabase                   mMimeDb;
+        QPointer<QQmlApplicationEngine> mEngine;
+        CPortalService*                 mPortal      = nullptr;
+        CInputEventFilter*              mInputFilter = nullptr;
+        CGuiDispatcher                  mDispatcher;
     };
 
 } // namespace loaf

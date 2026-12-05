@@ -1,7 +1,11 @@
 #include "util.hpp"
 
+#include "qcoreapplication.h"
 #include "qprocess.h"
+#include "qthread.h"
+#include "qthreadpool.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
 #include <cstdlib>
@@ -10,6 +14,9 @@
 #include <format>
 #include <fstream>
 #include <mutex>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 #include <sys/stat.h>
 #include <unistd.h>
 #include <unordered_map>
@@ -265,6 +272,51 @@ namespace loaf {
             ++idx;
         }
         return std::format("{:.1f} {}", value, kUnits[idx]);
+    }
+
+    QThreadPool* interactiveThreadPool() {
+        static QThreadPool pool;
+        static const bool  configured = [&]() {
+            pool.setMaxThreadCount(std::clamp(QThread::idealThreadCount(), 2, 6));
+            pool.setExpiryTimeout(30000);
+            qAddPostRoutine([]() {
+                pool.clear();
+                (void)pool.waitForDone(5000);
+            });
+            return true;
+        }();
+        (void)configured;
+        return &pool;
+    }
+
+    QThreadPool* bulkThreadPool() {
+        static QThreadPool pool;
+        static const bool  configured = [&]() {
+            pool.setMaxThreadCount(std::clamp(QThread::idealThreadCount() / 2, 2, 4));
+            pool.setExpiryTimeout(30000);
+            qAddPostRoutine([]() {
+                pool.clear();
+                (void)pool.waitForDone(5000);
+            });
+            return true;
+        }();
+        (void)configured;
+        return &pool;
+    }
+
+    void shutdownThreadPools(int timeoutMs) {
+        interactiveThreadPool()->clear();
+        bulkThreadPool()->clear();
+        QThreadPool::globalInstance()->clear();
+        (void)interactiveThreadPool()->waitForDone(timeoutMs);
+        (void)bulkThreadPool()->waitForDone(timeoutMs);
+        (void)QThreadPool::globalInstance()->waitForDone(timeoutMs);
+    }
+
+    void releaseUnusedHeap() {
+#ifdef __GLIBC__
+        (void)::malloc_trim(0);
+#endif
     }
 
 } // namespace loaf

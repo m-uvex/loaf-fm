@@ -16,6 +16,8 @@
 #include <string_view>
 #include <vector>
 
+class QThreadPool;
+
 namespace loaf {
 
     // Small RAII wrapper for POSIX file descriptors.
@@ -67,5 +69,13 @@ namespace loaf {
     [[nodiscard]] TResult<void>                        writeAtomic(const std::filesystem::path& path, std::string_view data);
 
     [[nodiscard]] std::string                          formatSize(std::uint64_t bytes);
+
+    // Separate pools prevent multi-GiB transfers/archives/lsblk from starving interactive scans.
+    [[nodiscard]] QThreadPool* interactiveThreadPool();
+    [[nodiscard]] QThreadPool* bulkThreadPool();
+    void                       shutdownThreadPools(int timeoutMs = 5000);
+
+    // Return freed heap arenas back to the OS on glibc (no-op elsewhere).
+    void releaseUnusedHeap();
 
 } // namespace loaf

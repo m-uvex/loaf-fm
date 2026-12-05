@@ -1,5 +1,6 @@
 #include "core/settings_store.hpp"
 #include "core/startup.hpp"
+#include "core/util.hpp"
 #include "desktop/native_bridge.hpp"
 #include "desktop/thumbnail_provider.hpp"
 
@@ -96,5 +97,7 @@ int main(int argc, char* argv[]) {
     if (qEnvironmentVariableIsSet("LOAF_AUTOCLOSE"))
         QTimer::singleShot(250, &app, &QCoreApplication::quit);
 
-    return app.exec();
+    const int rc = app.exec();
+    loaf::shutdownThreadPools();
+    return rc;
 }

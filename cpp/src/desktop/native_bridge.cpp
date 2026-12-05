@@ -1,6 +1,7 @@
 #include "native_bridge.hpp"
 
 #include "../core/settings_store.hpp"
+#include "../core/util.hpp"
 #include "portal_service.hpp"
 
 #include "qclipboard.h"
@@ -34,7 +35,11 @@
 
 #include "qtconcurrentrun.h"
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
+#include <cstring>
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 namespace loaf {
@@ -305,7 +310,7 @@ namespace loaf {
         int                  mLastDragModifiers = 0;
     };
 
-    CNativeBridge::CNativeBridge(QObject* parent) : QObject(parent), mIsAdmin(::geteuid() == 0), mAlphaBuffer(gAlphaBuffer) {
+    CNativeBridge::CNativeBridge(QObject* parent) : QObject(parent), mIsAdmin(::geteuid() == 0), mAlphaBuffer(gAlphaBuffer), mDispatcher(this) {
         if (auto* clipboard = QGuiApplication::clipboard()) {
             connect(clipboard, &QClipboard::dataChanged, this, [this]() {
                 mClipboardCached = false;
@@ -314,13 +319,18 @@ namespace loaf {
         }
     }
 
+    CNativeBridge::~CNativeBridge() {
+        mDispatcher.invalidate();
+    }
+
     CNativeBridge* CNativeBridge::instance() {
-        static CNativeBridge* sInstance = []() {
-            auto* obj = new CNativeBridge(nullptr);
+        static QPointer<CNativeBridge> sInstance;
+        if (!sInstance) {
+            auto* obj = new CNativeBridge(QCoreApplication::instance());
             QQmlEngine::setObjectOwnership(obj, QQmlEngine::CppOwnership);
-            return obj;
-        }();
-        return sInstance;
+            sInstance = obj;
+        }
+        return sInstance.data();
     }
 
     CNativeBridge* CNativeBridge::create(QQmlEngine* qmlEngine, QJSEngine* jsEngine) {
@@ -652,54 +662,42 @@ namespace loaf {
     }
 
     void CNativeBridge::computeChecksums(const QString& path) {
-        QPointer<CNativeBridge> self(this);
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, path]() {
-            QFile file(path);
-            if (!file.open(QIODevice::ReadOnly)) {
-                const QString err = file.errorString();
-                if (self)
-                    QMetaObject::invokeMethod(
-                        self,
-                        [self, path, err]() {
-                            if (self)
-                                emit self->checksumsReady(path, QString{}, QString{}, err);
-                        },
-                        Qt::QueuedConnection);
+        const auto token = mDispatcher.token();
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, path]() {
+            const QByteArray rawPath = path.toUtf8();
+            CScopedFd        fd(::open(rawPath.constData(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC));
+            if (!fd.isValid()) {
+                const QString err = QString::fromUtf8(std::strerror(errno));
+                CGuiDispatcher::post(token, [this, path, err]() { emit checksumsReady(path, QString{}, QString{}, err); });
+                return;
+            }
+            struct stat st{};
+            if (::fstat(fd.get(), &st) != 0 || !S_ISREG(st.st_mode)) {
+                const QString err = QStringLiteral("Not a regular file");
+                CGuiDispatcher::post(token, [this, path, err]() { emit checksumsReady(path, QString{}, QString{}, err); });
                 return;
             }
             QCryptographicHash md5(QCryptographicHash::Md5);
             QCryptographicHash sha256(QCryptographicHash::Sha256);
             QByteArray         buf(64 * 1024, Qt::Uninitialized);
-            while (!file.atEnd()) {
-                const qint64 n = file.read(buf.data(), buf.size());
+            for (;;) {
+                const ssize_t n = ::read(fd.get(), buf.data(), static_cast<std::size_t>(buf.size()));
                 if (n < 0) {
-                    const QString err = file.errorString();
-                    if (self)
-                        QMetaObject::invokeMethod(
-                            self,
-                            [self, path, err]() {
-                                if (self)
-                                    emit self->checksumsReady(path, QString{}, QString{}, err);
-                            },
-                            Qt::QueuedConnection);
+                    if (errno == EINTR)
+                        continue;
+                    const QString err = QString::fromUtf8(std::strerror(errno));
+                    CGuiDispatcher::post(token, [this, path, err]() { emit checksumsReady(path, QString{}, QString{}, err); });
                     return;
                 }
                 if (n == 0)
                     break;
-                const QByteArrayView chunk(buf.constData(), n);
+                const QByteArrayView chunk(buf.constData(), static_cast<qsizetype>(n));
                 md5.addData(chunk);
                 sha256.addData(chunk);
             }
             const QString md5Hex    = QString::fromLatin1(md5.result().toHex());
             const QString sha256Hex = QString::fromLatin1(sha256.result().toHex());
-            if (self)
-                QMetaObject::invokeMethod(
-                    self,
-                    [self, path, md5Hex, sha256Hex]() {
-                        if (self)
-                            emit self->checksumsReady(path, md5Hex, sha256Hex, QString{});
-                    },
-                    Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, path, md5Hex, sha256Hex]() { emit checksumsReady(path, md5Hex, sha256Hex, QString{}); });
         });
     }
 
