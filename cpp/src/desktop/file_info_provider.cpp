@@ -12,6 +12,8 @@
 #include "qjsonarray.h"
 #include "qjsondocument.h"
 
+#include <cerrno>
+#include <fcntl.h>
 #include <grp.h>
 #include <pwd.h>
 #include <sys/stat.h>
@@ -221,18 +223,30 @@ namespace loaf {
     }
 
     SReadHeadResult CFileInfoProvider::readHead(const std::filesystem::path& path) {
-        std::ifstream in(path, std::ios::binary);
-        if (!in.is_open())
+        CScopedFd fd(::open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC));
+        if (!fd.isValid())
             return {};
-        std::error_code     ec;
-        const std::uint64_t len      = std::filesystem::file_size(path, ec);
-        const bool          haveSize = !ec;
-        const std::size_t   toRead   = static_cast<std::size_t>(std::min<std::uint64_t>(kPreviewBytes, haveSize ? len : kPreviewBytes));
+        struct stat st{};
+        if (::fstat(fd.get(), &st) != 0 || !S_ISREG(st.st_mode))
+            return {};
+        const std::uint64_t len    = st.st_size > 0 ? static_cast<std::uint64_t>(st.st_size) : 0ULL;
+        const std::size_t   toRead = static_cast<std::size_t>(std::min<std::uint64_t>(kPreviewBytes, len > 0 ? len : kPreviewBytes));
 
         std::string         buf(toRead, '\0');
-        in.read(buf.data(), static_cast<std::streamsize>(toRead));
-        buf.resize(static_cast<std::size_t>(in.gcount()));
-        const bool        truncated = haveSize ? (len > kPreviewBytes) : (buf.size() == kPreviewBytes && in.peek() != std::char_traits<char>::eof());
+        std::size_t         totalRead = 0;
+        while (totalRead < toRead) {
+            const ssize_t n = ::read(fd.get(), buf.data() + totalRead, toRead - totalRead);
+            if (n < 0) {
+                if (errno == EINTR)
+                    continue;
+                break;
+            }
+            if (n == 0)
+                break;
+            totalRead += static_cast<std::size_t>(n);
+        }
+        buf.resize(totalRead);
+        const bool        truncated = len > kPreviewBytes;
 
         const std::size_t checkLen = std::min<std::size_t>(buf.size(), 8192);
         const bool        binary   = std::find(buf.begin(), buf.begin() + static_cast<std::ptrdiff_t>(checkLen), '\0') != buf.begin() + static_cast<std::ptrdiff_t>(checkLen);
@@ -269,6 +283,8 @@ namespace loaf {
             q.note = SMessage::key(EMessageKey::InfoFolderItems).count(count).toJsonString();
             return q;
         }
+        if (!S_ISREG(st.st_mode))
+            return q;
 
         q.sizeStr             = formatSize(static_cast<std::uint64_t>(st.st_size));
         q.mime                = CNativeBridge::instance()->mimeType(QString::fromStdString(q.path)).toStdString();
@@ -461,9 +477,27 @@ namespace loaf {
 
     TResult<void> CFileInfoProvider::setPermissions(const std::filesystem::path& path, std::uint32_t mode, bool recursive) {
         const auto apply = [&](const std::filesystem::path& p, bool isDir) -> TResult<void> {
+            const int openFlags = O_RDONLY | O_NOFOLLOW | O_CLOEXEC | (isDir ? O_DIRECTORY : O_NONBLOCK);
+            CScopedFd fd(::open(p.c_str(), openFlags));
+            if (fd.isValid()) {
+                struct stat st{};
+                if (::fstat(fd.get(), &st) != 0)
+                    return std::unexpected(SError::io("fstat failed"));
+                if (S_ISLNK(st.st_mode))
+                    return {};
+                const std::uint32_t cur      = static_cast<std::uint32_t>(st.st_mode);
+                const std::uint32_t nextMode = (isDir || !recursive) ? mode : ((mode & ~0111U) | (cur & 0111U & mode));
+                if (::fchmod(fd.get(), static_cast<mode_t>(nextMode & 07777U)) != 0)
+                    return std::unexpected(SError::io("fchmod failed"));
+                return {};
+            }
+            if (errno == ELOOP)
+                return {};
             struct stat st{};
             if (::lstat(p.c_str(), &st) != 0)
                 return std::unexpected(SError::io("lstat failed"));
+            if (S_ISLNK(st.st_mode))
+                return {};
             const std::uint32_t cur      = static_cast<std::uint32_t>(st.st_mode);
             const std::uint32_t nextMode = (isDir || !recursive) ? mode : ((mode & ~0111U) | (cur & 0111U & mode));
             if (::chmod(p.c_str(), static_cast<mode_t>(nextMode & 07777U)) != 0)
@@ -477,14 +511,15 @@ namespace loaf {
         if (S_ISLNK(rootSt.st_mode))
             return {};
         const bool rootIsDir = S_ISDIR(rootSt.st_mode);
-        if (auto res = apply(path, rootIsDir); !res)
-            return res;
 
         if (recursive && rootIsDir) {
+            // Post-order: update children before directories so stripping +rx on a directory cannot block traversal.
+            std::vector<std::filesystem::path> dirsToChmod;
             std::vector<std::filesystem::path> stack{path};
             while (!stack.empty()) {
                 const auto d = std::move(stack.back());
                 stack.pop_back();
+                dirsToChmod.push_back(d);
                 std::error_code                     ec;
                 std::filesystem::directory_iterator it(d, ec);
                 if (ec)
@@ -496,15 +531,20 @@ namespace loaf {
                     it.increment(ec);
                     if (stEc || std::filesystem::is_symlink(st))
                         continue;
-                    const bool isDir = std::filesystem::is_directory(st);
-                    if (auto res = apply(entryPath, isDir); !res)
-                        return res;
-                    if (isDir)
+                    if (std::filesystem::is_directory(st)) {
                         stack.push_back(entryPath);
+                    } else if (auto res = apply(entryPath, false); !res) {
+                        return res;
+                    }
                 }
             }
+            for (auto it = dirsToChmod.rbegin(); it != dirsToChmod.rend(); ++it) {
+                if (auto res = apply(*it, true); !res)
+                    return res;
+            }
+            return {};
         }
-        return {};
+        return apply(path, rootIsDir);
     }
 
     std::string CFileInfoProvider::metadataCatalogJson() {

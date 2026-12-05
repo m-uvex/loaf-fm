@@ -9,6 +9,7 @@
 #include "qjsonobject.h"
 #include "qprocess.h"
 #include "qstring.h"
+#include "qtconcurrentrun.h"
 
 #include <algorithm>
 #include <array>
@@ -271,8 +272,6 @@ namespace loaf {
             const auto gio = which("gio");
             if (!gio)
                 return;
-            QProcess proc;
-            proc.setProgram(QString::fromStdString(gio->string()));
             QStringList args{QStringLiteral("set")};
             if (name) {
                 args << QString::fromUtf8(path.data(), static_cast<qsizetype>(path.size())) << QStringLiteral("metadata::custom-icon-name")
@@ -281,19 +280,22 @@ namespace loaf {
                 args << QStringLiteral("-t") << QStringLiteral("unset") << QString::fromUtf8(path.data(), static_cast<qsizetype>(path.size()))
                      << QStringLiteral("metadata::custom-icon-name");
             }
-            proc.setArguments(args);
-            proc.setStandardOutputFile(QProcess::nullDevice());
-            proc.setStandardErrorFile(QProcess::nullDevice());
-            proc.start();
-            proc.waitForFinished(3000);
+            const QString program = QString::fromStdString(gio->string());
+            (void)QtConcurrent::run(interactiveThreadPool(), [program, args]() {
+                QProcess proc;
+                proc.setProgram(program);
+                proc.setArguments(args);
+                proc.setStandardOutputFile(QProcess::nullDevice());
+                proc.setStandardErrorFile(QProcess::nullDevice());
+                proc.start();
+                proc.waitForFinished(3000);
+            });
         }
 
         void gioSetIcon(std::string_view path, const std::optional<std::filesystem::path>& icon) {
             const auto gio = which("gio");
             if (!gio)
                 return;
-            QProcess proc;
-            proc.setProgram(QString::fromStdString(gio->string()));
             QStringList args{QStringLiteral("set")};
             if (icon) {
                 const std::string uri = "file://" + CTrashService::encodePath(*icon);
@@ -302,11 +304,16 @@ namespace loaf {
                 args << QStringLiteral("-t") << QStringLiteral("unset") << QString::fromUtf8(path.data(), static_cast<qsizetype>(path.size()))
                      << QStringLiteral("metadata::custom-icon");
             }
-            proc.setArguments(args);
-            proc.setStandardOutputFile(QProcess::nullDevice());
-            proc.setStandardErrorFile(QProcess::nullDevice());
-            proc.start();
-            proc.waitForFinished(3000);
+            const QString program = QString::fromStdString(gio->string());
+            (void)QtConcurrent::run(interactiveThreadPool(), [program, args]() {
+                QProcess proc;
+                proc.setProgram(program);
+                proc.setArguments(args);
+                proc.setStandardOutputFile(QProcess::nullDevice());
+                proc.setStandardErrorFile(QProcess::nullDevice());
+                proc.start();
+                proc.waitForFinished(3000);
+            });
         }
 
     } // namespace

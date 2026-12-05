@@ -12,6 +12,7 @@
 #include <set>
 #include <sstream>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <unordered_set>
 
 namespace loaf {
@@ -24,27 +25,39 @@ namespace loaf {
 
         std::unordered_set<dev_t> excludedDevices() {
             std::unordered_set<dev_t> out;
-            std::ifstream             in("/proc/self/mounts");
+            std::ifstream             in("/proc/self/mountinfo");
             std::string               line;
             while (std::getline(in, line)) {
-                std::istringstream ls(line);
-                std::string        dev;
-                std::string        mnt;
-                std::string        fs;
-                if (!(ls >> dev >> mnt >> fs))
+                const std::size_t sep = line.find(" - ");
+                if (sep == std::string::npos)
                     continue;
+                std::istringstream pre(line.substr(0, sep));
+                std::string        mountId;
+                std::string        parentId;
+                std::string        majorMinor;
+                if (!(pre >> mountId >> parentId >> majorMinor))
+                    continue;
+                const std::size_t colon = majorMinor.find(':');
+                if (colon == std::string::npos)
+                    continue;
+                std::istringstream post(line.substr(sep + 3));
+                std::string        fs;
+                if (!(post >> fs))
+                    continue;
+
                 static constexpr std::array<std::string_view, 10> kRemote = {
                     "nfs", "nfs4", "cifs", "smb3", "smbfs", "sshfs", "9p", "afs", "ceph", "glusterfs",
                 };
                 const bool isFuseRemote = fs.starts_with("fuse.") && fs != "fuse.ntfs-3g" && fs != "fuse.ntfs" && fs != "fuse.exfat";
                 const bool isRemote     = (std::ranges::find(kRemote, fs) != kRemote.end()) || isFuseRemote;
                 const bool isVirtual    = CTrashService::isVirtualFs(fs) && fs != "tmpfs";
-                if (isRemote || isVirtual) {
-                    const std::string unescaped = CTrashService::unescapeMount(mnt);
-                    struct stat       st{};
-                    if (::lstat(unescaped.c_str(), &st) == 0)
-                        out.insert(st.st_dev);
-                }
+                if (!isRemote && !isVirtual)
+                    continue;
+                try {
+                    const unsigned int maj = static_cast<unsigned int>(std::stoul(majorMinor.substr(0, colon)));
+                    const unsigned int min = static_cast<unsigned int>(std::stoul(majorMinor.substr(colon + 1)));
+                    out.insert(makedev(maj, min));
+                } catch (...) {}
             }
             return out;
         }

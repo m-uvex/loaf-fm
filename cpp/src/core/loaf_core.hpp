@@ -179,6 +179,7 @@ namespace loaf {
         Q_INVOKABLE QString create_folder(const QString& parentDir, const QString& name);
         Q_INVOKABLE QString create_file(const QString& parentDir, const QString& name);
         Q_INVOKABLE QString create_from_template(const QString& templatePath, const QString& destDir);
+        Q_INVOKABLE void    start_create_from_template(const QString& templatePath, const QString& destDir);
         Q_INVOKABLE QString create_symlink(const QString& target, const QString& linkPath);
         Q_INVOKABLE QString rename_item(const QString& path, const QString& newName);
         Q_INVOKABLE QString batch_rename(const QString& pairsJson);
@@ -190,8 +191,10 @@ namespace loaf {
         Q_INVOKABLE bool    is_archive_file(const QString& path) const;
         Q_INVOKABLE void    set_starred(const QString& pathsJson, bool on);
         Q_INVOKABLE QString set_permissions(const QString& path, int mode, bool recursive);
+        Q_INVOKABLE void    start_set_permissions(const QString& path, int mode, bool recursive);
         Q_INVOKABLE QString get_item_info(const QString& path) const;
         Q_INVOKABLE QString quick_look(const QString& path) const;
+        Q_INVOKABLE void    start_quick_look(const QString& path);
         Q_INVOKABLE void    start_dir_size(const QString& key, const QString& pathsJson);
         Q_INVOKABLE void    start_item_details(const QString& path);
         Q_INVOKABLE QString complete_path(const QString& input, bool showHidden) const;
@@ -279,6 +282,9 @@ namespace loaf {
         void mtp_preview_ready(const QString& path);
         void dir_size_ready(const QString& key, const QString& json);
         void item_details_ready(const QString& path, const QString& json);
+        void quick_look_ready(const QString& path, const QString& json);
+        void permissions_changed(const QString& path, const QString& error);
+        void template_created(const QString& destDir, const QString& createdPath, const QString& error);
 
       private slots:
         void onPortalSettingChanged(const QString& ns, const QString& key, const QDBusVariant& value);

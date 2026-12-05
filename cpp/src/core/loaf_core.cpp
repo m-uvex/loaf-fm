@@ -42,6 +42,7 @@
 #include <filesystem>
 #include <fstream>
 #include <set>
+#include <sstream>
 #include <sys/stat.h>
 #include <thread>
 #include <unistd.h>
@@ -52,7 +53,20 @@ namespace loaf {
 
         bool detectLowEndHardware() {
             const unsigned int cores = std::thread::hardware_concurrency();
-            return cores > 0 && cores <= 2;
+            if (cores > 0 && cores <= 2)
+                return true;
+            std::ifstream in("/proc/meminfo");
+            std::string   line;
+            while (std::getline(in, line)) {
+                if (line.starts_with("MemTotal:")) {
+                    std::istringstream ls(line.substr(9));
+                    std::uint64_t      kb = 0;
+                    if (ls >> kb && kb > 0 && kb < 4ULL * 1024ULL * 1024ULL)
+                        return true;
+                    break;
+                }
+            }
+            return false;
         }
 
         QJsonObject appToJson(const SDesktopApp& app, std::string_view iconTheme) {
@@ -158,11 +172,10 @@ namespace loaf {
     } // namespace
 
     CLoafCore::CLoafCore(QObject* parent) :
-        QObject(parent), mIsDark(CThemeEngine::detectSystemDarkMode()), mWallpaperColorsJson(QString::fromStdString(CThemeEngine::readWallpaperColors())),
+        QObject(parent), mIsDark(false), mWallpaperColorsJson(QString::fromStdString(CThemeEngine::readWallpaperColors())),
         mHostname(QString::fromStdString(CThemeEngine::readSystemHostname())), mDeviceType(QString::fromStdString(CThemeEngine::detectDeviceType())),
-        mPcName(QString::fromStdString(CSettingsStore::get("pcName").value_or(CSettingsStore::getOr("pcCustomName", "")))),
-        mIconTheme(QString::fromStdString(CIconResolver::systemTheme())), mCloudflaredReady(!QStandardPaths::findExecutable(QStringLiteral("cloudflared")).isEmpty()),
-        mLowEndHardware(detectLowEndHardware()), mDispatcher(this) {
+        mPcName(QString::fromStdString(CSettingsStore::get("pcName").value_or(CSettingsStore::getOr("pcCustomName", "")))), mIconTheme(QStringLiteral("hicolor")),
+        mCloudflaredReady(false), mLowEndHardware(detectLowEndHardware()), mDispatcher(this) {
         QDBusConnection bus = QDBusConnection::sessionBus();
         if (bus.isConnected()) {
             bus.connect(QStringLiteral("org.freedesktop.portal.Desktop"), QStringLiteral("/org/freedesktop/portal/desktop"), QStringLiteral("org.freedesktop.portal.Settings"),
@@ -182,6 +195,28 @@ namespace loaf {
         refresh_frequent_dirs();
         load_drives();
         refreshTrashEmpty();
+
+        // Defer subprocess/PATH startup probes off the GUI thread.
+        const auto token = mDispatcher.token();
+        (void)QtConcurrent::run(interactiveThreadPool(), [this, token]() {
+            const bool    dark       = CThemeEngine::detectSystemDarkMode();
+            const QString iconTheme  = QString::fromStdString(CIconResolver::systemTheme());
+            const bool    cloudReady = !QStandardPaths::findExecutable(QStringLiteral("cloudflared")).isEmpty();
+            CGuiDispatcher::post(token, [this, dark, iconTheme, cloudReady]() {
+                if (mIsDark != dark) {
+                    mIsDark = dark;
+                    emit is_darkChanged();
+                }
+                if (mIconTheme != iconTheme) {
+                    mIconTheme = iconTheme;
+                    emit icon_themeChanged();
+                }
+                if (mCloudflaredReady != cloudReady) {
+                    mCloudflaredReady = cloudReady;
+                    emit cloudflared_readyChanged();
+                }
+            });
+        });
     }
 
     CLoafCore::~CLoafCore() {
@@ -472,51 +507,60 @@ namespace loaf {
     } // namespace
 
     void CLoafCore::load_places() {
-        const auto hiddenIds = loadHiddenPlacesSet();
-        auto       items     = buildStandardAndBookmarkPlaces(mPcName, mHostname, mDeviceType, hiddenIds, false);
+        const auto    hiddenIds  = loadHiddenPlacesSet();
+        const QString pcName     = mPcName;
+        const QString hostname   = mHostname;
+        const QString deviceType = mDeviceType;
+        const auto    profiles   = mNetworkProfiles;
+        const auto    token      = mDispatcher.token();
 
-        QJsonArray arr;
-        for (const auto& o : items)
-            arr.append(o);
+        (void)QtConcurrent::run(interactiveThreadPool(), [this, token, hiddenIds, pcName, hostname, deviceType, profiles]() {
+            auto       items = buildStandardAndBookmarkPlaces(pcName, hostname, deviceType, hiddenIds, false);
+            QJsonArray arr;
+            for (const auto& o : items)
+                arr.append(o);
 
-        for (const auto& bm : CDesktopIntegration::bookmarks()) {
-            if (!bm.path().has_value()) {
-                if (const auto netPlace = networkPlaceFromBookmark(SBookmarkEntry{bm.uri, bm.label}))
-                    arr.append(*netPlace);
+            for (const auto& bm : CDesktopIntegration::bookmarks()) {
+                if (!bm.path().has_value()) {
+                    if (const auto netPlace = networkPlaceFromBookmark(SBookmarkEntry{bm.uri, bm.label}))
+                        arr.append(*netPlace);
+                }
             }
-        }
 
-        for (const auto& prof : mNetworkProfiles) {
-            QJsonObject o;
-            o.insert(QStringLiteral("id"), QStringLiteral("net:") + QString::fromStdString(prof.id));
-            o.insert(QStringLiteral("profile_id"), QString::fromStdString(prof.id));
-            o.insert(QStringLiteral("name"), QString::fromStdString(prof.label()));
-            o.insert(QStringLiteral("path"), QString::fromStdString(CNetworkService::buildUri(prof)));
-            o.insert(QStringLiteral("icon"), QString::fromLatin1(prof.protocolIcon()));
-            o.insert(QStringLiteral("system_icon"), QStringLiteral("network-server-symbolic"));
-            o.insert(QStringLiteral("kind"), prof.protocol == ENetworkProtocol::Smb ? QStringLiteral("smb") : QStringLiteral("network"));
-            o.insert(QStringLiteral("connected"), false);
-            arr.append(o);
-        }
+            for (const auto& prof : profiles) {
+                QJsonObject o;
+                o.insert(QStringLiteral("id"), QStringLiteral("net:") + QString::fromStdString(prof.id));
+                o.insert(QStringLiteral("profile_id"), QString::fromStdString(prof.id));
+                o.insert(QStringLiteral("name"), QString::fromStdString(prof.label()));
+                o.insert(QStringLiteral("path"), QString::fromStdString(CNetworkService::buildUri(prof)));
+                o.insert(QStringLiteral("icon"), QString::fromLatin1(prof.protocolIcon()));
+                o.insert(QStringLiteral("system_icon"), QStringLiteral("network-server-symbolic"));
+                o.insert(QStringLiteral("kind"), prof.protocol == ENetworkProtocol::Smb ? QStringLiteral("smb") : QStringLiteral("network"));
+                o.insert(QStringLiteral("connected"), false);
+                arr.append(o);
+            }
 
-        if (!hiddenIds.contains("trash")) {
-            QJsonObject trash;
-            trash.insert(QStringLiteral("id"), QStringLiteral("trash"));
-            trash.insert(QStringLiteral("name"), SMessage::key(EMessageKey::PlaceTrash).toQString());
-            trash.insert(QStringLiteral("path"), QStringLiteral("trash:///"));
-            trash.insert(QStringLiteral("icon"), QStringLiteral("trash"));
-            trash.insert(QStringLiteral("system_icon"), QStringLiteral("user-trash-symbolic"));
-            trash.insert(QStringLiteral("kind"), QStringLiteral("trash"));
-            trash.insert(QStringLiteral("hidden"), false);
-            trash.insert(QStringLiteral("removable"), false);
-            arr.append(trash);
-        }
+            if (!hiddenIds.contains("trash")) {
+                QJsonObject trash;
+                trash.insert(QStringLiteral("id"), QStringLiteral("trash"));
+                trash.insert(QStringLiteral("name"), SMessage::key(EMessageKey::PlaceTrash).toQString());
+                trash.insert(QStringLiteral("path"), QStringLiteral("trash:///"));
+                trash.insert(QStringLiteral("icon"), QStringLiteral("trash"));
+                trash.insert(QStringLiteral("system_icon"), QStringLiteral("user-trash-symbolic"));
+                trash.insert(QStringLiteral("kind"), QStringLiteral("trash"));
+                trash.insert(QStringLiteral("hidden"), false);
+                trash.insert(QStringLiteral("removable"), false);
+                arr.append(trash);
+            }
 
-        const QString next = QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact));
-        if (next != mPlacesJson) {
-            mPlacesJson = next;
-            emit places_jsonChanged();
-        }
+            const QString next = QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact));
+            CGuiDispatcher::post(token, [this, next]() {
+                if (next != mPlacesJson) {
+                    mPlacesJson = next;
+                    emit places_jsonChanged();
+                }
+            });
+        });
     }
 
     QString CLoafCore::all_places_json() const {
@@ -612,24 +656,29 @@ namespace loaf {
     }
 
     void CLoafCore::refresh_frequent_dirs() {
-        QJsonArray arr;
-        for (const auto& dir : CSettingsStore::frequent(12)) {
-            const std::filesystem::path p(dir);
-            std::error_code             ec;
-            if (!std::filesystem::is_directory(p, ec) || ec)
-                continue;
-            QJsonObject o;
-            const auto  fname = p.filename().string();
-            o.insert(QStringLiteral("name"), fname.empty() ? QStringLiteral("/") : QString::fromStdString(fname));
-            o.insert(QStringLiteral("path"), QString::fromStdString(dir));
-            o.insert(QStringLiteral("icon"), QStringLiteral("folder"));
-            arr.append(o);
-        }
-        const QString next = QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact));
-        if (next != mFrequentDirsJson) {
-            mFrequentDirsJson = next;
-            emit frequent_dirs_jsonChanged();
-        }
+        const auto token = mDispatcher.token();
+        (void)QtConcurrent::run(interactiveThreadPool(), [this, token]() {
+            QJsonArray arr;
+            for (const auto& dir : CSettingsStore::frequent(12)) {
+                const std::filesystem::path p(dir);
+                std::error_code             ec;
+                if (!std::filesystem::is_directory(p, ec) || ec)
+                    continue;
+                QJsonObject o;
+                const auto  fname = p.filename().string();
+                o.insert(QStringLiteral("name"), fname.empty() ? QStringLiteral("/") : QString::fromStdString(fname));
+                o.insert(QStringLiteral("path"), QString::fromStdString(dir));
+                o.insert(QStringLiteral("icon"), QStringLiteral("folder"));
+                arr.append(o);
+            }
+            const QString next = QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact));
+            CGuiDispatcher::post(token, [this, next]() {
+                if (next != mFrequentDirsJson) {
+                    mFrequentDirsJson = next;
+                    emit frequent_dirs_jsonChanged();
+                }
+            });
+        });
     }
 
     void CLoafCore::load_drives() {
@@ -1037,6 +1086,26 @@ namespace loaf {
         return {};
     }
 
+    void CLoafCore::start_create_from_template(const QString& templatePath, const QString& destDir) {
+        const std::filesystem::path src(templatePath.toStdString());
+        const std::filesystem::path dstDir(destDir.toStdString());
+        const auto                  token = mDispatcher.token();
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, src, dstDir, destDir]() {
+            const std::filesystem::path dst = CFileOperationRunner::uniqueName(dstDir, src.filename().string());
+            CSilentMonitor              monitor;
+            const auto                  res = CFileOperationRunner::copyTree(src, dst, monitor);
+            CGuiDispatcher::post(token, [this, destDir, dst, res]() {
+                if (!res.has_value()) {
+                    emit template_created(destDir, QString{}, res.error().toQString());
+                    return;
+                }
+                mUndoStack.push(SUndoEntry{"New from Template", SUndoCreate{{dst}}});
+                refreshUndoSignals();
+                emit template_created(destDir, QString::fromStdString(dst.string()), QString{});
+            });
+        });
+    }
+
     QString CLoafCore::create_symlink(const QString& target, const QString& linkPath) {
         std::error_code ec;
         std::filesystem::create_symlink(std::filesystem::path(target.toStdString()), std::filesystem::path(linkPath.toStdString()), ec);
@@ -1225,6 +1294,15 @@ namespace loaf {
         return res.has_value() ? QString{} : res.error().toQString();
     }
 
+    void CLoafCore::start_set_permissions(const QString& path, int mode, bool recursive) {
+        const auto token = mDispatcher.token();
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, path, mode, recursive]() {
+            const auto    res = CFileInfoProvider::setPermissions(std::filesystem::path(path.toStdString()), static_cast<std::uint32_t>(mode), recursive);
+            const QString err = res.has_value() ? QString{} : res.error().toQString();
+            CGuiDispatcher::post(token, [this, path, err]() { emit permissions_changed(path, err); });
+        });
+    }
+
     QString CLoafCore::get_item_info(const QString& path) const {
         return QString::fromUtf8(QJsonDocument(CFileInfoProvider::itemInfo(std::filesystem::path(path.toStdString()))).toJson(QJsonDocument::Compact));
     }
@@ -1245,6 +1323,14 @@ namespace loaf {
         o.insert(QStringLiteral("mime"), QString::fromStdString(ql.mime));
         o.insert(QStringLiteral("note"), QString::fromStdString(ql.note));
         return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
+    }
+
+    void CLoafCore::start_quick_look(const QString& path) {
+        const auto token = mDispatcher.token();
+        (void)QtConcurrent::run(interactiveThreadPool(), [this, token, path]() {
+            const QString json = quick_look(path);
+            CGuiDispatcher::post(token, [this, path, json]() { emit quick_look_ready(path, json); });
+        });
     }
 
     void CLoafCore::start_dir_size(const QString& key, const QString& pathsJson) {
