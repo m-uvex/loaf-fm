@@ -32,8 +32,9 @@ ColumnLayout {
     }
 
     readonly property bool matchAbout: matches("about loaf version credits github contributors license repo description website discord community issue bug report")
+    readonly property bool matchLicense: matches("license legal agpl mit lgpl gpl source code mupdf ffmpeg qt third party notices")
     readonly property bool matchContributors: matches("contributors people team authors credits github")
-    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0) ? ((matchAbout ? 1 : 0) + (matchContributors ? 1 : 0)) : 0
+    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0) ? ((matchAbout ? 1 : 0) + (matchLicense ? 1 : 0) + (matchContributors ? 1 : 0)) : 0
 
     Timer {
         id: requestTimeout
@@ -313,6 +314,47 @@ ColumnLayout {
                 onClicked: function (index) {
                     Qt.openUrlExternally([root.repoUrl, root.siteUrl, root.discordUrl, root.repoUrl + "/issues/new?template=bug_report.md"][index]);
                 }
+            }
+        }
+    }
+
+    SettingCard {
+        visible: root.matchLicense
+        title: qsTr("License & Source Code")
+        subtitle: qsTr("MIT source · AGPL-3.0-or-later compiled binaries")
+        icon: "file-text"
+
+        Text {
+            Layout.fillWidth: true
+            text: qsTr("Loaf's original source code is licensed under the MIT License. Compiled binaries linked with MuPDF (AGPL-3.0-or-later) and system FFmpeg libraries are distributed under the GNU Affero General Public License v3.0 or later. Also links Qt 6 (LGPL-3.0), libqrencode (LGPL-2.1+), libpng, M3Shapes (Apache-2.0), and Phosphor Icons (MIT).")
+            color: theme.textMuted
+            font.pixelSize: theme.fs(12)
+            lineHeight: 1.25
+            wrapMode: Text.Wrap
+        }
+
+        LoafButtonGroup {
+            Layout.preferredWidth: Math.min(implicitWidth, parent.width)
+            Layout.preferredHeight: implicitHeight
+            buttons: [
+                {
+                    text: qsTr("Corresponding Source"),
+                    icon: "code",
+                    variant: "tonal"
+                },
+                {
+                    text: qsTr("Third-Party Notices"),
+                    icon: "file-text",
+                    variant: "outlined"
+                },
+                {
+                    text: qsTr("AGPL-3.0 Text"),
+                    icon: "arrow-square-out",
+                    variant: "outlined"
+                }
+            ]
+            onClicked: function (index) {
+                Qt.openUrlExternally([root.repoUrl, root.repoUrl + "/blob/main/THIRD-PARTY-LICENSES.md", "https://www.gnu.org/licenses/agpl-3.0.html"][index]);
             }
         }
     }

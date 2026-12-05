@@ -68,14 +68,18 @@ namespace loaf {
             return out;
         }
 
-        void writeErrorAndClose(QTcpSocket* socket, std::string_view statusLine, std::string_view body, std::string_view extraHeaders = {}) {
+        constexpr std::string_view kAgplSourceHeader = "Link: <https://github.com/m-uvex/loaf-fm>; rel=\"source\"\r\n"
+                                                       "X-Loaf-License: AGPL-3.0-or-later\r\n";
+
+        void                       writeErrorAndClose(QTcpSocket* socket, std::string_view statusLine, std::string_view body, std::string_view extraHeaders = {}) {
             const std::string resp = std::format("HTTP/1.1 {}\r\n"
-                                                 "Content-Type: text/plain; charset=utf-8\r\n"
-                                                 "Content-Length: {}\r\n"
-                                                 "{}"
-                                                 "Connection: close\r\n\r\n"
-                                                 "{}",
-                                                 statusLine, body.size(), extraHeaders, body);
+                                                                                             "Content-Type: text/plain; charset=utf-8\r\n"
+                                                                                             "Content-Length: {}\r\n"
+                                                                                             "{}"
+                                                                                             "{}"
+                                                                                             "Connection: close\r\n\r\n"
+                                                                                             "{}",
+                                                                       statusLine, body.size(), kAgplSourceHeader, extraHeaders, body);
             socket->write(resp.data(), static_cast<qint64>(resp.size()));
             socket->disconnectFromHost();
         }
@@ -380,8 +384,9 @@ namespace loaf {
                                                    "Content-Disposition: attachment; filename=\"{}\"; filename*=UTF-8''{}\r\n"
                                                    "Content-Length: {}\r\n"
                                                    "X-Content-Type-Options: nosniff\r\n"
+                                                   "{}"
                                                    "Connection: close\r\n\r\n",
-                                                   safeFname, rfc5987, static_cast<std::uint64_t>(st.st_size));
+                                                   safeFname, rfc5987, static_cast<std::uint64_t>(st.st_size), kAgplSourceHeader);
         socket->write(headerResp.data(), static_cast<qint64>(headerResp.size()));
         if (method == "HEAD" || st.st_size == 0) {
             socket->disconnectFromHost();

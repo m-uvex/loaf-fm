@@ -12,7 +12,8 @@
 [![Design](https://img.shields.io/badge/Design-Material_3_Expressive-6750A4?style=flat-square&labelColor=1a1a1e)](https://m3.material.io/)
 [![Icons](https://img.shields.io/badge/Icons-Phosphor-f5bd6d?style=flat-square&labelColor=1a1a1e)](https://phosphoricons.com/)
 [![Platform](https://img.shields.io/badge/Platform-NixOS-5e81ac?style=flat-square&labelColor=1a1a1e)](#installation)
-[![License](https://img.shields.io/badge/License-MIT-888888?style=flat-square&labelColor=1a1a1e)](LICENSE)
+[![Source License](https://img.shields.io/badge/Source-MIT-888888?style=flat-square&labelColor=1a1a1e)](LICENSE)
+[![Binary License](https://img.shields.io/badge/Binaries-AGPL--3.0--or--later-5e81ac?style=flat-square&labelColor=1a1a1e)](THIRD-PARTY-LICENSES.md)
 
 <br/>
 
@@ -114,7 +115,6 @@ Qt Linguist tools (`lupdate`/`lrelease`) compile the `translations/*.ts` catalog
 Optional runtime integrations on NixOS (features degrade gracefully without them):
 * `services.gvfs.enable = true` (plus `avahi` / `samba` for LAN SMB discovery)
 * `pkgs.kdePackages.kio-extras` in `environment.systemPackages` and `services.dbus.packages` for MTP USB devices
-* `ffmpegthumbnailer` / `evince` for video and PDF thumbnails
 * `udisks2` (mount, eject, unlock encrypted drives, rename labels) and `polkit` (Open as Administrator)
 
 ---
@@ -227,4 +227,4 @@ We welcome contributions of all kinds! Please see [CONTRIBUTING.md](CONTRIBUTING
 
 ## License
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for the full license text and [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) for third-party notices and LGPL compliance details.
+Loaf's original source code is licensed under the [MIT License](LICENSE). Compiled binaries dynamically linked with MuPDF (and system FFmpeg) are distributed under the **GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)**. Corresponding source code is available at https://github.com/m-uvex/loaf-fm. See [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) for all third-party notices, AGPL-3.0 details, and LGPLv3 relinking instructions.
