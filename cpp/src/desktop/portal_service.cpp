@@ -357,8 +357,10 @@ namespace loaf {
             if (!uri.starts_with("file://"))
                 return std::nullopt;
             std::string_view rest = uri.substr(7);
-            if (rest.starts_with("localhost"))
+            if (rest.starts_with("localhost/"))
                 rest.remove_prefix(9);
+            if (!rest.starts_with('/'))
+                return std::nullopt;
 
             const auto hexVal = [](char c) -> int {
                 if (c >= '0' && c <= '9')
@@ -377,11 +379,16 @@ namespace loaf {
                     const int hi = hexVal(rest[i + 1]);
                     const int lo = hexVal(rest[i + 2]);
                     if (hi >= 0 && lo >= 0) {
-                        out.push_back(static_cast<char>((hi << 4) | lo));
+                        const int decoded = (hi << 4) | lo;
+                        if (decoded == 0)
+                            return std::nullopt;
+                        out.push_back(static_cast<char>(decoded));
                         i += 3;
                         continue;
                     }
                 }
+                if (rest[i] == '\0')
+                    return std::nullopt;
                 out.push_back(rest[i]);
                 ++i;
             }
@@ -389,6 +396,29 @@ namespace loaf {
             if (p.is_absolute())
                 return p;
             return std::nullopt;
+        }
+
+        bool isValidDbusRequestHandle(std::string_view handle) {
+            constexpr std::string_view kPrefix = "/org/freedesktop/portal/desktop/request/";
+            if (!handle.starts_with(kPrefix) || handle.size() <= kPrefix.size() || handle.back() == '/')
+                return false;
+            const std::string_view tail      = handle.substr(kPrefix.size());
+            int                    segments  = 1;
+            bool                   prevSlash = true;
+            for (const char ch : tail) {
+                if (ch == '/') {
+                    if (prevSlash)
+                        return false;
+                    prevSlash = true;
+                    ++segments;
+                    continue;
+                }
+                prevSlash         = false;
+                const bool okChar = (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_';
+                if (!okChar)
+                    return false;
+            }
+            return segments >= 2;
         }
 
         TResult<QJsonObject> normalizeRequest(std::string_view rawJson) {
@@ -660,8 +690,12 @@ namespace loaf {
                 return results;
 
             QStringList uris;
-            for (const QString& path : object.value(QStringLiteral("uris")).toVariant().toStringList())
-                uris.append(QString::fromStdString(portal::pathToFileUri(path.toStdString())));
+            for (const QString& path : object.value(QStringLiteral("uris")).toVariant().toStringList()) {
+                if (path.startsWith(QLatin1StringView("file://")))
+                    uris.append(path);
+                else
+                    uris.append(QString::fromStdString(portal::pathToFileUri(path.toStdString())));
+            }
             if (!uris.isEmpty())
                 results.insert(QStringLiteral("uris"), uris);
 
@@ -786,8 +820,19 @@ namespace loaf {
 
     void CPortalService::start(const QString& kind, const QDBusObjectPath& handle, const QString& appId, const QString& parentWindow, const QString& title,
                                const QVariantMap& options, const QDBusMessage& message) {
+        constexpr qsizetype kMaxPendingRequests = 32;
         message.setDelayedReply(true);
         const QString handlePath = handle.path();
+        if (!portal::isValidDbusRequestHandle(handlePath.toStdString())) {
+            qCWarning(lcPortal) << "rejecting invalid portal request handle:" << handlePath;
+            sendReply(message, 2, QVariantMap());
+            return;
+        }
+        if (mPending.size() >= kMaxPendingRequests) {
+            qCWarning(lcPortal) << "rejecting portal request: pending limit reached";
+            sendReply(message, 2, QVariantMap());
+            return;
+        }
         if (mPending.contains(handlePath)) {
             qCWarning(lcPortal) << "rejecting duplicate portal request handle:" << handlePath;
             sendReply(message, 2, QVariantMap());
@@ -840,7 +885,7 @@ namespace loaf {
     }
 
     void CPortalService::finishRequest(const QString& handle, QObject* requestObject, bool dismissed) {
-        QDBusConnection::sessionBus().unregisterObject(handle, QDBusConnection::UnregisterTree);
+        QDBusConnection::sessionBus().unregisterObject(handle, QDBusConnection::UnregisterNode);
         if (requestObject != nullptr)
             requestObject->deleteLater();
         if (dismissed)

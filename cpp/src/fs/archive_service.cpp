@@ -9,19 +9,96 @@
 #include <array>
 #include <cctype>
 #include <charconv>
+#include <csignal>
 #include <format>
 #include <sstream>
+#include <sys/stat.h>
 #include <unistd.h>
 
 namespace loaf {
 
     namespace {
 
-        std::string toLowerAscii(std::string_view s) {
+        constexpr std::size_t   kMaxStdoutBytes         = 64ULL * 1024ULL * 1024ULL;
+        constexpr std::size_t   kMaxStderrBytes         = 2ULL * 1024ULL * 1024ULL;
+        constexpr std::size_t   kMaxExtractedEntries    = 200000U;
+        constexpr std::uint64_t kMaxExtractedTotalBytes = 16ULL * 1024ULL * 1024ULL * 1024ULL;
+
+        std::string             toLowerAscii(std::string_view s) {
             std::string out(s);
             for (char& ch : out)
                 ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
             return out;
+        }
+
+        bool isSafeRelativeMember(std::string_view member) {
+            if (member.empty() || member.front() == '/' || member.find('\0') != std::string_view::npos)
+                return false;
+            const std::filesystem::path p(member);
+            if (p.is_absolute())
+                return false;
+            for (const auto& comp : p) {
+                if (comp == "..")
+                    return false;
+            }
+            return true;
+        }
+
+        bool isLexicallyInside(const std::filesystem::path& child, const std::filesystem::path& root) {
+            const auto normChild = child.lexically_normal();
+            const auto normRoot  = root.lexically_normal();
+            auto       ic        = normChild.begin();
+            auto       ir        = normRoot.begin();
+            for (; ir != normRoot.end(); ++ir, ++ic) {
+                if (ic == normChild.end() || *ic != *ir)
+                    return false;
+            }
+            return true;
+        }
+
+        TResult<void> auditExtractedTree(const std::filesystem::path& stagingRoot) {
+            std::error_code                    ec;
+            const auto                         canonRoot  = std::filesystem::canonical(stagingRoot, ec);
+            const auto                         checkRoot  = ec ? stagingRoot.lexically_normal() : canonRoot;
+            std::size_t                        entryCount = 0;
+            std::uint64_t                      totalBytes = 0;
+            std::vector<std::filesystem::path> stack{stagingRoot};
+
+            while (!stack.empty()) {
+                const auto cur = std::move(stack.back());
+                stack.pop_back();
+                ec.clear();
+                auto it = std::filesystem::directory_iterator(cur, ec);
+                while (!ec && it != std::filesystem::directory_iterator{}) {
+                    if (++entryCount > kMaxExtractedEntries)
+                        return std::unexpected(SError{EErrorCode::InvalidArgument, "archive exceeds maximum entry count"});
+                    const auto  p = it->path();
+                    struct stat st{};
+                    if (::lstat(p.c_str(), &st) == 0) {
+                        if (S_ISLNK(st.st_mode)) {
+                            std::error_code linkEc;
+                            const auto      target = std::filesystem::read_symlink(p, linkEc);
+                            if (linkEc)
+                                return std::unexpected(SError{EErrorCode::InvalidArgument, "unreadable archive symlink"});
+                            if (target.is_absolute())
+                                return std::unexpected(SError{EErrorCode::InvalidArgument, "archive contains absolute symlink"});
+                            const auto resolved = (p.parent_path() / target).lexically_normal();
+                            if (!isLexicallyInside(resolved, stagingRoot) && !isLexicallyInside(resolved, checkRoot))
+                                return std::unexpected(SError{EErrorCode::InvalidArgument, "archive symlink escapes extraction directory"});
+                        } else if (S_ISREG(st.st_mode)) {
+                            if (st.st_size > 0) {
+                                totalBytes += static_cast<std::uint64_t>(st.st_size);
+                                if (totalBytes > kMaxExtractedTotalBytes)
+                                    return std::unexpected(SError{EErrorCode::InvalidArgument, "archive exceeds maximum uncompressed size"});
+                            }
+                        } else if (S_ISDIR(st.st_mode)) {
+                            stack.push_back(p);
+                        }
+                    }
+                    it.increment(ec);
+                }
+            }
+            return {};
         }
 
         bool looksLikePasswordError(std::string_view text) {
@@ -152,17 +229,48 @@ namespace loaf {
             proc.closeWriteChannel();
         }
 
+        std::string stdoutText;
+        std::string stderrText;
+        bool        outputOverflow = false;
+        auto        drainPipes     = [&]() {
+            const QByteArray outChunk = proc.readAllStandardOutput();
+            if (!outChunk.isEmpty()) {
+                if (stdoutText.size() + static_cast<std::size_t>(outChunk.size()) > kMaxStdoutBytes)
+                    outputOverflow = true;
+                else
+                    stdoutText.append(outChunk.constData(), static_cast<std::size_t>(outChunk.size()));
+            }
+            const QByteArray errChunk = proc.readAllStandardError();
+            if (!errChunk.isEmpty() && stderrText.size() < kMaxStderrBytes) {
+                const std::size_t take = std::min(static_cast<std::size_t>(errChunk.size()), kMaxStderrBytes - stderrText.size());
+                stderrText.append(errChunk.constData(), take);
+            }
+        };
+
+        auto killGroup = [&]() {
+            const qint64 pid = proc.processId();
+            if (pid > 0)
+                (void)::kill(-static_cast<pid_t>(pid), SIGKILL);
+            proc.kill();
+            proc.waitForFinished(2000);
+        };
+
         while (proc.state() != QProcess::NotRunning) {
+            drainPipes();
+            if (outputOverflow) {
+                killGroup();
+                return std::unexpected(SError{EErrorCode::IoError, "archive tool output exceeded limit"});
+            }
             if (cancelled()) {
-                proc.kill();
-                proc.waitForFinished(2000);
+                killGroup();
                 return std::unexpected(SError{EErrorCode::Cancelled, "cancelled"});
             }
             proc.waitForFinished(50);
         }
+        drainPipes();
+        if (outputOverflow)
+            return std::unexpected(SError{EErrorCode::IoError, "archive tool output exceeded limit"});
 
-        const std::string stdoutText = proc.readAllStandardOutput().toStdString();
-        const std::string stderrText = proc.readAllStandardError().toStdString();
         if (proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0) {
             const std::string combined = stderrText.empty() ? stdoutText : stderrText;
             if (looksLikePasswordError(combined) || looksLikePasswordError(stdoutText))
@@ -182,14 +290,19 @@ namespace loaf {
         for (const auto& s : sources)
             members << QStringLiteral("./") + QString::fromStdString(s.filename().string());
 
-        const QString qArchive = QString::fromStdString(archivePath.string());
-        const QString qBaseDir = QString::fromStdString(baseDir.string());
+        const QString qArchive       = QString::fromStdString(archivePath.string());
+        const QString qBaseDir       = QString::fromStdString(baseDir.string());
+        auto          cleanupPartial = [&]() {
+            std::error_code ec;
+            std::filesystem::remove(archivePath, ec);
+        };
 
         if (format == "tar" || format == "tar.gz" || format == "tar.xz" || format == "tar.bz2" || format == "tar.zst") {
             const auto tarBin = which("tar");
             if (!tarBin.has_value())
                 return std::unexpected(SError{EErrorCode::MissingTool, "tar"});
             QStringList args;
+            args << QStringLiteral("--force-local");
             if (format == "tar")
                 args << QStringLiteral("-cf");
             else if (format == "tar.gz")
@@ -202,8 +315,10 @@ namespace loaf {
                 args << QStringLiteral("--zstd") << QStringLiteral("-cf");
             args << qArchive << QStringLiteral("--") << members;
             auto r = runTool(QString::fromStdString(tarBin->string()), args, qBaseDir, std::nullopt, cancelled);
-            if (!r.has_value())
+            if (!r.has_value()) {
+                cleanupPartial();
                 return std::unexpected(r.error());
+            }
             return {};
         }
 
@@ -224,8 +339,10 @@ namespace loaf {
             }
             args << QStringLiteral("--") << qArchive << members;
             auto r = runTool(QString::fromStdString(sz->string()), args, qBaseDir, stdinPw ? std::optional<std::string_view>(*stdinPw) : std::nullopt, cancelled);
-            if (!r.has_value())
+            if (!r.has_value()) {
+                cleanupPartial();
                 return std::unexpected(r.error());
+            }
             return {};
         }
 
@@ -234,18 +351,23 @@ namespace loaf {
                 QStringList args;
                 args << QStringLiteral("a") << QStringLiteral("-tzip") << QStringLiteral("--") << qArchive << members;
                 auto r = runTool(QString::fromStdString(sz->string()), args, qBaseDir, std::nullopt, cancelled);
-                if (!r.has_value())
+                if (!r.has_value()) {
+                    cleanupPartial();
                     return std::unexpected(r.error());
+                }
                 return {};
             }
             const auto zipBin = which("zip");
             if (!zipBin.has_value())
                 return std::unexpected(SError{EErrorCode::MissingTool, "zip"});
-            QStringList args;
-            args << QStringLiteral("-r") << QStringLiteral("-q") << qArchive << QStringLiteral("--") << members;
+            const QString safeArchive = qArchive.startsWith(QLatin1Char('-')) ? (QStringLiteral("./") + qArchive) : qArchive;
+            QStringList   args;
+            args << QStringLiteral("-r") << QStringLiteral("-q") << QStringLiteral("-y") << safeArchive << QStringLiteral("--") << members;
             auto r = runTool(QString::fromStdString(zipBin->string()), args, qBaseDir, std::nullopt, cancelled);
-            if (!r.has_value())
+            if (!r.has_value()) {
+                cleanupPartial();
                 return std::unexpected(r.error());
+            }
             return {};
         }
 
@@ -271,6 +393,7 @@ namespace loaf {
             if (!tarBin.has_value())
                 return std::unexpected(SError{EErrorCode::MissingTool, "tar"});
             QStringList args;
+            args << QStringLiteral("--force-local") << QStringLiteral("--no-same-owner") << QStringLiteral("--no-same-permissions");
             if (*kind == EArchiveKind::TarZst)
                 args << QStringLiteral("--zstd");
             args << QStringLiteral("-xf") << qArchive << QStringLiteral("-C") << qDest;
@@ -312,6 +435,7 @@ namespace loaf {
             if (!tarBin.has_value())
                 return std::unexpected(SError{EErrorCode::MissingTool, "tar"});
             QStringList args;
+            args << QStringLiteral("--force-local");
             if (*kind == EArchiveKind::TarZst)
                 args << QStringLiteral("--zstd");
             args << QStringLiteral("-tvf") << qArchive;
@@ -341,15 +465,33 @@ namespace loaf {
 
     TResult<std::filesystem::path> CArchiveService::extractMember(const std::filesystem::path& archivePath, std::string_view member, const std::filesystem::path& destDir,
                                                                   std::string_view password) {
+        if (!isSafeRelativeMember(member))
+            return std::unexpected(SError{EErrorCode::InvalidArgument, "unsafe archive member path"});
         const auto kind = kindOf(archivePath);
         if (!kind.has_value())
             return std::unexpected(SError{EErrorCode::Unsupported, "not an archive"});
 
         std::error_code ec;
         std::filesystem::create_directories(destDir, ec);
-        const QString qArchive = QString::fromStdString(archivePath.string());
-        const QString qDest    = QString::fromStdString(destDir.string());
-        auto          never    = []() { return false; };
+        if (ec)
+            return std::unexpected(SError{EErrorCode::IoError, ec.message()});
+        const auto    canonDest = std::filesystem::canonical(destDir, ec);
+        const QString qArchive  = QString::fromStdString(archivePath.string());
+        const QString qDest     = QString::fromStdString(destDir.string());
+        auto          never     = []() { return false; };
+
+        auto          verifyOutput = [&](const std::filesystem::path& outPath) -> TResult<std::filesystem::path> {
+            struct stat st{};
+            if (::lstat(outPath.c_str(), &st) != 0)
+                return std::unexpected(SError{EErrorCode::NotFound, "extracted member not found"});
+            if (S_ISLNK(st.st_mode))
+                return std::unexpected(SError{EErrorCode::InvalidArgument, "archive member is a symlink"});
+            std::error_code checkEc;
+            const auto      canonOut = std::filesystem::canonical(outPath, checkEc);
+            if (checkEc || (!ec && !isLexicallyInside(canonOut, canonDest)))
+                return std::unexpected(SError{EErrorCode::InvalidArgument, "extracted member escapes destination"});
+            return outPath;
+        };
 
         if (*kind == EArchiveKind::Tar || *kind == EArchiveKind::TarGz || *kind == EArchiveKind::TarXz || *kind == EArchiveKind::TarBz2 || *kind == EArchiveKind::TarZst) {
             const auto tarBin = which("tar");
@@ -358,13 +500,16 @@ namespace loaf {
             // Try exact member name and "./" prefixed member name
             for (const std::string& cand : {std::string(member), std::string("./") + std::string(member)}) {
                 QStringList args;
+                args << QStringLiteral("--force-local") << QStringLiteral("--no-same-owner") << QStringLiteral("--no-same-permissions");
                 if (*kind == EArchiveKind::TarZst)
                     args << QStringLiteral("--zstd");
                 args << QStringLiteral("-xf") << qArchive << QStringLiteral("-C") << qDest << QStringLiteral("--") << QString::fromStdString(cand);
                 if (runTool(QString::fromStdString(tarBin->string()), args, {}, std::nullopt, never).has_value()) {
-                    const auto outPath = destDir / member;
-                    if (std::filesystem::exists(outPath, ec))
-                        return outPath;
+                    const auto verified = verifyOutput(destDir / member);
+                    if (verified.has_value())
+                        return verified;
+                    if (verified.error().code != EErrorCode::NotFound)
+                        return verified;
                 }
             }
             return std::unexpected(SError{EErrorCode::NotFound, "member not found in tar archive"});
@@ -372,22 +517,17 @@ namespace loaf {
 
         if (const auto sz = sevenZipBinary(); sz.has_value()) {
             QStringList args;
-            args << QStringLiteral("x") << QStringLiteral("-y") << (QStringLiteral("-o") + qDest);
+            args << QStringLiteral("x") << QStringLiteral("-y") << QStringLiteral("-bd") << (QStringLiteral("-o") + qDest);
             std::optional<std::string> stdinPw;
-            if (!password.empty()) {
-                args << QStringLiteral("-p");
+            if (!password.empty())
                 stdinPw = std::format("{}\n", password);
-            } else {
+            else
                 stdinPw = "\n";
-            }
             args << QStringLiteral("--") << qArchive << QString::fromUtf8(member.data(), static_cast<qsizetype>(member.size()));
             const auto r = runTool(QString::fromStdString(sz->string()), args, {}, stdinPw ? std::optional<std::string_view>(*stdinPw) : std::nullopt, never);
             if (!r.has_value())
                 return std::unexpected(r.error());
-            const auto outPath = destDir / member;
-            if (std::filesystem::exists(outPath, ec))
-                return outPath;
-            return std::unexpected(SError{EErrorCode::NotFound, "extracted member not found"});
+            return verifyOutput(destDir / member);
         }
 
         return std::unexpected(SError{EErrorCode::MissingTool, "7z"});
@@ -402,11 +542,18 @@ namespace loaf {
             cleanup();
             return std::unexpected(r.error());
         }
+        if (auto audit = auditExtractedTree(staging); !audit.has_value()) {
+            cleanup();
+            return std::unexpected(audit.error());
+        }
 
         std::vector<std::filesystem::path> topEntries;
         std::error_code                    ec;
-        for (const auto& entry : std::filesystem::directory_iterator(staging, ec))
-            topEntries.push_back(entry.path());
+        auto                               it = std::filesystem::directory_iterator(staging, ec);
+        while (!ec && it != std::filesystem::directory_iterator{}) {
+            topEntries.push_back(it->path());
+            it.increment(ec);
+        }
 
         std::vector<std::filesystem::path> placed;
         if (toFolder) {

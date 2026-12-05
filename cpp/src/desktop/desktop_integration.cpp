@@ -18,7 +18,9 @@
 #include <format>
 #include <fstream>
 #include <mutex>
+#include <set>
 #include <sstream>
+#include <sys/stat.h>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -113,25 +115,37 @@ namespace loaf {
         std::mutex                              gAppsMutex;
         std::optional<std::vector<SDesktopApp>> gAppsCache;
 
-        void scanAppDir(const std::filesystem::path& dir, const std::string& prefix, std::unordered_set<std::string>& seen, std::vector<SDesktopApp>& out) {
+        void scanAppDir(const std::filesystem::path& dir, const std::string& prefix, std::unordered_set<std::string>& seen, std::vector<SDesktopApp>& out,
+                        std::set<std::pair<dev_t, ino_t>>& visitedDirs, int depth) {
+            constexpr int kMaxAppDirDepth = 8;
+            if (depth > kMaxAppDirDepth)
+                return;
+            struct stat dirSt{};
+            if (::stat(dir.c_str(), &dirSt) != 0 || !S_ISDIR(dirSt.st_mode))
+                return;
+            if (!visitedDirs.emplace(dirSt.st_dev, dirSt.st_ino).second)
+                return;
             std::error_code                     ec;
             std::filesystem::directory_iterator it(dir, ec);
             if (ec)
                 return;
-            for (const auto& entry : it) {
-                const auto        p     = entry.path();
+            while (!ec && it != std::filesystem::directory_iterator{}) {
+                const auto        p     = it->path();
                 const std::string fname = p.filename().string();
-                if (std::filesystem::is_directory(p, ec) && !ec) {
-                    scanAppDir(p, prefix + fname + "-", seen, out);
+                std::error_code   dirEc;
+                if (std::filesystem::is_directory(p, dirEc) && !dirEc) {
+                    scanAppDir(p, prefix + fname + "-", seen, out, visitedDirs, depth + 1);
+                    it.increment(ec);
                     continue;
                 }
-                if (!fname.ends_with(".desktop"))
-                    continue;
-                const std::string id = prefix + fname.substr(0, fname.size() - 8);
-                if (!seen.insert(id).second)
-                    continue;
-                if (auto app = CDesktopIntegration::parseDesktopFile(p, id))
-                    out.push_back(std::move(*app));
+                if (fname.ends_with(".desktop")) {
+                    const std::string id = prefix + fname.substr(0, fname.size() - 8);
+                    if (seen.insert(id).second) {
+                        if (auto app = CDesktopIntegration::parseDesktopFile(p, id))
+                            out.push_back(std::move(*app));
+                    }
+                }
+                it.increment(ec);
             }
         }
 
@@ -608,10 +622,11 @@ namespace loaf {
         std::scoped_lock lock(gAppsMutex);
         if (gAppsCache)
             return *gAppsCache;
-        std::unordered_set<std::string> seen;
-        std::vector<SDesktopApp>        apps;
+        std::unordered_set<std::string>   seen;
+        std::vector<SDesktopApp>          apps;
+        std::set<std::pair<dev_t, ino_t>> visitedDirs;
         for (const auto& dir : appDirs())
-            scanAppDir(dir, "", seen, apps);
+            scanAppDir(dir, "", seen, apps, visitedDirs, 0);
         std::ranges::sort(apps, [](const SDesktopApp& a, const SDesktopApp& b) { return toLowerCopy(a.name) < toLowerCopy(b.name); });
         gAppsCache = apps;
         return apps;
@@ -1248,10 +1263,16 @@ namespace loaf {
     }
 
     TResult<void> CDesktopIntegration::renameBookmark(const std::filesystem::path& path, std::string_view label) {
-        auto list = bookmarks();
+        std::string sanitized(label);
+        for (char& ch : sanitized) {
+            if (ch == '\r' || ch == '\n')
+                ch = ' ';
+        }
+        const std::string clean = trimCopy(sanitized);
+        auto              list  = bookmarks();
         for (SBookmark& b : list) {
             if (b.path() == path)
-                b.label = trimCopy(label);
+                b.label = clean;
         }
         return writeAtomic(bookmarksFile(), formatBookmarks(list));
     }

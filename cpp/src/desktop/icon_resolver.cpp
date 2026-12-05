@@ -583,6 +583,36 @@ namespace loaf {
         return *gSystemTheme;
     }
 
+    namespace {
+
+        void removeOwnedCustomIcon(const std::optional<std::string>& old) {
+            if (!old.has_value() || !old->starts_with('/'))
+                return;
+            std::error_code ec;
+            const auto      iconsRoot = std::filesystem::canonical(customIconsDir(), ec);
+            if (ec)
+                return;
+            const std::filesystem::path candidate(*old);
+            if (!candidate.has_parent_path() || !candidate.has_filename())
+                return;
+            ec.clear();
+            const auto parent = std::filesystem::canonical(candidate.parent_path(), ec);
+            if (ec)
+                return;
+            const auto resolved = parent / candidate.filename();
+            auto       ir       = iconsRoot.begin();
+            auto       ic       = resolved.begin();
+            for (; ir != iconsRoot.end(); ++ir, ++ic) {
+                if (ic == resolved.end() || *ic != *ir)
+                    return;
+            }
+            if (ic == resolved.end())
+                return;
+            std::filesystem::remove(resolved, ec);
+        }
+
+    } // namespace
+
     std::optional<std::string> CCustomIconStore::get(std::string_view path) {
         const auto      val = rawCustomIcon(path);
         std::error_code ec;
@@ -630,8 +660,7 @@ namespace loaf {
             map[std::string(path)] = cleanStr;
             saveCustomIcons(map);
         }
-        if (old && old->starts_with('/'))
-            std::filesystem::remove(*old, ec);
+        removeOwnedCustomIcon(old);
         gioSetIcon(path, std::nullopt);
         if (kind == QLatin1StringView("theme"))
             gioSetName(path, name.toStdString());
@@ -682,8 +711,7 @@ namespace loaf {
             map[std::string(path)] = dest->string();
             saveCustomIcons(map);
         }
-        if (old && old->starts_with('/'))
-            std::filesystem::remove(*old, ec);
+        removeOwnedCustomIcon(old);
         gioSetIcon(path, *dest);
         return {};
     }
@@ -727,8 +755,7 @@ namespace loaf {
             }
         }
         std::error_code ec;
-        if (old && old->starts_with('/'))
-            std::filesystem::remove(*old, ec);
+        removeOwnedCustomIcon(old);
         gioSetIcon(path, std::nullopt);
         gioSetName(path, std::nullopt);
     }

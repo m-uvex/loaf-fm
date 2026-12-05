@@ -311,13 +311,22 @@ namespace loaf {
             }
 
             EGenResult generate(const QFileInfo& info, int size, const QByteArray& uri, QImage& img) {
-                static QMimeDatabase mimeDb;
-                const QMimeType      mime = mimeDb.mimeTypeForFile(info);
+                constexpr int     kMaxImageDim = 16384;
+                static const bool kLimitSet    = []() {
+                    QImageReader::setAllocationLimit(64);
+                    return true;
+                }();
+                (void)kLimitSet;
 
-                QImageReader         reader(info.absoluteFilePath());
+                thread_local QMimeDatabase mimeDb;
+                const QMimeType            mime = mimeDb.mimeTypeForFile(info);
+
+                QImageReader               reader(info.absoluteFilePath());
                 reader.setAutoTransform(true);
                 if (reader.canRead()) {
                     const QSize full = reader.size();
+                    if (full.isValid() && (full.width() > kMaxImageDim || full.height() > kMaxImageDim))
+                        return EGenResult::Failed;
                     if (full.isValid() && (full.width() > size || full.height() > size))
                         reader.setScaledSize(full.scaled(size, size, Qt::KeepAspectRatio));
                     img = reader.read();
@@ -362,7 +371,11 @@ namespace loaf {
                 }
                 if (proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0)
                     return EGenResult::Failed;
-                img = QImage(outPath);
+                QImageReader outReader(outPath);
+                const QSize  outSize = outReader.size();
+                if (outSize.isValid() && (outSize.width() > kMaxImageDim || outSize.height() > kMaxImageDim))
+                    return EGenResult::Failed;
+                img = outReader.read();
                 return img.isNull() ? EGenResult::Failed : EGenResult::Ok;
             }
 
@@ -383,7 +396,11 @@ namespace loaf {
             }
 
             void loadPlain(const QFileInfo& info) {
+                QImageReader::setAllocationLimit(64);
                 QImageReader reader(info.absoluteFilePath());
+                const QSize  sz = reader.size();
+                if (sz.isValid() && (sz.width() > 16384 || sz.height() > 16384))
+                    return;
                 finish(reader.read());
             }
 

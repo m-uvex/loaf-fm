@@ -53,6 +53,7 @@ namespace loaf {
 
         [[nodiscard]] std::string                          pathToFileUri(const std::filesystem::path& path);
         [[nodiscard]] std::optional<std::filesystem::path> fileUriToPath(std::string_view uri);
+        [[nodiscard]] bool                                 isValidDbusRequestHandle(std::string_view handle);
 
         [[nodiscard]] TResult<QJsonObject>                 normalizeRequest(std::string_view rawJson);
         [[nodiscard]] std::string                          normalizeRequestJson(std::string_view rawJson);

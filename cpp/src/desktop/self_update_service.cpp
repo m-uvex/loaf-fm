@@ -90,15 +90,18 @@ namespace loaf {
                 std::filesystem::remove(tmp, ec);
                 return std::unexpected(SError::io("The download failed. Nothing was changed."));
             }
-        } else {
+        } else if (url.starts_with("https://")) {
             QProcess proc;
             proc.start(QStringLiteral("curl"),
-                       {QStringLiteral("-fsSL"), QStringLiteral("--max-time"), QStringLiteral("900"), QStringLiteral("-o"), QString::fromStdString(tmp.string()),
-                        QString::fromUtf8(url.data(), static_cast<qsizetype>(url.size()))});
+                       {QStringLiteral("-fsSL"), QStringLiteral("--proto"), QStringLiteral("=https"), QStringLiteral("--proto-redir"), QStringLiteral("=https"),
+                        QStringLiteral("--tlsv1.2"), QStringLiteral("--max-time"), QStringLiteral("900"), QStringLiteral("-o"), QString::fromStdString(tmp.string()),
+                        QStringLiteral("--"), QString::fromUtf8(url.data(), static_cast<qsizetype>(url.size()))});
             if (!proc.waitForFinished(900000) || proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0) {
                 std::filesystem::remove(tmp, ec);
                 return std::unexpected(SError::io("The download failed. Nothing was changed."));
             }
+        } else {
+            return std::unexpected(SError::invalidArgument("Update URL must use HTTPS"));
         }
 
         const auto got = sha256OfFile(tmp);

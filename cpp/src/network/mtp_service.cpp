@@ -309,7 +309,10 @@ namespace loaf {
             else
                 out.append(QLatin1Char('_'));
         }
-        return out.isEmpty() ? "file" : out.toStdString();
+        const std::string res = out.toStdString();
+        if (res.empty() || res == "." || res == "..")
+            return "file";
+        return res;
     }
 
     std::string CMtpService::findUniqueLocalName(const std::filesystem::path& dir, std::string_view originalName) {

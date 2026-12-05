@@ -3,7 +3,10 @@
 #include "qprocess.h"
 
 #include <atomic>
+#include <cerrno>
 #include <cstdlib>
+#include <cstring>
+#include <fcntl.h>
 #include <format>
 #include <fstream>
 #include <mutex>
@@ -191,36 +194,58 @@ namespace loaf {
     }
 
     TResult<void> writeAtomic(const std::filesystem::path& path, std::span<const std::byte> data) {
-        std::error_code ec;
+        std::error_code             ec;
+        const std::filesystem::path parent = path.has_parent_path() ? path.parent_path() : std::filesystem::path(".");
         if (path.has_parent_path()) {
-            std::filesystem::create_directories(path.parent_path(), ec);
+            std::filesystem::create_directories(parent, ec);
             if (ec)
                 return std::unexpected(SError{EErrorCode::IoError, ec.message()});
         }
 
         static std::atomic<std::uint64_t> seq{0};
         const std::string                 tmpName = std::format(".{}.loaf-tmp-{}-{}", path.filename().string(), ::getpid(), seq.fetch_add(1, std::memory_order_relaxed));
-        const std::filesystem::path       tmpPath = path.parent_path() / tmpName;
+        const std::filesystem::path       tmpPath = parent / tmpName;
 
-        {
-            std::ofstream out(tmpPath, std::ios::binary | std::ios::trunc);
-            if (!out)
-                return std::unexpected(SError{EErrorCode::IoError, std::format("failed to open temp file {}", tmpPath.string())});
-            if (!data.empty()) {
-                out.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
-                if (!out) {
-                    std::filesystem::remove(tmpPath, ec);
-                    return std::unexpected(SError{EErrorCode::IoError, std::format("failed to write temp file {}", tmpPath.string())});
-                }
+        CScopedFd                         fd(::open(tmpPath.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600));
+        if (!fd.isValid())
+            return std::unexpected(SError{EErrorCode::IoError, std::format("failed to open temp file {}: {}", tmpPath.string(), std::strerror(errno))});
+
+        std::size_t written = 0;
+        while (written < data.size()) {
+            const ssize_t n = ::write(fd.get(), data.data() + written, data.size() - written);
+            if (n < 0) {
+                if (errno == EINTR)
+                    continue;
+                const int err = errno;
+                fd.reset();
+                (void)::unlink(tmpPath.c_str());
+                return std::unexpected(SError{EErrorCode::IoError, std::format("failed to write temp file {}: {}", tmpPath.string(), std::strerror(err))});
             }
+            written += static_cast<std::size_t>(n);
         }
 
-        std::filesystem::rename(tmpPath, path, ec);
-        if (ec) {
-            std::error_code rmEc;
-            std::filesystem::remove(tmpPath, rmEc);
-            return std::unexpected(SError{EErrorCode::IoError, ec.message()});
+        if (::fsync(fd.get()) != 0 && errno != EINVAL && errno != EROFS && errno != EOPNOTSUPP) {
+            const int err = errno;
+            fd.reset();
+            (void)::unlink(tmpPath.c_str());
+            return std::unexpected(SError{EErrorCode::IoError, std::format("failed to fsync temp file {}: {}", tmpPath.string(), std::strerror(err))});
         }
+
+        if (::close(fd.release()) != 0) {
+            const int err = errno;
+            (void)::unlink(tmpPath.c_str());
+            return std::unexpected(SError{EErrorCode::IoError, std::format("failed to close temp file {}: {}", tmpPath.string(), std::strerror(err))});
+        }
+
+        if (::rename(tmpPath.c_str(), path.c_str()) != 0) {
+            const int err = errno;
+            (void)::unlink(tmpPath.c_str());
+            return std::unexpected(SError{EErrorCode::IoError, std::strerror(err)});
+        }
+
+        CScopedFd dirFd(::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));
+        if (dirFd.isValid())
+            (void)::fsync(dirFd.get());
         return {};
     }
 

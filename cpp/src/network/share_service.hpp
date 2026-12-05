@@ -2,12 +2,16 @@
 
 #include "../core/error.hpp"
 
+#include "qhash.h"
 #include "qobject.h"
 #include "qstring.h"
 #include "qvariant.h"
 
+#include <chrono>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -31,7 +35,7 @@ namespace loaf {
         std::string bits;
     };
 
-    // P2P file/folder HTTP share server using QTcpServer + optional cloudflared tunnel + libqrencode.
+    // P2P file HTTP share server using QTcpServer + optional cloudflared tunnel + libqrencode.
     // Ownership: Qt parent-child (parented to CLoafCore or caller QObject).
     class CShareService : public QObject {
         Q_OBJECT
@@ -45,25 +49,41 @@ namespace loaf {
         [[nodiscard]] QString          shareUrl() const {
             return mShareUrl;
         }
+        [[nodiscard]] QString lanUrl() const {
+            return mLanUrl;
+        }
+        [[nodiscard]] QString tunnelUrl() const {
+            return mTunnelUrl;
+        }
 
         [[nodiscard]] static SQrMatrix   encodeQr(std::string_view text);
         [[nodiscard]] static QVariantMap encodeQrVariant(const QString& text);
         [[nodiscard]] static QString     localLanAddress();
+        [[nodiscard]] static bool        constantTimeEqual(std::string_view a, std::string_view b);
+        [[nodiscard]] static std::string sanitizeDispositionFilename(std::string_view rawName);
 
       Q_SIGNALS:
         void shareUrlChanged(const QString& url);
         void shareStopped();
 
       private:
-        void          handleConnection();
-        void          serveSocket(QTcpSocket* socket);
+        struct SClientState;
 
-        QTcpServer*   mServer      = nullptr;
-        QProcess*     mTunnel      = nullptr;
-        QTimer*       mExpiryTimer = nullptr;
-        SShareConfig  mConfig;
-        QString       mShareUrl;
-        std::uint64_t mRequestCount = 0;
+        void                                              handleConnection();
+        void                                              onClientData(QTcpSocket* socket);
+        void                                              processRequest(QTcpSocket* socket, SClientState& state);
+        void                                              pumpFileChunk(QTcpSocket* socket, const std::shared_ptr<SClientState>& state);
+
+        QTcpServer*                                       mServer      = nullptr;
+        QProcess*                                         mTunnel      = nullptr;
+        QTimer*                                           mExpiryTimer = nullptr;
+        SShareConfig                                      mConfig;
+        QString                                           mShareUrl;
+        QString                                           mLanUrl;
+        QString                                           mTunnelUrl;
+        QString                                           mTunnelStderr;
+        std::deque<std::chrono::steady_clock::time_point> mRequestTimes;
+        QHash<QTcpSocket*, std::shared_ptr<SClientState>> mClients;
     };
 
 } // namespace loaf

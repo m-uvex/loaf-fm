@@ -223,19 +223,31 @@ namespace loaf {
     }
 
     std::string CNetworkService::buildUri(const SNetworkProfile& profile) {
-        const auto [host, hostPort]             = splitServer(profile.server);
+        const auto [rawHost, hostPort]          = splitServer(profile.server);
         const std::optional<std::uint16_t> port = profile.port ? profile.port : hostPort;
 
-        std::string                        hostPortStr;
+        // Sanitize host against URI authority/path/query/fragment injection.
+        std::string host;
+        host.reserve(rawHost.size());
+        for (const char ch : rawHost) {
+            const auto b = static_cast<unsigned char>(ch);
+            if (b <= 0x20U || b >= 0x7FU || ch == '@' || ch == '/' || ch == '?' || ch == '#' || ch == '\\')
+                continue;
+            host.push_back(ch);
+        }
+
+        std::string hostPortStr;
         if (port) {
             if (host.starts_with('[') && host.ends_with(']'))
                 hostPortStr = std::format("{}:{}", host, *port);
-            else if (host.find(':') != std::string_view::npos)
+            else if (host.find(':') != std::string::npos)
                 hostPortStr = std::format("[{}]:{}", host, *port);
             else
                 hostPortStr = std::format("{}:{}", host, *port);
+        } else if (!host.starts_with('[') && host.find(':') != std::string::npos) {
+            hostPortStr = std::format("[{}]", host);
         } else {
-            hostPortStr = std::string(host);
+            hostPortStr = host;
         }
 
         if (profile.protocol == ENetworkProtocol::Smb) {
