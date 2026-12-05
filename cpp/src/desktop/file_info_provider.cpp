@@ -7,11 +7,12 @@
 #include "../fs/trash_service.hpp"
 #include "drive_manager.hpp"
 #include "icon_resolver.hpp"
-#include "native_bridge.hpp"
 
 #include "qimagereader.h"
 #include "qjsonarray.h"
 #include "qjsondocument.h"
+#include "qmimedatabase.h"
+#include "qmimetype.h"
 #include "qprocess.h"
 
 #include <cerrno>
@@ -289,7 +290,7 @@ namespace loaf {
             return q;
 
         q.sizeStr             = formatSize(static_cast<std::uint64_t>(st.st_size));
-        q.mime                = CNativeBridge::instance()->mimeType(QString::fromStdString(q.path)).toStdString();
+        q.mime                = QMimeDatabase{}.mimeTypeForFile(QString::fromStdString(q.path)).name().toStdString();
         const std::string ext = CDirectoryScanner::extension(q.name);
 
         if (CDirectoryScanner::isImageExt(ext) || q.mime.starts_with("image/")) {
@@ -387,11 +388,13 @@ namespace loaf {
                 st = targetSt;
         }
 
-        const bool          isDir   = S_ISDIR(st.st_mode);
-        const std::string   pathStr = path.string();
-        const std::string   mime    = isDir ? "inode/directory" : CNativeBridge::instance()->mimeType(QString::fromStdString(pathStr)).toStdString();
-        const std::uint32_t mode    = static_cast<std::uint32_t>(st.st_mode) & 07777U;
-        const auto          mount   = mountOf(path);
+        const bool          isDir    = S_ISDIR(st.st_mode);
+        const std::string   pathStr  = path.string();
+        const QString       qPath    = QString::fromStdString(pathStr);
+        const QMimeType     mimeInfo = isDir ? QMimeType{} : QMimeDatabase{}.mimeTypeForFile(qPath);
+        const std::string   mime     = isDir ? "inode/directory" : mimeInfo.name().toStdString();
+        const std::uint32_t mode     = static_cast<std::uint32_t>(st.st_mode) & 07777U;
+        const auto          mount    = mountOf(path);
 
         const std::string   parentStr    = path.parent_path().string();
         const auto          usage        = parentStr.empty() ? std::nullopt : CDriveManager::statvfsMount(parentStr);
@@ -451,7 +454,7 @@ namespace loaf {
         obj.insert(QStringLiteral("accessed_ts"), static_cast<qint64>(st.st_atim.tv_sec));
         obj.insert(QStringLiteral("created_ts"), static_cast<qint64>(birthTs));
         obj.insert(QStringLiteral("mime"), QString::fromStdString(mime));
-        obj.insert(QStringLiteral("type"), isDir ? QStringLiteral("Folder") : CNativeBridge::instance()->mimeComment(QString::fromStdString(pathStr)));
+        obj.insert(QStringLiteral("type"), isDir ? QStringLiteral("Folder") : mimeInfo.comment());
         obj.insert(QStringLiteral("modified"), QString());
         obj.insert(QStringLiteral("accessed"), QString());
         obj.insert(QStringLiteral("created"), birthTs > 0 ? QString::fromStdString(formatTimestamp(birthTs)) : QStringLiteral("-"));
