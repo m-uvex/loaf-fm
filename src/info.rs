@@ -15,12 +15,16 @@ const PREVIEW_BYTES: u64 = 256 * 1024;
 pub struct QuickLook {
     pub name: String,
     pub path: String,
-    /// image | text | media | thumbnail | archive | folder | none
+    /// image | text | media | video | pdf | thumbnail | archive | folder | git | excalidraw | none
     pub kind: String,
     pub language: String,
     pub text: String,
     pub truncated: bool,
     pub image_url: String,
+    pub media_url: String,
+    pub duration: f64,
+    pub page_count: i32,
+    pub tags: String,
     /// For "thumbnail" kind: id for image://thumb/ (video, pdf, font...).
     pub thumb_id: String,
     pub size_str: String,
@@ -81,6 +85,74 @@ pub fn read_head(path: &Path) -> (String, bool, bool) {
     )
 }
 
+fn git_text(path: &Path, args: &[&str]) -> String {
+    std::process::Command::new("git")
+        .arg("-C")
+        .arg(path)
+        .args(args)
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "Not available".to_string())
+}
+
+fn pdf_page_count(path: &Path) -> i32 {
+    std::process::Command::new("pdfinfo")
+        .arg(path)
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .and_then(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .find_map(|line| line.strip_prefix("Pages:").and_then(|v| v.trim().parse().ok()))
+        })
+        .unwrap_or(0)
+}
+
+fn media_duration(path: &Path) -> f64 {
+    std::process::Command::new("ffprobe")
+        .args(["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1"])
+        .arg(path)
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse().ok())
+        .unwrap_or(0.0)
+}
+
+fn format_duration(seconds: f64) -> String {
+    let total = seconds.max(0.0).round() as u64;
+    let hours = total / 3600;
+    let minutes = (total % 3600) / 60;
+    let secs = total % 60;
+    if hours > 0 {
+        format!("{hours}:{minutes:02}:{secs:02}")
+    } else {
+        format!("{minutes}:{secs:02}")
+    }
+}
+
+fn media_tags(path: &Path) -> String {
+    std::process::Command::new("ffprobe")
+        .args(["-v", "error", "-show_entries", "format_tags=title,artist,album,album_artist,genre,date", "-of", "default=noprint_wrappers=1"])
+        .arg(path)
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .filter(|line| !line.trim().is_empty())
+                .take(8)
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+        .unwrap_or_default()
+}
+
 pub fn quick_look(path: &Path) -> QuickLook {
     let name = path
         .file_name()
@@ -100,22 +172,101 @@ pub fn quick_look(path: &Path) -> QuickLook {
     };
     q.modified = meta.mtime();
     if meta.is_dir() {
-        let n = fs::read_dir(path).map(|r| r.count()).unwrap_or(0);
+        if path.join(".git").exists() || fs::read_to_string(path.join(".git"))
+            .is_ok_and(|t| t.starts_with("gitdir:"))
+        {
+            q.kind = "git".into();
+            let branch = git_text(path, &["branch", "--show-current"]);
+            let remotes = git_text(path, &["remote", "-v"]);
+            let status = git_text(path, &["status", "--short", "--branch"]);
+            let history = git_text(path, &["log", "-20", "--graph", "--date=short", "--pretty=%h  %ad  %d  %s"]);
+            q.text = format!(
+                "Branch\n{branch}\n\nRemotes\n{}\n\nStatus\n{}\n\nRecent commits\n{}",
+                remotes.trim().lines().take(20).collect::<Vec<_>>().join("\n"),
+                status.trim(),
+                history.trim()
+            );
+            q.note = String::new();
+            return q;
+        }
+
+        let mut items = 0usize;
+        let mut dirs = 0usize;
+        let mut bytes = 0u64;
+        let mut lines = Vec::new();
+        let mut stack = vec![path.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = fs::read_dir(&dir) else { continue };
+            for entry in entries.flatten() {
+                let Ok(metadata) = entry.metadata() else { continue };
+                items = items.saturating_add(1);
+                let name = entry.file_name().to_string_lossy().to_string();
+                if metadata.is_dir() {
+                    dirs = dirs.saturating_add(1);
+                    stack.push(entry.path());
+                    if lines.len() < 400 {
+                        lines.push(format!("{name}/"));
+                    }
+                } else {
+                    bytes = bytes.saturating_add(metadata.len());
+                    if lines.len() < 400 {
+                        lines.push(format!("{name}  ({})", util::format_size(metadata.len())));
+                    }
+                }
+            }
+            if items > 100_000 { break }
+        }
+        lines.sort();
         q.kind = "folder".into();
-        q.note = Message::key(MessageKey::InfoFolderItems)
-            .count(n)
-            .to_string();
+        q.text = lines.join("\n");
+        q.truncated = items > 400;
+        q.note = format!(
+            "{} items · {} folders · {}",
+            items,
+            dirs,
+            util::format_size(bytes)
+        );
         return q;
     }
     q.size_str = util::format_size(meta.len());
     q.mime = native::mime_type(path, true);
     let ext = listing::extension(&name);
+    if ext == "excalidraw" {
+        q.kind = "excalidraw".into();
+        let (text, truncated, binary) = read_head(path);
+        q.text = text;
+        q.truncated = truncated;
+        q.language = "json".into();
+        if binary {
+            q.kind = "none".into();
+            q.note = Message::key(MessageKey::InfoBinaryFile).to_string();
+        }
+        return q;
+    }
+    if ext == "gif" {
+        q.kind = "gif".into();
+        q.image_url = format!("file://{}", crate::trash::encode_path(path));
+        q.thumb_id = format!("{}-{}", crate::pane::hex_path(&q.path), meta.mtime());
+        q.note.clear();
+        return q;
+    }
     if listing::is_image_ext(&ext) || q.mime.starts_with("image/") {
         q.kind = "image".into();
         q.image_url = format!("file://{}", crate::trash::encode_path(path));
         // Formats Qt can't decode fall back to a large generated thumbnail.
         q.thumb_id = format!("{}-{}", crate::pane::hex_path(&q.path), meta.mtime());
         q.note.clear();
+        return q;
+    }
+    if ext == "pdf" || q.mime == "application/pdf" {
+        q.kind = "pdf".into();
+        q.page_count = pdf_page_count(path);
+        q.media_url = format!("file://{}", crate::trash::encode_path(path));
+        q.note = if q.page_count > 0 {
+            format!("{} pages", q.page_count)
+        } else {
+            String::new()
+        };
         return q;
     }
     if archive::is_archive(path) {
@@ -150,9 +301,27 @@ pub fn quick_look(path: &Path) -> QuickLook {
     }
     let (_, _, _, thumbable) = listing::classify(&name, false);
     if listing::is_video_ext(&ext) || listing::is_audio_ext(&ext) || thumbable {
-        q.kind = if thumbable { "thumbnail" } else { "media" }.into();
+        q.kind = if listing::is_video_ext(&ext) {
+            "video"
+        } else if listing::is_audio_ext(&ext) {
+            "audio"
+        } else if thumbable {
+            "thumbnail"
+        } else {
+            "media"
+        }
+        .into();
         q.thumb_id = format!("{}-{}", crate::pane::hex_path(&q.path), meta.mtime());
-        q.note = Message::key(MessageKey::InfoPressEnter).to_string();
+        q.media_url = format!("file://{}", crate::trash::encode_path(path));
+        q.duration = media_duration(path);
+        if listing::is_audio_ext(&ext) {
+            q.tags = media_tags(path);
+        }
+        q.note = if q.duration > 0.0 {
+            format_duration(q.duration)
+        } else {
+            Message::key(MessageKey::InfoPressEnter).to_string()
+        };
         return q;
     }
     let (text, truncated, binary) = read_head(path);
@@ -407,6 +576,25 @@ mod tests {
         assert_eq!(m("sub"), 0o750);
         assert_eq!(m("sub/a.txt"), 0o640);
         assert_eq!(m("sub/run.sh"), 0o750);
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn quick_look_routes_new_formats() {
+        let d = std::env::temp_dir().join(format!("loaf-quick-look-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join("drawing.excalidraw"), br#"{"elements":[]}"#).unwrap();
+        fs::write(d.join("clip.mp3"), b"not-a-real-file").unwrap();
+        fs::write(d.join("document.pdf"), b"%PDF-1.4").unwrap();
+        fs::write(d.join("animation.gif"), b"GIF89a").unwrap();
+
+        assert_eq!(quick_look(&d.join("drawing.excalidraw")).kind, "excalidraw");
+        assert_eq!(quick_look(&d.join("clip.mp3")).kind, "audio");
+        assert_eq!(quick_look(&d.join("document.pdf")).kind, "pdf");
+        assert_eq!(quick_look(&d.join("animation.gif")).kind, "gif");
+        assert_eq!(quick_look(&d).kind, "folder");
+
         fs::remove_dir_all(&d).unwrap();
     }
 }

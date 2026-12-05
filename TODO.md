@@ -15,13 +15,13 @@ Legend: `[x]` done, `[~]` partial / missing a piece, `[ ]` not started
 
 ### 0.5.2 — Quick View formats
 Each format is its own viewer component so 0.6 can reuse it.
-- [ ] **PDF**: page rendering with scrolling and page count.
-- [ ] **Video and GIF**: playable, with seek bar and mute.
-- [ ] **Audio**: playable, with waveform or cover art and tags.
-- [ ] **Folders**: list of the files inside with counts and total size.
-- [ ] **Archives** (zip, tar, 7z, rar, ...): browse the contents without extracting.
-- [ ] **`.excalidraw`**: render the drawing.
-- [ ] **`.git` folders / repos**: branch, remotes, status, and a commit history graph.
+- [x] **PDF**: page rendering with scrolling and page count.
+- [x] **Video and GIF**: playable, with seek bar and mute.
+- [x] **Audio**: playable, with waveform or cover art and tags.
+- [x] **Folders**: list of the files inside with counts and total size.
+- [x] **Archives** (zip, tar, 7z, rar, ...): browse the contents without extracting.
+- [x] **`.excalidraw`**: render the drawing.
+- [x] **`.git` folders / repos**: branch, remotes, status, and a commit history graph.
 - [ ] More formats as they come up (fonts, 3D models, ebooks, office documents, ...).
 
 ### 0.6 — Open files inside Loaf
