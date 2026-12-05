@@ -22,6 +22,10 @@ ApplicationWindow {
     // up when a normal open request arrives.
     readonly property bool portalOnly: NativeBridge.portalOnly
     visible: !portalOnly
+    onVisibilityChanged: function(vis) {
+        if (vis === Window.Hidden || vis === Window.Minimized)
+            core.release_heap();
+    }
 
     // Mirror the whole layout for right-to-left languages.
     LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
@@ -525,6 +529,19 @@ ApplicationWindow {
             t.view = "files";
             tabsChanged();
         }
+        if (pane0.engine.item_count === 0 && !pane0.engine.loading) {
+            var restored = false;
+            if (t && t.states && t.states[0]) {
+                try {
+                    if (JSON.parse(t.states[0]).location) {
+                        pane0.engine.restore_state(t.states[0]);
+                        restored = true;
+                    }
+                } catch (e) {}
+            }
+            if (!restored)
+                pane0.engine.set_path(core.user_dir("HOME"));
+        }
     }
 
     function setActivePane(p) {
@@ -855,7 +872,9 @@ ApplicationWindow {
         var t = tabs[currentTab];
         if (!t) return;
         t.view = window.activeView;
-        t.states = [pane0.engine.get_state(), splitView && pane1Loader.item ? pane1Loader.item.engine.get_state() : (t.states[1] || "")];
+        if (window.activeView !== "settings" && window.activeView !== "pc") {
+            t.states = [pane0.engine.get_state(), splitView && pane1Loader.item ? pane1Loader.item.engine.get_state() : (t.states[1] || "")];
+        }
         t.split = splitView;
         t.active = activePane === pane0 ? 0 : 1;
         if (window.activeView === "settings")
@@ -879,13 +898,19 @@ ApplicationWindow {
             pane1Loader.item.renamingPath = "";
         }
         splitView = !!t.split;
-        if (t.states && t.states[0])
-            pane0.engine.restore_state(t.states[0]);
-        if (t.split && t.states && t.states[1]) {
+        if (t.view === "settings" || t.view === "pc") {
+            pane0.engine.clear_entries();
             if (pane1Loader.item)
-                pane1Loader.item.engine.restore_state(t.states[1]);
-            else
-                splitSeedState = t.states[1];
+                pane1Loader.item.engine.clear_entries();
+        } else {
+            if (t.states && t.states[0])
+                pane0.engine.restore_state(t.states[0]);
+            if (t.split && t.states && t.states[1]) {
+                if (pane1Loader.item)
+                    pane1Loader.item.engine.restore_state(t.states[1]);
+                else
+                    splitSeedState = t.states[1];
+            }
         }
         activePane = (t.split && t.active === 1 && pane1Loader.item) ? pane1Loader.item : pane0;
         if (t.view === "settings")

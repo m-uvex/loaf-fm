@@ -28,12 +28,13 @@ Item {
     property bool pickerMode: false
     property bool pickerMultiple: false
 
-    // { "/abs/path": true }
-    property var selection: ({})
-    readonly property int selectedCount: Object.keys(selection).length
+    readonly property int selectedCount: paneEngine.selected_count
     readonly property bool compactHeader: width < 500
     readonly property real badgeWidthLimit: compactHeader ? width : Math.max(0, (width - 90) / 2)
-    onSelectionChanged: paneEngine.set_selected_size_paths(JSON.stringify(selectedPaths()))
+
+    function isSelected(path) {
+        return paneEngine.selection_revision >= 0 && paneEngine.is_selected(path);
+    }
 
     function formatCountWithSize(countText, sizeText, sizeState) {
         if (sizeState === "calculating")
@@ -74,15 +75,13 @@ Item {
         }
         onLoaded: {
             pane.afterLoad();
-            if (pane.selectedCount > 0)
-                paneEngine.set_selected_size_paths(JSON.stringify(pane.selectedPaths()));
         }
         // Filtering and hidden-file toggles hide rows without a reload:
         // hidden items must not stay selected (Delete would hit them).
-        onFilter_textChanged: { Qt.callLater(pane.trimSelection); Qt.callLater(pane.rebuildBookshelfOthers); }
+        onFilter_textChanged: Qt.callLater(pane.trimSelection)
         onShow_hiddenChanged: Qt.callLater(pane.trimSelection)
         onSort_byChanged: pane.updateVisualRows()
-        onItem_countChanged: { pane.updateVisualRows(); Qt.callLater(pane.rebuildBookshelfOthers); }
+        onItem_countChanged: pane.updateVisualRows()
         onModelReset: pane.updateVisualRows()
         onLayoutChanged: pane.updateVisualRows()
         onView_modeChanged: { pane.updateVisualRows(); if (paneEngine.view_mode === "bookshelf") { pane.reloadBookshelf(); paneEngine.refresh_bookshelf_metadata(); } }
@@ -97,13 +96,8 @@ Item {
 
     property int groupedVisualRevision: 0
 
-    property var groupedRows: []
-    property var groupedGroupTops: []
-    property var groupedFileToVisual: []
-
     property var bookshelfData: ({ shelves: [], shelved: [] })
     property bool bookshelfLoading: false
-    property var bookshelfOthers: []
     property string bookshelfArt: theme.readSetting("bookshelfArt") === "icon" ? "icon" : "cover"
     onBookshelfArtChanged: {
         theme.writeSetting("bookshelfArt", bookshelfArt);
@@ -123,24 +117,6 @@ Item {
             bookshelfData = { shelves: [], shelved: [] };
         }
         bookshelfLoading = false;
-        rebuildBookshelfOthers();
-    }
-
-    // Everything in the folder the shelves don't hold, as real model rows.
-    function rebuildBookshelfOthers() {
-        if (paneEngine.view_mode !== "bookshelf") {
-            bookshelfOthers = [];
-            return;
-        }
-        var shelved = {};
-        (bookshelfData.shelved || []).forEach(function (p) { shelved[p] = true; });
-        var rows = [];
-        try {
-            rows = JSON.parse(paneEngine.items_json_slice(0, paneEngine.item_count));
-        } catch (e) {
-            rows = [];
-        }
-        bookshelfOthers = rows.filter(function (r) { return !shelved[r.path]; });
     }
 
     function reloadGameInfo() {
@@ -355,56 +331,10 @@ Item {
 
     function updateVisualRows() {
         if (!isGroupedGrid()) {
-            groupedRows = [];
-            groupedGroupTops = [];
-            groupedFileToVisual = [];
+            paneEngine.update_grouped_layout(0, cellH, pane.sectionHeaderH);
             return;
         }
-        var groupsJson = paneEngine.groups_json();
-        var groups = [];
-        try { groups = JSON.parse(groupsJson); } catch (e) { groups = []; }
-        var c = cols();
-        var rows = [];
-        var groupTops = [];
-        var currentY = 0;
-        var fileToVisual = [];
-        for (var g = 0; g < groups.length; ++g) {
-            var grp = groups[g];
-            groupTops.push(currentY);
-            rows.push({
-                isHeader: true,
-                title: grp.title,
-                groupIndex: g,
-                y: currentY,
-                height: pane.sectionHeaderH
-            });
-            currentY += pane.sectionHeaderH;
-            var count = grp.count;
-            var start = grp.start;
-            for (var offset = 0; offset < count; offset += c) {
-                var rowCardCount = Math.min(c, count - offset);
-                var visualRowIndex = rows.length;
-                rows.push({
-                    isHeader: false,
-                    groupIndex: g,
-                    startIndex: start + offset,
-                    count: rowCardCount,
-                    y: currentY,
-                    height: cellH
-                });
-                for (var ci = 0; ci < rowCardCount; ++ci) {
-                    fileToVisual[start + offset + ci] = {
-                        visualRow: visualRowIndex,
-                        groupIndex: g,
-                        col: ci
-                    };
-                }
-                currentY += cellH;
-            }
-        }
-        groupedGroupTops = groupTops;
-        groupedFileToVisual = fileToVisual;
-        groupedRows = rows;
+        paneEngine.update_grouped_layout(cols(), cellH, pane.sectionHeaderH);
         groupedVisualRevision++;
     }
 
@@ -415,16 +345,14 @@ Item {
     function trimSelection() {
         if (selectedCount === 0)
             return;
-        var kept = JSON.parse(paneEngine.filter_existing(JSON.stringify(Object.keys(selection))));
-        if (kept.length !== selectedCount) {
-            var s = {};
-            for (var j = 0; j < kept.length; ++j)
-                s[kept[j]] = true;
-            selection = s;
-            if (!s[cursorPath])
-                cursorPath = kept.length > 0 ? kept[kept.length - 1] : "";
-            if (!s[anchorPath])
-                anchorPath = kept.length > 0 ? kept[0] : "";
+        paneEngine.trim_selection();
+        if (cursorPath && !paneEngine.is_selected(cursorPath)) {
+            var remaining = paneEngine.selected_paths();
+            cursorPath = remaining.length > 0 ? remaining[remaining.length - 1] : "";
+        }
+        if (anchorPath && !paneEngine.is_selected(anchorPath)) {
+            var remainingAnchor = paneEngine.selected_paths();
+            anchorPath = remainingAnchor.length > 0 ? remainingAnchor[0] : "";
         }
     }
 
@@ -435,17 +363,14 @@ Item {
             paneEngine.refresh_bookshelf_metadata();
         }
         if (pendingSelect.length > 0) {
-            var sel = {};
-            var first = "";
+            var found = [];
             for (var i = 0; i < pendingSelect.length; ++i) {
-                if (paneEngine.row_of(pendingSelect[i]) >= 0) {
-                    sel[pendingSelect[i]] = true;
-                    if (!first)
-                        first = pendingSelect[i];
-                }
+                if (paneEngine.row_of(pendingSelect[i]) >= 0)
+                    found.push(pendingSelect[i]);
             }
-            if (first) {
-                selection = sel;
+            if (found.length > 0) {
+                var first = found[0];
+                paneEngine.select_paths(found);
                 anchorPath = first;
                 cursorPath = first;
                 ensureVisible(paneEngine.row_of(first));
@@ -463,57 +388,41 @@ Item {
     }
 
     function selectedPaths() {
-        return Object.keys(selection);
+        return paneEngine.selected_paths();
     }
 
     function selectedItems() {
-        var out = [];
-        var paths = selectedPaths();
-        for (var i = 0; i < paths.length; ++i) {
-            var row = paneEngine.row_of(paths[i]);
-            if (row >= 0)
-                out.push(JSON.parse(paneEngine.item_json(row)));
-        }
-        return out;
+        return paneEngine.selected_items();
     }
 
     function clearSelection() {
-        selection = {};
+        paneEngine.clear_selection();
         anchorPath = "";
         cursorPath = "";
     }
 
     function selectPaths(paths) {
-        var s = {};
-        for (var i = 0; i < paths.length; ++i)
-            s[paths[i]] = true;
-        selection = s;
-        if (paths.length > 0) {
+        paneEngine.select_paths(paths || []);
+        if (paths && paths.length > 0) {
             anchorPath = paths[0];
             cursorPath = paths[paths.length - 1];
         }
     }
 
     function selectAll() {
-        selectPaths(JSON.parse(paneEngine.paths_in_range(0, paneEngine.item_count - 1)));
+        paneEngine.select_all();
+        if (paneEngine.item_count > 0) {
+            anchorPath = paneEngine.path_at(0);
+            cursorPath = paneEngine.path_at(paneEngine.item_count - 1);
+        }
     }
 
     function invertSelection() {
-        var all = JSON.parse(paneEngine.paths_in_range(0, paneEngine.item_count - 1));
-        var s = {};
-        for (var i = 0; i < all.length; ++i) {
-            if (!selection[all[i]])
-                s[all[i]] = true;
-        }
-        selection = s;
+        paneEngine.invert_selection();
     }
 
     function selectPattern(pattern) {
-        var rows = JSON.parse(paneEngine.rows_matching(pattern));
-        var s = {};
-        for (var i = 0; i < rows.length; ++i)
-            s[paneEngine.path_at(rows[i])] = true;
-        selection = s;
+        paneEngine.select_pattern(pattern);
     }
 
     function cols() {
@@ -522,55 +431,6 @@ Item {
 
     function isList() {
         return paneEngine.view_mode === "list";
-    }
-
-    // Grid shift-selection is rectangular (the item directly underneath),
-    // list shift-selection is a contiguous range.
-    function rangeSelect(fromRow, toRow) {
-        if (isList()) {
-            var paths = JSON.parse(paneEngine.paths_in_range(fromRow, toRow));
-            var s = {};
-            for (var i = 0; i < paths.length; ++i)
-                s[paths[i]] = true;
-            return s;
-        }
-        if (isGroupedGrid()) {
-            var m1 = groupedFileToVisual[fromRow];
-            var m2 = groupedFileToVisual[toRow];
-            if (m1 && m2 && m1.groupIndex === m2.groupIndex) {
-                var grp = JSON.parse(paneEngine.groups_json())[m1.groupIndex];
-                var c = cols();
-                var r1 = Math.floor((fromRow - grp.start) / c), r2 = Math.floor((toRow - grp.start) / c);
-                var c1 = (fromRow - grp.start) % c, c2 = (toRow - grp.start) % c;
-                var out = {};
-                for (var r = Math.min(r1, r2); r <= Math.max(r1, r2); ++r) {
-                    for (var cc = Math.min(c1, c2); cc <= Math.max(c1, c2); ++cc) {
-                        var idx = grp.start + r * c + cc;
-                        if (idx < grp.start + grp.count && idx < paneEngine.item_count)
-                            out[paneEngine.path_at(idx)] = true;
-                    }
-                }
-                return out;
-            } else {
-                var paths = JSON.parse(paneEngine.paths_in_range(fromRow, toRow));
-                var out = {};
-                for (var p = 0; p < paths.length; ++p)
-                    out[paths[p]] = true;
-                return out;
-            }
-        }
-        var c = cols();
-        var r1 = Math.floor(fromRow / c), r2 = Math.floor(toRow / c);
-        var c1 = fromRow % c, c2 = toRow % c;
-        var out = {};
-        for (var r = Math.min(r1, r2); r <= Math.max(r1, r2); ++r) {
-            for (var cc = Math.min(c1, c2); cc <= Math.max(c1, c2); ++cc) {
-                var idx = r * c + cc;
-                if (idx < paneEngine.item_count)
-                    out[paneEngine.path_at(idx)] = true;
-            }
-        }
-        return out;
     }
 
     function selectRow(row, ctrl, shift) {
@@ -585,19 +445,15 @@ Item {
             var a = anchorPath ? paneEngine.row_of(anchorPath) : -1;
             if (a < 0)
                 a = row;
-            selection = rangeSelect(a, row);
-        } else if (ctrl) {
-            var copy = Object.assign({}, selection);
-            if (copy[p])
-                delete copy[p];
+            if (isList())
+                paneEngine.select_range(a, row);
             else
-                copy[p] = true;
-            selection = copy;
+                paneEngine.select_grid_rect(a, row, cols(), isGroupedGrid());
+        } else if (ctrl) {
+            paneEngine.toggle_selection(p);
             anchorPath = p;
         } else {
-            var one = {};
-            one[p] = true;
-            selection = one;
+            paneEngine.select_single(p);
             anchorPath = p;
         }
         cursorPath = p;
@@ -615,40 +471,7 @@ Item {
         } else if (isList()) {
             target = cur + (dy !== 0 ? dy : dx);
         } else if (isGroupedGrid()) {
-            var m = groupedFileToVisual[cur];
-            if (!m) {
-                target = cur + (dy !== 0 ? dy * c : dx);
-            } else if (dy === 0) {
-                target = cur + dx;
-            } else {
-                var groups = JSON.parse(paneEngine.groups_json());
-                var grp = groups[m.groupIndex];
-                var localIdx = cur - grp.start;
-                var rowInGroup = Math.floor(localIdx / c);
-                var numRowsInGroup = Math.ceil(grp.count / c);
-                if (dy > 0) {
-                    if (rowInGroup + 1 < numRowsInGroup) {
-                        target = grp.start + (rowInGroup + 1) * c + m.col;
-                        if (target >= grp.start + grp.count)
-                            target = grp.start + grp.count - 1;
-                    } else if (m.groupIndex + 1 < groups.length) {
-                        var nextGrp = groups[m.groupIndex + 1];
-                        target = nextGrp.start + Math.min(m.col, nextGrp.count - 1);
-                    } else {
-                        target = cur;
-                    }
-                } else {
-                    if (rowInGroup > 0) {
-                        target = grp.start + (rowInGroup - 1) * c + m.col;
-                    } else if (m.groupIndex > 0) {
-                        var prevGrp = groups[m.groupIndex - 1];
-                        var lastRowInPrev = Math.floor((prevGrp.count - 1) / c);
-                        target = prevGrp.start + Math.min(prevGrp.count - 1, lastRowInPrev * c + m.col);
-                    } else {
-                        target = cur;
-                    }
-                }
-            }
+            target = paneEngine.grouped_rows_model.moveFile(cur, dx, dy, c);
         } else {
             target = cur + dx + dy * c;
         }
@@ -664,17 +487,16 @@ Item {
             if (listView)
                 listView.positionViewAtIndex(row, ListView.Contain);
         } else if (isGroupedGrid()) {
-            var m = groupedFileToVisual[row];
-            if (m && groupedListView) {
+            var m = paneEngine.grouped_rows_model.mapFile(row);
+            if (m && m.valid && groupedListView)
                 groupedListView.positionViewAtIndex(m.visualRow, ListView.Contain);
-            }
         } else if (gridView) {
             gridView.positionViewAtIndex(row, GridView.Contain);
         }
     }
 
     function selectFirstMatch(prefix) {
-        var rows = JSON.parse(paneEngine.rows_matching(prefix + "*"));
+        var rows = paneEngine.rows_matching_list(prefix + "*");
         if (rows.length > 0) {
             selectRow(rows[0], false, false);
             ensureVisible(rows[0]);
@@ -1011,14 +833,17 @@ Item {
 
                 Connections {
                     target: pane
-                    function onSelectionChanged() {
-                        // Always here: it is the only way the canvas can
-                        // learn that the selection became empty.
-                        selectionCanvas.requestPaint();
-                    }
                     function onListRowHChanged() {
                         if (pane.isList() && pane.selectedCount > 0)
                             selectionCanvas.requestPaint();
+                    }
+                }
+                Connections {
+                    target: paneEngine
+                    function onSelection_changed() {
+                        // Always here: it is the only way the canvas can
+                        // learn that the selection became empty.
+                        selectionCanvas.requestPaint();
                     }
                 }
                 // Scrolling and resizing repaint the outline every frame,
@@ -1086,7 +911,7 @@ Item {
                     var sel = {};
                     visible = visible || visibleIndices();
                     for (var i = 0; i < visible.length; ++i) {
-                        if (pane.selection[paneEngine.path_at(visible[i])] === true)
+                        if (paneEngine.is_selected(paneEngine.path_at(visible[i])))
                             sel[visible[i]] = true;
                     }
                     return sel;
@@ -1252,23 +1077,23 @@ Item {
                     }
                     if (pane.isGroupedGrid()) {
                         var glv = pane.groupedListView;
-                        var m = pane.groupedFileToVisual[idx];
-                        if (!m || !glv) return { x0: 0, x1: 0, y0: 0, y1: 0, up: false, down: false, left: false, right: false };
-                        var vRow = pane.groupedRows[m.visualRow];
+                        var gm = paneEngine.grouped_rows_model;
+                        var m = gm.mapFile(idx);
+                        if (!m || !m.valid || !glv) return { x0: 0, x1: 0, y0: 0, y1: 0, up: false, down: false, left: false, right: false };
                         var c = m.col;
                         var cw = pane.cellW;
                         var ch = pane.cellH;
                         var isLeft = c > 0 && on(idx - 1);
-                        var isRight = c < vRow.count - 1 && on(idx + 1);
-                        var prevRow = m.visualRow > 0 ? pane.groupedRows[m.visualRow - 1] : null;
-                        var isUp = (prevRow && !prevRow.isHeader && prevRow.count > c) && on(prevRow.startIndex + c);
-                        var nextRow = m.visualRow + 1 < pane.groupedRows.length ? pane.groupedRows[m.visualRow + 1] : null;
-                        var isDown = (nextRow && !nextRow.isHeader && nextRow.count > c) && on(nextRow.startIndex + c);
+                        var isRight = c < m.count - 1 && on(idx + 1);
+                        var prevRow = gm.rowInfo(m.visualRow - 1);
+                        var isUp = (prevRow && prevRow.valid && !prevRow.isHeader && prevRow.count > c) && on(prevRow.startIndex + c);
+                        var nextRow = gm.rowInfo(m.visualRow + 1);
+                        var isDown = (nextRow && nextRow.valid && !nextRow.isHeader && nextRow.count > c) && on(nextRow.startIndex + c);
                         return {
                             x0: Math.round(c * cw),
                             x1: Math.round((c + 1) * cw),
-                            y0: Math.round(vRow.y - glv.contentY),
-                            y1: Math.round(vRow.y + ch - glv.contentY),
+                            y0: Math.round(m.y - glv.contentY),
+                            y1: Math.round(m.y + ch - glv.contentY),
                             up: isUp, down: isDown, left: isLeft, right: isRight
                         };
                     }
@@ -1360,16 +1185,7 @@ Item {
                         var glv = pane.groupedListView;
                         if (!glv)
                             return out;
-                        for (var i = 0; i < pane.groupedRows.length; ++i) {
-                            var r = pane.groupedRows[i];
-                            if (r.isHeader)
-                                continue;
-                            if (r.y + pane.cellH >= glv.contentY - pane.cellH && r.y <= glv.contentY + height + pane.cellH) {
-                                for (var c = 0; c < r.count; ++c)
-                                    out.push(r.startIndex + c);
-                            }
-                        }
-                        return out;
+                        return paneEngine.grouped_rows_model.visibleFileIndices(glv.contentY, height, pane.cellH);
                     }
                     var gv = pane.gridView;
                     if (!gv)
@@ -1636,7 +1452,6 @@ Item {
                     property real pointerY: 0
                     property bool active: false
                     property bool justDragged: false
-                    property var base: ({})
 
                     function updateBand(mx, my) {
                         var x = Math.min(sx, mx), y = Math.min(sy, my);
@@ -1644,7 +1459,7 @@ Item {
                         band.x = x; band.y = y; band.width = w; band.height = h;
                         var cw = gridView.cellWidth, ch = gridView.cellHeight;
                         var c = pane.cols();
-                        var sel = Object.assign({}, base);
+                        var hits = [];
                         // Only the rows under the box are visited.
                         var r1 = Math.max(0, Math.floor(y / ch)), r2 = Math.floor((y + h) / ch);
                         var c1 = Math.max(0, Math.floor(x / cw)), c2 = Math.min(c - 1, Math.floor((x + w) / cw));
@@ -1655,10 +1470,10 @@ Item {
                                     break;
                                 var l = cc * cw + 4, t = r * ch + 4;
                                 if (x < l + cw - 8 && x + w > l && y < t + ch - 8 && y + h > t)
-                                    sel[paneEngine.path_at(idx)] = true;
+                                    hits.push(idx);
                             }
                         }
-                        pane.selection = sel;
+                        paneEngine.update_band_rows(hits);
                     }
 
                     onPressed: function(mouse) {
@@ -1669,7 +1484,7 @@ Item {
                         sx = mouse.x; sy = mouse.y;
                         pointerY = mouse.y - gridView.contentY;
                         active = false;
-                        base = (mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) ? Object.assign({}, pane.selection) : {};
+                        paneEngine.begin_band_selection(!!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)));
                     }
                     onPositionChanged: function(mouse) {
                         if (theme.dragAction !== "select" || !(mouse.buttons & Qt.LeftButton))
@@ -1689,8 +1504,9 @@ Item {
                             justDragged = true;
                             resetDragged.restart();
                         }
+                        paneEngine.end_band_selection();
                     }
-                    onCanceled: { active = false; band.visible = false; }
+                    onCanceled: { active = false; band.visible = false; paneEngine.end_band_selection(); }
                     onClicked: function(mouse) {
                         if (justDragged)
                             return;
@@ -1793,7 +1609,7 @@ Item {
                 reuseItems: true
                 boundsBehavior: Flickable.StopAtBounds
                 interactive: true
-                model: groupedListViewLoader.wantModel ? pane.groupedRows : null
+                model: groupedListViewLoader.wantModel ? paneEngine.grouped_rows_model : null
                 focus: false
                 Accessible.role: Accessible.List
                 Accessible.name: paneEngine.current_dir_name
@@ -1852,31 +1668,13 @@ Item {
                     property real pointerY: 0
                     property bool active: false
                     property bool justDragged: false
-                    property var base: ({})
 
                     function updateBand(mx, my) {
                         var x = Math.min(sx, mx), y = Math.min(sy, my);
                         var w = Math.abs(mx - sx), h = Math.abs(my - sy);
                         groupedBand.x = x; groupedBand.y = y; groupedBand.width = w; groupedBand.height = h;
-                        var cw = pane.cellW, ch = pane.cellH;
-                        var sel = Object.assign({}, base);
-                        for (var i = 0; i < pane.groupedRows.length; ++i) {
-                            var r = pane.groupedRows[i];
-                            if (r.isHeader)
-                                continue;
-                            if (y + h > r.y && y < r.y + ch) {
-                                for (var c = 0; c < r.count; ++c) {
-                                    var cardX = c * cw + 4;
-                                    var cardY = r.y + 4;
-                                    if (x < cardX + cw - 8 && x + w > cardX && y < cardY + ch - 8 && y + h > cardY) {
-                                        var p = paneEngine.path_at(r.startIndex + c);
-                                        if (p && p.length > 0)
-                                            sel[p] = true;
-                                    }
-                                }
-                            }
-                        }
-                        pane.selection = sel;
+                        var hits = paneEngine.grouped_rows_model.filesInRect(x, y, w, h, pane.cellW, pane.cellH);
+                        paneEngine.update_band_rows(hits);
                     }
 
                     onPressed: function(mouse) {
@@ -1887,7 +1685,7 @@ Item {
                         sx = mouse.x; sy = mouse.y;
                         pointerY = mouse.y - groupedListView.contentY;
                         active = false;
-                        base = (mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) ? Object.assign({}, pane.selection) : {};
+                        paneEngine.begin_band_selection(!!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)));
                     }
                     onPositionChanged: function(mouse) {
                         if (theme.dragAction !== "select" || !(mouse.buttons & Qt.LeftButton))
@@ -1907,8 +1705,9 @@ Item {
                             justDragged = true;
                             groupedResetDragged.restart();
                         }
+                        paneEngine.end_band_selection();
                     }
-                    onCanceled: { active = false; groupedBand.visible = false; }
+                    onCanceled: { active = false; groupedBand.visible = false; paneEngine.end_band_selection(); }
                     onClicked: function(mouse) {
                         if (justDragged)
                             return;
@@ -1941,12 +1740,16 @@ Item {
 
                 delegate: Item {
                     id: visualRowItem
+                    required property bool isHeader
+                    required property string title
+                    required property int startIndex
+                    required property int count
                     width: groupedListView.width
-                    height: modelData.isHeader ? pane.sectionHeaderH : pane.cellH
+                    height: isHeader ? pane.sectionHeaderH : pane.cellH
 
                     // Header row
                     Item {
-                        visible: modelData.isHeader
+                        visible: visualRowItem.isHeader
                         anchors.fill: parent
                         RowLayout {
                             anchors.fill: parent
@@ -1956,7 +1759,7 @@ Item {
                             anchors.bottomMargin: 4
                             spacing: 8
                             Text {
-                                text: modelData.title || ""
+                                text: visualRowItem.title
                                 font.pixelSize: theme.fs(12)
                                 font.bold: true
                                 color: theme.textMuted
@@ -1973,9 +1776,9 @@ Item {
                     // Card row
                     Item {
                         id: cardRowItem
-                        visible: !modelData.isHeader
+                        visible: !visualRowItem.isHeader
                         anchors.fill: parent
-                        property var rowItems: (pane.groupedVisualRevision >= 0 && !modelData.isHeader) ? JSON.parse(paneEngine.items_json_slice(modelData.startIndex, modelData.count)) : []
+                        property var rowItems: (pane.groupedVisualRevision >= 0 && !visualRowItem.isHeader) ? paneEngine.items_slice(visualRowItem.startIndex, visualRowItem.count) : []
                         Row {
                             anchors.left: parent.left
                             anchors.top: parent.top
@@ -1983,6 +1786,7 @@ Item {
                             Repeater {
                                 model: cardRowItem.rowItems
                                 delegate: FileGridCard {
+                                    required property var modelData
                                     viewPane: pane
                                     hostWindow: window
                                     engineModel: paneEngine
@@ -2255,13 +2059,12 @@ Item {
                     property real pointerY: 0
                     property bool active: false
                     property bool justDragged: false
-                    property var base: ({})
 
                     function updateBand(mx, my) {
                         var x = Math.min(sx, mx), y = Math.min(sy, my);
                         var w = Math.abs(mx - sx), h = Math.abs(my - sy);
                         listBand.x = x; listBand.y = y; listBand.width = w; listBand.height = h;
-                        var sel = Object.assign({}, base);
+                        var hits = [];
                         var count = paneEngine.item_count;
                         if (count > 0 && x < listView.width && x + w >= 0) {
                             var rowH = pane.listRowH;
@@ -2290,11 +2093,8 @@ Item {
                                 }
                                 for (var m = hitFirst; hitFirst >= 0 && m <= hitLast; ++m) {
                                     var del = listView.itemAtIndex(m);
-                                    if (del && y + h > del.y && y < del.y + del.height) {
-                                        var mp = paneEngine.path_at(m);
-                                        if (mp && mp.length > 0)
-                                            sel[mp] = true;
-                                    }
+                                    if (del && y + h > del.y && y < del.y + del.height)
+                                        hits.push(m);
                                 }
                                 // Cover rows scrolled outside the materialized viewport during auto-scroll.
                                 var groups = [];
@@ -2308,11 +2108,8 @@ Item {
                                         var d = listView.itemAtIndex(r);
                                         var itemTop = d ? d.y : (r * pitch + headerOffset);
                                         var itemH = d ? d.height : rowH;
-                                        if (y + h > itemTop && y < itemTop + itemH) {
-                                            var p = paneEngine.path_at(r);
-                                            if (p && p.length > 0)
-                                                sel[p] = true;
-                                        }
+                                        if (y + h > itemTop && y < itemTop + itemH)
+                                            hits.push(r);
                                     }
                                 }
                             } else {
@@ -2322,15 +2119,12 @@ Item {
                                     var d = listView.itemAtIndex(r);
                                     var t = d ? d.y : (listView.originY + r * pitch);
                                     var ih = d ? d.height : rowH;
-                                    if (y + h > t && y < t + ih) {
-                                        var p = paneEngine.path_at(r);
-                                        if (p && p.length > 0)
-                                            sel[p] = true;
-                                    }
+                                    if (y + h > t && y < t + ih)
+                                        hits.push(r);
                                 }
                             }
                         }
-                        pane.selection = sel;
+                        paneEngine.update_band_rows(hits);
                     }
 
                     onPressed: function(mouse) {
@@ -2341,7 +2135,7 @@ Item {
                         sx = mouse.x; sy = mouse.y;
                         pointerY = mouse.y - listView.contentY;
                         active = false;
-                        base = (mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) ? Object.assign({}, pane.selection) : {};
+                        paneEngine.begin_band_selection(!!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)));
                     }
                     onPositionChanged: function(mouse) {
                         if (theme.dragAction !== "select" || !(mouse.buttons & Qt.LeftButton))
@@ -2361,8 +2155,9 @@ Item {
                             justDragged = true;
                             resetListDragged.restart();
                         }
+                        paneEngine.end_band_selection();
                     }
-                    onCanceled: { active = false; listBand.visible = false; }
+                    onCanceled: { active = false; listBand.visible = false; paneEngine.end_band_selection(); }
                     onClicked: function(mouse) {
                         if (justDragged)
                             return;
@@ -2432,7 +2227,7 @@ Item {
                     required property bool starred
                     required property string custom_icon
 
-                    readonly property bool isSelected: !!pane.selection[path]
+                    readonly property bool isSelected: pane.isSelected(path)
                     readonly property bool isCut: !!window.cutSet[path]
                     readonly property var customIcon: custom_icon.length > 0 ? JSON.parse(custom_icon) : null
                     readonly property bool customGlyph: !!customIcon && customIcon.kind === "glyph" && !isCut
@@ -2713,8 +2508,9 @@ Item {
 
                 footer: Item {
                     width: bookshelfView.width
-                    height: pane.bookshelfOthers.length > 0 ? othersCol.implicitHeight + 12 : 0
-                    visible: pane.bookshelfOthers.length > 0
+                    readonly property int othersCountVal: pane.isBookshelf() ? paneEngine.item_count : 0
+                    height: othersCountVal > 0 ? othersCol.implicitHeight + 12 : 0
+                    visible: othersCountVal > 0
 
                     Column {
                         id: othersCol
@@ -2744,7 +2540,7 @@ Item {
                                 Text {
                                     id: othersCount
                                     anchors.centerIn: parent
-                                    text: qsTr("%n item(s)", "", pane.bookshelfOthers.length)
+                                    text: qsTr("%n item(s)", "", paneEngine.item_count)
                                     color: theme.textMuted
                                     font.pixelSize: theme.fs(11)
                                     font.bold: true
@@ -2752,29 +2548,44 @@ Item {
                             }
                         }
 
-                        Flow {
+                        GridView {
                             width: parent.width
-                            Repeater {
-                                model: pane.bookshelfOthers
-                                delegate: FileGridCard {
-                                    required property var modelData
-                                    viewPane: pane
-                                    hostWindow: window
-                                    engineModel: paneEngine
-                                    fileDragManager: dragManager
-                                    itemIndex: modelData.index
-                                    itemName: modelData.name
-                                    itemPath: modelData.path
-                                    itemIsDir: modelData.is_dir
-                                    itemIsSymlink: modelData.is_symlink
-                                    itemIcon: modelData.icon
-                                    itemSystemIcon: modelData.system_icon
-                                    itemCustomIcon: modelData.custom_icon || ""
-                                    itemThumbable: modelData.thumbable
-                                    itemThumbId: modelData.thumb_id
-                                    itemDisplayName: modelData.display_name
-                                    itemStarred: modelData.starred
-                                }
+                            readonly property int gridRows: Math.ceil(paneEngine.item_count / Math.max(1, Math.floor(width / pane.cellW)))
+                            height: Math.min(gridRows * pane.cellH, Math.max(pane.cellH, bookshelfView.height - 64))
+                            clip: true
+                            cellWidth: pane.cellW
+                            cellHeight: pane.cellH
+                            cacheBuffer: theme.lowPower ? 0 : 200
+                            model: pane.isBookshelf() ? paneEngine : null
+                            delegate: FileGridCard {
+                                required property int index
+                                required property string name
+                                required property string path
+                                required property bool is_dir
+                                required property bool is_symlink
+                                required property string icon
+                                required property string system_icon
+                                required property string custom_icon
+                                required property bool thumbable
+                                required property string thumb_id
+                                required property string display_name
+                                required property bool starred
+                                viewPane: pane
+                                hostWindow: window
+                                engineModel: paneEngine
+                                fileDragManager: dragManager
+                                itemIndex: index
+                                itemName: name
+                                itemPath: path
+                                itemIsDir: is_dir
+                                itemIsSymlink: is_symlink
+                                itemIcon: icon
+                                itemSystemIcon: system_icon
+                                itemCustomIcon: custom_icon
+                                itemThumbable: thumbable
+                                itemThumbId: thumb_id
+                                itemDisplayName: display_name
+                                itemStarred: starred
                             }
                         }
                     }
@@ -3059,7 +2870,7 @@ Item {
                                 itemDisplayName: modelData.display_name || modelData.name || ""
                                 itemSubtitle: modelData.subtitle || ""
                                 itemLaunch: modelData.launch || null
-                                selected: pane.selection[itemPath] === true
+                                selected: pane.isSelected(itemPath)
 
                                 onClicked: function(mouse) {
                                     pane.activated();
@@ -3068,9 +2879,7 @@ Item {
                                         var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
                                         window.openBookshelfMenu(pane, modelData, pt.x, pt.y);
                                     } else {
-                                        var sel = {};
-                                        sel[itemPath] = true;
-                                        pane.selection = sel;
+                                        paneEngine.select_single(itemPath);
                                         pane.cursorPath = itemPath;
                                         pane.anchorPath = itemPath;
                                         if (!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) && theme.clickToOpen === "single") {

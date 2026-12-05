@@ -32,7 +32,7 @@ Item {
     width: viewPane ? viewPane.cellW : 100
     height: viewPane ? viewPane.cellH : 100
 
-    readonly property bool isSelected: !!(viewPane && viewPane.selection && viewPane.selection[itemPath])
+    readonly property bool isSelected: !!(viewPane && viewPane.isSelected(itemPath))
     readonly property bool isCut: !!(hostWindow && hostWindow.cutSet && hostWindow.cutSet[itemPath])
     readonly property bool isRenaming: !!(viewPane && viewPane.renamingPath === itemPath)
     readonly property int cols: viewPane ? viewPane.cols() : 1
