@@ -2,6 +2,7 @@
 
 #include "../desktop/drive_manager.hpp"
 #include "../network/network_service.hpp"
+#include "gui_dispatcher.hpp"
 #include "undo_stack.hpp"
 
 #include "qdbusextratypes.h"
@@ -19,6 +20,7 @@
 
 namespace loaf {
 
+    class CDeviceWatcher;
     class CFolderWatcher;
     class CShareService;
 
@@ -194,6 +196,7 @@ namespace loaf {
         Q_INVOKABLE void    start_item_details(const QString& path);
         Q_INVOKABLE QString complete_path(const QString& input, bool showHidden) const;
         Q_INVOKABLE void    copy_text(const QString& text) const;
+        Q_INVOKABLE void    release_heap() const;
 
         // Applications, templates, scripts, terminal, launch
         Q_INVOKABLE void    open_item(const QString& path);
@@ -308,6 +311,7 @@ namespace loaf {
 
         CFolderWatcher*              mColorsDirWatcher    = nullptr;
         CFolderWatcher*              mColorsTargetWatcher = nullptr;
+        CDeviceWatcher*              mDeviceWatcher       = nullptr;
         std::filesystem::path        mWatchedColorsTargetDir;
 
         bool                         mIsDark = true;
@@ -339,6 +343,7 @@ namespace loaf {
         std::vector<SActiveShare>    mActiveShares;
         std::uint64_t                mNextShareId = 1;
         mutable std::mutex           mOpsMutex;
+        CGuiDispatcher               mDispatcher;
     };
 
 } // namespace loaf

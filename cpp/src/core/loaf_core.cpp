@@ -132,6 +132,8 @@ namespace loaf {
             }
 
             void advance(std::uint64_t bytes, const std::filesystem::path&) override {
+                if (cancelled())
+                    return;
                 mDoneBytes += bytes;
                 const auto now = std::chrono::steady_clock::now();
                 if (now - mLastReport < std::chrono::milliseconds(150))
@@ -140,7 +142,7 @@ namespace loaf {
                 const double secs  = std::chrono::duration<double>(now - mStart).count();
                 const double speed = secs > 0.05 ? static_cast<double>(mDoneBytes) / secs : 0.0;
                 const double prog  = mTotalBytes > 0 ? std::clamp(static_cast<double>(mDoneBytes) / static_cast<double>(mTotalBytes), 0.0, 1.0) : -1.0;
-                if (mOnProgress)
+                if (mOnProgress && !cancelled())
                     mOnProgress(prog, QString::fromStdString(formatSpeed(speed)));
             }
 
@@ -160,7 +162,7 @@ namespace loaf {
         mHostname(QString::fromStdString(CThemeEngine::readSystemHostname())), mDeviceType(QString::fromStdString(CThemeEngine::detectDeviceType())),
         mPcName(QString::fromStdString(CSettingsStore::get("pcName").value_or(CSettingsStore::getOr("pcCustomName", "")))),
         mIconTheme(QString::fromStdString(CIconResolver::systemTheme())), mCloudflaredReady(!QStandardPaths::findExecutable(QStringLiteral("cloudflared")).isEmpty()),
-        mLowEndHardware(detectLowEndHardware()) {
+        mLowEndHardware(detectLowEndHardware()), mDispatcher(this) {
         QDBusConnection bus = QDBusConnection::sessionBus();
         if (bus.isConnected()) {
             bus.connect(QStringLiteral("org.freedesktop.portal.Desktop"), QStringLiteral("/org/freedesktop/portal/desktop"), QStringLiteral("org.freedesktop.portal.Settings"),
@@ -169,8 +171,10 @@ namespace loaf {
 
         mColorsDirWatcher    = new CFolderWatcher(this);
         mColorsTargetWatcher = new CFolderWatcher(this);
+        mDeviceWatcher       = new CDeviceWatcher(this);
         connect(mColorsDirWatcher, &CFolderWatcher::directoryChanged, this, &CLoafCore::reloadWallpaperColors);
         connect(mColorsTargetWatcher, &CFolderWatcher::directoryChanged, this, &CLoafCore::reloadWallpaperColors);
+        connect(mDeviceWatcher, &CDeviceWatcher::devicesChanged, this, &CLoafCore::load_drives);
         syncColorsWatchers();
 
         loadNetworkProfiles();
@@ -180,7 +184,16 @@ namespace loaf {
         refreshTrashEmpty();
     }
 
-    CLoafCore::~CLoafCore() = default;
+    CLoafCore::~CLoafCore() {
+        mDispatcher.invalidate();
+        {
+            std::lock_guard lock(mOpsMutex);
+            for (auto& op : mActiveOps) {
+                if (op.cancelFlag)
+                    op.cancelFlag->store(true, std::memory_order_relaxed);
+            }
+        }
+    }
 
     QString CLoafCore::version() const {
         return QStringLiteral(LOAF_VERSION);
@@ -445,7 +458,9 @@ namespace loaf {
                     o.insert(QStringLiteral("system_icon"), QStringLiteral("folder-symbolic"));
                     o.insert(QStringLiteral("kind"), QStringLiteral("bookmark"));
                     o.insert(QStringLiteral("removable"), true);
-                    o.insert(QStringLiteral("missing"), !std::filesystem::exists(*localPath));
+                    std::error_code exEc;
+                    const bool      bmExists = std::filesystem::exists(*localPath, exEc) && !exEc;
+                    o.insert(QStringLiteral("missing"), !bmExists);
                     push(std::move(o));
                 }
             }
@@ -600,7 +615,8 @@ namespace loaf {
         QJsonArray arr;
         for (const auto& dir : CSettingsStore::frequent(12)) {
             const std::filesystem::path p(dir);
-            if (!std::filesystem::is_directory(p))
+            std::error_code             ec;
+            if (!std::filesystem::is_directory(p, ec) || ec)
                 continue;
             QJsonObject o;
             const auto  fname = p.filename().string();
@@ -617,103 +633,75 @@ namespace loaf {
     }
 
     void CLoafCore::load_drives() {
-        QPointer<CLoafCore> self(this);
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self]() {
-            auto drives = CDriveManager::list();
-            if (!self)
-                return;
+        const auto token = mDispatcher.token();
+        (void)QtConcurrent::run(interactiveThreadPool(), [this, token]() {
+            auto       drives = CDriveManager::list();
             QJsonArray arr;
             for (const auto& d : drives)
                 arr.append(driveToJson(d));
             const QString json = QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact));
-            QMetaObject::invokeMethod(
-                self,
-                [self, drives = std::move(drives), json]() mutable {
-                    if (!self)
-                        return;
-                    self->mDrives = std::move(drives);
-                    if (self->mDrivesJson != json) {
-                        self->mDrivesJson = json;
-                        emit self->drives_jsonChanged();
-                    }
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, drives = std::move(drives), json]() mutable {
+                mDrives = std::move(drives);
+                if (mDrivesJson != json) {
+                    mDrivesJson = json;
+                    emit drives_jsonChanged();
+                }
+            });
         });
     }
 
     void CLoafCore::mount_drive(const QString& device) {
-        QPointer<CLoafCore> self(this);
-        const std::string   dev = device.toStdString();
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, dev, device]() {
+        const auto        token = mDispatcher.token();
+        const std::string dev   = device.toStdString();
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, dev, device]() {
             const auto res = CDriveManager::mount(dev);
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, res, device]() {
-                    if (!self)
-                        return;
-                    QJsonObject out;
-                    out.insert(QStringLiteral("action"), QStringLiteral("mount"));
-                    out.insert(QStringLiteral("device"), device);
-                    out.insert(QStringLiteral("reload_drives"), true);
-                    if (res.has_value()) {
-                        out.insert(QStringLiteral("mount_point"), QString::fromStdString(*res));
-                        emit self->operation_finished(QStringLiteral("drive"), true, QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
-                    } else {
-                        emit self->notify(QStringLiteral("error"), res.error().toQString());
-                        emit self->operation_finished(QStringLiteral("drive"), false, QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
-                    }
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, res, device]() {
+                QJsonObject out;
+                out.insert(QStringLiteral("action"), QStringLiteral("mount"));
+                out.insert(QStringLiteral("device"), device);
+                out.insert(QStringLiteral("reload_drives"), true);
+                if (res.has_value()) {
+                    out.insert(QStringLiteral("mount_point"), QString::fromStdString(*res));
+                    emit operation_finished(QStringLiteral("drive"), true, QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
+                } else {
+                    emit notify(QStringLiteral("error"), res.error().toQString());
+                    emit operation_finished(QStringLiteral("drive"), false, QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
+                }
+            });
         });
     }
 
     void CLoafCore::unmount_drive(const QString& device) {
-        QPointer<CLoafCore> self(this);
-        const std::string   dev = device.toStdString();
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, dev, device]() {
+        const auto        token = mDispatcher.token();
+        const std::string dev   = device.toStdString();
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, dev, device]() {
             const auto res = CDriveManager::unmount(dev);
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, res, device]() {
-                    if (!self)
-                        return;
-                    QJsonObject out;
-                    out.insert(QStringLiteral("action"), QStringLiteral("unmount"));
-                    out.insert(QStringLiteral("device"), device);
-                    out.insert(QStringLiteral("reload_drives"), true);
-                    if (!res.has_value())
-                        emit self->notify(QStringLiteral("error"), res.error().toQString());
-                    emit self->operation_finished(QStringLiteral("drive"), res.has_value(), QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, res, device]() {
+                QJsonObject out;
+                out.insert(QStringLiteral("action"), QStringLiteral("unmount"));
+                out.insert(QStringLiteral("device"), device);
+                out.insert(QStringLiteral("reload_drives"), true);
+                if (!res.has_value())
+                    emit notify(QStringLiteral("error"), res.error().toQString());
+                emit operation_finished(QStringLiteral("drive"), res.has_value(), QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
+            });
         });
     }
 
     void CLoafCore::eject_drive(const QString& disk) {
-        QPointer<CLoafCore> self(this);
-        const std::string   d      = disk.toStdString();
-        const auto          drives = mDrives;
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, d, drives]() {
+        const auto        token  = mDispatcher.token();
+        const std::string d      = disk.toStdString();
+        const auto        drives = mDrives;
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, d, drives]() {
             const auto res = CDriveManager::eject(d, drives);
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, res]() {
-                    if (!self)
-                        return;
-                    QJsonObject out;
-                    out.insert(QStringLiteral("action"), QStringLiteral("eject"));
-                    out.insert(QStringLiteral("reload_drives"), true);
-                    if (!res.has_value())
-                        emit self->notify(QStringLiteral("error"), res.error().toQString());
-                    emit self->operation_finished(QStringLiteral("drive"), res.has_value(), QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, res]() {
+                QJsonObject out;
+                out.insert(QStringLiteral("action"), QStringLiteral("eject"));
+                out.insert(QStringLiteral("reload_drives"), true);
+                if (!res.has_value())
+                    emit notify(QStringLiteral("error"), res.error().toQString());
+                emit operation_finished(QStringLiteral("drive"), res.has_value(), QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
+            });
         });
     }
 
@@ -725,75 +713,54 @@ namespace loaf {
             emit password_required(QString::fromUtf8(QJsonDocument(req).toJson(QJsonDocument::Compact)));
             return;
         }
-        QPointer<CLoafCore> self(this);
-        const std::string   dev = device.toStdString();
-        const std::string   pw  = password.toStdString();
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, dev, pw, device]() {
+        const auto        token = mDispatcher.token();
+        const std::string dev   = device.toStdString();
+        const std::string pw    = password.toStdString();
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, dev, pw, device]() {
             const auto res = CDriveManager::unlock(dev, pw);
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, res, device]() {
-                    if (!self)
-                        return;
-                    QJsonObject out;
-                    out.insert(QStringLiteral("action"), QStringLiteral("unlock"));
-                    out.insert(QStringLiteral("device"), device);
-                    out.insert(QStringLiteral("reload_drives"), true);
-                    if (res.has_value()) {
-                        out.insert(QStringLiteral("mount_point"), QString::fromStdString(*res));
-                        emit self->operation_finished(QStringLiteral("drive"), true, QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
-                    } else {
-                        emit self->notify(QStringLiteral("error"), res.error().toQString());
-                        emit self->operation_finished(QStringLiteral("drive"), false, QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
-                    }
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, res, device]() {
+                QJsonObject out;
+                out.insert(QStringLiteral("action"), QStringLiteral("unlock"));
+                out.insert(QStringLiteral("device"), device);
+                out.insert(QStringLiteral("reload_drives"), true);
+                if (res.has_value()) {
+                    out.insert(QStringLiteral("mount_point"), QString::fromStdString(*res));
+                    emit operation_finished(QStringLiteral("drive"), true, QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
+                } else {
+                    emit notify(QStringLiteral("error"), res.error().toQString());
+                    emit operation_finished(QStringLiteral("drive"), false, QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
+                }
+            });
         });
     }
 
     void CLoafCore::lock_drive(const QString& cryptDevice) {
-        QPointer<CLoafCore> self(this);
-        const std::string   dev = cryptDevice.toStdString();
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, dev]() {
+        const auto        token = mDispatcher.token();
+        const std::string dev   = cryptDevice.toStdString();
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, dev]() {
             const auto res = CDriveManager::lock(dev);
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, res]() {
-                    if (!self)
-                        return;
-                    QJsonObject out;
-                    out.insert(QStringLiteral("action"), QStringLiteral("lock"));
-                    out.insert(QStringLiteral("reload_drives"), true);
-                    if (!res.has_value())
-                        emit self->notify(QStringLiteral("error"), res.error().toQString());
-                    emit self->operation_finished(QStringLiteral("drive"), res.has_value(), QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, res]() {
+                QJsonObject out;
+                out.insert(QStringLiteral("action"), QStringLiteral("lock"));
+                out.insert(QStringLiteral("reload_drives"), true);
+                if (!res.has_value())
+                    emit notify(QStringLiteral("error"), res.error().toQString());
+                emit operation_finished(QStringLiteral("drive"), res.has_value(), QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
+            });
         });
     }
 
     void CLoafCore::rename_drive(const QString& device, const QString& label) {
-        QPointer<CLoafCore> self(this);
-        const std::string   dev = device.toStdString();
-        const std::string   lbl = label.toStdString();
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, dev, lbl]() {
+        const auto        token = mDispatcher.token();
+        const std::string dev   = device.toStdString();
+        const std::string lbl   = label.toStdString();
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, dev, lbl]() {
             const auto res = CDriveManager::setLabel(dev, lbl);
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, res]() {
-                    if (!self)
-                        return;
-                    if (!res.has_value())
-                        emit self->notify(QStringLiteral("error"), res.error().toQString());
-                    self->load_drives();
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, res]() {
+                if (!res.has_value())
+                    emit notify(QStringLiteral("error"), res.error().toQString());
+                load_drives();
+            });
         });
     }
 
@@ -807,24 +774,16 @@ namespace loaf {
         std::shared_ptr<std::atomic<bool>> cancelFlag;
         const QString                      title = isMove ? QStringLiteral("Moving items…") : (isLink ? QStringLiteral("Linking items…") : QStringLiteral("Copying items…"));
         const std::int64_t                 opId  = beginOp(title, cancelFlag);
-        QPointer<CLoafCore>                self(this);
+        const auto                         token = mDispatcher.token();
 
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, paths, dest, isMove, isLink, resolution, opId, cancelFlag]() {
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, paths, dest, isMove, isLink, resolution, opId, cancelFlag]() {
             std::uint64_t totalBytes = 0;
             if (!isLink) {
                 const auto measured = measureDetailed(paths, [&]() { return cancelFlag->load(std::memory_order_relaxed); });
                 totalBytes          = measured.bytes;
             }
-            CProgressMonitor                                                     monitor(cancelFlag, totalBytes, [self, opId](double prog, const QString& speed) {
-                if (!self)
-                    return;
-                QMetaObject::invokeMethod(
-                    self,
-                    [self, opId, prog, speed]() {
-                        if (self)
-                            self->updateOp(opId, prog, speed);
-                    },
-                    Qt::QueuedConnection);
+            CProgressMonitor                                                     monitor(cancelFlag, totalBytes, [this, token, opId](double prog, const QString& speed) {
+                CGuiDispatcher::post(token, [this, opId, prog, speed]() { updateOp(opId, prog, speed); });
             });
 
             std::vector<std::pair<std::filesystem::path, std::filesystem::path>> pairs;
@@ -869,6 +828,8 @@ namespace loaf {
                 if (res.has_value()) {
                     pairs.emplace_back(src, target);
                     created.append(QString::fromStdString(target.string()));
+                } else if (res.error().code == EErrorCode::Cancelled) {
+                    break;
                 } else if (firstError.isEmpty()) {
                     firstError = res.error().toQString();
                 }
@@ -877,29 +838,24 @@ namespace loaf {
             if (!pairs.empty() && !isLink)
                 CFileOperationRunner::syncFilesystem(dest);
 
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, opId, isMove, isLink, pairs = std::move(pairs), created, skipped, firstError]() mutable {
-                    if (!self)
-                        return;
-                    self->endOp(opId);
-                    if (!pairs.empty()) {
-                        if (isMove)
-                            self->mUndoStack.push(SUndoEntry{"Move", SUndoMove{std::move(pairs)}});
-                        else if (!isLink)
-                            self->mUndoStack.push(SUndoEntry{"Copy", SUndoCopy{std::move(pairs)}});
-                        self->refreshUndoSignals();
-                    }
-                    if (!firstError.isEmpty())
-                        emit self->notify(QStringLiteral("error"), firstError);
-                    QJsonObject out;
-                    out.insert(QStringLiteral("created"), created);
-                    out.insert(QStringLiteral("skipped"), static_cast<int>(skipped));
-                    emit self->operation_finished(QStringLiteral("transfer"), firstError.isEmpty(), QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
-                },
-                Qt::QueuedConnection);
+            const bool wasCancelled = cancelFlag->load(std::memory_order_relaxed);
+            CGuiDispatcher::post(token, [this, opId, isMove, isLink, pairs = std::move(pairs), created, skipped, firstError, wasCancelled]() mutable {
+                endOp(opId);
+                if (!pairs.empty()) {
+                    if (isMove)
+                        mUndoStack.push(SUndoEntry{"Move", SUndoMove{std::move(pairs)}});
+                    else if (!isLink)
+                        mUndoStack.push(SUndoEntry{"Copy", SUndoCopy{std::move(pairs)}});
+                    refreshUndoSignals();
+                }
+                if (!firstError.isEmpty())
+                    emit notify(QStringLiteral("error"), firstError);
+                QJsonObject out;
+                out.insert(QStringLiteral("created"), created);
+                out.insert(QStringLiteral("skipped"), static_cast<int>(skipped));
+                out.insert(QStringLiteral("cancelled"), wasCancelled);
+                emit operation_finished(QStringLiteral("transfer"), firstError.isEmpty() && !wasCancelled, QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
+            });
         });
     }
 
@@ -926,10 +882,10 @@ namespace loaf {
         if (paths.empty())
             return;
         std::shared_ptr<std::atomic<bool>> cancelFlag;
-        const std::int64_t                 opId = beginOp(QStringLiteral("Moving to Trash…"), cancelFlag);
-        QPointer<CLoafCore>                self(this);
+        const std::int64_t                 opId  = beginOp(QStringLiteral("Moving to Trash…"), cancelFlag);
+        const auto                         token = mDispatcher.token();
 
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, paths, opId, cancelFlag]() {
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, paths, opId, cancelFlag]() {
             std::vector<STrashedItem> trashed;
             QJsonArray                failed;
             for (const auto& p : paths) {
@@ -940,24 +896,17 @@ namespace loaf {
                 else
                     failed.append(QString::fromStdString(p.string()));
             }
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, opId, trashed = std::move(trashed), failed]() mutable {
-                    if (!self)
-                        return;
-                    self->endOp(opId);
-                    if (!trashed.empty()) {
-                        self->mUndoStack.push(SUndoEntry{"Trash", SUndoTrash{std::move(trashed)}});
-                        self->refreshUndoSignals();
-                    }
-                    self->refreshTrashEmpty();
-                    QJsonObject out;
-                    out.insert(QStringLiteral("failed"), failed);
-                    emit self->operation_finished(QStringLiteral("trash"), failed.isEmpty(), QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, opId, trashed = std::move(trashed), failed]() mutable {
+                endOp(opId);
+                if (!trashed.empty()) {
+                    mUndoStack.push(SUndoEntry{"Trash", SUndoTrash{std::move(trashed)}});
+                    refreshUndoSignals();
+                }
+                refreshTrashEmpty();
+                QJsonObject out;
+                out.insert(QStringLiteral("failed"), failed);
+                emit operation_finished(QStringLiteral("trash"), failed.isEmpty(), QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
+            });
         });
     }
 
@@ -966,36 +915,33 @@ namespace loaf {
         if (paths.empty())
             return;
         std::shared_ptr<std::atomic<bool>> cancelFlag;
-        const std::int64_t                 opId = beginOp(QStringLiteral("Deleting items…"), cancelFlag);
-        QPointer<CLoafCore>                self(this);
+        const std::int64_t                 opId  = beginOp(QStringLiteral("Deleting items…"), cancelFlag);
+        const auto                         token = mDispatcher.token();
 
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, paths, opId, cancelFlag]() {
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, paths, opId, cancelFlag]() {
             QString firstError;
             for (const auto& p : paths) {
                 if (cancelFlag->load(std::memory_order_relaxed))
                     break;
                 TResult<void> res;
-                if (const auto item = CTrashService::lookup(p))
-                    res = CTrashService::erase(*item);
-                else
+                if (CTrashService::isInTrash(p)) {
+                    if (const auto item = CTrashService::lookup(p))
+                        res = CTrashService::erase(*item);
+                    else
+                        res = CFileOperationRunner::removeTree(p);
+                } else {
                     res = CFileOperationRunner::removeTree(p);
+                }
                 if (!res.has_value() && firstError.isEmpty())
                     firstError = res.error().toQString();
             }
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, opId, firstError]() {
-                    if (!self)
-                        return;
-                    self->endOp(opId);
-                    self->refreshTrashEmpty();
-                    if (!firstError.isEmpty())
-                        emit self->notify(QStringLiteral("error"), firstError);
-                    emit self->operation_finished(QStringLiteral("delete"), firstError.isEmpty(), QStringLiteral("{}"));
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, opId, firstError]() {
+                endOp(opId);
+                refreshTrashEmpty();
+                if (!firstError.isEmpty())
+                    emit notify(QStringLiteral("error"), firstError);
+                emit operation_finished(QStringLiteral("delete"), firstError.isEmpty(), QStringLiteral("{}"));
+            });
         });
     }
 
@@ -1003,8 +949,8 @@ namespace loaf {
         const auto paths = parseLocalPaths(pathsJson.toStdString());
         if (paths.empty())
             return;
-        QPointer<CLoafCore> self(this);
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, paths]() {
+        const auto token = mDispatcher.token();
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, paths]() {
             std::size_t restored = 0;
             std::size_t renamed  = 0;
             std::string singleName;
@@ -1022,43 +968,28 @@ namespace loaf {
                     firstError = res.error().toQString();
                 }
             }
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, restored, renamed, singleName, firstError]() {
-                    if (!self)
-                        return;
-                    self->refreshTrashEmpty();
-                    if (!firstError.isEmpty())
-                        emit self->notify(QStringLiteral("error"), firstError);
-                    else if (restored > 0)
-                        emit self->notify(
-                            QStringLiteral("info"),
-                            QString::fromStdString(restoreSuccessMessage(restored, renamed, restored == 1 ? std::optional<std::string_view>(singleName) : std::nullopt)));
-                    emit self->operation_finished(QStringLiteral("restore"), firstError.isEmpty(), QStringLiteral("{}"));
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, restored, renamed, singleName, firstError]() {
+                refreshTrashEmpty();
+                if (!firstError.isEmpty())
+                    emit notify(QStringLiteral("error"), firstError);
+                else if (restored > 0)
+                    emit notify(QStringLiteral("info"),
+                                QString::fromStdString(restoreSuccessMessage(restored, renamed, restored == 1 ? std::optional<std::string_view>(singleName) : std::nullopt)));
+                emit operation_finished(QStringLiteral("restore"), firstError.isEmpty(), QStringLiteral("{}"));
+            });
         });
     }
 
     void CLoafCore::empty_trash() {
-        QPointer<CLoafCore> self(this);
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self]() {
+        const auto token = mDispatcher.token();
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token]() {
             const auto res = CTrashService::emptyAll();
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, res]() {
-                    if (!self)
-                        return;
-                    self->refreshTrashEmpty();
-                    if (!res.has_value())
-                        emit self->notify(QStringLiteral("error"), res.error().toQString());
-                    emit self->operation_finished(QStringLiteral("empty_trash"), res.has_value(), QStringLiteral("{}"));
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, res]() {
+                refreshTrashEmpty();
+                if (!res.has_value())
+                    emit notify(QStringLiteral("error"), res.error().toQString());
+                emit operation_finished(QStringLiteral("empty_trash"), res.has_value(), QStringLiteral("{}"));
+            });
         });
     }
 
@@ -1157,31 +1088,24 @@ namespace loaf {
         mUndoBusy = true;
         refreshUndoSignals();
         std::shared_ptr<std::atomic<bool>> cancelFlag;
-        const std::int64_t                 opId = beginOp(QStringLiteral("Undoing…"), cancelFlag);
-        QPointer<CLoafCore>                self(this);
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, opId, entry = std::move(*entry)]() mutable {
+        const std::int64_t                 opId  = beginOp(QStringLiteral("Undoing…"), cancelFlag);
+        const auto                         token = mDispatcher.token();
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, opId, entry = std::move(*entry)]() mutable {
             auto outcome = CUndoStack::executeUndo(std::move(entry));
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, opId, outcome = std::move(outcome)]() mutable {
-                    if (!self)
-                        return;
-                    const auto        err   = outcome.error;
-                    const std::string label = outcome.label;
-                    self->mUndoStack.commitUndo(std::move(outcome));
-                    self->mUndoBusy = false;
-                    self->endOp(opId);
-                    self->refreshUndoSignals();
-                    self->refreshTrashEmpty();
-                    if (!err.has_value())
-                        emit self->notify(QStringLiteral("info"), QString::fromStdString(label));
-                    else
-                        emit self->notify(QStringLiteral("error"), err->toQString());
-                    emit self->operation_finished(QStringLiteral("undo"), !err.has_value(), QStringLiteral("{}"));
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, opId, outcome = std::move(outcome)]() mutable {
+                const auto        err   = outcome.error;
+                const std::string label = outcome.label;
+                mUndoStack.commitUndo(std::move(outcome));
+                mUndoBusy = false;
+                endOp(opId);
+                refreshUndoSignals();
+                refreshTrashEmpty();
+                if (!err.has_value())
+                    emit notify(QStringLiteral("info"), QString::fromStdString(label));
+                else
+                    emit notify(QStringLiteral("error"), err->toQString());
+                emit operation_finished(QStringLiteral("undo"), !err.has_value(), QStringLiteral("{}"));
+            });
         });
     }
 
@@ -1194,31 +1118,24 @@ namespace loaf {
         mUndoBusy = true;
         refreshUndoSignals();
         std::shared_ptr<std::atomic<bool>> cancelFlag;
-        const std::int64_t                 opId = beginOp(QStringLiteral("Redoing…"), cancelFlag);
-        QPointer<CLoafCore>                self(this);
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, opId, entry = std::move(*entry)]() mutable {
+        const std::int64_t                 opId  = beginOp(QStringLiteral("Redoing…"), cancelFlag);
+        const auto                         token = mDispatcher.token();
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, opId, entry = std::move(*entry)]() mutable {
             auto outcome = CUndoStack::executeRedo(std::move(entry));
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, opId, outcome = std::move(outcome)]() mutable {
-                    if (!self)
-                        return;
-                    const auto        err   = outcome.error;
-                    const std::string label = outcome.label;
-                    self->mUndoStack.commitRedo(std::move(outcome));
-                    self->mUndoBusy = false;
-                    self->endOp(opId);
-                    self->refreshUndoSignals();
-                    self->refreshTrashEmpty();
-                    if (!err.has_value())
-                        emit self->notify(QStringLiteral("info"), QString::fromStdString(label));
-                    else
-                        emit self->notify(QStringLiteral("error"), err->toQString());
-                    emit self->operation_finished(QStringLiteral("redo"), !err.has_value(), QStringLiteral("{}"));
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, opId, outcome = std::move(outcome)]() mutable {
+                const auto        err   = outcome.error;
+                const std::string label = outcome.label;
+                mUndoStack.commitRedo(std::move(outcome));
+                mUndoBusy = false;
+                endOp(opId);
+                refreshUndoSignals();
+                refreshTrashEmpty();
+                if (!err.has_value())
+                    emit notify(QStringLiteral("info"), QString::fromStdString(label));
+                else
+                    emit notify(QStringLiteral("error"), err->toQString());
+                emit operation_finished(QStringLiteral("redo"), !err.has_value(), QStringLiteral("{}"));
+            });
         });
     }
 
@@ -1239,31 +1156,24 @@ namespace loaf {
         const std::string                  ext     = (format == QLatin1StringView("zip_encrypted")) ? std::string("zip") : format.toStdString();
         const std::filesystem::path        archive = CFileOperationRunner::uniqueName(parent, base + "." + ext);
         std::shared_ptr<std::atomic<bool>> cancelFlag;
-        const std::int64_t                 opId = beginOp(QStringLiteral("Compressing…"), cancelFlag);
-        QPointer<CLoafCore>                self(this);
+        const std::int64_t                 opId  = beginOp(QStringLiteral("Compressing…"), cancelFlag);
+        const auto                         token = mDispatcher.token();
 
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, paths, archive, format, password, opId, cancelFlag]() {
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, paths, archive, format, password, opId, cancelFlag]() {
             auto       cancelled = [&]() { return cancelFlag->load(std::memory_order_relaxed); };
             const auto res       = CArchiveService::compress(archive, paths, format.toStdString(), password.toStdString(), cancelled);
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, opId, res, archive]() {
-                    if (!self)
-                        return;
-                    self->endOp(opId);
-                    QJsonObject out;
-                    if (res.has_value()) {
-                        QJsonArray created;
-                        created.append(QString::fromStdString(archive.string()));
-                        out.insert(QStringLiteral("created"), created);
-                    } else {
-                        emit self->notify(QStringLiteral("error"), res.error().toQString());
-                    }
-                    emit self->operation_finished(QStringLiteral("compress"), res.has_value(), QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, opId, res, archive]() {
+                endOp(opId);
+                QJsonObject out;
+                if (res.has_value()) {
+                    QJsonArray created;
+                    created.append(QString::fromStdString(archive.string()));
+                    out.insert(QStringLiteral("created"), created);
+                } else if (res.error().code != EErrorCode::Cancelled) {
+                    emit notify(QStringLiteral("error"), res.error().toQString());
+                }
+                emit operation_finished(QStringLiteral("compress"), res.has_value(), QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
+            });
         });
     }
 
@@ -1271,39 +1181,32 @@ namespace loaf {
         const std::filesystem::path        archive(archivePath.toStdString());
         const std::filesystem::path        targetDir = archive.parent_path();
         std::shared_ptr<std::atomic<bool>> cancelFlag;
-        const std::int64_t                 opId = beginOp(QStringLiteral("Extracting…"), cancelFlag);
-        QPointer<CLoafCore>                self(this);
+        const std::int64_t                 opId  = beginOp(QStringLiteral("Extracting…"), cancelFlag);
+        const auto                         token = mDispatcher.token();
 
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, archive, targetDir, intoSubfolder, password, opId, cancelFlag]() {
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, archive, targetDir, intoSubfolder, password, opId, cancelFlag]() {
             auto       cancelled = [&]() { return cancelFlag->load(std::memory_order_relaxed); };
             const auto res       = CArchiveService::extractSafely(archive, targetDir, intoSubfolder, password.toStdString(), static_cast<std::uint64_t>(opId), cancelled);
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, opId, res, archive, intoSubfolder, password]() {
-                    if (!self)
-                        return;
-                    self->endOp(opId);
-                    QJsonObject out;
-                    if (res.has_value()) {
-                        QJsonArray created;
-                        for (const auto& p : *res)
-                            created.append(QString::fromStdString(p.string()));
-                        out.insert(QStringLiteral("created"), created);
-                    } else if (res.error().code == EErrorCode::NeedPassword) {
-                        QJsonObject req;
-                        req.insert(QStringLiteral("kind"), QStringLiteral("archive"));
-                        req.insert(QStringLiteral("archive"), QString::fromStdString(archive.string()));
-                        req.insert(QStringLiteral("into_subfolder"), intoSubfolder);
-                        req.insert(QStringLiteral("error"), !password.isEmpty());
-                        emit self->password_required(QString::fromUtf8(QJsonDocument(req).toJson(QJsonDocument::Compact)));
-                    } else {
-                        emit self->notify(QStringLiteral("error"), res.error().toQString());
-                    }
-                    emit self->operation_finished(QStringLiteral("extract"), res.has_value(), QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, opId, res, archive, intoSubfolder, password]() {
+                endOp(opId);
+                QJsonObject out;
+                if (res.has_value()) {
+                    QJsonArray created;
+                    for (const auto& p : *res)
+                        created.append(QString::fromStdString(p.string()));
+                    out.insert(QStringLiteral("created"), created);
+                } else if (res.error().code == EErrorCode::NeedPassword) {
+                    QJsonObject req;
+                    req.insert(QStringLiteral("kind"), QStringLiteral("archive"));
+                    req.insert(QStringLiteral("archive"), QString::fromStdString(archive.string()));
+                    req.insert(QStringLiteral("into_subfolder"), intoSubfolder);
+                    req.insert(QStringLiteral("error"), !password.isEmpty());
+                    emit password_required(QString::fromUtf8(QJsonDocument(req).toJson(QJsonDocument::Compact)));
+                } else if (res.error().code != EErrorCode::Cancelled) {
+                    emit notify(QStringLiteral("error"), res.error().toQString());
+                }
+                emit operation_finished(QStringLiteral("extract"), res.has_value(), QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
+            });
         });
     }
 
@@ -1345,31 +1248,27 @@ namespace loaf {
     }
 
     void CLoafCore::start_dir_size(const QString& key, const QString& pathsJson) {
-        const auto          paths = parseLocalPaths(pathsJson.toStdString());
-        QPointer<CLoafCore> self(this);
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, key, paths]() {
-            const auto  measured = measureDetailed(paths, []() { return false; });
+        const auto paths = parseLocalPaths(pathsJson.toStdString());
+        const auto token = mDispatcher.token();
+        (void)QtConcurrent::run(bulkThreadPool(), [this, token, key, paths]() {
+            auto isCancelled = [&]() {
+                std::scoped_lock lock(token->mutex);
+                return token->target == nullptr;
+            };
+            const auto  measured = measureDetailed(paths, isCancelled);
             QJsonObject o;
             o.insert(QStringLiteral("bytes"), static_cast<qint64>(measured.bytes));
             o.insert(QStringLiteral("count"), static_cast<qint64>(measured.count));
             o.insert(QStringLiteral("text"), QString::fromStdString(formatSize(measured.bytes)));
             const QString json = QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, key, json]() {
-                    if (self)
-                        emit self->dir_size_ready(key, json);
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, key, json]() { emit dir_size_ready(key, json); });
         });
     }
 
     void CLoafCore::start_item_details(const QString& path) {
-        QPointer<CLoafCore> self(this);
-        const std::string   p = path.toStdString();
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self, path, p]() {
+        const auto        token = mDispatcher.token();
+        const std::string p     = path.toStdString();
+        (void)QtConcurrent::run(interactiveThreadPool(), [this, token, path, p]() {
             const std::vector<std::string> cols = {"dimensions", "duration", "camera", "date_taken", "artist", "album", "title", "bitrate", "codec", "pages"};
             const auto                     map  = CFileInfoProvider::extractBatch({p}, cols);
             QJsonArray                     arr;
@@ -1384,15 +1283,7 @@ namespace loaf {
                 }
             }
             const QString json = QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact));
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, path, json]() {
-                    if (self)
-                        emit self->item_details_ready(path, json);
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, path, json]() { emit item_details_ready(path, json); });
         });
     }
 
@@ -1701,9 +1592,9 @@ namespace loaf {
         if (!mSmbDiscoveryEnabled || mSmbDiscoveryScanning)
             return;
         mSmbDiscoveryScanning = true;
-        emit                smb_discovery_scanningChanged();
-        QPointer<CLoafCore> self(this);
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self]() {
+        emit       smb_discovery_scanningChanged();
+        const auto token = mDispatcher.token();
+        (void)QtConcurrent::run(interactiveThreadPool(), [this, token]() {
             std::map<std::string, SDiscoveredServer> found;
             QProcess                                 proc;
             proc.start(QStringLiteral("gio"), {QStringLiteral("list"), QStringLiteral("network:///")});
@@ -1722,21 +1613,14 @@ namespace loaf {
                 arr.append(o);
             }
             const QString json = QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact));
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, json]() {
-                    if (!self)
-                        return;
-                    self->mSmbDiscoveryScanning = false;
-                    emit self->smb_discovery_scanningChanged();
-                    if (self->mSmbDiscoveredJson != json) {
-                        self->mSmbDiscoveredJson = json;
-                        emit self->smb_discovered_jsonChanged();
-                    }
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, json]() {
+                mSmbDiscoveryScanning = false;
+                emit smb_discovery_scanningChanged();
+                if (mSmbDiscoveredJson != json) {
+                    mSmbDiscoveredJson = json;
+                    emit smb_discovered_jsonChanged();
+                }
+            });
         });
     }
 
@@ -1906,17 +1790,20 @@ namespace loaf {
     }
 
     void CLoafCore::updateOp(std::int64_t id, double progress, const QString& speed) {
+        bool found = false;
         {
             std::lock_guard lock(mOpsMutex);
             for (auto& op : mActiveOps) {
                 if (op.id == id) {
                     op.progress = progress;
                     op.speed    = speed;
+                    found       = true;
                     break;
                 }
             }
         }
-        publishOperations();
+        if (found)
+            publishOperations();
     }
 
     void CLoafCore::endOp(std::int64_t id) {
@@ -1951,20 +1838,15 @@ namespace loaf {
     }
 
     void CLoafCore::refreshTrashEmpty() {
-        QPointer<CLoafCore> self(this);
-        (void)QtConcurrent::run(QThreadPool::globalInstance(), [self]() {
+        const auto token = mDispatcher.token();
+        (void)QtConcurrent::run(interactiveThreadPool(), [this, token]() {
             const bool empty = CTrashService::list().empty();
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(
-                self,
-                [self, empty]() {
-                    if (!self || self->mTrashEmpty == empty)
-                        return;
-                    self->mTrashEmpty = empty;
-                    emit self->trash_emptyChanged();
-                },
-                Qt::QueuedConnection);
+            CGuiDispatcher::post(token, [this, empty]() {
+                if (mTrashEmpty == empty)
+                    return;
+                mTrashEmpty = empty;
+                emit trash_emptyChanged();
+            });
         });
     }
 
@@ -2026,6 +1908,10 @@ namespace loaf {
         for (const auto& p : mNetworkProfiles)
             arr.append(profileToJson(p));
         CSettingsStore::set("networkProfiles", QJsonDocument(arr).toJson(QJsonDocument::Compact).toStdString());
+    }
+
+    void CLoafCore::release_heap() const {
+        releaseUnusedHeap();
     }
 
 } // namespace loaf
