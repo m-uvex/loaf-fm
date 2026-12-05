@@ -18,6 +18,7 @@
 #include <malloc.h>
 #endif
 #include <sys/stat.h>
+#include <system_error>
 #include <unistd.h>
 #include <unordered_map>
 #include <utility>
@@ -241,7 +242,7 @@ namespace loaf {
 
         CScopedFd                         fd(::open(tmpPath.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600));
         if (!fd.isValid())
-            return std::unexpected(SError{EErrorCode::IoError, std::format("failed to open temp file {}: {}", tmpPath.string(), std::strerror(errno))});
+            return std::unexpected(SError{EErrorCode::IoError, std::format("failed to open temp file {}: {}", tmpPath.string(), std::generic_category().message(errno))});
 
         std::size_t written = 0;
         while (written < data.size()) {
@@ -252,7 +253,7 @@ namespace loaf {
                 const int err = errno;
                 fd.reset();
                 (void)::unlink(tmpPath.c_str());
-                return std::unexpected(SError{EErrorCode::IoError, std::format("failed to write temp file {}: {}", tmpPath.string(), std::strerror(err))});
+                return std::unexpected(SError{EErrorCode::IoError, std::format("failed to write temp file {}: {}", tmpPath.string(), std::generic_category().message(err))});
             }
             written += static_cast<std::size_t>(n);
         }
@@ -261,19 +262,19 @@ namespace loaf {
             const int err = errno;
             fd.reset();
             (void)::unlink(tmpPath.c_str());
-            return std::unexpected(SError{EErrorCode::IoError, std::format("failed to fsync temp file {}: {}", tmpPath.string(), std::strerror(err))});
+            return std::unexpected(SError{EErrorCode::IoError, std::format("failed to fsync temp file {}: {}", tmpPath.string(), std::generic_category().message(err))});
         }
 
         if (::close(fd.release()) != 0) {
             const int err = errno;
             (void)::unlink(tmpPath.c_str());
-            return std::unexpected(SError{EErrorCode::IoError, std::format("failed to close temp file {}: {}", tmpPath.string(), std::strerror(err))});
+            return std::unexpected(SError{EErrorCode::IoError, std::format("failed to close temp file {}: {}", tmpPath.string(), std::generic_category().message(err))});
         }
 
         if (::rename(tmpPath.c_str(), path.c_str()) != 0) {
             const int err = errno;
             (void)::unlink(tmpPath.c_str());
-            return std::unexpected(SError{EErrorCode::IoError, std::strerror(err)});
+            return std::unexpected(SError{EErrorCode::IoError, std::generic_category().message(err)});
         }
 
         CScopedFd dirFd(::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));

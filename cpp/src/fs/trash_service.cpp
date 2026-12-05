@@ -16,6 +16,7 @@
 #include <fstream>
 #include <sstream>
 #include <sys/stat.h>
+#include <system_error>
 #include <unistd.h>
 
 namespace loaf {
@@ -131,7 +132,7 @@ namespace loaf {
 
             struct stat itemSt{};
             if (::lstat(abs.c_str(), &itemSt) != 0)
-                return std::unexpected(SError{EErrorCode::NotFound, std::strerror(errno)});
+                return std::unexpected(SError{EErrorCode::NotFound, std::generic_category().message(errno)});
 
             struct stat homeSt{};
             if (::stat(home.c_str(), &homeSt) == 0 && homeSt.st_dev == itemSt.st_dev) {
@@ -166,7 +167,7 @@ namespace loaf {
                 if (!fd.isValid()) {
                     if (errno == EEXIST)
                         continue;
-                    return std::unexpected(SError{EErrorCode::IoError, std::strerror(errno)});
+                    return std::unexpected(SError{EErrorCode::IoError, std::generic_category().message(errno)});
                 }
                 std::size_t written = 0;
                 while (written < contents.size()) {
@@ -177,14 +178,14 @@ namespace loaf {
                         const int err = errno;
                         fd.reset();
                         (void)::unlink(infoPath.c_str());
-                        return std::unexpected(SError{EErrorCode::IoError, std::strerror(err)});
+                        return std::unexpected(SError{EErrorCode::IoError, std::generic_category().message(err)});
                     }
                     written += static_cast<std::size_t>(w);
                 }
                 if (::close(fd.release()) != 0) {
                     const int err = errno;
                     (void)::unlink(infoPath.c_str());
-                    return std::unexpected(SError{EErrorCode::IoError, std::strerror(err)});
+                    return std::unexpected(SError{EErrorCode::IoError, std::generic_category().message(err)});
                 }
                 return cand;
             }

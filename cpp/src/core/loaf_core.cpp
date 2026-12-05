@@ -45,6 +45,7 @@
 #include <set>
 #include <sstream>
 #include <sys/stat.h>
+#include <system_error>
 #include <thread>
 #include <unistd.h>
 
@@ -1088,10 +1089,10 @@ namespace loaf {
         if (!fd.isValid()) {
             if (errno == EEXIST)
                 return QStringLiteral("An item with that name already exists");
-            return QString::fromUtf8(std::strerror(errno));
+            return QString::fromStdString(std::generic_category().message(errno));
         }
         if (::close(fd.release()) != 0)
-            return QString::fromUtf8(std::strerror(errno));
+            return QString::fromStdString(std::generic_category().message(errno));
         mUndoStack.push(SUndoEntry{"New File", SUndoCreate{{target}}});
         refreshUndoSignals();
         return {};

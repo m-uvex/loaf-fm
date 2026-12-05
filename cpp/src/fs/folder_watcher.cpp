@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <string_view>
 #include <sys/inotify.h>
+#include <system_error>
 #include <unistd.h>
 
 namespace loaf {
@@ -81,7 +82,7 @@ namespace loaf {
             mNotifier = new QSocketNotifier(mInotifyFd.get(), QSocketNotifier::Read, this);
             connect(mNotifier, &QSocketNotifier::activated, this, &CFolderWatcher::onInotifyReadable);
         } else {
-            qCWarning(lcWatcher) << "inotify_init1 failed:" << std::strerror(errno);
+            qCWarning(lcWatcher) << "inotify_init1 failed:" << QString::fromStdString(std::generic_category().message(errno));
         }
     }
 
@@ -99,7 +100,7 @@ namespace loaf {
         mFilterFilename  = std::move(filterFilename);
         mWatchDescriptor = ::inotify_add_watch(mInotifyFd.get(), dir.c_str(), kDirMask);
         if (mWatchDescriptor < 0)
-            qCWarning(lcWatcher) << "inotify_add_watch failed for" << QString::fromStdString(dir.string()) << ":" << std::strerror(errno);
+            qCWarning(lcWatcher) << "inotify_add_watch failed for" << QString::fromStdString(dir.string()) << ":" << QString::fromStdString(std::generic_category().message(errno));
     }
 
     void CFolderWatcher::unwatch() {

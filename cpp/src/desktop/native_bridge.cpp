@@ -40,6 +40,7 @@
 #include <cstring>
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <system_error>
 #include <unistd.h>
 
 namespace loaf {
@@ -676,7 +677,7 @@ namespace loaf {
             const QByteArray rawPath = path.toUtf8();
             CScopedFd        fd(::open(rawPath.constData(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC));
             if (!fd.isValid()) {
-                const QString err = QString::fromUtf8(std::strerror(errno));
+                const QString err = QString::fromStdString(std::generic_category().message(errno));
                 CGuiDispatcher::post(token, [this, path, err]() { emit checksumsReady(path, QString{}, QString{}, err); });
                 return;
             }
@@ -694,7 +695,7 @@ namespace loaf {
                 if (n < 0) {
                     if (errno == EINTR)
                         continue;
-                    const QString err = QString::fromUtf8(std::strerror(errno));
+                    const QString err = QString::fromStdString(std::generic_category().message(errno));
                     CGuiDispatcher::post(token, [this, path, err]() { emit checksumsReady(path, QString{}, QString{}, err); });
                     return;
                 }

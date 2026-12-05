@@ -12,6 +12,7 @@
 #include <linux/fs.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+#include <system_error>
 #include <unistd.h>
 #include <vector>
 
@@ -23,14 +24,14 @@ namespace loaf {
 
         SError                errnoError(int errNo, EErrorCode fallback = EErrorCode::IoError) {
             if (errNo == EEXIST)
-                return {EErrorCode::AlreadyExists, std::strerror(errNo)};
+                return {EErrorCode::AlreadyExists, std::generic_category().message(errNo)};
             if (errNo == ENOENT)
-                return {EErrorCode::NotFound, std::strerror(errNo)};
+                return {EErrorCode::NotFound, std::generic_category().message(errNo)};
             if (errNo == EACCES || errNo == EPERM)
-                return {EErrorCode::PermissionDenied, std::strerror(errNo)};
+                return {EErrorCode::PermissionDenied, std::generic_category().message(errNo)};
             if (errNo == EINTR)
                 return {EErrorCode::Cancelled, "cancelled"};
-            return {fallback, std::strerror(errNo)};
+            return {fallback, std::generic_category().message(errNo)};
         }
 
         void setFdTimes(int fd, const struct stat& st) {
