@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
 
 // LoafListGroup -- grouped list surface, the same card look as SettingCard.
 // Rows inside (LoafListRow) use a radius concentric with this one, so their
@@ -21,7 +22,12 @@ Rectangle {
     implicitHeight: inner.implicitHeight + 2 * root.inset
     implicitWidth: 200
 
-    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+    Behavior on color {
+        enabled: theme.animate
+        ColorAnimation {
+            duration: theme.durationNormal
+        }
+    }
 
     ColumnLayout {
         id: inner

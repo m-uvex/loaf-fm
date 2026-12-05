@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
 
 // LoafPopup -- Material 3 Expressive surface popup.
 // Rounded elevated surface with spring-ish enter/exit motion and fully
@@ -32,16 +33,41 @@ Popup {
     enter: Transition {
         enabled: theme.animate
         ParallelAnimation {
-            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 220; easing.type: Easing.OutCubic }
-            NumberAnimation { property: "scale"; from: 0.8; to: 1.0; duration: 240; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
+            NumberAnimation {
+                property: "opacity"
+                from: 0.0
+                to: 1.0
+                duration: 220
+                easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                property: "scale"
+                from: 0.8
+                to: 1.0
+                duration: 240
+                easing.type: Easing.OutBack
+                easing.overshoot: 1.1
+            }
         }
     }
 
     exit: Transition {
         enabled: theme.animate
         ParallelAnimation {
-            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 160; easing.type: Easing.InCubic }
-            NumberAnimation { property: "scale"; from: 1.0; to: 0.85; duration: 160; easing.type: Easing.InCubic }
+            NumberAnimation {
+                property: "opacity"
+                from: 1.0
+                to: 0.0
+                duration: 160
+                easing.type: Easing.InCubic
+            }
+            NumberAnimation {
+                property: "scale"
+                from: 1.0
+                to: 0.85
+                duration: 160
+                easing.type: Easing.InCubic
+            }
         }
     }
 
@@ -64,8 +90,18 @@ Popup {
             border.color: popup.borderColor
             border.width: 1
 
-            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
-            Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+            Behavior on color {
+                enabled: theme.animate
+                ColorAnimation {
+                    duration: theme.durationNormal
+                }
+            }
+            Behavior on border.color {
+                enabled: theme.animate
+                ColorAnimation {
+                    duration: theme.durationNormal
+                }
+            }
         }
     }
 
@@ -74,21 +110,27 @@ Popup {
         spacing: 4
         width: popup.width - 2 * popup.contentPadding
 
-        HoverHandler { id: contentHoverHandler }
+        HoverHandler {
+            id: contentHoverHandler
+        }
     }
 
     // True while the pointer is over the popup content (used for submenu lifetime).
     property alias contentHovered: contentHoverHandler.hovered
 
     function winWidth() {
-        if (Overlay.overlay && Overlay.overlay.width > 0) return Overlay.overlay.width;
-        if (typeof window !== "undefined" && window && window.width > 0) return window.width;
+        if (Overlay.overlay && Overlay.overlay.width > 0)
+            return Overlay.overlay.width;
+        if (popup.Window.window && popup.Window.window.width > 0)
+            return popup.Window.window.width;
         return 1920;
     }
 
     function winHeight() {
-        if (Overlay.overlay && Overlay.overlay.height > 0) return Overlay.overlay.height;
-        if (typeof window !== "undefined" && window && window.height > 0) return window.height;
+        if (Overlay.overlay && Overlay.overlay.height > 0)
+            return Overlay.overlay.height;
+        if (popup.Window.window && popup.Window.window.height > 0)
+            return popup.Window.window.height;
         return 1080;
     }
 
@@ -111,8 +153,7 @@ Popup {
     function reposition() {
         var margin = 10;
         var w = popup.width > 0 ? popup.width : (popup.implicitWidth > 0 ? popup.implicitWidth : 200);
-        var h = (typeof popup.computeHeight === "function") ? popup.computeHeight()
-            : (popup.height > 0 ? popup.height : (popup.implicitHeight > 0 ? popup.implicitHeight : 120));
+        var h = (typeof popup.computeHeight === "function") ? popup.computeHeight() : (popup.height > 0 ? popup.height : (popup.implicitHeight > 0 ? popup.implicitHeight : 120));
         var winW = popup.winWidth();
         var winH = popup.winHeight();
 
@@ -132,16 +173,19 @@ Popup {
     }
 
     onOpened: popup.reposition()
-    onHeightChanged: if (popup.opened) popup.reposition()
+    onHeightChanged: if (popup.opened)
+        popup.reposition()
 
     function openBelow(anchorItem) {
-        if (!anchorItem || !anchorItem.mapToItem) return;
+        if (!anchorItem || !anchorItem.mapToItem)
+            return;
         var p = anchorItem.mapToItem(null, 0, anchorItem.height);
         popup.openAt(p.x, p.y);
     }
 
     function openRightOf(anchorItem) {
-        if (!anchorItem || !anchorItem.mapToItem) return;
+        if (!anchorItem || !anchorItem.mapToItem)
+            return;
         var p = anchorItem.mapToItem(null, anchorItem.width, 0);
         popup.openAt(p.x, p.y);
     }
@@ -149,20 +193,21 @@ Popup {
     // Open directly below the anchor with the right edges aligned, for
     // dropdowns hanging off right-side toolbar buttons.
     function openBelowRight(anchorItem) {
-        if (!anchorItem || !anchorItem.mapToItem) return;
+        if (!anchorItem || !anchorItem.mapToItem)
+            return;
         var p = anchorItem.mapToItem(null, anchorItem.width - popup.width, anchorItem.height + 6);
         popup.openAt(p.x, p.y);
     }
 
     function openAdjacentTo(anchorItem, parentMenu) {
-        if (!anchorItem || !anchorItem.mapToItem) return;
+        if (!anchorItem || !anchorItem.mapToItem)
+            return;
         var p = anchorItem.mapToItem(null, 0, 0);
         var winW = popup.winWidth();
         var winH = popup.winHeight();
         var margin = 10;
         var w = popup.width > 0 ? popup.width : (popup.implicitWidth > 0 ? popup.implicitWidth : 200);
-        var h = (typeof popup.computeHeight === "function") ? popup.computeHeight()
-            : (popup.height > 0 ? popup.height : 120);
+        var h = (typeof popup.computeHeight === "function") ? popup.computeHeight() : (popup.height > 0 ? popup.height : 120);
 
         var parentX = parentMenu ? parentMenu.x : p.x;
         var parentW = parentMenu ? parentMenu.width : anchorItem.width;

@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 ColumnLayout {
     id: root
@@ -8,16 +10,7 @@ ColumnLayout {
     property string searchQuery: ""
 
     function matches(keywords) {
-        if (!searchQuery || searchQuery.trim().length === 0) return true;
-        var q = searchQuery.toLowerCase().trim();
-        var parts = q.split(/\s+/);
-        var kw = keywords.toLowerCase();
-        for (var i = 0; i < parts.length; ++i) {
-            if (parts[i].length > 0 && kw.indexOf(parts[i]) === -1) {
-                return false;
-            }
-        }
-        return true;
+        return SettingsSearch.matches(searchQuery, keywords);
     }
 
     readonly property bool matchDensity: matches("layout density compact comfortable spacious row height spacing")
@@ -25,9 +18,7 @@ ColumnLayout {
     readonly property bool matchThumbnails: matches("picture thumbnails preview image photo svg gallery")
     readonly property bool matchSearch: matches("search file contents text inside")
 
-    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchDensity ? 1 : 0) + (matchThumbShape ? 1 : 0) + (matchThumbnails ? 1 : 0) + (matchSearch ? 1 : 0))
-        : 0
+    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0) ? ((matchDensity ? 1 : 0) + (matchThumbShape ? 1 : 0) + (matchThumbnails ? 1 : 0) + (matchSearch ? 1 : 0)) : 0
 
     Layout.fillWidth: true
     spacing: 16
@@ -47,17 +38,32 @@ ColumnLayout {
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
-                    { value: "compact", label: qsTr("Compact"), shortLabel: qsTr("Compact") },
-                    { value: "comfortable", label: qsTr("Comfortable"), shortLabel: qsTr("Normal") },
-                    { value: "spacious", label: qsTr("Spacious"), shortLabel: qsTr("Spacious") }
+                    {
+                        value: "compact",
+                        label: qsTr("Compact"),
+                        shortLabel: qsTr("Compact")
+                    },
+                    {
+                        value: "comfortable",
+                        label: qsTr("Comfortable"),
+                        shortLabel: qsTr("Normal")
+                    },
+                    {
+                        value: "spacious",
+                        label: qsTr("Spacious"),
+                        shortLabel: qsTr("Spacious")
+                    }
                 ]
                 value: theme.density
-                onSelected: function(v) { theme.density = v; }
+                onSelected: function (v) {
+                    theme.density = v;
+                }
             }
         }
 
-
-        SettingDivider { visible: root.matchDensity && root.matchThumbShape }
+        SettingDivider {
+            visible: root.matchDensity && root.matchThumbShape
+        }
 
         SettingRow {
             visible: root.matchThumbShape
@@ -68,11 +74,23 @@ ColumnLayout {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 enabled: theme.showThumbnails
                 options: [
-                    { value: "square", label: qsTr("Square"), shortLabel: qsTr("Square"), icon: "square" },
-                    { value: "original", label: qsTr("Original"), shortLabel: qsTr("Orig."), icon: "image" }
+                    {
+                        value: "square",
+                        label: qsTr("Square"),
+                        shortLabel: qsTr("Square"),
+                        icon: "square"
+                    },
+                    {
+                        value: "original",
+                        label: qsTr("Original"),
+                        shortLabel: qsTr("Orig."),
+                        icon: "image"
+                    }
                 ]
                 value: theme.thumbnailShape
-                onSelected: function(v) { theme.thumbnailShape = v; }
+                onSelected: function (v) {
+                    theme.thumbnailShape = v;
+                }
             }
         }
     }
@@ -97,8 +115,9 @@ ColumnLayout {
             }
         }
 
-
-        SettingDivider { visible: root.matchThumbnails && root.matchSearch }
+        SettingDivider {
+            visible: root.matchThumbnails && root.matchSearch
+        }
 
         SettingRow {
             visible: root.matchSearch
@@ -108,17 +127,18 @@ ColumnLayout {
 
             LoafSwitch {
                 checked: theme.searchContents
-                onToggled: function(c) { theme.searchContents = c; }
+                onToggled: function (c) {
+                    theme.searchContents = c;
+                }
             }
         }
-
     }
 
     Connections {
         target: theme
         function onShowThumbnailsChanged() {
             if (thumbSwitch.checked !== theme.showThumbnails)
-                thumbSwitch.checked = theme.showThumbnails
+                thumbSwitch.checked = theme.showThumbnails;
         }
     }
 }

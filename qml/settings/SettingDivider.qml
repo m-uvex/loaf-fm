@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 // SettingDivider -- hairline between option rows, full width.
 Rectangle {

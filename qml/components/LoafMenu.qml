@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
 
 // LoafMenu -- Material 3 Expressive menu with model-driven rows, separators
 // and cascading submenus.
@@ -85,8 +86,14 @@ LoafPopup {
         }
     }
 
-    TextMetrics { id: tmLabel; font.pixelSize: theme.fs(13) }
-    TextMetrics { id: tmShortcut; font.pixelSize: theme.fs(11) }
+    TextMetrics {
+        id: tmLabel
+        font.pixelSize: theme.fs(13)
+    }
+    TextMetrics {
+        id: tmShortcut
+        font.pixelSize: theme.fs(11)
+    }
 
     function computeMeasuredWidth() {
         if (typeof tmLabel === "undefined" || !tmLabel)
@@ -246,8 +253,7 @@ LoafPopup {
             parentItem = menu.parent;
         var obj = null;
         try {
-            obj = Qt.createQmlObject("import QtQuick\nimport Loaf\nLoafMenu { }",
-                                     parentItem ? parentItem : menu, "LoafSubmenu");
+            obj = Qt.createQmlObject("import QtQuick\nimport Loaf\nLoafMenu { }", parentItem ? parentItem : menu, "LoafSubmenu");
         } catch (e) {
             console.warn("LoafMenu: could not create submenu: " + e);
             return null;
@@ -260,7 +266,7 @@ LoafPopup {
         obj.parentMenu = menu;
         if (parentItem)
             obj.parent = parentItem;
-        obj.closed.connect(function() {
+        obj.closed.connect(function () {
             if (!menu.contentHovered)
                 menu.highlightIndex = -1;
         });
@@ -284,7 +290,10 @@ LoafPopup {
         // Popup.aboutToShow never fires and the new rows would appear frozen.
         // Re-run the entrance curve after the delegates exist.
         if (sm.opened)
-            Qt.callLater(function() { if (sm) sm.animateIn(); });
+            Qt.callLater(function () {
+                if (sm)
+                    sm.animateIn();
+            });
     }
 
     function openSubmenuAt(index) {
@@ -394,8 +403,11 @@ LoafPopup {
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
         model: menu.model
-        ScrollBar.vertical: ScrollBar { policy: rowsView.contentHeight > rowsView.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
-        onContentHeightChanged: if (menu.opened) menu.reposition()
+        ScrollBar.vertical: ScrollBar {
+            policy: rowsView.contentHeight > rowsView.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+        }
+        onContentHeightChanged: if (menu.opened)
+            menu.reposition()
 
         delegate: ColumnLayout {
             id: rowWrap
@@ -406,9 +418,18 @@ LoafPopup {
             property int rowIndex: index
             property var rowItem: row
 
-            function playPop(delayMs) { sep.popIn(delayMs); row.popIn(delayMs); }
-            function playOut(delayMs) { sep.popOut(delayMs); row.popOut(delayMs); }
-            function reset() { sep.reset(); row.reset(); }
+            function playPop(delayMs) {
+                sep.popIn(delayMs);
+                row.popIn(delayMs);
+            }
+            function playOut(delayMs) {
+                sep.popOut(delayMs);
+                row.popOut(delayMs);
+            }
+            function reset() {
+                sep.reset();
+                row.reset();
+            }
 
             Rectangle {
                 id: sep
@@ -424,20 +445,54 @@ LoafPopup {
                 SequentialAnimation {
                     id: sepIn
                     property int delayMs: 0
-                    PauseAnimation { duration: sepIn.delayMs }
-                    NumberAnimation { target: sep; property: "opacity"; from: 0.0; to: 1.0; duration: 150; easing.type: Easing.OutCubic }
+                    PauseAnimation {
+                        duration: sepIn.delayMs
+                    }
+                    NumberAnimation {
+                        target: sep
+                        property: "opacity"
+                        from: 0.0
+                        to: 1.0
+                        duration: 150
+                        easing.type: Easing.OutCubic
+                    }
                 }
 
                 SequentialAnimation {
                     id: sepOut
                     property int delayMs: 0
-                    PauseAnimation { duration: sepOut.delayMs }
-                    NumberAnimation { target: sep; property: "opacity"; from: 1.0; to: 0.0; duration: 100; easing.type: Easing.InCubic }
+                    PauseAnimation {
+                        duration: sepOut.delayMs
+                    }
+                    NumberAnimation {
+                        target: sep
+                        property: "opacity"
+                        from: 1.0
+                        to: 0.0
+                        duration: 100
+                        easing.type: Easing.InCubic
+                    }
                 }
 
-                function popIn(d) { sepOut.stop(); sepIn.stop(); sep.opacity = 0.0; sepIn.delayMs = d; sepIn.start(); }
-                function popOut(d) { sepIn.stop(); sepOut.stop(); sep.opacity = 1.0; sepOut.delayMs = d; sepOut.start(); }
-                function reset() { sepIn.stop(); sepOut.stop(); sep.opacity = 1.0; }
+                function popIn(d) {
+                    sepOut.stop();
+                    sepIn.stop();
+                    sep.opacity = 0.0;
+                    sepIn.delayMs = d;
+                    sepIn.start();
+                }
+                function popOut(d) {
+                    sepIn.stop();
+                    sepOut.stop();
+                    sep.opacity = 1.0;
+                    sepOut.delayMs = d;
+                    sepOut.start();
+                }
+                function reset() {
+                    sepIn.stop();
+                    sepOut.stop();
+                    sep.opacity = 1.0;
+                }
             }
 
             LoafMenuItem {
@@ -453,8 +508,7 @@ LoafPopup {
                 hasSubmenu: {
                     if (!rowWrap.entry || !rowWrap.entry.submenu)
                         return false;
-                    return typeof rowWrap.entry.submenu === "function"
-                        || rowWrap.entry.submenu.length > 0;
+                    return typeof rowWrap.entry.submenu === "function" || rowWrap.entry.submenu.length > 0;
                 }
                 highlighted: menu.highlightIndex === rowWrap.rowIndex
 
@@ -486,17 +540,35 @@ LoafPopup {
         implicitHeight: 0
         focus: true
 
-        Keys.onDownPressed: function(event) { menu.moveHighlight(1); event.accepted = true; }
-        Keys.onUpPressed: function(event) { menu.moveHighlight(-1); event.accepted = true; }
-        Keys.onReturnPressed: function(event) { menu.activateHighlight(); event.accepted = true; }
-        Keys.onEnterPressed: function(event) { menu.activateHighlight(); event.accepted = true; }
-        Keys.onRightPressed: function(event) { menu.openHighlightSubmenu(); event.accepted = true; }
-        Keys.onLeftPressed: function(event) {
+        Keys.onDownPressed: function (event) {
+            menu.moveHighlight(1);
+            event.accepted = true;
+        }
+        Keys.onUpPressed: function (event) {
+            menu.moveHighlight(-1);
+            event.accepted = true;
+        }
+        Keys.onReturnPressed: function (event) {
+            menu.activateHighlight();
+            event.accepted = true;
+        }
+        Keys.onEnterPressed: function (event) {
+            menu.activateHighlight();
+            event.accepted = true;
+        }
+        Keys.onRightPressed: function (event) {
+            menu.openHighlightSubmenu();
+            event.accepted = true;
+        }
+        Keys.onLeftPressed: function (event) {
             if (menu.isNestedMenu())
                 menu.close();
             event.accepted = true;
         }
-        Keys.onEscapePressed: function(event) { menu.handleEscape(); event.accepted = true; }
+        Keys.onEscapePressed: function (event) {
+            menu.handleEscape();
+            event.accepted = true;
+        }
     }
 
     Timer {

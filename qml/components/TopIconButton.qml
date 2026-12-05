@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
-import Loaf
+import Loaf.Core
+import Loaf.Theme
 
 Item {
     id: button
@@ -10,7 +11,7 @@ Item {
     property string accessibleName: ""
     property bool small: false
 
-    signal clicked()
+    signal clicked
 
     implicitWidth: small ? 24 : 36
     implicitHeight: small ? 24 : 36
@@ -18,11 +19,22 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: accessibleName
     Accessible.onPressAction: button.clicked()
+    activeFocusOnTab: enabled
+    Keys.onSpacePressed: function (event) {
+        button.clicked();
+        event.accepted = true;
+    }
+    Keys.onReturnPressed: function (event) {
+        button.clicked();
+        event.accepted = true;
+    }
+    Keys.onEnterPressed: function (event) {
+        button.clicked();
+        event.accepted = true;
+    }
 
     function resolveSystemIcon(name) {
-        var source = theme.iconSource === "adwaita" ? "adwaita"
-                   : theme.iconSource === "custom" ? theme.customIconTheme
-                   : "system";
+        var source = theme.iconSource === "adwaita" ? "adwaita" : theme.iconSource === "custom" ? theme.customIconTheme : "system";
         return core.resolve_icon(source, name);
     }
 
@@ -31,13 +43,23 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: mouseArea.pressed ? theme.scaledRadius(Math.min(width, height) * 0.3) : theme.pillRadius(width, height)
-        color: mouseArea.pressed ? theme.secondaryContainer
-             : (mouseArea.containsMouse ? theme.hoverOverlay : "transparent")
+        color: mouseArea.pressed ? theme.secondaryContainer : (mouseArea.containsMouse ? theme.hoverOverlay : "transparent")
         border.width: button.activeFocus ? 2 : 0
         border.color: theme.primary
 
-        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+        Behavior on radius {
+            enabled: theme.animate
+            SpringAnimation {
+                spring: theme.springFast
+                damping: theme.springFastDamping
+            }
+        }
+        Behavior on color {
+            enabled: theme.animate
+            ColorAnimation {
+                duration: theme.durationFast
+            }
+        }
     }
 
     LoafIcon {
@@ -65,7 +87,8 @@ Item {
         cursorShape: Qt.PointingHandCursor
         onEntered: if (button.accessibleName.length > 0 && typeof tooltip !== "undefined")
             tooltip.show(button, button.accessibleName)
-        onExited: if (typeof tooltip !== "undefined") tooltip.hide(button)
+        onExited: if (typeof tooltip !== "undefined")
+            tooltip.hide(button)
         onClicked: button.clicked()
     }
 }

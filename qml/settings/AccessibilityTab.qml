@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 ColumnLayout {
     id: root
@@ -8,16 +10,7 @@ ColumnLayout {
     property string searchQuery: ""
 
     function matches(keywords) {
-        if (!searchQuery || searchQuery.trim().length === 0) return true;
-        var q = searchQuery.toLowerCase().trim();
-        var parts = q.split(/\s+/);
-        var kw = keywords.toLowerCase();
-        for (var i = 0; i < parts.length; ++i) {
-            if (parts[i].length > 0 && kw.indexOf(parts[i]) === -1) {
-                return false;
-            }
-        }
-        return true;
+        return SettingsSearch.matches(searchQuery, keywords);
     }
 
     readonly property bool matchHighContrast: matches("high contrast contrast visibility accessibility wcag theme legibility")
@@ -26,9 +19,7 @@ ColumnLayout {
     readonly property bool matchShapes: matches("decorative background shapes blobs ambient bubbles")
     readonly property bool matchLowPower: matches("performance low power mode battery old slow computer gpu")
 
-    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchHighContrast ? 1 : 0) + (matchTooltips ? 1 : 0) + (matchMotion ? 1 : 0) + (matchShapes ? 1 : 0) + (matchLowPower ? 1 : 0))
-        : 0
+    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0) ? ((matchHighContrast ? 1 : 0) + (matchTooltips ? 1 : 0) + (matchMotion ? 1 : 0) + (matchShapes ? 1 : 0) + (matchLowPower ? 1 : 0)) : 0
 
     Layout.fillWidth: true
     spacing: 16
@@ -47,11 +38,15 @@ ColumnLayout {
 
             LoafSwitch {
                 checked: theme.highContrast
-                onToggled: function(c) { theme.highContrast = c; }
+                onToggled: function (c) {
+                    theme.highContrast = c;
+                }
             }
         }
 
-        SettingDivider { visible: root.matchHighContrast && root.matchTooltips }
+        SettingDivider {
+            visible: root.matchHighContrast && root.matchTooltips
+        }
 
         SettingRow {
             visible: root.matchTooltips
@@ -61,7 +56,9 @@ ColumnLayout {
 
             LoafSwitch {
                 checked: theme.showTooltips
-                onToggled: function(c) { theme.showTooltips = c; }
+                onToggled: function (c) {
+                    theme.showTooltips = c;
+                }
             }
         }
     }
@@ -80,11 +77,15 @@ ColumnLayout {
 
             LoafSwitch {
                 checked: theme.reduceMotionSetting
-                onToggled: function(c) { theme.reduceMotionSetting = c; }
+                onToggled: function (c) {
+                    theme.reduceMotionSetting = c;
+                }
             }
         }
 
-        SettingDivider { visible: root.matchMotion && root.matchShapes }
+        SettingDivider {
+            visible: root.matchMotion && root.matchShapes
+        }
 
         SettingRow {
             visible: root.matchShapes
@@ -93,7 +94,9 @@ ColumnLayout {
 
             LoafSwitch {
                 checked: theme.showBackgroundShapes
-                onToggled: function(c) { theme.showBackgroundShapes = c; }
+                onToggled: function (c) {
+                    theme.showBackgroundShapes = c;
+                }
             }
         }
     }
@@ -109,22 +112,37 @@ ColumnLayout {
             visible: root.matchLowPower
             icon: "battery-charging"
             title: qsTr("Low-power mode")
-            subtitle: (theme.softwareRendering || (typeof core !== "undefined" && core && core.low_end_hardware))
-                ? qsTr("Low-end hardware detected (software rendering or constrained resources). Auto keeps performance mode active.")
-                : qsTr("Disables background effects, blur masks, and complex transitions for older machines and battery savings")
+            subtitle: (theme.softwareRendering || (typeof core !== "undefined" && core && core.low_end_hardware)) ? qsTr("Low-end hardware detected (software rendering or constrained resources). Auto keeps performance mode active.") : qsTr("Disables background effects, blur masks, and complex transitions for older machines and battery savings")
 
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     //: Short label for Auto in low-power segment control. Must stay short.
-                    { value: "auto", label: qsTr("Auto"), shortLabel: qsTr("A"), icon: "gauge" },
+                    {
+                        value: "auto",
+                        label: qsTr("Auto"),
+                        shortLabel: qsTr("A"),
+                        icon: "gauge"
+                    },
                     //: Short label for On in low-power segment control. Must stay short.
-                    { value: "on", label: qsTr("On"), shortLabel: qsTr("On"), icon: "toggle-right" },
+                    {
+                        value: "on",
+                        label: qsTr("On"),
+                        shortLabel: qsTr("On"),
+                        icon: "toggle-right"
+                    },
                     //: Short label for Off in low-power segment control. Must stay short.
-                    { value: "off", label: qsTr("Off"), shortLabel: qsTr("Off"), icon: "toggle-left" }
+                    {
+                        value: "off",
+                        label: qsTr("Off"),
+                        shortLabel: qsTr("Off"),
+                        icon: "toggle-left"
+                    }
                 ]
                 value: theme.lowPowerSetting
-                onSelected: function(v) { theme.lowPowerSetting = v; }
+                onSelected: function (v) {
+                    theme.lowPowerSetting = v;
+                }
             }
         }
     }

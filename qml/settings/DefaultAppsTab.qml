@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 ColumnLayout {
     id: root
@@ -8,25 +10,14 @@ ColumnLayout {
     property string searchQuery: ""
 
     function matches(keywords) {
-        if (!searchQuery || searchQuery.trim().length === 0) return true;
-        var q = searchQuery.toLowerCase().trim();
-        var parts = q.split(/\s+/);
-        var kw = keywords.toLowerCase();
-        for (var i = 0; i < parts.length; ++i) {
-            if (parts[i].length > 0 && kw.indexOf(parts[i]) === -1) {
-                return false;
-            }
-        }
-        return true;
+        return SettingsSearch.matches(searchQuery, keywords);
     }
 
     readonly property bool matchDefaultApps: matches("default apps applications folders directories text txt plain text png images image file type mime formats")
     readonly property bool matchTerminal: matches("terminal emulator console shell kitty ghostty foot alacritty wezterm konsole default apps")
     readonly property bool matchSgdb: matches("steamgriddb steam grid api key game covers bookshelf integrations")
 
-    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchTerminal ? 1 : 0) + (matchDefaultApps ? 1 : 0) + (matchSgdb ? 1 : 0))
-        : 0
+    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0) ? ((matchTerminal ? 1 : 0) + (matchDefaultApps ? 1 : 0) + (matchSgdb ? 1 : 0)) : 0
 
     property var mimeTypeOptions: []
     // App lists per MIME type, filled one per frame by appFiller so the tab
@@ -43,11 +34,24 @@ ColumnLayout {
         } catch (e) {
             console.warn("Could not load default applications for " + mime + ": " + e);
         }
-        var options = [{ value: "", label: qsTr("System default") }];
-        var loaf = apps.filter(function(app) { return app.id === "loaf" || app.id.indexOf("loaf.") === 0; });
-        var others = apps.filter(function(app) { return loaf.indexOf(app) < 0; });
-        return options.concat(loaf.concat(others).map(function(app) {
-            return { value: app.id, label: app.name, iconUrl: app.icon };
+        var options = [
+            {
+                value: "",
+                label: qsTr("System default")
+            }
+        ];
+        var loaf = apps.filter(function (app) {
+            return app.id === "loaf" || app.id.indexOf("loaf.") === 0;
+        });
+        var others = apps.filter(function (app) {
+            return loaf.indexOf(app) < 0;
+        });
+        return options.concat(loaf.concat(others).map(function (app) {
+            return {
+                value: app.id,
+                label: app.name,
+                iconUrl: app.icon
+            };
         }));
     }
 
@@ -57,8 +61,13 @@ ColumnLayout {
         loadTerminalEmulatorSettings();
         try {
             var types = JSON.parse(core.used_mime_types() || "[]");
-            mimeTypeOptions = types.map(function(type) {
-                return { mime: type.mime, label: type.label, icon: type.icon || "file", archive: !!type.archive };
+            mimeTypeOptions = types.map(function (type) {
+                return {
+                    mime: type.mime,
+                    label: type.label,
+                    icon: type.icon || "file",
+                    archive: !!type.archive
+                };
             });
             fillIndex = 0;
             appFiller.start();
@@ -69,7 +78,12 @@ ColumnLayout {
     }
 
     function loadTerminalEmulatorSettings() {
-        var options = [{ value: "", label: qsTr("System default") }];
+        var options = [
+            {
+                value: "",
+                label: qsTr("System default")
+            }
+        ];
         try {
             var installed = JSON.parse(core.available_terminal_options_json() || "[]");
             options = options.concat(installed);
@@ -77,8 +91,9 @@ ColumnLayout {
             console.warn("Could not load installed terminal emulators: " + e);
         }
         selectedTerminalEmulator = core.get_setting("preferredTerminal");
-        if (selectedTerminalEmulator.length > 0
-                && !options.some(function(option) { return option.value === selectedTerminalEmulator; })) {
+        if (selectedTerminalEmulator.length > 0 && !options.some(function (option) {
+            return option.value === selectedTerminalEmulator;
+        })) {
             options.push({
                 value: selectedTerminalEmulator,
                 label: qsTr("%1 (not installed)").arg(selectedTerminalEmulator)
@@ -99,7 +114,10 @@ ColumnLayout {
         interval: 1
         repeat: true
         onTriggered: {
-            if (root.fillIndex >= root.mimeTypeOptions.length) { stop(); return; }
+            if (root.fillIndex >= root.mimeTypeOptions.length) {
+                stop();
+                return;
+            }
             var mime = root.mimeTypeOptions[root.fillIndex].mime;
             var next = Object.assign({}, root.appOptionsByMime);
             next[mime] = root.loadAppOptions(mime);
@@ -129,7 +147,9 @@ ColumnLayout {
                 options: root.terminalEmulatorOptions
                 value: root.selectedTerminalEmulator
                 placeholder: qsTr("System default")
-                onSelected: function(name) { root.saveTerminalEmulator(name); }
+                onSelected: function (name) {
+                    root.saveTerminalEmulator(name);
+                }
             }
         }
     }
@@ -148,7 +168,12 @@ ColumnLayout {
             SettingRow {
                 id: mimeRow
                 required property var modelData
-                property var appOptions: root.appOptionsByMime[modelData.mime] || [{ value: "", label: qsTr("System default") }]
+                property var appOptions: root.appOptionsByMime[modelData.mime] || [
+                    {
+                        value: "",
+                        label: qsTr("System default")
+                    }
+                ]
                 property string userApp: core.user_default_app_for_mime(modelData.mime)
                 readonly property string currentApp: userApp
 
@@ -175,7 +200,9 @@ ColumnLayout {
                     options: mimeRow.appOptions
                     value: mimeRow.currentApp
                     placeholder: qsTr("System default")
-                    onSelected: function(id) { mimeRow.choose(id); }
+                    onSelected: function (id) {
+                        mimeRow.choose(id);
+                    }
                 }
             }
         }

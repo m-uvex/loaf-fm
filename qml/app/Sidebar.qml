@@ -2,7 +2,9 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import M3Shapes
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 // Navigation rail: This PC, Recent, Starred, the user's (localized) folders,
 // GTK bookmarks and Trash, from core.places_json. Scrolls when the window is
@@ -26,7 +28,7 @@ Rectangle {
 
     signal placeClicked(var place, bool newTab)
     signal driveClicked(var drive, bool newTab)
-    signal settingsClicked()
+    signal settingsClicked
     signal placeMenuRequested(var place, real x, real y)
     signal driveMenuRequested(var drive, real x, real y)
     signal sidebarMenuRequested(real x, real y)
@@ -88,7 +90,8 @@ Rectangle {
         if (!rail.pickerMode && theme.sidebarCustomTabs && theme.sidebarCustomTabs.length > 0) {
             for (var c = 0; c < theme.sidebarCustomTabs.length; ++c) {
                 var tab = theme.sidebarCustomTabs[c];
-                if (!tab) continue;
+                if (!tab)
+                    continue;
                 list.push({
                     id: "section:custom:" + tab.id,
                     kind: "section",
@@ -119,7 +122,7 @@ Rectangle {
         }
 
         // Drives
-        var availableDrives = drives.filter(function(d) {
+        var availableDrives = drives.filter(function (d) {
             if (rail.pickerMode && (d.provider === "mtp" || d.provider === "kdeconnect"))
                 return false;
             if (!theme.sidebarShowInternalDrives && !d.is_external && d.provider !== "mtp")
@@ -128,10 +131,9 @@ Rectangle {
             if (theme.isDriveHiddenInSidebar(driveId))
                 return false;
             return true;
-        }).map(function(d) {
+        }).map(function (d) {
             var iconName = d.icon || (d.provider === "mtp" || d.provider === "kdeconnect" ? "device-mobile" : (d.is_external ? "usb" : "hard-drive"));
-            var sysIcon = d.provider === "mtp" ? "phone-symbolic"
-                : (d.provider === "kdeconnect" ? "phone-symbolic" : (d.is_external ? "drive-removable-media" : "drive-harddisk"));
+            var sysIcon = d.provider === "mtp" ? "phone-symbolic" : (d.provider === "kdeconnect" ? "phone-symbolic" : (d.is_external ? "drive-removable-media" : "drive-harddisk"));
             return {
                 id: "device:" + d.device,
                 kind: "device",
@@ -158,7 +160,7 @@ Rectangle {
                 list = list.concat(availableDrives);
         }
 
-        var filteredNetwork = networkPlaces.filter(function(np) {
+        var filteredNetwork = networkPlaces.filter(function (np) {
             var netId = np.id || np.path || np.name;
             return !theme.isDriveHiddenInSidebar(netId);
         });
@@ -179,12 +181,13 @@ Rectangle {
 
         // Drop section dividers with nothing under them (an open section
         // with no items); collapsed sections keep theirs so they can reopen.
-        var newEntries = list.filter(function(e, i) {
-            if (e.kind !== "section" || theme.isSectionCollapsed(e.sectionKey)) return true;
+        var newEntries = list.filter(function (e, i) {
+            if (e.kind !== "section" || theme.isSectionCollapsed(e.sectionKey))
+                return true;
             var next = list[i + 1];
             return !!next && next.kind !== "section";
         });
-        var fp = newEntries.map(function(e) {
+        var fp = newEntries.map(function (e) {
             return (e.id || "") + "|" + (e.name || "") + "|" + (e.icon || "") + "|" + (e.path || "") + "|" + (e.drive ? (e.drive.is_mounted ? "1" : "0") : "") + "|" + (e.missing || false) + "|" + (e.connected || false);
         }).join(";;;");
 
@@ -205,7 +208,7 @@ Rectangle {
         cachedEntries = newEntries;
 
         if (placeList) {
-            Qt.callLater(function() {
+            Qt.callLater(function () {
                 if (placeList) {
                     placeList.contentY = Math.max(0, Math.min(placeList.contentHeight - placeList.height, savedY));
                     if (wasFocused && focusedId.length > 0) {
@@ -224,20 +227,36 @@ Rectangle {
 
     readonly property var entries: cachedEntries
 
-    onPlacesChanged: { rebuildEntries(); Qt.callLater(updateHighlight); }
-    onDrivesChanged: { rebuildEntries(); Qt.callLater(updateHighlight); }
-    onPickerModeChanged: { rebuildEntries(); Qt.callLater(updateHighlight); }
+    onPlacesChanged: {
+        rebuildEntries();
+        Qt.callLater(updateHighlight);
+    }
+    onDrivesChanged: {
+        rebuildEntries();
+        Qt.callLater(updateHighlight);
+    }
+    onPickerModeChanged: {
+        rebuildEntries();
+        Qt.callLater(updateHighlight);
+    }
     Component.onCompleted: rebuildEntries()
 
     readonly property var trashPlace: {
         for (var i = 0; i < places.length; ++i) {
-            if (places[i].id === "trash") return places[i];
+            if (places[i].id === "trash")
+                return places[i];
         }
-        return { id: "trash", kind: "trash", name: qsTr("Trash"), path: "trash:///", icon: "trash", system_icon: "user-trash-symbolic" };
+        return {
+            id: "trash",
+            kind: "trash",
+            name: qsTr("Trash"),
+            path: "trash:///",
+            icon: "trash",
+            system_icon: "user-trash-symbolic"
+        };
     }
 
-    readonly property bool showTrash: !pickerMode
-        && (!theme.hideTrashWhenEmpty || (typeof core !== "undefined" && core && !core.trash_empty) || (typeof dragManager !== "undefined" && dragManager && dragManager.active))
+    readonly property bool showTrash: !pickerMode && (!theme.hideTrashWhenEmpty || (typeof core !== "undefined" && core && !core.trash_empty) || (typeof dragManager !== "undefined" && dragManager && dragManager.active))
 
     radius: theme.radiusXl
     color: theme.backdropSurface(theme.surfaceContainer)
@@ -245,7 +264,13 @@ Rectangle {
     border.color: theme.outlineAlpha(theme.outlineVariant)
     clip: true
     implicitWidth: expanded ? expandedWidth : 68
-    Behavior on implicitWidth { enabled: theme.animate && !rail.resizing; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+    Behavior on implicitWidth {
+        enabled: theme.animate && !rail.resizing
+        NumberAnimation {
+            duration: 160
+            easing.type: Easing.OutCubic
+        }
+    }
 
     // Right-edge resize handle when sidebar is expanded.
     Item {
@@ -264,7 +289,12 @@ Rectangle {
             radius: 2
             color: theme.primary
             opacity: resizeMouse.pressed ? 0.85 : (resizeMouse.containsMouse ? 0.5 : 0.0)
-            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 120 } }
+            Behavior on opacity {
+                enabled: theme.animate
+                NumberAnimation {
+                    duration: 120
+                }
+            }
         }
 
         MouseArea {
@@ -276,13 +306,13 @@ Rectangle {
             property real startX: 0
             property real startWidth: 200
 
-            onPressed: function(mouse) {
+            onPressed: function (mouse) {
                 var pt = mapToItem(rail.parent, mouse.x, 0);
                 startX = pt.x;
                 startWidth = rail.expandedWidth;
                 rail.resizing = true;
             }
-            onPositionChanged: function(mouse) {
+            onPositionChanged: function (mouse) {
                 if (!pressed)
                     return;
                 var pt = mapToItem(rail.parent, mouse.x, 0);
@@ -307,7 +337,7 @@ Rectangle {
         anchors.fill: parent
         z: 0
         acceptedButtons: Qt.RightButton
-        onClicked: function(mouse) {
+        onClicked: function (mouse) {
             var p = mapToItem(window.contentItem, mouse.x, mouse.y);
             rail.sidebarMenuRequested(p.x, p.y);
         }
@@ -332,21 +362,34 @@ Rectangle {
         Behavior on y {
             enabled: theme.animate && !placeList.moving && !placeList.flicking
             // OutBack NumberAnimation paces with the display refresh while keeping the overshoot bounce.
-            NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
+            NumberAnimation {
+                duration: theme.durationNormal
+                easing.type: Easing.OutBack
+                easing.overshoot: 1.4
+            }
         }
         Behavior on height {
             enabled: theme.animate && !placeList.moving && !placeList.flicking
             // Track height at display refresh without overflowing viewport clip during scroll.
-            NumberAnimation { duration: theme.durationFast; easing.type: Easing.OutCubic }
+            NumberAnimation {
+                duration: theme.durationFast
+                easing.type: Easing.OutCubic
+            }
         }
         Behavior on width {
             enabled: theme.animate
             // Match the sidebar width transition so expand and collapse move together.
-            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+            NumberAnimation {
+                duration: 160
+                easing.type: Easing.OutCubic
+            }
         }
         Behavior on opacity {
             enabled: theme.animate
-            NumberAnimation { duration: 100; easing.type: Easing.OutCubic }
+            NumberAnimation {
+                duration: 100
+                easing.type: Easing.OutCubic
+            }
         }
     }
 
@@ -415,10 +458,22 @@ Rectangle {
 
     Connections {
         target: theme
-        function onSidebarShowInternalDrivesChanged() { rail.rebuildEntries(); Qt.callLater(rail.updateHighlight); }
-        function onSidebarHiddenDrivesChanged() { rail.rebuildEntries(); Qt.callLater(rail.updateHighlight); }
-        function onSidebarCollapsedSectionsChanged() { rail.rebuildEntries(); Qt.callLater(rail.updateHighlight); }
-        function onSidebarCustomTabsChanged() { rail.rebuildEntries(); Qt.callLater(rail.updateHighlight); }
+        function onSidebarShowInternalDrivesChanged() {
+            rail.rebuildEntries();
+            Qt.callLater(rail.updateHighlight);
+        }
+        function onSidebarHiddenDrivesChanged() {
+            rail.rebuildEntries();
+            Qt.callLater(rail.updateHighlight);
+        }
+        function onSidebarCollapsedSectionsChanged() {
+            rail.rebuildEntries();
+            Qt.callLater(rail.updateHighlight);
+        }
+        function onSidebarCustomTabsChanged() {
+            rail.rebuildEntries();
+            Qt.callLater(rail.updateHighlight);
+        }
     }
 
     ColumnLayout {
@@ -443,8 +498,19 @@ Rectangle {
                 height: 44
                 radius: theme.scaledRadius(22)
                 color: headerToggleItem.isHovered ? theme.hoverOverlay : "transparent"
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on color {
+                    enabled: theme.animate
+                    ColorAnimation {
+                        duration: theme.durationFast
+                    }
+                }
+                Behavior on width {
+                    enabled: theme.animate
+                    SpringAnimation {
+                        spring: theme.springFast
+                        damping: theme.springFastDamping
+                    }
+                }
             }
 
             RowLayout {
@@ -466,8 +532,20 @@ Rectangle {
                         color: theme.textMain
                         opacity: rail.expanded ? 0.0 : 1.0
                         scale: rail.expanded ? 0.65 : 1.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
-                        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        Behavior on opacity {
+                            enabled: theme.animate
+                            NumberAnimation {
+                                duration: 170
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+                        Behavior on scale {
+                            enabled: theme.animate
+                            SpringAnimation {
+                                spring: theme.springFast
+                                damping: theme.springFastDamping
+                            }
+                        }
                     }
 
                     LoafIcon {
@@ -477,8 +555,20 @@ Rectangle {
                         color: theme.primary
                         opacity: rail.expanded ? 1.0 : 0.0
                         scale: rail.expanded ? (headerToggleItem.isHovered ? 1.10 : 1.0) : 0.65
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
-                        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        Behavior on opacity {
+                            enabled: theme.animate
+                            NumberAnimation {
+                                duration: 170
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+                        Behavior on scale {
+                            enabled: theme.animate
+                            SpringAnimation {
+                                spring: theme.springFast
+                                damping: theme.springFastDamping
+                            }
+                        }
                     }
                 }
 
@@ -489,7 +579,13 @@ Rectangle {
                     transformOrigin: Item.Left
                     transform: Translate {
                         x: rail.expanded ? 0 : -10
-                        Behavior on x { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        Behavior on x {
+                            enabled: theme.animate
+                            SpringAnimation {
+                                spring: theme.springFast
+                                damping: theme.springFastDamping
+                            }
+                        }
                     }
                     text: headerToggleItem.isHovered ? qsTr("Collapse") : "Loaf"
                     color: headerToggleItem.isHovered ? theme.primary : theme.textMain
@@ -497,9 +593,25 @@ Rectangle {
                     font.bold: !headerToggleItem.isHovered
                     elide: Text.ElideRight
                     Layout.fillWidth: true
-                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180 } }
-                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    Behavior on opacity {
+                        enabled: theme.animate
+                        NumberAnimation {
+                            duration: 180
+                        }
+                    }
+                    Behavior on scale {
+                        enabled: theme.animate
+                        SpringAnimation {
+                            spring: theme.springFast
+                            damping: theme.springFastDamping
+                        }
+                    }
+                    Behavior on color {
+                        enabled: theme.animate
+                        ColorAnimation {
+                            duration: theme.durationFast
+                        }
+                    }
                 }
             }
 
@@ -509,7 +621,7 @@ Rectangle {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
-                onClicked: function(mouse) {
+                onClicked: function (mouse) {
                     if (mouse.button === Qt.RightButton) {
                         var p = mapToItem(window.contentItem, mouse.x, mouse.y);
                         rail.sidebarMenuRequested(p.x, p.y);
@@ -530,7 +642,10 @@ Rectangle {
             spacing: 4
             boundsBehavior: Flickable.StopAtBounds
             model: rail.entries
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded; width: 6 }
+            ScrollBar.vertical: ScrollBar {
+                policy: ScrollBar.AsNeeded
+                width: 6
+            }
 
             onContentYChanged: Qt.callLater(rail.updateHighlight)
             onCountChanged: Qt.callLater(rail.updateHighlight)
@@ -567,7 +682,12 @@ Rectangle {
                             height: 1
                             color: theme.separator
                             opacity: secMouse.containsMouse ? 0.6 : 0.3
-                            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                            Behavior on opacity {
+                                enabled: theme.animate
+                                NumberAnimation {
+                                    duration: theme.durationFast
+                                }
+                            }
                         }
 
                         Rectangle {
@@ -577,7 +697,12 @@ Rectangle {
                             radius: 7
                             color: theme.surfaceContainer
                             opacity: (secMouse.containsMouse || sectionHeader.isCollapsed) ? 1 : 0
-                            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                            Behavior on opacity {
+                                enabled: theme.animate
+                                NumberAnimation {
+                                    duration: theme.durationFast
+                                }
+                            }
 
                             LoafIcon {
                                 anchors.centerIn: parent
@@ -585,7 +710,13 @@ Rectangle {
                                 size: 10
                                 color: secMouse.containsMouse ? theme.primary : theme.outline
                                 rotation: sectionHeader.isCollapsed ? -90 : 0
-                                Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                                Behavior on rotation {
+                                    enabled: theme.animate
+                                    NumberAnimation {
+                                        duration: 120
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
                             }
                         }
                     }
@@ -594,10 +725,12 @@ Rectangle {
                         anchors.fill: parent
                         enabled: entry.modelData.isCustom === true
                         keys: ["text/uri-list"]
-                        onDropped: function(drop) {
+                        onDropped: function (drop) {
                             var paths = window.urlsToPaths(drop.urls);
                             for (var i = 0; i < paths.length; ++i) {
-                                theme.addCustomTabItem(entry.modelData.sectionKey, { path: paths[i] });
+                                theme.addCustomTabItem(entry.modelData.sectionKey, {
+                                    path: paths[i]
+                                });
                             }
                             drop.accept(Qt.LinkAction);
                         }
@@ -611,9 +744,9 @@ Rectangle {
                         onClicked: theme.toggleSectionCollapsed(entry.modelData.sectionKey)
                         onEntered: if (entry.modelData.title && typeof tooltip !== "undefined")
                             tooltip.show(secMouse, entry.modelData.title + (sectionHeader.isCollapsed ? " (" + qsTr("collapsed") + ")" : ""))
-                        onExited: if (typeof tooltip !== "undefined") tooltip.hide(secMouse)
+                        onExited: if (typeof tooltip !== "undefined")
+                            tooltip.hide(secMouse)
                     }
-
                 }
 
                 RailButton {
@@ -627,25 +760,30 @@ Rectangle {
                     label: theme.resolveRustMessage(entry.modelData.name)
                     showLabel: rail.expanded
                     selected: rail.activeId === entry.modelData.id
-                    dimmed: entry.isDevice ? (entry.modelData.drive.provider !== "mtp" && entry.modelData.drive.provider !== "kdeconnect" && !entry.modelData.drive.is_mounted)
-                        : entry.modelData.missing === true || ((entry.modelData.kind === "smb" || entry.modelData.kind === "network") && entry.modelData.connected !== true)
-                    dropPath: entry.isDevice ? (entry.modelData.drive.is_mounted ? entry.modelData.path : "")
-                        : ((entry.modelData.kind === "place" || entry.modelData.kind === "bookmark" || entry.isCustomPlace || ((entry.modelData.kind === "smb" || entry.modelData.kind === "network") && entry.modelData.connected === true)) ? entry.modelData.path : "")
+                    dimmed: entry.isDevice ? (entry.modelData.drive.provider !== "mtp" && entry.modelData.drive.provider !== "kdeconnect" && !entry.modelData.drive.is_mounted) : entry.modelData.missing === true || ((entry.modelData.kind === "smb" || entry.modelData.kind === "network") && entry.modelData.connected !== true)
+                    dropPath: entry.isDevice ? (entry.modelData.drive.is_mounted ? entry.modelData.path : "") : ((entry.modelData.kind === "place" || entry.modelData.kind === "bookmark" || entry.isCustomPlace || ((entry.modelData.kind === "smb" || entry.modelData.kind === "network") && entry.modelData.connected === true)) ? entry.modelData.path : "")
                     accessibleName: label + (entry.isDevice && entry.modelData.drive.provider !== "mtp" && entry.modelData.drive.provider !== "kdeconnect" && !entry.modelData.drive.is_mounted ? " (" + qsTr("unmounted") + ")" : "")
-                    onActiveFocusChanged: if (activeFocus) placeList.positionViewAtIndex(entry.index, ListView.Contain)
+                    onActiveFocusChanged: if (activeFocus)
+                        placeList.positionViewAtIndex(entry.index, ListView.Contain)
                     onClicked: {
-                        if (entry.isDevice) rail.driveClicked(entry.modelData.drive, false);
-                        else rail.placeClicked(entry.modelData, false);
+                        if (entry.isDevice)
+                            rail.driveClicked(entry.modelData.drive, false);
+                        else
+                            rail.placeClicked(entry.modelData, false);
                     }
                     onMiddleClicked: {
-                        if (entry.isDevice) rail.driveClicked(entry.modelData.drive, true);
-                        else rail.placeClicked(entry.modelData, true);
+                        if (entry.isDevice)
+                            rail.driveClicked(entry.modelData.drive, true);
+                        else
+                            rail.placeClicked(entry.modelData, true);
                     }
-                    onMenuRequested: function(x, y) {
-                        if (entry.isDevice) rail.driveMenuRequested(entry.modelData.drive, x, y);
-                        else rail.placeMenuRequested(entry.modelData, x, y);
+                    onMenuRequested: function (x, y) {
+                        if (entry.isDevice)
+                            rail.driveMenuRequested(entry.modelData.drive, x, y);
+                        else
+                            rail.placeMenuRequested(entry.modelData, x, y);
                     }
-                    onFilesDropped: function(paths, asCopy, d) {
+                    onFilesDropped: function (paths, asCopy, d) {
                         if (dropPath.length > 0) {
                             if (dragManager.isRmb) {
                                 var pt = mapToItem(window.contentItem, d.x, d.y);
@@ -665,7 +803,7 @@ Rectangle {
                 DropArea {
                     anchors.fill: parent
                     keys: ["text/uri-list"]
-                    onDropped: function(drop) {
+                    onDropped: function (drop) {
                         var paths = window.urlsToPaths(drop.urls);
                         for (var i = 0; i < paths.length; ++i)
                             core.add_bookmark(paths[i]);
@@ -699,8 +837,20 @@ Rectangle {
             clip: true
             opacity: rail.showTrash ? 1.0 : 0.0
 
-            Behavior on Layout.preferredHeight { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on Layout.preferredHeight {
+                enabled: theme.animate
+                SpringAnimation {
+                    spring: theme.springFast
+                    damping: theme.springFastDamping
+                }
+            }
+            Behavior on opacity {
+                enabled: theme.animate
+                NumberAnimation {
+                    duration: 180
+                    easing.type: Easing.OutCubic
+                }
+            }
 
             RailButton {
                 id: trashButton
@@ -716,8 +866,10 @@ Rectangle {
                 onClicked: rail.placeClicked(rail.trashPlace, false)
                 onMiddleClicked: rail.placeClicked(rail.trashPlace, true)
                 onEmptyTrashRequested: window.confirmEmptyTrash()
-                onMenuRequested: function(x, y) { rail.placeMenuRequested(rail.trashPlace, x, y); }
-                onFilesDropped: function(paths, asCopy, d) {
+                onMenuRequested: function (x, y) {
+                    rail.placeMenuRequested(rail.trashPlace, x, y);
+                }
+                onFilesDropped: function (paths, asCopy, d) {
                     if (dragManager.isRmb) {
                         var pt = mapToItem(window.contentItem, d.x, d.y);
                         window.showRmbDropMenu(pt.x, pt.y, paths, "trash");
@@ -760,21 +912,27 @@ Rectangle {
         property string accessibleName: label
         property var entryData: null
         readonly property bool containsMouse: mouse.containsMouse
-        readonly property bool showBroom: btn.emptyTrashAction && rail.expanded && mouse.containsMouse
-            && typeof core !== "undefined" && core && !core.trash_empty
+        readonly property bool showBroom: btn.emptyTrashAction && rail.expanded && mouse.containsMouse && typeof core !== "undefined" && core && !core.trash_empty
         readonly property bool overBroom: mouse.mouseX >= iconBox.x && mouse.mouseX <= iconBox.x + iconBox.width
 
-        signal clicked()
-        signal middleClicked()
+        signal clicked
+        signal middleClicked
         signal menuRequested(real x, real y)
         signal filesDropped(var paths, bool asCopy, var dropEvent)
         // Raised when the broom button is clicked while hovering the trash tab.
-        signal emptyTrashRequested()
+        signal emptyTrashRequested
 
         implicitHeight: 44
         height: 44
         scale: mouse.pressed ? 0.94 : (mouse.containsMouse ? 1.015 : 1.0)
-        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: 7.0; damping: 0.55; epsilon: 0.001 } }
+        Behavior on scale {
+            enabled: theme.animate
+            SpringAnimation {
+                spring: 7.0
+                damping: 0.55
+                epsilon: 0.001
+            }
+        }
         activeFocusOnTab: true
         onActiveFocusChanged: {
             if (activeFocus)
@@ -797,14 +955,29 @@ Rectangle {
             height: 44
             // Expressive: pill morphs toward a rounded square while pressed.
             radius: theme.scaledRadius(mouse.pressed ? 14 : 22)
-            Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-            color: btn.dropHover ? theme.primaryContainer
-                : (mouse.pressed ? theme.secondaryContainer
-                : (mouse.containsMouse && !btn.selected ? theme.hoverOverlay : "transparent"))
+            Behavior on radius {
+                enabled: theme.animate
+                SpringAnimation {
+                    spring: theme.springFast
+                    damping: theme.springFastDamping
+                }
+            }
+            color: btn.dropHover ? theme.primaryContainer : (mouse.pressed ? theme.secondaryContainer : (mouse.containsMouse && !btn.selected ? theme.hoverOverlay : "transparent"))
             border.width: btn.dropHover || btn.activeFocus ? 2 : 0
             border.color: theme.primary
-            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-            Behavior on width { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            Behavior on color {
+                enabled: theme.animate
+                ColorAnimation {
+                    duration: theme.durationFast
+                }
+            }
+            Behavior on width {
+                enabled: theme.animate
+                NumberAnimation {
+                    duration: 160
+                    easing.type: Easing.OutCubic
+                }
+            }
         }
 
         Item {
@@ -814,7 +987,13 @@ Rectangle {
             height: 44
             opacity: btn.dimmed ? 0.45 : 1.0
             scale: mouse.pressed ? 0.88 : (mouse.containsMouse ? 1.08 : 1.0)
-            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            Behavior on scale {
+                enabled: theme.animate
+                SpringAnimation {
+                    spring: theme.springFast
+                    damping: theme.springFastDamping
+                }
+            }
 
             // Trash empty-on-hover: the row's own icon becomes a button on
             // hover, wrapped in a rotating M3 cookie shape. Only the icon
@@ -829,8 +1008,20 @@ Rectangle {
                 opacity: btn.showBroom ? 1.0 : 0.0
                 rotation: btn.showBroom ? 135 : 0
                 color: theme.backdropSurface(theme.surfaceContainer)
-                Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                Behavior on rotation {
+                    enabled: theme.animate
+                    SpringAnimation {
+                        spring: theme.springFast
+                        damping: theme.springFastDamping
+                    }
+                }
+                Behavior on opacity {
+                    enabled: theme.animate
+                    NumberAnimation {
+                        duration: 140
+                        easing.type: Easing.OutCubic
+                    }
+                }
             }
 
             LoafIcon {
@@ -847,7 +1038,12 @@ Rectangle {
                 name: "broom"
                 size: 18
                 color: btn.overBroom ? theme.danger : theme.textMuted
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                Behavior on color {
+                    enabled: theme.animate
+                    ColorAnimation {
+                        duration: theme.durationFast
+                    }
+                }
             }
             Image {
                 visible: theme.iconSource !== "phosphor" && btn.systemIcon.length > 0 && !btn.showBroom
@@ -873,10 +1069,27 @@ Rectangle {
             transformOrigin: Item.Left
             transform: Translate {
                 x: btn.showLabel ? 0 : -14
-                Behavior on x { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on x {
+                    enabled: theme.animate
+                    SpringAnimation {
+                        spring: theme.springFast
+                        damping: theme.springFastDamping
+                    }
+                }
             }
-            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 160 } }
-            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            Behavior on opacity {
+                enabled: theme.animate
+                NumberAnimation {
+                    duration: 160
+                }
+            }
+            Behavior on scale {
+                enabled: theme.animate
+                SpringAnimation {
+                    spring: theme.springFast
+                    damping: theme.springFastDamping
+                }
+            }
             text: btn.label
             color: btn.selected ? theme.primaryContainerFg : (mouse.containsMouse ? theme.textMain : theme.textMuted)
             font.pixelSize: theme.fs(13)
@@ -891,7 +1104,7 @@ Rectangle {
             anchors.fill: parent
             enabled: btn.dropPath.length > 0 || btn.acceptsTrashDrop
             keys: ["text/uri-list"]
-            onDropped: function(d) {
+            onDropped: function (d) {
                 var paths = window.urlsToPaths(d.urls);
                 if (paths.length === 0)
                     return;
@@ -922,7 +1135,7 @@ Rectangle {
                 if (tooltip.target === btn && tooltip.tipText !== label)
                     tooltip.show(btn, label);
             }
-            onClicked: function(m) {
+            onClicked: function (m) {
                 if (m.button === Qt.RightButton) {
                     var p = mapToItem(window.contentItem, m.x, m.y);
                     btn.menuRequested(p.x, p.y);

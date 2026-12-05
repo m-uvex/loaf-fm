@@ -160,8 +160,8 @@ namespace loaf {
         const auto            allCpp = allMessageKeyStrings();
         std::set<std::string> cppKeys(allCpp.begin(), allCpp.end());
 
-        QFile                 qmlFile(QStringLiteral(LOAF_SOURCE_DIR "/qml/Messages.qml"));
-        QVERIFY2(qmlFile.open(QIODevice::ReadOnly | QIODevice::Text), "Could not open qml/Messages.qml");
+        QFile                 qmlFile(QStringLiteral(LOAF_SOURCE_DIR "/qml/theme/Messages.qml"));
+        QVERIFY2(qmlFile.open(QIODevice::ReadOnly | QIODevice::Text), "Could not open qml/theme/Messages.qml");
         std::set<std::string> qmlKeys;
         while (!qmlFile.atEnd()) {
             const QString line = QString::fromUtf8(qmlFile.readLine()).trimmed();

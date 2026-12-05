@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 // SettingRow -- one labelled option inside a SettingCard.
 // Label block on the left, control on the right, with a consistent

@@ -1,8 +1,10 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Loaf
-import "../shaders"
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Shaders
+import Loaf.Components
 
 ColumnLayout {
     id: root
@@ -26,21 +28,17 @@ ColumnLayout {
     readonly property string discordUrl: "https://discord.gg/VCZf2AqCAG"
 
     function matches(keywords) {
-        if (!searchQuery || searchQuery.trim().length === 0) return true;
-        var q = searchQuery.toLowerCase().trim();
-        var parts = q.split(/\s+/);
-        var kw = keywords.toLowerCase();
-        for (var i = 0; i < parts.length; ++i) {
-            if (parts[i].length > 0 && kw.indexOf(parts[i]) === -1) {
-                return false;
-            }
-        }
-        return true;
+        return SettingsSearch.matches(searchQuery, keywords);
     }
 
     // Update status is written by the updater to a file, so it is re-read on a
     // timer and reflects checks started from any window.
-    property var updateStatus: ({ state: "idle", message: "", label: "", channel: "" })
+    property var updateStatus: ({
+            state: "idle",
+            message: "",
+            label: "",
+            channel: ""
+        })
     readonly property bool updateBusy: updateStatus.state === "checking" || updateStatus.state === "downloading"
     // Packaged (Nix, pacman, apt, Flatpak...) and source installs are updated elsewhere.
     readonly property bool updateUnsupported: updateStatus.state === "managed" || updateStatus.state === "source"
@@ -71,9 +69,7 @@ ColumnLayout {
     readonly property bool matchAbout: matches("about loaf version credits github contributors license repo description website discord community issue bug report")
     readonly property bool matchUpdates: matches("update updates version nightly channel automatic auto release build")
     readonly property bool matchContributors: matches("contributors people team authors credits github")
-    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchAbout ? 1 : 0) + (matchUpdates ? 1 : 0) + (matchContributors ? 1 : 0))
-        : 0
+    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0) ? ((matchAbout ? 1 : 0) + (matchUpdates ? 1 : 0) + (matchContributors ? 1 : 0)) : 0
 
     Timer {
         id: requestTimeout
@@ -110,7 +106,7 @@ ColumnLayout {
         requestTimeout.restart();
 
         var repo = new XMLHttpRequest();
-        repo.onreadystatechange = function() {
+        repo.onreadystatechange = function () {
             if (repo.readyState !== XMLHttpRequest.DONE)
                 return;
             if (repo.status !== 200)
@@ -126,7 +122,7 @@ ColumnLayout {
         repo.send();
 
         var people = new XMLHttpRequest();
-        people.onreadystatechange = function() {
+        people.onreadystatechange = function () {
             if (people.readyState !== XMLHttpRequest.DONE)
                 return;
             if (people.status !== 200) {
@@ -188,39 +184,44 @@ ColumnLayout {
         }
 
         for (var i = 0; i < list.length; ++i) {
-            (function(entry) {
-                var cached = root.profileCache[entry.login];
-                if (cached && now - cached.ts < 60 * 60 * 1000) {
-                    entry.name = cached.name;
-                    complete();
-                    return;
-                }
-                var req = new XMLHttpRequest();
-                req.onreadystatechange = function() {
-                    if (req.readyState !== XMLHttpRequest.DONE)
+            (function (entry) {
+                    var cached = root.profileCache[entry.login];
+                    if (cached && now - cached.ts < 60 * 60 * 1000) {
+                        entry.name = cached.name;
+                        complete();
                         return;
-                    var display = entry.login;
-                    if (req.status === 200) {
-                        try {
-                            var user = JSON.parse(req.responseText);
-                            if (user && typeof user.name === "string" && user.name.trim().length > 0)
-                                display = user.name.trim();
-                        } catch (e) { /* keep the login */ }
                     }
-                    entry.name = display;
-                    root.profileCache[entry.login] = { name: display, ts: Date.now() };
-                    complete();
-                };
-                req.open("GET", "https://api.github.com/users/" + encodeURIComponent(entry.login));
-                req.setRequestHeader("Accept", "application/vnd.github+json");
-                req.send();
-            })(list[i]);
+                    var req = new XMLHttpRequest();
+                    req.onreadystatechange = function () {
+                        if (req.readyState !== XMLHttpRequest.DONE)
+                            return;
+                        var display = entry.login;
+                        if (req.status === 200) {
+                            try {
+                                var user = JSON.parse(req.responseText);
+                                if (user && typeof user.name === "string" && user.name.trim().length > 0)
+                                    display = user.name.trim();
+                            } catch (e) { /* keep the login */ }
+                        }
+                        entry.name = display;
+                        root.profileCache[entry.login] = {
+                            name: display,
+                            ts: Date.now()
+                        };
+                        complete();
+                    };
+                    req.open("GET", "https://api.github.com/users/" + encodeURIComponent(entry.login));
+                    req.setRequestHeader("Accept", "application/vnd.github+json");
+                    req.send();
+                })(list[i]);
         }
     }
 
     // Only when the About tab is shown: no network requests just for opening Settings.
-    Component.onCompleted: if (visible) maybeRefresh()
-    onVisibleChanged: if (visible) maybeRefresh()
+    Component.onCompleted: if (visible)
+        maybeRefresh()
+    onVisibleChanged: if (visible)
+        maybeRefresh()
 
     Layout.fillWidth: true
     spacing: 16
@@ -235,7 +236,12 @@ ColumnLayout {
         border.color: theme.outlineAlpha(theme.borderSubtle)
         implicitHeight: heroCol.implicitHeight + (root.isCompact ? 36 : 56)
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+        Behavior on color {
+            enabled: theme.animate
+            ColorAnimation {
+                duration: theme.durationNormal
+            }
+        }
 
         ColumnLayout {
             id: heroCol
@@ -290,9 +296,7 @@ ColumnLayout {
                         Text {
                             id: verTxt
                             anchors.centerIn: parent
-                            text: root.updateStatus.label.indexOf("Nightly") === 0
-                                ? root.updateStatus.label
-                                : qsTr("Version %1").arg(root.updateStatus.label || Qt.application.version)
+                            text: root.updateStatus.label.indexOf("Nightly") === 0 ? root.updateStatus.label : qsTr("Version %1").arg(root.updateStatus.label || Qt.application.version)
                             color: theme.secondaryContainerFg
                             font.pixelSize: theme.fs(11)
                             font.bold: true
@@ -321,18 +325,29 @@ ColumnLayout {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredHeight: implicitHeight
                 buttons: [
-                    { text: qsTr("Repository"), icon: "github-logo", variant: "filled" },
-                    { text: qsTr("Website"), icon: "globe", variant: "filled" },
-                    { text: qsTr("Discord"), icon: "discord-logo", variant: "filled" },
-                    { text: qsTr("Report an issue"), icon: "bug", variant: "tonal" }
+                    {
+                        text: qsTr("Repository"),
+                        icon: "github-logo",
+                        variant: "filled"
+                    },
+                    {
+                        text: qsTr("Website"),
+                        icon: "globe",
+                        variant: "filled"
+                    },
+                    {
+                        text: qsTr("Discord"),
+                        icon: "discord-logo",
+                        variant: "filled"
+                    },
+                    {
+                        text: qsTr("Report an issue"),
+                        icon: "bug",
+                        variant: "tonal"
+                    }
                 ]
-                onClicked: function(index) {
-                    Qt.openUrlExternally([
-                        root.repoUrl,
-                        root.siteUrl,
-                        root.discordUrl,
-                        root.repoUrl + "/issues/new?template=bug_report.md"
-                    ][index]);
+                onClicked: function (index) {
+                    Qt.openUrlExternally([root.repoUrl, root.siteUrl, root.discordUrl, root.repoUrl + "/issues/new?template=bug_report.md"][index]);
                 }
             }
         }
@@ -341,9 +356,7 @@ ColumnLayout {
     SettingCard {
         visible: root.matchUpdates
         title: qsTr("Updates")
-        subtitle: root.updateUnsupported
-            ? qsTr("Updated outside Loaf")
-            : qsTr("Loaf checks GitHub for new builds and installs them for the next launch")
+        subtitle: root.updateUnsupported ? qsTr("Updated outside Loaf") : qsTr("Loaf checks GitHub for new builds and installs them for the next launch")
         icon: "arrow-clockwise"
 
         // Shown instead of the controls when another tool owns this install.
@@ -373,49 +386,50 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 0
 
-        SettingRow {
-            icon: "download-simple"
-            title: root.updateStatus.label || qsTr("Loaf")
-            subtitle: root.updateStatus.message || qsTr("Not checked yet")
+            SettingRow {
+                icon: "download-simple"
+                title: root.updateStatus.label || qsTr("Loaf")
+                subtitle: root.updateStatus.message || qsTr("Not checked yet")
 
-            LoafButton {
-                visible: root.updateStatus.state !== "ready"
-                enabled: !root.updateBusy && root.updateStatus.state !== "managed"
-                variant: root.updateStatus.state === "available" ? "filled" : "tonal"
-                icon: root.updateStatus.state === "available" ? "download-simple" : "arrow-clockwise"
-                text: root.updateStatus.state === "available" ? qsTr("Install update") : (root.updateBusy ? qsTr("Checking…") : qsTr("Check for updates"))
-                onClicked: root.checkForUpdates(root.updateStatus.state === "available")
-            }
-        }
-
-        SettingDivider { }
-
-        SettingRow {
-            icon: "arrow-circle-down"
-            title: qsTr("Update automatically")
-            subtitle: qsTr("Download new builds in the background and use them on the next launch")
-
-            LoafSwitch {
-                checked: typeof core !== "undefined" && core ? core.get_setting("autoUpdate") !== "false" : true
-                onToggled: if (typeof core !== "undefined" && core) core.set_setting("autoUpdate", checked ? "true" : "false")
-            }
-        }
-
-        SettingDivider { }
-
-        SettingRow {
-            icon: "git-branch"
-            title: qsTr("Follow nightly builds")
-            subtitle: qsTr("Use the rolling nightly instead of tagged releases")
-
-            LoafSwitch {
-                checked: root.updateStatus.channel === "nightly"
-                onToggled: {
-                    core.set_setting("updateChannel", checked ? "nightly" : "stable");
-                    root.checkForUpdates(false);
+                LoafButton {
+                    visible: root.updateStatus.state !== "ready"
+                    enabled: !root.updateBusy && root.updateStatus.state !== "managed"
+                    variant: root.updateStatus.state === "available" ? "filled" : "tonal"
+                    icon: root.updateStatus.state === "available" ? "download-simple" : "arrow-clockwise"
+                    text: root.updateStatus.state === "available" ? qsTr("Install update") : (root.updateBusy ? qsTr("Checking…") : qsTr("Check for updates"))
+                    onClicked: root.checkForUpdates(root.updateStatus.state === "available")
                 }
             }
-        }
+
+            SettingDivider {}
+
+            SettingRow {
+                icon: "arrow-circle-down"
+                title: qsTr("Update automatically")
+                subtitle: qsTr("Download new builds in the background and use them on the next launch")
+
+                LoafSwitch {
+                    checked: typeof core !== "undefined" && core ? core.get_setting("autoUpdate") !== "false" : true
+                    onToggled: if (typeof core !== "undefined" && core)
+                        core.set_setting("autoUpdate", checked ? "true" : "false")
+                }
+            }
+
+            SettingDivider {}
+
+            SettingRow {
+                icon: "git-branch"
+                title: qsTr("Follow nightly builds")
+                subtitle: qsTr("Use the rolling nightly instead of tagged releases")
+
+                LoafSwitch {
+                    checked: root.updateStatus.channel === "nightly"
+                    onToggled: {
+                        core.set_setting("updateChannel", checked ? "nightly" : "stable");
+                        root.checkForUpdates(false);
+                    }
+                }
+            }
         }
     }
 
@@ -427,11 +441,7 @@ ColumnLayout {
 
         Text {
             Layout.fillWidth: true
-            text: root.contributorsLoading
-                ? qsTr("Loading contributors…")
-                : (root.contributors.length > 0
-                    ? qsTr("%n contributor(s)", "", root.contributors.length)
-                    : (root.contributorsError.length > 0 ? root.contributorsError : qsTr("No contributors listed yet.")))
+            text: root.contributorsLoading ? qsTr("Loading contributors…") : (root.contributors.length > 0 ? qsTr("%n contributor(s)", "", root.contributors.length) : (root.contributorsError.length > 0 ? root.contributorsError : qsTr("No contributors listed yet.")))
             color: theme.textMuted
             font.pixelSize: theme.fs(12)
             wrapMode: Text.Wrap
@@ -448,8 +458,7 @@ ColumnLayout {
                     required property var modelData
 
                     readonly property bool hovered: chipMouse.containsMouse
-                    readonly property string displayName: (modelData.name && modelData.name.length > 0)
-                        ? modelData.name : modelData.login
+                    readonly property string displayName: (modelData.name && modelData.name.length > 0) ? modelData.name : modelData.login
 
                     width: chipRow.implicitWidth + 24
                     height: 46
@@ -459,9 +468,25 @@ ColumnLayout {
                     border.color: hovered ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
                     scale: chipMouse.pressed ? 0.97 : (hovered ? 1.03 : 1.0)
 
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                    Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on color {
+                        enabled: theme.animate
+                        ColorAnimation {
+                            duration: theme.durationFast
+                        }
+                    }
+                    Behavior on border.color {
+                        enabled: theme.animate
+                        ColorAnimation {
+                            duration: theme.durationFast
+                        }
+                    }
+                    Behavior on scale {
+                        enabled: theme.animate
+                        SpringAnimation {
+                            spring: theme.springFast
+                            damping: theme.springFastDamping
+                        }
+                    }
 
                     Accessible.role: Accessible.Link
                     Accessible.name: displayName
@@ -496,8 +521,10 @@ ColumnLayout {
                             RoundedImage {
                                 anchors.fill: parent
                                 source: modelData.avatar || ""
+                                sourceSize.width: 56
+                                sourceSize.height: 56
                                 cornerRadius: width / 2
-                                lowPower: !theme.animate
+                                lowPower: theme.lowPower || GraphicsInfo.api === GraphicsInfo.Software
                                 visible: (modelData.avatar || "").length > 0
                             }
                         }
@@ -509,7 +536,12 @@ ColumnLayout {
                             font.pixelSize: theme.fs(12)
                             font.bold: hovered
 
-                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                            Behavior on color {
+                                enabled: theme.animate
+                                ColorAnimation {
+                                    duration: theme.durationFast
+                                }
+                            }
                         }
                     }
 

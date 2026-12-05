@@ -2,8 +2,10 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic as Basic
 import M3Shapes
-import Loaf
-import "shaders"
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
+import Loaf.Shaders
 
 // Bottom-right progress pill for running file operations; click to expand
 // the list, each entry can be cancelled.
@@ -29,7 +31,11 @@ Item {
             expanded = false;
         }
     }
-    Timer { id: showDelay; interval: 350; onTriggered: panel.shown = panel.ops.length > 0 }
+    Timer {
+        id: showDelay
+        interval: 350
+        onTriggered: panel.shown = panel.ops.length > 0
+    }
 
     visible: shown
     width: expanded ? 340 : pill.implicitWidth + 32
@@ -53,31 +59,15 @@ Item {
         spacing: 12
 
         Item {
-            width: 24; height: 24
+            width: 24
+            height: 24
 
-            // M3 Expressive loading indicator: a small shape that keeps
-            // morphing through the official sequence and turning while work
-            // runs; the ring around it still shows real progress.
-            MaterialShape {
+            ExpressiveSpinner {
                 id: loadingShape
                 anchors.centerIn: parent
-                width: 12; height: 12
-                readonly property var sequence: [MaterialShape.SoftBurst, MaterialShape.Cookie9Sided,
-                    MaterialShape.Pentagon, MaterialShape.Pill, MaterialShape.Sunny,
-                    MaterialShape.Cookie4Sided, MaterialShape.Oval]
-                property int step: 0
-                shape: sequence[step]
-                color: theme.primary
-                animationDuration: theme.animate ? 650 : 0
-                Timer {
-                    interval: 650; repeat: true
-                    running: panel.visible && panel.ops.length > 0 && theme.animate
-                    onTriggered: loadingShape.step = (loadingShape.step + 1) % loadingShape.sequence.length
-                }
-                RotationAnimator on rotation {
-                    running: panel.visible && panel.ops.length > 0 && theme.animate
-                    from: 0; to: 360; duration: 4550; loops: Animation.Infinite
-                }
+                width: 12
+                height: 12
+                running: panel.visible && !panel.expanded && panel.ops.length > 0
             }
 
             CircularProgress {
@@ -87,11 +77,14 @@ Item {
                 trackColor: theme.outlineAlpha(theme.outlineVariant)
                 activeColor: theme.primary
                 thickness: 3
-                lowPower: !theme.animate
+                lowPower: theme.lowPower || GraphicsInfo.api === GraphicsInfo.Software
 
                 RotationAnimator on rotation {
-                    running: panel.visible && ring.progress < 0 && theme.animate
-                    from: 0; to: 360; duration: 1000; loops: Animation.Infinite
+                    running: panel.visible && !panel.expanded && ring.progress < 0 && theme.animate
+                    from: 0
+                    to: 360
+                    duration: 1000
+                    loops: Animation.Infinite
                 }
             }
         }
@@ -135,8 +128,19 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
-            Text { text: qsTr("Operations"); color: theme.textMain; font.pixelSize: theme.fs(13); font.bold: true; Layout.fillWidth: true }
-            LoafButton { icon: "caret-down"; variant: "text"; onClicked: panel.expanded = false; Accessible.name: qsTr("Collapse") }
+            Text {
+                text: qsTr("Operations")
+                color: theme.textMain
+                font.pixelSize: theme.fs(13)
+                font.bold: true
+                Layout.fillWidth: true
+            }
+            LoafButton {
+                icon: "caret-down"
+                variant: "text"
+                onClicked: panel.expanded = false
+                Accessible.name: qsTr("Collapse")
+            }
         }
 
         Repeater {
@@ -183,7 +187,9 @@ Item {
                         Layout.fillWidth: true
                     }
                     Text {
-                        text: [modelData.speed, modelData.eta].filter(function(s) { return s && s.length > 0; }).join("  ·  ")
+                        text: [modelData.speed, modelData.eta].filter(function (s) {
+                            return s && s.length > 0;
+                        }).join("  ·  ")
                         visible: text.length > 0
                         color: theme.textMuted
                         font.family: theme.fontFamily

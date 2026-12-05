@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
 
 // LoafButton -- Material 3 Expressive button.
 // variant: "text" | "filled" | "tonal" | "outlined" | "elevated" | "danger"
@@ -14,22 +15,38 @@ Item {
     property string accessibleName: ""
     // Hover label shown after the shared tooltip delay; empty keeps it silent.
     property string tooltipText: ""
+    Accessible.role: Accessible.Button
     Accessible.name: accessibleName.length > 0 ? accessibleName : (text.length > 0 ? text : icon)
+    Accessible.onPressAction: root.clicked()
+
+    activeFocusOnTab: enabled
+    Keys.onSpacePressed: function (event) {
+        root.clicked();
+        event.accepted = true;
+    }
+    Keys.onReturnPressed: function (event) {
+        root.clicked();
+        event.accepted = true;
+    }
+    Keys.onEnterPressed: function (event) {
+        root.clicked();
+        event.accepted = true;
+    }
 
     // Hover signals for callers that want their own hover handling (e.g.
     // tooltip wiring from outside this file).
-    signal hoverEntered()
-    signal hoverExited()
+    signal hoverEntered
+    signal hoverExited
 
-    signal clicked()
+    signal clicked
 
     readonly property bool iconOnly: text.length === 0
     readonly property alias containsMouse: mouse.containsMouse
     readonly property alias hovered: mouse.containsMouse
 
-    implicitHeight: 34
-    implicitWidth: iconOnly ? 34 : (contentRow.implicitWidth + 28)
-    Layout.preferredHeight: 34
+    implicitHeight: Math.max(34, Math.round(theme.fs(13) * 2.0 + 10))
+    implicitWidth: iconOnly ? implicitHeight : (contentRow.implicitWidth + 28)
+    Layout.preferredHeight: implicitHeight
     Layout.preferredWidth: implicitWidth
 
     opacity: enabled ? 1.0 : 0.45
@@ -41,31 +58,46 @@ Item {
 
     readonly property color bgColor: {
         switch (variant) {
-        case "filled": return theme.primary;
-        case "tonal": return theme.secondaryContainer;
-        case "elevated": return theme.surfaceContainerLow;
-        case "danger": return theme.dangerContainer;
-        case "outlined": return "transparent";
-        default: return "transparent";
+        case "filled":
+            return theme.primary;
+        case "tonal":
+            return theme.secondaryContainer;
+        case "elevated":
+            return theme.surfaceContainerLow;
+        case "danger":
+            return theme.dangerContainer;
+        case "outlined":
+            return "transparent";
+        default:
+            return "transparent";
         }
     }
 
     readonly property color fgColor: {
         switch (variant) {
-        case "filled": return theme.primaryFg;
-        case "tonal": return theme.secondaryContainerFg;
-        case "danger": return theme.danger;
-        default: return theme.textMain;
+        case "filled":
+            return theme.primaryFg;
+        case "tonal":
+            return theme.secondaryContainerFg;
+        case "danger":
+            return theme.danger;
+        default:
+            return theme.textMain;
         }
     }
 
     readonly property color hoverBg: {
         switch (variant) {
-        case "filled": return Qt.lighter(theme.primary, 1.12);
-        case "tonal": return Qt.lighter(theme.secondaryContainer, 1.12);
-        case "danger": return Qt.lighter(theme.dangerContainer, 1.12);
-        case "elevated": return theme.hoverOverlay;
-        default: return theme.hoverOverlay;
+        case "filled":
+            return Qt.lighter(theme.primary, 1.12);
+        case "tonal":
+            return Qt.lighter(theme.secondaryContainer, 1.12);
+        case "danger":
+            return Qt.lighter(theme.dangerContainer, 1.12);
+        case "elevated":
+            return theme.hoverOverlay;
+        default:
+            return theme.hoverOverlay;
         }
     }
 
@@ -77,7 +109,13 @@ Item {
         anchors.leftMargin: 1
         anchors.rightMargin: 1
         radius: root.cornerRadius
-        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+        Behavior on radius {
+            enabled: theme.animate
+            SpringAnimation {
+                spring: theme.springFast
+                damping: theme.springFastDamping
+            }
+        }
         color: theme.outlineVariant
         opacity: 0.55
     }
@@ -87,11 +125,22 @@ Item {
         anchors.fill: parent
         radius: root.cornerRadius
         color: mouse.containsMouse ? root.hoverBg : root.bgColor
-        border.width: root.variant === "outlined" ? 1 : 0
-        border.color: theme.outlineAlpha(theme.outline)
+        border.width: root.activeFocus ? 2 : (root.variant === "outlined" ? 1 : 0)
+        border.color: root.activeFocus ? theme.primary : theme.outlineAlpha(theme.outline)
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: 120 } }
-        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+        Behavior on color {
+            enabled: theme.animate
+            ColorAnimation {
+                duration: 120
+            }
+        }
+        Behavior on radius {
+            enabled: theme.animate
+            SpringAnimation {
+                spring: theme.springFast
+                damping: theme.springFastDamping
+            }
+        }
     }
 
     RowLayout {
@@ -126,12 +175,12 @@ Item {
         onEntered: {
             root.hoverEntered();
             if (root.tooltipText.length > 0 && typeof tooltip !== "undefined")
-                tooltip.show(root, root.tooltipText)
+                tooltip.show(root, root.tooltipText);
         }
         onExited: {
             root.hoverExited();
             if (typeof tooltip !== "undefined")
-                tooltip.hide(root)
+                tooltip.hide(root);
         }
         onClicked: root.clicked()
     }

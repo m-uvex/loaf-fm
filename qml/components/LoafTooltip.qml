@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
-import Loaf
+import Loaf.Core
+import Loaf.Theme
 
 // LoafTooltip -- the one hover tooltip used across the app.
 //
@@ -71,8 +72,8 @@ Item {
         var p = t.mapToItem(null, 0, 0);
         var gap = 8;
         var margin = 8;
-        var winW = (typeof window !== "undefined" && window && window.width > 0) ? window.width : 1920;
-        var winH = (typeof window !== "undefined" && window && window.height > 0) ? window.height : 1080;
+        var winW = (tip.Window.window && tip.Window.window.width > 0) ? tip.Window.window.width : 1920;
+        var winH = (tip.Window.window && tip.Window.window.height > 0) ? tip.Window.window.height : 1080;
 
         var tx = p.x + t.width / 2 - tip.width / 2;
         var ty = p.y + t.height + gap;
@@ -98,11 +99,18 @@ Item {
 
     Behavior on opacity {
         enabled: theme.animate
-        NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
+        NumberAnimation {
+            duration: 130
+            easing.type: Easing.OutCubic
+        }
     }
     Behavior on scale {
         enabled: theme.animate
-        NumberAnimation { duration: 190; easing.type: Easing.OutBack; easing.overshoot: 1.3 }
+        NumberAnimation {
+            duration: 190
+            easing.type: Easing.OutBack
+            easing.overshoot: 1.3
+        }
     }
 
     // Soft drop shadow, offset like every other elevated surface.
@@ -123,8 +131,18 @@ Item {
         border.width: 1
         border.color: theme.outlineAlpha(theme.outlineVariant)
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
-        Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+        Behavior on color {
+            enabled: theme.animate
+            ColorAnimation {
+                duration: theme.durationNormal
+            }
+        }
+        Behavior on border.color {
+            enabled: theme.animate
+            ColorAnimation {
+                duration: theme.durationNormal
+            }
+        }
     }
 
     Text {

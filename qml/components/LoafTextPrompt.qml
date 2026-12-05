@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
 
 // LoafTextPrompt -- single-line text input dialog.
 LoafDialog {
@@ -14,7 +15,7 @@ LoafDialog {
     property bool selectBasename: false
 
     signal accepted(string text)
-    signal cancelled()
+    signal cancelled
 
     function accept() {
         prompt.accepted(field.text);
@@ -68,7 +69,12 @@ LoafDialog {
             border.width: field.activeFocus ? 2 : 1
             border.color: field.activeFocus ? theme.primary : theme.outlineAlpha(theme.borderSubtle)
 
-            Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: 120 } }
+            Behavior on border.color {
+                enabled: theme.animate
+                ColorAnimation {
+                    duration: 120
+                }
+            }
         }
 
         onAccepted: prompt.accept()
@@ -83,7 +89,9 @@ LoafDialog {
         Layout.fillWidth: true
         spacing: 8
 
-        Item { Layout.fillWidth: true }
+        Item {
+            Layout.fillWidth: true
+        }
 
         LoafButton {
             text: qsTr("Cancel")

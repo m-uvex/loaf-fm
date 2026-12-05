@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 ColumnLayout {
     id: root
@@ -8,16 +10,7 @@ ColumnLayout {
     property string searchQuery: ""
 
     function matches(keywords) {
-        if (!searchQuery || searchQuery.trim().length === 0) return true;
-        var q = searchQuery.toLowerCase().trim();
-        var parts = q.split(/\s+/);
-        var kw = keywords.toLowerCase();
-        for (var i = 0; i < parts.length; ++i) {
-            if (parts[i].length > 0 && kw.indexOf(parts[i]) === -1) {
-                return false;
-            }
-        }
-        return true;
+        return SettingsSearch.matches(searchQuery, keywords);
     }
 
     readonly property bool matchTheme: matches(qsTr("theme appearance light dark auto mode color scheme"))
@@ -32,19 +25,41 @@ ColumnLayout {
     readonly property bool matchMenus: matches(qsTr("menus context menu right click sidebar customize places navigation layout minimal"))
 
     readonly property var paletteOptions: [
-        { id: "wallpaper", label: qsTr("Wallpaper") },
-        { id: "lavender", label: qsTr("Loaf Violet") },
-        { id: "amber", label: qsTr("Loaf Amber") },
-        { id: "catppuccin", label: qsTr("Catppuccin") },
-        { id: "nord", label: qsTr("Nord") },
-        { id: "tokyonight", label: qsTr("Tokyo Night") },
-        { id: "gruvbox", label: qsTr("Gruvbox") },
-        { id: "rosepine", label: qsTr("Rosé Pine") }
+        {
+            id: "wallpaper",
+            label: qsTr("Wallpaper")
+        },
+        {
+            id: "lavender",
+            label: qsTr("Loaf Violet")
+        },
+        {
+            id: "amber",
+            label: qsTr("Loaf Amber")
+        },
+        {
+            id: "catppuccin",
+            label: qsTr("Catppuccin")
+        },
+        {
+            id: "nord",
+            label: qsTr("Nord")
+        },
+        {
+            id: "tokyonight",
+            label: qsTr("Tokyo Night")
+        },
+        {
+            id: "gruvbox",
+            label: qsTr("Gruvbox")
+        },
+        {
+            id: "rosepine",
+            label: qsTr("Rosé Pine")
+        }
     ]
 
-    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchTheme ? 1 : 0) + (matchPalette ? 1 : 0) + (matchOpacity ? 1 : 0) + (matchOutlines ? 1 : 0) + (matchCorners ? 1 : 0) + (matchIconStyle ? 1 : 0) + (matchIconWeight ? 1 : 0) + (matchIconColor ? 1 : 0) + (matchTopBar ? 1 : 0) + (matchMenus ? 1 : 0))
-        : 0
+    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0) ? ((matchTheme ? 1 : 0) + (matchPalette ? 1 : 0) + (matchOpacity ? 1 : 0) + (matchOutlines ? 1 : 0) + (matchCorners ? 1 : 0) + (matchIconStyle ? 1 : 0) + (matchIconWeight ? 1 : 0) + (matchIconColor ? 1 : 0) + (matchTopBar ? 1 : 0) + (matchMenus ? 1 : 0)) : 0
 
     Layout.fillWidth: true
     spacing: 16
@@ -65,16 +80,32 @@ ColumnLayout {
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
-                    { value: "auto", label: qsTr("Auto"), icon: "circle-half" },
-                    { value: "light", label: qsTr("Light"), icon: "sun" },
-                    { value: "dark", label: qsTr("Dark"), icon: "moon" }
+                    {
+                        value: "auto",
+                        label: qsTr("Auto"),
+                        icon: "circle-half"
+                    },
+                    {
+                        value: "light",
+                        label: qsTr("Light"),
+                        icon: "sun"
+                    },
+                    {
+                        value: "dark",
+                        label: qsTr("Dark"),
+                        icon: "moon"
+                    }
                 ]
                 value: theme.themeMode
-                onSelected: function(v) { theme.themeMode = v; }
+                onSelected: function (v) {
+                    theme.themeMode = v;
+                }
             }
         }
 
-        SettingDivider { visible: schemeRow.visible && root.matchPalette }
+        SettingDivider {
+            visible: schemeRow.visible && root.matchPalette
+        }
 
         SettingRow {
             id: paletteRow
@@ -83,7 +114,8 @@ ColumnLayout {
             title: qsTr("Accent palette")
             subtitle: {
                 for (var i = 0; i < root.paletteOptions.length; ++i)
-                    if (root.paletteOptions[i].id === theme.accentName) return root.paletteOptions[i].label;
+                    if (root.paletteOptions[i].id === theme.accentName)
+                        return root.paletteOptions[i].label;
                 return "";
             }
 
@@ -104,8 +136,7 @@ ColumnLayout {
                         height: 32
                         readonly property var pal: theme.palettes[modelData.id] || theme.palettes["lavender"]
                         readonly property bool isSelected: theme.accentName === modelData.id
-                        readonly property color primaryColor: modelData.id === "wallpaper" && isSelected
-                            ? theme.primary : (theme.isDark ? pal.darkPrimary : pal.lightPrimary)
+                        readonly property color primaryColor: modelData.id === "wallpaper" && isSelected ? theme.primary : (theme.isDark ? pal.darkPrimary : pal.lightPrimary)
                         readonly property color surfaceColor: theme.isDark ? pal.darkSurfaceHighest : pal.lightSurfaceHighest
 
                         // Selection ring sits outside the swatch.
@@ -118,7 +149,12 @@ ColumnLayout {
                             border.width: 2
                             border.color: theme.primary
                             opacity: palSwatch.isSelected ? 1 : 0
-                            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                            Behavior on opacity {
+                                enabled: theme.animate
+                                NumberAnimation {
+                                    duration: theme.durationFast
+                                }
+                            }
                         }
 
                         Rectangle {
@@ -128,7 +164,13 @@ ColumnLayout {
                             border.width: 1
                             border.color: theme.outlineAlpha(theme.outlineVariant)
                             scale: palMouse.pressed ? 0.9 : (palMouse.containsMouse ? 1.08 : 1.0)
-                            Behavior on scale { enabled: theme.animate; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                            Behavior on scale {
+                                enabled: theme.animate
+                                NumberAnimation {
+                                    duration: 120
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
 
                             Rectangle {
                                 anchors.centerIn: parent
@@ -152,8 +194,10 @@ ColumnLayout {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onEntered: if (typeof tooltip !== "undefined") tooltip.show(palMouse, modelData.label)
-                            onExited: if (typeof tooltip !== "undefined") tooltip.hide(palMouse)
+                            onEntered: if (typeof tooltip !== "undefined")
+                                tooltip.show(palMouse, modelData.label)
+                            onExited: if (typeof tooltip !== "undefined")
+                                tooltip.hide(palMouse)
                             onClicked: theme.accentName = modelData.id
                         }
                         Accessible.role: Accessible.RadioButton
@@ -176,11 +220,7 @@ ColumnLayout {
             visible: root.matchOpacity
             icon: "drop"
             title: qsTr("Background opacity")
-            subtitle: theme.lowPower
-                ? qsTr("Disabled in low-power mode")
-                : (theme.backgroundOpacity < 0.999 && !NativeBridge.alphaBuffer
-                    ? qsTr("Restart Loaf to apply transparency")
-                    : qsTr("Lets the desktop show through"))
+            subtitle: theme.lowPower ? qsTr("Disabled in low-power mode") : (theme.backgroundOpacity < 0.999 && !NativeBridge.alphaBuffer ? qsTr("Restart Loaf to apply transparency") : qsTr("Lets the desktop show through"))
 
             LoafSlider {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
@@ -191,19 +231,21 @@ ColumnLayout {
                 enabled: !theme.lowPower
                 formatPercent: true
                 accessibleName: qsTr("Background opacity")
-                onMoved: function(v) { theme.backgroundOpacity = v; }
+                onMoved: function (v) {
+                    theme.backgroundOpacity = v;
+                }
             }
         }
 
-        SettingDivider { visible: root.matchOpacity }
+        SettingDivider {
+            visible: root.matchOpacity
+        }
 
         SettingRow {
             visible: root.matchOpacity
             icon: "square-half"
             title: qsTr("Panel backing opacity")
-            subtitle: theme.lowPower
-                ? qsTr("Disabled in low-power mode")
-                : qsTr("Also used for menus")
+            subtitle: theme.lowPower ? qsTr("Disabled in low-power mode") : qsTr("Also used for menus")
 
             LoafSlider {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
@@ -214,11 +256,15 @@ ColumnLayout {
                 enabled: !theme.lowPower
                 formatPercent: true
                 accessibleName: qsTr("Panel backing opacity")
-                onMoved: function(v) { theme.panelOpacity = v; }
+                onMoved: function (v) {
+                    theme.panelOpacity = v;
+                }
             }
         }
 
-        SettingDivider { visible: root.matchOpacity && root.matchOutlines }
+        SettingDivider {
+            visible: root.matchOpacity && root.matchOutlines
+        }
 
         SettingRow {
             visible: root.matchOutlines
@@ -234,14 +280,17 @@ ColumnLayout {
                 value: theme.showOutlines ? theme.outlineIntensity : 0
                 customValueText: value <= 0 ? qsTr("Off") : Math.round(value) + "%"
                 accessibleName: qsTr("Outlines")
-                onMoved: function(v) {
+                onMoved: function (v) {
                     theme.showOutlines = v > 0;
-                    if (v > 0) theme.outlineIntensity = Math.max(10, v);
+                    if (v > 0)
+                        theme.outlineIntensity = Math.max(10, v);
                 }
             }
         }
 
-        SettingDivider { visible: (root.matchOpacity || root.matchOutlines) && root.matchCorners }
+        SettingDivider {
+            visible: (root.matchOpacity || root.matchOutlines) && root.matchCorners
+        }
 
         SettingRow {
             visible: root.matchCorners
@@ -257,7 +306,9 @@ ColumnLayout {
                 value: theme.cornerRadius
                 customValueText: theme.cornerRadius + " px"
                 accessibleName: qsTr("Corner radius")
-                onMoved: function(v) { theme.cornerRadius = Math.round(v); }
+                onMoved: function (v) {
+                    theme.cornerRadius = Math.round(v);
+                }
             }
         }
     }
@@ -277,13 +328,29 @@ ColumnLayout {
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
-                    { value: "phosphor", label: qsTr("Phosphor"), icon: "sparkle" },
-                    { value: "system", label: qsTr("System"), icon: "desktop" },
-                    { value: "adwaita", label: qsTr("Adwaita"), icon: "app-window" },
-                    { value: "custom", label: qsTr("Custom"), icon: "palette" }
+                    {
+                        value: "phosphor",
+                        label: qsTr("Phosphor"),
+                        icon: "sparkle"
+                    },
+                    {
+                        value: "system",
+                        label: qsTr("System"),
+                        icon: "desktop"
+                    },
+                    {
+                        value: "adwaita",
+                        label: qsTr("Adwaita"),
+                        icon: "app-window"
+                    },
+                    {
+                        value: "custom",
+                        label: qsTr("Custom"),
+                        icon: "palette"
+                    }
                 ]
                 value: theme.iconSource
-                onSelected: function(v) {
+                onSelected: function (v) {
                     if (v === "custom" && theme.customIconTheme.length === 0 && typeof core !== "undefined" && core) {
                         theme.customIconTheme = core.icon_theme;
                     }
@@ -300,17 +367,23 @@ ColumnLayout {
             LoafSelect {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 260
                 accessibleName: qsTr("Icon theme")
-                options: (theme.iconSource === "custom" && typeof core !== "undefined" && core)
-                    ? JSON.parse(core.icon_themes_json() || "[]").map(function (t) {
-                        return { value: t.id, label: t.name, iconUrl: core.resolve_icon(t.id, "folder") };
-                    })
-                    : []
+                options: (theme.iconSource === "custom" && typeof core !== "undefined" && core) ? JSON.parse(core.icon_themes_json() || "[]").map(function (t) {
+                    return {
+                        value: t.id,
+                        label: t.name,
+                        iconUrl: core.resolve_icon(t.id, "folder")
+                    };
+                }) : []
                 value: theme.customIconTheme
-                onSelected: function (v) { theme.customIconTheme = v; }
+                onSelected: function (v) {
+                    theme.customIconTheme = v;
+                }
             }
         }
 
-        SettingDivider { visible: theme.showExperimentalIcons && root.matchIconStyle && theme.iconSource === "phosphor" && root.matchIconWeight }
+        SettingDivider {
+            visible: theme.showExperimentalIcons && root.matchIconStyle && theme.iconSource === "phosphor" && root.matchIconWeight
+        }
 
         // Icon weight only shows when Phosphor is active (system icons do not have variable weight)
         SettingRow {
@@ -322,20 +395,46 @@ ColumnLayout {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     //: Short label for Thin icon weight. Must stay short.
-                    { value: "thin", label: qsTr("Thin"), shortLabel: qsTr("Th") },
+                    {
+                        value: "thin",
+                        label: qsTr("Thin"),
+                        shortLabel: qsTr("Th")
+                    },
                     //: Short label for Light icon weight. Must stay short.
-                    { value: "light", label: qsTr("Light"), shortLabel: qsTr("Lt") },
+                    {
+                        value: "light",
+                        label: qsTr("Light"),
+                        shortLabel: qsTr("Lt")
+                    },
                     //: Short label for Regular icon weight. Must stay short.
-                    { value: "regular", label: qsTr("Regular"), shortLabel: qsTr("Reg") },
+                    {
+                        value: "regular",
+                        label: qsTr("Regular"),
+                        shortLabel: qsTr("Reg")
+                    },
                     //: Short label for Bold icon weight. Must stay short.
-                    { value: "bold", label: qsTr("Bold"), shortLabel: qsTr("Bd") },
+                    {
+                        value: "bold",
+                        label: qsTr("Bold"),
+                        shortLabel: qsTr("Bd")
+                    },
                     //: Short label for Fill icon weight. Must stay short.
-                    { value: "fill", label: qsTr("Fill"), shortLabel: qsTr("Fil") },
+                    {
+                        value: "fill",
+                        label: qsTr("Fill"),
+                        shortLabel: qsTr("Fil")
+                    },
                     //: Short label for Duotone icon weight. Must stay short.
-                    { value: "duotone", label: qsTr("Duotone"), shortLabel: qsTr("Duo") }
+                    {
+                        value: "duotone",
+                        label: qsTr("Duotone"),
+                        shortLabel: qsTr("Duo")
+                    }
                 ]
                 value: theme.phosphorWeight
-                onSelected: function(v) { theme.phosphorWeight = v; }
+                onSelected: function (v) {
+                    theme.phosphorWeight = v;
+                }
             }
         }
 
@@ -348,17 +447,41 @@ ColumnLayout {
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
-                    { value: "all", label: qsTr("All"), shortLabel: "All", icon: "shapes" },
-                    { value: "none", label: qsTr("None"), shortLabel: "Non", icon: "minus" },
-                    { value: "files", label: qsTr("Files"), shortLabel: "Fil", icon: "file" },
-                    { value: "folders", label: qsTr("Folders"), shortLabel: "Fld", icon: "folder" }
+                    {
+                        value: "all",
+                        label: qsTr("All"),
+                        shortLabel: "All",
+                        icon: "shapes"
+                    },
+                    {
+                        value: "none",
+                        label: qsTr("None"),
+                        shortLabel: "Non",
+                        icon: "minus"
+                    },
+                    {
+                        value: "files",
+                        label: qsTr("Files"),
+                        shortLabel: "Fil",
+                        icon: "file"
+                    },
+                    {
+                        value: "folders",
+                        label: qsTr("Folders"),
+                        shortLabel: "Fld",
+                        icon: "folder"
+                    }
                 ]
                 value: theme.iconColorMode
-                onSelected: function(v) { theme.iconColorMode = v; }
+                onSelected: function (v) {
+                    theme.iconColorMode = v;
+                }
             }
         }
 
-        SettingDivider { visible: root.matchIconColor && theme.iconColorMode !== "none" }
+        SettingDivider {
+            visible: root.matchIconColor && theme.iconColorMode !== "none"
+        }
 
         // Pick the actual tint swatch; only meaningful when colorizing is on.
         SettingRow {
@@ -372,12 +495,36 @@ ColumnLayout {
 
                 Repeater {
                     model: [
-                        { value: "primary", label: qsTr("Primary"), color: theme.primary },
-                        { value: "secondary", label: qsTr("Secondary"), color: theme.secondaryContainerFg },
-                        { value: "tertiary", label: qsTr("Tertiary"), color: theme.tertiaryContainer },
-                        { value: "danger", label: qsTr("Error"), color: theme.danger },
-                        { value: "textMain", label: qsTr("On Surface"), color: theme.textMain },
-                        { value: "textMuted", label: qsTr("On Surface Variant"), color: theme.textMuted }
+                        {
+                            value: "primary",
+                            label: qsTr("Primary"),
+                            color: theme.primary
+                        },
+                        {
+                            value: "secondary",
+                            label: qsTr("Secondary"),
+                            color: theme.secondaryContainerFg
+                        },
+                        {
+                            value: "tertiary",
+                            label: qsTr("Tertiary"),
+                            color: theme.tertiaryContainer
+                        },
+                        {
+                            value: "danger",
+                            label: qsTr("Error"),
+                            color: theme.danger
+                        },
+                        {
+                            value: "textMain",
+                            label: qsTr("On Surface"),
+                            color: theme.textMain
+                        },
+                        {
+                            value: "textMuted",
+                            label: qsTr("On Surface Variant"),
+                            color: theme.textMuted
+                        }
                     ]
 
                     delegate: Rectangle {
@@ -390,8 +537,19 @@ ColumnLayout {
                         border.color: theme.iconColor === modelData.value ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
                         scale: swatchDotMouse.pressed ? 0.9 : (swatchDotMouse.containsMouse ? 1.12 : 1.0)
 
-                        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                        Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                        Behavior on scale {
+                            enabled: theme.animate
+                            SpringAnimation {
+                                spring: theme.springFast
+                                damping: theme.springFastDamping
+                            }
+                        }
+                        Behavior on border.width {
+                            enabled: theme.animate
+                            NumberAnimation {
+                                duration: theme.durationFast
+                            }
+                        }
 
                         LoafIcon {
                             anchors.centerIn: parent
@@ -406,8 +564,10 @@ ColumnLayout {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onEntered: if (typeof tooltip !== "undefined") tooltip.show(swatchDotMouse, modelData.label)
-                            onExited: if (typeof tooltip !== "undefined") tooltip.hide(swatchDotMouse)
+                            onEntered: if (typeof tooltip !== "undefined")
+                                tooltip.show(swatchDotMouse, modelData.label)
+                            onExited: if (typeof tooltip !== "undefined")
+                                tooltip.hide(swatchDotMouse)
                             onClicked: theme.iconColor = modelData.value
                         }
                     }
@@ -431,14 +591,31 @@ ColumnLayout {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     //: Short label for Automatic toolbar buttons. Must stay short.
-                    { value: "auto", label: qsTr("Automatic"), icon: "arrows-clockwise", shortLabel: qsTr("Auto") },
+                    {
+                        value: "auto",
+                        label: qsTr("Automatic"),
+                        icon: "arrows-clockwise",
+                        shortLabel: qsTr("Auto")
+                    },
                     //: Short label for Always toolbar buttons. Must stay short.
-                    { value: "always", label: qsTr("Always"), icon: "arrow-left", shortLabel: qsTr("Show") },
+                    {
+                        value: "always",
+                        label: qsTr("Always"),
+                        icon: "arrow-left",
+                        shortLabel: qsTr("Show")
+                    },
                     //: Short label for Hidden toolbar buttons. Must stay short.
-                    { value: "hidden", label: qsTr("Hidden"), icon: "eye-slash", shortLabel: qsTr("Hide") }
+                    {
+                        value: "hidden",
+                        label: qsTr("Hidden"),
+                        icon: "eye-slash",
+                        shortLabel: qsTr("Hide")
+                    }
                 ]
                 value: theme.toolbarOperations
-                onSelected: function(v) { theme.toolbarOperations = v; }
+                onSelected: function (v) {
+                    theme.toolbarOperations = v;
+                }
             }
         }
 
@@ -450,7 +627,9 @@ ColumnLayout {
 
             LoafSwitch {
                 checked: theme.showNewTabButton
-                onToggled: function(c) { theme.showNewTabButton = c; }
+                onToggled: function (c) {
+                    theme.showNewTabButton = c;
+                }
             }
         }
 
@@ -462,7 +641,9 @@ ColumnLayout {
 
             LoafSwitch {
                 checked: theme.showNewWindowButton
-                onToggled: function(c) { theme.showNewWindowButton = c; }
+                onToggled: function (c) {
+                    theme.showNewWindowButton = c;
+                }
             }
         }
 
@@ -476,12 +657,24 @@ ColumnLayout {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     //: Short label for Breadcrumbs path bar mode. Must stay short.
-                    { value: "chips", label: qsTr("Breadcrumbs"), icon: "bread", shortLabel: qsTr("Chips") },
+                    {
+                        value: "chips",
+                        label: qsTr("Breadcrumbs"),
+                        icon: "bread",
+                        shortLabel: qsTr("Chips")
+                    },
                     //: Short label for Text Only path bar mode. Must stay short.
-                    { value: "text", label: qsTr("Text Only"), icon: "text-t", shortLabel: qsTr("Text") }
+                    {
+                        value: "text",
+                        label: qsTr("Text Only"),
+                        icon: "text-t",
+                        shortLabel: qsTr("Text")
+                    }
                 ]
                 value: theme.pathBarMode
-                onSelected: function(v) { theme.pathBarMode = v; }
+                onSelected: function (v) {
+                    theme.pathBarMode = v;
+                }
             }
         }
     }
@@ -506,14 +699,29 @@ ColumnLayout {
                 LoafSegmented {
                     segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                     options: [
-                        { value: "full", label: qsTr("Full"), shortLabel: qsTr("Full"), icon: "list-bullets" },
+                        {
+                            value: "full",
+                            label: qsTr("Full"),
+                            shortLabel: qsTr("Full"),
+                            icon: "list-bullets"
+                        },
                         //: Short label for Minimal context menu mode. Must stay short.
-                        { value: "minimal", label: qsTr("Minimal"), shortLabel: qsTr("Min"), icon: "minus" },
+                        {
+                            value: "minimal",
+                            label: qsTr("Minimal"),
+                            shortLabel: qsTr("Min"),
+                            icon: "minus"
+                        },
                         //: Short label for Custom context menu mode. Must stay short.
-                        { value: "custom", label: qsTr("Custom"), shortLabel: qsTr("Edit"), icon: "pencil-simple" }
+                        {
+                            value: "custom",
+                            label: qsTr("Custom"),
+                            shortLabel: qsTr("Edit"),
+                            icon: "pencil-simple"
+                        }
                     ]
                     value: theme.contextMenuMode
-                    onSelected: function(v) {
+                    onSelected: function (v) {
                         theme.contextMenuMode = v;
                         if (v === "custom" && typeof customizeContextMenuDialogLoader !== "undefined") {
                             window.openLazy(customizeContextMenuDialogLoader, "open", []);
@@ -526,12 +734,15 @@ ColumnLayout {
                     text: qsTr("Edit…")
                     icon: "sliders"
                     variant: "tonal"
-                    onClicked: if (typeof customizeContextMenuDialogLoader !== "undefined") window.openLazy(customizeContextMenuDialogLoader, "open", [])
+                    onClicked: if (typeof customizeContextMenuDialogLoader !== "undefined")
+                        window.openLazy(customizeContextMenuDialogLoader, "open", [])
                 }
             }
         }
 
-        SettingDivider { visible: root.matchMenus }
+        SettingDivider {
+            visible: root.matchMenus
+        }
 
         SettingRow {
             visible: root.matchMenus
@@ -542,11 +753,14 @@ ColumnLayout {
                 text: qsTr("Customize Sidebar…")
                 icon: "sliders-horizontal"
                 variant: "tonal"
-                onClicked: if (typeof customizePlacesLoader !== "undefined") window.openLazy(customizePlacesLoader, "open", [])
+                onClicked: if (typeof customizePlacesLoader !== "undefined")
+                    window.openLazy(customizePlacesLoader, "open", [])
             }
         }
 
-        SettingDivider { visible: root.matchMenus }
+        SettingDivider {
+            visible: root.matchMenus
+        }
 
         SettingRow {
             visible: root.matchMenus
@@ -555,7 +769,9 @@ ColumnLayout {
 
             LoafSwitch {
                 checked: theme.sidebarShowInternalDrives
-                onToggled: function(c) { theme.sidebarShowInternalDrives = c; }
+                onToggled: function (c) {
+                    theme.sidebarShowInternalDrives = c;
+                }
             }
         }
     }

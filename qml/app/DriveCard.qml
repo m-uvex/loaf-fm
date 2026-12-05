@@ -1,7 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
 import M3Shapes
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 // DriveCard -- storage drive row for the PC dashboard, built on LoafListRow.
 // drive: { name, label, device, mountpoint, is_external, mounted, fs_type,
@@ -11,7 +13,7 @@ LoafListRow {
 
     property var drive: ({})
 
-    signal mountRequested()
+    signal mountRequested
 
     readonly property var d: root.drive || {}
     readonly property bool isMounted: root.d.mounted !== undefined ? root.d.mounted === true : root.d.is_mounted === true
@@ -23,25 +25,7 @@ LoafListRow {
     readonly property real usage: Math.max(0, Math.min(1, (root.d.percent || 0) / 100))
     readonly property bool almostFull: root.showUsage && root.usage >= 0.9
 
-    function formatBytes(bytes) {
-        var b = Number(bytes) || 0;
-        var gb = 1024 * 1024 * 1024;
-        var tb = 1024 * gb;
-        var mb = 1024 * 1024;
-        if (b >= tb)
-            return (b / tb).toFixed(1) + " TB";
-        if (b >= gb)
-            return (b / gb).toFixed(1) + " GB";
-        if (b >= mb)
-            return (b / mb).toFixed(1) + " MB";
-        if (b > 0)
-            return (b / 1024).toFixed(0) + " KB";
-        return "0 B";
-    }
-
-    icon: root.d.is_locked ? "lock-simple"
-          : (root.d.icon && String(root.d.icon).length > 0 ? root.d.icon
-          : (root.d.is_external === true ? "usb" : "hard-drive"))
+    icon: root.d.is_locked ? "lock-simple" : (root.d.icon && String(root.d.icon).length > 0 ? root.d.icon : (root.d.is_external === true ? "usb" : "hard-drive"))
     title: root.d.name ? theme.resolveRustMessage(root.d.name) : ""
     active: root.isMounted || root.isBrowsable
     danger: root.almostFull
@@ -60,7 +44,7 @@ LoafListRow {
 
     Text {
         visible: root.showUsage
-        text: qsTr("%1 free").arg(root.formatBytes(Math.max(0, root.totalBytes - root.usedBytes)))
+        text: qsTr("%1 free").arg(LoafFormat.formatBytes(Math.max(0, root.totalBytes - root.usedBytes)))
         color: root.almostFull ? theme.danger : theme.textMuted
         font.pixelSize: theme.fs(13)
         font.weight: theme.fontWeight

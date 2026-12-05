@@ -1,7 +1,9 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 // Snackbar for short messages; "undo" messages carry an Undo button.
 Rectangle {
@@ -31,10 +33,26 @@ Rectangle {
     scale: 0.85
     transformOrigin: Item.Center
 
-    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+    Behavior on opacity {
+        enabled: theme.animate
+        NumberAnimation {
+            duration: 200
+            easing.type: Easing.OutCubic
+        }
+    }
+    Behavior on scale {
+        enabled: theme.animate
+        SpringAnimation {
+            spring: theme.springFast
+            damping: theme.springFastDamping
+        }
+    }
 
-    Timer { id: closeTimer; interval: 180; onTriggered: toast.visible = false }
+    Timer {
+        id: closeTimer
+        interval: 180
+        onTriggered: toast.visible = false
+    }
 
     width: Math.min(row.implicitWidth + 32, parent ? parent.width - 40 : 600)
     height: 46
@@ -45,9 +63,17 @@ Rectangle {
     Accessible.role: Accessible.AlertMessage
     Accessible.name: theme.resolveRustMessage(toast.message)
 
-    Timer { id: hideTimer; onTriggered: toast.dismiss() }
+    Timer {
+        id: hideTimer
+        onTriggered: toast.dismiss()
+    }
 
-    HoverHandler { onHoveredChanged: if (hovered) hideTimer.stop(); else hideTimer.restart() }
+    HoverHandler {
+        onHoveredChanged: if (hovered)
+            hideTimer.stop()
+        else
+            hideTimer.restart()
+    }
 
     RowLayout {
         id: row

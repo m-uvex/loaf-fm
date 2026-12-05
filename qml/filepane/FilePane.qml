@@ -1,0 +1,3358 @@
+import QtQuick
+import M3Shapes
+import QtQuick.Controls
+import QtQuick.Layouts
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
+
+// One file view (grid + list) bound to its own LoafEngine model. Used for
+// every tab and for both sides of the split view.
+//
+// Selection is kept by *path* (not row number) so it survives rows being
+// inserted or removed while the folder changes on disk.
+Item {
+    id: pane
+
+    property alias engine: paneEngine
+    readonly property var gridView: gridViewLoader.item
+    readonly property var groupedListView: groupedListViewLoader.item
+    readonly property var listView: listViewLoader.item ? listViewLoader.item.listView : null
+    readonly property var groupedBgMouse: groupedListViewLoader.item ? groupedListViewLoader.item.bgMouse : null
+    readonly property var listBgMouse: listViewLoader.item ? listViewLoader.item.bgMouse : null
+    property bool isActive: true
+    property bool closing: false
+    property bool showHeader: true
+    // Portal picker behavior: folders navigate, files are handed to the
+    // picker through filePicked, and selection stays single when the
+    // requesting app did not ask for multiple files.
+    property bool pickerMode: false
+    property bool pickerMultiple: false
+
+    readonly property int selectedCount: paneEngine.selected_count
+    readonly property bool compactHeader: width < 500
+    readonly property real badgeWidthLimit: compactHeader ? width : Math.max(0, (width - 90) / 2)
+
+    function isSelected(path) {
+        return paneEngine.selection_revision >= 0 && paneEngine.is_selected(path);
+    }
+
+    function formatCountWithSize(countText, sizeText, sizeState) {
+        if (sizeState === "calculating")
+            return countText + " · " + qsTr("…");
+        if (sizeState === "ready" && sizeText !== "")
+            return countText + " · " + sizeText;
+        if (sizeState === "used" && sizeText !== "")
+            return countText + " · " + qsTr("%1 used").arg(sizeText);
+        if (sizeState === "partial" && sizeText !== "")
+            return countText + " · " + qsTr("%1 (partial)").arg(sizeText);
+        if (sizeState === "unavailable")
+            return countText + " · " + qsTr("unavailable");
+        return countText;
+    }
+    property string anchorPath: ""
+    property string cursorPath: ""
+    // Path whose name is being edited inline ("" = none).
+    property string renamingPath: ""
+    // Selected after the next load (new folder, pasted items, ...).
+    property var pendingSelect: []
+    property bool pendingRename: false
+
+    signal activated
+    signal filePicked(string path)
+
+    LoafEngine {
+        id: paneEngine
+        onCurrent_pathChanged: {
+            if (typeof NativeBridge !== "undefined" && NativeBridge && "cancelScrollAnimation" in NativeBridge)
+                NativeBridge.cancelScrollAnimation();
+            pane.clearSelection();
+            pane.renamingPath = "";
+            // Pending selections belong to the folder they were made for.
+            pane.pendingSelect = [];
+            pane.pendingRename = false;
+            if (theme.animate)
+                enterAnim.restart();
+        }
+        onLoaded: {
+            pane.afterLoad();
+        }
+        // Filtering and hidden-file toggles hide rows without a reload:
+        // hidden items must not stay selected (Delete would hit them).
+        onFilter_textChanged: Qt.callLater(pane.trimSelection)
+        onShow_hiddenChanged: Qt.callLater(pane.trimSelection)
+        onSort_byChanged: pane.updateVisualRows()
+        onItem_countChanged: pane.updateVisualRows()
+        onModelReset: pane.updateVisualRows()
+        onLayoutChanged: pane.updateVisualRows()
+        onView_modeChanged: {
+            pane.updateVisualRows();
+            if (paneEngine.view_mode === "bookshelf") {
+                pane.reloadBookshelf();
+                paneEngine.refresh_bookshelf_metadata();
+            }
+        }
+        onGroup_byChanged: pane.updateVisualRows()
+        onGroup_ascendingChanged: pane.updateVisualRows()
+        onSort_ascendingChanged: pane.updateVisualRows()
+        onRowsInserted: pane.updateVisualRows()
+        onRowsRemoved: pane.updateVisualRows()
+        onDataChanged: pane.updateVisualRows()
+        onBookshelf_changed: pane.reloadBookshelf()
+    }
+
+    property int groupedVisualRevision: 0
+
+    property var bookshelfData: ({
+            shelves: [],
+            shelved: []
+        })
+    property bool bookshelfLoading: false
+    property string bookshelfArt: theme.readSetting("bookshelfArt") === "icon" ? "icon" : "cover"
+    onBookshelfArtChanged: {
+        theme.writeSetting("bookshelfArt", bookshelfArt);
+        if (bookshelfArt === "cover" && paneEngine.view_mode === "bookshelf")
+            paneEngine.refresh_bookshelf_metadata();
+    }
+    property var gameInfo: ({
+            is_game: false,
+            execs: []
+        })
+    readonly property bool showGameCarousel: !isBookshelf() && gameInfo.is_game === true && (gameInfo.execs || []).length > 0
+
+    function reloadBookshelf() {
+        if (paneEngine.view_mode !== "bookshelf")
+            return;
+        bookshelfLoading = true;
+        try {
+            bookshelfData = JSON.parse(paneEngine.bookshelf_json());
+        } catch (e) {
+            bookshelfData = {
+                shelves: [],
+                shelved: []
+            };
+        }
+        bookshelfLoading = false;
+    }
+
+    function reloadGameInfo() {
+        if (paneEngine.location_kind !== "dir") {
+            gameInfo = {
+                is_game: false,
+                execs: []
+            };
+            return;
+        }
+        try {
+            gameInfo = JSON.parse(paneEngine.game_info_json());
+        } catch (e) {
+            gameInfo = {
+                is_game: false,
+                execs: []
+            };
+        }
+    }
+
+    property var columnWidths: pane.loadColumnWidths()
+
+    function defaultColumnWidth(key) {
+        if (key === "modified")
+            return 150;
+        if (key === "type")
+            return 100;
+        if (key === "size")
+            return 80;
+        return 120;
+    }
+
+    function loadColumnWidths() {
+        var base = {
+            "modified": 150,
+            "type": 100,
+            "size": 80
+        };
+        if (typeof core === "undefined" || !core)
+            return base;
+        try {
+            var raw = core.get_setting("listColumnWidths");
+            if (raw && raw.length > 0) {
+                var parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === "object") {
+                    for (var k in parsed) {
+                        var n = Number(parsed[k]);
+                        if (n >= 56 && n <= 480)
+                            base[k] = Math.round(n);
+                    }
+                }
+            }
+        } catch (e) {}
+        return base;
+    }
+
+    function colWidth(key) {
+        var v = pane.columnWidths && Number(pane.columnWidths[key]);
+        return (v && v >= 56) ? v : pane.defaultColumnWidth(key);
+    }
+
+    function setColWidth(key, w, persist) {
+        var clamped = Math.max(56, Math.min(480, Math.round(w)));
+        var copy = Object.assign({}, pane.columnWidths);
+        copy[key] = clamped;
+        pane.columnWidths = copy;
+        if (persist && typeof core !== "undefined" && core)
+            core.set_setting("listColumnWidths", JSON.stringify(copy));
+    }
+
+    function resetColWidth(key) {
+        pane.setColWidth(key, pane.defaultColumnWidth(key), true);
+    }
+    readonly property var builtinColumns: [
+        {
+            key: "modified",
+            label: qsTr("Date Modified"),
+            category: "Basic",
+            width: 150,
+            quick: true,
+            default_asc: true
+        },
+        {
+            key: "type",
+            label: qsTr("Type"),
+            category: "Basic",
+            width: 100,
+            quick: true,
+            default_asc: true
+        },
+        {
+            key: "size",
+            label: qsTr("Size"),
+            category: "Basic",
+            width: 80,
+            quick: true,
+            default_asc: false
+        }
+    ]
+    readonly property var extraColumnCatalog: {
+        try {
+            return JSON.parse(paneEngine.all_columns_json() || "[]");
+        } catch (e) {
+            return [];
+        }
+    }
+    readonly property var allOptionalColumns: pane.builtinColumns.concat(pane.extraColumnCatalog)
+    property var visibleColumnKeys: pane.loadVisibleColumns()
+    readonly property var activeHeaderColumns: {
+        var cols = [
+            {
+                key: "name",
+                label: qsTr("Name"),
+                fill: true,
+                width: 100,
+                defaultAsc: true
+            }
+        ];
+        for (var i = 0; i < pane.visibleColumnKeys.length; ++i) {
+            var k = pane.visibleColumnKeys[i];
+            var def = pane.findColumnDef(k);
+            if (!def)
+                continue;
+            cols.push({
+                key: def.key,
+                label: def.label,
+                fill: false,
+                width: pane.colWidth(def.key),
+                defaultAsc: def.default_asc !== false
+            });
+        }
+        return cols;
+    }
+
+    function findColumnDef(key) {
+        for (var i = 0; i < pane.allOptionalColumns.length; ++i) {
+            if (pane.allOptionalColumns[i].key === key)
+                return pane.allOptionalColumns[i];
+        }
+        return null;
+    }
+
+    function loadVisibleColumns() {
+        var defaults = ["modified", "type", "size"];
+        if (typeof core === "undefined" || !core)
+            return defaults;
+        try {
+            var raw = core.get_setting("listVisibleColumns");
+            if (raw && raw.length > 0) {
+                var parsed = JSON.parse(raw);
+                if (Array.isArray(parsed))
+                    return parsed;
+            }
+        } catch (e) {}
+        return defaults;
+    }
+
+    function syncExtraColumns() {
+        var extras = [];
+        for (var i = 0; i < pane.visibleColumnKeys.length; ++i) {
+            var k = pane.visibleColumnKeys[i];
+            if (k !== "modified" && k !== "type" && k !== "size")
+                extras.push(k);
+        }
+        paneEngine.set_extra_columns(JSON.stringify(extras));
+    }
+
+    function toggleColumn(key) {
+        var copy = pane.visibleColumnKeys.slice();
+        var idx = copy.indexOf(key);
+        if (idx === -1)
+            copy.push(key);
+        else
+            copy.splice(idx, 1);
+        pane.visibleColumnKeys = copy;
+        if (typeof core !== "undefined" && core)
+            core.set_setting("listVisibleColumns", JSON.stringify(copy));
+        pane.syncExtraColumns();
+    }
+
+    function resetColumns() {
+        pane.visibleColumnKeys = ["modified", "type", "size"];
+        if (typeof core !== "undefined" && core)
+            core.set_setting("listVisibleColumns", JSON.stringify(pane.visibleColumnKeys));
+        pane.syncExtraColumns();
+    }
+
+    function openHeaderColumnMenu(mx, my) {
+        var items = [];
+        for (var i = 0; i < pane.allOptionalColumns.length; ++i) {
+            var c = pane.allOptionalColumns[i];
+            if (!c.quick && pane.visibleColumnKeys.indexOf(c.key) === -1)
+                continue;
+            (function (col) {
+                    var on = pane.visibleColumnKeys.indexOf(col.key) !== -1;
+                    items.push({
+                        text: col.label,
+                        icon: on ? "check" : "",
+                        checked: on,
+                        action: function () {
+                            pane.toggleColumn(col.key);
+                        }
+                    });
+                })(c);
+        }
+        items.push({
+            text: qsTr("More…"),
+            icon: "sliders-horizontal",
+            separatorBefore: true,
+            action: function () {
+                columnPickerDialogLoader.active = true;
+                if (columnPickerDialogLoader.item)
+                    columnPickerDialogLoader.item.open();
+            }
+        });
+        items.push({
+            text: qsTr("Reset Default Columns"),
+            icon: "arrow-counter-clockwise",
+            action: function () {
+                pane.resetColumns();
+            }
+        });
+        headerColumnMenuLoader.active = true;
+        if (headerColumnMenuLoader.item) {
+            headerColumnMenuLoader.item.model = items;
+            headerColumnMenuLoader.item.openAt(mx, my);
+        }
+    }
+
+    Component.onCompleted: pane.syncExtraColumns()
+
+    function isBookshelf() {
+        return paneEngine.view_mode === "bookshelf";
+    }
+
+    function isGroupedGrid() {
+        return !isList() && !isBookshelf() && paneEngine.group_by !== "none";
+    }
+
+    onWidthChanged: updateVisualRows()
+    onCellWChanged: updateVisualRows()
+    onCellHChanged: updateVisualRows()
+
+    Timer {
+        id: midnightTimer
+        interval: 15000
+        repeat: true
+        running: pane.visible
+        property string lastDateKey: Qt.formatDate(new Date(), "yyyy-MM-dd")
+        onTriggered: {
+            var key = Qt.formatDate(new Date(), "yyyy-MM-dd");
+            if (key !== lastDateKey) {
+                if (paneEngine.group_by === "modified" || paneEngine.sort_by === "modified") {
+                    paneEngine.set_sort(paneEngine.sort_by, paneEngine.sort_ascending);
+                }
+            }
+            lastDateKey = key;
+        }
+    }
+
+    function updateVisualRows() {
+        if (!isGroupedGrid()) {
+            paneEngine.update_grouped_layout(0, cellH, pane.sectionHeaderH);
+            return;
+        }
+        paneEngine.update_grouped_layout(cols(), cellH, pane.sectionHeaderH);
+        groupedVisualRevision++;
+    }
+
+    // Apply right away when the items are already listed (the watcher may
+    // have reloaded before the operation reported back).
+    onPendingSelectChanged: if (pendingSelect.length > 0 && !paneEngine.loading)
+        Qt.callLater(afterLoad)
+
+    function trimSelection() {
+        if (selectedCount === 0)
+            return;
+        paneEngine.trim_selection();
+        if (cursorPath && !paneEngine.is_selected(cursorPath)) {
+            var remaining = paneEngine.selected_paths();
+            cursorPath = remaining.length > 0 ? remaining[remaining.length - 1] : "";
+        }
+        if (anchorPath && !paneEngine.is_selected(anchorPath)) {
+            var remainingAnchor = paneEngine.selected_paths();
+            anchorPath = remainingAnchor.length > 0 ? remainingAnchor[0] : "";
+        }
+    }
+
+    function afterLoad() {
+        reloadGameInfo();
+        if (paneEngine.view_mode === "bookshelf") {
+            reloadBookshelf();
+            paneEngine.refresh_bookshelf_metadata();
+        }
+        if (pendingSelect.length > 0) {
+            var found = [];
+            for (var i = 0; i < pendingSelect.length; ++i) {
+                if (paneEngine.row_of(pendingSelect[i]) >= 0)
+                    found.push(pendingSelect[i]);
+            }
+            if (found.length > 0) {
+                var first = found[0];
+                paneEngine.select_paths(found);
+                anchorPath = first;
+                cursorPath = first;
+                ensureVisible(paneEngine.row_of(first));
+                if (pendingRename) {
+                    var target = first;
+                    Qt.callLater(function () {
+                        pane.renamingPath = target;
+                    });
+                }
+                pendingSelect = [];
+                pendingRename = false;
+            }
+        } else {
+            // Drop paths that vanished (deleted / renamed elsewhere).
+            trimSelection();
+        }
+    }
+
+    function selectedPaths() {
+        return paneEngine.selected_paths();
+    }
+
+    function selectedItems() {
+        return paneEngine.selected_items();
+    }
+
+    function clearSelection() {
+        paneEngine.clear_selection();
+        anchorPath = "";
+        cursorPath = "";
+    }
+
+    function selectPaths(paths) {
+        paneEngine.select_paths(paths || []);
+        if (paths && paths.length > 0) {
+            anchorPath = paths[0];
+            cursorPath = paths[paths.length - 1];
+        }
+    }
+
+    function selectAll() {
+        paneEngine.select_all();
+        if (paneEngine.item_count > 0) {
+            anchorPath = paneEngine.path_at(0);
+            cursorPath = paneEngine.path_at(paneEngine.item_count - 1);
+        }
+    }
+
+    function invertSelection() {
+        paneEngine.invert_selection();
+    }
+
+    function selectPattern(pattern) {
+        paneEngine.select_pattern(pattern);
+    }
+
+    function cols() {
+        return isList() ? 1 : Math.max(1, Math.floor(stage.width / pane.cellW));
+    }
+
+    function isList() {
+        return paneEngine.view_mode === "list";
+    }
+
+    function selectRow(row, ctrl, shift) {
+        var p = paneEngine.path_at(row);
+        if (!p)
+            return;
+        if (pickerMode && !pickerMultiple) {
+            ctrl = false;
+            shift = false;
+        }
+        if (shift) {
+            var a = anchorPath ? paneEngine.row_of(anchorPath) : -1;
+            if (a < 0)
+                a = row;
+            if (isList())
+                paneEngine.select_range(a, row);
+            else
+                paneEngine.select_grid_rect(a, row, cols(), isGroupedGrid());
+        } else if (ctrl) {
+            paneEngine.toggle_selection(p);
+            anchorPath = p;
+        } else {
+            paneEngine.select_single(p);
+            anchorPath = p;
+        }
+        cursorPath = p;
+    }
+
+    function moveSelection(dx, dy, shift) {
+        var n = paneEngine.item_count;
+        if (n === 0)
+            return;
+        var c = cols();
+        var cur = cursorPath ? paneEngine.row_of(cursorPath) : -1;
+        var target;
+        if (cur < 0) {
+            target = 0;
+        } else if (isList()) {
+            target = cur + (dy !== 0 ? dy : dx);
+        } else if (isGroupedGrid()) {
+            target = paneEngine.grouped_rows_model.moveFile(cur, dx, dy, c);
+        } else {
+            target = cur + dx + dy * c;
+        }
+        target = Math.max(0, Math.min(n - 1, target));
+        selectRow(target, false, shift);
+        ensureVisible(target);
+    }
+
+    function ensureVisible(row) {
+        if (row < 0)
+            return;
+        if (isList()) {
+            if (listView)
+                listView.positionViewAtIndex(row, ListView.Contain);
+        } else if (isGroupedGrid()) {
+            var m = paneEngine.grouped_rows_model.mapFile(row);
+            if (m && m.valid && groupedListView)
+                groupedListView.positionViewAtIndex(m.visualRow, ListView.Contain);
+        } else if (gridView) {
+            gridView.positionViewAtIndex(row, GridView.Contain);
+        }
+    }
+
+    function selectFirstMatch(prefix) {
+        var rows = paneEngine.rows_matching_list(prefix + "*");
+        if (rows.length > 0) {
+            selectRow(rows[0], false, false);
+            ensureVisible(rows[0]);
+        }
+    }
+
+    function startRename() {
+        var paths = selectedPaths();
+        if (paths.length === 1 && !paneEngine.read_only && paneEngine.location_kind !== "trash")
+            renamingPath = paths[0];
+    }
+
+    function cancelRename() {
+        renamingPath = "";
+        window.defocusInputs();
+    }
+
+    function commitRename(path, newName) {
+        renamingPath = "";
+        // The editor took keyboard focus; give it back to the window's key
+        // handler so arrows and type-to-filter keep working.
+        window.defocusInputs();
+        var oldName = path.substring(path.lastIndexOf("/") + 1);
+        if (newName.trim().length === 0 || newName === oldName)
+            return;
+        var err = core.rename_item(path, newName);
+        if (err.length > 0) {
+            window.toast("error", err);
+        } else if (paneEngine.location_kind !== "mtp") {
+            var parent = path.substring(0, path.lastIndexOf("/"));
+            pendingSelect = [parent + "/" + newName.trim()];
+        }
+    }
+
+    function openRow(row) {
+        var p = paneEngine.path_at(row);
+        if (!p)
+            return;
+        var item = JSON.parse(paneEngine.item_json(row));
+        if (pickerMode) {
+            if (item.is_dir)
+                paneEngine.set_path(item.path);
+            else
+                filePicked(item.path);
+            return;
+        }
+        window.openItem(pane, item);
+    }
+
+    function openSelected() {
+        var items = selectedItems();
+        if (items.length === 1) {
+            window.openItem(pane, items[0]);
+        } else if (items.length > 1) {
+            // Several files: open each (folders open as new tabs).
+            for (var i = 0; i < items.length; ++i) {
+                if (items[i].is_dir)
+                    window.openInNewTab(items[i].path);
+                else
+                    window.openItem(pane, items[i]);
+            }
+        }
+    }
+
+    // Converts drop URLs to local paths (percent-decoded).
+    function urlsToPaths(urls) {
+        var out = [];
+        for (var i = 0; i < urls.length; ++i) {
+            var u = urls[i].toString();
+            if (u.indexOf("mtp://") === 0) {
+                out.push(u);
+                continue;
+            }
+            if (u.indexOf("file://") !== 0)
+                continue;
+            var raw = u.substring(7);
+            try {
+                out.push(decodeURIComponent(raw));
+            } catch (e) {
+                out.push(raw);
+            }
+        }
+        return out;
+    }
+
+    function handleDropOn(drop, destPath, mouseItem) {
+        dragManager.hoverTarget = "";
+        if (!drop.hasUrls || paneEngine.read_only)
+            return;
+        var paths = urlsToPaths(drop.urls).filter(function (p) {
+            return p !== destPath;
+        });
+        if (paths.length === 0)
+            return;
+        var asCopy = (drop.source === dragProxy) ? dragManager.asCopy : ((drop.proposedAction === Qt.CopyAction) || !(drop.supportedActions & Qt.MoveAction));
+        drop.accept(asCopy ? Qt.CopyAction : Qt.MoveAction);
+        if (dragManager.isRmb) {
+            var pt = mouseItem ? mouseItem.mapToItem(window.contentItem, drop.x, drop.y) : Qt.point(drop.x, drop.y);
+            window.showRmbDropMenu(pt.x, pt.y, paths, destPath);
+        } else {
+            window.handleDrop(paths, destPath, asCopy);
+        }
+    }
+
+    function dropTargetDir() {
+        return paneEngine.location_kind === "dir" || (paneEngine.location_kind === "mtp" && !paneEngine.read_only) ? paneEngine.current_path : "";
+    }
+
+    property real animZoom: theme.zoom
+    Behavior on animZoom {
+        enabled: theme.animate
+        SpringAnimation {
+            spring: theme.springFast
+            damping: theme.springFastDamping
+        }
+    }
+    readonly property real zoom: animZoom
+    // Only the icon follows the zoom: the padding and the two-line name keep
+    // their size, so a bigger zoom makes the icons fill the cells.
+    readonly property real chromeScale: Math.min(1, zoom)
+    readonly property int iconBox: Math.round(46 * zoom)
+    readonly property int cellW: Math.round(Math.max(124 * chromeScale, iconBox + 48))
+    readonly property int cellH: Math.round(iconBox + 68 * chromeScale * theme.densityFactor)
+    readonly property int sectionHeaderH: 36
+    readonly property bool listHasDetail: paneEngine.location_kind === "recent" || paneEngine.location_kind === "starred" || paneEngine.location_kind === "trash" || paneEngine.location_kind === "search"
+    readonly property int listRowH: Math.max(Math.round((listHasDetail ? 50 : 38) * Math.max(0.85, Math.min(1.3, zoom)) * theme.densityFactor), Math.ceil(theme.fs(13) + (listHasDetail ? theme.fs(10) + 20 : 18)))
+    readonly property int iconSize: Math.round(42 * zoom)
+    // Bookshelf covers follow the icon size; sqrt keeps the 4x-8x levels usable.
+    readonly property int discWidth: Math.round(140 * Math.sqrt(zoom))
+    // Thumbnails are requested for the zoom being animated to, not every
+    // step of the spring, so a zoom change loads each one once.
+    readonly property int thumbBox: Math.round(46 * theme.zoom)
+
+    ParallelAnimation {
+        id: enterAnim
+        NumberAnimation {
+            target: stage
+            property: "opacity"
+            from: 0.25
+            to: 1.0
+            duration: 170
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: stageShift
+            property: "y"
+            from: 10
+            to: 0
+            duration: 190
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 12
+
+        // Title, item count and selection count.
+        GridLayout {
+            visible: pane.showHeader && !pane.showGameCarousel
+            Layout.fillWidth: true
+            columns: pane.compactHeader ? 1 : 5
+            columnSpacing: 10
+            rowSpacing: 6
+
+            Text {
+                id: heroTitle
+                text: paneEngine.is_searching_everywhere ? (paneEngine.searching ? qsTr("Searching…") : qsTr("Search results")) : paneEngine.current_dir_name
+                color: theme.textMain
+                font.pixelSize: theme.fs(24)
+                font.bold: true
+                font.letterSpacing: -0.5
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+                Layout.minimumWidth: 60
+                Accessible.role: Accessible.Heading
+            }
+
+            Rectangle {
+                id: selBadge
+                visible: pane.selectedCount > 0
+                Layout.preferredHeight: 28
+                Layout.preferredWidth: Math.min(selLabel.implicitWidth + 20, pane.badgeWidthLimit)
+                Layout.maximumWidth: pane.badgeWidthLimit
+                radius: theme.pillRadius(width, height)
+                color: theme.primaryContainer
+                ToolTip.visible: selHover.hovered && selLabel.truncated
+                ToolTip.text: selLabel.text
+                HoverHandler {
+                    id: selHover
+                }
+                Text {
+                    id: selLabel
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    text: pane.formatCountWithSize(qsTr("%n selected", "", pane.selectedCount), paneEngine.selection_size_text, paneEngine.selection_size_state)
+                    Accessible.name: text
+                    color: theme.primaryContainerFg
+                    font.pixelSize: theme.fs(11)
+                    font.bold: true
+                }
+            }
+
+            Text {
+                visible: paneEngine.location_kind === "mtp" && paneEngine.read_only
+                text: qsTr("Choose storage")
+                color: theme.textMuted
+                font.pixelSize: theme.fs(11)
+            }
+
+            LoafSegmented {
+                visible: pane.isBookshelf()
+                Layout.fillWidth: false
+                Layout.preferredWidth: 96
+                iconOnly: true
+                value: pane.bookshelfArt
+                options: [
+                    {
+                        value: "cover",
+                        icon: "image",
+                        label: qsTr("Covers")
+                    },
+                    {
+                        value: "icon",
+                        icon: "shapes",
+                        label: qsTr("Icons")
+                    }
+                ]
+                onSelected: function (v) {
+                    pane.bookshelfArt = v;
+                }
+                Accessible.name: qsTr("Shelf art")
+            }
+
+            Rectangle {
+                id: countBadge
+                Layout.preferredHeight: 28
+                Layout.preferredWidth: Math.min(countLabel.implicitWidth + 18, pane.badgeWidthLimit)
+                Layout.maximumWidth: pane.badgeWidthLimit
+                radius: theme.pillRadius(width, height)
+                color: theme.surfaceContainerHigh
+                ToolTip.visible: countHover.hovered && (paneEngine.directory_size_state === "used" || countLabel.truncated)
+                ToolTip.text: paneEngine.directory_size_state === "used" ? qsTr("Filesystem used space includes system and reserved content and does not follow filters.") : countLabel.text
+                HoverHandler {
+                    id: countHover
+                }
+                Text {
+                    id: countLabel
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: 9
+                    anchors.rightMargin: 9
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    text: pane.formatCountWithSize(paneEngine.is_searching_everywhere ? qsTr("%n result(s)", "", paneEngine.item_count) : qsTr("%n item(s)", "", paneEngine.item_count), paneEngine.directory_size_text, paneEngine.directory_size_state)
+                    Accessible.name: text
+                    color: theme.textMuted
+                    font.pixelSize: theme.fs(11)
+                    font.bold: true
+                }
+            }
+        }
+
+        GameLaunchCarousel {
+            Layout.fillWidth: true
+            Layout.preferredHeight: implicitHeight
+            visible: pane.showGameCarousel
+            info: pane.gameInfo
+            onLaunchRequested: function (launch) {
+                if (launch && launch.kind && launch.target)
+                    core.launch_action(launch.kind, launch.target);
+            }
+        }
+
+        RowLayout {
+            visible: pane.showGameCarousel
+            Layout.fillWidth: true
+            Layout.leftMargin: 16
+            spacing: 10
+
+            Text {
+                text: qsTr("Other files")
+                font.pixelSize: theme.fs(17)
+                font.bold: true
+                font.family: theme.fontFamily
+                color: theme.textMain
+                Layout.fillWidth: true
+            }
+
+            Rectangle {
+                visible: pane.selectedCount > 0
+                Layout.preferredHeight: 28
+                Layout.preferredWidth: gameSelLabel.implicitWidth + 20
+                radius: theme.pillRadius(width, height)
+                color: theme.primaryContainer
+                Text {
+                    id: gameSelLabel
+                    anchors.centerIn: parent
+                    text: qsTr("%n selected", "", pane.selectedCount)
+                    color: theme.primaryContainerFg
+                    font.pixelSize: theme.fs(11)
+                    font.bold: true
+                }
+            }
+
+            Rectangle {
+                Layout.preferredHeight: 28
+                Layout.preferredWidth: gameCountLabel.implicitWidth + 18
+                radius: theme.pillRadius(width, height)
+                color: theme.surfaceContainerHigh
+                Text {
+                    id: gameCountLabel
+                    anchors.centerIn: parent
+                    text: qsTr("%n item(s)", "", paneEngine.item_count)
+                    color: theme.textMuted
+                    font.pixelSize: theme.fs(11)
+                    font.bold: true
+                }
+            }
+        }
+
+        Item {
+            id: stage
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            onWidthChanged: pane.updateVisualRows()
+            transform: Translate {
+                id: stageShift
+                y: 0
+            }
+            // Connected selection.
+            //
+            // One canvas paints the whole selection boundary: every selected
+            // cell is traced with the edges that face an unselected neighbour,
+            // convex corners get a quadratic curve, and concave (inner) corners
+            // get an arc from the neighbouring cells. Delegates only keep their
+            // content and hover state, so no seam rectangles are needed.
+            SelectionOverlay {
+                id: selectionCanvas
+                anchors.fill: parent
+                z: 0
+                fillColor: theme.secondaryContainer
+                cornerRadius: ctxRadius()
+
+                function requestPaint() {
+                    paintSelection();
+                }
+                Connections {
+                    target: theme
+                    function onCornerRadiusChanged() {
+                        selectionCanvas.requestPaint();
+                    }
+                }
+
+                Connections {
+                    target: pane
+                    function onListRowHChanged() {
+                        if (pane.isList() && pane.selectedCount > 0)
+                            selectionCanvas.requestPaint();
+                    }
+                }
+                Connections {
+                    target: paneEngine
+                    function onSelection_changed() {
+                        // Always here: it is the only way the canvas can
+                        // learn that the selection became empty.
+                        selectionCanvas.requestPaint();
+                    }
+                }
+                // Scrolling and resizing repaint the outline every frame,
+                // but only when something is selected; with an empty
+                // selection the canvas is blank and repaint noise is
+                // unwanted work (one raster repaint per scroll frame).
+                Connections {
+                    target: pane.gridView
+                    enabled: pane.selectedCount > 0 && target !== null
+                    function onContentYChanged() {
+                        if (pane.selectedCount > 0)
+                            selectionCanvas.requestPaint();
+                    }
+                    function onContentXChanged() {
+                        if (pane.selectedCount > 0)
+                            selectionCanvas.requestPaint();
+                    }
+                    function onWidthChanged() {
+                        if (pane.selectedCount > 0)
+                            selectionCanvas.requestPaint();
+                    }
+                    function onCountChanged() {
+                        if (pane.selectedCount > 0)
+                            repaintTimer.restart();
+                    }
+                    function onCellWidthChanged() {
+                        if (pane.selectedCount > 0)
+                            repaintTimer.restart();
+                    }
+                    function onCellHeightChanged() {
+                        if (pane.selectedCount > 0)
+                            repaintTimer.restart();
+                    }
+                }
+                Connections {
+                    target: pane.groupedListView
+                    enabled: pane.selectedCount > 0 && target !== null
+                    function onContentYChanged() {
+                        if (pane.selectedCount > 0)
+                            selectionCanvas.requestPaint();
+                    }
+                    function onWidthChanged() {
+                        if (pane.selectedCount > 0)
+                            selectionCanvas.requestPaint();
+                    }
+                    function onCountChanged() {
+                        if (pane.selectedCount > 0)
+                            repaintTimer.restart();
+                    }
+                }
+                Connections {
+                    target: pane.listView
+                    enabled: pane.selectedCount > 0 && target !== null
+                    function onContentYChanged() {
+                        if (pane.selectedCount > 0)
+                            selectionCanvas.requestPaint();
+                    }
+                    function onOriginYChanged() {
+                        if (pane.selectedCount > 0)
+                            selectionCanvas.requestPaint();
+                    }
+                    function onYChanged() {
+                        if (pane.selectedCount > 0)
+                            selectionCanvas.requestPaint();
+                    }
+                    function onWidthChanged() {
+                        if (pane.selectedCount > 0)
+                            selectionCanvas.requestPaint();
+                    }
+                    function onHeightChanged() {
+                        if (pane.selectedCount > 0)
+                            selectionCanvas.requestPaint();
+                    }
+                    function onCountChanged() {
+                        if (pane.selectedCount > 0)
+                            repaintTimer.restart();
+                    }
+                }
+                Connections {
+                    target: paneEngine
+                    function onView_modeChanged() {
+                        if (pane.selectedCount > 0) {
+                            selectionCanvas.requestPaint();
+                            repaintTimer.restart();
+                        }
+                    }
+                    function onCurrent_pathChanged() {
+                        if (pane.selectedCount > 0)
+                            selectionCanvas.requestPaint();
+                    }
+                    function onGroup_byChanged() {
+                        if (pane.selectedCount > 0)
+                            repaintTimer.restart();
+                    }
+                    function onGroup_ascendingChanged() {
+                        if (pane.selectedCount > 0)
+                            repaintTimer.restart();
+                    }
+                    function onFilter_textChanged() {
+                        if (pane.selectedCount > 0)
+                            repaintTimer.restart();
+                    }
+                    function onModelReset() {
+                        if (pane.selectedCount > 0)
+                            repaintTimer.restart();
+                    }
+                    function onItem_countChanged() {
+                        if (pane.selectedCount > 0)
+                            repaintTimer.restart();
+                    }
+                    function onLayoutChanged() {
+                        if (pane.selectedCount > 0)
+                            repaintTimer.restart();
+                    }
+                }
+
+                // Rows settle a frame or two after the model changes, so paint
+                // once the delegates have their final positions.
+                Timer {
+                    id: repaintTimer
+                    interval: 40
+                    repeat: false
+                    onTriggered: selectionCanvas.requestPaint()
+                }
+                Component.onCompleted: requestPaint()
+
+                // Only rows near the viewport matter for painting: checking those
+                // against the selection set stays cheap even after Ctrl+A in a
+                // huge folder (looking up every selected path was O(selected x rows)).
+                function collectSelection(visible) {
+                    var sel = {};
+                    visible = visible || visibleIndices();
+                    for (var i = 0; i < visible.length; ++i) {
+                        if (paneEngine.is_selected(paneEngine.path_at(visible[i])))
+                            sel[visible[i]] = true;
+                    }
+                    return sel;
+                }
+
+                function parseListGroups() {
+                    if (paneEngine.group_by === "none")
+                        return null;
+                    try {
+                        var groups = JSON.parse(paneEngine.groups_json());
+                        return (groups && groups.length > 0) ? groups : null;
+                    } catch (e) {
+                        return null;
+                    }
+                }
+
+                function groupIndexFor(groups, idx) {
+                    if (!groups)
+                        return -1;
+                    var lo = 0, hi = groups.length - 1;
+                    while (lo <= hi) {
+                        var mid = (lo + hi) >> 1;
+                        var grp = groups[mid];
+                        if (idx < grp.start)
+                            hi = mid - 1;
+                        else if (idx >= grp.start + grp.count)
+                            lo = mid + 1;
+                        else
+                            return mid;
+                    }
+                    return -1;
+                }
+
+                // Resolve exact y coordinates for visible ListView rows directly
+                // from materialized delegates (immune to Qt ListView originY drift
+                // when section headers are present), anchoring any off-screen slack
+                // rows to their adjacent materialized neighbour.
+                function buildListLayout(visible, groups) {
+                    var rowH = pane.listRowH;
+                    var lv = pane.listView;
+                    if (!lv)
+                        return {
+                            rowH: rowH,
+                            pitch: rowH + 3,
+                            groups: groups,
+                            groupOf: {},
+                            ly: {}
+                        };
+                    var pitch = rowH + lv.spacing;
+                    var groupOf = {};
+                    var itemY = {};
+                    for (var i = 0; i < visible.length; ++i) {
+                        var idx = visible[i];
+                        if (groups)
+                            groupOf[idx] = groupIndexFor(groups, idx);
+                        var del = lv.itemAtIndex(idx);
+                        if (del)
+                            itemY[idx] = del.y;
+                    }
+                    var sameGrp = function (a, b) {
+                        return !groups || (groupOf[a] >= 0 && groupOf[a] === groupOf[b]);
+                    };
+                    for (var f = 1; f < visible.length; ++f) {
+                        var fi = visible[f], fp = visible[f - 1];
+                        if (itemY[fi] === undefined && fp === fi - 1 && itemY[fp] !== undefined)
+                            itemY[fi] = itemY[fp] + pitch + (sameGrp(fp, fi) ? 0 : pane.sectionHeaderH);
+                    }
+                    for (var b = visible.length - 2; b >= 0; --b) {
+                        var bi = visible[b], bn = visible[b + 1];
+                        if (itemY[bi] === undefined && bn === bi + 1 && itemY[bn] !== undefined)
+                            itemY[bi] = itemY[bn] - pitch - (sameGrp(bi, bn) ? 0 : pane.sectionHeaderH);
+                    }
+                    var ly = {};
+                    var baseOffset = lv.y - lv.contentY;
+                    for (var k = 0; k < visible.length; ++k) {
+                        var ki = visible[k];
+                        var yVal = itemY[ki];
+                        if (yVal === undefined)
+                            yVal = lv.originY + ki * pitch + (groups && groupOf[ki] >= 0 ? (groupOf[ki] + 1) * pane.sectionHeaderH : 0);
+                        ly[ki] = Math.round(baseOffset + yVal);
+                    }
+                    return {
+                        rowH: rowH,
+                        pitch: pitch,
+                        groups: groups,
+                        groupOf: groupOf,
+                        ly: ly
+                    };
+                }
+
+                function ctxRadius() {
+                    return theme.scaledRadius(pane.isList() ? 11 : 18);
+                }
+
+                // Canvas styles need CSS strings; the QML `color` type only has
+                // numeric r/g/b/a members, so build one.
+                function cssColor(c) {
+                    return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + "," + c.a + ")";
+                }
+
+                function paintSelection() {
+                    if (pane.selectedCount <= 0) {
+                        rectangles = [];
+                        return;
+                    }
+                    var visible = visibleIndices();
+                    var sel = collectSelection(visible);
+                    var isList = pane.isList();
+                    var cols = isList ? 1 : pane.cols();
+                    var traced = {};
+                    for (var t = 0; t < visible.length; ++t)
+                        traced[visible[t]] = true;
+                    var listLayout = isList ? buildListLayout(visible, parseListGroups()) : null;
+                    var rects = [];
+                    for (var k = 0; k < visible.length; ++k) {
+                        var idx = visible[k];
+                        if (!sel[idx])
+                            continue;
+                        var g = baseRect(idx, sel, cols, traced, listLayout);
+                        rects.push(Qt.rect(g.x0, g.y0, g.x1 - g.x0, g.y1 - g.y0));
+                    }
+                    rectangles = rects;
+                }
+
+                // Final rect of one row/index in canvas coordinates. Selected
+                // neighbours pull the shared edge out to the grid line so two
+                // adjacent cells meet exactly; unselected sides keep the inner
+                // padding, which is what gives the block its soft outline.
+                function baseRect(idx, sel, cols, traced, listLayout) {
+                    traced = traced || {};
+                    var on = function (n) {
+                        return n >= 0 && !!traced[n] && !!sel[n];
+                    };
+                    if (pane.isList()) {
+                        var lv = pane.listView;
+                        if (!lv)
+                            return {
+                                x0: 0,
+                                x1: 0,
+                                y0: 0,
+                                y1: 0,
+                                up: false,
+                                down: false,
+                                left: false,
+                                right: false
+                            };
+                        if (!listLayout) {
+                            var near = [];
+                            if (idx > 0)
+                                near.push(idx - 1);
+                            near.push(idx);
+                            if (idx + 1 < paneEngine.item_count)
+                                near.push(idx + 1);
+                            listLayout = buildListLayout(near, parseListGroups());
+                        }
+                        var rowH = listLayout.rowH;
+                        var pitch = listLayout.pitch;
+                        var groups = listLayout.groups;
+                        var groupOf = listLayout.groupOf;
+                        var lyMap = listLayout.ly;
+                        var sameGroup = function (a, b) {
+                            return !groups || (groupOf[a] >= 0 && groupOf[a] === groupOf[b]);
+                        };
+                        var canJoin = function (i) {
+                            return i >= 0 && on(i) && on(i + 1) && sameGroup(i, i + 1) && lyMap[i] !== undefined && lyMap[i + 1] !== undefined && Math.abs(lyMap[i + 1] - (lyMap[i] + pitch)) <= 2;
+                        };
+                        var ly = lyMap[idx];
+                        var up = canJoin(idx - 1);
+                        var down = canJoin(idx);
+                        return {
+                            x0: 2,
+                            x1: lv.width - 2,
+                            // Rows are spaced apart: a selected neighbour in the
+                            // same group pulls the edge across the gap so the run
+                            // is continuous and meets the next row's top exactly.
+                            y0: up ? ly : ly + 2,
+                            y1: down ? lyMap[idx + 1] : ly + rowH - 2,
+                            up: up,
+                            down: down,
+                            left: false,
+                            right: false
+                        };
+                    }
+                    if (pane.isGroupedGrid()) {
+                        var glv = pane.groupedListView;
+                        var gm = paneEngine.grouped_rows_model;
+                        var m = gm.mapFile(idx);
+                        if (!m || !m.valid || !glv)
+                            return {
+                                x0: 0,
+                                x1: 0,
+                                y0: 0,
+                                y1: 0,
+                                up: false,
+                                down: false,
+                                left: false,
+                                right: false
+                            };
+                        var c = m.col;
+                        var cw = pane.cellW;
+                        var ch = pane.cellH;
+                        var isLeft = c > 0 && on(idx - 1);
+                        var isRight = c < m.count - 1 && on(idx + 1);
+                        var prevRow = gm.rowInfo(m.visualRow - 1);
+                        var isUp = (prevRow && prevRow.valid && !prevRow.isHeader && prevRow.count > c) && on(prevRow.startIndex + c);
+                        var nextRow = gm.rowInfo(m.visualRow + 1);
+                        var isDown = (nextRow && nextRow.valid && !nextRow.isHeader && nextRow.count > c) && on(nextRow.startIndex + c);
+                        return {
+                            x0: Math.round(c * cw),
+                            x1: Math.round((c + 1) * cw),
+                            y0: Math.round(m.y - glv.contentY),
+                            y1: Math.round(m.y + ch - glv.contentY),
+                            up: isUp,
+                            down: isDown,
+                            left: isLeft,
+                            right: isRight
+                        };
+                    }
+                    var gv = pane.gridView;
+                    if (!gv)
+                        return {
+                            x0: 0,
+                            x1: 0,
+                            y0: 0,
+                            y1: 0,
+                            up: false,
+                            down: false,
+                            left: false,
+                            right: false
+                        };
+                    var cw = gv.cellWidth;
+                    var ch = gv.cellHeight;
+                    var c = idx % cols;
+                    var row = Math.floor(idx / cols);
+                    var isUp = idx >= cols && on(idx - cols);
+                    var isDown = on(idx + cols);
+                    var isLeft = c > 0 && on(idx - 1);
+                    var isRight = c < cols - 1 && on(idx + 1);
+                    // No inset: cells must share their corners so two cells
+                    // touching diagonally can be joined by one smooth outline.
+                    return {
+                        x0: Math.round(c * cw - gv.contentX),
+                        x1: Math.round((c + 1) * cw - gv.contentX),
+                        y0: Math.round(row * ch - gv.contentY),
+                        y1: Math.round((row + 1) * ch - gv.contentY),
+                        up: isUp,
+                        down: isDown,
+                        left: isLeft,
+                        right: isRight
+                    };
+                }
+
+                // Rows that can touch the viewport, plus a row of slack.
+                function visibleIndices() {
+                    var out = [];
+                    var count = paneEngine.item_count;
+                    if (count <= 0)
+                        return out;
+                    if (pane.isList()) {
+                        var lv = pane.listView;
+                        if (!lv)
+                            return out;
+                        var rowH = pane.listRowH;
+                        var pitch = rowH + lv.spacing;
+                        var topY = lv.contentY;
+                        var bottomY = topY + lv.height;
+                        var first = -1, last = -1;
+                        if (lv.height > 0 && lv.width > 0) {
+                            var step = Math.max(8, Math.min(20, Math.floor(rowH / 2)));
+                            var probeX = Math.min(10, lv.width / 2);
+                            var maxScanY = Math.min(bottomY, lv.originY + lv.contentHeight);
+                            for (var py = topY; py <= maxScanY; py += step) {
+                                var hit = lv.indexAt(probeX, py);
+                                if (hit >= 0) {
+                                    first = hit;
+                                    break;
+                                }
+                            }
+                            if (first >= 0) {
+                                for (var py2 = Math.max(topY, maxScanY - 1); py2 >= topY; py2 -= step) {
+                                    var hit2 = lv.indexAt(probeX, py2);
+                                    if (hit2 >= 0) {
+                                        last = hit2;
+                                        break;
+                                    }
+                                }
+                                if (last < first)
+                                    last = first;
+                            }
+                        }
+                        if (first >= 0 && last >= 0) {
+                            var lo = Math.max(0, first - 1);
+                            var hi = Math.min(count - 1, last + 1);
+                            for (var li = lo; li <= hi; ++li)
+                                out.push(li);
+                            return out;
+                        }
+                        var groups = parseListGroups();
+                        if (groups) {
+                            for (var g = 0; g < groups.length; ++g) {
+                                var grp = groups[g];
+                                var headerOffset = lv.originY + (g + 1) * pane.sectionHeaderH;
+                                var min_i = Math.max(grp.start, Math.floor((topY - pitch - headerOffset) / pitch));
+                                var max_i = Math.min(grp.start + grp.count - 1, Math.ceil((bottomY + pitch - headerOffset) / pitch));
+                                for (var r = min_i; r <= max_i; ++r)
+                                    out.push(r);
+                            }
+                        } else {
+                            var f0 = Math.max(0, Math.floor((topY - lv.originY) / pitch) - 1);
+                            var l0 = Math.min(count - 1, Math.ceil((bottomY - lv.originY) / pitch) + 1);
+                            for (var u = f0; u <= l0; ++u)
+                                out.push(u);
+                        }
+                        return out;
+                    }
+                    if (pane.isGroupedGrid()) {
+                        var glv = pane.groupedListView;
+                        if (!glv)
+                            return out;
+                        return paneEngine.grouped_rows_model.visibleFileIndices(glv.contentY, height, pane.cellH);
+                    }
+                    var gv = pane.gridView;
+                    if (!gv)
+                        return out;
+                    var cols = pane.cols();
+                    var ch = gv.cellHeight;
+                    var r0 = Math.max(0, Math.floor(gv.contentY / ch) - 1);
+                    var r1 = Math.min(Math.floor((count - 1) / cols), Math.ceil((gv.contentY + height) / ch) + 1);
+                    for (var r = r0; r <= r1; ++r) {
+                        for (var c = 0; c < cols; ++c) {
+                            var idx = r * cols + c;
+                            if (idx < count)
+                                out.push(idx);
+                        }
+                    }
+                    return out;
+                }
+            }
+
+            // Empty / error / loading states.
+            ColumnLayout {
+                anchors.centerIn: parent
+                spacing: 10
+                visible: paneEngine.item_count === 0 && (!paneEngine.loading || paneEngine.error_text.length > 0)
+                z: 5
+
+                LoafIcon {
+                    Layout.alignment: Qt.AlignHCenter
+                    name: paneEngine.error_text.length > 0 ? "warning" : (paneEngine.location_kind === "trash" ? "trash" : (paneEngine.is_searching_everywhere ? "magnifying-glass" : "folder-open"))
+                    size: 44
+                    color: theme.textMuted
+                }
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: paneEngine.error_text.length > 0 ? theme.resolveRustMessage(paneEngine.error_text) : (paneEngine.filter_text.length > 0 ? qsTr("No matching files") : (paneEngine.is_searching_everywhere ? qsTr("No results") : (paneEngine.location_kind === "trash" ? qsTr("Trash is empty") : (paneEngine.location_kind === "recent" ? qsTr("No recent files") : (paneEngine.location_kind === "starred" ? qsTr("Nothing starred yet") : qsTr("This folder is empty"))))))
+                    color: theme.textMuted
+                    font.pixelSize: theme.fs(14)
+                    font.bold: true
+                }
+            }
+            LoafIcon {
+                id: spinner
+                visible: paneEngine.loading && paneEngine.item_count === 0 && paneEngine.error_text.length === 0
+                anchors.centerIn: parent
+                name: "hourglass"
+                size: 30
+                color: theme.textMuted
+                // Must stop when hidden: a running animator redraws every frame.
+                RotationAnimator on rotation {
+                    running: spinner.visible && theme.animate
+                    from: 0
+                    to: 360
+                    duration: 1200
+                    loops: Animation.Infinite
+                }
+            }
+            DropArea {
+                id: emptyDrop
+                anchors.fill: parent
+                keys: ["text/uri-list"]
+                onDropped: function (drop) {
+                    if (dragManager.hoverTarget.length > 0 || pane.dropTargetDir().length === 0)
+                        return;
+                    pane.handleDropOn(drop, pane.dropTargetDir(), emptyDrop);
+                }
+            }
+            Loader {
+                id: gridViewLoader
+                anchors.fill: parent
+                z: 1
+                readonly property bool wantActive: !pane.isList() && !pane.isGroupedGrid() && !pane.isBookshelf()
+                visible: opacity > 0.01
+                opacity: wantActive ? 1.0 : 0.0
+                scale: wantActive ? 1.0 : 0.97
+                enabled: visible
+                readonly property bool wantModel: !pane.closing && (wantActive || visible)
+                active: false
+                Component.onCompleted: if (wantModel)
+                    active = true
+                onWantModelChanged: {
+                    if (wantModel) {
+                        gridViewUnload.stop();
+                        active = true;
+                    } else if (active) {
+                        gridViewUnload.restart();
+                    }
+                }
+                Timer {
+                    id: gridViewUnload
+                    interval: 80
+                    onTriggered: if (!gridViewLoader.wantModel)
+                        gridViewLoader.active = false
+                }
+                onLoaded: if (pane.selectedCount > 0)
+                    repaintTimer.restart()
+                Behavior on opacity {
+                    enabled: theme.animate
+                    NumberAnimation {
+                        duration: 190
+                        easing.type: Easing.OutCubic
+                    }
+                }
+                Behavior on scale {
+                    enabled: theme.animate
+                    SpringAnimation {
+                        spring: theme.springFast
+                        damping: theme.springFastDamping
+                    }
+                }
+                sourceComponent: Component {
+                    GridView {
+                        id: gridView
+                        anchors.fill: parent
+                        clip: true
+                        cellWidth: pane.cellW
+                        cellHeight: pane.cellH
+                        cacheBuffer: theme.lowPower ? 0 : cellHeight * 2
+                        // Recycle cells that scroll out instead of destroying and rebuilding them.
+                        reuseItems: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        interactive: true
+                        model: gridViewLoader.wantModel ? paneEngine : null
+                        focus: false
+                        Accessible.role: Accessible.List
+                        Accessible.name: paneEngine.current_dir_name
+
+                        add: Transition {
+                            enabled: theme.animate
+                            ParallelAnimation {
+                                NumberAnimation {
+                                    property: "opacity"
+                                    from: 0.0
+                                    to: 1.0
+                                    duration: 200
+                                }
+                                NumberAnimation {
+                                    property: "scale"
+                                    from: 0.75
+                                    to: 1.0
+                                    duration: 240
+                                    easing.type: Easing.OutBack
+                                }
+                            }
+                        }
+                        displaced: Transition {
+                            enabled: theme.animate
+                            NumberAnimation {
+                                properties: "x,y"
+                                duration: 240
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+
+                        ScrollBar.vertical: LoafScrollBar {
+                            id: gridScroll
+                            policy: ScrollBar.AsNeeded
+                        }
+
+                        WheelHandler {
+                            target: null
+                            acceptedModifiers: Qt.ControlModifier
+                            onWheel: function (event) {
+                                window.viewPrefs.zoom(event.angleDelta.y > 0 ? 1 : -1);
+                            }
+                        }
+
+                        // Rubber band selection.
+                        Rectangle {
+                            id: band
+                            parent: gridView.contentItem
+                            z: 100
+                            visible: false
+                            color: theme.selectionBox
+                            border.color: theme.primary
+                            border.width: 1.5
+                            radius: theme.radiusM
+                        }
+
+                        MouseArea {
+                            id: bgMouse
+                            parent: gridView.contentItem
+                            width: Math.max(gridView.width, gridView.contentWidth)
+                            height: Math.max(gridView.height + gridView.contentY, gridView.contentHeight)
+                            z: -1
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            preventStealing: theme.dragAction === "select"
+
+                            property real sx: 0
+                            property real sy: 0
+                            property real pointerY: 0
+                            property bool active: false
+                            property bool justDragged: false
+
+                            function updateBand(mx, my) {
+                                var x = Math.min(sx, mx), y = Math.min(sy, my);
+                                var w = Math.abs(mx - sx), h = Math.abs(my - sy);
+                                band.x = x;
+                                band.y = y;
+                                band.width = w;
+                                band.height = h;
+                                var cw = gridView.cellWidth, ch = gridView.cellHeight;
+                                var c = pane.cols();
+                                var hits = [];
+                                // Only the rows under the box are visited.
+                                var r1 = Math.max(0, Math.floor(y / ch)), r2 = Math.floor((y + h) / ch);
+                                var c1 = Math.max(0, Math.floor(x / cw)), c2 = Math.min(c - 1, Math.floor((x + w) / cw));
+                                for (var r = r1; r <= r2; ++r) {
+                                    for (var cc = c1; cc <= c2; ++cc) {
+                                        var idx = r * c + cc;
+                                        if (idx >= paneEngine.item_count)
+                                            break;
+                                        var l = cc * cw + 4, t = r * ch + 4;
+                                        if (x < l + cw - 8 && x + w > l && y < t + ch - 8 && y + h > t)
+                                            hits.push(idx);
+                                    }
+                                }
+                                paneEngine.update_band_rows(hits);
+                            }
+
+                            onPressed: function (mouse) {
+                                pane.activated();
+                                window.defocusInputs();
+                                if (mouse.button !== Qt.LeftButton || theme.dragAction !== "select")
+                                    return;
+                                sx = mouse.x;
+                                sy = mouse.y;
+                                pointerY = mouse.y - gridView.contentY;
+                                active = false;
+                                paneEngine.begin_band_selection(!!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)));
+                            }
+                            onPositionChanged: function (mouse) {
+                                if (theme.dragAction !== "select" || !(mouse.buttons & Qt.LeftButton))
+                                    return;
+                                pointerY = mouse.y - gridView.contentY;
+                                if (!active && (Math.abs(mouse.x - sx) + Math.abs(mouse.y - sy)) > 6) {
+                                    active = true;
+                                    band.visible = true;
+                                }
+                                if (active)
+                                    updateBand(mouse.x, mouse.y);
+                            }
+                            onReleased: {
+                                if (active) {
+                                    active = false;
+                                    band.visible = false;
+                                    justDragged = true;
+                                    resetDragged.restart();
+                                }
+                                paneEngine.end_band_selection();
+                            }
+                            onCanceled: {
+                                active = false;
+                                band.visible = false;
+                                paneEngine.end_band_selection();
+                            }
+                            onClicked: function (mouse) {
+                                if (justDragged)
+                                    return;
+                                if (mouse.button === Qt.RightButton) {
+                                    var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
+                                    window.openEmptyMenu(pane, pt.x, pt.y);
+                                } else {
+                                    pane.clearSelection();
+                                }
+                            }
+                            Timer {
+                                id: resetDragged
+                                interval: 60
+                                onTriggered: bgMouse.justDragged = false
+                            }
+                            // Scroll while dragging the band past the edges.
+                            Timer {
+                                interval: 20
+                                repeat: true
+                                running: bgMouse.active
+                                onTriggered: {
+                                    var my = gridView.contentY + bgMouse.pointerY;
+                                    var top = gridView.contentY, bottom = top + gridView.height;
+                                    var maxY = Math.max(0, gridView.contentHeight - gridView.height);
+                                    if (my < top + 32 && gridView.contentY > 0)
+                                        gridView.contentY = Math.max(0, gridView.contentY - 12);
+                                    else if (my > bottom - 32 && gridView.contentY < maxY)
+                                        gridView.contentY = Math.min(maxY, gridView.contentY + 12);
+                                    else
+                                        return;
+                                    bgMouse.updateBand(bgMouse.mouseX, gridView.contentY + bgMouse.pointerY);
+                                }
+                            }
+                        }
+
+                        delegate: FileGridCard {
+                            viewPane: pane
+                            hostWindow: window
+                            engineModel: paneEngine
+                            fileDragManager: dragManager
+
+                            required property int index
+                            required property string name
+                            required property string path
+                            required property bool is_dir
+                            required property bool is_symlink
+                            required property string icon
+                            required property string system_icon
+                            required property bool thumbable
+                            required property string thumb_id
+                            required property string display_name
+                            required property bool starred
+                            required property string custom_icon
+
+                            itemIndex: index
+                            itemName: name
+                            itemPath: path
+                            itemIsDir: is_dir
+                            itemIsSymlink: is_symlink
+                            itemIcon: icon
+                            itemSystemIcon: system_icon
+                            itemCustomIcon: custom_icon
+                            itemThumbable: thumbable
+                            itemThumbId: thumb_id
+                            itemDisplayName: display_name
+                            itemStarred: starred
+                        }
+                    }
+                }
+            }
+
+            Loader {
+                id: groupedListViewLoader
+                anchors.fill: parent
+                z: 1
+                readonly property bool wantActive: pane.isGroupedGrid()
+                visible: opacity > 0.01
+                opacity: wantActive ? 1.0 : 0.0
+                scale: wantActive ? 1.0 : 0.97
+                enabled: visible
+                readonly property bool wantModel: !pane.closing && (wantActive || visible)
+                active: false
+                Component.onCompleted: if (wantModel)
+                    active = true
+                onWantModelChanged: {
+                    if (wantModel) {
+                        groupedListViewUnload.stop();
+                        active = true;
+                    } else if (active) {
+                        groupedListViewUnload.restart();
+                    }
+                }
+                Timer {
+                    id: groupedListViewUnload
+                    interval: 80
+                    onTriggered: if (!groupedListViewLoader.wantModel)
+                        groupedListViewLoader.active = false
+                }
+                onLoaded: if (pane.selectedCount > 0)
+                    repaintTimer.restart()
+                sourceComponent: Component {
+                    ListView {
+                        id: groupedListView
+                        property alias bgMouse: groupedBgMouse
+                        anchors.fill: parent
+                        clip: true
+                        reuseItems: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        interactive: true
+                        model: groupedListViewLoader.wantModel ? paneEngine.grouped_rows_model : null
+                        focus: false
+                        Accessible.role: Accessible.List
+                        Accessible.name: paneEngine.current_dir_name
+
+                        ScrollBar.vertical: LoafScrollBar {
+                            id: groupedGridScroll
+                            policy: ScrollBar.AsNeeded
+                        }
+
+                        WheelHandler {
+                            target: null
+                            acceptedModifiers: Qt.NoModifier
+                            onWheel: function (event) {
+                                var step = 80 * pane.zoom;
+                                var maxY = Math.max(0, groupedListView.contentHeight - groupedListView.height);
+                                groupedListView.contentY = Math.max(0, Math.min(maxY, groupedListView.contentY - (event.angleDelta.y > 0 ? step : -step)));
+                            }
+                        }
+                        WheelHandler {
+                            target: null
+                            acceptedModifiers: Qt.ControlModifier
+                            onWheel: function (event) {
+                                window.viewPrefs.zoom(event.angleDelta.y > 0 ? 1 : -1);
+                            }
+                        }
+
+                        Rectangle {
+                            id: groupedBand
+                            parent: groupedListView.contentItem
+                            z: 100
+                            visible: false
+                            color: theme.selectionBox
+                            border.color: theme.primary
+                            border.width: 1.5
+                            radius: theme.radiusM
+                        }
+
+                        MouseArea {
+                            id: groupedBgMouse
+                            parent: groupedListView.contentItem
+                            width: Math.max(groupedListView.width, groupedListView.contentWidth)
+                            height: Math.max(groupedListView.height + groupedListView.contentY, groupedListView.contentHeight)
+                            z: -1
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            preventStealing: theme.dragAction === "select"
+
+                            property real sx: 0
+                            property real sy: 0
+                            property real pointerY: 0
+                            property bool active: false
+                            property bool justDragged: false
+
+                            function updateBand(mx, my) {
+                                var x = Math.min(sx, mx), y = Math.min(sy, my);
+                                var w = Math.abs(mx - sx), h = Math.abs(my - sy);
+                                groupedBand.x = x;
+                                groupedBand.y = y;
+                                groupedBand.width = w;
+                                groupedBand.height = h;
+                                var hits = paneEngine.grouped_rows_model.filesInRect(x, y, w, h, pane.cellW, pane.cellH);
+                                paneEngine.update_band_rows(hits);
+                            }
+
+                            onPressed: function (mouse) {
+                                pane.activated();
+                                window.defocusInputs();
+                                if (mouse.button !== Qt.LeftButton || theme.dragAction !== "select")
+                                    return;
+                                sx = mouse.x;
+                                sy = mouse.y;
+                                pointerY = mouse.y - groupedListView.contentY;
+                                active = false;
+                                paneEngine.begin_band_selection(!!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)));
+                            }
+                            onPositionChanged: function (mouse) {
+                                if (theme.dragAction !== "select" || !(mouse.buttons & Qt.LeftButton))
+                                    return;
+                                pointerY = mouse.y - groupedListView.contentY;
+                                if (!active && (Math.abs(mouse.x - sx) + Math.abs(mouse.y - sy)) > 6) {
+                                    active = true;
+                                    groupedBand.visible = true;
+                                }
+                                if (active)
+                                    updateBand(mouse.x, mouse.y);
+                            }
+                            onReleased: {
+                                if (active) {
+                                    active = false;
+                                    groupedBand.visible = false;
+                                    justDragged = true;
+                                    groupedResetDragged.restart();
+                                }
+                                paneEngine.end_band_selection();
+                            }
+                            onCanceled: {
+                                active = false;
+                                groupedBand.visible = false;
+                                paneEngine.end_band_selection();
+                            }
+                            onClicked: function (mouse) {
+                                if (justDragged)
+                                    return;
+                                if (mouse.button === Qt.RightButton) {
+                                    var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
+                                    window.openEmptyMenu(pane, pt.x, pt.y);
+                                } else {
+                                    pane.clearSelection();
+                                }
+                            }
+                            Timer {
+                                id: groupedResetDragged
+                                interval: 60
+                                onTriggered: groupedBgMouse.justDragged = false
+                            }
+                            Timer {
+                                interval: 20
+                                repeat: true
+                                running: groupedBgMouse.active
+                                onTriggered: {
+                                    var my = groupedListView.contentY + groupedBgMouse.pointerY;
+                                    var top = groupedListView.contentY, bottom = top + groupedListView.height;
+                                    var maxY = Math.max(0, groupedListView.contentHeight - groupedListView.height);
+                                    if (my < top + 32 && groupedListView.contentY > 0)
+                                        groupedListView.contentY = Math.max(0, groupedListView.contentY - 12);
+                                    else if (my > bottom - 32 && groupedListView.contentY < maxY)
+                                        groupedListView.contentY = Math.min(maxY, groupedListView.contentY + 12);
+                                    else
+                                        return;
+                                    groupedBgMouse.updateBand(groupedBgMouse.mouseX, groupedListView.contentY + groupedBgMouse.pointerY);
+                                }
+                            }
+                        }
+
+                        delegate: Item {
+                            id: visualRowItem
+                            required property bool isHeader
+                            required property string title
+                            required property int startIndex
+                            required property int count
+                            width: groupedListView.width
+                            height: isHeader ? pane.sectionHeaderH : pane.cellH
+
+                            // Header row
+                            Item {
+                                visible: visualRowItem.isHeader
+                                anchors.fill: parent
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 12
+                                    anchors.topMargin: 6
+                                    anchors.bottomMargin: 4
+                                    spacing: 8
+                                    Text {
+                                        text: visualRowItem.title
+                                        font.pixelSize: theme.fs(12)
+                                        font.bold: true
+                                        color: theme.textMuted
+                                    }
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        height: 1
+                                        color: theme.outlineAlpha(theme.outlineVariant)
+                                        opacity: 0.5
+                                    }
+                                }
+                            }
+
+                            // Card row
+                            Item {
+                                id: cardRowItem
+                                visible: !visualRowItem.isHeader
+                                anchors.fill: parent
+                                property var rowItems: (pane.groupedVisualRevision >= 0 && !visualRowItem.isHeader) ? paneEngine.items_slice(visualRowItem.startIndex, visualRowItem.count) : []
+                                Row {
+                                    anchors.left: parent.left
+                                    anchors.top: parent.top
+                                    spacing: 0
+                                    Repeater {
+                                        model: cardRowItem.rowItems
+                                        delegate: FileGridCard {
+                                            required property var modelData
+                                            viewPane: pane
+                                            hostWindow: window
+                                            engineModel: paneEngine
+                                            fileDragManager: dragManager
+
+                                            itemIndex: modelData.index
+                                            itemName: modelData.name
+                                            itemPath: modelData.path
+                                            itemIsDir: modelData.is_dir
+                                            itemIsSymlink: modelData.is_symlink
+                                            itemIcon: modelData.icon
+                                            itemSystemIcon: modelData.system_icon
+                                            itemCustomIcon: modelData.custom_icon || ""
+                                            itemThumbable: modelData.thumbable
+                                            itemThumbId: modelData.thumb_id
+                                            itemDisplayName: modelData.display_name
+                                            itemStarred: modelData.starred
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Loader {
+                id: listViewLoader
+                anchors.fill: parent
+                z: 1
+                readonly property bool wantActive: pane.isList()
+                visible: opacity > 0.01
+                opacity: wantActive ? 1.0 : 0.0
+                scale: wantActive ? 1.0 : 0.97
+                enabled: visible
+                readonly property bool wantModel: !pane.closing && (wantActive || visible)
+                active: false
+                Component.onCompleted: if (wantModel)
+                    active = true
+                onWantModelChanged: {
+                    if (wantModel) {
+                        listViewUnload.stop();
+                        active = true;
+                    } else if (active) {
+                        listViewUnload.restart();
+                    }
+                }
+                Timer {
+                    id: listViewUnload
+                    interval: 80
+                    onTriggered: if (!listViewLoader.wantModel)
+                        listViewLoader.active = false
+                }
+                onLoaded: if (pane.selectedCount > 0)
+                    repaintTimer.restart()
+                Behavior on opacity {
+                    enabled: theme.animate
+                    NumberAnimation {
+                        duration: 190
+                        easing.type: Easing.OutCubic
+                    }
+                }
+                Behavior on scale {
+                    enabled: theme.animate
+                    SpringAnimation {
+                        spring: theme.springFast
+                        damping: theme.springFastDamping
+                    }
+                }
+                sourceComponent: Component {
+                    Item {
+                        id: listContainer
+                        anchors.fill: parent
+                        property alias listView: listView
+                        property alias bgMouse: listBgMouse
+
+                        Rectangle {
+                            id: listHeader
+                            visible: pane.isList()
+                            anchors.top: parent.top
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            height: 32
+                            radius: theme.radiusM
+                            color: theme.backdropSurface(theme.surfaceContainer)
+                            border.width: 1
+                            border.color: theme.outlineAlpha(theme.outlineVariant)
+                            z: 2
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 16
+                                anchors.rightMargin: 16
+                                spacing: 12
+
+                                Repeater {
+                                    model: pane.activeHeaderColumns
+                                    delegate: Item {
+                                        visible: modelData.fill || pane.width >= 520
+                                        Layout.fillWidth: modelData.fill
+                                        Layout.preferredWidth: modelData.fill ? 100 : pane.colWidth(modelData.key)
+                                        Layout.minimumWidth: modelData.fill ? 100 : 56
+                                        Layout.fillHeight: true
+
+                                        // Left-edge drag handle on every resizable column (dragging left widens this column and shrinks Name).
+                                        Item {
+                                            visible: !modelData.fill
+                                            width: 10
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: -11
+                                            anchors.top: parent.top
+                                            anchors.bottom: parent.bottom
+                                            z: 4
+
+                                            Rectangle {
+                                                anchors.centerIn: parent
+                                                width: resizeMouse.containsMouse || resizeMouse.pressed ? 2 : 1
+                                                height: resizeMouse.containsMouse || resizeMouse.pressed ? 18 : 12
+                                                radius: 1
+                                                color: resizeMouse.containsMouse || resizeMouse.pressed ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
+                                                Behavior on color {
+                                                    enabled: theme.animate
+                                                    ColorAnimation {
+                                                        duration: 100
+                                                    }
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                id: resizeMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.SplitHCursor
+                                                preventStealing: true
+                                                property real startGlobalX: 0
+                                                property real startWidth: 0
+                                                onPressed: function (mouse) {
+                                                    startGlobalX = mapToGlobal(mouse.x, 0).x;
+                                                    startWidth = pane.colWidth(modelData.key);
+                                                }
+                                                onPositionChanged: function (mouse) {
+                                                    if (!pressed)
+                                                        return;
+                                                    var delta = startGlobalX - mapToGlobal(mouse.x, 0).x;
+                                                    pane.setColWidth(modelData.key, startWidth + delta, false);
+                                                }
+                                                onReleased: pane.setColWidth(modelData.key, pane.colWidth(modelData.key), true)
+                                                onDoubleClicked: pane.resetColWidth(modelData.key)
+                                            }
+                                        }
+
+                                        RowLayout {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            spacing: 6
+                                            Text {
+                                                text: modelData.label
+                                                color: paneEngine.sort_by === modelData.key ? theme.primary : theme.textMuted
+                                                font.pixelSize: theme.fs(11)
+                                                font.bold: true
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
+                                            }
+                                            LoafIcon {
+                                                visible: paneEngine.sort_by === modelData.key
+                                                name: paneEngine.sort_ascending ? "sort-ascending" : "sort-descending"
+                                                size: 13
+                                                color: theme.primary
+                                            }
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                            cursorShape: Qt.PointingHandCursor
+                                            Accessible.role: Accessible.ColumnHeader
+                                            Accessible.name: modelData.label
+                                            onClicked: function (mouse) {
+                                                if (mouse.button === Qt.RightButton) {
+                                                    var p = mapToItem(null, mouse.x, mouse.y);
+                                                    pane.openHeaderColumnMenu(p.x, p.y);
+                                                    return;
+                                                }
+                                                window.viewPrefs.sortBy(modelData.key, modelData.defaultAsc);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        ListView {
+                            id: listView
+                            z: 1
+                            anchors.top: listHeader.bottom
+                            anchors.topMargin: 8
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            spacing: 4
+                            clip: true
+                            cacheBuffer: theme.lowPower ? 0 : 400
+                            reuseItems: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: listViewLoader.wantModel ? paneEngine : null
+                            section.property: paneEngine.group_by !== "none" ? "group_label" : ""
+                            section.criteria: ViewSection.FullString
+                            section.delegate: Item {
+                                required property string section
+                                width: listView.width
+                                height: pane.sectionHeaderH
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 12
+                                    anchors.topMargin: 6
+                                    anchors.bottomMargin: 4
+                                    spacing: 8
+                                    Text {
+                                        text: section
+                                        font.pixelSize: theme.fs(12)
+                                        font.bold: true
+                                        color: theme.textMuted
+                                    }
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        height: 1
+                                        color: theme.outlineAlpha(theme.outlineVariant)
+                                        opacity: 0.5
+                                    }
+                                }
+                            }
+                            Accessible.role: Accessible.List
+                            Accessible.name: paneEngine.current_dir_name
+
+                            add: Transition {
+                                enabled: theme.animate
+                                NumberAnimation {
+                                    property: "opacity"
+                                    from: 0.0
+                                    to: 1.0
+                                    duration: 180
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+                            displaced: Transition {
+                                enabled: theme.animate
+                                NumberAnimation {
+                                    property: "y"
+                                    duration: 200
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+
+                            ScrollBar.vertical: LoafScrollBar {
+                                id: listScroll
+                                policy: ScrollBar.AsNeeded
+                            }
+
+                            WheelHandler {
+                                target: null
+                                acceptedModifiers: Qt.ControlModifier
+                                onWheel: function (event) {
+                                    window.viewPrefs.zoom(event.angleDelta.y > 0 ? 1 : -1);
+                                }
+                            }
+
+                            // Rubber band selection.
+                            Rectangle {
+                                id: listBand
+                                parent: listView.contentItem
+                                z: 100
+                                visible: false
+                                color: Qt.rgba(theme.primary.r, theme.primary.g, theme.primary.b, theme.isDark ? 0.22 : 0.16)
+                                border.color: theme.primary
+                                border.width: 1.5
+                                radius: theme.radiusM
+                            }
+
+                            MouseArea {
+                                id: listBgMouse
+                                parent: listView.contentItem
+                                width: Math.max(listView.width, listView.contentWidth)
+                                height: Math.max(listView.height + listView.contentY, listView.contentHeight)
+                                z: -1
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                preventStealing: theme.dragAction === "select"
+
+                                property real sx: 0
+                                property real sy: 0
+                                property real pointerY: 0
+                                property bool active: false
+                                property bool justDragged: false
+
+                                function updateBand(mx, my) {
+                                    var x = Math.min(sx, mx), y = Math.min(sy, my);
+                                    var w = Math.abs(mx - sx), h = Math.abs(my - sy);
+                                    listBand.x = x;
+                                    listBand.y = y;
+                                    listBand.width = w;
+                                    listBand.height = h;
+                                    var hits = [];
+                                    var count = paneEngine.item_count;
+                                    if (count > 0 && x < listView.width && x + w >= 0) {
+                                        var rowH = pane.listRowH;
+                                        var pitch = rowH + listView.spacing;
+                                        if (paneEngine.group_by !== "none") {
+                                            // Hit-test materialized delegates directly so originY drift
+                                            // after jumping/scrolling cannot offset the marquee box.
+                                            var step = Math.max(8, Math.min(20, Math.floor(rowH / 2)));
+                                            var probeX = Math.min(10, listView.width / 2);
+                                            var hitFirst = -1, hitLast = -1;
+                                            var scanTop = Math.max(y, listView.contentY);
+                                            var scanBot = Math.min(y + h, listView.contentY + listView.height);
+                                            for (var py = scanTop; py <= scanBot; py += step) {
+                                                var idx = listView.indexAt(probeX, py);
+                                                if (idx >= 0) {
+                                                    if (hitFirst < 0)
+                                                        hitFirst = idx;
+                                                    hitLast = idx;
+                                                }
+                                            }
+                                            if (scanBot >= scanTop) {
+                                                var endIdx = listView.indexAt(probeX, scanBot);
+                                                if (endIdx >= 0) {
+                                                    if (hitFirst < 0)
+                                                        hitFirst = endIdx;
+                                                    hitLast = Math.max(hitLast, endIdx);
+                                                }
+                                            }
+                                            for (var m = hitFirst; hitFirst >= 0 && m <= hitLast; ++m) {
+                                                var del = listView.itemAtIndex(m);
+                                                if (del && y + h > del.y && y < del.y + del.height)
+                                                    hits.push(m);
+                                            }
+                                            // Cover rows scrolled outside the materialized viewport during auto-scroll.
+                                            var groups = [];
+                                            try {
+                                                groups = JSON.parse(paneEngine.groups_json());
+                                            } catch (e) {
+                                                groups = [];
+                                            }
+                                            for (var g = 0; g < groups.length; ++g) {
+                                                var grp = groups[g];
+                                                var headerOffset = listView.originY + (g + 1) * pane.sectionHeaderH;
+                                                var min_i = Math.max(grp.start, Math.floor((y - headerOffset) / pitch));
+                                                var max_i = Math.min(grp.start + grp.count - 1, Math.floor((y + h - headerOffset) / pitch));
+                                                for (var r = min_i; r <= max_i; ++r) {
+                                                    var d = listView.itemAtIndex(r);
+                                                    var itemTop = d ? d.y : (r * pitch + headerOffset);
+                                                    var itemH = d ? d.height : rowH;
+                                                    if (y + h > itemTop && y < itemTop + itemH)
+                                                        hits.push(r);
+                                                }
+                                            }
+                                        } else {
+                                            var r1 = Math.max(0, Math.floor((y - listView.originY) / pitch));
+                                            var r2 = Math.min(count - 1, Math.floor((y + h - listView.originY) / pitch));
+                                            for (var r = r1; r <= r2; ++r) {
+                                                var d = listView.itemAtIndex(r);
+                                                var t = d ? d.y : (listView.originY + r * pitch);
+                                                var ih = d ? d.height : rowH;
+                                                if (y + h > t && y < t + ih)
+                                                    hits.push(r);
+                                            }
+                                        }
+                                    }
+                                    paneEngine.update_band_rows(hits);
+                                }
+
+                                onPressed: function (mouse) {
+                                    pane.activated();
+                                    window.defocusInputs();
+                                    if (mouse.button !== Qt.LeftButton || theme.dragAction !== "select")
+                                        return;
+                                    sx = mouse.x;
+                                    sy = mouse.y;
+                                    pointerY = mouse.y - listView.contentY;
+                                    active = false;
+                                    paneEngine.begin_band_selection(!!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)));
+                                }
+                                onPositionChanged: function (mouse) {
+                                    if (theme.dragAction !== "select" || !(mouse.buttons & Qt.LeftButton))
+                                        return;
+                                    pointerY = mouse.y - listView.contentY;
+                                    if (!active && (Math.abs(mouse.x - sx) + Math.abs(mouse.y - sy)) > 6) {
+                                        active = true;
+                                        listBand.visible = true;
+                                    }
+                                    if (active)
+                                        updateBand(mouse.x, mouse.y);
+                                }
+                                onReleased: {
+                                    if (active) {
+                                        active = false;
+                                        listBand.visible = false;
+                                        justDragged = true;
+                                        resetListDragged.restart();
+                                    }
+                                    paneEngine.end_band_selection();
+                                }
+                                onCanceled: {
+                                    active = false;
+                                    listBand.visible = false;
+                                    paneEngine.end_band_selection();
+                                }
+                                onClicked: function (mouse) {
+                                    if (justDragged)
+                                        return;
+                                    if (mouse.button === Qt.RightButton) {
+                                        var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
+                                        window.openEmptyMenu(pane, pt.x, pt.y);
+                                    } else {
+                                        var index = listView.indexAt(mouse.x, mouse.y);
+                                        if (index >= 0)
+                                            pane.selectRow(index, !!(mouse.modifiers & Qt.ControlModifier), !!(mouse.modifiers & Qt.ShiftModifier));
+                                        else
+                                            pane.clearSelection();
+                                    }
+                                }
+                                onDoubleClicked: function (mouse) {
+                                    var index = listView.indexAt(mouse.x, mouse.y);
+                                    if (mouse.button === Qt.LeftButton && index >= 0)
+                                        pane.openRow(index);
+                                }
+                                Timer {
+                                    id: resetListDragged
+                                    interval: 60
+                                    onTriggered: listBgMouse.justDragged = false
+                                }
+                                // Scroll while dragging the band past the edges.
+                                Timer {
+                                    interval: 20
+                                    repeat: true
+                                    running: listBgMouse.active
+                                    onTriggered: {
+                                        var my = listView.contentY + listBgMouse.pointerY;
+                                        var top = listView.contentY, bottom = top + listView.height;
+                                        var minY = listView.originY;
+                                        var maxY = minY + Math.max(0, listView.contentHeight - listView.height);
+                                        if (my < top + 32 && listView.contentY > minY)
+                                            listView.contentY = Math.max(minY, listView.contentY - 12);
+                                        else if (my > bottom - 32 && listView.contentY < maxY)
+                                            listView.contentY = Math.min(maxY, listView.contentY + 12);
+                                        else
+                                            return;
+                                        listBgMouse.updateBand(listBgMouse.mouseX, listView.contentY + listBgMouse.pointerY);
+                                    }
+                                }
+                            }
+
+                            footer: Item {
+                                width: listView.width
+                                height: 80
+                            }
+
+                            delegate: Item {
+                                id: row
+                                ListView.onPooled: rowMouse.dragging = false
+                                width: listView.width
+                                height: pane.listRowH
+
+                                required property int index
+                                required property string name
+                                required property string path
+                                required property bool is_dir
+                                required property bool is_symlink
+                                required property string icon
+                                required property string system_icon
+                                required property string category
+                                required property string size_str
+                                required property int modified
+                                required property bool thumbable
+                                required property string thumb_id
+                                required property string detail
+                                required property string display_name
+                                required property bool starred
+                                required property string custom_icon
+
+                                readonly property bool isSelected: pane.isSelected(path)
+                                readonly property bool isCut: !!window.cutSet[path]
+                                readonly property var customIcon: custom_icon.length > 0 ? JSON.parse(custom_icon) : null
+                                readonly property bool customGlyph: !!customIcon && customIcon.kind === "glyph" && !isCut
+                                readonly property bool customTheme: !!customIcon && customIcon.kind === "theme" && !isCut
+                                readonly property bool isDropTarget: listDrop.containsDrag
+                                readonly property bool hasThumb: theme.showThumbnails && thumbable && listThumb.status === Image.Ready && (listThumb.implicitWidth > 1 || listThumb.implicitHeight > 1)
+                                readonly property bool isCursor: window.keyboardNavActive && pane.isActive && pane.cursorPath === path
+
+                                Accessible.role: Accessible.ListItem
+                                Accessible.name: name
+                                Accessible.selected: isSelected
+
+                                opacity: isCut ? 0.5 : 1.0
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    anchors.margins: 2
+                                    radius: theme.radiusM
+                                    color: row.isDropTarget ? theme.primaryContainer : (rowMouse.containsMouse ? theme.hoverOverlay : "transparent")
+                                    visible: !row.isSelected && (rowMouse.containsMouse || row.isDropTarget)
+                                    border.color: row.isCursor ? theme.primary : "transparent"
+                                    border.width: row.isCursor ? 2 : 0
+                                }
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 12
+                                    spacing: 12
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+                                        opacity: row.name.startsWith(".") && !row.isCut && pane.renamingPath !== row.path ? 0.75 : 1.0
+
+                                        Item {
+                                            width: 22
+                                            height: 22
+                                            Layout.alignment: Qt.AlignVCenter
+
+                                            LoafIcon {
+                                                visible: !row.hasThumb && !row.customTheme && (theme.iconSource === "phosphor" || row.customGlyph)
+                                                anchors.centerIn: parent
+                                                name: row.customGlyph ? row.customIcon.name : (row.isCut ? (row.is_dir ? "folder-dashed" : "file-dashed") : (row.icon || "file"))
+                                                weight: row.customGlyph ? (row.customIcon.weight || "") : ""
+                                                size: 18
+                                                color: row.customGlyph && row.customIcon.color ? row.customIcon.color : row.isSelected ? theme.secondaryContainerFg : (theme.tintIcon(row.is_dir) ? theme.iconColorValue : theme.textMain)
+                                            }
+                                            Image {
+                                                visible: !row.hasThumb && !row.customGlyph && (theme.iconSource !== "phosphor" || row.customTheme)
+                                                anchors.centerIn: parent
+                                                source: row.customTheme ? window.systemIcon(row.customIcon.name) : theme.iconSource !== "phosphor" ? window.systemIcon(row.system_icon) : ""
+                                                width: 18
+                                                height: 18
+                                                sourceSize.width: 36
+                                                sourceSize.height: 36
+                                                fillMode: Image.PreserveAspectFit
+                                                asynchronous: true
+                                            }
+                                            Rectangle {
+                                                anchors.fill: parent
+                                                visible: row.hasThumb
+                                                radius: theme.scaledRadius(6)
+                                                color: theme.surfaceContainerHigh
+                                                clip: true
+                                                Image {
+                                                    id: listThumb
+                                                    anchors.fill: parent
+                                                    source: theme.showThumbnails && row.thumbable && row.thumb_id.length > 0 ? ("image://thumb/" + row.thumb_id + "/cover/round") : ""
+                                                    fillMode: Image.PreserveAspectCrop
+                                                    sourceSize.width: 24
+                                                    sourceSize.height: 24
+                                                    asynchronous: true
+                                                }
+                                            }
+                                            Rectangle {
+                                                visible: row.is_symlink
+                                                width: 10
+                                                height: 10
+                                                radius: theme.scaledRadius(5)
+                                                color: theme.surfaceContainer
+                                                border.color: theme.outlineAlpha(theme.outlineVariant)
+                                                border.width: 1
+                                                anchors.bottom: parent.bottom
+                                                anchors.right: parent.right
+                                                LoafIcon {
+                                                    anchors.centerIn: parent
+                                                    name: "arrow-square-out"
+                                                    size: 7
+                                                    color: theme.primary
+                                                }
+                                            }
+                                        }
+
+                                        Loader {
+                                            id: listNameLoader
+                                            Layout.fillWidth: true
+                                            Layout.alignment: Qt.AlignVCenter
+                                            Layout.preferredHeight: item ? item.implicitHeight : (row.detail.length > 0 ? 34 : 24)
+                                            sourceComponent: pane.renamingPath === row.path ? listRename : listName
+                                            Component {
+                                                id: listName
+                                                ColumnLayout {
+                                                    spacing: 2
+                                                    Text {
+                                                        Layout.fillWidth: true
+                                                        text: paneEngine.is_searching_everywhere ? (row.display_name || row.name) : row.name
+                                                        color: row.isSelected ? theme.secondaryContainerFg : theme.textMain
+                                                        font.pixelSize: theme.fs(13)
+                                                        font.bold: row.is_dir || row.isSelected
+                                                        font.weight: theme.fw(row.is_dir || row.isSelected)
+                                                        font.family: theme.fontFamily
+                                                        elide: Text.ElideMiddle
+                                                        verticalAlignment: Text.AlignVCenter
+                                                    }
+                                                    Text {
+                                                        // Where search / recent / trash items live.
+                                                        visible: row.detail.length > 0
+                                                        Layout.fillWidth: true
+                                                        text: row.detail
+                                                        color: row.isSelected ? theme.secondaryContainerFg : theme.textMuted
+                                                        opacity: row.isSelected ? 0.8 : 1.0
+                                                        font.pixelSize: theme.fs(10)
+                                                        font.weight: theme.fontWeight
+                                                        font.family: theme.fontFamily
+                                                        elide: Text.ElideMiddle
+                                                    }
+                                                }
+                                            }
+                                            Component {
+                                                id: listRename
+                                                InlineRename {
+                                                    originalName: row.name
+                                                    isDir: row.is_dir
+                                                    horizontal: true
+                                                    onCommit: function (text) {
+                                                        pane.commitRename(row.path, text);
+                                                    }
+                                                    onCancel: pane.cancelRename()
+                                                }
+                                            }
+                                        }
+
+                                        LoafIcon {
+                                            visible: row.starred
+                                            name: "star"
+                                            size: 13
+                                            color: theme.primary
+                                        }
+                                    }
+
+                                    Repeater {
+                                        model: pane.visibleColumnKeys
+                                        delegate: Text {
+                                            required property string modelData
+                                            readonly property var colDef: pane.findColumnDef(modelData)
+                                            visible: pane.width >= 520 && colDef !== null
+                                            Layout.preferredWidth: colDef ? pane.colWidth(modelData) : 100
+                                            Layout.minimumWidth: 56
+                                            text: {
+                                                var _rev = paneEngine.meta_revision;
+                                                if (modelData === "modified")
+                                                    return theme.relativeTime(row.modified);
+                                                if (modelData === "type")
+                                                    return theme.categoryName(row.category);
+                                                if (modelData === "size")
+                                                    return row.size_str;
+                                                return paneEngine.entry_meta(row.path, modelData);
+                                            }
+                                            color: row.isSelected ? theme.secondaryContainerFg : theme.textMuted
+                                            font.pixelSize: theme.fs(11)
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+                                }
+
+                                DropArea {
+                                    id: listDrop
+                                    anchors.fill: parent
+                                    enabled: row.is_dir && !paneEngine.read_only
+                                    keys: ["text/uri-list"]
+                                    onEntered: dragManager.hover(row.path, paneEngine)
+                                    onExited: if (dragManager.hoverTarget === row.path)
+                                        dragManager.hoverTarget = ""
+                                    onDropped: function (drop) {
+                                        pane.handleDropOn(drop, row.path, row);
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: rowMouse
+                                    anchors.fill: parent
+                                    anchors.margins: 2
+                                    hoverEnabled: true
+                                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                                    cursorShape: Qt.PointingHandCursor
+                                    preventStealing: true
+                                    onWheel: function (wheel) {
+                                        wheel.accepted = false;
+                                    }
+
+                                    property point pressPt
+                                    property bool dragging: false
+
+                                    onPressed: function (mouse) {
+                                        // Keep file dragging on the icon/name. Empty space
+                                        // in a row belongs to the background selection box.
+                                        var nameWidth = listNameLoader.item ? Math.min(listNameLoader.width, listNameLoader.item.implicitWidth) : listNameLoader.width;
+                                        var nameEnd = listNameLoader.mapToItem(rowMouse, nameWidth, 0).x;
+                                        if (mouse.button === Qt.LeftButton && theme.dragAction === "select" && pane.renamingPath !== row.path && mouse.x > nameEnd + 8) {
+                                            mouse.accepted = false;
+                                            return;
+                                        }
+                                        pane.activated();
+                                        window.defocusInputs();
+                                        pressPt = Qt.point(mouse.x, mouse.y);
+                                        dragging = false;
+                                        if (mouse.button === Qt.LeftButton && !row.isSelected && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))
+                                            pane.selectRow(row.index, false, false);
+                                    }
+                                    onPositionChanged: function (mouse) {
+                                        if (dragging || !(mouse.buttons & (Qt.LeftButton | Qt.RightButton)) || pane.renamingPath === row.path)
+                                            return;
+                                        // Archive members aren't real files; trashed
+                                        // files must be restored, not dragged out.
+                                        if (paneEngine.location_kind === "archive" || paneEngine.location_kind === "trash" || (paneEngine.location_kind === "mtp" && paneEngine.read_only))
+                                            return;
+                                        var dx = mouse.x - pressPt.x, dy = mouse.y - pressPt.y;
+                                        if (dx * dx + dy * dy >= 36) {
+                                            dragging = true;
+                                            if (!row.isSelected)
+                                                pane.selectRow(row.index, false, false);
+                                            dragManager.isRmb = !!(mouse.buttons & Qt.RightButton);
+                                            dragManager.cursorPos = mapToItem(window.contentItem, mouse.x, mouse.y);
+                                            dragManager.begin(pane.selectedPaths(), mouse);
+                                        }
+                                    }
+                                    onReleased: if (dragging) {
+                                        dragManager.end();
+                                        dragging = false;
+                                    }
+                                    onCanceled: if (dragging) {
+                                        dragManager.end();
+                                        dragging = false;
+                                    }
+                                    onClicked: function (mouse) {
+                                        if (mouse.button === Qt.MiddleButton) {
+                                            window.newTab(row.path);
+                                            return;
+                                        }
+                                        if (mouse.button === Qt.RightButton) {
+                                            if (!row.isSelected)
+                                                pane.selectRow(row.index, false, false);
+                                            var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
+                                            window.openItemMenu(pane, row.index, pt.x, pt.y);
+                                        } else {
+                                            window.closeContextMenu();
+                                            if (!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) && theme.clickToOpen === "single") {
+                                                pane.openRow(row.index);
+                                                return;
+                                            }
+                                            pane.selectRow(row.index, !!(mouse.modifiers & Qt.ControlModifier), !!(mouse.modifiers & Qt.ShiftModifier));
+                                        }
+                                    }
+                                    onDoubleClicked: function (mouse) {
+                                        if (mouse.button === Qt.LeftButton)
+                                            pane.openRow(row.index);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Loader {
+                id: bookshelfLoader
+                anchors.fill: parent
+                z: 1
+                readonly property bool wantActive: pane.isBookshelf()
+                visible: opacity > 0.01
+                opacity: wantActive ? 1.0 : 0.0
+                scale: wantActive ? 1.0 : 0.97
+                enabled: visible
+                active: false
+                onWantActiveChanged: {
+                    if (wantActive) {
+                        bookshelfUnload.stop();
+                        active = true;
+                    } else if (active) {
+                        bookshelfUnload.restart();
+                    }
+                }
+                Timer {
+                    id: bookshelfUnload
+                    interval: 1500
+                    onTriggered: if (!bookshelfLoader.wantActive)
+                        bookshelfLoader.active = false
+                }
+                Behavior on opacity {
+                    enabled: theme.animate
+                    NumberAnimation {
+                        duration: 190
+                        easing.type: Easing.OutCubic
+                    }
+                }
+                Behavior on scale {
+                    enabled: theme.animate
+                    SpringAnimation {
+                        spring: theme.springFast
+                        damping: theme.springFastDamping
+                    }
+                }
+                sourceComponent: Component {
+                    ListView {
+                        id: bookshelfView
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        anchors.topMargin: 8
+                        clip: true
+                        spacing: 12
+                        bottomMargin: 12
+                        boundsBehavior: Flickable.StopAtBounds
+                        cacheBuffer: theme.lowPower ? 0 : 300
+                        model: pane.isBookshelf() ? (pane.bookshelfData.shelves || []) : []
+
+                        footer: Item {
+                            width: bookshelfView.width
+                            readonly property int othersCountVal: pane.isBookshelf() ? paneEngine.item_count : 0
+                            height: othersCountVal > 0 ? othersCol.implicitHeight + 12 : 0
+                            visible: othersCountVal > 0
+
+                            Column {
+                                id: othersCol
+                                y: 12
+                                width: parent.width
+                                spacing: 8
+
+                                Row {
+                                    leftPadding: 16
+                                    spacing: 10
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: qsTr("Other files")
+                                        font.pixelSize: theme.fs(17)
+                                        font.bold: true
+                                        font.family: theme.fontFamily
+                                        color: theme.textMain
+                                    }
+
+                                    Rectangle {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        height: 24
+                                        width: othersCount.implicitWidth + 16
+                                        radius: theme.pillRadius(width, height)
+                                        color: theme.surfaceContainerHigh
+                                        Text {
+                                            id: othersCount
+                                            anchors.centerIn: parent
+                                            text: qsTr("%n item(s)", "", paneEngine.item_count)
+                                            color: theme.textMuted
+                                            font.pixelSize: theme.fs(11)
+                                            font.bold: true
+                                        }
+                                    }
+                                }
+
+                                GridView {
+                                    width: parent.width
+                                    readonly property int gridRows: Math.ceil(paneEngine.item_count / Math.max(1, Math.floor(width / pane.cellW)))
+                                    height: Math.min(gridRows * pane.cellH, Math.max(pane.cellH, bookshelfView.height - 64))
+                                    clip: true
+                                    cellWidth: pane.cellW
+                                    cellHeight: pane.cellH
+                                    cacheBuffer: theme.lowPower ? 0 : 200
+                                    model: pane.isBookshelf() ? paneEngine : null
+                                    delegate: FileGridCard {
+                                        required property int index
+                                        required property string name
+                                        required property string path
+                                        required property bool is_dir
+                                        required property bool is_symlink
+                                        required property string icon
+                                        required property string system_icon
+                                        required property string custom_icon
+                                        required property bool thumbable
+                                        required property string thumb_id
+                                        required property string display_name
+                                        required property bool starred
+                                        viewPane: pane
+                                        hostWindow: window
+                                        engineModel: paneEngine
+                                        fileDragManager: dragManager
+                                        itemIndex: index
+                                        itemName: name
+                                        itemPath: path
+                                        itemIsDir: is_dir
+                                        itemIsSymlink: is_symlink
+                                        itemIcon: icon
+                                        itemSystemIcon: system_icon
+                                        itemCustomIcon: custom_icon
+                                        itemThumbable: thumbable
+                                        itemThumbId: thumb_id
+                                        itemDisplayName: display_name
+                                        itemStarred: starred
+                                    }
+                                }
+                            }
+                        }
+                        Accessible.role: Accessible.List
+                        Accessible.name: paneEngine.current_dir_name
+
+                        Behavior on opacity {
+                            enabled: theme.animate
+                            NumberAnimation {
+                                duration: 190
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+                        Behavior on scale {
+                            enabled: theme.animate
+                            SpringAnimation {
+                                spring: theme.springFast
+                                damping: theme.springFastDamping
+                            }
+                        }
+
+                        NumberAnimation {
+                            id: bookshelfWheelAnim
+                            target: bookshelfView
+                            property: "contentY"
+                            duration: theme.animate ? 220 : 0
+                            easing.type: Easing.OutCubic
+                        }
+
+                        // Wheel scrolling for the whole bookshelf, shelves included.
+                        function wheelBy(event) {
+                            var d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y * theme.scrollStrength / 33;
+                            var base = bookshelfWheelAnim.running ? bookshelfWheelAnim.to : contentY;
+                            var minY = originY - topMargin;
+                            var maxY = Math.max(minY, originY + contentHeight + bottomMargin - height);
+                            var to = Math.max(minY, Math.min(maxY, base - d));
+                            if (event.pixelDelta.y !== 0) {
+                                bookshelfWheelAnim.stop();
+                                contentY = to;
+                            } else {
+                                bookshelfWheelAnim.to = to;
+                                bookshelfWheelAnim.restart();
+                            }
+                        }
+
+                        WheelHandler {
+                            target: null
+                            acceptedModifiers: Qt.NoModifier
+                            onWheel: function (event) {
+                                bookshelfView.wheelBy(event);
+                                event.accepted = true;
+                            }
+                        }
+                        WheelHandler {
+                            target: null
+                            acceptedModifiers: Qt.ControlModifier
+                            onWheel: function (event) {
+                                window.viewPrefs.zoom(event.angleDelta.y > 0 ? 1 : -1);
+                            }
+                        }
+
+                        ScrollBar.vertical: LoafScrollBar {
+                            id: bookshelfScroll
+                            policy: bookshelfView.contentHeight > bookshelfView.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+                        }
+
+                        delegate: Item {
+                            id: shelfRow
+                            required property int index
+                            required property var modelData
+                            width: bookshelfView.width
+                            height: shelfCard.height
+
+                            property var shelfItems: modelData.items || []
+                            readonly property bool overflows: shelfStrip.contentWidth > shelfStrip.width + 4
+                            readonly property bool hasDirs: shelfItems.some(function (i) {
+                                return i.is_dir;
+                            })
+                            readonly property string shelfTitle: (modelData.name || "").length > 0 ? modelData.name : (hasDirs ? qsTr("Library") : qsTr("Other files"))
+
+                            function scrollBy(dir) {
+                                var target = shelfStrip.contentX + dir * shelfStrip.width * 0.8;
+                                var minX = shelfStrip.originX - shelfStrip.leftMargin;
+                                var maxX = shelfStrip.originX + shelfStrip.contentWidth + shelfStrip.rightMargin - shelfStrip.width;
+                                shelfScrollAnim.to = Math.max(minX, Math.min(maxX, target));
+                                shelfScrollAnim.restart();
+                            }
+
+                            NumberAnimation {
+                                id: shelfScrollAnim
+                                target: shelfStrip
+                                property: "contentX"
+                                duration: theme.animate ? 380 : 0
+                                easing.type: Easing.OutQuart
+                            }
+
+                            readonly property var shelfEntry: ({
+                                    path: modelData.path || "",
+                                    is_dir: true,
+                                    name: shelfRow.shelfTitle
+                                })
+                            readonly property bool opensFolder: (modelData.name || "").length > 0
+
+                            Rectangle {
+                                id: shelfCard
+                                width: parent.width
+                                height: 16 + shelfHeader.height + 8 + shelfStrip.height + 12
+                                radius: theme.radiusXl
+                                color: theme.backdropSurface(theme.surfaceContainer)
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    acceptedButtons: Qt.RightButton
+                                    onClicked: function (mouse) {
+                                        pane.activated();
+                                        var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
+                                        window.openBookshelfMenu(pane, shelfRow.shelfEntry, pt.x, pt.y);
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                id: shelfHeader
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.topMargin: 16
+                                anchors.leftMargin: 16
+                                anchors.rightMargin: 12
+                                height: 44
+                                spacing: 12
+
+                                Item {
+                                    Layout.preferredWidth: 44
+                                    Layout.preferredHeight: 44
+
+                                    MaterialShape {
+                                        anchors.fill: parent
+                                        shape: headerHover.hovered ? MaterialShape.Cookie12Sided : MaterialShape.Cookie9Sided
+                                        animationDuration: theme.animate ? 350 : 0
+                                        rotation: headerHover.hovered ? 30 : 0
+                                        color: theme.secondaryContainer
+                                        Behavior on rotation {
+                                            enabled: theme.animate
+                                            SpringAnimation {
+                                                spring: theme.springDefault
+                                                damping: theme.springDefaultDamping
+                                            }
+                                        }
+                                    }
+
+                                    LoafIcon {
+                                        anchors.centerIn: parent
+                                        name: shelfRow.hasDirs || (modelData.name || "").length > 0 ? "game-controller" : "file"
+                                        size: 20
+                                        color: theme.secondaryContainerFg
+                                    }
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 0
+
+                                    Text {
+                                        id: shelfTitleText
+                                        Layout.maximumWidth: implicitWidth
+                                        Layout.fillWidth: true
+                                        text: shelfRow.shelfTitle
+                                        font.pixelSize: theme.fs(17)
+                                        font.bold: true
+                                        font.family: theme.fontFamily
+                                        color: theme.textMain
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: theme.plural(shelfItems.length, qsTr("1 item"), qsTr("%1 items"))
+                                        font.pixelSize: theme.fs(12)
+                                        font.family: theme.fontFamily
+                                        color: theme.textMuted
+                                    }
+                                }
+
+                                LoafButton {
+                                    visible: shelfRow.overflows
+                                    icon: "caret-left"
+                                    variant: "tonal"
+                                    enabled: !shelfStrip.atXBeginning
+                                    accessibleName: qsTr("Scroll left")
+                                    onClicked: shelfRow.scrollBy(-1)
+                                }
+
+                                LoafButton {
+                                    visible: shelfRow.overflows
+                                    icon: "caret-right"
+                                    variant: "tonal"
+                                    enabled: !shelfStrip.atXEnd
+                                    accessibleName: qsTr("Scroll right")
+                                    onClicked: shelfRow.scrollBy(1)
+                                }
+                            }
+
+                            HoverHandler {
+                                id: headerHover
+                                target: shelfHeader
+                            }
+
+                            // Icon, title and count together open the shelf's folder.
+                            Rectangle {
+                                anchors.fill: shelfHeaderMouse
+                                anchors.margins: -6
+                                radius: theme.radiusL
+                                color: shelfRow.opensFolder && shelfHeaderMouse.containsMouse ? theme.hoverOverlay : "transparent"
+                                Behavior on color {
+                                    enabled: theme.animate
+                                    ColorAnimation {
+                                        duration: theme.durationFast
+                                    }
+                                }
+                            }
+
+                            MouseArea {
+                                id: shelfHeaderMouse
+                                x: shelfHeader.x
+                                y: shelfHeader.y
+                                height: shelfHeader.height
+                                width: Math.min(shelfHeader.width - (shelfRow.overflows ? 100 : 0), 56 + Math.max(shelfTitleText.implicitWidth, 80) + 8)
+                                enabled: shelfRow.opensFolder
+                                hoverEnabled: true
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: function (mouse) {
+                                    pane.activated();
+                                    if (mouse.button === Qt.RightButton) {
+                                        var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
+                                        window.openBookshelfMenu(pane, shelfRow.shelfEntry, pt.x, pt.y);
+                                    } else {
+                                        window.openItem(pane, shelfRow.shelfEntry);
+                                    }
+                                }
+                            }
+
+                            ListView {
+                                id: shelfStrip
+                                anchors.top: shelfHeader.bottom
+                                anchors.topMargin: 8
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                height: 8 + Math.round(pane.discWidth * 1.5) + 46 + 4
+                                orientation: ListView.Horizontal
+                                clip: true
+                                spacing: 16
+                                leftMargin: 16
+                                rightMargin: 16
+                                boundsBehavior: Flickable.StopAtBounds
+                                model: shelfItems
+                                reuseItems: true
+                                interactive: false
+
+                                // Vertical wheel scrolls the bookshelf; sideways
+                                // (or Shift+wheel) scrolls this shelf.
+                                WheelHandler {
+                                    target: null
+                                    acceptedModifiers: Qt.KeyboardModifierMask
+                                    onWheel: function (event) {
+                                        var sideways = (event.modifiers & Qt.ShiftModifier) || Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y);
+                                        if (event.modifiers & Qt.ControlModifier) {
+                                            window.viewPrefs.zoom(event.angleDelta.y > 0 ? 1 : -1);
+                                        } else if (sideways && shelfRow.overflows) {
+                                            var raw = Math.abs(event.angleDelta.x) > 0 ? event.angleDelta.x : event.angleDelta.y;
+                                            var d = event.pixelDelta.x !== 0 ? event.pixelDelta.x : raw * theme.scrollStrength / 33;
+                                            var minX = shelfStrip.originX - shelfStrip.leftMargin;
+                                            var maxX = shelfStrip.originX + shelfStrip.contentWidth + shelfStrip.rightMargin - shelfStrip.width;
+                                            shelfScrollAnim.stop();
+                                            shelfStrip.contentX = Math.max(minX, Math.min(maxX, shelfStrip.contentX - d));
+                                        } else if (!sideways) {
+                                            bookshelfView.wheelBy(event);
+                                        }
+                                        event.accepted = true;
+                                    }
+                                }
+
+                                ScrollBar.horizontal: ScrollBar {
+                                    id: shelfScrollBar
+                                    policy: shelfRow.overflows ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+                                    height: 10
+                                    padding: 3
+                                    background: Item {}
+                                    contentItem: Rectangle {
+                                        implicitHeight: 4
+                                        radius: height / 2
+                                        color: shelfScrollBar.pressed ? theme.primary : (shelfScrollBar.hovered ? theme.outline : theme.outlineVariant)
+                                        opacity: shelfScrollBar.active || shelfScrollBar.hovered ? 1.0 : 0.0
+                                        Behavior on opacity {
+                                            enabled: theme.animate
+                                            NumberAnimation {
+                                                duration: 200
+                                            }
+                                        }
+                                    }
+                                }
+
+                                delegate: Item {
+                                    id: discCell
+                                    required property int index
+                                    required property var modelData
+                                    width: disc.width
+                                    height: shelfStrip.height
+
+                                    DiscCard {
+                                        id: disc
+                                        y: 8
+                                        coverWidth: pane.discWidth
+                                        property var modelData: discCell.modelData
+                                        itemSource: modelData.source || ""
+                                        artMode: pane.bookshelfArt
+                                        itemName: modelData.name || ""
+                                        itemPath: modelData.path || ""
+                                        itemIsDir: !!modelData.is_dir
+                                        itemIcon: modelData.icon || "file"
+                                        itemSystemIcon: modelData.system_icon || ""
+                                        itemCover: modelData.cover || ""
+                                        itemDisplayName: modelData.display_name || modelData.name || ""
+                                        itemSubtitle: modelData.subtitle || ""
+                                        itemLaunch: modelData.launch || null
+                                        selected: pane.isSelected(itemPath)
+
+                                        onClicked: function (mouse) {
+                                            pane.activated();
+                                            window.defocusInputs();
+                                            if (mouse.button === Qt.RightButton) {
+                                                var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
+                                                window.openBookshelfMenu(pane, modelData, pt.x, pt.y);
+                                            } else {
+                                                paneEngine.select_single(itemPath);
+                                                pane.cursorPath = itemPath;
+                                                pane.anchorPath = itemPath;
+                                                if (!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) && theme.clickToOpen === "single") {
+                                                    window.openItem(pane, {
+                                                        path: itemPath,
+                                                        is_dir: itemIsDir,
+                                                        name: itemName
+                                                    });
+                                                }
+                                            }
+                                        }
+                                        onDoubleClicked: function (mouse) {
+                                            if (mouse.button === Qt.LeftButton)
+                                                window.openItem(pane, {
+                                                    path: itemPath,
+                                                    is_dir: itemIsDir,
+                                                    name: itemName
+                                                });
+                                        }
+                                        onPlayClicked: {
+                                            if (itemLaunch && itemLaunch.kind && itemLaunch.target)
+                                                core.launch_action(itemLaunch.kind, itemLaunch.target);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Loader {
+        id: headerColumnMenuLoader
+        active: false
+        sourceComponent: Component {
+            LoafMenu {
+                id: headerColumnMenu
+                parent: Overlay.overlay
+                model: []
+                menuMinWidth: 210
+            }
+        }
+        Connections {
+            target: headerColumnMenuLoader.item
+            ignoreUnknownSignals: true
+            function onClosed() {
+                headerColumnMenuUnload.restart();
+            }
+        }
+        Timer {
+            id: headerColumnMenuUnload
+            interval: 1500
+            onTriggered: if (headerColumnMenuLoader.item && !headerColumnMenuLoader.item.visible)
+                headerColumnMenuLoader.active = false
+        }
+    }
+
+    Loader {
+        id: columnPickerDialogLoader
+        active: false
+        sourceComponent: Component {
+            LoafDialog {
+                id: columnPickerDialog
+                title: qsTr("Choose Details")
+                dialogWidth: 440
+                property string filterText: ""
+                property string activeCat: "All"
+
+                onOpened: {
+                    filterText = "";
+                    activeCat = "All";
+                }
+
+                TextField {
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Search attributes (e.g. ISO, Camera ID, Duration)…")
+                    text: columnPickerDialog.filterText
+                    onTextChanged: columnPickerDialog.filterText = text
+                    color: theme.textMain
+                    placeholderTextColor: theme.textMuted
+                    background: Rectangle {
+                        radius: theme.radiusM
+                        color: theme.surfaceContainer
+                        border.width: 1
+                        border.color: theme.outlineAlpha(theme.outlineVariant)
+                    }
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Repeater {
+                        model: ["All", "Basic", "File System", "Camera & Photo", "Audio & Video", "Document"]
+                        delegate: LoafButton {
+                            required property string modelData
+                            text: modelData
+                            variant: columnPickerDialog.activeCat === modelData ? "filled" : "tonal"
+                            onClicked: columnPickerDialog.activeCat = modelData
+                        }
+                    }
+                }
+
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 300
+                    clip: true
+                    spacing: 2
+                    model: {
+                        var q = columnPickerDialog.filterText.trim().toLowerCase();
+                        var cat = columnPickerDialog.activeCat;
+                        return pane.allOptionalColumns.filter(function (c) {
+                            if (cat !== "All" && c.category !== cat)
+                                return false;
+                            if (q.length > 0 && c.label.toLowerCase().indexOf(q) === -1 && c.key.toLowerCase().indexOf(q) === -1)
+                                return false;
+                            return true;
+                        });
+                    }
+                    delegate: Rectangle {
+                        required property var modelData
+                        readonly property bool isOn: pane.visibleColumnKeys.indexOf(modelData.key) !== -1
+                        width: ListView.view.width
+                        height: 34
+                        radius: theme.radiusM
+                        color: colRowMouse.containsMouse ? theme.hoverOverlay : "transparent"
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
+                            spacing: 10
+                            LoafIcon {
+                                name: isOn ? "check-square" : "square"
+                                size: 16
+                                color: isOn ? theme.primary : theme.textMuted
+                            }
+                            Text {
+                                text: modelData.label
+                                color: theme.textMain
+                                font.pixelSize: theme.fs(12)
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                text: modelData.category
+                                color: theme.textMuted
+                                font.pixelSize: theme.fs(10)
+                            }
+                        }
+                        MouseArea {
+                            id: colRowMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: pane.toggleColumn(modelData.key)
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    LoafButton {
+                        text: qsTr("Reset Defaults")
+                        variant: "ghost"
+                        onClicked: pane.resetColumns()
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                    }
+                    LoafButton {
+                        text: qsTr("Done")
+                        variant: "filled"
+                        onClicked: columnPickerDialog.close()
+                    }
+                }
+            }
+        }
+        Connections {
+            target: columnPickerDialogLoader.item
+            ignoreUnknownSignals: true
+            function onClosed() {
+                columnPickerUnload.restart();
+            }
+        }
+        Timer {
+            id: columnPickerUnload
+            interval: 1500
+            onTriggered: if (columnPickerDialogLoader.item && !columnPickerDialogLoader.item.visible)
+                columnPickerDialogLoader.active = false
+        }
+    }
+}

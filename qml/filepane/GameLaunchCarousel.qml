@@ -1,8 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
 import M3Shapes
-import Loaf
-import "../shaders"
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Shaders
+import Loaf.Components
 
 // GameLaunchCarousel -- M3 multi-browse carousel of a game folder's launch
 // targets. One item is expanded (large) at a time; the rest stay compact.
@@ -24,23 +26,35 @@ Rectangle {
 
     function platformIcon(p) {
         switch (p) {
-        case "steam": return "steam-logo";
-        case "heroic": return "rocket-launch";
-        case "windows": return "windows-logo";
-        case "desktop": return "app-window";
-        case "script": return "terminal-window";
-        default: return "linux-logo";
+        case "steam":
+            return "steam-logo";
+        case "heroic":
+            return "rocket-launch";
+        case "windows":
+            return "windows-logo";
+        case "desktop":
+            return "app-window";
+        case "script":
+            return "terminal-window";
+        default:
+            return "linux-logo";
         }
     }
 
     function platformName(p) {
         switch (p) {
-        case "steam": return qsTr("Steam");
-        case "heroic": return qsTr("Heroic");
-        case "windows": return qsTr("Windows");
-        case "desktop": return qsTr("Desktop entry");
-        case "script": return qsTr("Script");
-        default: return qsTr("Linux");
+        case "steam":
+            return qsTr("Steam");
+        case "heroic":
+            return qsTr("Heroic");
+        case "windows":
+            return qsTr("Windows");
+        case "desktop":
+            return qsTr("Desktop entry");
+        case "script":
+            return qsTr("Script");
+        default:
+            return qsTr("Linux");
         }
     }
 
@@ -64,7 +78,13 @@ Rectangle {
                 animationDuration: theme.animate ? 350 : 0
                 rotation: headerHover.hovered ? 30 : 0
                 color: theme.secondaryContainer
-                Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                Behavior on rotation {
+                    enabled: theme.animate
+                    SpringAnimation {
+                        spring: theme.springDefault
+                        damping: theme.springDefaultDamping
+                    }
+                }
             }
 
             LoafIcon {
@@ -117,7 +137,10 @@ Rectangle {
         }
     }
 
-    HoverHandler { id: headerHover; target: header }
+    HoverHandler {
+        id: headerHover
+        target: header
+    }
 
     ListView {
         id: strip
@@ -137,7 +160,7 @@ Rectangle {
 
         WheelHandler {
             target: null
-            onWheel: function(event) {
+            onWheel: function (event) {
                 if (strip.contentWidth <= strip.width + 4) {
                     event.accepted = false;
                     return;
@@ -165,7 +188,13 @@ Rectangle {
 
             width: expanded ? strip.largeWidth : strip.smallWidth
             height: strip.height
-            Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+            Behavior on width {
+                enabled: theme.animate
+                SpringAnimation {
+                    spring: theme.springDefault
+                    damping: theme.springDefaultDamping
+                }
+            }
 
             Rectangle {
                 id: body
@@ -174,20 +203,44 @@ Rectangle {
                 clip: true
                 color: tile.expanded ? theme.primaryContainer : theme.backdropSurface(theme.surfaceContainerHigh)
                 scale: tileMouse.pressed ? 0.97 : 1.0
-                Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
-                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on radius {
+                    enabled: theme.animate
+                    SpringAnimation {
+                        spring: theme.springDefault
+                        damping: theme.springDefaultDamping
+                    }
+                }
+                Behavior on color {
+                    enabled: theme.animate
+                    ColorAnimation {
+                        duration: theme.durationNormal
+                    }
+                }
+                Behavior on scale {
+                    enabled: theme.animate
+                    SpringAnimation {
+                        spring: theme.springFast
+                        damping: theme.springFastDamping
+                    }
+                }
 
                 RoundedImage {
                     anchors.fill: parent
                     visible: tile.primaryTarget && status === Image.Ready
                     cornerRadius: body.radius
-                    lowPower: !theme.animate
+                    lowPower: theme.lowPower || GraphicsInfo.api === GraphicsInfo.Software
                     source: tile.primaryTarget && root.info && root.info.cover ? ("file://" + root.info.cover) : ""
+                    sourceSize.width: 256
+                    sourceSize.height: 160
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     opacity: tile.expanded ? 0.22 : 0.5
-                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal } }
+                    Behavior on opacity {
+                        enabled: theme.animate
+                        NumberAnimation {
+                            duration: theme.durationNormal
+                        }
+                    }
                 }
 
                 Rectangle {
@@ -202,8 +255,20 @@ Rectangle {
                     height: 48
                     x: tile.expanded ? 16 : (tile.width - width) / 2
                     y: tile.expanded ? 16 : (tile.height - height) / 2 - 12
-                    Behavior on x { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
-                    Behavior on y { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                    Behavior on x {
+                        enabled: theme.animate
+                        SpringAnimation {
+                            spring: theme.springDefault
+                            damping: theme.springDefaultDamping
+                        }
+                    }
+                    Behavior on y {
+                        enabled: theme.animate
+                        SpringAnimation {
+                            spring: theme.springDefault
+                            damping: theme.springDefaultDamping
+                        }
+                    }
 
                     MaterialShape {
                         anchors.fill: parent
@@ -211,8 +276,19 @@ Rectangle {
                         animationDuration: theme.animate ? 350 : 0
                         rotation: tile.hovered ? 30 : 0
                         color: tile.expanded ? theme.primary : theme.secondaryContainer
-                        Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
-                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+                        Behavior on rotation {
+                            enabled: theme.animate
+                            SpringAnimation {
+                                spring: theme.springDefault
+                                damping: theme.springDefaultDamping
+                            }
+                        }
+                        Behavior on color {
+                            enabled: theme.animate
+                            ColorAnimation {
+                                duration: theme.durationNormal
+                            }
+                        }
                     }
 
                     LoafIcon {
@@ -242,7 +318,12 @@ Rectangle {
                 ColumnLayout {
                     visible: opacity > 0.01
                     opacity: tile.expanded && tile.width > strip.largeWidth * 0.8 ? 1.0 : 0.0
-                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                    Behavior on opacity {
+                        enabled: theme.animate
+                        NumberAnimation {
+                            duration: theme.durationFast
+                        }
+                    }
                     anchors.left: emblem.right
                     anchors.leftMargin: 12
                     anchors.right: parent.right
@@ -263,9 +344,7 @@ Rectangle {
 
                     Text {
                         Layout.fillWidth: true
-                        text: tile.modelData.platform === "steam" || tile.modelData.platform === "heroic"
-                              ? qsTr("Launch through %1").arg(root.platformName(tile.modelData.platform))
-                              : tile.modelData.rel
+                        text: tile.modelData.platform === "steam" || tile.modelData.platform === "heroic" ? qsTr("Launch through %1").arg(root.platformName(tile.modelData.platform)) : tile.modelData.rel
                         elide: Text.ElideMiddle
                         color: theme.primaryContainerFg
                         opacity: 0.75
@@ -277,7 +356,12 @@ Rectangle {
                 RowLayout {
                     visible: opacity > 0.01
                     opacity: tile.expanded && tile.width > strip.largeWidth * 0.8 ? 1.0 : 0.0
-                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                    Behavior on opacity {
+                        enabled: theme.animate
+                        NumberAnimation {
+                            duration: theme.durationFast
+                        }
+                    }
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
@@ -292,8 +376,7 @@ Rectangle {
                         Text {
                             id: platText
                             anchors.centerIn: parent
-                            text: root.platformName(tile.modelData.platform)
-                                  + (tile.modelData.size > 0 ? "  ·  " + theme.formatBytes(tile.modelData.size) : "")
+                            text: root.platformName(tile.modelData.platform) + (tile.modelData.size > 0 ? "  ·  " + theme.formatBytes(tile.modelData.size) : "")
                             color: theme.primaryContainerFg
                             font.pixelSize: theme.fs(11)
                             font.bold: true
@@ -301,7 +384,9 @@ Rectangle {
                         }
                     }
 
-                    Item { Layout.fillWidth: true }
+                    Item {
+                        Layout.fillWidth: true
+                    }
 
                     LoafButton {
                         id: runButton

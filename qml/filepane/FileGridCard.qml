@@ -1,7 +1,9 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 Item {
     id: card
@@ -27,8 +29,14 @@ Item {
     property string itemDisplayName: ""
     property bool itemStarred: false
 
-    GridView.onPooled: cardMouse.dragging = false
-    ListView.onPooled: cardMouse.dragging = false
+    GridView.onPooled: {
+        cardMouse.dragging = false;
+        renameDelay.stop();
+    }
+    ListView.onPooled: {
+        cardMouse.dragging = false;
+        renameDelay.stop();
+    }
     width: viewPane ? viewPane.cellW : 100
     height: viewPane ? viewPane.cellH : 100
 
@@ -52,9 +60,14 @@ Item {
         anchors.fill: parent
         enabled: card.itemIsDir && engineModel && !engineModel.read_only
         keys: ["text/uri-list"]
-        onEntered: if (fileDragManager) fileDragManager.hover(card.itemPath, engineModel)
-        onExited: if (fileDragManager && fileDragManager.hoverTarget === card.itemPath) fileDragManager.hoverTarget = ""
-        onDropped: function(drop) { if (viewPane) viewPane.handleDropOn(drop, card.itemPath, card); }
+        onEntered: if (fileDragManager)
+            fileDragManager.hover(card.itemPath, engineModel)
+        onExited: if (fileDragManager && fileDragManager.hoverTarget === card.itemPath)
+            fileDragManager.hoverTarget = ""
+        onDropped: function (drop) {
+            if (viewPane)
+                viewPane.handleDropOn(drop, card.itemPath, card);
+        }
     }
 
     Rectangle {
@@ -79,17 +92,30 @@ Item {
     }
 
     scale: cardMouse.pressed ? 0.94 : ((cardMouse.containsMouse && !card.isSelected) ? 1.03 : 1.0)
-    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+    Behavior on scale {
+        enabled: theme.animate
+        SpringAnimation {
+            spring: theme.springFast
+            damping: theme.springFastDamping
+        }
+    }
 
     ColumnLayout {
         id: cardContentCol
         opacity: card.isCut ? 0.52 : (card.itemName.startsWith(".") && !card.isRenaming ? 0.75 : 1.0)
-        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+        Behavior on opacity {
+            enabled: theme.animate
+            NumberAnimation {
+                duration: theme.durationFast
+            }
+        }
         anchors.fill: parent
         anchors.margins: 12 * (viewPane ? viewPane.chromeScale : 1)
         spacing: 6
 
-        Item { Layout.fillHeight: true }
+        Item {
+            Layout.fillHeight: true
+        }
 
         Item {
             Layout.alignment: Qt.AlignHCenter
@@ -99,21 +125,16 @@ Item {
             LoafIcon {
                 visible: !card.hasThumb && !card.customTheme && (theme.iconSource === "phosphor" || card.customGlyph)
                 anchors.centerIn: parent
-                name: card.customGlyph ? card.customIcon.name
-                    : (card.isCut ? (card.itemIsDir ? "folder-dashed" : "file-dashed") : (card.itemIcon || "file"))
+                name: card.customGlyph ? card.customIcon.name : (card.isCut ? (card.itemIsDir ? "folder-dashed" : "file-dashed") : (card.itemIcon || "file"))
                 weight: card.customGlyph ? (card.customIcon.weight || "") : ""
                 size: viewPane ? viewPane.iconSize : 24
-                color: card.customGlyph && card.customIcon.color ? card.customIcon.color
-                    : card.isSelected ? theme.secondaryContainerFg
-                    : (theme.tintIcon(card.itemIsDir) ? theme.iconColorValue : theme.textMain)
+                color: card.customGlyph && card.customIcon.color ? card.customIcon.color : card.isSelected ? theme.secondaryContainerFg : (theme.tintIcon(card.itemIsDir) ? theme.iconColorValue : theme.textMain)
             }
 
             Image {
                 visible: !card.hasThumb && !card.customGlyph && (theme.iconSource !== "phosphor" || card.customTheme)
                 anchors.centerIn: parent
-                source: !hostWindow ? ""
-                    : card.customTheme ? hostWindow.systemIcon(card.customIcon.name)
-                    : theme.iconSource !== "phosphor" ? hostWindow.systemIcon(card.itemSystemIcon) : ""
+                source: !hostWindow ? "" : card.customTheme ? hostWindow.systemIcon(card.customIcon.name) : theme.iconSource !== "phosphor" ? hostWindow.systemIcon(card.itemSystemIcon) : ""
                 width: (viewPane ? viewPane.iconSize : 24) + 2
                 height: (viewPane ? viewPane.iconSize : 24) + 2
                 sourceSize.width: 64 * (viewPane ? viewPane.zoom : 1)
@@ -127,16 +148,14 @@ Item {
                 anchors.centerIn: parent
                 visible: card.hasThumb
                 readonly property bool square: theme.thumbnailShape !== "original"
-                readonly property real fit: (square || thumbImg.implicitWidth <= 0 || thumbImg.implicitHeight <= 0)
-                    ? 0 : Math.min(parent.width / thumbImg.implicitWidth, parent.height / thumbImg.implicitHeight)
+                readonly property real fit: (square || thumbImg.implicitWidth <= 0 || thumbImg.implicitHeight <= 0) ? 0 : Math.min(parent.width / thumbImg.implicitWidth, parent.height / thumbImg.implicitHeight)
                 width: fit > 0 ? Math.round(thumbImg.implicitWidth * fit) : parent.width
                 height: fit > 0 ? Math.round(thumbImg.implicitHeight * fit) : parent.height
 
                 Image {
                     id: thumbImg
                     anchors.fill: parent
-                    source: theme.showThumbnails && card.itemThumbable && card.itemThumbId.length > 0
-                        ? ("image://thumb/" + card.itemThumbId + (thumbFrame.square ? "/cover" : "") + "/round") : ""
+                    source: theme.showThumbnails && card.itemThumbable && card.itemThumbId.length > 0 ? ("image://thumb/" + card.itemThumbId + (thumbFrame.square ? "/cover" : "") + "/round") : ""
                     fillMode: thumbFrame.square ? Image.PreserveAspectCrop : Image.Stretch
                     sourceSize.width: viewPane ? viewPane.thumbBox : 64
                     sourceSize.height: viewPane ? viewPane.thumbBox : 64
@@ -157,13 +176,20 @@ Item {
             }
             Rectangle {
                 visible: card.itemIsSymlink
-                width: 14; height: 14; radius: theme.scaledRadius(7)
+                width: 14
+                height: 14
+                radius: theme.scaledRadius(7)
                 color: theme.surfaceContainer
                 border.color: theme.outlineAlpha(theme.outlineVariant)
                 border.width: 1
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right
-                LoafIcon { anchors.centerIn: parent; name: "arrow-square-out"; size: 9; color: theme.primary }
+                LoafIcon {
+                    anchors.centerIn: parent
+                    name: "arrow-square-out"
+                    size: 9
+                    color: theme.primary
+                }
             }
             LoafIcon {
                 visible: card.itemStarred
@@ -203,13 +229,19 @@ Item {
                 InlineRename {
                     originalName: card.itemName
                     isDir: card.itemIsDir
-                    onCommit: function(text) { if (viewPane) viewPane.commitRename(card.itemPath, text); }
-                    onCancel: if (viewPane) viewPane.cancelRename()
+                    onCommit: function (text) {
+                        if (viewPane)
+                            viewPane.commitRename(card.itemPath, text);
+                    }
+                    onCancel: if (viewPane)
+                        viewPane.cancelRename()
                 }
             }
         }
 
-        Item { Layout.fillHeight: true }
+        Item {
+            Layout.fillHeight: true
+        }
     }
 
     MouseArea {
@@ -220,22 +252,26 @@ Item {
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         preventStealing: true
-        onWheel: function(wheel) { wheel.accepted = false; }
+        onWheel: function (wheel) {
+            wheel.accepted = false;
+        }
 
         property point pressPt
         property bool dragging: false
 
-        onPressed: function(mouse) {
-            if (viewPane) viewPane.activated();
-            if (hostWindow) hostWindow.defocusInputs();
+        onPressed: function (mouse) {
+            if (viewPane)
+                viewPane.activated();
+            if (hostWindow)
+                hostWindow.defocusInputs();
             pressPt = Qt.point(mouse.x, mouse.y);
             dragging = false;
-            if (mouse.button === Qt.LeftButton && !card.isSelected
-                    && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {
-                if (viewPane) viewPane.selectRow(card.itemIndex, false, false);
+            if (mouse.button === Qt.LeftButton && !card.isSelected && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {
+                if (viewPane)
+                    viewPane.selectRow(card.itemIndex, false, false);
             }
         }
-        onPositionChanged: function(mouse) {
+        onPositionChanged: function (mouse) {
             if (dragging || !(mouse.buttons & (Qt.LeftButton | Qt.RightButton)) || (viewPane && viewPane.renamingPath === card.itemPath))
                 return;
             if (engineModel && (engineModel.location_kind === "archive" || engineModel.location_kind === "trash" || (engineModel.location_kind === "mtp" && engineModel.read_only)))
@@ -252,11 +288,20 @@ Item {
                 }
             }
         }
-        onReleased: if (dragging) { if (fileDragManager) fileDragManager.end(); dragging = false; }
-        onCanceled: if (dragging) { if (fileDragManager) fileDragManager.end(); dragging = false; }
-        onClicked: function(mouse) {
+        onReleased: if (dragging) {
+            if (fileDragManager)
+                fileDragManager.end();
+            dragging = false;
+        }
+        onCanceled: if (dragging) {
+            if (fileDragManager)
+                fileDragManager.end();
+            dragging = false;
+        }
+        onClicked: function (mouse) {
             if (mouse.button === Qt.MiddleButton) {
-                if (hostWindow) hostWindow.newTab(card.itemPath);
+                if (hostWindow)
+                    hostWindow.newTab(card.itemPath);
                 return;
             }
             if (mouse.button === Qt.RightButton) {
@@ -267,24 +312,30 @@ Item {
                     hostWindow.openItemMenu(viewPane, card.itemIndex, pt.x, pt.y);
                 }
             } else {
-                if (hostWindow && hostWindow.closeContextMenu) hostWindow.closeContextMenu();
+                if (hostWindow && hostWindow.closeContextMenu)
+                    hostWindow.closeContextMenu();
                 if (!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) && theme.clickToOpen === "single") {
-                    if (viewPane) viewPane.openRow(card.itemIndex);
+                    if (viewPane)
+                        viewPane.openRow(card.itemIndex);
                     return;
                 }
                 var wasOnlySelected = card.isSelected && viewPane && viewPane.selectedCount === 1;
                 if (viewPane)
                     viewPane.selectRow(card.itemIndex, !!(mouse.modifiers & Qt.ControlModifier), !!(mouse.modifiers & Qt.ShiftModifier));
-                if (wasOnlySelected && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))
-                        && theme.clickToRename && mouse.y > card.height * 0.6)
+                if (wasOnlySelected && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) && theme.clickToRename && mouse.y > card.height * 0.6)
                     renameDelay.restart();
             }
         }
-        onDoubleClicked: function(mouse) {
+        onDoubleClicked: function (mouse) {
             renameDelay.stop();
             if (mouse.button === Qt.LeftButton && viewPane)
                 viewPane.openRow(card.itemIndex);
         }
-        Timer { id: renameDelay; interval: 500; onTriggered: if (viewPane) viewPane.startRename() }
+        Timer {
+            id: renameDelay
+            interval: 500
+            onTriggered: if (viewPane)
+                viewPane.startRename()
+        }
     }
 }

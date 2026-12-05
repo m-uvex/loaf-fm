@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
 
 // LoafMenuItem -- a single Material 3 Expressive menu row.
 // Self-contained: never references an external menu id.
@@ -25,26 +26,29 @@ Item {
     property bool hasSubmenu: false
     property bool highlighted: false
 
-    signal triggered()
-    signal submenuHovered()
+    signal triggered
+    signal submenuHovered
 
     // Default visible even if popIn() is never called.
     scale: 1.0
     opacity: 1.0
 
-    transform: Translate { id: itemTranslate; y: 0 }
+    transform: Translate {
+        id: itemTranslate
+        y: 0
+    }
 
     readonly property bool hovered: itemMouse.containsMouse
-    readonly property bool showTrailingShortcut: !root.hasSubmenu
-                                                && !(root.checkable && root.checked)
-                                                && root.shortcut.length > 0
+    readonly property bool showTrailingShortcut: !root.hasSubmenu && !(root.checkable && root.checked) && root.shortcut.length > 0
 
     ParallelAnimation {
         id: popAnim
         property int delayMs: 0
 
         SequentialAnimation {
-            PauseAnimation { duration: popAnim.delayMs }
+            PauseAnimation {
+                duration: popAnim.delayMs
+            }
             ParallelAnimation {
                 NumberAnimation {
                     target: itemTranslate
@@ -80,7 +84,9 @@ Item {
         property int delayMs: 0
 
         SequentialAnimation {
-            PauseAnimation { duration: popOutAnim.delayMs }
+            PauseAnimation {
+                duration: popOutAnim.delayMs
+            }
             ParallelAnimation {
                 NumberAnimation {
                     target: itemTranslate
@@ -122,8 +128,12 @@ Item {
         popOutAnim.start();
     }
 
-    function playPop(delayMs) { popIn(delayMs); }
-    function playOut(delayMs) { popOut(delayMs); }
+    function playPop(delayMs) {
+        popIn(delayMs);
+    }
+    function playOut(delayMs) {
+        popOut(delayMs);
+    }
 
     function reset() {
         popAnim.stop();
@@ -137,12 +147,21 @@ Item {
         id: itemBg
         anchors.fill: parent
         radius: itemMouse.pressed ? theme.scaledRadius(8) : theme.pillRadius(width, height)
-        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-        color: (itemMouse.containsMouse || root.highlighted)
-            ? (root.danger ? theme.dangerContainer : theme.menuItemHover)
-            : "transparent"
+        Behavior on radius {
+            enabled: theme.animate
+            SpringAnimation {
+                spring: theme.springFast
+                damping: theme.springFastDamping
+            }
+        }
+        color: (itemMouse.containsMouse || root.highlighted) ? (root.danger ? theme.dangerContainer : theme.menuItemHover) : "transparent"
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: 100 } }
+        Behavior on color {
+            enabled: theme.animate
+            ColorAnimation {
+                duration: 100
+            }
+        }
     }
 
     RowLayout {
@@ -158,7 +177,13 @@ Item {
             size: 16
             color: root.danger ? theme.danger : theme.textMain
             scale: itemMouse.containsMouse ? 1.12 : 1.0
-            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            Behavior on scale {
+                enabled: theme.animate
+                SpringAnimation {
+                    spring: theme.springFast
+                    damping: theme.springFastDamping
+                }
+            }
         }
 
         Image {

@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import M3Shapes
-import Loaf
+import Loaf.Core
+import Loaf.Theme
 
 // LoafListRow -- one clickable row inside a LoafListGroup: a Material shape
 // icon, a title (optional subtitle), a flexible middle slot and trailing
@@ -28,7 +29,7 @@ Item {
     property alias middle: middleSlot.data
     property bool showMiddle: middleSlot.children.length > 0
 
-    signal activated()
+    signal activated
     signal contextRequested(real x, real y)
 
     Layout.fillWidth: true
@@ -41,7 +42,12 @@ Item {
         radius: theme.radiusM
         color: rowMouse.containsMouse ? theme.menuItemHover : "transparent"
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+        Behavior on color {
+            enabled: theme.animate
+            ColorAnimation {
+                duration: theme.durationFast
+            }
+        }
     }
 
     // Above the MouseArea; only the trailing buttons take clicks.
@@ -59,18 +65,21 @@ Item {
             MaterialShape {
                 anchors.fill: parent
                 shape: rowMouse.containsMouse ? root.hoveredShape : root.restingShape
-                color: !root.active ? theme.surfaceContainerHighest
-                       : (root.danger ? theme.dangerContainer : root.shapeColor)
+                color: !root.active ? theme.surfaceContainerHighest : (root.danger ? theme.dangerContainer : root.shapeColor)
                 animationDuration: theme.animate ? 350 : 0
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+                Behavior on color {
+                    enabled: theme.animate
+                    ColorAnimation {
+                        duration: theme.durationNormal
+                    }
+                }
             }
 
             LoafIcon {
                 anchors.centerIn: parent
                 name: root.icon
                 size: 20
-                color: !root.active ? theme.textMuted
-                       : (root.danger ? theme.danger : root.iconColor)
+                color: !root.active ? theme.textMuted : (root.danger ? theme.danger : root.iconColor)
             }
         }
 

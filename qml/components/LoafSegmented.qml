@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
 
 // LoafSegmented -- Material 3 Expressive connected button group
 // (replaces the segmented button). Segments sit 2dp apart with fully round
@@ -15,9 +16,7 @@ Item {
     // with the same button count line up row to row. The group still
     // shrinks if the row is too narrow.
     property real segmentWidth: 0
-    readonly property real naturalWidth: segmentWidth > 0
-        ? segmentWidth * Math.max(1, (options ? options.length : 1)) + 2 * Math.max(0, (options ? options.length : 1) - 1)
-        : -1
+    readonly property real naturalWidth: segmentWidth > 0 ? segmentWidth * Math.max(1, (options ? options.length : 1)) + 2 * Math.max(0, (options ? options.length : 1) - 1) : -1
 
     Layout.fillWidth: true
     Layout.maximumWidth: naturalWidth > 0 ? naturalWidth : Number.POSITIVE_INFINITY
@@ -35,29 +34,59 @@ Item {
 
     readonly property bool hasIcons: {
         var opts = root.options || [];
-        if (opts.length === 0) return false;
+        if (opts.length === 0)
+            return false;
         for (var i = 0; i < opts.length; i++) {
-            if (!opts[i] || !opts[i].icon || String(opts[i].icon).length === 0) return false;
+            if (!opts[i] || !opts[i].icon || String(opts[i].icon).length === 0)
+                return false;
         }
         return true;
     }
 
-    readonly property bool isCompact: (typeof settingsView !== "undefined" && settingsView.isCompact) || root.width < (root.options ? root.options.length * 68 : 150)
+    property bool compact: false
+    readonly property bool isCompact: compact || root.width < (root.options ? root.options.length * 68 : 150)
     // Icon-only is opt-in; segments shed icons and switch to short
     // labels on their own when narrow.
     readonly property bool effectiveIconOnly: iconOnly
 
-    transform: Translate { id: segTranslate; y: 0 }
+    transform: Translate {
+        id: segTranslate
+        y: 0
+    }
 
     ParallelAnimation {
         id: segPopAnim
         property int delayMs: 0
         SequentialAnimation {
-            PauseAnimation { duration: segPopAnim.delayMs }
+            PauseAnimation {
+                duration: segPopAnim.delayMs
+            }
             ParallelAnimation {
-                NumberAnimation { target: segTranslate; property: "y"; from: -10; to: 0; duration: 200; easing.type: Easing.OutCubic }
-                NumberAnimation { target: root; property: "scale"; from: 0.90; to: 1.0; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
-                NumberAnimation { target: root; property: "opacity"; from: 0.0; to: 1.0; duration: 160; easing.type: Easing.OutCubic }
+                NumberAnimation {
+                    target: segTranslate
+                    property: "y"
+                    from: -10
+                    to: 0
+                    duration: 200
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    target: root
+                    property: "scale"
+                    from: 0.90
+                    to: 1.0
+                    duration: 220
+                    easing.type: Easing.OutBack
+                    easing.overshoot: 1.2
+                }
+                NumberAnimation {
+                    target: root
+                    property: "opacity"
+                    from: 0.0
+                    to: 1.0
+                    duration: 160
+                    easing.type: Easing.OutCubic
+                }
             }
         }
     }
@@ -70,7 +99,9 @@ Item {
         segPopAnim.delayMs = delayMs || 0;
         segPopAnim.start();
     }
-    function playPop(delayMs) { popIn(delayMs); }
+    function playPop(delayMs) {
+        popIn(delayMs);
+    }
     function reset() {
         segPopAnim.stop();
         segTranslate.y = 0;
@@ -111,9 +142,11 @@ Item {
             function segWidth(i) {
                 var base = (width - gap * (count - 1)) / count;
                 var p = pressedIndex;
-                if (p < 0) return base;
+                if (p < 0)
+                    return base;
                 var extra = base * 0.15;
-                if (i === p) return base + extra;
+                if (i === p)
+                    return base + extra;
                 var neighbours = (p > 0 ? 1 : 0) + (p < count - 1 ? 1 : 0);
                 return Math.abs(i - p) === 1 ? base - extra / neighbours : base;
             }
@@ -129,7 +162,13 @@ Item {
                         id: segItem
                         width: track.segWidth(index)
                         height: track.height
-                        Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        Behavior on width {
+                            enabled: theme.animate
+                            SpringAnimation {
+                                spring: theme.springFast
+                                damping: theme.springFastDamping
+                            }
+                        }
 
                         readonly property bool isCurrent: index === root.currentIndex
                         readonly property bool hasIcon: !!(modelData && modelData.icon && String(modelData.icon).length > 0)
@@ -147,24 +186,55 @@ Item {
                         readonly property real avail: (track.width - track.gap * (track.count - 1)) / track.count - 16
                         readonly property bool fullFits: fullMetrics.advanceWidth <= avail
                         readonly property string shownText: fullFits ? fullText : shortText
-                        readonly property bool showIcon: hasIcon && (root.effectiveIconOnly
-                            || (fullFits ? fullMetrics.advanceWidth : shortMetrics.advanceWidth) + 20 <= avail)
+                        readonly property bool showIcon: hasIcon && (root.effectiveIconOnly || (fullFits ? fullMetrics.advanceWidth : shortMetrics.advanceWidth) + 20 <= avail)
 
-                        TextMetrics { id: fullMetrics; text: segItem.fullText; font.pixelSize: theme.fs(12); font.weight: Font.DemiBold; font.family: theme.fontFamily }
-                        TextMetrics { id: shortMetrics; text: segItem.shortText; font.pixelSize: theme.fs(12); font.weight: Font.DemiBold; font.family: theme.fontFamily }
+                        TextMetrics {
+                            id: fullMetrics
+                            text: segItem.fullText
+                            font.pixelSize: theme.fs(12)
+                            font.weight: Font.DemiBold
+                            font.family: theme.fontFamily
+                        }
+                        TextMetrics {
+                            id: shortMetrics
+                            text: segItem.shortText
+                            font.pixelSize: theme.fs(12)
+                            font.weight: Font.DemiBold
+                            font.family: theme.fontFamily
+                        }
 
                         opacity: isDisabled ? 0.4 : 1.0
 
-                        SideRoundedRect {
+                        Rectangle {
                             anchors.fill: parent
-                            color: segItem.isCurrent ? theme.primary
-                                : (segMouse.containsMouse ? Qt.lighter(theme.surfaceContainerHighest, 1.12) : theme.surfaceContainerHighest)
-                            leftRadius: segItem.first ? segItem.outer : segItem.inner
-                            rightRadius: segItem.last ? segItem.outer : segItem.inner
+                            color: segItem.isCurrent ? theme.primary : (segMouse.containsMouse ? Qt.lighter(theme.surfaceContainerHighest, 1.12) : theme.surfaceContainerHighest)
+                            property real leftRad: segItem.first ? segItem.outer : segItem.inner
+                            property real rightRad: segItem.last ? segItem.outer : segItem.inner
+                            topLeftRadius: leftRad
+                            bottomLeftRadius: leftRad
+                            topRightRadius: rightRad
+                            bottomRightRadius: rightRad
 
-                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                            Behavior on leftRadius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                            Behavior on rightRadius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                            Behavior on color {
+                                enabled: theme.animate
+                                ColorAnimation {
+                                    duration: theme.durationFast
+                                }
+                            }
+                            Behavior on leftRad {
+                                enabled: theme.animate
+                                SpringAnimation {
+                                    spring: theme.springFast
+                                    damping: theme.springFastDamping
+                                }
+                            }
+                            Behavior on rightRad {
+                                enabled: theme.animate
+                                SpringAnimation {
+                                    spring: theme.springFast
+                                    damping: theme.springFastDamping
+                                }
+                            }
                         }
 
                         Row {
@@ -178,7 +248,12 @@ Item {
                                 name: segItem.hasIcon ? modelData.icon : ""
                                 size: root.effectiveIconOnly ? 16 : 14
                                 color: segItem.fg
-                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: 140 } }
+                                Behavior on color {
+                                    enabled: theme.animate
+                                    ColorAnimation {
+                                        duration: 140
+                                    }
+                                }
                             }
 
                             Text {
@@ -191,7 +266,12 @@ Item {
                                 font.pixelSize: theme.fs(12)
                                 font.weight: segItem.isCurrent ? Font.DemiBold : Font.Medium
                                 font.family: theme.fontFamily
-                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: 140 } }
+                                Behavior on color {
+                                    enabled: theme.animate
+                                    ColorAnimation {
+                                        duration: 140
+                                    }
+                                }
                             }
                         }
 
@@ -208,7 +288,8 @@ Item {
                             onPressedChanged: track.pressedIndex = pressed ? index : (track.pressedIndex === index ? -1 : track.pressedIndex)
                             onEntered: if ((root.effectiveIconOnly || segItem.shownText !== segItem.fullText) && !!(modelData && modelData.label) && typeof tooltip !== "undefined")
                                 tooltip.show(segMouse, modelData.label)
-                            onExited: if (typeof tooltip !== "undefined") tooltip.hide(segMouse)
+                            onExited: if (typeof tooltip !== "undefined")
+                                tooltip.hide(segMouse)
 
                             onClicked: {
                                 if (!segItem.isDisabled) {

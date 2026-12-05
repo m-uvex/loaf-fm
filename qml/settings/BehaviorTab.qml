@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 ColumnLayout {
     id: root
@@ -8,16 +10,7 @@ ColumnLayout {
     property string searchQuery: ""
 
     function matches(keywords) {
-        if (!searchQuery || searchQuery.trim().length === 0) return true;
-        var q = searchQuery.toLowerCase().trim();
-        var parts = q.split(/\s+/);
-        var kw = keywords.toLowerCase();
-        for (var i = 0; i < parts.length; ++i) {
-            if (parts[i].length > 0 && kw.indexOf(parts[i]) === -1) {
-                return false;
-            }
-        }
-        return true;
+        return SettingsSearch.matches(searchQuery, keywords);
     }
 
     readonly property bool matchOpenDirs: matches("open folders directories navigation split view new tab current view")
@@ -29,9 +22,7 @@ ColumnLayout {
     readonly property bool matchRename: matches("click rename inline single click")
     readonly property bool matchSession: matches("session restore tabs remember last folder window startup launch")
 
-    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchOpenDirs ? 1 : 0) + (matchClickToOpen ? 1 : 0) + (matchArchives ? 1 : 0) + (matchNewWindow ? 1 : 0) + (matchDrag ? 1 : 0) + (matchScrollStrength ? 1 : 0) + (matchRename ? 1 : 0) + (matchSession ? 1 : 0))
-        : 0
+    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0) ? ((matchOpenDirs ? 1 : 0) + (matchClickToOpen ? 1 : 0) + (matchArchives ? 1 : 0) + (matchNewWindow ? 1 : 0) + (matchDrag ? 1 : 0) + (matchScrollStrength ? 1 : 0) + (matchRename ? 1 : 0) + (matchSession ? 1 : 0)) : 0
 
     Layout.fillWidth: true
     spacing: 16
@@ -51,17 +42,36 @@ ColumnLayout {
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
-                    { value: "current", label: qsTr("Current"), icon: "folder", shortLabel: qsTr("Current") },
-                    { value: "split", label: qsTr("Split"), icon: "columns", shortLabel: qsTr("Split") },
+                    {
+                        value: "current",
+                        label: qsTr("Current"),
+                        icon: "folder",
+                        shortLabel: qsTr("Current")
+                    },
+                    {
+                        value: "split",
+                        label: qsTr("Split"),
+                        icon: "columns",
+                        shortLabel: qsTr("Split")
+                    },
                     //: Short label for New Tab in folder opening segment control. Must stay short.
-                    { value: "tab", label: qsTr("New Tab"), icon: "plus-square", shortLabel: qsTr("Tab") }
+                    {
+                        value: "tab",
+                        label: qsTr("New Tab"),
+                        icon: "plus-square",
+                        shortLabel: qsTr("Tab")
+                    }
                 ]
                 value: theme.openFolderMode
-                onSelected: function(v) { theme.openFolderMode = v; }
+                onSelected: function (v) {
+                    theme.openFolderMode = v;
+                }
             }
         }
 
-        SettingDivider { visible: root.matchOpenDirs && root.matchClickToOpen }
+        SettingDivider {
+            visible: root.matchOpenDirs && root.matchClickToOpen
+        }
 
         SettingRow {
             visible: root.matchClickToOpen
@@ -71,15 +81,29 @@ ColumnLayout {
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
-                    { value: "double", label: qsTr("Double-click"), shortLabel: qsTr("Double"), icon: "cursor-click" },
-                    { value: "single", label: qsTr("Single-click"), shortLabel: qsTr("Single"), icon: "cursor" }
+                    {
+                        value: "double",
+                        label: qsTr("Double-click"),
+                        shortLabel: qsTr("Double"),
+                        icon: "cursor-click"
+                    },
+                    {
+                        value: "single",
+                        label: qsTr("Single-click"),
+                        shortLabel: qsTr("Single"),
+                        icon: "cursor"
+                    }
                 ]
                 value: theme.clickToOpen
-                onSelected: function(v) { theme.clickToOpen = v; }
+                onSelected: function (v) {
+                    theme.clickToOpen = v;
+                }
             }
         }
 
-        SettingDivider { visible: (root.matchOpenDirs || root.matchClickToOpen) && root.matchArchives }
+        SettingDivider {
+            visible: (root.matchOpenDirs || root.matchClickToOpen) && root.matchArchives
+        }
 
         SettingRow {
             visible: root.matchArchives
@@ -89,16 +113,35 @@ ColumnLayout {
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
-                    { value: "browse", label: qsTr("Browse"), icon: "folder-open", shortLabel: "Browse" },
-                    { value: "extract", label: qsTr("Extract"), icon: "archive", shortLabel: "Extract" },
-                    { value: "open", label: qsTr("Default App"), icon: "arrow-square-out", shortLabel: "App" }
+                    {
+                        value: "browse",
+                        label: qsTr("Browse"),
+                        icon: "folder-open",
+                        shortLabel: "Browse"
+                    },
+                    {
+                        value: "extract",
+                        label: qsTr("Extract"),
+                        icon: "archive",
+                        shortLabel: "Extract"
+                    },
+                    {
+                        value: "open",
+                        label: qsTr("Default App"),
+                        icon: "arrow-square-out",
+                        shortLabel: "App"
+                    }
                 ]
                 value: theme.archiveOpenAction
-                onSelected: function(v) { theme.archiveOpenAction = v; }
+                onSelected: function (v) {
+                    theme.archiveOpenAction = v;
+                }
             }
         }
 
-        SettingDivider { visible: (root.matchOpenDirs || root.matchClickToOpen || root.matchArchives) && root.matchNewWindow }
+        SettingDivider {
+            visible: (root.matchOpenDirs || root.matchClickToOpen || root.matchArchives) && root.matchNewWindow
+        }
 
         SettingRow {
             visible: root.matchNewWindow
@@ -108,7 +151,8 @@ ColumnLayout {
 
             LoafSwitch {
                 checked: typeof core !== "undefined" && core ? core.get_setting("openInNewWindow") !== "false" : true
-                onToggled: if (typeof core !== "undefined" && core) core.set_setting("openInNewWindow", checked ? "true" : "false")
+                onToggled: if (typeof core !== "undefined" && core)
+                    core.set_setting("openInNewWindow", checked ? "true" : "false")
             }
         }
     }
@@ -129,15 +173,27 @@ ColumnLayout {
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
-                    { value: "select", label: qsTr("Selection Box"), icon: "bounding-box" },
-                    { value: "scroll", label: qsTr("Pan View"), icon: "hand-grabbing" }
+                    {
+                        value: "select",
+                        label: qsTr("Selection Box"),
+                        icon: "bounding-box"
+                    },
+                    {
+                        value: "scroll",
+                        label: qsTr("Pan View"),
+                        icon: "hand-grabbing"
+                    }
                 ]
                 value: theme.dragAction
-                onSelected: function(v) { theme.dragAction = v; }
+                onSelected: function (v) {
+                    theme.dragAction = v;
+                }
             }
         }
 
-        SettingDivider { visible: root.matchDrag && root.matchScrollStrength }
+        SettingDivider {
+            visible: root.matchDrag && root.matchScrollStrength
+        }
 
         SettingRow {
             visible: root.matchScrollStrength
@@ -154,11 +210,15 @@ ColumnLayout {
                 formatPercent: false
                 unit: "%"
                 accessibleName: qsTr("Scroll strength")
-                onMoved: function(v) { theme.scrollStrength = Math.round(v); }
+                onMoved: function (v) {
+                    theme.scrollStrength = Math.round(v);
+                }
             }
         }
 
-        SettingDivider { visible: (root.matchDrag || root.matchScrollStrength) && root.matchRename }
+        SettingDivider {
+            visible: (root.matchDrag || root.matchScrollStrength) && root.matchRename
+        }
 
         SettingRow {
             visible: root.matchRename
@@ -168,7 +228,9 @@ ColumnLayout {
 
             LoafSwitch {
                 checked: theme.clickToRename
-                onToggled: function(c) { theme.clickToRename = c; }
+                onToggled: function (c) {
+                    theme.clickToRename = c;
+                }
             }
         }
     }
@@ -188,7 +250,8 @@ ColumnLayout {
 
             LoafSwitch {
                 checked: typeof core !== "undefined" && core ? core.get_setting("restoreSession") !== "false" : true
-                onToggled: if (typeof core !== "undefined" && core) core.set_setting("restoreSession", checked ? "true" : "false")
+                onToggled: if (typeof core !== "undefined" && core)
+                    core.set_setting("restoreSession", checked ? "true" : "false")
             }
         }
     }

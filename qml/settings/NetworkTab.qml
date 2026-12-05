@@ -1,7 +1,9 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 ColumnLayout {
     id: root
@@ -11,23 +13,12 @@ ColumnLayout {
     signal removeNetworkDriveRequested(string id, string label)
 
     function matches(keywords) {
-        if (!searchQuery || searchQuery.trim().length === 0) return true;
-        var q = searchQuery.toLowerCase().trim();
-        var parts = q.split(/\s+/);
-        var kw = keywords.toLowerCase();
-        for (var i = 0; i < parts.length; ++i) {
-            if (parts[i].length > 0 && kw.indexOf(parts[i]) === -1) {
-                return false;
-            }
-        }
-        return true;
+        return SettingsSearch.matches(searchQuery, keywords);
     }
 
     readonly property bool matchSaved: matches("saved drives network shares storage connect mount remote host server edit rename remove")
     readonly property bool matchDiscovery: matches("auto discovery scan network servers find detect lan avahi mdns bonjour netbios ws-discovery")
-    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchSaved ? 1 : 0) + (matchDiscovery ? 1 : 0))
-        : 0
+    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0) ? ((matchSaved ? 1 : 0) + (matchDiscovery ? 1 : 0)) : 0
 
     readonly property var profiles: {
         if (typeof core !== "undefined" && core && (core.network_profiles_json || core.smb_profiles_json)) {
@@ -69,7 +60,8 @@ ColumnLayout {
     }
 
     function connectDiscovered(entry) {
-        if (!entry) return;
+        if (!entry)
+            return;
         if (entry.shares && entry.shares.length > 0) {
             addShare(entry.server, entry.shares[0]);
         } else {
@@ -173,7 +165,8 @@ ColumnLayout {
                         icon: modelData.connected ? "plug-slash" : "plug"
                         variant: modelData.connected ? "tonal" : "filled"
                         onClicked: {
-                            if (typeof core === "undefined" || !core) return;
+                            if (typeof core === "undefined" || !core)
+                                return;
                             if (modelData.connected)
                                 core.disconnect_network(modelData.id);
                             else
@@ -195,12 +188,7 @@ ColumnLayout {
         SettingRow {
             icon: "broadcast"
             title: qsTr("Scan the local network")
-            subtitle: !root.discoveryEnabled
-                ? qsTr("Off. Turn on to look for NAS and shared folders on your LAN")
-                : (root.scanning ? qsTr("Scanning…")
-                : (root.discovered.length === 0
-                    ? qsTr("Nothing found. Check that file sharing is on, then scan again")
-                    : qsTr("%n device(s) found", "", root.discovered.length)))
+            subtitle: !root.discoveryEnabled ? qsTr("Off. Turn on to look for NAS and shared folders on your LAN") : (root.scanning ? qsTr("Scanning…") : (root.discovered.length === 0 ? qsTr("Nothing found. Check that file sharing is on, then scan again") : qsTr("%n device(s) found", "", root.discovered.length)))
 
             LoafButton {
                 id: refreshDiscoveryBtn
@@ -210,7 +198,8 @@ ColumnLayout {
                 enabled: !root.scanning
                 Accessible.name: qsTr("Scan network now")
                 tooltipText: qsTr("Scan again")
-                onClicked: if (typeof core !== "undefined" && core) core.refresh_smb_discovery()
+                onClicked: if (typeof core !== "undefined" && core)
+                    core.refresh_smb_discovery()
 
                 RotationAnimation {
                     target: refreshDiscoveryBtn
@@ -219,15 +208,18 @@ ColumnLayout {
                     to: 360
                     duration: 800
                     loops: Animation.Infinite
-                    running: root.scanning
-                    onRunningChanged: if (!running) refreshDiscoveryBtn.rotation = 0
+                    running: root.visible && root.scanning && theme.animate
+                    onRunningChanged: if (!running)
+                        refreshDiscoveryBtn.rotation = 0
                 }
             }
 
             LoafSwitch {
                 checked: theme.smbAutoDiscovery
                 Accessible.name: qsTr("Auto discovery")
-                onToggled: function(c) { theme.smbAutoDiscovery = c; }
+                onToggled: function (c) {
+                    theme.smbAutoDiscovery = c;
+                }
             }
         }
 
@@ -267,7 +259,8 @@ ColumnLayout {
                         Accessible.name: entry.ignored ? qsTr("Show drive") : qsTr("Ignore drive")
                         tooltipText: entry.ignored ? qsTr("Restore") : qsTr("Ignore")
                         onClicked: {
-                            if (typeof core === "undefined" || !core) return;
+                            if (typeof core === "undefined" || !core)
+                                return;
                             if (entry.ignored)
                                 core.unignore_smb_server(entry.server);
                             else
@@ -295,21 +288,12 @@ ColumnLayout {
         confirmText: qsTr("Save")
         property var targetDrive: null
 
-        onAccepted: function(newName) {
-            if (!targetDrive || !newName.trim()) return;
+        onAccepted: function (newName) {
+            if (!targetDrive || !newName.trim())
+                return;
             var d = targetDrive;
             if (typeof core !== "undefined" && core) {
-                core.save_network_profile(
-                    d.id,
-                    d.protocol || "smb",
-                    newName.trim(),
-                    d.server || "",
-                    d.share || "",
-                    d.username || "",
-                    d.domain || "",
-                    d.port || 0,
-                    d.ssl !== undefined ? d.ssl : true
-                );
+                core.save_network_profile(d.id, d.protocol || "smb", newName.trim(), d.server || "", d.share || "", d.username || "", d.domain || "", d.port || 0, d.ssl !== undefined ? d.ssl : true);
             }
             if (typeof window !== "undefined" && window.toast)
                 window.toast("info", qsTr("Drive renamed"));

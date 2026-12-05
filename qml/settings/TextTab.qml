@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 ColumnLayout {
     id: root
@@ -8,26 +10,20 @@ ColumnLayout {
     property string searchQuery: ""
 
     function matches(keywords) {
-        if (!searchQuery || searchQuery.trim().length === 0) return true;
-        var q = searchQuery.toLowerCase().trim();
-        var parts = q.split(/\s+/);
-        var kw = keywords.toLowerCase();
-        for (var i = 0; i < parts.length; ++i) {
-            if (parts[i].length > 0 && kw.indexOf(parts[i]) === -1) {
-                return false;
-            }
-        }
-        return true;
+        return SettingsSearch.matches(searchQuery, keywords);
     }
 
     readonly property bool matchFontChoice: matches(qsTr("font chooser typography typeface opendyslexic dyslexic google flex sans system custom family monospace weight accessibility"))
     readonly property bool matchTextScale: matches("text size font scale scaling accessibility larger zoom")
     readonly property bool matchLanguage: matches(qsTr("language locale translation bahasa indonesia"))
 
-    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchFontChoice ? 1 : 0) + (matchTextScale ? 1 : 0) + (matchLanguage ? 1 : 0))
-        : 0
-    readonly property var languageOptions: [{ value: "", label: qsTr("System default") }].concat(JSON.parse(core.available_languages() || "[]"))
+    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0) ? ((matchFontChoice ? 1 : 0) + (matchTextScale ? 1 : 0) + (matchLanguage ? 1 : 0)) : 0
+    readonly property var languageOptions: [
+        {
+            value: "",
+            label: qsTr("System default")
+        }
+    ].concat(JSON.parse(core.available_languages() || "[]"))
 
     Layout.fillWidth: true
     spacing: 16
@@ -47,13 +43,31 @@ ColumnLayout {
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
-                    { value: "system", label: qsTr("System"), shortLabel: qsTr("System") },
-                    { value: "google_flex", label: qsTr("Google Flex Sans"), shortLabel: qsTr("Flex") },
-                    { value: "opendyslexic", label: qsTr("OpenDyslexic"), shortLabel: qsTr("Dyslexic") },
-                    { value: "custom", label: qsTr("Custom"), shortLabel: qsTr("Custom") }
+                    {
+                        value: "system",
+                        label: qsTr("System"),
+                        shortLabel: qsTr("System")
+                    },
+                    {
+                        value: "google_flex",
+                        label: qsTr("Google Flex Sans"),
+                        shortLabel: qsTr("Flex")
+                    },
+                    {
+                        value: "opendyslexic",
+                        label: qsTr("OpenDyslexic"),
+                        shortLabel: qsTr("Dyslexic")
+                    },
+                    {
+                        value: "custom",
+                        label: qsTr("Custom"),
+                        shortLabel: qsTr("Custom")
+                    }
                 ]
                 value: theme.fontChoice
-                onSelected: function(v) { theme.fontChoice = v; }
+                onSelected: function (v) {
+                    theme.fontChoice = v;
+                }
             }
         }
 
@@ -65,17 +79,32 @@ ColumnLayout {
             LoafSelect {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 260
                 accessibleName: qsTr("Custom font family")
-                options: (theme.fontChoice === "custom" && typeof NativeBridge !== "undefined" && NativeBridge)
-                    ? [{ value: "", label: qsTr("System Default") }].concat(
-                        NativeBridge.systemFontFamilies().map(function (f) { return { value: f, label: f }; })
-                      )
-                    : [{ value: "", label: qsTr("System Default") }]
+                options: (theme.fontChoice === "custom" && typeof NativeBridge !== "undefined" && NativeBridge) ? [
+                    {
+                        value: "",
+                        label: qsTr("System Default")
+                    }
+                ].concat(NativeBridge.systemFontFamilies().map(function (f) {
+                    return {
+                        value: f,
+                        label: f
+                    };
+                })) : [
+                    {
+                        value: "",
+                        label: qsTr("System Default")
+                    }
+                ]
                 value: theme.customFontFamily
-                onSelected: function(v) { theme.customFontFamily = v; }
+                onSelected: function (v) {
+                    theme.customFontFamily = v;
+                }
             }
         }
 
-        SettingDivider { visible: root.matchFontChoice }
+        SettingDivider {
+            visible: root.matchFontChoice
+        }
 
         SettingRow {
             visible: root.matchFontChoice
@@ -86,17 +115,32 @@ ColumnLayout {
             LoafSelect {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 260
                 accessibleName: qsTr("Monospace font")
-                options: (typeof NativeBridge !== "undefined" && NativeBridge)
-                    ? [{ value: "", label: qsTr("System Monospace") }].concat(
-                        NativeBridge.monospaceFontFamilies().map(function (f) { return { value: f, label: f }; })
-                      )
-                    : [{ value: "", label: qsTr("System Monospace") }]
+                options: (typeof NativeBridge !== "undefined" && NativeBridge) ? [
+                    {
+                        value: "",
+                        label: qsTr("System Monospace")
+                    }
+                ].concat(NativeBridge.monospaceFontFamilies().map(function (f) {
+                    return {
+                        value: f,
+                        label: f
+                    };
+                })) : [
+                    {
+                        value: "",
+                        label: qsTr("System Monospace")
+                    }
+                ]
                 value: theme.monoFontFamily
-                onSelected: function(v) { theme.monoFontFamily = v; }
+                onSelected: function (v) {
+                    theme.monoFontFamily = v;
+                }
             }
         }
 
-        SettingDivider { visible: root.matchFontChoice }
+        SettingDivider {
+            visible: root.matchFontChoice
+        }
 
         SettingRow {
             visible: root.matchFontChoice
@@ -111,11 +155,15 @@ ColumnLayout {
                 value: theme.fontWeight
                 customValueText: theme.weightName(theme.fontWeight)
                 accessibleName: qsTr("Font weight")
-                onMoved: function(v) { theme.fontWeight = Math.round(v); }
+                onMoved: function (v) {
+                    theme.fontWeight = Math.round(v);
+                }
             }
         }
 
-        SettingDivider { visible: root.matchFontChoice && root.matchTextScale }
+        SettingDivider {
+            visible: root.matchFontChoice && root.matchTextScale
+        }
 
         SettingRow {
             visible: root.matchTextScale
@@ -130,7 +178,9 @@ ColumnLayout {
                 value: theme.fontScaleSetting
                 formatPercent: true
                 accessibleName: qsTr("Text scaling")
-                onMoved: function(v) { theme.fontScaleSetting = v; }
+                onMoved: function (v) {
+                    theme.fontScaleSetting = v;
+                }
             }
         }
     }
@@ -152,7 +202,7 @@ ColumnLayout {
                 options: root.languageOptions
                 value: core.language_overridden_by_env() ? core.effective_language() : theme.language
                 enabled: !core.language_overridden_by_env()
-                onSelected: function(v) {
+                onSelected: function (v) {
                     theme.language = v;
                     core.set_language(v);
                 }

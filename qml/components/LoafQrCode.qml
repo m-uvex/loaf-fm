@@ -1,12 +1,16 @@
 import QtQuick
-import Loaf
+import Loaf.Core
+import Loaf.Theme
 
 // LoafQrCode -- draws a QR matrix using the native QSGGeometryNode QrCodeView (no Canvas).
 Rectangle {
     id: root
 
     // { size: n, bits: "0101..." } row-major, 1 = dark module.
-    property var matrix: ({ size: 0, bits: "" })
+    property var matrix: ({
+            size: 0,
+            bits: ""
+        })
     property int quietModules: 2
 
     readonly property color moduleColor: theme.isDark ? theme.primaryFg : theme.primaryContainerFg
@@ -17,7 +21,12 @@ Rectangle {
     radius: theme.radiusXl
     color: cardColor
 
-    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+    Behavior on color {
+        enabled: theme.animate
+        ColorAnimation {
+            duration: theme.durationNormal
+        }
+    }
 
     QrCodeView {
         anchors.fill: parent

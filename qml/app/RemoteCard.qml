@@ -1,7 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
 import M3Shapes
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 // RemoteCard -- saved remote (SMB, WebDAV, URL bookmark) row for the PC
 // dashboard, built on LoafListRow.
@@ -10,7 +12,7 @@ LoafListRow {
 
     property var remote: ({})
 
-    signal actionRequested()
+    signal actionRequested
 
     readonly property var r: root.remote || {}
     readonly property bool connected: root.r.connected === true
@@ -21,24 +23,7 @@ LoafListRow {
     readonly property real usage: Math.max(0, Math.min(1, (root.r.percent || 0) / 100))
     readonly property bool almostFull: root.hasUsage && root.usage >= 0.9
 
-    function formatBytes(bytes) {
-        var b = Number(bytes) || 0;
-        var gb = 1024 * 1024 * 1024;
-        var tb = 1024 * gb;
-        var mb = 1024 * 1024;
-        if (b >= tb)
-            return (b / tb).toFixed(1) + " TB";
-        if (b >= gb)
-            return (b / gb).toFixed(1) + " GB";
-        if (b >= mb)
-            return (b / mb).toFixed(1) + " MB";
-        if (b > 0)
-            return (b / 1024).toFixed(0) + " KB";
-        return "0 B";
-    }
-
-    icon: root.r.icon && String(root.r.icon).length > 0 ? root.r.icon
-          : (root.r.protocol === "webdav" || root.bookmark ? "globe" : "network")
+    icon: root.r.icon && String(root.r.icon).length > 0 ? root.r.icon : (root.r.protocol === "webdav" || root.bookmark ? "globe" : "network")
     title: root.r.name ? root.r.name : (root.r.server ? root.r.server : qsTr("Remote"))
     active: root.connected || root.bookmark
     danger: root.almostFull
@@ -57,7 +42,7 @@ LoafListRow {
 
     Text {
         visible: root.hasUsage
-        text: qsTr("%1 free").arg(root.formatBytes(Math.max(0, root.totalBytes - root.usedBytes)))
+        text: qsTr("%1 free").arg(LoafFormat.formatBytes(Math.max(0, root.totalBytes - root.usedBytes)))
         color: root.almostFull ? theme.danger : theme.textMuted
         font.pixelSize: theme.fs(13)
         font.weight: theme.fontWeight

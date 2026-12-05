@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 // SettingCard -- grouped, collapsible category card.
 Rectangle {
@@ -28,7 +30,12 @@ Rectangle {
     implicitHeight: cardLayout.implicitHeight + 2 * padding
     implicitWidth: 200
 
-    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+    Behavior on color {
+        enabled: theme.animate
+        ColorAnimation {
+            duration: theme.durationNormal
+        }
+    }
 
     ColumnLayout {
         id: cardLayout
@@ -42,7 +49,13 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: headerRow.implicitHeight + (root.collapsible ? 8 : 0)
             Layout.bottomMargin: root.collapsed ? 0 : (root.isCompact ? 10 : 16)
-            Behavior on Layout.bottomMargin { enabled: theme.animate; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on Layout.bottomMargin {
+                enabled: theme.animate
+                NumberAnimation {
+                    duration: 220
+                    easing.type: Easing.OutCubic
+                }
+            }
 
             Rectangle {
                 anchors.fill: parent
@@ -50,7 +63,12 @@ Rectangle {
                 anchors.rightMargin: -8
                 radius: theme.radiusM
                 color: headerMouse.containsMouse && root.collapsible ? theme.hoverOverlay : "transparent"
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                Behavior on color {
+                    enabled: theme.animate
+                    ColorAnimation {
+                        duration: theme.durationFast
+                    }
+                }
             }
 
             MouseArea {
@@ -125,8 +143,19 @@ Rectangle {
                     rotation: root.collapsed ? -90 : 0
                     Layout.alignment: Qt.AlignVCenter
 
-                    Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    Behavior on rotation {
+                        enabled: theme.animate
+                        NumberAnimation {
+                            duration: 180
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                    Behavior on color {
+                        enabled: theme.animate
+                        ColorAnimation {
+                            duration: theme.durationFast
+                        }
+                    }
                 }
             }
         }
@@ -145,9 +174,20 @@ Rectangle {
             Behavior on Layout.preferredHeight {
                 enabled: theme.animate
                 SequentialAnimation {
-                    PropertyAction { target: bodyClip; property: "animating"; value: true }
-                    NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
-                    PropertyAction { target: bodyClip; property: "animating"; value: false }
+                    PropertyAction {
+                        target: bodyClip
+                        property: "animating"
+                        value: true
+                    }
+                    NumberAnimation {
+                        duration: 220
+                        easing.type: Easing.OutCubic
+                    }
+                    PropertyAction {
+                        target: bodyClip
+                        property: "animating"
+                        value: false
+                    }
                 }
             }
 
@@ -156,7 +196,13 @@ Rectangle {
                 width: parent.width
                 spacing: 0
                 opacity: root.collapsed ? 0 : 1
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                Behavior on opacity {
+                    enabled: theme.animate
+                    NumberAnimation {
+                        duration: 160
+                        easing.type: Easing.OutCubic
+                    }
+                }
             }
         }
     }

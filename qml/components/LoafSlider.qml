@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
 
 Item {
     id: root
@@ -17,12 +18,49 @@ Item {
 
     signal moved(real value)
 
+    property bool compact: false
     Layout.fillWidth: false
-    Layout.preferredHeight: 36
-    Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
+    implicitHeight: Math.max(36, Math.round(theme.fs(11) * 2.2 + 12))
+    Layout.preferredHeight: implicitHeight
+    Layout.preferredWidth: compact ? 170 : 260
     Layout.maximumWidth: Layout.preferredWidth
-    implicitHeight: 36
     implicitWidth: Layout.preferredWidth
+
+    activeFocusOnTab: enabled
+    function stepBy(delta) {
+        var step = root.stepSize > 0 ? root.stepSize : (root.range / 20.0);
+        var next = Math.max(root.from, Math.min(root.to, root.value + delta * step));
+        if (root.stepSize > 0)
+            next = Math.round((next - root.from) / root.stepSize) * root.stepSize + root.from;
+        next = Math.max(root.from, Math.min(root.to, next));
+        if (root.value !== next) {
+            root.value = next;
+            root.moved(next);
+        }
+    }
+    Keys.onLeftPressed: function (event) {
+        stepBy(-1);
+        event.accepted = true;
+    }
+    Keys.onRightPressed: function (event) {
+        stepBy(1);
+        event.accepted = true;
+    }
+    Keys.onPressed: function (event) {
+        if (event.key === Qt.Key_Home) {
+            if (root.value !== root.from) {
+                root.value = root.from;
+                root.moved(root.from);
+            }
+            event.accepted = true;
+        } else if (event.key === Qt.Key_End) {
+            if (root.value !== root.to) {
+                root.value = root.to;
+                root.moved(root.to);
+            }
+            event.accepted = true;
+        }
+    }
 
     readonly property real range: Math.max(0.0001, root.to - root.from)
     readonly property real normalized: Math.max(0.0, Math.min(1.0, (root.value - root.from) / range))
@@ -64,7 +102,12 @@ Item {
                 height: 16
                 radius: theme.scaledRadius(8)
                 color: theme.surfaceContainerHighest
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+                Behavior on color {
+                    enabled: theme.animate
+                    ColorAnimation {
+                        duration: theme.durationNormal
+                    }
+                }
 
                 // Active track, with the M3 Expressive gap before the thumb
                 Rectangle {
@@ -76,7 +119,12 @@ Item {
                     radius: theme.scaledRadius(8)
                     color: theme.primary
 
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    Behavior on color {
+                        enabled: theme.animate
+                        ColorAnimation {
+                            duration: theme.durationFast
+                        }
+                    }
                 }
             }
 
@@ -91,9 +139,26 @@ Item {
                 radius: width / 2
                 color: theme.primary
 
-                Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                Behavior on height { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                Behavior on width {
+                    enabled: theme.animate
+                    SpringAnimation {
+                        spring: theme.springFast
+                        damping: theme.springFastDamping
+                    }
+                }
+                Behavior on height {
+                    enabled: theme.animate
+                    SpringAnimation {
+                        spring: theme.springFast
+                        damping: theme.springFastDamping
+                    }
+                }
+                Behavior on color {
+                    enabled: theme.animate
+                    ColorAnimation {
+                        duration: theme.durationFast
+                    }
+                }
 
                 // Focus halo
                 Rectangle {
@@ -102,9 +167,14 @@ Item {
                     height: parent.height + 6
                     radius: theme.scaledRadius(6)
                     color: theme.primary
-                    opacity: trackMouse.pressed ? 0.22 : (trackMouse.containsMouse ? 0.12 : 0.0)
+                    opacity: trackMouse.pressed ? 0.22 : ((trackMouse.containsMouse || root.activeFocus) ? 0.16 : 0.0)
 
-                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 120 } }
+                    Behavior on opacity {
+                        enabled: theme.animate
+                        NumberAnimation {
+                            duration: 120
+                        }
+                    }
                 }
             }
 
@@ -115,11 +185,11 @@ Item {
                 hoverEnabled: root.enabled
                 cursorShape: root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
 
-                onPressed: function(mouse) {
+                onPressed: function (mouse) {
                     root.setValueFromX(mouse.x);
                 }
 
-                onPositionChanged: function(mouse) {
+                onPositionChanged: function (mouse) {
                     if (pressed) {
                         root.setValueFromX(mouse.x);
                     }
@@ -138,13 +208,17 @@ Item {
             radius: theme.pillRadius(width, height)
             color: theme.surfaceContainerHighest
 
-            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+            Behavior on color {
+                enabled: theme.animate
+                ColorAnimation {
+                    duration: theme.durationNormal
+                }
+            }
 
             Text {
                 id: valText
                 anchors.centerIn: parent
-                text: root.customValueText.length > 0 ? root.customValueText
-                    : (root.formatPercent ? (Math.round(root.value * 100) + "%") : (root.value.toString() + root.unit))
+                text: root.customValueText.length > 0 ? root.customValueText : (root.formatPercent ? (Math.round(root.value * 100) + "%") : (root.value.toString() + root.unit))
                 color: theme.textMain
                 font.pixelSize: theme.fs(11)
                 font.bold: true

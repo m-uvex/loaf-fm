@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
-import Loaf
+import Loaf.Core
+import Loaf.Theme
 
 // In-place name editor (F2). Selects the name without its extension,
 // commits on Enter or when focus leaves, cancels on Escape.
@@ -14,7 +15,7 @@ TextField {
     property bool ready: false
 
     signal commit(string text)
-    signal cancel()
+    signal cancel
 
     text: originalName
     color: theme.textMain
@@ -50,15 +51,25 @@ TextField {
             select(0, dot);
         else
             selectAll();
-        Qt.callLater(function() {
+        Qt.callLater(function () {
             if (!editor.activeFocus)
                 editor.forceActiveFocus();
             editor.ready = true;
         });
     }
 
-    Keys.onReturnPressed: function(event) { finish(true); event.accepted = true; }
-    Keys.onEnterPressed: function(event) { finish(true); event.accepted = true; }
-    Keys.onEscapePressed: function(event) { finish(false); event.accepted = true; }
-    onActiveFocusChanged: if (ready && !activeFocus) finish(true)
+    Keys.onReturnPressed: function (event) {
+        finish(true);
+        event.accepted = true;
+    }
+    Keys.onEnterPressed: function (event) {
+        finish(true);
+        event.accepted = true;
+    }
+    Keys.onEscapePressed: function (event) {
+        finish(false);
+        event.accepted = true;
+    }
+    onActiveFocusChanged: if (ready && !activeFocus)
+        finish(true)
 }

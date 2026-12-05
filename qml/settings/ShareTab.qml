@@ -1,7 +1,9 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 ColumnLayout {
     id: root
@@ -9,16 +11,7 @@ ColumnLayout {
     property string searchQuery: ""
 
     function matches(keywords) {
-        if (!searchQuery || searchQuery.trim().length === 0) return true;
-        var q = searchQuery.toLowerCase().trim();
-        var parts = q.split(/\s+/);
-        var kw = keywords.toLowerCase();
-        for (var i = 0; i < parts.length; ++i) {
-            if (parts[i].length > 0 && kw.indexOf(parts[i]) === -1) {
-                return false;
-            }
-        }
-        return true;
+        return SettingsSearch.matches(searchQuery, keywords);
     }
 
     readonly property bool matchProvider: matches("hosting provider own machine cloud p2p")
@@ -26,10 +19,7 @@ ColumnLayout {
     readonly property bool matchCompression: matches("compression archive format zip 7z tar gz password folders files")
     readonly property bool matchAdvanced: matches("advanced cloudflare tunnel agent daemon expiration throttle bandwidth rate limit")
 
-    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchProvider ? 1 : 0) + (matchActive ? 1 : 0)
-            + (matchCompression ? 1 : 0) + (matchAdvanced ? 1 : 0))
-        : 0
+    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0) ? ((matchProvider ? 1 : 0) + (matchActive ? 1 : 0) + (matchCompression ? 1 : 0) + (matchAdvanced ? 1 : 0)) : 0
 
     readonly property bool passwordSupported: {
         var fmt = theme.shareCompressFormat;
@@ -55,12 +45,22 @@ ColumnLayout {
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
-                    { value: "local", label: qsTr("Own Machine"), icon: "desktop" },
-                    { value: "cloud", label: qsTr("Loaf Cloud (Soon)"), icon: "cloud", disabled: true }
+                    {
+                        value: "local",
+                        label: qsTr("Own Machine"),
+                        icon: "desktop"
+                    },
+                    {
+                        value: "cloud",
+                        label: qsTr("Loaf Cloud (Soon)"),
+                        icon: "cloud",
+                        disabled: true
+                    }
                 ]
                 value: theme.shareProvider
-                onSelected: function(v) {
-                    if (v === "local") theme.shareProvider = "local";
+                onSelected: function (v) {
+                    if (v === "local")
+                        theme.shareProvider = "local";
                 }
             }
         }
@@ -160,11 +160,7 @@ ColumnLayout {
                                 Text {
                                     id: stText
                                     anchors.centerIn: parent
-                                    text: modelData.status === "ready" ? qsTr("READY")
-                                        : (modelData.status === "starting" ? qsTr("STARTING")
-                                        : (modelData.status === "error" ? qsTr("ERROR")
-                                        : (modelData.status === "expired" ? qsTr("EXPIRED")
-                                        : (modelData.status ? modelData.status.toUpperCase() : ""))))
+                                    text: modelData.status === "ready" ? qsTr("READY") : (modelData.status === "starting" ? qsTr("STARTING") : (modelData.status === "error" ? qsTr("ERROR") : (modelData.status === "expired" ? qsTr("EXPIRED") : (modelData.status ? modelData.status.toUpperCase() : ""))))
                                     color: modelData.status === "ready" ? theme.primaryContainerFg : theme.textMuted
                                     font.pixelSize: theme.fs(9)
                                     font.bold: true
@@ -187,7 +183,8 @@ ColumnLayout {
                         icon: "copy"
                         variant: "ghost"
                         Accessible.name: qsTr("Copy URL")
-                        onClicked: if (typeof core !== "undefined" && core) core.copy_text(modelData.url)
+                        onClicked: if (typeof core !== "undefined" && core)
+                            core.copy_text(modelData.url)
                     }
 
                     LoafButton {
@@ -222,13 +219,29 @@ ColumnLayout {
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
-                    { value: "off", label: qsTr("Off"), shortLabel: qsTr("Off") },
-                    { value: "zip", label: ".zip", shortLabel: ".zip" },
-                    { value: "7z", label: ".7z", shortLabel: ".7z" },
-                    { value: "tar.gz", label: ".tar.gz", shortLabel: ".tar" }
+                    {
+                        value: "off",
+                        label: qsTr("Off"),
+                        shortLabel: qsTr("Off")
+                    },
+                    {
+                        value: "zip",
+                        label: ".zip",
+                        shortLabel: ".zip"
+                    },
+                    {
+                        value: "7z",
+                        label: ".7z",
+                        shortLabel: ".7z"
+                    },
+                    {
+                        value: "tar.gz",
+                        label: ".tar.gz",
+                        shortLabel: ".tar"
+                    }
                 ]
                 value: !theme.shareCompressFolders ? "off" : theme.shareCompressFormat
-                onSelected: function(v) {
+                onSelected: function (v) {
                     if (v === "off") {
                         theme.shareCompressFolders = false;
                     } else {
@@ -249,13 +262,29 @@ ColumnLayout {
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
-                    { value: "off", label: qsTr("Off"), shortLabel: qsTr("Off") },
-                    { value: "zip", label: ".zip", shortLabel: ".zip" },
-                    { value: "7z", label: ".7z", shortLabel: ".7z" },
-                    { value: "tar.gz", label: ".tar.gz", shortLabel: ".tar" }
+                    {
+                        value: "off",
+                        label: qsTr("Off"),
+                        shortLabel: qsTr("Off")
+                    },
+                    {
+                        value: "zip",
+                        label: ".zip",
+                        shortLabel: ".zip"
+                    },
+                    {
+                        value: "7z",
+                        label: ".7z",
+                        shortLabel: ".7z"
+                    },
+                    {
+                        value: "tar.gz",
+                        label: ".tar.gz",
+                        shortLabel: ".tar"
+                    }
                 ]
                 value: !theme.shareCompressFiles ? "off" : theme.shareCompressFormat
-                onSelected: function(v) {
+                onSelected: function (v) {
                     if (v === "off") {
                         theme.shareCompressFiles = false;
                     } else {
@@ -266,7 +295,9 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { visible: root.passwordSupported }
+        SettingDivider {
+            visible: root.passwordSupported
+        }
 
         // Dynamic password setting: only shows when .zip or .7z is selected on folders or files
         SettingRow {
@@ -296,9 +327,7 @@ ColumnLayout {
         SettingRow {
             icon: "cloud"
             title: qsTr("Cloudflare tunnel agent")
-            subtitle: (typeof core !== "undefined" && core && core.cloudflared_ready)
-                ? qsTr("The tunnel daemon (cloudflared) is installed and active")
-                : qsTr("Securely exposes shared files without router port forwarding")
+            subtitle: (typeof core !== "undefined" && core && core.cloudflared_ready) ? qsTr("The tunnel daemon (cloudflared) is installed and active") : qsTr("Securely exposes shared files without router port forwarding")
 
             RowLayout {
                 spacing: 10
@@ -307,8 +336,7 @@ ColumnLayout {
                 Rectangle {
                     implicitHeight: 28
                     radius: theme.pillRadius(width, height)
-                    color: (typeof core !== "undefined" && core && core.cloudflared_ready)
-                        ? theme.primaryContainer : theme.surfaceContainerHighest
+                    color: (typeof core !== "undefined" && core && core.cloudflared_ready) ? theme.primaryContainer : theme.surfaceContainerHighest
                     implicitWidth: tunnelStatusRow.implicitWidth + 18
 
                     RowLayout {
@@ -334,7 +362,8 @@ ColumnLayout {
                     text: (typeof core !== "undefined" && core && core.cloudflared_ready) ? qsTr("Reinstall") : qsTr("Install Now")
                     variant: "tonal"
                     icon: "download-simple"
-                    onClicked: if (typeof core !== "undefined" && core) core.install_cloudflared()
+                    onClicked: if (typeof core !== "undefined" && core)
+                        core.install_cloudflared()
                 }
             }
         }
@@ -350,16 +379,34 @@ ColumnLayout {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     //: Short label for 1 Hour expiration. Must stay short.
-                    { value: 1, label: qsTr("1 Hour"), shortLabel: qsTr("1h") },
+                    {
+                        value: 1,
+                        label: qsTr("1 Hour"),
+                        shortLabel: qsTr("1h")
+                    },
                     //: Short label for 6 Hours expiration. Must stay short.
-                    { value: 6, label: qsTr("6 Hours"), shortLabel: qsTr("6h") },
+                    {
+                        value: 6,
+                        label: qsTr("6 Hours"),
+                        shortLabel: qsTr("6h")
+                    },
                     //: Short label for 24 Hours expiration. Must stay short.
-                    { value: 24, label: qsTr("24 Hours"), shortLabel: qsTr("24h") },
+                    {
+                        value: 24,
+                        label: qsTr("24 Hours"),
+                        shortLabel: qsTr("24h")
+                    },
                     //: Short label for Never expiring (infinity symbol). Must stay short.
-                    { value: 0, label: qsTr("Never"), shortLabel: qsTr("∞") }
+                    {
+                        value: 0,
+                        label: qsTr("Never"),
+                        shortLabel: qsTr("∞")
+                    }
                 ]
                 value: theme.shareExpirationHours
-                onSelected: function(v) { theme.shareExpirationHours = v; }
+                onSelected: function (v) {
+                    theme.shareExpirationHours = v;
+                }
             }
         }
 

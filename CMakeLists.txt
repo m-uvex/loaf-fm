@@ -233,8 +233,14 @@ target_sources(loaf_core_lib PRIVATE
     cpp/src/graphics/qr_code_item.cpp
     cpp/src/graphics/selection_overlay_item.hpp
     cpp/src/graphics/selection_overlay_item.cpp
-    cpp/src/graphics/throughput_graph_item.hpp
-    cpp/src/graphics/throughput_graph_item.cpp
+    cpp/src/ui/batch_rename_model.hpp
+    cpp/src/ui/batch_rename_model.cpp
+    cpp/src/ui/keymap_registry.hpp
+    cpp/src/ui/keymap_registry.cpp
+    cpp/src/ui/loaf_format.hpp
+    cpp/src/ui/loaf_format.cpp
+    cpp/src/ui/theme_palette.hpp
+    cpp/src/ui/theme_palette.cpp
 )
 
 target_include_directories(loaf_core_lib
@@ -259,113 +265,59 @@ target_link_libraries(loaf_core_lib
 qt_extract_metatypes(loaf_core_lib)
 loaf_pch(loaf_core_lib)
 
-# QML module ("Loaf") — wraps C++ types via QML_FOREIGN + QML files + shaders + translations
-qt_add_library(loaf_backend STATIC)
-target_link_libraries(loaf_backend
-    PUBLIC
-        loaf_core_lib
-    PRIVATE
-        loaf_compile_options
-)
-loaf_pch(loaf_backend)
+# Acyclic QML sub-modules:
+# Loaf.Core -> Loaf.Theme -> Loaf.Shaders -> Loaf.Components -> {Loaf.FilePane, Loaf.Dialogs, Loaf.Settings} -> Loaf.App -> Loaf
+set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 
-qt_add_qml_module(loaf_backend
-    URI Loaf
+qt_add_library(loaf_qml_core STATIC)
+target_link_libraries(loaf_qml_core PUBLIC loaf_core_lib PRIVATE loaf_compile_options)
+loaf_pch(loaf_qml_core)
+qt_add_qml_module(loaf_qml_core
+    URI Loaf.Core
     VERSION 1.0
     RESOURCE_PREFIX /qt/qml
-    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Loaf"
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Loaf/Core"
     SOURCES
         cpp/src/qml_types.hpp
-    QML_FILES
-        qml/main.qml
-        qml/BatchRenameDialog.qml
-        qml/ConflictDialog.qml
-        qml/FilePane.qml
-        qml/IconPickerDialog.qml
-        qml/LoafIcon.qml
-        qml/Messages.qml
-        qml/OperationsPanel.qml
-        qml/PCView.qml
-        qml/PickerWindow.qml
-        qml/PropertiesDialog.qml
-        qml/QuickLook.qml
-        qml/SettingsView.qml
-        qml/ShareLinkDialog.qml
-        qml/Sidebar.qml
-        qml/Theme.qml
-        qml/Toast.qml
-        qml/components/DiscCard.qml
-        qml/components/DriveCard.qml
-        qml/components/FileGridCard.qml
-        qml/components/GameLaunchCarousel.qml
-        qml/components/InlineRename.qml
-        qml/components/LoafButton.qml
-        qml/components/LoafButtonGroup.qml
-        qml/components/LoafCard.qml
-        qml/components/LoafCheckBox.qml
-        qml/components/LoafDialog.qml
-        qml/components/LoafListGroup.qml
-        qml/components/LoafListRow.qml
-        qml/components/LoafMenu.qml
-        qml/components/LoafMenuItem.qml
-        qml/components/LoafPopup.qml
-        qml/components/LoafQrCode.qml
-        qml/components/LoafRadio.qml
-        qml/components/LoafSegmented.qml
-        qml/components/LoafSelect.qml
-        qml/components/LoafSlider.qml
-        qml/components/LoafSwitch.qml
-        qml/components/LoafTextField.qml
-        qml/components/LoafTextPrompt.qml
-        qml/components/LoafTooltip.qml
-        qml/components/RemoteCard.qml
-        qml/components/SectionHeader.qml
-        qml/components/SideRoundedRect.qml
-        qml/components/TopIconButton.qml
-        qml/components/UsageBar.qml
-        qml/settings/AboutTab.qml
-        qml/settings/AccessibilityTab.qml
-        qml/settings/AppearanceTab.qml
-        qml/settings/BehaviorTab.qml
-        qml/settings/DefaultAppsTab.qml
-        qml/settings/ExperimentalTab.qml
-        qml/settings/FilesTab.qml
-        qml/settings/NetworkTab.qml
-        qml/settings/SettingCard.qml
-        qml/settings/SettingDivider.qml
-        qml/settings/SettingRow.qml
-        qml/settings/ShareTab.qml
-        qml/settings/ShortcutsTab.qml
-        qml/settings/TextTab.qml
-        qml/shaders/RoundedImage.qml
-        qml/shaders/WavyUsageBar.qml
-        qml/shaders/CircularProgress.qml
 )
 
-qt_add_shaders(loaf_backend "loaf_shaders"
-    PREFIX "/qt/qml/Loaf"
+qt_add_library(loaf_qml_theme STATIC)
+target_link_libraries(loaf_qml_theme PUBLIC loaf_qml_core PRIVATE loaf_compile_options)
+loaf_pch(loaf_qml_theme)
+qt_add_qml_module(loaf_qml_theme
+    URI Loaf.Theme
+    VERSION 1.0
+    RESOURCE_PREFIX /qt/qml
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Loaf/Theme"
+    DEPENDENCIES Loaf.Core
+    QML_FILES
+        qml/theme/Messages.qml
+        qml/theme/Theme.qml
+)
+
+qt_add_library(loaf_qml_shaders STATIC)
+target_link_libraries(loaf_qml_shaders PUBLIC Qt6::Qml Qt6::Quick PRIVATE loaf_compile_options)
+qt_add_qml_module(loaf_qml_shaders
+    URI Loaf.Shaders
+    VERSION 1.0
+    RESOURCE_PREFIX /qt/qml
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Loaf/Shaders"
+    QML_FILES
+        qml/shaders/CircularProgress.qml
+        qml/shaders/RoundedImage.qml
+        qml/shaders/WavyUsageBar.qml
+)
+qt_add_shaders(loaf_qml_shaders "loaf_shaders"
+    PREFIX "/qt/qml/Loaf/Shaders"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}"
     FILES
         shaders/wavy_usage_bar.frag
         shaders/rounded_image.frag
         shaders/circular_progress.frag
-        shaders/soft_shadow.frag
-        shaders/skeleton_shimmer.frag
-        shaders/ripple_effect.frag
-        shaders/slider_track.frag
     GLSL "100 es,120,150"
     HLSL 50
     MSL 12
 )
-
-# Translations (translations/*.ts -> embedded under :/i18n)
-file(GLOB LOAF_TS_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/translations/*.ts")
-if(LOAF_TS_FILES)
-    qt_add_translations(loaf_backend
-        TS_FILES ${LOAF_TS_FILES}
-        RESOURCE_PREFIX "/i18n"
-    )
-endif()
 
 # M3Shapes QML plugin module (preserved as a plugin per architecture rules)
 qt_add_library(m3shapes_lib STATIC)
@@ -398,6 +350,166 @@ target_include_directories(m3shapes_lib
 )
 target_link_libraries(m3shapes_lib PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
 
+qt_add_library(loaf_qml_components STATIC)
+target_link_libraries(loaf_qml_components PUBLIC loaf_qml_core loaf_qml_theme loaf_qml_shaders m3shapes_lib PRIVATE loaf_compile_options)
+loaf_pch(loaf_qml_components)
+qt_add_qml_module(loaf_qml_components
+    URI Loaf.Components
+    VERSION 1.0
+    RESOURCE_PREFIX /qt/qml
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Loaf/Components"
+    DEPENDENCIES Loaf.Core Loaf.Theme Loaf.Shaders M3Shapes
+    QML_FILES
+        qml/components/ExpressiveSpinner.qml
+        qml/components/InlineRename.qml
+        qml/components/LazyOverlayLoader.qml
+        qml/components/LoafButton.qml
+        qml/components/LoafButtonGroup.qml
+        qml/components/LoafCheckBox.qml
+        qml/components/LoafDialog.qml
+        qml/components/LoafIcon.qml
+        qml/components/LoafListGroup.qml
+        qml/components/LoafListRow.qml
+        qml/components/LoafMenu.qml
+        qml/components/LoafMenuItem.qml
+        qml/components/LoafPopup.qml
+        qml/components/LoafQrCode.qml
+        qml/components/LoafRadio.qml
+        qml/components/LoafScrollBar.qml
+        qml/components/LoafSegmented.qml
+        qml/components/LoafSelect.qml
+        qml/components/LoafSlider.qml
+        qml/components/LoafSwitch.qml
+        qml/components/LoafTextField.qml
+        qml/components/LoafTextPrompt.qml
+        qml/components/LoafTooltip.qml
+        qml/components/PopInBehavior.qml
+        qml/components/SectionHeader.qml
+        qml/components/ThemedIcon.qml
+        qml/components/TopIconButton.qml
+        qml/components/UsageBar.qml
+)
+
+qt_add_library(loaf_qml_filepane STATIC)
+target_link_libraries(loaf_qml_filepane PUBLIC loaf_qml_components PRIVATE loaf_compile_options)
+loaf_pch(loaf_qml_filepane)
+qt_add_qml_module(loaf_qml_filepane
+    URI Loaf.FilePane
+    VERSION 1.0
+    RESOURCE_PREFIX /qt/qml
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Loaf/FilePane"
+    DEPENDENCIES Loaf.Core Loaf.Theme Loaf.Shaders Loaf.Components M3Shapes
+    QML_FILES
+        qml/filepane/DiscCard.qml
+        qml/filepane/FileGridCard.qml
+        qml/filepane/FilePane.qml
+        qml/filepane/GameLaunchCarousel.qml
+)
+
+qt_add_library(loaf_qml_dialogs STATIC)
+target_link_libraries(loaf_qml_dialogs PUBLIC loaf_qml_components PRIVATE loaf_compile_options)
+loaf_pch(loaf_qml_dialogs)
+qt_add_qml_module(loaf_qml_dialogs
+    URI Loaf.Dialogs
+    VERSION 1.0
+    RESOURCE_PREFIX /qt/qml
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Loaf/Dialogs"
+    DEPENDENCIES Loaf.Core Loaf.Theme Loaf.Shaders Loaf.Components M3Shapes
+    QML_FILES
+        qml/dialogs/BatchRenameDialog.qml
+        qml/dialogs/ConfirmDialog.qml
+        qml/dialogs/ConflictDialog.qml
+        qml/dialogs/IconPickerDialog.qml
+        qml/dialogs/NetworkDriveDialog.qml
+        qml/dialogs/PasswordDialog.qml
+        qml/dialogs/PlaceEditDialog.qml
+        qml/dialogs/PropertiesDialog.qml
+        qml/dialogs/QuickLook.qml
+        qml/dialogs/QuickLookFallbackView.qml
+        qml/dialogs/QuickLookImageView.qml
+        qml/dialogs/QuickLookTextView.qml
+        qml/dialogs/ShareLinkDialog.qml
+)
+
+set_source_files_properties(qml/settings/SettingsSearch.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
+qt_add_library(loaf_qml_settings STATIC)
+target_link_libraries(loaf_qml_settings PUBLIC loaf_qml_components PRIVATE loaf_compile_options)
+loaf_pch(loaf_qml_settings)
+qt_add_qml_module(loaf_qml_settings
+    URI Loaf.Settings
+    VERSION 1.0
+    RESOURCE_PREFIX /qt/qml
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Loaf/Settings"
+    DEPENDENCIES Loaf.Core Loaf.Theme Loaf.Shaders Loaf.Components M3Shapes
+    QML_FILES
+        qml/settings/AboutTab.qml
+        qml/settings/AccessibilityTab.qml
+        qml/settings/AppearanceTab.qml
+        qml/settings/BehaviorTab.qml
+        qml/settings/DefaultAppsTab.qml
+        qml/settings/ExperimentalTab.qml
+        qml/settings/FilesTab.qml
+        qml/settings/NetworkTab.qml
+        qml/settings/SettingCard.qml
+        qml/settings/SettingDivider.qml
+        qml/settings/SettingRow.qml
+        qml/settings/SettingsNavButton.qml
+        qml/settings/SettingsSearch.qml
+        qml/settings/SettingsView.qml
+        qml/settings/ShareTab.qml
+        qml/settings/ShortcutsTab.qml
+        qml/settings/TextTab.qml
+)
+
+qt_add_library(loaf_qml_app STATIC)
+target_link_libraries(loaf_qml_app PUBLIC loaf_qml_filepane loaf_qml_dialogs loaf_qml_settings PRIVATE loaf_compile_options)
+loaf_pch(loaf_qml_app)
+qt_add_qml_module(loaf_qml_app
+    URI Loaf.App
+    VERSION 1.0
+    RESOURCE_PREFIX /qt/qml
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Loaf/App"
+    DEPENDENCIES Loaf.Core Loaf.Theme Loaf.Shaders Loaf.Components Loaf.FilePane Loaf.Dialogs Loaf.Settings M3Shapes
+    QML_FILES
+        qml/app/DriveCard.qml
+        qml/app/OperationsPanel.qml
+        qml/app/PCView.qml
+        qml/app/PickerWindow.qml
+        qml/app/RemoteCard.qml
+        qml/app/Sidebar.qml
+        qml/app/Toast.qml
+)
+
+# Entry QML module ("Loaf") — main.qml + translations
+qt_add_library(loaf_backend STATIC)
+target_link_libraries(loaf_backend
+    PUBLIC
+        loaf_qml_app
+    PRIVATE
+        loaf_compile_options
+)
+loaf_pch(loaf_backend)
+
+qt_add_qml_module(loaf_backend
+    URI Loaf
+    VERSION 1.0
+    RESOURCE_PREFIX /qt/qml
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Loaf"
+    DEPENDENCIES Loaf.Core Loaf.Theme Loaf.Shaders Loaf.Components Loaf.FilePane Loaf.Dialogs Loaf.Settings Loaf.App M3Shapes
+    QML_FILES
+        qml/main.qml
+)
+
+# Translations (translations/*.ts -> embedded under :/i18n)
+file(GLOB LOAF_TS_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/translations/*.ts")
+if(LOAF_TS_FILES)
+    qt_add_translations(loaf_backend
+        TS_FILES ${LOAF_TS_FILES}
+        RESOURCE_PREFIX "/i18n"
+    )
+endif()
+
 # Main executable
 qt_add_executable(loaf
     cpp/src/main.cpp
@@ -408,6 +520,22 @@ target_link_libraries(loaf
     PRIVATE
         loaf_backend
         loaf_backendplugin
+        loaf_qml_core
+        loaf_qml_coreplugin
+        loaf_qml_theme
+        loaf_qml_themeplugin
+        loaf_qml_shaders
+        loaf_qml_shadersplugin
+        loaf_qml_components
+        loaf_qml_componentsplugin
+        loaf_qml_filepane
+        loaf_qml_filepaneplugin
+        loaf_qml_dialogs
+        loaf_qml_dialogsplugin
+        loaf_qml_settings
+        loaf_qml_settingsplugin
+        loaf_qml_app
+        loaf_qml_appplugin
         m3shapes_lib
         m3shapes_libplugin
         loaf_compile_options
@@ -450,6 +578,18 @@ if(CLANG_FORMAT_PROGRAM)
         COMMAND "${CLANG_FORMAT_PROGRAM}" --dry-run --Werror ${LOAF_CPP_SOURCES}
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         COMMENT "Checking C++ formatting with clang-format"
+    )
+endif()
+
+find_program(QMLFORMAT_PROGRAM qmlformat)
+if(QMLFORMAT_PROGRAM)
+    add_custom_target(qml_format_check
+        COMMAND "${CMAKE_COMMAND}"
+            "-DQMLFORMAT_PROGRAM=${QMLFORMAT_PROGRAM}"
+            "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_qmlformat.cmake"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        COMMENT "Checking QML formatting with qmlformat"
     )
 endif()
 

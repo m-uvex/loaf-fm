@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
-import Loaf
+import Loaf.Core
+import Loaf.Theme
 
 RadioButton {
     id: control
@@ -23,7 +24,13 @@ RadioButton {
             color: theme.primary
             opacity: control.hovered ? 0.12 : 0.0
             visible: opacity > 0.01
-            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+            Behavior on opacity {
+                enabled: theme.animate
+                NumberAnimation {
+                    duration: 150
+                    easing.type: Easing.OutCubic
+                }
+            }
         }
 
         Rectangle {
@@ -33,13 +40,23 @@ RadioButton {
             height: 18
             radius: theme.scaledRadius(9)
             color: "transparent"
-            border.color: control.checked ? theme.primary
-                : (control.hovered ? theme.primary : theme.outlineAlpha(theme.outline))
+            border.color: control.checked ? theme.primary : (control.hovered ? theme.primary : theme.outlineAlpha(theme.outline))
             border.width: 2
             scale: control.hovered ? 1.08 : 1.0
 
-            Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: 150 } }
-            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            Behavior on border.color {
+                enabled: theme.animate
+                ColorAnimation {
+                    duration: 150
+                }
+            }
+            Behavior on scale {
+                enabled: theme.animate
+                SpringAnimation {
+                    spring: theme.springFast
+                    damping: theme.springFastDamping
+                }
+            }
 
             Rectangle {
                 anchors.centerIn: parent
@@ -48,7 +65,6 @@ RadioButton {
                 radius: theme.scaledRadius(4)
                 color: theme.primary
                 visible: control.checked
-
             }
         }
     }
@@ -61,6 +77,11 @@ RadioButton {
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: 150 } }
+        Behavior on color {
+            enabled: theme.animate
+            ColorAnimation {
+                duration: 150
+            }
+        }
     }
 }

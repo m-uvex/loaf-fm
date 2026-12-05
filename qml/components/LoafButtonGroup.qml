@@ -1,5 +1,6 @@
 import QtQuick
-import Loaf
+import Loaf.Core
+import Loaf.Theme
 
 // LoafButtonGroup -- Material 3 Expressive button group, small size.
 // Buttons sit 2dp apart with fully round outer corners and tight 8dp
@@ -24,7 +25,9 @@ Item {
     // widths animate from the half-measured values (all slots equal, then
     // squeezed), which is what made the row look stuck halfway on load.
     property bool settled: false
-    Component.onCompleted: Qt.callLater(function () { root.settled = true })
+    Component.onCompleted: Qt.callLater(function () {
+        root.settled = true;
+    })
 
     // Each slot reports its natural width here. Reading the widths through
     // rep.itemAt() would not be tracked by QML bindings, so the group would
@@ -50,18 +53,22 @@ Item {
     // space (split between them; an edge button takes it from its one neighbour).
     function slotWidth(i) {
         var n = buttons.length;
-        if (n === 0) return 0;
+        if (n === 0)
+            return 0;
         // Each button keeps its natural width; spare room (or a shortfall)
         // is spread evenly so the row always fills its width exactly.
         var own = naturals[i] || 0;
         var base = own + (width - gap * (n - 1) - naturalTotal) / n;
         var p = pressedIndex;
-        if (p < 0) return base;
+        if (p < 0)
+            return base;
         var pressedNatural = naturals[p] || 0;
         var extra = pressedNatural * pressGrow;
-        if (i === p) return base + extra;
+        if (i === p)
+            return base + extra;
         var neighbours = (p > 0 ? 1 : 0) + (p < n - 1 ? 1 : 0);
-        if (Math.abs(i - p) === 1) return base - extra / neighbours;
+        if (Math.abs(i - p) === 1)
+            return base - extra / neighbours;
         return base;
     }
 
@@ -94,23 +101,46 @@ Item {
 
                 Behavior on width {
                     enabled: theme.animate && root.settled
-                    SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping; epsilon: 0.25 }
+                    SpringAnimation {
+                        spring: theme.springFast
+                        damping: theme.springFastDamping
+                        epsilon: 0.25
+                    }
                 }
 
-                readonly property color bgColor: variant === "filled" ? theme.primary
-                    : variant === "danger" ? theme.dangerContainer : theme.secondaryContainer
-                readonly property color fgColor: variant === "filled" ? theme.primaryFg
-                    : variant === "danger" ? theme.danger : theme.secondaryContainerFg
+                readonly property color bgColor: variant === "filled" ? theme.primary : variant === "danger" ? theme.dangerContainer : theme.secondaryContainer
+                readonly property color fgColor: variant === "filled" ? theme.primaryFg : variant === "danger" ? theme.danger : theme.secondaryContainerFg
 
-                SideRoundedRect {
+                Rectangle {
                     anchors.fill: parent
                     color: mouse.containsMouse ? Qt.lighter(slot.bgColor, 1.12) : slot.bgColor
-                    leftRadius: slot.first ? slot.outer : slot.inner
-                    rightRadius: slot.last ? slot.outer : slot.inner
+                    property real leftRad: slot.first ? slot.outer : slot.inner
+                    property real rightRad: slot.last ? slot.outer : slot.inner
+                    topLeftRadius: leftRad
+                    bottomLeftRadius: leftRad
+                    topRightRadius: rightRad
+                    bottomRightRadius: rightRad
 
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: 120 } }
-                    Behavior on leftRadius { enabled: theme.animate && root.settled; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                    Behavior on rightRadius { enabled: theme.animate && root.settled; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on color {
+                        enabled: theme.animate
+                        ColorAnimation {
+                            duration: 120
+                        }
+                    }
+                    Behavior on leftRad {
+                        enabled: theme.animate && root.settled
+                        SpringAnimation {
+                            spring: theme.springFast
+                            damping: theme.springFastDamping
+                        }
+                    }
+                    Behavior on rightRad {
+                        enabled: theme.animate && root.settled
+                        SpringAnimation {
+                            spring: theme.springFast
+                            damping: theme.springFastDamping
+                        }
+                    }
                 }
 
                 Row {
@@ -131,8 +161,7 @@ Item {
                         id: label
                         anchors.verticalCenter: parent.verticalCenter
                         // Natural width, capped to what the slot can show.
-                        width: Math.max(0, Math.min(implicitWidth,
-                            slot.width - 24 - (glyph.visible ? glyph.width + content.spacing : 0)))
+                        width: Math.max(0, Math.min(implicitWidth, slot.width - 24 - (glyph.visible ? glyph.width + content.spacing : 0)))
                         text: slot.modelData.text || ""
                         elide: Text.ElideRight
                         color: slot.fgColor
@@ -147,8 +176,10 @@ Item {
                 activeFocusOnTab: true
                 Keys.onSpacePressed: root.clicked(index)
                 Keys.onReturnPressed: root.clicked(index)
-                Keys.onLeftPressed: if (index > 0) rep.itemAt(index - 1).forceActiveFocus()
-                Keys.onRightPressed: if (!last) rep.itemAt(index + 1).forceActiveFocus()
+                Keys.onLeftPressed: if (index > 0)
+                    rep.itemAt(index - 1).forceActiveFocus()
+                Keys.onRightPressed: if (!last)
+                    rep.itemAt(index + 1).forceActiveFocus()
 
                 Rectangle {
                     anchors.fill: parent

@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
 
 // LoafDialog -- centered modal Material 3 dialog.
 // Note: the `closed()` signal is inherited from Popup (Popup already declares
@@ -27,15 +28,40 @@ Popup {
 
     enter: Transition {
         ParallelAnimation {
-            NumberAnimation { property: "scale"; from: 0.9; to: 1.0; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
-            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 140; easing.type: Easing.OutCubic }
+            NumberAnimation {
+                property: "scale"
+                from: 0.9
+                to: 1.0
+                duration: 220
+                easing.type: Easing.OutBack
+                easing.overshoot: 1.2
+            }
+            NumberAnimation {
+                property: "opacity"
+                from: 0.0
+                to: 1.0
+                duration: 140
+                easing.type: Easing.OutCubic
+            }
         }
     }
 
     exit: Transition {
         ParallelAnimation {
-            NumberAnimation { property: "scale"; from: 1.0; to: 0.9; duration: 120; easing.type: Easing.InCubic }
-            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 120; easing.type: Easing.InCubic }
+            NumberAnimation {
+                property: "scale"
+                from: 1.0
+                to: 0.9
+                duration: 120
+                easing.type: Easing.InCubic
+            }
+            NumberAnimation {
+                property: "opacity"
+                from: 1.0
+                to: 0.0
+                duration: 120
+                easing.type: Easing.InCubic
+            }
         }
     }
 
@@ -49,8 +75,18 @@ Popup {
         border.color: theme.outlineAlpha(theme.borderSubtle)
         border.width: 1
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
-        Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+        Behavior on color {
+            enabled: theme.animate
+            ColorAnimation {
+                duration: theme.durationNormal
+            }
+        }
+        Behavior on border.color {
+            enabled: theme.animate
+            ColorAnimation {
+                duration: theme.durationNormal
+            }
+        }
     }
 
     contentItem: ColumnLayout {

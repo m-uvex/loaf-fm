@@ -1,8 +1,10 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Loaf
-import "components"
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
+import Loaf.FilePane
 
 // Portal file chooser dialog.
 Window {
@@ -24,9 +26,15 @@ Window {
     readonly property var filterOptions: {
         var options = [];
         if (!appHasCatchAll)
-            options.push({ "value": "-1", "label": qsTr("All files") });
+            options.push({
+                "value": "-1",
+                "label": qsTr("All files")
+            });
         for (var i = 0; i < filters.length; ++i)
-            options.push({ "value": String(i), "label": filters[i].name });
+            options.push({
+                "value": String(i),
+                "label": filters[i].name
+            });
         return options;
     }
     // Index into filters, -1 = all files.
@@ -87,11 +95,15 @@ Window {
     // One shared hover tooltip for this window (components/LoafTooltip.qml),
     // so icon-only controls here get the same 1s delay and toggle as the main
     // window.
-    LoafTooltip { id: tooltip }
+    LoafTooltip {
+        id: tooltip
+    }
 
     readonly property string acceptLabel: {
         if ((request.accept_label || "").length > 0)
-            return request.accept_label.replace(/_(_)?/g, function(match, escaped) { return escaped ? "_" : ""; });
+            return request.accept_label.replace(/_(_)?/g, function (match, escaped) {
+                return escaped ? "_" : "";
+            });
         if (isSave)
             return qsTr("Save");
         if (directoryMode || isSaveFiles)
@@ -105,18 +117,19 @@ Window {
     height: 640
     minimumWidth: 660
     minimumHeight: 460
-    title: (request.title || "").length > 0
-        ? request.title
-        : (isSave ? qsTr("Save File") : qsTr("Open File"))
+    title: (request.title || "").length > 0 ? request.title : (isSave ? qsTr("Save File") : qsTr("Open File"))
     color: theme.windowBackground
     modality: modal ? Qt.WindowModal : Qt.NonModal
     visible: true
 
-    Shortcut { sequences: ["Ctrl+L", "Alt+D"]; onActivated: startEditingPath() }
+    Shortcut {
+        sequences: ["Ctrl+L", "Alt+D"]
+        onActivated: startEditingPath()
+    }
 
     onActiveFilterChanged: applyPickerRules()
 
-    onClosing: function(close) {
+    onClosing: function (close) {
         close.accepted = false;
         respond(1, []);
     }
@@ -188,12 +201,9 @@ Window {
         pane.engine.set_picker_rules(f && f.patterns && f.patterns.length > 0 ? JSON.stringify(f) : "", directoryMode);
     }
     function systemIcon(name) {
-        var source = theme.iconSource === "adwaita" ? "adwaita"
-                   : theme.iconSource === "custom" ? theme.customIconTheme
-                   : "system";
+        var source = theme.iconSource === "adwaita" ? "adwaita" : theme.iconSource === "custom" ? theme.customIconTheme : "system";
         return core.resolve_icon(source, name);
     }
-
 
     // True while a text field owns the keyboard, so the window-level key
     // handler must not steal keys for view navigation.
@@ -222,8 +232,6 @@ Window {
             pathEditing = false;
         rootLayout.forceActiveFocus();
     }
-
-
 
     function clearSearch() {
         searchField.text = "";
@@ -336,7 +344,9 @@ Window {
         }
         // OpenFile: only real paths can be returned (not archive members or
         // special locations).
-        var selected = pane.selectedPaths().filter(function(path) { return path.indexOf("/") === 0; });
+        var selected = pane.selectedPaths().filter(function (path) {
+            return path.indexOf("/") === 0;
+        });
         if (directoryMode) {
             if (selected.length > 0)
                 respond(0, multiple ? selected : [selected[0]]);
@@ -377,7 +387,7 @@ Window {
             }
         }
 
-        Keys.onPressed: function(event) {
+        Keys.onPressed: function (event) {
             if (event.key === Qt.Key_Escape) {
                 // Escape in path-edit mode is handled by pathInput.
                 // nameField has no Escape handler, so Escape reaches this handler.
@@ -458,7 +468,9 @@ Window {
                     options: filterOptions
                     value: String(activeFilter)
                     accessibleName: qsTr("File type filter")
-                    onSelected: function(value) { selectFilter(parseInt(value)); }
+                    onSelected: function (value) {
+                        selectFilter(parseInt(value));
+                    }
                 }
             }
         }
@@ -480,8 +492,18 @@ Window {
                 color: theme.backdropSurface(pathEditing ? theme.surfaceContainerHighest : theme.surfaceContainer)
                 border.width: pathEditing ? 2 : 1
                 border.color: pathEditing ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
-                Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                Behavior on border.color {
+                    enabled: theme.animate
+                    ColorAnimation {
+                        duration: theme.durationFast
+                    }
+                }
+                Behavior on border.width {
+                    enabled: theme.animate
+                    NumberAnimation {
+                        duration: theme.durationFast
+                    }
+                }
                 clip: true
 
                 MouseArea {
@@ -526,12 +548,12 @@ Window {
                         Accessible.name: qsTr("Location")
                         Keys.onReturnPressed: commitPathEdit()
                         Keys.onEnterPressed: commitPathEdit()
-                        Keys.onEscapePressed: function(event) {
+                        Keys.onEscapePressed: function (event) {
                             pathEditing = false;
                             rootLayout.forceActiveFocus();
                             event.accepted = true;
                         }
-                        Keys.onTabPressed: function(event) {
+                        Keys.onTabPressed: function (event) {
                             var done = core.complete_path(text, pane.engine.show_hidden);
                             if (done !== text) {
                                 text = done;
@@ -541,7 +563,7 @@ Window {
                         }
                         onActiveFocusChanged: {
                             if (!activeFocus && pathEditing) {
-                                Qt.callLater(function() {
+                                Qt.callLater(function () {
                                     if (pathEditing && !pathInput.activeFocus) {
                                         pathEditing = false;
                                     }
@@ -555,8 +577,7 @@ Window {
                         visible: !pathEditing
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        text: pane.engine.location_kind === "dir" || pane.engine.location_kind === "archive"
-                            ? pane.engine.current_path : pane.engine.location_kind + "://"
+                        text: pane.engine.location_kind === "dir" || pane.engine.location_kind === "archive" ? pane.engine.current_path : pane.engine.location_kind + "://"
                         color: theme.textMain
                         font.pixelSize: theme.fs(13)
                         font.family: theme.monoFont
@@ -591,13 +612,29 @@ Window {
                     add: Transition {
                         enabled: theme.animate
                         ParallelAnimation {
-                            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
-                            NumberAnimation { property: "scale"; from: 0.8; to: 1.0; duration: 200; easing.type: Easing.OutBack }
+                            NumberAnimation {
+                                property: "opacity"
+                                from: 0.0
+                                to: 1.0
+                                duration: 180
+                                easing.type: Easing.OutCubic
+                            }
+                            NumberAnimation {
+                                property: "scale"
+                                from: 0.8
+                                to: 1.0
+                                duration: 200
+                                easing.type: Easing.OutBack
+                            }
                         }
                     }
                     displaced: Transition {
                         enabled: theme.animate
-                        NumberAnimation { properties: "x,y"; duration: 220; easing.type: Easing.OutCubic }
+                        NumberAnimation {
+                            properties: "x,y"
+                            duration: 220
+                            easing.type: Easing.OutCubic
+                        }
                     }
 
                     delegate: RowLayout {
@@ -623,7 +660,12 @@ Window {
                                 border.color: crumbDelegate.modelData.is_forward ? theme.outlineAlpha(theme.outline) : "transparent"
                                 border.width: crumbDelegate.modelData.is_forward ? 1 : 0
                                 opacity: (chip.isCurrent || crumbDelegate.modelData.is_forward || chipMouse.containsMouse) ? 1.0 : 0.0
-                                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                                Behavior on opacity {
+                                    enabled: theme.animate
+                                    NumberAnimation {
+                                        duration: theme.durationFast
+                                    }
+                                }
                             }
 
                             RowLayout {
@@ -647,8 +689,7 @@ Window {
                                 }
                                 Text {
                                     text: crumbDelegate.modelData.name
-                                    color: crumbDelegate.modelData.is_forward ? theme.textMuted
-                                        : (chip.isCurrent ? theme.secondaryContainerFg : (chipMouse.containsMouse ? theme.textMain : theme.textMuted))
+                                    color: crumbDelegate.modelData.is_forward ? theme.textMuted : (chip.isCurrent ? theme.secondaryContainerFg : (chipMouse.containsMouse ? theme.textMain : theme.textMuted))
                                     font.pixelSize: theme.fs(12)
                                     font.bold: chip.isCurrent
                                 }
@@ -729,9 +770,13 @@ Window {
                                 pane.engine.search(text, "folder", theme.searchContents);
                             event.accepted = true;
                         }
-                        Keys.onReturnPressed: function(event) { runSearch(event); }
-                        Keys.onEnterPressed: function(event) { runSearch(event); }
-                        Keys.onEscapePressed: function(event) {
+                        Keys.onReturnPressed: function (event) {
+                            runSearch(event);
+                        }
+                        Keys.onEnterPressed: function (event) {
+                            runSearch(event);
+                        }
+                        Keys.onEscapePressed: function (event) {
                             if (text.length > 0) {
                                 clearSearch();
                                 event.accepted = true;
@@ -739,7 +784,6 @@ Window {
                                 event.accepted = false;
                             }
                         }
-
                     }
                     LoafIcon {
                         name: "x"
@@ -785,7 +829,7 @@ Window {
                 }
                 // The picker only offers real folders; Recent/Starred/Trash
                 // and This PC are hidden entirely.
-                onPlaceClicked: function(place) {
+                onPlaceClicked: function (place) {
                     if (place.path && place.path.indexOf("/") === 0 && !place.missing)
                         pane.engine.set_path(place.path);
                 }
@@ -798,7 +842,7 @@ Window {
                 showHeader: false
                 pickerMode: true
                 pickerMultiple: multiple
-                onFilePicked: function(path) {
+                onFilePicked: function (path) {
                     if (isSaveFiles)
                         return;
                     if (isSave) {
@@ -838,7 +882,9 @@ Window {
                             visible: (modelData.values || []).length === 0
                             label: modelData.label
                             checked: picker.choiceValues[modelData.id] === true
-                            onToggled: function(checked) { picker.choiceValues[modelData.id] = checked; }
+                            onToggled: function (checked) {
+                                picker.choiceValues[modelData.id] = checked;
+                            }
                         }
 
                         RowLayout {
@@ -851,12 +897,17 @@ Window {
                             }
                             LoafSelect {
                                 Layout.preferredWidth: 180
-                                options: (modelData.values || []).map(function(value) {
-                                    return { "value": value.id, "label": value.label };
+                                options: (modelData.values || []).map(function (value) {
+                                    return {
+                                        "value": value.id,
+                                        "label": value.label
+                                    };
                                 })
                                 value: typeof picker.choiceValues[modelData.id] === "string" ? picker.choiceValues[modelData.id] : ""
                                 accessibleName: modelData.label
-                                onSelected: function(value) { picker.choiceValues[modelData.id] = value; }
+                                onSelected: function (value) {
+                                    picker.choiceValues[modelData.id] = value;
+                                }
                             }
                         }
                     }
@@ -880,7 +931,9 @@ Window {
                     placeholderText: qsTr("File name")
                     Accessible.name: qsTr("File name")
                     onAccepted: acceptRequest()
-                    Keys.onEscapePressed: function(event) { event.accepted = false; }
+                    Keys.onEscapePressed: function (event) {
+                        event.accepted = false;
+                    }
                 }
             }
 
@@ -903,11 +956,15 @@ Window {
                         options: filterOptions
                         value: String(activeFilter)
                         accessibleName: qsTr("File type")
-                        onSelected: function(value) { selectFilter(parseInt(value)); }
+                        onSelected: function (value) {
+                            selectFilter(parseInt(value));
+                        }
                     }
                 }
 
-                Item { Layout.fillWidth: true }
+                Item {
+                    Layout.fillWidth: true
+                }
                 LoafButton {
                     text: qsTr("Cancel")
                     variant: "text"
@@ -939,9 +996,7 @@ Window {
                     wrapMode: Text.WordWrap
                     color: theme.textMain
                     font.pixelSize: theme.fs(13)
-                    text: overwriteDialog.many
-                        ? qsTr("%n of the files already exists in this folder. Replace it?", "", overwriteDialog.existingCount)
-                        : qsTr("“%1” already exists. Replace it?").arg(overwriteDialog.targets.length > 0 ? overwriteDialog.targets[0].split("/").pop() : "")
+                    text: overwriteDialog.many ? qsTr("%n of the files already exists in this folder. Replace it?", "", overwriteDialog.existingCount) : qsTr("“%1” already exists. Replace it?").arg(overwriteDialog.targets.length > 0 ? overwriteDialog.targets[0].split("/").pop() : "")
                 }
 
                 RowLayout {
@@ -963,7 +1018,18 @@ Window {
                 }
             }
         }
-        Connections { target: overwriteDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { overwriteUnload.restart(); } }
-        Timer { id: overwriteUnload; interval: 1500; onTriggered: if (overwriteDialogLoader.item && !overwriteDialogLoader.item.visible) overwriteDialogLoader.active = false }
+        Connections {
+            target: overwriteDialogLoader.item
+            ignoreUnknownSignals: true
+            function onClosed() {
+                overwriteUnload.restart();
+            }
+        }
+        Timer {
+            id: overwriteUnload
+            interval: 1500
+            onTriggered: if (overwriteDialogLoader.item && !overwriteDialogLoader.item.visible)
+                overwriteDialogLoader.active = false
+        }
     }
 }

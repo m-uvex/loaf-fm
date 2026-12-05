@@ -2,7 +2,10 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import M3Shapes
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
+import Loaf.FilePane
 
 // PC Dashboard: hostname header with device type icon, plus reorderable /
 // customizable sections (places, frequent, internal drives, external drives).
@@ -32,7 +35,10 @@ Item {
         theme.writeSetting("bookshelfArt", mode);
     }
 
-    onVisibleChanged: if (visible) { reloadRecentGames(); gameArt = theme.readSetting("bookshelfArt") === "icon" ? "icon" : "cover"; }
+    onVisibleChanged: if (visible) {
+        reloadRecentGames();
+        gameArt = theme.readSetting("bookshelfArt") === "icon" ? "icon" : "cover";
+    }
     property var sectionConfig: pcView.defaultConfig()
     property bool isCustomizing: false
 
@@ -40,13 +46,34 @@ Item {
 
     function defaultConfig() {
         return {
-            "places": { visible: true, view: "grid" },
-            "frequent": { visible: true, view: "carousel" },
-            "games": { visible: true, view: "carousel" },
-            "internal": { visible: true, view: "cards" },
-            "external": { visible: true, view: "cards" },
-            "remotes": { visible: true, view: "grid" },
-            "network": { visible: true, view: "grid" }
+            "places": {
+                visible: true,
+                view: "grid"
+            },
+            "frequent": {
+                visible: true,
+                view: "carousel"
+            },
+            "games": {
+                visible: true,
+                view: "carousel"
+            },
+            "internal": {
+                visible: true,
+                view: "cards"
+            },
+            "external": {
+                visible: true,
+                view: "cards"
+            },
+            "remotes": {
+                visible: true,
+                view: "grid"
+            },
+            "network": {
+                visible: true,
+                view: "grid"
+            }
         };
     }
 
@@ -108,25 +135,39 @@ Item {
 
     function sectionIcon(key) {
         switch (key) {
-        case "games": return "game-controller";
-        case "places": return "folder";
-        case "frequent": return "clock";
-        case "internal": return "hard-drives";
-        case "external": return "usb";
-        case "remotes": return "plugs-connected";
-        default: return "network";
+        case "games":
+            return "game-controller";
+        case "places":
+            return "folder";
+        case "frequent":
+            return "clock";
+        case "internal":
+            return "hard-drives";
+        case "external":
+            return "usb";
+        case "remotes":
+            return "plugs-connected";
+        default:
+            return "network";
         }
     }
 
     function sectionTitle(key) {
         switch (key) {
-        case "games": return qsTr("Recently Played");
-        case "places": return qsTr("Places");
-        case "frequent": return qsTr("Frequent");
-        case "internal": return qsTr("Internal Storage");
-        case "external": return qsTr("External Storage");
-        case "remotes": return qsTr("Remotes");
-        default: return qsTr("Network Shares");
+        case "games":
+            return qsTr("Recently Played");
+        case "places":
+            return qsTr("Places");
+        case "frequent":
+            return qsTr("Frequent");
+        case "internal":
+            return qsTr("Internal Storage");
+        case "external":
+            return qsTr("External Storage");
+        case "remotes":
+            return qsTr("Remotes");
+        default:
+            return qsTr("Network Shares");
         }
     }
 
@@ -289,44 +330,9 @@ Item {
     readonly property real freeInternalBytes: Math.max(0, pcView.totalInternalBytes - pcView.usedInternalBytes)
     readonly property real overallUsage: pcView.totalInternalBytes > 0 ? (pcView.usedInternalBytes / pcView.totalInternalBytes) : 0
 
-    function formatBytes(bytes) {
-        var b = Number(bytes) || 0;
-        var gb = 1024 * 1024 * 1024;
-        var tb = 1024 * gb;
-        var mb = 1024 * 1024;
-        if (b >= tb)
-            return (b / tb).toFixed(1) + " TB";
-        if (b >= gb)
-            return (b / gb).toFixed(1) + " GB";
-        if (b >= mb)
-            return (b / mb).toFixed(1) + " MB";
-        if (b > 0)
-            return (b / 1024).toFixed(0) + " KB";
-        return "0 B";
-    }
     // Places cycle through expressive shapes and the three tonal containers.
-    readonly property var placeShapes: [
-        MaterialShape.Cookie9Sided,
-        MaterialShape.Clover4Leaf,
-        MaterialShape.Sunny,
-        MaterialShape.Cookie6Sided,
-        MaterialShape.Flower,
-        MaterialShape.Burst,
-        MaterialShape.Clover8Leaf,
-        MaterialShape.Cookie4Sided,
-        MaterialShape.Cookie12Sided
-    ]
-    readonly property var placeHoverShapes: [
-        MaterialShape.Cookie12Sided,
-        MaterialShape.Clover8Leaf,
-        MaterialShape.VerySunny,
-        MaterialShape.Cookie9Sided,
-        MaterialShape.SoftBurst,
-        MaterialShape.Sunny,
-        MaterialShape.Cookie12Sided,
-        MaterialShape.Clover4Leaf,
-        MaterialShape.Flower
-    ]
+    readonly property var placeShapes: [MaterialShape.Cookie9Sided, MaterialShape.Clover4Leaf, MaterialShape.Sunny, MaterialShape.Cookie6Sided, MaterialShape.Flower, MaterialShape.Burst, MaterialShape.Clover8Leaf, MaterialShape.Cookie4Sided, MaterialShape.Cookie12Sided]
+    readonly property var placeHoverShapes: [MaterialShape.Cookie12Sided, MaterialShape.Clover8Leaf, MaterialShape.VerySunny, MaterialShape.Cookie9Sided, MaterialShape.SoftBurst, MaterialShape.Sunny, MaterialShape.Cookie12Sided, MaterialShape.Clover4Leaf, MaterialShape.Flower]
     function placeShape(i) {
         return pcView.placeShapes[i % pcView.placeShapes.length];
     }
@@ -367,7 +373,9 @@ Item {
     // Folder shortcuts: the user's real (localized) folders.
     readonly property var quickPlaces: {
         try {
-            return JSON.parse(core.places_json || "[]").filter(function(p) { return p.kind === "place"; });
+            return JSON.parse(core.places_json || "[]").filter(function (p) {
+                return p.kind === "place";
+            });
         } catch (e) {
             return [];
         }
@@ -379,7 +387,8 @@ Item {
     function openPopupMenu(items, sceneX, sceneY) {
         pcPopupMenuLoader.active = true;
         var m = pcPopupMenuLoader.item;
-        if (!m) return;
+        if (!m)
+            return;
         m.model = items;
         m.openAt(sceneX, sceneY);
     }
@@ -390,7 +399,8 @@ Item {
         pcView.renameDevice = d.device;
         renamePromptLoader.active = true;
         var p = renamePromptLoader.item;
-        if (!p) return;
+        if (!p)
+            return;
         p.initialText = theme.resolveRustMessage(d.name || "");
         p.label = theme.resolveRustMessage(d.name || "");
         p.open();
@@ -399,7 +409,8 @@ Item {
     function requestPcRename() {
         pcNamePromptLoader.active = true;
         var p = pcNamePromptLoader.item;
-        if (!p) return;
+        if (!p)
+            return;
         p.initialText = core.pc_name || core.hostname || qsTr("This PC");
         p.open();
     }
@@ -409,14 +420,18 @@ Item {
             {
                 "text": qsTr("Rename This PC…"),
                 "icon": "pencil-simple",
-                "action": function () { pcView.requestPcRename(); }
+                "action": function () {
+                    pcView.requestPcRename();
+                }
             },
             {
                 "text": qsTr("Reset to Hostname"),
                 "icon": "arrow-counter-clockwise",
                 "separatorBefore": true,
                 "enabled": core.pc_name.length > 0,
-                "action": function () { core.set_pc_custom_name(""); }
+                "action": function () {
+                    core.set_pc_custom_name("");
+                }
             }
         ], px, py);
     }
@@ -433,14 +448,18 @@ Item {
             "text": qsTr("Open"),
             "icon": "folder-open",
             "enabled": mounted || isVirtual,
-            "action": function () { pcView.openDrive(d); }
+            "action": function () {
+                pcView.openDrive(d);
+            }
         });
         if (!mounted) {
             items.push({
                 "text": isMtp ? qsTr("Browse") : qsTr("Mount"),
                 "icon": isMtp ? "plugs-connected" : "download",
                 "separatorBefore": true,
-                "action": function () { pcView.mountDrive(d); }
+                "action": function () {
+                    pcView.mountDrive(d);
+                }
             });
         }
         if (mounted && !isMtp) {
@@ -448,7 +467,9 @@ Item {
                 "text": qsTr("Unmount"),
                 "icon": "eject",
                 "separatorBefore": true,
-                "action": function () { pcView.unmountDrive(d); }
+                "action": function () {
+                    pcView.unmountDrive(d);
+                }
             });
         }
         if (external && d.disk && !isVirtual) {
@@ -456,7 +477,9 @@ Item {
                 "text": qsTr("Eject (Safely Remove)"),
                 "icon": "eject",
                 "separatorBefore": !mounted,
-                "action": function () { core.eject_drive(d.disk); }
+                "action": function () {
+                    core.eject_drive(d.disk);
+                }
             });
         }
         if (d.is_encrypted && d.crypt_device && !isVirtual) {
@@ -464,7 +487,9 @@ Item {
                 "text": qsTr("Lock Encrypted Drive"),
                 "icon": "lock",
                 "enabled": !mounted,
-                "action": function () { core.lock_drive(d.crypt_device); }
+                "action": function () {
+                    core.lock_drive(d.crypt_device);
+                }
             });
         }
         if (!isVirtual) {
@@ -472,7 +497,9 @@ Item {
                 "text": qsTr("Rename"),
                 "icon": "pencil-simple",
                 "separatorBefore": true,
-                "action": function () { pcView.requestRename(d); }
+                "action": function () {
+                    pcView.requestRename(d);
+                }
             });
         }
         var driveId = (d && (d.device || d.name)) || "";
@@ -519,7 +546,9 @@ Item {
             items.push({
                 "text": qsTr("Open"),
                 "icon": "folder-open",
-                "action": function () { pcView.openRemote(r); }
+                "action": function () {
+                    pcView.openRemote(r);
+                }
             });
             return items;
         }
@@ -527,34 +556,44 @@ Item {
             "text": qsTr("Open"),
             "icon": "folder-open",
             "enabled": r.connected === true,
-            "action": function () { pcView.openRemote(r); }
+            "action": function () {
+                pcView.openRemote(r);
+            }
         });
         if (!r.connected) {
             items.push({
                 "text": qsTr("Connect"),
                 "icon": "plug",
                 "separatorBefore": true,
-                "action": function () { core.connect_network(r.id, "", false); }
+                "action": function () {
+                    core.connect_network(r.id, "", false);
+                }
             });
         } else {
             items.push({
                 "text": qsTr("Disconnect"),
                 "icon": "plug-slash",
                 "separatorBefore": true,
-                "action": function () { core.disconnect_network(r.id); }
+                "action": function () {
+                    core.disconnect_network(r.id);
+                }
             });
         }
         items.push({
             "text": qsTr("Edit Remote…"),
             "icon": "pencil-simple",
             "separatorBefore": true,
-            "action": function () { window.openSmbEditor(r); }
+            "action": function () {
+                window.openSmbEditor(r);
+            }
         });
         items.push({
             "text": qsTr("Remove Remote"),
             "icon": "x",
             "danger": true,
-            "action": function () { window.removeNetworkDrive(r.id, r.name); }
+            "action": function () {
+                window.removeNetworkDrive(r.id, r.name);
+            }
         });
         return items;
     }
@@ -605,20 +644,37 @@ Item {
                         color: theme.primaryContainer
                         animationDuration: theme.animate ? 350 : 0
                         rotation: heroMouse.containsMouse ? 30 : 0
-                        Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                        Behavior on rotation {
+                            enabled: theme.animate
+                            SpringAnimation {
+                                spring: theme.springDefault
+                                damping: theme.springDefaultDamping
+                            }
+                        }
                     }
                     MaterialShape {
-                        width: 30; height: 30
-                        x: parent.width - 22; y: -4
+                        width: 30
+                        height: 30
+                        x: parent.width - 22
+                        y: -4
                         shape: heroMouse.containsMouse ? MaterialShape.VerySunny : MaterialShape.Sunny
                         color: theme.tertiaryContainer
                         animationDuration: theme.animate ? 350 : 0
                         rotation: heroMouse.containsMouse ? -45 : 0
-                        Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                        Behavior on rotation {
+                            enabled: theme.animate
+                            SpringAnimation {
+                                spring: theme.springDefault
+                                damping: theme.springDefaultDamping
+                            }
+                        }
                     }
                     Rectangle {
-                        width: 14; height: 14; radius: theme.scaledRadius(7)
-                        x: 2; y: parent.height - 16
+                        width: 14
+                        height: 14
+                        radius: theme.scaledRadius(7)
+                        x: 2
+                        y: parent.height - 16
                         color: theme.secondaryContainer
                     }
                     LoafIcon {
@@ -665,9 +721,7 @@ Item {
                             var kind = core.device_type === "laptop" ? qsTr("Laptop") : qsTr("Desktop");
                             if (pcView.totalInternalBytes <= 0)
                                 return kind;
-                            var freeStr = qsTr("%1 free of %2")
-                                .arg(pcView.formatBytes(pcView.freeInternalBytes))
-                                .arg(pcView.formatBytes(pcView.totalInternalBytes));
+                            var freeStr = qsTr("%1 free of %2").arg(LoafFormat.formatBytes(pcView.freeInternalBytes)).arg(LoafFormat.formatBytes(pcView.totalInternalBytes));
                             return [kind, freeStr].join("  ·  ");
                         }
                         color: theme.textMuted
@@ -684,24 +738,31 @@ Item {
                     Layout.preferredHeight: 96
 
                     MaterialShape {
-                        width: 72; height: 72
-                        x: 0; y: 14
+                        width: 72
+                        height: 72
+                        x: 0
+                        y: 14
                         shape: MaterialShape.Flower
                         color: theme.tertiaryContainer
                         animationDuration: theme.animate ? 350 : 0
                         rotation: 12
                     }
                     MaterialShape {
-                        width: 48; height: 48
-                        x: 64; y: 0
+                        width: 48
+                        height: 48
+                        x: 64
+                        y: 0
                         shape: MaterialShape.Clover4Leaf
                         color: theme.primaryContainer
                         animationDuration: theme.animate ? 350 : 0
                         rotation: 45
                     }
                     Rectangle {
-                        width: 18; height: 18; radius: theme.scaledRadius(9)
-                        x: 100; y: 66
+                        width: 18
+                        height: 18
+                        radius: theme.scaledRadius(9)
+                        x: 100
+                        y: 66
                         color: theme.primary
                     }
                 }
@@ -725,15 +786,31 @@ Item {
                 visible: Layout.preferredHeight > 0.5
                 clip: true
 
-                Behavior on Layout.preferredHeight { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping * 2.5 } }
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic } }
+                Behavior on Layout.preferredHeight {
+                    enabled: theme.animate
+                    SpringAnimation {
+                        spring: theme.springDefault
+                        damping: theme.springDefaultDamping * 2.5
+                    }
+                }
+                Behavior on opacity {
+                    enabled: theme.animate
+                    NumberAnimation {
+                        duration: theme.durationNormal
+                        easing.type: Easing.OutCubic
+                    }
+                }
 
-                ListModel { id: customizeModel }
+                ListModel {
+                    id: customizeModel
+                }
 
                 function sync() {
                     customizeModel.clear();
                     for (var i = 0; i < pcView.sectionOrder.length; i++)
-                        customizeModel.append({ key: pcView.sectionOrder[i] });
+                        customizeModel.append({
+                            key: pcView.sectionOrder[i]
+                        });
                 }
 
                 function move(index, direction) {
@@ -750,7 +827,10 @@ Item {
 
                 Connections {
                     target: pcView
-                    function onCustomizingChanged() { if (pcView.customizing) customizePanel.sync(); }
+                    function onCustomizingChanged() {
+                        if (pcView.customizing)
+                            customizePanel.sync();
+                    }
                 }
 
                 LoafListGroup {
@@ -766,8 +846,24 @@ Item {
                         spacing: 2
                         model: customizeModel
 
-                        move: Transition { enabled: theme.animate; NumberAnimation { property: "y"; duration: theme.durationNormal; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
-                        displaced: Transition { enabled: theme.animate; NumberAnimation { property: "y"; duration: theme.durationNormal; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
+                        move: Transition {
+                            enabled: theme.animate
+                            NumberAnimation {
+                                property: "y"
+                                duration: theme.durationNormal
+                                easing.type: Easing.OutBack
+                                easing.overshoot: 1.1
+                            }
+                        }
+                        displaced: Transition {
+                            enabled: theme.animate
+                            NumberAnimation {
+                                property: "y"
+                                duration: theme.durationNormal
+                                easing.type: Easing.OutBack
+                                easing.overshoot: 1.1
+                            }
+                        }
 
                         delegate: LoafListRow {
                             id: customizeRow
@@ -790,10 +886,20 @@ Item {
                                 iconOnly: true
                                 value: pcView.sectionView(customizeRow.key)
                                 options: [
-                                    { value: "grid", icon: "squares-four", label: qsTr("Grid") },
-                                    { value: "carousel", icon: "rows", label: qsTr("Carousel") }
+                                    {
+                                        value: "grid",
+                                        icon: "squares-four",
+                                        label: qsTr("Grid")
+                                    },
+                                    {
+                                        value: "carousel",
+                                        icon: "rows",
+                                        label: qsTr("Carousel")
+                                    }
                                 ]
-                                onSelected: function(v) { pcView.setSectionView(customizeRow.key, v); }
+                                onSelected: function (v) {
+                                    pcView.setSectionView(customizeRow.key, v);
+                                }
                                 Accessible.name: qsTr("Layout")
                             }
 
@@ -816,7 +922,10 @@ Item {
                             LoafSwitch {
                                 checked: customizeRow.shown
                                 Accessible.name: qsTr("Show section")
-                                onToggled: function(c) { if (c !== customizeRow.shown) pcView.toggleSectionVisibility(customizeRow.key); }
+                                onToggled: function (c) {
+                                    if (c !== customizeRow.shown)
+                                        pcView.toggleSectionVisibility(customizeRow.key);
+                                }
                             }
                         }
                     }
@@ -837,26 +946,20 @@ Item {
 
                     opacity: 0
                     Component.onCompleted: opacity = 1
-                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic } }
+                    Behavior on opacity {
+                        enabled: theme.animate
+                        NumberAnimation {
+                            duration: theme.durationNormal
+                            easing.type: Easing.OutCubic
+                        }
+                    }
                     property bool secVisible: pcView.sectionVisible(modelData)
                     property string secView: pcView.sectionView(modelData)
                     SectionHeader {
                         Layout.fillWidth: true
                         icon: pcView.sectionIcon(sectionDelegate.secKey)
                         title: pcView.sectionTitle(sectionDelegate.secKey)
-                        subtitle: sectionDelegate.secKey === "games"
-                                  ? theme.plural(pcView.recentGames.length, qsTr("1 game"), qsTr("%1 games"))
-                                  : sectionDelegate.secKey === "external"
-                                  ? theme.plural(pcView.externalDrives.length, qsTr("1 drive connected"), qsTr("%1 drives connected"))
-                                  : (sectionDelegate.secKey === "remotes"
-                                     ? (pcView.connectedRemotes > 0
-                                        ? qsTr("%1 connected · %2 total").arg(pcView.connectedRemotes).arg(pcView.remoteItems.length)
-                                        : theme.plural(pcView.remoteItems.length, qsTr("1 remote saved"), qsTr("%1 remotes saved")))
-                                     : (sectionDelegate.secKey === "network"
-                                        ? theme.plural(pcView.discoveredServers.length, qsTr("1 server found"), qsTr("%1 servers found"))
-                                        : (sectionDelegate.secKey === "internal" && pcView.totalInternalBytes > 0
-                                           ? qsTr("%1 free").arg(pcView.formatBytes(pcView.freeInternalBytes))
-                                           : "")))
+                        subtitle: sectionDelegate.secKey === "games" ? theme.plural(pcView.recentGames.length, qsTr("1 game"), qsTr("%1 games")) : sectionDelegate.secKey === "external" ? theme.plural(pcView.externalDrives.length, qsTr("1 drive connected"), qsTr("%1 drives connected")) : (sectionDelegate.secKey === "remotes" ? (pcView.connectedRemotes > 0 ? qsTr("%1 connected · %2 total").arg(pcView.connectedRemotes).arg(pcView.remoteItems.length) : theme.plural(pcView.remoteItems.length, qsTr("1 remote saved"), qsTr("%1 remotes saved"))) : (sectionDelegate.secKey === "network" ? theme.plural(pcView.discoveredServers.length, qsTr("1 server found"), qsTr("%1 servers found")) : (sectionDelegate.secKey === "internal" && pcView.totalInternalBytes > 0 ? qsTr("%1 free").arg(LoafFormat.formatBytes(pcView.freeInternalBytes)) : "")))
                         LoafButton {
                             visible: sectionDelegate.secKey === "network" && !pcView.customizing
                             text: qsTr("Scan")
@@ -879,10 +982,20 @@ Item {
                             iconOnly: true
                             value: pcView.gameArt
                             options: [
-                                { value: "cover", icon: "image", label: qsTr("Covers") },
-                                { value: "icon", icon: "shapes", label: qsTr("Icons") }
+                                {
+                                    value: "cover",
+                                    icon: "image",
+                                    label: qsTr("Covers")
+                                },
+                                {
+                                    value: "icon",
+                                    icon: "shapes",
+                                    label: qsTr("Icons")
+                                }
                             ]
-                            onSelected: function(v) { pcView.setGameArt(v); }
+                            onSelected: function (v) {
+                                pcView.setGameArt(v);
+                            }
                             Accessible.name: qsTr("Game art")
                         }
                     }
@@ -893,8 +1006,7 @@ Item {
                         // Smaller than the bookshelf covers: this is a glance, not the shelf.
                         readonly property int discWidth: 112
                         readonly property int discHeight: Math.round(discWidth * 1.5) + 46
-                        Layout.preferredHeight: !visible ? 0
-                            : (sectionDelegate.secView === "carousel" ? discHeight + 16 : gamesFlow.implicitHeight + 8)
+                        Layout.preferredHeight: !visible ? 0 : (sectionDelegate.secView === "carousel" ? discHeight + 16 : gamesFlow.implicitHeight + 8)
 
                         Component {
                             id: recentDisc
@@ -911,7 +1023,7 @@ Item {
                                 itemSource: game.source || ""
                                 itemLaunch: game.launch || null
                                 artMode: pcView.gameArt
-                                onClicked: function(mouse) {
+                                onClicked: function (mouse) {
                                     if (mouse.button === Qt.RightButton) {
                                         var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
                                         window.openBookshelfMenu(window.activePane || null, game, pt.x, pt.y);
@@ -945,13 +1057,15 @@ Item {
                                 Loader {
                                     y: 8
                                     sourceComponent: recentDisc
-                                    onLoaded: item.game = Qt.binding(function() { return modelData; })
+                                    onLoaded: item.game = Qt.binding(function () {
+                                        return modelData;
+                                    })
                                 }
                             }
 
                             WheelHandler {
                                 target: null
-                                onWheel: function(event) {
+                                onWheel: function (event) {
                                     var sideways = (event.modifiers & Qt.ShiftModifier) || Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y);
                                     if (!sideways || gamesStrip.contentWidth <= gamesStrip.width) {
                                         event.accepted = false;
@@ -975,7 +1089,12 @@ Item {
                                     radius: height / 2
                                     color: gamesScrollBar.pressed ? theme.primary : (gamesScrollBar.hovered ? theme.outline : theme.outlineVariant)
                                     opacity: gamesScrollBar.active || gamesScrollBar.hovered ? 1.0 : 0.0
-                                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200 } }
+                                    Behavior on opacity {
+                                        enabled: theme.animate
+                                        NumberAnimation {
+                                            duration: 200
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -991,7 +1110,9 @@ Item {
                                 delegate: Loader {
                                     required property var modelData
                                     sourceComponent: recentDisc
-                                    onLoaded: item.game = Qt.binding(function() { return modelData; })
+                                    onLoaded: item.game = Qt.binding(function () {
+                                        return modelData;
+                                    })
                                 }
                             }
                         }
@@ -1017,11 +1138,28 @@ Item {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 116
                                     radius: placeMouse.pressed ? theme.radiusL : theme.radiusXl
-                                    Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                                    Behavior on radius {
+                                        enabled: theme.animate
+                                        SpringAnimation {
+                                            spring: theme.springFast
+                                            damping: theme.springFastDamping
+                                        }
+                                    }
                                     color: placeMouse.containsMouse ? theme.surfaceContainerHigh : theme.surfaceContainer
                                     scale: placeMouse.containsMouse && !placeMouse.pressed ? 1.02 : 1.0
-                                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                                    Behavior on color {
+                                        enabled: theme.animate
+                                        ColorAnimation {
+                                            duration: theme.durationFast
+                                        }
+                                    }
+                                    Behavior on scale {
+                                        enabled: theme.animate
+                                        SpringAnimation {
+                                            spring: theme.springFast
+                                            damping: theme.springFastDamping
+                                        }
+                                    }
 
                                     ColumnLayout {
                                         anchors.centerIn: parent
@@ -1039,7 +1177,13 @@ Item {
                                                 color: pcView.placeContainer(index)
                                                 animationDuration: theme.animate ? 350 : 0
                                                 rotation: placeMouse.containsMouse ? 45 : 0
-                                                Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                                                Behavior on rotation {
+                                                    enabled: theme.animate
+                                                    SpringAnimation {
+                                                        spring: theme.springDefault
+                                                        damping: theme.springDefaultDamping
+                                                    }
+                                                }
                                             }
                                             LoafIcon {
                                                 anchors.centerIn: parent
@@ -1088,8 +1232,19 @@ Item {
                                 radius: theme.pillRadius(width, height)
                                 color: cPlaceMouse.containsMouse ? theme.surfaceContainerHigh : theme.surfaceContainer
                                 scale: cPlaceMouse.pressed ? 0.95 : 1.0
-                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                                Behavior on color {
+                                    enabled: theme.animate
+                                    ColorAnimation {
+                                        duration: theme.durationFast
+                                    }
+                                }
+                                Behavior on scale {
+                                    enabled: theme.animate
+                                    SpringAnimation {
+                                        spring: theme.springFast
+                                        damping: theme.springFastDamping
+                                    }
+                                }
 
                                 RowLayout {
                                     anchors.fill: parent
@@ -1107,7 +1262,13 @@ Item {
                                             color: pcView.placeContainer(index)
                                             animationDuration: theme.animate ? 350 : 0
                                             rotation: cPlaceMouse.containsMouse ? 45 : 0
-                                            Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                                            Behavior on rotation {
+                                                enabled: theme.animate
+                                                SpringAnimation {
+                                                    spring: theme.springDefault
+                                                    damping: theme.springDefaultDamping
+                                                }
+                                            }
                                         }
                                         LoafIcon {
                                             anchors.centerIn: parent
@@ -1160,14 +1321,29 @@ Item {
                                 color: theme.surfaceContainer
                                 opacity: freqCMouse.containsMouse ? 1.0 : 0.85
                                 scale: freqCMouse.pressed ? 0.95 : 1.0
-                                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                                Behavior on scale {
+                                    enabled: theme.animate
+                                    SpringAnimation {
+                                        spring: theme.springFast
+                                        damping: theme.springFastDamping
+                                    }
+                                }
 
                                 RowLayout {
                                     id: freqCardRow
                                     anchors.centerIn: parent
                                     spacing: 8
-                                    LoafIcon { name: modelData.icon || "folder"; size: 16; color: theme.primary }
-                                    Text { text: theme.resolveRustMessage(modelData.name); color: theme.textMain; font.pixelSize: theme.fs(12); font.bold: true }
+                                    LoafIcon {
+                                        name: modelData.icon || "folder"
+                                        size: 16
+                                        color: theme.primary
+                                    }
+                                    Text {
+                                        text: theme.resolveRustMessage(modelData.name)
+                                        color: theme.textMain
+                                        font.pixelSize: theme.fs(12)
+                                        font.bold: true
+                                    }
                                 }
 
                                 MouseArea {
@@ -1201,13 +1377,29 @@ Item {
                                     color: theme.surfaceContainer
                                     opacity: freqGMouse.containsMouse ? 1.0 : 0.85
                                     scale: freqGMouse.pressed ? 0.95 : 1.0
-                                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                                    Behavior on scale {
+                                        enabled: theme.animate
+                                        SpringAnimation {
+                                            spring: theme.springFast
+                                            damping: theme.springFastDamping
+                                        }
+                                    }
 
                                     RowLayout {
                                         anchors.centerIn: parent
                                         spacing: 8
-                                        LoafIcon { name: modelData.icon || "folder"; size: 16; color: theme.primary }
-                                        Text { text: theme.resolveRustMessage(modelData.name); color: theme.textMain; font.pixelSize: theme.fs(12); font.bold: true; elide: Text.ElideRight }
+                                        LoafIcon {
+                                            name: modelData.icon || "folder"
+                                            size: 16
+                                            color: theme.primary
+                                        }
+                                        Text {
+                                            text: theme.resolveRustMessage(modelData.name)
+                                            color: theme.textMain
+                                            font.pixelSize: theme.fs(12)
+                                            font.bold: true
+                                            elide: Text.ElideRight
+                                        }
                                     }
 
                                     MouseArea {
@@ -1227,9 +1419,7 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 12
-                        visible: sectionDelegate.secVisible
-                                 && sectionDelegate.secKey === "internal"
-                                 && pcView.internalDrives.length > 0
+                        visible: sectionDelegate.secVisible && sectionDelegate.secKey === "internal" && pcView.internalDrives.length > 0
                         LoafListGroup {
                             Repeater {
                                 model: pcView.internalDrives
@@ -1240,9 +1430,7 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 12
-                        visible: sectionDelegate.secVisible
-                                 && sectionDelegate.secKey === "external"
-                                 && pcView.externalDrives.length > 0
+                        visible: sectionDelegate.secVisible && sectionDelegate.secKey === "external" && pcView.externalDrives.length > 0
 
                         LoafListGroup {
                             Repeater {
@@ -1254,9 +1442,7 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 12
-                        visible: sectionDelegate.secVisible
-                                 && sectionDelegate.secKey === "remotes"
-                                 && pcView.remoteItems.length > 0
+                        visible: sectionDelegate.secVisible && sectionDelegate.secKey === "remotes" && pcView.remoteItems.length > 0
 
                         LoafListGroup {
                             Repeater {
@@ -1268,9 +1454,7 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 10
-                        visible: sectionDelegate.secVisible
-                                 && sectionDelegate.secKey === "network"
-                                 && pcView.discoveredServers.length > 0
+                        visible: sectionDelegate.secVisible && sectionDelegate.secKey === "network" && pcView.discoveredServers.length > 0
 
                         LoafListGroup {
                             Repeater {
@@ -1287,7 +1471,11 @@ Item {
                                     hoveredShape: MaterialShape.Cookie9Sided
                                     shapeColor: theme.secondaryContainer
                                     iconColor: theme.secondaryContainerFg
-                                    onActivated: window.openSmbEditor({ server: entry.server, name: entry.name, share: "" })
+                                    onActivated: window.openSmbEditor({
+                                        server: entry.server,
+                                        name: entry.name,
+                                        share: ""
+                                    })
 
                                     Repeater {
                                         model: entry.shares || []
@@ -1306,7 +1494,11 @@ Item {
                                         text: qsTr("Add Share…")
                                         icon: "plus"
                                         variant: "tonal"
-                                        onClicked: window.openSmbEditor({ server: entry.server, name: entry.name, share: "" })
+                                        onClicked: window.openSmbEditor({
+                                            server: entry.server,
+                                            name: entry.name,
+                                            share: ""
+                                        })
                                     }
 
                                     LoafButton {
@@ -1363,8 +1555,19 @@ Item {
                 menuMinWidth: 208
             }
         }
-        Connections { target: pcPopupMenuLoader.item; ignoreUnknownSignals: true; function onClosed() { pcPopupMenuUnload.restart(); } }
-        Timer { id: pcPopupMenuUnload; interval: 1500; onTriggered: if (pcPopupMenuLoader.item && !pcPopupMenuLoader.item.visible) pcPopupMenuLoader.active = false }
+        Connections {
+            target: pcPopupMenuLoader.item
+            ignoreUnknownSignals: true
+            function onClosed() {
+                pcPopupMenuUnload.restart();
+            }
+        }
+        Timer {
+            id: pcPopupMenuUnload
+            interval: 1500
+            onTriggered: if (pcPopupMenuLoader.item && !pcPopupMenuLoader.item.visible)
+                pcPopupMenuLoader.active = false
+        }
     }
     Loader {
         id: renamePromptLoader
@@ -1383,8 +1586,19 @@ Item {
                 }
             }
         }
-        Connections { target: renamePromptLoader.item; ignoreUnknownSignals: true; function onClosed() { renamePromptUnload.restart(); } }
-        Timer { id: renamePromptUnload; interval: 1500; onTriggered: if (renamePromptLoader.item && !renamePromptLoader.item.visible) renamePromptLoader.active = false }
+        Connections {
+            target: renamePromptLoader.item
+            ignoreUnknownSignals: true
+            function onClosed() {
+                renamePromptUnload.restart();
+            }
+        }
+        Timer {
+            id: renamePromptUnload
+            interval: 1500
+            onTriggered: if (renamePromptLoader.item && !renamePromptLoader.item.visible)
+                renamePromptLoader.active = false
+        }
     }
     Loader {
         id: pcNamePromptLoader
@@ -1401,7 +1615,18 @@ Item {
                 }
             }
         }
-        Connections { target: pcNamePromptLoader.item; ignoreUnknownSignals: true; function onClosed() { pcNamePromptUnload.restart(); } }
-        Timer { id: pcNamePromptUnload; interval: 1500; onTriggered: if (pcNamePromptLoader.item && !pcNamePromptLoader.item.visible) pcNamePromptLoader.active = false }
+        Connections {
+            target: pcNamePromptLoader.item
+            ignoreUnknownSignals: true
+            function onClosed() {
+                pcNamePromptUnload.restart();
+            }
+        }
+        Timer {
+            id: pcNamePromptUnload
+            interval: 1500
+            onTriggered: if (pcNamePromptLoader.item && !pcNamePromptLoader.item.visible)
+                pcNamePromptLoader.active = false
+        }
     }
 }

@@ -2,7 +2,9 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import M3Shapes
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 // Icon picker for a file or folder. The left column previews the choice
 // with its options (Phosphor weight and style, color); the right side lists
@@ -15,7 +17,7 @@ LoafDialog {
     property string path: ""
     property string fallbackIcon: "file"
     property string fallbackSystemIcon: ""
-    signal changed()
+    signal changed
 
     readonly property bool usesGlyphs: theme.iconSource === "phosphor"
     property string selected: ""
@@ -26,19 +28,16 @@ LoafDialog {
     property var allNames: []
 
     readonly property var weights: ["thin", "light", "regular", "bold"]
-    readonly property string weight: style === "fill" ? "fill"
-        : style === "duotone" ? "duotone" : weights[weightIndex]
+    readonly property string weight: style === "fill" ? "fill" : style === "duotone" ? "duotone" : weights[weightIndex]
     readonly property var names: {
         var f = filter.trim().toLowerCase();
         if (f.length === 0)
             return allNames;
-        return allNames.filter(function (n) { return n.indexOf(f) >= 0; });
+        return allNames.filter(function (n) {
+            return n.indexOf(f) >= 0;
+        });
     }
-    readonly property var swatches: [
-        "", theme.primary, theme.secondaryContainerFg, theme.tertiaryContainer,
-        "#e5484d", "#f76b15", "#ffc53d", "#46a758", "#12a594", "#0090ff",
-        "#6e56cf", "#d6409f", "#8d8d8d"
-    ]
+    readonly property var swatches: ["", theme.primary, theme.secondaryContainerFg, theme.tertiaryContainer, "#e5484d", "#f76b15", "#ffc53d", "#46a758", "#12a594", "#0090ff", "#6e56cf", "#d6409f", "#8d8d8d"]
 
     function showFor(itemPath, info) {
         path = itemPath;
@@ -128,7 +127,11 @@ LoafDialog {
                     sourceSize.height: 160
                     fillMode: Image.PreserveAspectFit
                 }
-                MouseArea { id: previewMouse; anchors.fill: parent; hoverEnabled: true }
+                MouseArea {
+                    id: previewMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                }
             }
 
             ColumnLayout {
@@ -139,12 +142,26 @@ LoafDialog {
                 LoafSegmented {
                     Layout.fillWidth: true
                     options: [
-                        { value: "outline", label: qsTr("Outline"), icon: "circle" },
-                        { value: "fill", label: qsTr("Fill"), icon: "circle-half" },
-                        { value: "duotone", label: qsTr("Duo"), icon: "circle-dashed" }
+                        {
+                            value: "outline",
+                            label: qsTr("Outline"),
+                            icon: "circle"
+                        },
+                        {
+                            value: "fill",
+                            label: qsTr("Fill"),
+                            icon: "circle-half"
+                        },
+                        {
+                            value: "duotone",
+                            label: qsTr("Duo"),
+                            icon: "circle-dashed"
+                        }
                     ]
                     value: picker.style
-                    onSelected: function(v) { picker.style = v; }
+                    onSelected: function (v) {
+                        picker.style = v;
+                    }
                 }
 
                 RowLayout {
@@ -152,7 +169,12 @@ LoafDialog {
                     spacing: 10
                     opacity: picker.style === "outline" ? 1 : 0.4
                     enabled: picker.style === "outline"
-                    LoafIcon { name: "line-segment"; size: 16; weight: "thin"; color: theme.textMuted }
+                    LoafIcon {
+                        name: "line-segment"
+                        size: 16
+                        weight: "thin"
+                        color: theme.textMuted
+                    }
                     LoafSlider {
                         Layout.fillWidth: true
                         from: 0
@@ -161,9 +183,16 @@ LoafDialog {
                         value: picker.weightIndex
                         showValue: false
                         accessibleName: qsTr("Weight")
-                        onMoved: function(v) { picker.weightIndex = Math.round(v); }
+                        onMoved: function (v) {
+                            picker.weightIndex = Math.round(v);
+                        }
                     }
-                    LoafIcon { name: "line-segment"; size: 16; weight: "bold"; color: theme.textMuted }
+                    LoafIcon {
+                        name: "line-segment"
+                        size: 16
+                        weight: "bold"
+                        color: theme.textMuted
+                    }
                 }
 
                 GridLayout {
@@ -184,8 +213,20 @@ LoafDialog {
                             border.width: current ? 2 : 1
                             border.color: current ? theme.textMain : theme.outlineAlpha(theme.outlineVariant)
                             scale: swatchMouse.pressed ? 0.9 : (swatchMouse.containsMouse ? 1.12 : 1.0)
-                            Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                            Behavior on radius {
+                                enabled: theme.animate
+                                SpringAnimation {
+                                    spring: theme.springFast
+                                    damping: theme.springFastDamping
+                                }
+                            }
+                            Behavior on scale {
+                                enabled: theme.animate
+                                SpringAnimation {
+                                    spring: theme.springFast
+                                    damping: theme.springFastDamping
+                                }
+                            }
                             LoafIcon {
                                 anchors.centerIn: parent
                                 visible: swatch.current || swatch.modelData.length === 0
@@ -205,7 +246,9 @@ LoafDialog {
                 }
             }
 
-            Item { Layout.fillHeight: true }
+            Item {
+                Layout.fillHeight: true
+            }
 
             RowLayout {
                 Layout.fillWidth: true
@@ -214,9 +257,14 @@ LoafDialog {
                     text: qsTr("Reset")
                     icon: "arrow-counter-clockwise"
                     variant: "text"
-                    onClicked: { picker.selected = ""; picker.apply(); }
+                    onClicked: {
+                        picker.selected = "";
+                        picker.apply();
+                    }
                 }
-                Item { Layout.fillWidth: true }
+                Item {
+                    Layout.fillWidth: true
+                }
                 LoafButton {
                     text: qsTr("Cancel")
                     variant: "text"
@@ -285,10 +333,20 @@ LoafDialog {
                             width: 52
                             height: 52
                             radius: cell.current ? theme.scaledRadius(16) : 26
-                            color: cell.current ? theme.primaryContainer
-                                : (cellMouse.containsMouse ? theme.hoverOverlay : "transparent")
-                            Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                            color: cell.current ? theme.primaryContainer : (cellMouse.containsMouse ? theme.hoverOverlay : "transparent")
+                            Behavior on radius {
+                                enabled: theme.animate
+                                SpringAnimation {
+                                    spring: theme.springFast
+                                    damping: theme.springFastDamping
+                                }
+                            }
+                            Behavior on color {
+                                enabled: theme.animate
+                                ColorAnimation {
+                                    duration: theme.durationFast
+                                }
+                            }
                         }
                         LoafIcon {
                             visible: picker.usesGlyphs
@@ -313,10 +371,15 @@ LoafDialog {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onEntered: if (typeof tooltip !== "undefined") tooltip.show(cellMouse, cell.modelData)
-                            onExited: if (typeof tooltip !== "undefined") tooltip.hide(cellMouse)
+                            onEntered: if (typeof tooltip !== "undefined")
+                                tooltip.show(cellMouse, cell.modelData)
+                            onExited: if (typeof tooltip !== "undefined")
+                                tooltip.hide(cellMouse)
                             onClicked: picker.selected = cell.modelData
-                            onDoubleClicked: { picker.selected = cell.modelData; picker.apply(); }
+                            onDoubleClicked: {
+                                picker.selected = cell.modelData;
+                                picker.apply();
+                            }
                         }
                     }
                 }

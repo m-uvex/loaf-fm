@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import Loaf
+import Loaf.Core
+import Loaf.Theme
+import Loaf.Components
 
 ColumnLayout {
     id: root
@@ -8,25 +10,14 @@ ColumnLayout {
     property string searchQuery: ""
 
     function matches(keywords) {
-        if (!searchQuery || searchQuery.trim().length === 0) return true;
-        var q = searchQuery.toLowerCase().trim();
-        var parts = q.split(/\s+/);
-        var kw = keywords.toLowerCase();
-        for (var i = 0; i < parts.length; ++i) {
-            if (parts[i].length > 0 && kw.indexOf(parts[i]) === -1) {
-                return false;
-            }
-        }
-        return true;
+        return SettingsSearch.matches(searchQuery, keywords);
     }
 
     readonly property bool matchIcons: matches("experimental icon styles adwaita desktop system theme vector")
     readonly property bool matchArchives: matches("experimental archives compress cpio tar 7z bz2 xz zst formats compression")
     readonly property bool matchShareLink: matches("experimental share via link cloudflare tunnel p2p host local send")
 
-    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchIcons ? 1 : 0) + (matchArchives ? 1 : 0) + (matchShareLink ? 1 : 0))
-        : 0
+    readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0) ? ((matchIcons ? 1 : 0) + (matchArchives ? 1 : 0) + (matchShareLink ? 1 : 0)) : 0
 
     Layout.fillWidth: true
     spacing: 16
@@ -50,7 +41,9 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { visible: root.matchIcons && (root.matchArchives || root.matchShareLink) }
+        SettingDivider {
+            visible: root.matchIcons && (root.matchArchives || root.matchShareLink)
+        }
 
         SettingRow {
             visible: root.matchArchives
@@ -65,7 +58,9 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { visible: root.matchArchives && root.matchShareLink }
+        SettingDivider {
+            visible: root.matchArchives && root.matchShareLink
+        }
 
         SettingRow {
             visible: root.matchShareLink
@@ -92,15 +87,15 @@ ColumnLayout {
         target: theme
         function onShowExperimentalIconsChanged() {
             if (expIconSwitch.checked !== theme.showExperimentalIcons)
-                expIconSwitch.checked = theme.showExperimentalIcons
+                expIconSwitch.checked = theme.showExperimentalIcons;
         }
         function onShowAdvancedArchivesChanged() {
             if (expArchSwitch.checked !== theme.showAdvancedArchives)
-                expArchSwitch.checked = theme.showAdvancedArchives
+                expArchSwitch.checked = theme.showAdvancedArchives;
         }
         function onShareViaLinkEnabledChanged() {
             if (shareViaLinkSwitch.checked !== theme.shareViaLinkEnabled)
-                shareViaLinkSwitch.checked = theme.shareViaLinkEnabled
+                shareViaLinkSwitch.checked = theme.shareViaLinkEnabled;
         }
     }
 }
