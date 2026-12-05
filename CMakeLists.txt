@@ -118,6 +118,9 @@ endif()
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(QRENCODE REQUIRED IMPORTED_TARGET libqrencode)
+pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil libswscale)
+pkg_check_modules(MUPDF REQUIRED IMPORTED_TARGET mupdf)
+pkg_check_modules(LIBPNG REQUIRED IMPORTED_TARGET libpng)
 
 qt_standard_project_setup(REQUIRES 6.12)
 
@@ -209,6 +212,11 @@ target_sources(loaf_core_lib PRIVATE
     cpp/src/desktop/native_bridge.cpp
     cpp/src/desktop/mime_matcher.hpp
     cpp/src/desktop/mime_matcher.cpp
+    cpp/src/desktop/thumbnail_renderer.hpp
+    cpp/src/desktop/ffmpeg_thumbnail_renderer.hpp
+    cpp/src/desktop/ffmpeg_thumbnail_renderer.cpp
+    cpp/src/desktop/mupdf_thumbnail_renderer.hpp
+    cpp/src/desktop/mupdf_thumbnail_renderer.cpp
     cpp/src/desktop/thumbnail_provider.hpp
     cpp/src/desktop/thumbnail_provider.cpp
     cpp/src/desktop/icon_resolver.hpp
@@ -257,6 +265,9 @@ target_link_libraries(loaf_core_lib
         Qt6::Concurrent
         PkgConfig::QRENCODE
     PRIVATE
+        PkgConfig::FFMPEG
+        PkgConfig::MUPDF
+        PkgConfig::LIBPNG
         loaf_compile_options
 )
 

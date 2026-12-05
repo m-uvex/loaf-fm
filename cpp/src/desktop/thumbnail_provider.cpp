@@ -1,5 +1,9 @@
 #include "thumbnail_provider.hpp"
 
+#include "../core/util.hpp"
+#include "ffmpeg_thumbnail_renderer.hpp"
+#include "mupdf_thumbnail_renderer.hpp"
+
 #include "qbrush.h"
 #include "qcryptographichash.h"
 #include "qdatetime.h"
@@ -7,6 +11,7 @@
 #include "qdiriterator.h"
 #include "qfile.h"
 #include "qfileinfo.h"
+#include "qimageiohandler.h"
 #include "qimagereader.h"
 #include "qmimedatabase.h"
 #include "qmutex.h"
@@ -19,8 +24,15 @@
 #include "qthread.h"
 #include "qwaitcondition.h"
 
+#include "qtconcurrentrun.h"
+#include <png.h>
+
 #include <algorithm>
+#include <chrono>
+#include <csetjmp>
+#include <cstdio>
 #include <cstring>
+#include <memory>
 #include <vector>
 
 namespace loaf {
@@ -153,9 +165,213 @@ namespace loaf {
         QSet<QString>              gInflight;
         std::atomic<std::uint64_t> gThumbnailStoreCount{0};
         std::atomic<bool>          gThumbnailEvictRunning{false};
-        constexpr std::uint64_t    kEvictEveryNStores = 256;
+        std::atomic<std::int64_t>  gActiveThumbJobs{0};
+        constexpr std::uint64_t    kEvictEveryNStores          = 256;
+        constexpr std::int64_t     kStreamingPngPixelThreshold = 4LL * 1024LL * 1024LL;
+        constexpr int              kMaxImageDimension          = 16384;
+        constexpr auto             kNativeRendererTimeout      = std::chrono::milliseconds(10000);
 
-        QByteArray                 glibFileUri(const QByteArray& rawPath) {
+        struct SFileCloser {
+            void operator()(std::FILE* file) const noexcept {
+                if (file != nullptr)
+                    (void)std::fclose(file);
+            }
+        };
+
+        using CScopedFile = std::unique_ptr<std::FILE, SFileCloser>;
+
+        class CPngReadGuard {
+          public:
+            CPngReadGuard() : mPng(png_create_read_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr)) {
+                if (mPng != nullptr)
+                    mInfo = png_create_info_struct(mPng);
+            }
+
+            ~CPngReadGuard() {
+                if (mPng != nullptr)
+                    png_destroy_read_struct(&mPng, mInfo != nullptr ? &mInfo : nullptr, nullptr);
+            }
+
+            CPngReadGuard(const CPngReadGuard&)                = delete;
+            CPngReadGuard&     operator=(const CPngReadGuard&) = delete;
+
+            [[nodiscard]] bool isValid() const noexcept {
+                return mPng != nullptr && mInfo != nullptr;
+            }
+
+            [[nodiscard]] png_structp png() const noexcept {
+                return mPng;
+            }
+
+            [[nodiscard]] png_infop info() const noexcept {
+                return mInfo;
+            }
+
+          private:
+            png_structp mPng  = nullptr;
+            png_infop   mInfo = nullptr;
+        };
+
+        struct SPngStreamState {
+            std::vector<png_byte>      rowBuffer;
+            std::vector<std::uint64_t> accumBuffer;
+            std::vector<std::uint32_t> countBuffer;
+            std::uint32_t              srcWidth  = 0;
+            std::uint32_t              srcHeight = 0;
+            int                        dstWidth  = 0;
+            int                        dstHeight = 0;
+            bool                       ok        = false;
+            bool                       cancelled = false;
+        };
+
+        void runStreamingPngRead(png_structp pngPtr, png_infop infoPtr, std::FILE* file, int targetSize, const std::atomic<bool>& cancelled, const std::atomic<bool>& shutdown,
+                                 SPngStreamState& state) {
+            if (setjmp(png_jmpbuf(pngPtr)) != 0) {
+                state.ok = false;
+                return;
+            }
+
+            png_init_io(pngPtr, file);
+            png_read_info(pngPtr, infoPtr);
+
+            state.srcWidth      = png_get_image_width(pngPtr, infoPtr);
+            state.srcHeight     = png_get_image_height(pngPtr, infoPtr);
+            const int colorType = png_get_color_type(pngPtr, infoPtr);
+            const int bitDepth  = png_get_bit_depth(pngPtr, infoPtr);
+            const int interlace = png_get_interlace_type(pngPtr, infoPtr);
+
+            if (state.srcWidth == 0 || state.srcHeight == 0 || state.srcWidth > static_cast<std::uint32_t>(kMaxImageDimension) ||
+                state.srcHeight > static_cast<std::uint32_t>(kMaxImageDimension) || interlace != PNG_INTERLACE_NONE)
+                return;
+
+            if (bitDepth == 16)
+                png_set_strip_16(pngPtr);
+            if (colorType == PNG_COLOR_TYPE_PALETTE)
+                png_set_palette_to_rgb(pngPtr);
+            if (colorType == PNG_COLOR_TYPE_GRAY && bitDepth < 8)
+                png_set_expand_gray_1_2_4_to_8(pngPtr);
+            if (png_get_valid(pngPtr, infoPtr, PNG_INFO_tRNS) != 0)
+                png_set_tRNS_to_alpha(pngPtr);
+            if (colorType == PNG_COLOR_TYPE_GRAY || colorType == PNG_COLOR_TYPE_GRAY_ALPHA)
+                png_set_gray_to_rgb(pngPtr);
+            if (colorType == PNG_COLOR_TYPE_RGB || colorType == PNG_COLOR_TYPE_GRAY || colorType == PNG_COLOR_TYPE_PALETTE)
+                png_set_filler(pngPtr, 0xFF, PNG_FILLER_AFTER);
+            png_read_update_info(pngPtr, infoPtr);
+
+            const QSize scaledSize = QSize(static_cast<int>(state.srcWidth), static_cast<int>(state.srcHeight)).scaled(targetSize, targetSize, Qt::KeepAspectRatio);
+            state.dstWidth         = std::max(1, scaledSize.width());
+            state.dstHeight        = std::max(1, scaledSize.height());
+
+            const std::size_t rowBytes = png_get_rowbytes(pngPtr, infoPtr);
+            if (rowBytes < static_cast<std::size_t>(state.srcWidth) * 4U)
+                return;
+
+            state.rowBuffer.resize(rowBytes);
+            const std::size_t dstPixels = static_cast<std::size_t>(state.dstWidth) * static_cast<std::size_t>(state.dstHeight);
+            state.accumBuffer.assign(dstPixels * 4U, 0ULL);
+            state.countBuffer.assign(dstPixels, 0U);
+
+            const std::uint64_t srcW = state.srcWidth;
+            const std::uint64_t srcH = state.srcHeight;
+            const std::uint64_t dstW = static_cast<std::uint64_t>(state.dstWidth);
+            const std::uint64_t dstH = static_cast<std::uint64_t>(state.dstHeight);
+
+            for (std::uint32_t sy = 0; sy < state.srcHeight; ++sy) {
+                if ((sy & 63U) == 0U && (cancelled.load(std::memory_order_relaxed) || shutdown.load(std::memory_order_relaxed))) {
+                    state.cancelled = true;
+                    return;
+                }
+                png_read_row(pngPtr, state.rowBuffer.data(), nullptr);
+                const std::size_t dy       = static_cast<std::size_t>((static_cast<std::uint64_t>(sy) * dstH) / srcH);
+                const std::size_t dstRowOf = dy * static_cast<std::size_t>(dstW);
+                const png_byte*   srcRow   = state.rowBuffer.data();
+                for (std::uint32_t sx = 0; sx < state.srcWidth; ++sx) {
+                    const std::size_t dx     = static_cast<std::size_t>((static_cast<std::uint64_t>(sx) * dstW) / srcW);
+                    const std::size_t dstIdx = dstRowOf + dx;
+                    const std::size_t accIdx = dstIdx * 4U;
+                    const std::size_t srcIdx = static_cast<std::size_t>(sx) * 4U;
+                    state.accumBuffer[accIdx + 0U] += srcRow[srcIdx + 0U];
+                    state.accumBuffer[accIdx + 1U] += srcRow[srcIdx + 1U];
+                    state.accumBuffer[accIdx + 2U] += srcRow[srcIdx + 2U];
+                    state.accumBuffer[accIdx + 3U] += srcRow[srcIdx + 3U];
+                    ++state.countBuffer[dstIdx];
+                }
+            }
+            state.ok = true;
+        }
+
+        // Streams large non-interlaced PNGs row-by-row directly into a targetSize box-filtered QImage,
+        // avoiding multi-tens-of-megabyte full-resolution RGBA allocations in QPngHandler.
+        QImage readPngScaled(const QString& filePath, int targetSize, const std::atomic<bool>& cancelled, const std::atomic<bool>& shutdown, bool& wasCancelled) {
+            wasCancelled             = false;
+            const QByteArray encoded = QFile::encodeName(filePath);
+            CScopedFile      file(std::fopen(encoded.constData(), "rb"));
+            if (!file)
+                return {};
+
+            CPngReadGuard guard;
+            if (!guard.isValid())
+                return {};
+
+            SPngStreamState state;
+            runStreamingPngRead(guard.png(), guard.info(), file.get(), targetSize, cancelled, shutdown, state);
+            wasCancelled = state.cancelled;
+            if (!state.ok || state.cancelled)
+                return {};
+
+            QImage output(state.dstWidth, state.dstHeight, QImage::Format_RGBA8888);
+            for (int y = 0; y < state.dstHeight; ++y) {
+                auto*             dstLine  = reinterpret_cast<std::uint8_t*>(output.scanLine(y));
+                const std::size_t dstRowOf = static_cast<std::size_t>(y) * static_cast<std::size_t>(state.dstWidth);
+                for (int x = 0; x < state.dstWidth; ++x) {
+                    const std::size_t   dstIdx = dstRowOf + static_cast<std::size_t>(x);
+                    const std::uint32_t count  = state.countBuffer[dstIdx];
+                    const std::size_t   accIdx = dstIdx * 4U;
+                    const std::size_t   outIdx = static_cast<std::size_t>(x) * 4U;
+                    if (count > 0U) {
+                        dstLine[outIdx + 0U] = static_cast<std::uint8_t>(state.accumBuffer[accIdx + 0U] / count);
+                        dstLine[outIdx + 1U] = static_cast<std::uint8_t>(state.accumBuffer[accIdx + 1U] / count);
+                        dstLine[outIdx + 2U] = static_cast<std::uint8_t>(state.accumBuffer[accIdx + 2U] / count);
+                        dstLine[outIdx + 3U] = static_cast<std::uint8_t>(state.accumBuffer[accIdx + 3U] / count);
+                    } else {
+                        dstLine[outIdx + 0U] = 0U;
+                        dstLine[outIdx + 1U] = 0U;
+                        dstLine[outIdx + 2U] = 0U;
+                        dstLine[outIdx + 3U] = 0U;
+                    }
+                }
+            }
+            return output;
+        }
+
+        const CFfmpegThumbnailRenderer& ffmpegRenderer() {
+            static const CFfmpegThumbnailRenderer instance;
+            return instance;
+        }
+
+        const CMupdfThumbnailRenderer& mupdfRenderer() {
+            static const CMupdfThumbnailRenderer instance;
+            return instance;
+        }
+
+        // Qt's QPngHandler populates PNG tEXt metadata during read(), so text() must be
+        // checked on the decoded QImage rather than on QImageReader before read().
+        bool loadCachedThumbnail(const QString& cachePath, const QString& expectedMtime, QImage& outImage) {
+            if (!QFileInfo::exists(cachePath))
+                return false;
+            QImageReader reader(cachePath);
+            if (!reader.canRead())
+                return false;
+            QImage loaded = reader.read();
+            if (loaded.isNull())
+                return false;
+            if (loaded.text(QStringLiteral("Thumb::MTime")) != expectedMtime)
+                return false;
+            outImage = std::move(loaded);
+            return true;
+        }
+
+        QByteArray glibFileUri(const QByteArray& rawPath) {
             static constexpr const char* kSafe = "-_.!~*'()/&=:@+$,";
             QByteArray                   out("file://");
             for (const char raw : rawPath) {
@@ -245,29 +461,21 @@ namespace loaf {
                 }
 
                 const int        wanted     = qMax(mRequested.width(), mRequested.height()) > 0 ? qMax(mRequested.width(), mRequested.height()) : 128;
-                const SFlavor    flavor     = flavorFor(mCover ? wanted * 2 : wanted);
+                const int        targetWant = mCover ? (wanted <= 256 ? qMin(wanted * 2, 256) : wanted) : wanted;
+                const SFlavor    flavor     = flavorFor(targetWant);
                 const QByteArray uri        = glibFileUri(mRawPath);
                 const QString    md5        = QString::fromLatin1(QCryptographicHash::hash(uri, QCryptographicHash::Md5).toHex());
                 const QString    mtime      = QString::number(info.lastModified().toSecsSinceEpoch());
                 const QString    cached     = root + QLatin1Char('/') + QLatin1StringView(flavor.directory) + QLatin1Char('/') + md5 + QStringLiteral(".png");
                 const QString    failMarker = root + QStringLiteral("/fail/loaf-1.0/") + md5 + QStringLiteral(".png");
 
-                {
-                    QImageReader reader(cached);
-                    if (reader.canRead() && reader.text(QStringLiteral("Thumb::MTime")) == mtime) {
-                        const QImage img = reader.read();
-                        if (!img.isNull()) {
-                            finish(img);
-                            return;
-                        }
-                    }
+                if (QImage cachedImg; loadCachedThumbnail(cached, mtime, cachedImg)) {
+                    finish(cachedImg);
+                    return;
                 }
-                {
-                    QImageReader reader(failMarker);
-                    if (reader.canRead() && reader.text(QStringLiteral("Thumb::MTime")) == mtime) {
-                        setEmptyFallback();
-                        return;
-                    }
+                if (QImage failImg; loadCachedThumbnail(failMarker, mtime, failImg)) {
+                    setEmptyFallback();
+                    return;
                 }
                 if (stopped())
                     return;
@@ -281,9 +489,8 @@ namespace loaf {
                     }
                     if (waited) {
                         lock.unlock();
-                        QImageReader reader(cached);
-                        if (reader.canRead() && reader.text(QStringLiteral("Thumb::MTime")) == mtime) {
-                            finish(reader.read());
+                        if (QImage cachedImg; loadCachedThumbnail(cached, mtime, cachedImg)) {
+                            finish(cachedImg);
                             return;
                         }
                         setEmptyFallback();
@@ -313,27 +520,36 @@ namespace loaf {
                 }
                 if (img.width() > flavor.size || img.height() > flavor.size)
                     img = img.scaled(flavor.size, flavor.size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                if (stopped())
+                    return;
                 store(img, cached, uri, mtime);
                 finish(img);
             }
 
             EGenResult generate(const QFileInfo& info, int size, const QByteArray& uri, QImage& img) {
-                constexpr int     kMaxImageDim = 16384;
-                static const bool kLimitSet    = []() {
+                static const bool kLimitSet = []() {
                     QImageReader::setAllocationLimit(64);
                     return true;
                 }();
                 (void)kLimitSet;
 
-                thread_local QMimeDatabase mimeDb;
-                const QMimeType            mime = mimeDb.mimeTypeForFile(info);
-
-                QImageReader               reader(info.absoluteFilePath());
+                QImageReader reader(info.absoluteFilePath());
                 reader.setAutoTransform(true);
                 if (reader.canRead()) {
                     const QSize full = reader.size();
-                    if (full.isValid() && (full.width() > kMaxImageDim || full.height() > kMaxImageDim))
+                    if (full.isValid() && (full.width() > kMaxImageDimension || full.height() > kMaxImageDimension))
                         return EGenResult::Failed;
+
+                    const std::int64_t pixels = full.isValid() ? static_cast<std::int64_t>(full.width()) * static_cast<std::int64_t>(full.height()) : 0;
+                    if (pixels > kStreamingPngPixelThreshold && !reader.supportsOption(QImageIOHandler::ScaledSize) && reader.format().compare("png", Qt::CaseInsensitive) == 0) {
+                        bool wasCancelled = false;
+                        img               = readPngScaled(info.absoluteFilePath(), size, mCancelled, mShutdown, wasCancelled);
+                        if (wasCancelled)
+                            return EGenResult::Transient;
+                        if (!img.isNull())
+                            return EGenResult::Ok;
+                    }
+
                     if (full.isValid() && (full.width() > size || full.height() > size))
                         reader.setScaledSize(full.scaled(size, size, Qt::KeepAspectRatio));
                     img = reader.read();
@@ -342,6 +558,29 @@ namespace loaf {
                 }
                 if (stopped())
                     return EGenResult::Transient;
+
+                // Defer QMimeDatabase probing until QImageReader cannot handle the file.
+                thread_local QMimeDatabase mimeDb;
+                const QMimeType            mime     = mimeDb.mimeTypeForFile(info);
+                const QString              mimeName = mime.name();
+
+                auto                       tryNative = [&](const IThumbnailRenderer& renderer) -> std::optional<EGenResult> {
+                    if (!renderer.supportsMime(mimeName))
+                        return std::nullopt;
+                    SThumbnailRenderResult rendered = renderer.render(info.absoluteFilePath(), size, kNativeRendererTimeout, mCancelled);
+                    if (rendered.status == EThumbnailRenderStatus::Ok && !rendered.image.isNull()) {
+                        img = std::move(rendered.image);
+                        return EGenResult::Ok;
+                    }
+                    if (rendered.status == EThumbnailRenderStatus::Cancelled || rendered.status == EThumbnailRenderStatus::TransientError)
+                        return EGenResult::Transient;
+                    return EGenResult::Failed;
+                };
+
+                if (const auto nativeVideo = tryNative(ffmpegRenderer()); nativeVideo.has_value())
+                    return *nativeVideo;
+                if (const auto nativePdf = tryNative(mupdfRenderer()); nativePdf.has_value())
+                    return *nativePdf;
 
                 const SThumbnailer* thumbnailer = thumbnailerFor(mime);
                 if (!thumbnailer)
@@ -380,7 +619,7 @@ namespace loaf {
                     return EGenResult::Failed;
                 QImageReader outReader(outPath);
                 const QSize  outSize = outReader.size();
-                if (outSize.isValid() && (outSize.width() > kMaxImageDim || outSize.height() > kMaxImageDim))
+                if (outSize.isValid() && (outSize.width() > kMaxImageDimension || outSize.height() > kMaxImageDimension))
                     return EGenResult::Failed;
                 img = outReader.read();
                 return img.isNull() ? EGenResult::Failed : EGenResult::Ok;
@@ -400,8 +639,11 @@ namespace loaf {
                     out.commit();
                     const std::uint64_t count = gThumbnailStoreCount.fetch_add(1, std::memory_order_relaxed) + 1;
                     if (count % kEvictEveryNStores == 0 && !gThumbnailEvictRunning.exchange(true, std::memory_order_acq_rel)) {
-                        CThumbnailProvider::evictCache(cacheRoot());
-                        gThumbnailEvictRunning.store(false, std::memory_order_release);
+                        const QString root = cacheRoot();
+                        (void)QtConcurrent::run(bulkThreadPool(), [root]() {
+                            CThumbnailProvider::evictCache(root);
+                            gThumbnailEvictRunning.store(false, std::memory_order_release);
+                        });
                     }
                 } else {
                     out.cancelWriting();
@@ -487,10 +729,13 @@ namespace loaf {
     }
 
     void CThumbnailRunnable::run() {
+        gActiveThumbJobs.fetch_add(1, std::memory_order_relaxed);
         CThumbnailWork work(mRawPath, mRequestedSize, mCover, mRoundCorners, *mCancelled, *mShutdown);
         if (!mCancelled->load(std::memory_order_relaxed) && !mShutdown->load(std::memory_order_relaxed))
             work.produce();
         Q_EMIT done(work.mImage, work.mError);
+        if (gActiveThumbJobs.fetch_sub(1, std::memory_order_acq_rel) == 1)
+            releaseUnusedHeap();
     }
 
     QQuickImageResponse* CThumbnailProvider::requestImageResponse(const QString& id, const QSize& requestedSize) {

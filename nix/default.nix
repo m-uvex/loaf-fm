@@ -9,6 +9,9 @@
     qt6,
     libGL,
     qrencode,
+    ffmpeg,
+    mupdf,
+    libpng,
     shared-mime-info,
     p7zip,
     zip,
@@ -21,6 +24,7 @@
     qtEnv = qt6.env "qt6-env" [
         qt6.qtbase
         qt6.qtdeclarative
+        qt6.qtimageformats
         qt6.qtshadertools
         qt6.qtsvg
         qt6.qtwayland
@@ -52,6 +56,9 @@
             qtEnv
             libGL
             qrencode
+            ffmpeg
+            mupdf
+            libpng
             p7zip
             zip
             shared-mime-info
@@ -109,6 +116,9 @@ in
                 qtEnv
                 libGL
                 qrencode
+                ffmpeg
+                mupdf
+                libpng
                 shared-mime-info
             ]
             ++ runtimeBins;
@@ -136,7 +146,8 @@ in
         meta = {
             description = "Material 3 Expressive file manager for NixOS in C++26, Qt 6.12, QML, and GLSL";
             homepage = "https://github.com/m-uvex/loaf-fm";
-            license = lib.licenses.mit;
+            # Loaf's original source is MIT; compiled binaries link MuPDF (AGPL-3.0+) and system FFmpeg (GPL-3.0+).
+            license = lib.licenses.agpl3Plus;
             platforms = ["x86_64-linux" "aarch64-linux"];
             mainProgram = "loaf";
         };

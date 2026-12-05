@@ -11,6 +11,9 @@
     qt6,
     libGL,
     qrencode,
+    ffmpeg,
+    mupdf,
+    libpng,
     p7zip,
     zip,
     util-linux,
@@ -21,6 +24,7 @@
     qtEnv = qt6.env "qt6-env" [
         qt6.qtbase
         qt6.qtdeclarative
+        qt6.qtimageformats
         qt6.qtshadertools
         qt6.qtsvg
         qt6.qtwayland
@@ -30,6 +34,9 @@
         qtEnv
         libGL
         qrencode
+        (lib.getLib ffmpeg)
+        (lib.getLib mupdf)
+        (lib.getLib libpng)
     ];
 in
     (mkShell.override {stdenv = gcc16Stdenv;}) {
@@ -48,6 +55,11 @@ in
             qtEnv
             libGL
             qrencode
+            (lib.getDev ffmpeg)
+            (lib.getLib ffmpeg)
+            (lib.getDev mupdf)
+            (lib.getLib mupdf)
+            libpng
             p7zip
             zip
             util-linux
