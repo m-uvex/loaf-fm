@@ -1359,7 +1359,7 @@ Item {
                         clip: true
                         cellWidth: pane.cellW
                         cellHeight: pane.cellH
-                        cacheBuffer: theme.lowPower ? 0 : cellHeight * 2
+                        cacheBuffer: theme.lowPower ? 0 : cellHeight
                         // Recycle cells that scroll out instead of destroying and rebuilding them.
                         reuseItems: true
                         boundsBehavior: Flickable.StopAtBounds
@@ -1991,7 +1991,7 @@ Item {
                             anchors.bottom: parent.bottom
                             spacing: 4
                             clip: true
-                            cacheBuffer: theme.lowPower ? 0 : 400
+                            cacheBuffer: theme.lowPower ? 0 : 200
                             reuseItems: true
                             boundsBehavior: Flickable.StopAtBounds
                             model: listViewLoader.wantModel ? paneEngine : null
@@ -2343,6 +2343,7 @@ Item {
                                                     sourceSize.width: 24
                                                     sourceSize.height: 24
                                                     asynchronous: true
+                                                    cache: false
                                                 }
                                             }
                                             Rectangle {

@@ -160,7 +160,7 @@ Item {
                     sourceSize.width: viewPane ? viewPane.thumbBox : 64
                     sourceSize.height: viewPane ? viewPane.thumbBox : 64
                     asynchronous: true
-                    cache: true
+                    cache: false
                     smooth: true
                     mipmap: true
                 }

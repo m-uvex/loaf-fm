@@ -6,6 +6,7 @@
 
 #include "qguiapplication.h"
 #include "qloggingcategory.h"
+#include "qpixmapcache.h"
 #include "qqmlapplicationengine.h"
 #include "qtimer.h"
 #include "qurl.h"
@@ -15,7 +16,18 @@
 #include <string_view>
 #include <vector>
 
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
+
 int main(int argc, char* argv[]) {
+#ifdef __GLIBC__
+    // Bound glibc arena multiplication and route >=128 KiB buffers to mmap so
+    // transient image/scan allocations return to the OS immediately on free().
+    (void)::mallopt(M_ARENA_MAX, 2);
+    (void)::mallopt(M_MMAP_THRESHOLD, 128 * 1024);
+    (void)::mallopt(M_TRIM_THRESHOLD, 128 * 1024);
+#endif
     std::vector<std::string_view> rawArgs;
     rawArgs.reserve(argc > 1 ? static_cast<std::size_t>(argc - 1) : 0);
     for (int i = 1; i < argc; ++i)
@@ -51,6 +63,7 @@ int main(int argc, char* argv[]) {
     loaf::sanitizeDisplayEnv();
 
     QGuiApplication app(argc, argv);
+    QPixmapCache::setCacheLimit(4096);
     loaf::CNativeBridge::setApplicationLanguage(QString::fromStdString(language));
 
     const bool  openNewWindow = loaf::CSettingsStore::getBool("openInNewWindow", true);
