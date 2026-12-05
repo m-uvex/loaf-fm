@@ -1,5 +1,6 @@
 #include "thumbnail_provider.hpp"
 
+#include "../core/gui_dispatcher.hpp"
 #include "../core/util.hpp"
 #include "ffmpeg_thumbnail_renderer.hpp"
 #include "mupdf_thumbnail_renderer.hpp"
@@ -17,7 +18,9 @@
 #include "qmimedatabase.h"
 #include "qmutex.h"
 #include "qpainter.h"
+#include "qpointer.h"
 #include "qprocess.h"
+#include "qrunnable.h"
 #include "qsavefile.h"
 #include "qset.h"
 #include "qstandardpaths.h"
@@ -591,9 +594,17 @@ namespace loaf {
 
         class CThumbnailResponse : public QQuickImageResponse {
           public:
-            explicit CThumbnailResponse(std::shared_ptr<std::atomic<bool>> cancelled) : mCancelled(std::move(cancelled)) {}
+            explicit CThumbnailResponse(std::shared_ptr<std::atomic<bool>> cancelled) : mCancelled(std::move(cancelled)), mDispatcher(this) {}
 
-            explicit CThumbnailResponse(QImage readyImage) : mImage(std::move(readyImage)) {}
+            explicit CThumbnailResponse(QImage readyImage) : mImage(std::move(readyImage)), mDispatcher(this) {}
+
+            ~CThumbnailResponse() override {
+                mDispatcher.invalidate();
+            }
+
+            [[nodiscard]] CGuiDispatcher::Token dispatcherToken() const noexcept {
+                return mDispatcher.token();
+            }
 
             QQuickTextureFactory* textureFactory() const override {
                 return QQuickTextureFactory::textureFactoryForImage(mImage);
@@ -622,6 +633,7 @@ namespace loaf {
             std::shared_ptr<std::atomic<bool>> mCancelled;
             QImage                             mImage;
             QString                            mError;
+            CGuiDispatcher                     mDispatcher;
         };
 
         class CThumbnailWork {
@@ -947,6 +959,49 @@ namespace loaf {
             return parsed;
         }
 
+        // Plain non-QObject runnable owned by QThreadPool (autoDelete = true) so worker teardown never deletes a QObject cross-thread.
+        class CThumbnailRunnable final : public QRunnable {
+          public:
+            CThumbnailRunnable(const QByteArray& rawPath, qint64 mtimeHint, const QSize& requestedSize, bool cover, bool roundCorners, std::shared_ptr<std::atomic<bool>> cancelled,
+                               std::shared_ptr<std::atomic<bool>> shutdown, CGuiDispatcher::Token responseToken, QPointer<CThumbnailResponse> response) :
+                mRawPath(rawPath), mMtimeHint(mtimeHint), mRequestedSize(requestedSize), mCover(cover), mRoundCorners(roundCorners), mCancelled(std::move(cancelled)),
+                mShutdown(std::move(shutdown)), mResponseToken(std::move(responseToken)), mResponse(std::move(response)) {
+                setAutoDelete(true);
+            }
+
+            void run() override {
+                gActiveThumbJobs.fetch_add(1, std::memory_order_relaxed);
+                CThumbnailWork work(mRawPath, mMtimeHint, mRequestedSize, mCover, mRoundCorners, *mCancelled, *mShutdown);
+                if (!mCancelled->load(std::memory_order_relaxed) && !mShutdown->load(std::memory_order_relaxed))
+                    work.produce();
+                if (work.mDidUncachedDecode)
+                    gNeedsHeapTrim.store(true, std::memory_order_relaxed);
+                CGuiDispatcher::post(mResponseToken, [response = std::move(mResponse), image = std::move(work.mImage), error = std::move(work.mError)]() mutable {
+                    if (response)
+                        response->handleDone(image, error);
+                });
+                if (gActiveThumbJobs.fetch_sub(1, std::memory_order_acq_rel) == 1 && gNeedsHeapTrim.load(std::memory_order_relaxed)) {
+                    const std::int64_t nowMs  = monotonicMillis();
+                    std::int64_t       lastMs = gLastHeapTrimMs.load(std::memory_order_relaxed);
+                    if (nowMs - lastMs >= kHeapTrimCooldownMs && gLastHeapTrimMs.compare_exchange_strong(lastMs, nowMs, std::memory_order_acq_rel)) {
+                        gNeedsHeapTrim.store(false, std::memory_order_relaxed);
+                        releaseUnusedHeap();
+                    }
+                }
+            }
+
+          private:
+            QByteArray                         mRawPath;
+            qint64                             mMtimeHint = 0;
+            QSize                              mRequestedSize;
+            bool                               mCover        = false;
+            bool                               mRoundCorners = false;
+            std::shared_ptr<std::atomic<bool>> mCancelled;
+            std::shared_ptr<std::atomic<bool>> mShutdown;
+            CGuiDispatcher::Token              mResponseToken;
+            QPointer<CThumbnailResponse>       mResponse;
+        };
+
     } // namespace
 
     CThumbnailProvider::CThumbnailProvider() : mShutdown(std::make_shared<std::atomic<bool>>(false)) {
@@ -964,31 +1019,6 @@ namespace loaf {
         mPool.waitForDone();
     }
 
-    CThumbnailRunnable::CThumbnailRunnable(const QByteArray& rawPath, qint64 mtimeHint, const QSize& requestedSize, bool cover, bool roundCorners,
-                                           std::shared_ptr<std::atomic<bool>> cancelled, std::shared_ptr<std::atomic<bool>> shutdown) :
-        mRawPath(rawPath), mMtimeHint(mtimeHint), mRequestedSize(requestedSize), mCover(cover), mRoundCorners(roundCorners), mCancelled(std::move(cancelled)),
-        mShutdown(std::move(shutdown)) {
-        setAutoDelete(true);
-    }
-
-    void CThumbnailRunnable::run() {
-        gActiveThumbJobs.fetch_add(1, std::memory_order_relaxed);
-        CThumbnailWork work(mRawPath, mMtimeHint, mRequestedSize, mCover, mRoundCorners, *mCancelled, *mShutdown);
-        if (!mCancelled->load(std::memory_order_relaxed) && !mShutdown->load(std::memory_order_relaxed))
-            work.produce();
-        if (work.mDidUncachedDecode)
-            gNeedsHeapTrim.store(true, std::memory_order_relaxed);
-        Q_EMIT done(work.mImage, work.mError);
-        if (gActiveThumbJobs.fetch_sub(1, std::memory_order_acq_rel) == 1 && gNeedsHeapTrim.load(std::memory_order_relaxed)) {
-            const std::int64_t nowMs  = monotonicMillis();
-            std::int64_t       lastMs = gLastHeapTrimMs.load(std::memory_order_relaxed);
-            if (nowMs - lastMs >= kHeapTrimCooldownMs && gLastHeapTrimMs.compare_exchange_strong(lastMs, nowMs, std::memory_order_acq_rel)) {
-                gNeedsHeapTrim.store(false, std::memory_order_relaxed);
-                releaseUnusedHeap();
-            }
-        }
-    }
-
     QQuickImageResponse* CThumbnailProvider::requestImageResponse(const QString& id, const QSize& requestedSize) {
         const SParsedThumbId parsed = parseThumbId(id);
         if (parsed.mtime > 0) {
@@ -1002,8 +1032,8 @@ namespace loaf {
         auto cancelled = std::make_shared<std::atomic<bool>>(false);
         registerActiveRequest(parsed.rawPath, cancelled);
         auto* response = new CThumbnailResponse(cancelled);
-        auto* runnable = new CThumbnailRunnable(parsed.rawPath, parsed.mtime, requestedSize, parsed.cover, parsed.roundCorners, cancelled, mShutdown);
-        QObject::connect(runnable, &CThumbnailRunnable::done, response, &CThumbnailResponse::handleDone, Qt::QueuedConnection);
+        auto* runnable = new CThumbnailRunnable(parsed.rawPath, parsed.mtime, requestedSize, parsed.cover, parsed.roundCorners, cancelled, mShutdown, response->dispatcherToken(),
+                                                QPointer<CThumbnailResponse>(response));
         mPool.start(runnable);
         return response;
     }
