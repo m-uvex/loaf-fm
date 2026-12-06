@@ -36,7 +36,7 @@ pub struct Status {
     pub state: String,
     pub message: String,
     pub channel: String,
-    /// What this build is: "0.5.0" or "Nightly abc1234".
+    /// What this build is: "0.5.0" or "Nightly (abc1234)".
     pub label: String,
     /// What the channel currently publishes.
     pub remote: String,
@@ -48,9 +48,18 @@ pub struct Status {
 /// Label for the running build, shown in About.
 pub fn build_label() -> String {
     if BUILD_CHANNEL == "nightly" {
-        format!("Nightly {BUILD_COMMIT}")
+        nightly_label(BUILD_COMMIT)
     } else {
         env!("CARGO_PKG_VERSION").to_string()
+    }
+}
+
+fn nightly_label(commit: &str) -> String {
+    let commit = commit.trim();
+    if commit.is_empty() || commit == "unknown" {
+        "Nightly latest".to_string()
+    } else {
+        format!("Nightly ({commit})")
     }
 }
 
@@ -451,7 +460,7 @@ fn run(apply: bool) -> Result<(String, String), String> {
         .ok_or_else(|| format!("SHA256SUMS does not list {name}."))?;
 
     let remote = if channel == "nightly" {
-        format!("Nightly {}", release.commit)
+        nightly_label(&release.commit)
     } else {
         release.tag.clone()
     };
