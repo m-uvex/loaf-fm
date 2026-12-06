@@ -42,6 +42,21 @@ pub struct QuickLook {
     pub entries: Vec<QuickLookEntry>,
 }
 
+pub fn preview_language_name(name: &str, ext: &str) -> &'static str {
+    let by_ext = preview_language(ext);
+    if by_ext != "text" {
+        return by_ext;
+    }
+    match name.to_ascii_lowercase().as_str() {
+        "makefile" | "gnumakefile" | "dockerfile" | "justfile" | "cmakelists.txt"
+        | "vagrantfile" => "shell",
+        ".bashrc" | ".zshrc" | ".bash_profile" | ".profile" | ".zprofile" | ".env"
+        | ".env.local" => "shell",
+        ".gitignore" | ".gitattributes" | ".editorconfig" | ".npmrc" => "yaml",
+        _ => "text",
+    }
+}
+
 pub fn preview_language(ext: &str) -> &'static str {
     match ext {
         "md" | "markdown" | "mdown" | "mkd" | "mkdn" | "mdwn" | "mdx" | "rmd" | "qmd" => "markdown",
@@ -49,19 +64,26 @@ pub fn preview_language(ext: &str) -> &'static str {
         "py" | "pyw" => "python",
         "js" | "mjs" | "cjs" | "ts" | "jsx" | "tsx" => "javascript",
         "c" | "h" => "c",
-        "cpp" | "cc" | "cxx" | "hpp" | "hh" => "cpp",
-        "java" | "kt" | "kts" | "scala" => "java",
+        "cpp" | "cc" | "cxx" | "hpp" | "hh" | "hxx" => "cpp",
+        "java" | "kt" | "kts" | "scala" | "groovy" | "gradle" => "java",
         "go" => "go",
         "sh" | "bash" | "zsh" | "fish" | "nu" | "ps1" | "bat" | "cmd" => "shell",
         "nix" => "nix",
         "lua" => "lua",
         "sql" => "sql",
-        "html" | "htm" | "xml" | "svg" | "qml" | "xhtml" => "markup",
+        "pl" | "pm" => "perl",
+        "asm" | "s" => "asm",
+        "diff" | "patch" => "diff",
+        "prisma" => "c_like",
+        "gd" => "python",
+        "html" | "htm" | "xml" | "svg" | "qml" | "xhtml" | "vue" | "svelte" | "astro" => "markup",
         "css" | "scss" | "sass" | "less" => "css",
         "json" | "json5" | "jsonc" => "json",
-        "yaml" | "yml" | "toml" | "ini" | "conf" | "cfg" | "properties" => "yaml",
+        "yaml" | "yml" | "toml" | "ini" | "conf" | "cfg" | "properties" | "env" => "yaml",
         "rb" | "php" | "swift" | "hs" | "ml" | "ex" | "exs" | "erl" | "clj" | "zig" | "dart"
-        | "r" | "jl" => "c_like",
+        | "r" | "jl" | "cs" | "fs" | "nim" | "cr" | "v" | "d" | "elm" | "purs" | "sol"
+        | "proto" | "graphql" | "gql" | "tf" | "hcl" | "glsl" | "vert" | "frag" | "wgsl"
+        | "cmake" | "make" | "meson" => "c_like",
         _ => "text",
     }
 }
@@ -237,7 +259,7 @@ pub fn quick_look(path: &Path) -> QuickLook {
         return q;
     }
     q.kind = "text".into();
-    q.language = preview_language(&ext).into();
+    q.language = preview_language_name(&name, &ext).into();
     q.text = text;
     q.truncated = truncated;
     q.note.clear();

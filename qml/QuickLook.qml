@@ -421,30 +421,41 @@ LoafPopup {
     }
 
     function keywordSet(language) {
-        var common = "if else for while return function class const let var new this null true false import from export default switch case break continue do try catch finally throw async await typeof instanceof extends super static public private protected interface enum implements package void int float double char bool string bool";
+        var common = "if else for while return function class const let var new this null true false import from export default switch case break continue do try catch finally throw async await typeof instanceof extends super static public private protected interface enum implements package void int float double char bool string boolean";
         switch (language) {
         case "rust":
-            return "fn let mut const static struct enum impl trait pub use mod match if else for while loop return where ref self Self crate as in break continue unsafe move dyn box async await match Some None Ok Err";
+            return "fn let mut const static struct enum impl trait pub use mod match if else for while loop return where ref self Self crate as in break continue unsafe move dyn box async await Some None Ok Err true false type";
         case "python":
-            return "def class return if elif else for while import from as with try except finally raise lambda None True False and or not in is pass yield async await global nonlocal assert del";
+            return "def class return if elif else for while import from as with try except finally raise lambda None True False and or not in is pass yield async await global nonlocal assert del match case";
         case "javascript":
-            return common;
+            return common + " undefined NaN Infinity of yield";
+        case "typescript":
+            return common + " type interface readonly declare namespace keyof infer unknown never any satisfies as";
         case "c":
         case "cpp":
-            return common + " size_t typedef struct union enum namespace template typename operator using virtual override delete nullptr printf malloc free sizeof";
+            return common + " include define ifdef ifndef endif pragma size_t typedef struct union namespace template typename operator using virtual override delete nullptr printf malloc free sizeof auto constexpr inline extern volatile register signed unsigned";
         case "java":
-            return common + " public private protected abstract extends implements throws void int long double float boolean char byte short synchronized native final transient";
+            return common + " public private protected abstract extends implements throws int long double float boolean char byte short synchronized native final transient volatile record sealed permits";
         case "go":
-            return "package import func var const type struct interface map chan go defer if else for range return switch case break continue select fallthrough nil true false";
+            return "package import func var const type struct interface map chan go defer if else for range return switch case break continue select fallthrough default nil true false";
         case "shell":
+            return "if then else elif fi for while do done case esac function return export local readonly source echo cd exit set unset in select trap";
         case "nix":
-            return "if then else elif fi for while do done case esac function return export local readonly source echo cd exit set unset local in with let rec inherit";
+            return "if then else let in rec inherit with import builtins true false null or and";
         case "lua":
             return "function local end if then elseif else for while do return break repeat until nil true false and or not in";
         case "sql":
             return "select from where insert into values update set delete create table drop alter index join inner left right outer on group by order having limit offset union distinct as and or not null primary key foreign references default";
         case "css":
-            return "important media supports keyframes import charset font-face root inherit initial unset";
+            return "important media supports keyframes import charset font-face root inherit initial unset from to";
+        case "yaml":
+            return "true false null yes no";
+        case "json":
+            return "true false null";
+        case "ruby":
+            return "def end class module if elsif else unless while until do return yield begin rescue ensure raise require include extend attr_reader attr_writer attr_accessor self nil true false and or not in then";
+        case "perl":
+            return "my our local sub use require package return if elsif else unless while until for foreach do next last redo goto die warn print say chomp chop shift unshift push pop splice scalar defined exists delete bless ref undef and or not eq ne lt gt le ge";
         default:
             return common;
         }
@@ -462,16 +473,45 @@ LoafPopup {
 
     function highlightCode(code, language) {
         var keywords = keywordsFor(language);
-        var commentColor = theme.outline;
+        var commentColor = theme.textMuted;
         var stringColor = theme.syntaxString;
         var numberColor = theme.syntaxNumber;
         var keywordColor = theme.syntaxKeyword;
+        var typeColor = theme.secondaryContainerFg;
+        var fnColor = theme.primary;
+        var lang = String(language || "text");
 
-        // One pass over the source: the first alternative that matches at a
-        // position wins, so comments/strings are consumed whole.
-        var re = language === "python" || language === "shell" || language === "nix" || language === "yaml"
-            ? /(^#!.*|\/\/[^\n]*|#[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)/gm
-            : /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|<!--[\s\S]*?-->|#[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)/gm;
+        if (lang === "diff") {
+            var dlines = String(code).split("\n");
+            var dout = [];
+            for (var di = 0; di < dlines.length; di++) {
+                var dl = dlines[di];
+                if (dl.indexOf("+++") === 0 || dl.indexOf("---") === 0)
+                    dout.push(span(theme.textMuted, dl));
+                else if (dl.indexOf("@@") === 0)
+                    dout.push(span(theme.primary, dl, true));
+                else if (dl.indexOf("+") === 0)
+                    dout.push(span(theme.syntaxString, dl));
+                else if (dl.indexOf("-") === 0)
+                    dout.push(span(theme.danger, dl));
+                else
+                    dout.push(escapeHtml(dl));
+            }
+            return dout.join("\n");
+        }
+
+        var re;
+        if (lang === "python" || lang === "shell" || lang === "nix" || lang === "yaml" || lang === "json" || lang === "perl") {
+            re = /(^#!.*|#[^\n]*)|("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\b0x[0-9a-fA-F_]+\b|\b0b[01_]+\b|\b\d[\d_]*(?:\.\d[\d_]*)?\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)/gm;
+        } else if (lang === "markup" || lang === "html" || lang === "xml" || lang === "svg" || lang === "qml") {
+            re = /(<!--[\s\S]*?-->|\/\/[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\b\d+(?:\.\d+)?\b)|(<\/?[A-Za-z][A-Za-z0-9:._-]*|\/?>|[A-Za-z_:][A-Za-z0-9:._-]*(?=\s*=))|(\b[A-Za-z_][A-Za-z0-9_]*\b)/gm;
+        } else if (lang === "css") {
+            re = /(\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\b\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|s|ms|deg|fr)?\b|#[0-9a-fA-F]{3,8}\b)|(@[A-Za-z_-]+)|(\b[A-Za-z_-][A-Za-z0-9_-]*\b)/gm;
+        } else if (lang === "asm") {
+            re = /(;[^\n]*|#[^\n]*)|("(?:\\.|[^\"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\b0x[0-9a-fA-F]+\b|\$[0-9a-fA-F]+\b|\b\d+\b)|(\b[A-Za-z_.$][A-Za-z0-9_.$]*\b)/gm;
+        } else {
+            re = /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|<!--[\s\S]*?-->)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(\b0x[0-9a-fA-F_]+\b|\b0b[01_]+\b|\b\d[\d_]*(?:\.\d[\d_]*)?(?:px|ms|s)?\b)|(@[A-Za-z_][A-Za-z0-9_.]*|#![^\n]*|#\[[^\]\n]*\])|(\b[A-Za-z_][A-Za-z0-9_]*\b)/gm;
+        }
 
         var out = "";
         var last = 0;
@@ -479,16 +519,71 @@ LoafPopup {
         while ((m = re.exec(code)) !== null) {
             if (m.index > last)
                 out += escapeHtml(code.substring(last, m.index));
-            if (m[1])
-                out += span(commentColor, m[1]);
-            else if (m[2])
-                out += span(stringColor, m[2]);
-            else if (m[3])
-                out += span(numberColor, m[3]);
-            else if (m[4])
-                out += keywords[m[4]] ? span(keywordColor, m[4], true) : escapeHtml(m[4]);
+
+            var token = m[0];
+            if (m[1]) {
+                out += span(commentColor, token);
+            } else if (m[2]) {
+                out += span(stringColor, token);
+            } else if (m[3]) {
+                out += span(numberColor, token);
+            } else if (lang === "markup" || lang === "html" || lang === "xml" || lang === "svg" || lang === "qml") {
+                if (m[4]) {
+                    out += span(keywordColor, token, true);
+                } else if (m[5]) {
+                    out += keywords[token] ? span(keywordColor, token, true) : span(typeColor, token);
+                } else {
+                    out += escapeHtml(token);
+                }
+            } else if (lang === "css") {
+                if (m[4]) {
+                    out += span(typeColor, token);
+                } else if (m[5]) {
+                    out += keywords[token] ? span(keywordColor, token, true) : escapeHtml(token);
+                } else {
+                    out += escapeHtml(token);
+                }
+            } else {
+                var hashMode = (lang === "python" || lang === "shell" || lang === "nix" || lang === "yaml" || lang === "json" || lang === "perl" || lang === "asm");
+                if (hashMode) {
+                    if (m[4]) {
+                        if (keywords[token])
+                            out += span(keywordColor, token, true);
+                        else if (/^[A-Z][A-Za-z0-9_]*$/.test(token))
+                            out += span(typeColor, token);
+                        else {
+                            var nextH = code.substring(re.lastIndex, re.lastIndex + 1);
+                            if (nextH === "(")
+                                out += span(fnColor, token);
+                            else
+                                out += escapeHtml(token);
+                        }
+                    } else {
+                        out += escapeHtml(token);
+                    }
+                } else {
+                    if (m[4]) {
+                        out += span(typeColor, token);
+                    } else if (m[5]) {
+                        if (keywords[token]) {
+                            out += span(keywordColor, token, true);
+                        } else if (/^[A-Z][A-Za-z0-9_]*$/.test(token)) {
+                            out += span(typeColor, token);
+                        } else {
+                            var next = code.substring(re.lastIndex, re.lastIndex + 1);
+                            if (next === "(")
+                                out += span(fnColor, token);
+                            else
+                                out += escapeHtml(token);
+                        }
+                    } else {
+                        out += escapeHtml(token);
+                    }
+                }
+            }
+
             last = re.lastIndex;
-            if (m[0].length === 0)
+            if (token.length === 0)
                 re.lastIndex++;
         }
         out += escapeHtml(code.substring(last));
@@ -849,17 +944,77 @@ LoafPopup {
         return html;
     }
 
-    function codeToHtml(text, language) {
-        var highlighted = (text.length > 65536 || theme.lowPower)
-            ? escapeHtml(text)
-            : highlightCode(text, language || "text");
-        var lines = highlighted.split("\n");
-        for (var i = 0; i < lines.length; i++) {
-            var lead = lines[i].match(/^ */);
-            if (lead && lead[0].length > 0)
-                lines[i] = "&nbsp;".repeat(lead[0].length) + lines[i].substring(lead[0].length);
+    function splitHighlightedLines(html) {
+        var parts = String(html).split("\n");
+        var openTag = "";
+        for (var i = 0; i < parts.length; i++) {
+            var line = parts[i];
+            if (openTag.length > 0)
+                line = openTag + line;
+            var tagRe = /<font\b[^>]*>|<\/font>/g;
+            var m;
+            var stack = [];
+            while ((m = tagRe.exec(line)) !== null) {
+                if (m[0].charAt(1) === "/")
+                    stack.pop();
+                else
+                    stack.push(m[0]);
+            }
+            if (stack.length > 0) {
+                openTag = stack[stack.length - 1];
+                for (var s = 0; s < stack.length; s++)
+                    line += "</font>";
+            } else {
+                openTag = "";
+            }
+            parts[i] = line;
         }
-        return lines.join("<br>");
+        return parts;
+    }
+
+    function codeToHtml(text, language, showLineNumbers) {
+        var source = String(text).replace(/\r\n/g, "\n");
+        var maxLines = 800;
+        var rawLines = source.split("\n");
+        var truncatedByLines = rawLines.length > maxLines;
+        if (truncatedByLines)
+            source = rawLines.slice(0, maxLines).join("\n");
+
+        var highlighted;
+        if (source.length > 65536 || theme.lowPower)
+            highlighted = escapeHtml(source);
+        else
+            highlighted = highlightCode(source, language || "text");
+        var lines = splitHighlightedLines(highlighted);
+
+        var gutter = [];
+        var code = [];
+        for (var i = 0; i < lines.length; i++) {
+            var line = lines[i];
+            var lead = line.match(/^ */);
+            if (lead && lead[0].length > 0)
+                line = "&nbsp;".repeat(lead[0].length) + line.substring(lead[0].length);
+            if (line.length === 0)
+                line = "&nbsp;";
+            gutter.push(String(i + 1));
+            code.push(line);
+        }
+        if (truncatedByLines) {
+            gutter.push("...");
+            code.push("<font color=\"" + theme.textMuted + "\">preview truncated</font>");
+        }
+
+        if (!showLineNumbers)
+            return "<pre style=\"margin:0; font-family:'" + theme.monoFont + "';\">"
+                + code.join("<br>") + "</pre>";
+
+        return "<table cellpadding=\"0\" cellspacing=\"0\">"
+            + "<tr>"
+            + "<td valign=\"top\" align=\"right\" style=\"padding-right:12px;\">"
+            + "<font color=\"" + theme.textMuted + "\" face=\"" + theme.monoFont + "\">" + gutter.join("<br>") + "</font></td>"
+            + "<td valign=\"top\">"
+            + "<font color=\"" + theme.textMain + "\" face=\"" + theme.monoFont + "\">" + code.join("<br>") + "</font></td>"
+            + "</tr></table>";
     }
 
     function buildPreviewHtml() {
@@ -874,8 +1029,10 @@ LoafPopup {
             return renderMarkdown(parsed.body);
         }
         previewProperties = [];
-        if (info.kind === "archive" || isCode)
-            return codeToHtml(text, info.language);
+        if (info.kind === "archive")
+            return codeToHtml(text, "text", false);
+        if (isCode)
+            return codeToHtml(text, info.language, true);
         return escapeHtml(text).replace(/\n/g, "<br>");
     }
 
@@ -1608,17 +1765,19 @@ LoafPopup {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            contentWidth: width
+            readonly property bool codeLike: (quickLook.isCode || quickLook.info.kind === "archive") && !quickLook.isMarkdown
+            contentWidth: codeLike ? Math.max(width, contentCol.implicitWidth + 24) : width
             contentHeight: Math.max(height, contentCol.implicitHeight + 24)
             boundsBehavior: Flickable.StopAtBounds
 
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+            ScrollBar.horizontal: ScrollBar { policy: codeLike ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
 
             Column {
                 id: contentCol
                 x: 12
                 y: 12
-                width: previewFlick.width - 24
+                width: previewFlick.codeLike ? Math.max(previewFlick.width - 24, previewText.implicitWidth) : (previewFlick.width - 24)
                 spacing: 10
 
                 Rectangle {
@@ -1775,15 +1934,14 @@ LoafPopup {
 
                 Text {
                     id: previewText
-                    width: parent.width
+                    width: previewFlick.codeLike ? Math.max(parent.width, implicitWidth) : parent.width
                     visible: quickLook.previewHtml.length > 0
                     text: quickLook.previewHtml
                     textFormat: Text.RichText
                     color: theme.textMain
                     font.pixelSize: theme.fs(13)
-                    font.family: (quickLook.isCode || quickLook.info.kind === "archive") && !quickLook.isMarkdown
-                        ? theme.monoFont : theme.fontFamily
-                    wrapMode: Text.Wrap
+                    font.family: previewFlick.codeLike ? theme.monoFont : theme.fontFamily
+                    wrapMode: previewFlick.codeLike ? Text.NoWrap : Text.Wrap
                     lineHeight: quickLook.isMarkdown ? 1.35 : 1.2
                     onLinkActivated: function(link) { quickLook.openLink(link) }
 
