@@ -217,9 +217,16 @@ pub fn quick_look(path: &Path) -> QuickLook {
         return q;
     }
     let is_audio = listing::is_audio_ext(&ext) || q.mime.starts_with("audio/");
+    if is_audio {
+        q.kind = "audio".into();
+        q.media_url = format!("file://{}", crate::trash::encode_path(path));
+        q.thumb_id = format!("{}-{}", crate::pane::hex_path(&q.path), meta.mtime());
+        q.note.clear();
+        return q;
+    }
     let (_, _, _, thumbable) = listing::classify(&name, false);
-    if is_audio || thumbable {
-        q.kind = if thumbable { "thumbnail" } else { "media" }.into();
+    if thumbable {
+        q.kind = "thumbnail".into();
         q.thumb_id = format!("{}-{}", crate::pane::hex_path(&q.path), meta.mtime());
         q.note = Message::key(MessageKey::InfoPressEnter).to_string();
         return q;

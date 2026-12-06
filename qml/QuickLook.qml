@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtMultimedia
 import Qt5Compat.GraphicalEffects
+import M3Shapes
 import app.loaf
 
 // Quick Look (Space): preview images, text/code/markdown, archives, and
@@ -54,14 +55,13 @@ LoafPopup {
         && info.language !== "" && info.language !== "text"
     readonly property bool isMarkdown: info.language === "markdown"
 
-    readonly property bool isAudio: info.kind === "media"
-        && /\.(mp3|flac|wav|ogg|oga|m4a|aac|opus|wma)$/i.test(String(info.name || ""))
+    readonly property bool isAudio: info.kind === "audio"
     readonly property bool hasThumb: (info.kind === "thumbnail" || info.kind === "media")
         && quickLookImage.status === Image.Ready
         && (quickLookImage.implicitWidth > 1 || quickLookImage.implicitHeight > 1)
     readonly property bool isVideo: info.kind === "video"
     readonly property bool isGif: info.kind === "gif"
-    readonly property bool isPlayableMedia: isVideo || isGif
+    readonly property bool isPlayableMedia: isVideo || isGif || isAudio
     readonly property bool isFolder: info.kind === "folder"
     readonly property bool playingNow: isGif ? gifImage.playing : (mediaPlayer.playbackState === MediaPlayer.PlayingState)
     readonly property int mediaPos: isGif ? gifImage.currentFrame : mediaPlayer.position
@@ -84,7 +84,7 @@ LoafPopup {
         if (padding < 20) padding = 40;
         var maxW = Math.min(window.width - 120, 1100);
         var maxH = Math.min(window.height - 140, 860);
-        var chromeH = 150;
+        var chromeH = 132;
         var contentW = Math.max(320, Math.min(maxW - padding, (maxH - chromeH) * aspect));
         var w = contentW + padding;
         var h = contentW / aspect + chromeH;
@@ -147,8 +147,9 @@ LoafPopup {
         return m + ":" + (s < 10 ? "0" : "") + s;
     }
 
-    width: Math.min(window.width - 160, 900)
-    height: Math.min(window.height - 160, 640)
+    contentPadding: 8
+    width: Math.min(window.width - 200, 820)
+    height: Math.min(window.height - 200, 580)
 
     background: Item {
         Rectangle {
@@ -307,10 +308,10 @@ LoafPopup {
         info = JSON.parse(raw);
         imageFailed = false;
         previewHtml = buildPreviewHtml();
-        mediaAspect = 16 / 9;
-        if (isVideo) {
+        mediaAspect = isAudio ? 1 : (16 / 9);
+        if (isVideo || isAudio) {
             mediaPlayer.source = info.media_url || "";
-            audioOutput.muted = true;
+            audioOutput.muted = isVideo ? true : false;
             audioOutput.volume = 0.8;
             mediaPlayer.play();
         } else if (isGif) {
@@ -1069,7 +1070,74 @@ LoafPopup {
 
                         Rectangle {
                             anchors.fill: parent
-                            color: "#000000"
+                            color: quickLook.isAudio ? theme.surfaceContainerHigh : "#000000"
+                        }
+
+                        Item {
+                            id: audioDisc
+                            visible: quickLook.isAudio
+                            anchors.fill: parent
+                            scale: mediaPress.pressed ? 0.96 : (mediaPress.containsMouse ? 1.02 : 1.0)
+                            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+
+                            MaterialShape {
+                                id: audioShape
+                                anchors.centerIn: parent
+                                width: Math.min(parent.width, parent.height) * 0.62
+                                height: width
+                                shape: mediaPress.pressed ? MaterialShape.Cookie9Sided : (mediaPress.containsMouse ? MaterialShape.Sunny : MaterialShape.Cookie12Sided)
+                                animationDuration: theme.animate ? 350 : 0
+                                color: theme.primaryContainer
+                                rotation: 0
+
+                                NumberAnimation on rotation {
+                                    id: audioSpin
+                                    from: 0
+                                    to: 360
+                                    duration: 18000
+                                    loops: Animation.Infinite
+                                    running: quickLook.visible && quickLook.isAudio && theme.animate
+                                    paused: !quickLook.playingNow
+                                }
+                            }
+
+                            Item {
+                                id: audioCoverFrame
+                                anchors.centerIn: audioShape
+                                width: audioShape.width * 0.86
+                                height: width
+                                rotation: audioShape.rotation
+                                visible: quickLook.info.thumb_id !== undefined && quickLook.info.thumb_id !== ""
+                                layer.enabled: true
+                                layer.effect: OpacityMask {
+                                    maskSource: MaterialShape {
+                                        width: audioCoverFrame.width
+                                        height: audioCoverFrame.height
+                                        shape: audioShape.shape
+                                        animationDuration: theme.animate ? 350 : 0
+                                    }
+                                }
+
+                                Image {
+                                    anchors.fill: parent
+                                    source: quickLook.info.thumb_id ? ("image://thumb/" + quickLook.info.thumb_id) : ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    cache: true
+                                    smooth: true
+                                    mipmap: true
+                                    sourceSize.width: 512
+                                    sourceSize.height: 512
+                                }
+                            }
+
+                            LoafIcon {
+                                anchors.centerIn: audioShape
+                                visible: !audioCoverFrame.visible
+                                name: "music-note"
+                                size: Math.max(40, audioShape.width * 0.28)
+                                color: theme.primary
+                            }
                         }
 
                         VideoOutput {
@@ -1104,7 +1172,9 @@ LoafPopup {
                     }
 
                     MouseArea {
+                        id: mediaPress
                         anchors.fill: parent
+                        hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: quickLook.togglePlayback()
                     }
@@ -1279,7 +1349,7 @@ LoafPopup {
                             color: theme.surfaceContainerHigh
                             border.color: theme.outlineAlpha(theme.borderSubtle)
                             border.width: 1
-                            width: 172
+                            width: quickLook.isAudio ? (seekPreviewText.implicitWidth + 24) : 172
                             height: previewColumn.implicitHeight + 12
                             y: -height - 8
                             x: {
@@ -1292,12 +1362,13 @@ LoafPopup {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.top: parent.top
                                 anchors.topMargin: 6
-                                spacing: 6
+                                spacing: quickLook.isAudio ? 0 : 6
                                 width: parent.width - 12
 
                                 Item {
+                                    visible: !quickLook.isAudio
                                     width: parent.width
-                                    height: Math.round(width / Math.max(0.1, quickLook.mediaAspect))
+                                    height: visible ? Math.round(width / Math.max(0.1, quickLook.mediaAspect)) : 0
 
                                     Rectangle {
                                         id: previewMask
@@ -1393,7 +1464,7 @@ LoafPopup {
                     // Mute + volume (videos only)
                     Item {
                         id: volumeArea
-                        visible: quickLook.isVideo
+                        visible: quickLook.isVideo || quickLook.isAudio
                         Layout.preferredHeight: 36
                         Layout.preferredWidth: volumeLayout.implicitWidth
                         implicitWidth: volumeLayout.implicitWidth
