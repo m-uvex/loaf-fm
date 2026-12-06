@@ -3402,6 +3402,17 @@ ApplicationWindow {
                 pane.pendingSelect = [target];
             } });
         if (!item.is_dir && !inArchive) {
+            if (single && kind === "dir" && /\.(iso|img|raw|bin)$/i.test(item.name || "")) {
+                m.push({
+                    text: qsTr("Flash to USB…"),
+                    icon: "usb",
+                    separatorBefore: true,
+                    action: function() {
+                        flashImageDialogLoader.active = true;
+                        flashImageDialogLoader.item.showFor(item.path);
+                    }
+                });
+            }
             m.push({
                 text: qsTr("Open With"),
                 icon: "app-window",
@@ -4204,6 +4215,13 @@ ApplicationWindow {
         sourceComponent: PropertiesDialog {}
         Connections { target: propsDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { propsUnload.restart(); } }
         Timer { id: propsUnload; interval: 1500; onTriggered: if (propsDialogLoader.item && !propsDialogLoader.item.visible) propsDialogLoader.active = false }
+    }
+    Loader {
+        id: flashImageDialogLoader
+        active: false
+        sourceComponent: FlashImageDialog {}
+        Connections { target: flashImageDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { flashImageDialogUnload.restart(); } }
+        Timer { id: flashImageDialogUnload; interval: 1500; onTriggered: if (flashImageDialogLoader.item && !flashImageDialogLoader.item.visible) flashImageDialogLoader.active = false }
     }
     Loader {
         id: batchRenameLoader

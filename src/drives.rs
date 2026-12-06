@@ -36,6 +36,15 @@ pub struct Drive {
     pub icon: String,
 }
 
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct FlashTarget {
+    pub device: String,
+    pub name: String,
+    pub model: String,
+    pub size_bytes: u64,
+    pub is_mounted: bool,
+}
+
 pub fn statvfs(mount: &str) -> Option<(u64, u64)> {
     let c = std::ffi::CString::new(mount).ok()?;
     let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
@@ -397,6 +406,83 @@ pub fn list_block() -> Vec<Drive> {
     parse_lsblk(&json, &|m| statvfs(m), &sysfs_removable)
 }
 
+fn parse_flash_targets(json: &str, removable: &dyn Fn(&str) -> bool) -> Vec<FlashTarget> {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(json) else {
+        return Vec::new();
+    };
+    let Some(devices) = value
+        .get("blockdevices")
+        .and_then(serde_json::Value::as_array)
+    else {
+        return Vec::new();
+    };
+    fn has_mounted_descendant(node: &serde_json::Value) -> bool {
+        !mountpoint_of(node).is_empty()
+            || node
+                .get("children")
+                .and_then(serde_json::Value::as_array)
+                .is_some_and(|children| children.iter().any(has_mounted_descendant))
+    }
+
+    devices
+        .iter()
+        .filter_map(|device| {
+            let path = s(device, "path");
+            let name = s(device, "name");
+            let transport = s(device, "tran").to_lowercase();
+            let is_external = b(device, "rm")
+                || b(device, "hotplug")
+                || matches!(
+                    transport.as_str(),
+                    "usb" | "mmc" | "sdio" | "firewire" | "1394" | "memstick"
+                )
+                || removable(name);
+            let size = device.get("size").and_then(serde_json::Value::as_u64)?;
+            if s(device, "type") != "disk"
+                || !path.starts_with("/dev/")
+                || !is_external
+                || size == 0
+            {
+                return None;
+            }
+            let model = s(device, "model").trim().to_string();
+            Some(FlashTarget {
+                device: path.to_string(),
+                name: if model.is_empty() {
+                    name.to_string()
+                } else {
+                    model.clone()
+                },
+                model,
+                size_bytes: size,
+                is_mounted: has_mounted_descendant(device),
+            })
+        })
+        .collect()
+}
+
+pub fn flash_targets() -> Vec<FlashTarget> {
+    let Some(lsblk) = which("lsblk") else {
+        return Vec::new();
+    };
+    let columns = [
+        "NAME,PATH,MODEL,SIZE,RM,HOTPLUG,TRAN,TYPE,MOUNTPOINTS",
+        "NAME,PATH,MODEL,SIZE,RM,HOTPLUG,TRAN,TYPE,MOUNTPOINT",
+    ];
+    let json = columns.iter().find_map(|columns| {
+        let output = Command::new(&lsblk)
+            .args(["--json", "--bytes", "--paths", "--output", columns])
+            .output()
+            .ok()?;
+        output
+            .status
+            .success()
+            .then(|| String::from_utf8_lossy(&output.stdout).to_string())
+    });
+    json.map(|json| parse_flash_targets(&json, &sysfs_removable))
+        .unwrap_or_default()
+}
+
 fn udisks(args: &[&str], stdin: Option<&[u8]>) -> Result<String, String> {
     let device = args
         .windows(2)
@@ -529,6 +615,203 @@ pub fn set_label(device: &str, label: &str) -> Result<(), String> {
     }
 }
 
+fn flash_disk_info(
+    json: &str,
+    target: &str,
+    removable: &dyn Fn(&str) -> bool,
+) -> Result<(u64, Vec<String>), String> {
+    if !target.starts_with("/dev/") {
+        return Err("Choose a local USB drive".to_string());
+    }
+    let value: serde_json::Value =
+        serde_json::from_str(json).map_err(|error| format!("Could not read disk list: {error}"))?;
+    let disks = value
+        .get("blockdevices")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| "Could not read disk list".to_string())?;
+    let disk = disks
+        .iter()
+        .find(|disk| s(disk, "path") == target && s(disk, "type") == "disk")
+        .ok_or_else(|| "The selected whole disk is no longer available".to_string())?;
+    let name = s(disk, "name");
+    let external = b(disk, "rm")
+        || b(disk, "hotplug")
+        || matches!(
+            s(disk, "tran").to_lowercase().as_str(),
+            "usb" | "mmc" | "sdio" | "firewire" | "1394" | "memstick"
+        )
+        || removable(name);
+    if !external {
+        return Err("Only removable USB drives can be flashed".to_string());
+    }
+
+    fn mounted_descendants(node: &serde_json::Value, out: &mut Vec<String>) {
+        if !mountpoint_of(node).is_empty() {
+            let path = s(node, "path");
+            if !path.is_empty() && path.starts_with("/dev/") {
+                out.push(path.to_string());
+            }
+        }
+        if let Some(children) = node.get("children").and_then(serde_json::Value::as_array) {
+            for child in children {
+                mounted_descendants(child, out);
+            }
+        }
+    }
+
+    let size = disk
+        .get("size")
+        .and_then(serde_json::Value::as_u64)
+        .filter(|size| *size > 0)
+        .ok_or_else(|| "Could not determine the USB drive capacity".to_string())?;
+    let mut mounted = Vec::new();
+    mounted_descendants(disk, &mut mounted);
+    Ok((size, mounted))
+}
+
+fn block_ancestors(source: &str) -> Result<Vec<String>, String> {
+    let source = source.split('[').next().unwrap_or(source).trim();
+    if !source.starts_with("/dev/") {
+        return Ok(Vec::new());
+    }
+    let lsblk = which("lsblk")
+        .ok_or_else(|| "lsblk is required to verify the selected drive".to_string())?;
+    let output = Command::new(lsblk)
+        .args([
+            "--inverse",
+            "--noheadings",
+            "--paths",
+            "--output",
+            "PATH",
+            "--",
+            source,
+        ])
+        .output()
+        .map_err(|error| format!("Could not verify the selected drive: {error}"))?;
+    if !output.status.success() {
+        return Err("Could not verify the selected drive's system-disk safety".to_string());
+    }
+    let paths = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(str::trim)
+        .filter(|path| path.starts_with("/dev/"))
+        .map(str::to_string)
+        .collect::<Vec<_>>();
+    if paths.is_empty() {
+        return Err("Could not verify the selected drive's system-disk safety".to_string());
+    }
+    Ok(paths)
+}
+
+fn mounted_source(path: &Path) -> Result<String, String> {
+    let findmnt = which("findmnt")
+        .ok_or_else(|| "findmnt is required to verify the selected drive".to_string())?;
+    let output = Command::new(findmnt)
+        .args([
+            "--evaluate",
+            "--noheadings",
+            "--output",
+            "SOURCE",
+            "--target",
+        ])
+        .arg(path)
+        .output()
+        .map_err(|error| format!("Could not verify the selected drive: {error}"))?;
+    if !output.status.success() {
+        return Err("Could not verify the selected drive's system-disk safety".to_string());
+    }
+    let source = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if source.is_empty() {
+        return Err("Could not verify the selected drive's system-disk safety".to_string());
+    }
+    Ok(source)
+}
+
+pub fn flash_image(image: &Path, target: &str) -> Result<(), String> {
+    let extension = image
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if !matches!(extension.as_str(), "iso" | "img" | "raw" | "bin") {
+        return Err("Choose an ISO, IMG, RAW, or BIN disk image".to_string());
+    }
+    let image = std::fs::canonicalize(image)
+        .map_err(|error| format!("Could not open the disk image: {error}"))?;
+    let metadata = std::fs::metadata(&image)
+        .map_err(|error| format!("Could not inspect the disk image: {error}"))?;
+    if !metadata.is_file() || metadata.len() == 0 {
+        return Err("The disk image must be a non-empty regular file".to_string());
+    }
+
+    let lsblk = which("lsblk").ok_or_else(|| "lsblk is required to find USB drives".to_string())?;
+    let listing = Command::new(lsblk)
+        .args([
+            "--json",
+            "--bytes",
+            "--paths",
+            "--output",
+            "NAME,PATH,MODEL,SIZE,RM,HOTPLUG,TRAN,TYPE,MOUNTPOINTS",
+        ])
+        .output()
+        .map_err(|error| format!("Could not list USB drives: {error}"))?;
+    if !listing.status.success() {
+        return Err("Could not list USB drives".to_string());
+    }
+    let (capacity, mounted) = flash_disk_info(
+        &String::from_utf8_lossy(&listing.stdout),
+        target,
+        &sysfs_removable,
+    )?;
+    if metadata.len() > capacity {
+        return Err("The disk image is larger than the selected USB drive".to_string());
+    }
+
+    let root_source = mounted_source(Path::new("/"))?;
+    if block_ancestors(&root_source)?
+        .iter()
+        .any(|path| path == target)
+    {
+        return Err("The selected drive contains the system's running root filesystem".to_string());
+    }
+    let image_source = mounted_source(&image)?;
+    if block_ancestors(&image_source)?
+        .iter()
+        .any(|path| path == target)
+    {
+        return Err("Move the image off the USB drive before flashing it".to_string());
+    }
+
+    let pkexec = which("pkexec")
+        .ok_or_else(|| "pkexec (polkit) is required to write to the USB drive".to_string())?;
+    let dd = which("dd").ok_or_else(|| "dd is required to write disk images".to_string())?;
+    for partition in mounted {
+        unmount(&partition)?;
+    }
+
+    let output = Command::new(pkexec)
+        .arg(dd)
+        .arg(format!("if={}", image.display()))
+        .arg(format!("of={target}"))
+        .args(["bs=4M", "conv=fsync", "status=progress"])
+        .output()
+        .map_err(|error| format!("Could not start the authorized disk writer: {error}"))?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+        let detail = stderr
+            .lines()
+            .chain(stdout.lines())
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| "The disk writer did not complete successfully".to_string());
+        Err(detail)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -573,6 +856,48 @@ mod tests {
         assert!(usb.is_external && !usb.is_mounted);
         assert_eq!(usb.disk, "/dev/sdb");
         assert!(d[2].is_locked, "LUKS container needs unlocking");
+    }
+
+    #[test]
+    fn flash_target_requires_removable_whole_disk_and_reports_capacity() {
+        let (size, mounted) =
+            flash_disk_info(SAMPLE, "/dev/sdb", &|_| false).expect("external disk accepted");
+        assert_eq!(size, 32_000_000_000);
+        assert!(mounted.is_empty());
+        assert!(flash_disk_info(SAMPLE, "/dev/nvme0n1", &|_| false).is_err());
+        assert!(flash_disk_info(SAMPLE, "/dev/sdb1", &|_| false).is_err());
+        let mounted_sample = SAMPLE.replace(
+            "\"mountpoints\":[null],\"fstype\":\"exfat\"",
+            "\"mountpoints\":[\"/run/media/test\"],\"fstype\":\"exfat\"",
+        );
+        let (_, mounted) =
+            flash_disk_info(&mounted_sample, "/dev/sdb", &|_| false).expect("USB disk accepted");
+        assert_eq!(mounted, vec!["/dev/sdb1"]);
+    }
+
+    #[test]
+    fn flash_targets_include_removable_whole_disks_only() {
+        let targets = parse_flash_targets(SAMPLE, &|_| false);
+        assert_eq!(targets.len(), 2);
+        assert_eq!(targets[0].device, "/dev/sdb");
+        assert_eq!(targets[0].size_bytes, 32_000_000_000);
+        assert_eq!(targets[0].model, "SanDisk");
+        assert!(!targets[0].is_mounted);
+        assert_eq!(targets[1].device, "/dev/sdc");
+
+        let blank_disk = r#"{"blockdevices":[{"name":"sdd","path":"/dev/sdd","model":"Blank USB","size":16000000000,"rm":true,"type":"disk","tran":"usb"}]}"#;
+        let targets = parse_flash_targets(blank_disk, &|_| false);
+        assert_eq!(targets.len(), 1);
+        assert_eq!(targets[0].device, "/dev/sdd");
+        assert_eq!(targets[0].size_bytes, 16_000_000_000);
+        assert!(!targets[0].is_mounted);
+    }
+
+    #[test]
+    fn flash_rejects_unsupported_image_extensions_before_device_access() {
+        let error = flash_image(Path::new("/tmp/not-a-disk-image.txt"), "/dev/sdb")
+            .expect_err("unsupported image should be rejected");
+        assert!(error.contains("ISO, IMG, RAW, or BIN"));
     }
 
     #[test]
