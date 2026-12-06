@@ -335,7 +335,7 @@ dependencies = [
 
 [[package]]
 name = "loaf"
-version = "0.5.1"
+version = "0.5.3"
 dependencies = [
  "cxx",
  "cxx-qt",

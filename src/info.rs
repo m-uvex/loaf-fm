@@ -15,12 +15,14 @@ const PREVIEW_BYTES: u64 = 256 * 1024;
 pub struct QuickLook {
     pub name: String,
     pub path: String,
-    /// image | text | media | thumbnail | archive | folder | none
+    /// image | gif | video | text | media | thumbnail | archive | folder | none
     pub kind: String,
     pub language: String,
     pub text: String,
     pub truncated: bool,
     pub image_url: String,
+    /// Local file URL used for playable media (video/gif).
+    pub media_url: String,
     /// For "thumbnail" kind: id for image://thumb/ (video, pdf, font...).
     pub thumb_id: String,
     pub size_str: String,
@@ -110,6 +112,14 @@ pub fn quick_look(path: &Path) -> QuickLook {
     q.size_str = util::format_size(meta.len());
     q.mime = native::mime_type(path, true);
     let ext = listing::extension(&name);
+    let is_gif = ext == "gif" || q.mime == "image/gif";
+    if is_gif {
+        q.kind = "gif".into();
+        q.media_url = format!("file://{}", crate::trash::encode_path(path));
+        q.image_url = q.media_url.clone();
+        q.note.clear();
+        return q;
+    }
     if listing::is_image_ext(&ext) || q.mime.starts_with("image/") {
         q.kind = "image".into();
         q.image_url = format!("file://{}", crate::trash::encode_path(path));
@@ -148,8 +158,17 @@ pub fn quick_look(path: &Path) -> QuickLook {
         }
         return q;
     }
+    let is_video = listing::is_video_ext(&ext) || q.mime.starts_with("video/");
+    if is_video {
+        q.kind = "video".into();
+        q.media_url = format!("file://{}", crate::trash::encode_path(path));
+        q.thumb_id = format!("{}-{}", crate::pane::hex_path(&q.path), meta.mtime());
+        q.note.clear();
+        return q;
+    }
+    let is_audio = listing::is_audio_ext(&ext) || q.mime.starts_with("audio/");
     let (_, _, _, thumbable) = listing::classify(&name, false);
-    if listing::is_video_ext(&ext) || listing::is_audio_ext(&ext) || thumbable {
+    if is_audio || thumbable {
         q.kind = if thumbable { "thumbnail" } else { "media" }.into();
         q.thumb_id = format!("{}-{}", crate::pane::hex_path(&q.path), meta.mtime());
         q.note = Message::key(MessageKey::InfoPressEnter).to_string();

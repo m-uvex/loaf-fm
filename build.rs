@@ -203,6 +203,7 @@ fn main() {
     )
     .qt_module("DBus")
     .qt_module("Quick")
+    .qt_module("Multimedia")
     .qrc("assets/resources.qrc")
     .file("src/native.rs")
     .file("src/pane.rs")
@@ -252,7 +253,15 @@ fn main() {
     println!("cargo:rerun-if-env-changed=CARGO_ENCODED_RUSTFLAGS");
     // Our C++ code in the cxx-qt static library uses these modules; with
     // --as-needed the early -l flags are dropped, so repeat them last.
-    for lib in ["Qt6Quick", "Qt6Qml", "Qt6DBus", "Qt6Gui", "Qt6Core"] {
+    for lib in [
+        "Qt6Quick",
+        "Qt6Qml",
+        "Qt6Multimedia",
+        "Qt6MultimediaQuick",
+        "Qt6DBus",
+        "Qt6Gui",
+        "Qt6Core",
+    ] {
         println!("cargo:rustc-link-arg=-l{lib}");
     }
 }
