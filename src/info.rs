@@ -12,6 +12,16 @@ use std::path::Path;
 const PREVIEW_BYTES: u64 = 256 * 1024;
 
 #[derive(Serialize, Default)]
+pub struct QuickLookEntry {
+    pub name: String,
+    pub path: String,
+    pub is_dir: bool,
+    pub icon: String,
+    pub thumb_id: String,
+    pub image_url: String,
+}
+
+#[derive(Serialize, Default)]
 pub struct QuickLook {
     pub name: String,
     pub path: String,
@@ -29,6 +39,7 @@ pub struct QuickLook {
     pub modified: i64,
     pub mime: String,
     pub note: String,
+    pub entries: Vec<QuickLookEntry>,
 }
 
 pub fn preview_language(ext: &str) -> &'static str {
@@ -102,11 +113,44 @@ pub fn quick_look(path: &Path) -> QuickLook {
     };
     q.modified = meta.mtime();
     if meta.is_dir() {
-        let n = fs::read_dir(path).map(|r| r.count()).unwrap_or(0);
         q.kind = "folder".into();
-        q.note = Message::key(MessageKey::InfoFolderItems)
-            .count(n)
-            .to_string();
+        let mut items: Vec<QuickLookEntry> = Vec::new();
+        if let Ok(rd) = fs::read_dir(path) {
+            for e in rd.flatten() {
+                let p = e.path();
+                let name = e.file_name().to_string_lossy().to_string();
+                let md = fs::symlink_metadata(&p).ok();
+                let is_dir = md.as_ref().map(|m| m.is_dir()).unwrap_or(false);
+                let (icon, _, _, thumbable) = listing::classify(&name, is_dir);
+                let mut image_url = String::new();
+                let mut thumb_id = String::new();
+                let ext = listing::extension(&name);
+                if !is_dir && (listing::is_image_ext(&ext) || thumbable) {
+                    let mtime = md.as_ref().map(|m| m.mtime()).unwrap_or(0);
+                    let id = format!("{}-{}", crate::pane::hex_path(&p.to_string_lossy()), mtime);
+                    if listing::is_image_ext(&ext) {
+                        image_url = format!("file://{}", crate::trash::encode_path(&p));
+                    }
+                    thumb_id = id;
+                }
+                items.push(QuickLookEntry {
+                    name,
+                    path: p.to_string_lossy().to_string(),
+                    is_dir,
+                    icon: icon.to_string(),
+                    thumb_id,
+                    image_url,
+                });
+            }
+        }
+        items.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        let total = items.len();
+        if total > 600 {
+            items.truncate(600);
+            q.truncated = true;
+        }
+        q.note = Message::key(MessageKey::InfoFolderItems).count(total).to_string();
+        q.entries = items;
         return q;
     }
     q.size_str = util::format_size(meta.len());

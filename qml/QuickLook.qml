@@ -62,6 +62,7 @@ LoafPopup {
     readonly property bool isVideo: info.kind === "video"
     readonly property bool isGif: info.kind === "gif"
     readonly property bool isPlayableMedia: isVideo || isGif
+    readonly property bool isFolder: info.kind === "folder"
     readonly property bool playingNow: isGif ? gifImage.playing : (mediaPlayer.playbackState === MediaPlayer.PlayingState)
     readonly property int mediaPos: isGif ? gifImage.currentFrame : mediaPlayer.position
     readonly property int mediaDur: isGif ? Math.max(1, gifImage.frameCount - 1) : Math.max(1, mediaPlayer.duration)
@@ -320,12 +321,15 @@ LoafPopup {
         aspectRetry.running = isVideo;
         if (isPlayableMedia)
             fitMediaWindow();
+        if (isFolder)
+            folderGrid.positionViewAtBeginning();
     }
 
     function showFor(path, instanceIndex) {
         loadPath(path);
         var offset = (instanceIndex % 8) * 28;
-        openAt((window.width - width) / 2 + offset, (window.height - height) / 2 + offset);
+        if (!visible)
+            openAt((window.width - width) / 2 + offset, (window.height - height) / 2 + offset);
     }
 
     function resolveNoteLink(target) {
@@ -1051,17 +1055,17 @@ LoafPopup {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Math.max(120, Math.min(width / Math.max(0.1, quickLook.mediaAspect), Math.max(120, quickLook.height - 150)))
 
-                    Rectangle {
-                        id: mediaMask
-                        anchors.fill: parent
-                        radius: theme.radiusM
-                        visible: false
-                    }
-
                     Item {
                         id: mediaSurface
                         anchors.fill: parent
-                        visible: false
+                        layer.enabled: true
+                        layer.effect: OpacityMask {
+                            maskSource: Rectangle {
+                                width: mediaSurface.width
+                                height: mediaSurface.height
+                                radius: theme.radiusM
+                            }
+                        }
 
                         Rectangle {
                             anchors.fill: parent
@@ -1097,12 +1101,6 @@ LoafPopup {
                                     quickLook.updateMediaAspect(implicitWidth, implicitHeight);
                             }
                         }
-                    }
-
-                    OpacityMask {
-                        anchors.fill: parent
-                        source: mediaSurface
-                        maskSource: mediaMask
                     }
 
                     MouseArea {
@@ -1726,9 +1724,109 @@ LoafPopup {
             }
         }
 
+        Item {
+            visible: quickLook.isFolder
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            GridView {
+                id: folderGrid
+                anchors.fill: parent
+                anchors.margins: 4
+                clip: true
+                cellWidth: 112
+                cellHeight: 112
+                model: quickLook.info.entries || []
+                boundsBehavior: Flickable.StopAtBounds
+
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                delegate: Item {
+                    id: folderCard
+                    width: folderGrid.cellWidth
+                    height: folderGrid.cellHeight
+
+                    readonly property var entry: modelData
+                    property bool hovered: folderMouse.containsMouse
+
+                    scale: folderMouse.pressed ? 0.94 : (folderMouse.containsMouse ? 1.03 : 1.0)
+                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 4
+                        radius: theme.radiusM
+                        color: folderMouse.containsMouse ? theme.hoverOverlay : "transparent"
+                        visible: folderMouse.containsMouse
+
+                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    }
+
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 8
+
+                        Item {
+                            width: parent.width
+                            height: 56
+
+                            Image {
+                                id: entryThumb
+                                anchors.centerIn: parent
+                                width: 48
+                                height: 48
+                                visible: status === Image.Ready && !entry.is_dir && (entry.image_url || entry.thumb_id)
+                                source: {
+                                    if (entry.is_dir) return "";
+                                    if (entry.image_url) return entry.image_url;
+                                    if (entry.thumb_id) return "image://thumb/" + entry.thumb_id;
+                                    return "";
+                                }
+                                sourceSize.width: 96
+                                sourceSize.height: 96
+                                fillMode: Image.PreserveAspectCrop
+                                smooth: true
+                                asynchronous: true
+                                cache: true
+                            }
+
+                            LoafIcon {
+                                anchors.centerIn: parent
+                                visible: !entryThumb.visible
+                                name: entry.icon || (entry.is_dir ? "folder" : "file")
+                                size: 40
+                                color: entry.is_dir ? theme.primary : theme.textMain
+                            }
+                        }
+
+                        Text {
+                            width: parent.width
+                            text: entry.name || ""
+                            color: theme.textMain
+                            font.pixelSize: theme.fs(11)
+                            font.family: theme.fontFamily
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideMiddle
+                            maximumLineCount: 2
+                            wrapMode: Text.Wrap
+                        }
+                    }
+
+                    MouseArea {
+                        id: folderMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: quickLook.showFor(entry.path, 0)
+                    }
+                }
+            }
+        }
+
         ColumnLayout {
             visible: quickLook.info.kind !== "image" && quickLook.info.kind !== "text" && quickLook.info.kind !== "archive"
-                && !quickLook.hasThumb && !quickLook.isPlayableMedia
+                && !quickLook.hasThumb && !quickLook.isPlayableMedia && !quickLook.isFolder
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 8

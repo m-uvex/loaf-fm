@@ -839,17 +839,15 @@ ApplicationWindow {
     property bool spaceHeldForQuickLook: false
 
     function toggleQuickLook() {
-        var paths = selectedPaths();
-        if (paths.length === 0) {
-            if (quickLook && quickLook.visible)
-                quickLook.close();
+        if (quickLook && quickLook.visible) {
+            quickLook.close();
             return;
         }
+        var paths = selectedPaths();
+        if (paths.length === 0)
+            return;
         var path = activePane.cursorPath || paths[paths.length - 1];
-        if (quickLook && quickLook.visible && quickLook.sourcePath === path)
-            quickLook.close();
-        else
-            window.previewItem(path);
+        window.previewItem(path);
     }
     function saveCurrentTab() {
         var t = tabs[currentTab];
