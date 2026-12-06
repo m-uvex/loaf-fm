@@ -143,13 +143,19 @@ pub fn quick_look(path: &Path) -> QuickLook {
                 });
             }
         }
-        items.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        items.sort_by(|a, b| {
+            b.is_dir
+                .cmp(&a.is_dir)
+                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+        });
         let total = items.len();
         if total > 600 {
             items.truncate(600);
             q.truncated = true;
         }
-        q.note = Message::key(MessageKey::InfoFolderItems).count(total).to_string();
+        q.note = Message::key(MessageKey::InfoFolderItems)
+            .count(total)
+            .to_string();
         q.entries = items;
         return q;
     }
