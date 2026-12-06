@@ -33,7 +33,7 @@ pub struct QuickLook {
 
 pub fn preview_language(ext: &str) -> &'static str {
     match ext {
-        "md" | "markdown" => "markdown",
+        "md" | "markdown" | "mdown" | "mkd" | "mkdn" | "mdwn" | "mdx" | "rmd" | "qmd" => "markdown",
         "rs" => "rust",
         "py" | "pyw" => "python",
         "js" | "mjs" | "cjs" | "ts" | "jsx" | "tsx" => "javascript",

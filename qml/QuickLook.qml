@@ -48,6 +48,7 @@ LoafPopup {
     property real resizeStartHeight: 0
     // Rendered once per open so scrolling never re-runs the highlighter.
     property string previewHtml: ""
+    property var previewProperties: []
 
     readonly property bool isCode: info.language !== undefined
         && info.language !== "" && info.language !== "text"
@@ -293,7 +294,7 @@ LoafPopup {
         moveTo(newX, newY);
     }
 
-    function showFor(path, instanceIndex) {
+    function loadPath(path) {
         stopMedia();
         sourcePath = path;
         var raw = "{}";
@@ -319,8 +320,83 @@ LoafPopup {
         aspectRetry.running = isVideo;
         if (isPlayableMedia)
             fitMediaWindow();
+    }
+
+    function showFor(path, instanceIndex) {
+        loadPath(path);
         var offset = (instanceIndex % 8) * 28;
         openAt((window.width - width) / 2 + offset, (window.height - height) / 2 + offset);
+    }
+
+    function resolveNoteLink(target) {
+        var name = String(target || "");
+        if (name.length === 0) return "";
+        var dir = String(sourcePath || "");
+        var slash = dir.lastIndexOf("/");
+        dir = slash >= 0 ? dir.substring(0, slash) : "";
+        var candidates = [];
+        if (name.charAt(0) === "/") {
+            candidates.push(name);
+        } else {
+            candidates.push(dir + "/" + name);
+            if (!/\.[A-Za-z0-9]+$/.test(name)) {
+                candidates.push(dir + "/" + name + ".md");
+                candidates.push(dir + "/" + name + ".markdown");
+                candidates.push(dir + "/" + name + ".txt");
+            }
+        }
+        for (var i = 0; i < candidates.length; i++) {
+            var p = candidates[i];
+            try {
+                if (core.quick_look(p)) {
+                    var infoRaw = core.quick_look(p);
+                    var q = JSON.parse(infoRaw || "{}");
+                    if (q.kind && q.kind !== "none")
+                        return p;
+                }
+            } catch (e) {}
+        }
+        // Fallback to same-dir .md path even if stat check was inconclusive.
+        if (name.charAt(0) !== "/") {
+            if (/\.[A-Za-z0-9]+$/.test(name))
+                return dir + "/" + name;
+            return dir + "/" + name + ".md";
+        }
+        return name;
+    }
+
+    function openLink(link) {
+        var raw = String(link || "");
+        if (raw.indexOf("obsidian://") === 0) {
+            var target = decodeURIComponent(raw.substring("obsidian://".length));
+            var hash = target.indexOf("#");
+            if (hash >= 0) target = target.substring(0, hash);
+            var resolved = resolveNoteLink(target);
+            if (resolved.length > 0)
+                loadPath(resolved);
+            return;
+        }
+        if (raw.indexOf("http://") === 0 || raw.indexOf("https://") === 0 || raw.indexOf("mailto:") === 0) {
+            Qt.openUrlExternally(raw);
+            return;
+        }
+        if (raw.indexOf("file://") === 0) {
+            loadPath(decodeURIComponent(raw.replace(/^file:\/\//, "")));
+            return;
+        }
+        if (raw.charAt(0) === "/" || /^[A-Za-z]:[\\/]/.test(raw)) {
+            loadPath(raw);
+            return;
+        }
+        // Relative link (e.g. other-note.md) - resolve next to current file.
+        var dir = String(sourcePath || "");
+        var slash = dir.lastIndexOf("/");
+        dir = slash >= 0 ? dir.substring(0, slash) : "";
+        var resolvedRel = resolveNoteLink(raw);
+        if (resolvedRel.length > 0)
+            loadPath(resolvedRel);
+        else if (dir.length > 0)
+            loadPath(dir + "/" + raw);
     }
 
     function raiseToFront() {
@@ -414,79 +490,388 @@ LoafPopup {
         return out;
     }
 
-    function renderMarkdownInline(escaped) {
-        var out = escaped;
-        out = out.replace(/`([^`]+)`/g, "<font color=\"" + theme.primary + "\"><i>$1</i></font>");
-        out = out.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
-        out = out.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
-        out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,
-            "<font color=\"" + theme.primary + "\" underline=\"single\">$1</font>");
+    function escapeForMd(text) {
+        var s = String(text);
+        s = s.replace(/&(?!(?:amp|lt|gt|quot|nbsp|#\d+|#x[0-9a-fA-F]+);)/g, "&amp;");
+        // Allow HTML tags through, but escape stray angle brackets.
+        s = s.replace(/<(?!\/?[A-Za-z][A-Za-z0-9-]*(?:\s[^>]*)?\/?>)/g, "&lt;");
+        return s;
+    }
+
+    function mdInline(text) {
+        var out = escapeForMd(text);
+        out = out.replace(/!\[\[([^\]|#]+)(#[^\]|]+)?(?:\|([^\]]+))?\]\]/g, function(_, target, anchor, alias) {
+            var name = alias || (target + (anchor || ""));
+            return "<font color=\"" + theme.primary + "\">" + escapeHtml(name) + "</font>";
+        });
+        out = out.replace(/\[\[([^\]|#]+)(#[^\]|]+)?(?:\|([^\]]+))?\]\]/g, function(_, target, anchor, alias) {
+            var name = alias || (target + (anchor || ""));
+            var href = "obsidian://" + encodeURIComponent(String(target)) + (anchor ? encodeURIComponent(String(anchor)) : "");
+            return "<a href=\"" + href + "\" style=\"color:" + theme.primary + "; text-decoration:underline;\">" + escapeHtml(name) + "</a>";
+        });
+        out = out.replace(/`([^`\n]+)`/g, function(_, code) {
+            return "<font face=\"" + theme.monoFont + "\" color=\"" + theme.primary + "\">" + escapeHtml(code) + "</font>";
+        });
+        out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function(_, alt) {
+            return "<font color=\"" + theme.textMuted + "\">[" + escapeHtml(alt || "image") + "]</font>";
+        });
+        out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function(_, label, url) {
+            var safeUrl = escapeHtml(url);
+            return "<a href=\"" + safeUrl + "\" style=\"color:" + theme.primary + "; text-decoration:underline;\">" + escapeForMd(label) + "</a>";
+        });
+        out = out.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
+        out = out.replace(/__([^_\n]+)__/g, "<b>$1</b>");
+        out = out.replace(/~~([^~\n]+)~~/g, "<s>$1</s>");
+        out = out.replace(/==([^=\n]+)==/g, "<font color=\"" + theme.primary + "\"><u>$1</u></font>");
+        out = out.replace(/(^|[^\*])\*([^*\n]+)\*(?!\*)/g, "$1<i>$2</i>");
+        out = out.replace(/(^|[^_])_([^_\n]+)_(?!_)/g, "$1<i>$2</i>");
+        out = out.replace(/(^|[\s(])#([A-Za-z0-9_\-\/]+)/g, "$1<font color=\"" + theme.secondary + "\">#$2</font>");
         return out;
     }
 
+    function mdHeadingSize(level) {
+        var sizes = [24, 20, 17, 15, 14, 13];
+        var idx = Math.max(1, Math.min(6, level)) - 1;
+        return theme.fs(sizes[idx]);
+    }
+
+    function mdTableRow(line) {
+        var cells = String(line).trim();
+        if (cells.charAt(0) === "|") cells = cells.substring(1);
+        if (cells.charAt(cells.length - 1) === "|") cells = cells.substring(0, cells.length - 1);
+        return cells.split("|").map(function(c) { return c.trim(); });
+    }
+
+    function mdIsTableSep(line) {
+        var trimmed = String(line).trim();
+        if (trimmed.indexOf("|") === -1 || trimmed.indexOf("-") === -1) return false;
+        var cells = mdTableRow(trimmed);
+        if (cells.length === 0) return false;
+        var ok = 0;
+        for (var i = 0; i < cells.length; i++) {
+            if (/^:?-+:?$/.test(cells[i]))
+                ok++;
+        }
+        return ok > 0 && ok === cells.length;
+    }
+
+    function mdIsTableLine(line) {
+        var t = String(line).trim();
+        return t.indexOf("|") !== -1;
+    }
+
+    function parseFrontmatterLines(lines, from, to) {
+        var props = [];
+        var current = null;
+        for (var i = from; i <= to; i++) {
+            var line = lines[i];
+            var m = /^([A-Za-z0-9_\- ]+):\s*(.*)$/.exec(line);
+            if (m) {
+                var key = m[1].trim();
+                var val = m[2].trim();
+                var isList = false;
+                var values = [];
+                if (val === "") {
+                    // may be followed by list items
+                } else if (val.charAt(0) === "[" && val.charAt(val.length - 1) === "]") {
+                    values = val.slice(1, -1).split(",").map(function(s) { return s.trim().replace(/^["']|["']$/g, ""); }).filter(function(s) { return s.length > 0; });
+                    isList = values.length > 1;
+                    val = values.join(", ");
+                } else {
+                    val = val.replace(/^["']|["']$/g, "");
+                }
+                current = { key: key, value: val, values: values, kind: "text" };
+                if (/^(true|false)$/i.test(val)) current.kind = "checkbox";
+                if (/^\d{4}-\d{2}-\d{2}/.test(val)) current.kind = "date";
+                if (isList || values.length > 1) current.kind = "list";
+                props.push(current);
+                continue;
+            }
+            var li = /^\s*-\s+(.*)$/.exec(line);
+            if (li && current) {
+                var item = li[1].trim().replace(/^["']|["']$/g, "");
+                if (item.length > 0) {
+                    current.values.push(item);
+                    current.value = current.values.join(", ");
+                    current.kind = current.values.length > 1 ? "list" : current.kind;
+                }
+            }
+        }
+        // detect list kind for single-item lists that were started as empty key:
+        for (var j = 0; j < props.length; j++) {
+            if (props[j].values.length === 1 && props[j].value === props[j].values[0] && props[j].kind === "text")
+                props[j].kind = "text";
+            if (props[j].values.length > 0 && props[j].kind !== "checkbox" && props[j].kind !== "date")
+                props[j].kind = props[j].values.length > 1 ? "list" : (props[j].values.length === 1 ? "pill" : props[j].kind);
+            if (props[j].values.length === 0 && props[j].value.length > 0 && /^(true|false)$/i.test(props[j].value))
+                props[j].kind = "checkbox";
+            if (props[j].values.length === 0 && /^\d{4}-\d{2}-\d{2}/.test(props[j].value))
+                props[j].kind = "date";
+        }
+        return props;
+    }
+
+    function parseFrontmatter(src) {
+        var text = String(src).replace(/\r\n/g, "\n");
+        text = text.replace(/%%[\s\S]*?%%/g, "");
+        var lines = text.split("\n");
+        if (lines.length === 0 || lines[0].trim() !== "---")
+            return { properties: [], body: text };
+        var end = -1;
+        for (var fi = 1; fi < lines.length; fi++) {
+            if (lines[fi].trim() === "---") { end = fi; break; }
+        }
+        if (end <= 0)
+            return { properties: [], body: text };
+        return {
+            properties: parseFrontmatterLines(lines, 1, end - 1),
+            body: lines.slice(end + 1).join("\n")
+        };
+    }
+
     function renderMarkdown(src) {
-        var lines = src.split("\n");
+        var text = String(src).replace(/\r\n/g, "\n");
+        // Strip Obsidian comments.
+        text = text.replace(/%%[\s\S]*?%%/g, "");
+        var lines = text.split("\n");
+        var start = 0;
         var html = "";
         var inCode = false;
-        var headingColor = theme.primary;
-        for (var i = 0; i < lines.length; ++i) {
+        var codeLang = "";
+        var codeLines = [];
+        var inList = false;
+        var listType = "";
+
+        function closeList() {
+            if (!inList) return;
+            html += listType === "ol" ? "</ol>" : "</ul>";
+            inList = false;
+            listType = "";
+        }
+
+        function openList(type) {
+            if (inList && listType === type) return;
+            closeList();
+            listType = type;
+            inList = true;
+            html += type === "ol" ? "<ol style=\"margin-top:4px; margin-bottom:4px;\">" : "<ul style=\"margin-top:4px; margin-bottom:4px;\">";
+        }
+
+        function flushCode() {
+            var rendered = [];
+            for (var ci = 0; ci < codeLines.length; ci++) {
+                var cl = escapeHtml(codeLines[ci]);
+                var lead = cl.match(/^ */);
+                if (lead && lead[0].length > 0)
+                    cl = "&nbsp;".repeat(lead[0].length) + cl.substring(lead[0].length);
+                rendered.push(cl);
+            }
+            var langLabel = codeLang ? ("<tr><td bgcolor=\"" + theme.surfaceContainerHigh + "\" cellpadding=\"6\">"
+                + "<font color=\"" + theme.textMuted + "\" size=\"" + theme.fs(10) + "\" face=\"" + theme.monoFont + "\">"
+                + escapeHtml(codeLang) + "</font></td></tr>") : "";
+            html += "<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-top:6px; margin-bottom:8px;\">"
+                + langLabel
+                + "<tr><td bgcolor=\"" + theme.surfaceContainer + "\">"
+                + "<table width=\"100%\" cellpadding=\"10\" cellspacing=\"0\"><tr><td>"
+                + "<font face=\"" + theme.monoFont + "\" color=\"" + theme.textMain + "\" size=\"" + theme.fs(12) + "\">"
+                + rendered.join("<br>") + "</font></td></tr></table>"
+                + "</td></tr></table>";
+            codeLines = [];
+            codeLang = "";
+        }
+
+        for (var i = start; i < lines.length; ++i) {
             var line = lines[i];
             var trimmed = line.trim();
 
-            if (/^```/.test(trimmed)) {
-                inCode = !inCode;
-                html += span(theme.outline, trimmed) + "<br>";
+            if (/^(```|~~~)/.test(trimmed)) {
+                if (inCode) {
+                    inCode = false;
+                    flushCode();
+                } else {
+                    closeList();
+                    inCode = true;
+                    codeLang = trimmed.replace(/^(```|~~~)\s*/, "");
+                    codeLines = [];
+                }
                 continue;
             }
             if (inCode) {
-                html += span(theme.secondaryContainerFg, line) + "<br>";
+                codeLines.push(line);
                 continue;
             }
+
+            // Table
+            if (mdIsTableLine(trimmed) && i + 1 < lines.length && mdIsTableSep(lines[i + 1])) {
+                closeList();
+                var headers = mdTableRow(line);
+                i += 2; // skip header + separator
+                html += "<table cellpadding=\"5\" cellspacing=\"0\" border=\"1\" style=\"margin-top:6px; margin-bottom:6px;\">";
+                html += "<tr>";
+                for (var h = 0; h < headers.length; h++)
+                    html += "<th align=\"left\"><font color=\"" + theme.textMuted + "\"><b>" + mdInline(headers[h]) + "</b></font></th>";
+                html += "</tr>";
+                while (i < lines.length && mdIsTableLine(lines[i]) && !mdIsTableSep(lines[i])) {
+                    var row = mdTableRow(lines[i]);
+                    html += "<tr>";
+                    for (var c = 0; c < headers.length; c++) {
+                        var cell = c < row.length ? row[c] : "";
+                        html += "<td valign=\"top\"><font color=\"" + theme.textMain + "\">" + mdInline(cell) + "</font></td>";
+                    }
+                    html += "</tr>";
+                    i++;
+                }
+                i--;
+                html += "</table>";
+                continue;
+            }
+
             if (trimmed.length === 0) {
-                html += "<br>";
+                closeList();
+                html += "<div style=\"margin-top:6px;\"></div>";
                 continue;
             }
+
             var heading = /^(#{1,6})\s+(.*)$/.exec(trimmed);
             if (heading) {
+                closeList();
                 var level = heading[1].length;
-                html += "<font color=\"" + headingColor + "\" weight=\"bold\" size=\""
-                    + (20 - level * 2) + "\">" + renderMarkdownInline(escapeHtml(heading[2])) + "</font><br>";
+                var headingText = heading[2].replace(/\s+#+\s*$/, "");
+                html += "<div style=\"margin-top:" + (level <= 2 ? 10 : 6) + "px; margin-bottom:4px;\">"
+                    + "<font color=\"" + theme.primary + "\" size=\"" + mdHeadingSize(level) + "\"><b>"
+                    + mdInline(headingText) + "</b></font></div>";
                 continue;
             }
+
             if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
-                html += span(theme.outline, "──────────") + "<br>";
+                closeList();
+                html += "<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-top:10px; margin-bottom:10px;\">"
+                    + "<tr><td bgcolor=\"" + theme.outlineAlpha(theme.separator) + "\" height=\"1\">"
+                    + "<font size=\"1\">&nbsp;</font></td></tr></table>";
                 continue;
             }
-            if (/^>\s?/.test(trimmed)) {
-                html += span(theme.textMuted, "│ " + renderMarkdownInline(escapeHtml(trimmed.replace(/^>\s?/, "")))) + "<br>";
+
+            // Obsidian callout / blockquote
+            var quote = /^>\s?(.*)$/.exec(line);
+            if (quote) {
+                closeList();
+                var qtext = quote[1];
+                var callout = /^\[!([A-Za-z]+)\]([+-]?)\s*(.*)$/.exec(qtext.trim());
+                if (callout) {
+                    var kind = callout[1].toLowerCase();
+                    var title = callout[3] || (kind.charAt(0).toUpperCase() + kind.slice(1));
+                    var cColor = theme.primary;
+                    if (kind === "warning" || kind === "caution" || kind === "attention") cColor = theme.warning;
+                    if (kind === "danger" || kind === "error" || kind === "bug" || kind === "failure") cColor = theme.danger;
+                    if (kind === "success" || kind === "tip" || kind === "done" || kind === "check") cColor = theme.success;
+                    if (kind === "note" || kind === "info" || kind === "abstract" || kind === "summary" || kind === "tldr") cColor = theme.primary;
+                    if (kind === "example" || kind === "question" || kind === "quote") cColor = theme.secondary;
+                    html += "<table width=\"100%\" cellpadding=\"8\" cellspacing=\"0\" style=\"margin-top:6px; margin-bottom:6px;\"><tr>"
+                        + "<td width=\"4\" bgcolor=\"" + cColor + "\"></td>"
+                        + "<td bgcolor=\"" + theme.surfaceContainer + "\"><font color=\"" + cColor + "\"><b>" + escapeHtml(title) + "</b></font>";
+                    // consume following quote lines
+                    while (i + 1 < lines.length && /^>\s?/.test(lines[i + 1])) {
+                        i++;
+                        var nextQ = lines[i].replace(/^>\s?/, "");
+                        if (nextQ.trim().length === 0)
+                            html += "<div style=\"margin-top:4px;\"></div>";
+                        else
+                            html += "<div><font color=\"" + theme.textMain + "\">" + mdInline(nextQ) + "</font></div>";
+                    }
+                    html += "</td></tr></table>";
+                    continue;
+                }
+                var quoteLines = [mdInline(qtext)];
+                while (i + 1 < lines.length && /^>\s?/.test(lines[i + 1])) {
+                    i++;
+                    var nq = lines[i].replace(/^>\s?/, "");
+                    if (nq.trim().length === 0)
+                        quoteLines.push("");
+                    else
+                        quoteLines.push(mdInline(nq));
+                }
+                var quoteBody = "";
+                for (var qi = 0; qi < quoteLines.length; qi++) {
+                    if (quoteLines[qi].length === 0)
+                        quoteBody += "<div style=\"margin-top:4px;\"></div>";
+                    else
+                        quoteBody += "<div><font color=\"" + theme.textMuted + "\">" + quoteLines[qi] + "</font></div>";
+                }
+                html += "<table width=\"100%\" cellpadding=\"6\" cellspacing=\"0\" style=\"margin-top:4px; margin-bottom:4px;\"><tr>"
+                    + "<td width=\"3\" bgcolor=\"" + theme.outline + "\"></td>"
+                    + "<td>" + quoteBody + "</td></tr></table>";
                 continue;
             }
-            var bullet = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(line);
+
+            // Task list
+            var task = /^(\s*)[-*+]\s+\[([ xX])\]\s+(.*)$/.exec(line);
+            if (task) {
+                openList("ul");
+                var checked = task[2].toLowerCase() === "x";
+                var box = checked ? "☑" : "☐";
+                var taskText = mdInline(task[3]);
+                if (checked)
+                    taskText = "<s><font color=\"" + theme.textMuted + "\">" + taskText + "</font></s>";
+                html += "<li><font color=\"" + (checked ? theme.success : theme.textMuted) + "\">" + box + "</font> " + taskText + "</li>";
+                continue;
+            }
+
+            // Unordered list
+            var bullet = /^(\s*)[-*+]\s+(.*)$/.exec(line);
             if (bullet) {
-                var pad = bullet[1].length > 0 ? "&nbsp;".repeat(Math.min(bullet[1].length, 8)) : "";
-                var marker = /^\d/.test(bullet[2]) ? bullet[2] + " " : "• ";
-                html += pad + span(theme.primary, marker) + renderMarkdownInline(escapeHtml(bullet[3])) + "<br>";
+                openList("ul");
+                var indent = Math.floor(bullet[1].length / 2);
+                var pad = indent > 0 ? " style=\"margin-left:" + (indent * 14) + "px;\"" : "";
+                html += "<li" + pad + ">" + mdInline(bullet[2]) + "</li>";
                 continue;
             }
-            html += renderMarkdownInline(escapeHtml(line)) + "<br>";
+
+            // Ordered list
+            var ordered = /^(\s*)\d+[.)]\s+(.*)$/.exec(line);
+            if (ordered) {
+                openList("ol");
+                html += "<li>" + mdInline(ordered[2]) + "</li>";
+                continue;
+            }
+
+            closeList();
+            html += "<p style=\"margin-top:2px; margin-bottom:6px;\">" + mdInline(line) + "</p>";
         }
+
+        closeList();
+        if (inCode)
+            flushCode();
         return html;
     }
 
+    function codeToHtml(text, language) {
+        var highlighted = (text.length > 65536 || theme.lowPower)
+            ? escapeHtml(text)
+            : highlightCode(text, language || "text");
+        var lines = highlighted.split("\n");
+        for (var i = 0; i < lines.length; i++) {
+            var lead = lines[i].match(/^ */);
+            if (lead && lead[0].length > 0)
+                lines[i] = "&nbsp;".repeat(lead[0].length) + lines[i].substring(lead[0].length);
+        }
+        return lines.join("<br>");
+    }
+
     function buildPreviewHtml() {
-        if (!info || (info.kind !== "text" && info.kind !== "archive"))
+        if (!info || (info.kind !== "text" && info.kind !== "archive")) {
+            previewProperties = [];
             return "";
-        if (info.language === "markdown")
-            return renderMarkdown(String(info.text || ""));
+        }
         var text = String(info.text || "");
-        if (info.kind === "archive")
-            return "<pre style=\"margin:0px\">" + escapeHtml(text) + "</pre>";
-        if (!isCode)
-            return escapeHtml(text);
-        // Highlighting runs in JS on the UI thread: keep it bounded.
-        if (text.length > 65536 || theme.lowPower)
-            return "<pre style=\"margin:0px\">" + escapeHtml(text) + "</pre>";
-        return "<pre style=\"margin:0px\">" + highlightCode(text, info.language) + "</pre>";
+        if (info.language === "markdown") {
+            var parsed = parseFrontmatter(text);
+            previewProperties = parsed.properties || [];
+            return renderMarkdown(parsed.body);
+        }
+        previewProperties = [];
+        if (info.kind === "archive" || isCode)
+            return codeToHtml(text, info.language);
+        return escapeHtml(text).replace(/\n/g, "<br>");
     }
 
     MediaPlayer {
@@ -1154,25 +1539,190 @@ LoafPopup {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            contentWidth: Math.max(width, previewText.implicitWidth + 24)
-            contentHeight: Math.max(height, previewText.implicitHeight + 24)
+            contentWidth: width
+            contentHeight: Math.max(height, contentCol.implicitHeight + 24)
             boundsBehavior: Flickable.StopAtBounds
 
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-            ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
 
-            Text {
-                id: previewText
+            Column {
+                id: contentCol
                 x: 12
                 y: 12
-                text: quickLook.previewHtml
-                textFormat: Text.RichText
-                color: theme.textMain
-                font.pixelSize: theme.fs(13)
-                wrapMode: quickLook.isCode && !quickLook.isMarkdown ? Text.NoWrap : Text.Wrap
-                width: quickLook.isCode && !quickLook.isMarkdown
-                    ? implicitWidth
-                    : previewFlick.width - 24
+                width: previewFlick.width - 24
+                spacing: 10
+
+                Rectangle {
+                    id: propertiesCard
+                    visible: quickLook.previewProperties.length > 0
+                    width: parent.width
+                    radius: theme.radiusM
+                    color: theme.surfaceContainerLow
+                    border.color: theme.outlineAlpha(theme.borderSubtle)
+                    border.width: 1
+                    implicitHeight: propsCol.implicitHeight + 16
+
+                    Column {
+                        id: propsCol
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 10
+                        spacing: 8
+
+                        Text {
+                            text: qsTr("Properties")
+                            color: theme.textMuted
+                            font.pixelSize: theme.fs(10)
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: 0.4
+                        }
+
+                        Repeater {
+                            model: quickLook.previewProperties
+
+                            RowLayout {
+                                width: propsCol.width
+                                spacing: 12
+
+                                Text {
+                                    Layout.preferredWidth: Math.max(84, propsCol.width * 0.3)
+                                    Layout.alignment: Qt.AlignTop
+                                    text: modelData.key || ""
+                                    color: theme.textMuted
+                                    font.pixelSize: theme.fs(11)
+                                    elide: Text.ElideRight
+                                }
+
+                                Loader {
+                                    Layout.fillWidth: true
+                                    Layout.alignment: Qt.AlignVCenter
+                                    sourceComponent: (modelData.kind === "checkbox") ? checkboxValue
+                                        : (modelData.kind === "date") ? dateValue
+                                        : (modelData.kind === "list" || modelData.kind === "pill") ? listValue
+                                        : textValue
+
+                                    property var prop: modelData
+
+                                    Component {
+                                        id: textValue
+                                        Text {
+                                            width: parent ? parent.width : implicitWidth
+                                            text: (prop.value && prop.value.length > 0) ? prop.value : "—"
+                                            color: (prop.value && prop.value.length > 0) ? theme.textMain : theme.textMuted
+                                            font.pixelSize: theme.fs(12)
+                                            wrapMode: Text.Wrap
+                                        }
+                                    }
+
+                                    Component {
+                                        id: checkboxValue
+                                        Row {
+                                            spacing: 8
+                                            Rectangle {
+                                                width: 16
+                                                height: 16
+                                                radius: Math.min(height / 2, theme.radiusS)
+                                                color: String(prop.value).toLowerCase() === "true" ? theme.primary : "transparent"
+                                                border.color: String(prop.value).toLowerCase() === "true" ? theme.primary : theme.outline
+                                                border.width: 1
+                                                LoafIcon {
+                                                    anchors.centerIn: parent
+                                                    visible: String(prop.value).toLowerCase() === "true"
+                                                    name: "check"
+                                                    size: 10
+                                                    color: theme.primaryFg
+                                                }
+                                            }
+                                            Text {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: String(prop.value).toLowerCase() === "true" ? qsTr("Yes") : qsTr("No")
+                                                color: theme.textMuted
+                                                font.pixelSize: theme.fs(11)
+                                            }
+                                        }
+                                    }
+
+                                    Component {
+                                        id: dateValue
+                                        Rectangle {
+                                            implicitWidth: dateRow.implicitWidth + 12
+                                            implicitHeight: 22
+                                            radius: Math.min(height / 2, theme.radiusM)
+                                            color: theme.surfaceContainerHigh
+                                            border.color: theme.outlineAlpha(theme.borderSubtle)
+                                            border.width: 1
+
+                                            Row {
+                                                id: dateRow
+                                                anchors.centerIn: parent
+                                                spacing: 6
+                                                LoafIcon {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    name: "calendar-blank"
+                                                    size: 11
+                                                    color: theme.textMuted
+                                                }
+                                                Text {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: prop.value || "—"
+                                                    color: theme.textMain
+                                                    font.pixelSize: theme.fs(11)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Component {
+                                        id: listValue
+                                        Flow {
+                                            width: parent ? parent.width : 0
+                                            spacing: 6
+                                            Repeater {
+                                                model: (prop.values && prop.values.length > 0) ? prop.values : ((prop.value && prop.value.length > 0) ? [prop.value] : [])
+                                                Rectangle {
+                                                    implicitWidth: pillText.implicitWidth + 12
+                                                    implicitHeight: 22
+                                                    radius: Math.min(height / 2, theme.radiusM)
+                                                    color: theme.surfaceContainerHigh
+                                                    border.color: theme.outlineAlpha(theme.borderSubtle)
+                                                    border.width: 1
+                                                    Text {
+                                                        id: pillText
+                                                        anchors.centerIn: parent
+                                                        text: String(modelData)
+                                                        color: theme.textMain
+                                                        font.pixelSize: theme.fs(11)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    id: previewText
+                    width: parent.width
+                    visible: quickLook.previewHtml.length > 0
+                    text: quickLook.previewHtml
+                    textFormat: Text.RichText
+                    color: theme.textMain
+                    font.pixelSize: theme.fs(13)
+                    font.family: (quickLook.isCode || quickLook.info.kind === "archive") && !quickLook.isMarkdown
+                        ? theme.monoFont : theme.fontFamily
+                    wrapMode: Text.Wrap
+                    lineHeight: quickLook.isMarkdown ? 1.35 : 1.2
+                    onLinkActivated: function(link) { quickLook.openLink(link) }
+
+                    HoverHandler {
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        cursorShape: previewText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    }
+                }
             }
         }
 
