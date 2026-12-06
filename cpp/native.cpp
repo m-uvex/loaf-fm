@@ -719,6 +719,27 @@ protected:
                     if (targetAxis == Axis::None)
                         return false;
 
+                    // --- Scroll acceleration ---
+                    // Detect rapid wheel events in the same direction (free-spin mouse wheels).
+                    // Each event arrives ~1-4ms apart when spinning fast. Chain them to multiply delta.
+                    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+                    const qint64 dt = now - m_lastWheelTime;
+                    const bool sameDirection = (delta > 0 && m_lastWheelDelta > 0) || (delta < 0 && m_lastWheelDelta < 0);
+
+                    if (dt <= kAccelWindowMs && sameDirection && m_lastWheelDelta != 0.0) {
+                        // Rapid same-direction event: grow acceleration factor
+                        m_accelFactor = std::min(m_accelFactor * kAccelGrowth, kAccelMaxFactor);
+                    } else {
+                        // Direction changed or too much time passed: reset to base
+                        m_accelFactor = kAccelBaseFactor;
+                    }
+                    m_lastWheelTime = now;
+                    m_lastWheelDelta = delta;
+
+                    // Apply acceleration to the delta
+                    delta *= m_accelFactor;
+                    // --- End scroll acceleration ---
+
                     // Touchpad gestures, pixel deltas and disabled animation scroll immediately.
                     if (isContinuous || !m_native->animate()) {
                         cancelAnimation();
@@ -792,6 +813,18 @@ protected:
 
 private:
     enum class Axis { None, X, Y };
+
+    // Scroll acceleration: tracks rapid wheel events in the same direction.
+    // When user spins the wheel fast (e.g., Logitech MX Master free-spin mode),
+    // each event arrives ~1-4ms apart. We detect this and multiply the delta.
+    static constexpr int kAccelWindowMs = 60;      // Max time between events to chain acceleration
+    static constexpr qreal kAccelBaseFactor = 1.0; // Base multiplier
+    static constexpr qreal kAccelMaxFactor = 8.0;  // Cap multiplier at 8x
+    static constexpr qreal kAccelGrowth = 1.35;    // Multiply factor per rapid event
+
+    qint64 m_lastWheelTime = 0;          // Timestamp of last wheel event (ms)
+    qreal m_lastWheelDelta = 0.0;        // Delta of last wheel event (for direction)
+    qreal m_accelFactor = kAccelBaseFactor; // Current acceleration multiplier
 
     static qreal getMinOffset(QQuickItem *item, Axis axis)
     {
