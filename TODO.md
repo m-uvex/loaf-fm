@@ -9,11 +9,14 @@ Legend: `[x]` done, `[~]` partial / missing a piece, `[ ]` not started
 ## Release Plan
 
 ### 0.5.1 — Properties dialog rebuild
-- [ ] **Redesigned Properties dialog** for files and folders.
-- [ ] **More info**: size on disk, item/folder counts, owner and group, permissions editor, created/modified/accessed times, MIME type, symlink target, checksums, EXIF and media metadata (duration, resolution, codec, bitrate).
-- [ ] **Icon editing**: pick a custom icon or image for a file or folder, stored as the GIO `metadata::custom-icon` attribute so Nautilus and Dolphin show it too; reset to default.
+- [x] **Redesigned Properties dialog** for files and folders.
+- [x] **More info**: size on disk, item/folder counts, owner and group, permissions editor, created/modified/accessed times, MIME type, symlink target, checksums, EXIF and media metadata (duration, resolution, codec, bitrate).
+- [x] **Icon editing**: pick a custom icon or image for a file or folder, stored as the GIO `metadata::custom-icon` attribute so Nautilus and Dolphin show it too; reset to default.
 
-### 0.5.2 — Quick View formats
+### 0.5.2 — Hotfix: Ubuntu .deb dependency fix
+- [x] Fixed `qml6-module-qtquick-templates2` → `qml6-module-qtquick-templates` dependency for Ubuntu/Debian compatibility.
+
+### 0.5.3 — Quick View formats
 Each format is its own viewer component so 0.6 can reuse it.
 - [ ] **PDF**: page rendering with scrolling and page count.
 - [ ] **Video and GIF**: playable, with seek bar and mute.
