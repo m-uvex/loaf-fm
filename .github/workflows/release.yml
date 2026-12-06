@@ -22,6 +22,29 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine version from tag
+        id: version
+        run: |
+          if [ -n "${{ github.event.inputs.tag_name }}" ]; then
+            TAG="${{ github.event.inputs.tag_name }}"
+          else
+            TAG="${GITHUB_REF#refs/tags/}"
+          fi
+          # Strip 'v' prefix: v0.5.2 -> 0.5.2
+          VERSION="${TAG#v}"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+
+      - name: Update Cargo.toml version
+        run: |
+          sed -i "s/^version = \".*\"/version = \"${{ steps.version.outputs.version }}\"/" Cargo.toml
+
+      - name: Update flake.nix version
+        run: |
+          sed -i "s/version = \".*\"/version = \"${{ steps.version.outputs.version }}\"/" flake.nix
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -71,14 +94,7 @@ jobs:
       - name: Determine tag name
         id: tag
         run: |
-          if [ -n "${{ github.event.inputs.tag_name }}" ]; then
-            echo "tag=${{ github.event.inputs.tag_name }}" >> $GITHUB_OUTPUT
-          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
-          else
-            VERSION=$(grep -m1 '^version = ' Cargo.toml | cut -d '"' -f2)
-            echo "tag=v${VERSION}" >> $GITHUB_OUTPUT
-          fi
+          echo "tag=${{ steps.version.outputs.tag }}" >> $GITHUB_OUTPUT
 
       - name: Create GitHub Release and Upload Assets
         uses: softprops/action-gh-release@v2
