@@ -85,6 +85,69 @@ impl Filter {
                 .iter()
                 .all(|pattern| pattern.kind == FilterKind::Glob && pattern.pattern == "*")
     }
+
+    /// Concrete file extensions (lowercased, with leading `.`) extracted from
+    /// glob patterns, preserving order and deduplicating. Catch-all patterns
+    /// (`*`, `*.*`) and complex wildcards yield nothing.
+    pub fn extensions(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for pattern in &self.patterns {
+            if pattern.kind != FilterKind::Glob {
+                continue;
+            }
+            if let Some(ext) = glob_extension(&pattern.pattern) {
+                if !out.contains(&ext) {
+                    out.push(ext);
+                }
+            }
+        }
+        out
+    }
+}
+
+/// Extracts a literal `.ext` (or compound `.tar.gz`) suffix from a normalized,
+/// lowercased glob pattern such as `*.png` or Chromium's `*.[pP][nN][gG]`.
+fn glob_extension(pattern: &str) -> Option<String> {
+    let rest = pattern.strip_prefix("*.")?;
+    if rest.is_empty() {
+        return None;
+    }
+    let mut suffix = String::with_capacity(rest.len());
+    let mut chars = rest.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '*' | '?' | '/' | '\0' | ']' => return None,
+            '[' => {
+                // Accept single-character case-folding classes like `[bb]`
+                // (originating from Chromium's `[bB]`), reject ranges/negations.
+                let mut class_char: Option<char> = None;
+                let mut closed = false;
+                for c in chars.by_ref() {
+                    if c == ']' {
+                        closed = true;
+                        break;
+                    }
+                    if matches!(c, '!' | '^' | '-' | '*' | '?' | '/' | '\0') {
+                        return None;
+                    }
+                    match class_char {
+                        None => class_char = Some(c),
+                        Some(prev) if prev == c => {}
+                        Some(_) => return None,
+                    }
+                }
+                if !closed {
+                    return None;
+                }
+                suffix.push(class_char?);
+            }
+            _ => suffix.push(ch),
+        }
+    }
+    if suffix.is_empty() || suffix.starts_with('.') || suffix.ends_with('.') {
+        return None;
+    }
+    Some(format!(".{suffix}"))
 }
 
 /// Apps occasionally send regex-flavored patterns instead of shell globs
@@ -239,5 +302,39 @@ mod tests {
         assert!(Filter::from_json(&json!({"name": "X", "patterns": [["regex", "a"]]})).is_none());
         assert!(Filter::from_json(&json!({"name": "X", "patterns": [["glob"]]})).is_none());
         assert!(Filter::from_json(&json!("a string")).is_none());
+    }
+
+    #[test]
+    fn extensions_extracts_globs_compound_and_chromium_brackets() {
+        let f = filter(
+            "Images",
+            &[("glob", "*.PNG"), ("glob", "*.jpg"), ("glob", "*.png")],
+        );
+        assert_eq!(f.extensions(), vec![".png", ".jpg"]);
+
+        let archive = filter("Tarball", &[("glob", "*.tar.gz")]);
+        assert_eq!(archive.extensions(), vec![".tar.gz"]);
+
+        let chromium = filter("Bin", &[("glob", "*.[bB][iI][nN]")]);
+        assert_eq!(chromium.extensions(), vec![".bin"]);
+
+        let regex_glob = filter("Pdf", &[("glob", ".*\\.pdf")]);
+        assert_eq!(regex_glob.extensions(), vec![".pdf"]);
+
+        let catch_all = filter("All", &[("glob", "*"), ("glob", "*.*"), ("glob", ".*")]);
+        assert!(catch_all.extensions().is_empty());
+
+        let wild = filter(
+            "Wild",
+            &[
+                ("glob", "*.p?g"),
+                ("glob", "*.[a-z]pg"),
+                ("glob", "*.[!a]pg"),
+                ("glob", ".hidden"),
+                ("glob", "foo*.txt"),
+                ("glob", "*.."),
+            ],
+        );
+        assert!(wild.extensions().is_empty());
     }
 }
