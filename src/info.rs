@@ -219,18 +219,25 @@ fn extract_embedded_preview(path: &Path) -> Option<String> {
 
 fn read_audio_metadata(path: &Path) -> (String, String, String) {
     let mut out = None;
-    for cmd in ["ffprobe", "/run/current-system/sw/bin/ffprobe", "/etc/profiles/per-user/m_uvex/bin/ffprobe"] {
+    for cmd in [
+        "ffprobe",
+        "/run/current-system/sw/bin/ffprobe",
+        "/etc/profiles/per-user/m_uvex/bin/ffprobe",
+    ] {
         if let Ok(o) = std::process::Command::new(cmd)
             .args(["-v", "quiet", "-print_format", "json", "-show_format"])
             .arg(path)
-            .output() {
+            .output()
+        {
             if o.status.success() {
                 out = Some(o);
                 break;
             }
         }
     }
-    let Some(out) = out else { return (String::new(), String::new(), String::new()); };
+    let Some(out) = out else {
+        return (String::new(), String::new(), String::new());
+    };
     let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) else {
         return (String::new(), String::new(), String::new());
     };
@@ -254,11 +261,21 @@ fn read_audio_metadata(path: &Path) -> (String, String, String) {
 }
 
 pub fn document_page(path: &Path, page: u32, width: u32) -> String {
-    let ext = listing::extension(&path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+    let ext = listing::extension(
+        &path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default(),
+    );
     let dir = std::env::temp_dir().join("loaf-doc-preview");
     let _ = fs::create_dir_all(&dir);
     let mtime = fs::metadata(path).ok().map(|m| m.mtime()).unwrap_or(0);
-    let base = format!("{}-{}-{}", crate::pane::hex_path(&path.to_string_lossy()), mtime, width);
+    let base = format!(
+        "{}-{}-{}",
+        crate::pane::hex_path(&path.to_string_lossy()),
+        mtime,
+        width
+    );
     let out = dir.join(format!("{}-{}.png", base, page));
     if out.exists() {
         return out.to_string_lossy().to_string();
@@ -279,7 +296,19 @@ pub fn document_page(path: &Path, page: u32, width: u32) -> String {
         let width_s = width.max(320).to_string();
         if ext == "pdf" {
             let _ = std::process::Command::new("pdftoppm")
-                .args(["-png", "-f", &page_s, "-l", &page_s, "-scale-to-x", &width_s, "-scale-to-y", "-1", &path_str, &out_prefix_str])
+                .args([
+                    "-png",
+                    "-f",
+                    &page_s,
+                    "-l",
+                    &page_s,
+                    "-scale-to-x",
+                    &width_s,
+                    "-scale-to-y",
+                    "-1",
+                    &path_str,
+                    &out_prefix_str,
+                ])
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
                 .status();
@@ -303,7 +332,12 @@ pub fn document_page(path: &Path, page: u32, width: u32) -> String {
 }
 
 pub fn document_page_count(path: &Path) -> u32 {
-    let ext = listing::extension(&path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+    let ext = listing::extension(
+        &path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default(),
+    );
     if ext == "pdf" {
         if let Ok(out) = std::process::Command::new("pdfinfo").arg(path).output() {
             if out.status.success() {

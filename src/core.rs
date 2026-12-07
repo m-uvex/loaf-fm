@@ -3010,7 +3010,11 @@ impl qobject::LoafCore {
     }
 
     pub fn document_page(&self, path: &QString, page: i32, width: i32) -> QString {
-        let p = info::document_page(Path::new(&path.to_string()), page.max(1) as u32, width.max(320) as u32);
+        let p = info::document_page(
+            Path::new(&path.to_string()),
+            page.max(1) as u32,
+            width.max(320) as u32,
+        );
         q(&p)
     }
 
