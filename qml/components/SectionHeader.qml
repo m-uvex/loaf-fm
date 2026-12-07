@@ -37,6 +37,7 @@ Item {
                 text: root.title
                 color: theme.textMain
                 font.pixelSize: theme.fs(20)
+                font.family: theme.fontFamily
                 font.bold: true
                 elide: Text.ElideRight
                 Layout.fillWidth: true
@@ -54,6 +55,7 @@ Item {
 
         RowLayout {
             id: rightRow
+            Layout.fillWidth: false
             spacing: 8
             Layout.alignment: Qt.AlignVCenter
         }

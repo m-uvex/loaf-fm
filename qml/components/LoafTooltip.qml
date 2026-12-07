@@ -35,7 +35,9 @@ Item {
     // open/measure/reposition round trip, which keeps the first frame exact.
     readonly property real padX: theme.fs(11)
     readonly property real padY: theme.fs(6)
-    implicitWidth: label.implicitWidth + 2 * padX
+    readonly property real maxTipWidth: (typeof window !== "undefined" && window && window.width > 0)
+        ? window.width - 32 : 360
+    implicitWidth: Math.min(label.implicitWidth + 2 * padX, maxTipWidth)
     implicitHeight: label.implicitHeight + 2 * padY
     width: implicitWidth
     height: implicitHeight
@@ -130,6 +132,7 @@ Item {
     Text {
         id: label
         anchors.centerIn: parent
+        width: Math.min(label.implicitWidth, tip.width - 2 * tip.padX)
         text: tip.tipText
         color: theme.textMain
         font.family: theme.fontFamily

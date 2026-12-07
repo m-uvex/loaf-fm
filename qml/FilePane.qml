@@ -81,6 +81,7 @@ Item {
         // hidden items must not stay selected (Delete would hit them).
         onFilter_textChanged: { Qt.callLater(pane.trimSelection); Qt.callLater(pane.rebuildBookshelfOthers); }
         onShow_hiddenChanged: Qt.callLater(pane.trimSelection)
+        onShow_backupChanged: Qt.callLater(pane.trimSelection)
         onSort_byChanged: pane.updateVisualRows()
         onItem_countChanged: { pane.updateVisualRows(); Qt.callLater(pane.rebuildBookshelfOthers); }
         onModelReset: pane.updateVisualRows()
@@ -327,7 +328,6 @@ Item {
     function isBookshelf() {
         return paneEngine.view_mode === "bookshelf";
     }
-
     function isGroupedGrid() {
         return !isList() && !isBookshelf() && paneEngine.group_by !== "none";
     }
@@ -788,7 +788,11 @@ Item {
     // their size, so a bigger zoom makes the icons fill the cells.
     readonly property real chromeScale: Math.min(1, zoom)
     readonly property int iconBox: Math.round(46 * zoom)
-    readonly property int cellW: Math.round(Math.max(124 * chromeScale, iconBox + 48))
+    // A cell must never be wider than the pane: at 800% zoom in a narrow split
+    // GridView only scrolls vertically, so an oversized cell clips its card.
+    readonly property int cellW: Math.round(Math.min(
+        Math.max(124 * chromeScale, iconBox + 48),
+        pane.width > 148 ? pane.width - 8 : 124))
     readonly property int cellH: Math.round(iconBox + 68 * chromeScale * theme.densityFactor)
     readonly property int listRowH: Math.round(38 * Math.max(0.85, Math.min(1.3, zoom)) * theme.densityFactor)
     readonly property int iconSize: Math.round(42 * zoom)
@@ -823,6 +827,7 @@ Item {
                     : paneEngine.current_dir_name
                 color: theme.textMain
                 font.pixelSize: theme.fs(24)
+                font.family: theme.fontFamily
                 font.bold: true
                 font.letterSpacing: -0.5
                 elide: Text.ElideRight
@@ -833,7 +838,7 @@ Item {
 
             Rectangle {
                 id: selBadge
-                visible: pane.selectedCount > 0
+                visible: pane.selectedCount > 0 && pane.width >= 420
                 Layout.preferredHeight: 28
                 Layout.preferredWidth: Math.min(selLabel.implicitWidth + 20, pane.badgeWidthLimit)
                 Layout.maximumWidth: pane.badgeWidthLimit
@@ -842,6 +847,8 @@ Item {
                 ToolTip.visible: selHover.hovered && selLabel.truncated
                 ToolTip.text: selLabel.text
                 HoverHandler { id: selHover }
+                Accessible.role: Accessible.StaticText
+                Accessible.name: selLabel.text
                 Text {
                     id: selLabel
                     anchors.verticalCenter: parent.verticalCenter
@@ -886,6 +893,7 @@ Item {
 
             Rectangle {
                 id: countBadge
+                visible: pane.width >= 420
                 Layout.preferredHeight: 28
                 Layout.preferredWidth: Math.min(countLabel.implicitWidth + 18, pane.badgeWidthLimit)
                 Layout.maximumWidth: pane.badgeWidthLimit
@@ -896,6 +904,8 @@ Item {
                     ? qsTr("Filesystem used space includes system and reserved content and does not follow filters.")
                     : countLabel.text
                 HoverHandler { id: countHover }
+                Accessible.role: Accessible.StaticText
+                Accessible.name: countLabel.text
                 Text {
                     id: countLabel
                     anchors.verticalCenter: parent.verticalCenter
@@ -1542,8 +1552,12 @@ Item {
                         : (paneEngine.location_kind === "trash" ? qsTr("Trash is empty")
                         : (paneEngine.location_kind === "recent" ? qsTr("No recent files")
                         : (paneEngine.location_kind === "starred" ? qsTr("Nothing starred yet") : qsTr("This folder is empty"))))))
+                    width: Math.min(implicitWidth, parent.width - 32)
+                    wrapMode: Text.Wrap
+                    horizontalAlignment: Text.AlignHCenter
                     color: theme.textMuted
                     font.pixelSize: theme.fs(14)
+                    font.family: theme.fontFamily
                     font.bold: true
                 }
             }
@@ -1993,6 +2007,7 @@ Item {
                             Text {
                                 text: modelData.title || ""
                                 font.pixelSize: theme.fs(12)
+                                font.family: theme.fontFamily
                                 font.bold: true
                                 color: theme.textMuted
                             }
@@ -2107,12 +2122,16 @@ Item {
                             Layout.minimumWidth: modelData.fill ? 100 : 56
                             Layout.fillHeight: true
 
-                            // Left-edge drag handle on every resizable column (dragging left widens this column and shrinks Name).
+                            // Edge drag handle on every resizable column. In RTL the
+                            // columns are mirrored, so the handle sits on the right
+                            // and dragging right widens this column and shrinks Name.
                             Item {
                                 visible: !modelData.fill
                                 width: 10
-                                anchors.left: parent.left
-                                anchors.leftMargin: -11
+                                anchors.left: Qt.application.layoutDirection === Qt.RightToLeft ? undefined : parent.left
+                                anchors.right: Qt.application.layoutDirection === Qt.RightToLeft ? parent.right : undefined
+                                anchors.leftMargin: Qt.application.layoutDirection === Qt.RightToLeft ? 0 : -11
+                                anchors.rightMargin: Qt.application.layoutDirection === Qt.RightToLeft ? -11 : 0
                                 anchors.top: parent.top
                                 anchors.bottom: parent.bottom
                                 z: 4
@@ -2143,7 +2162,9 @@ Item {
                                     onPositionChanged: function(mouse) {
                                         if (!pressed)
                                             return;
-                                        var delta = startGlobalX - mapToGlobal(mouse.x, 0).x;
+                                        var delta = Qt.application.layoutDirection === Qt.RightToLeft
+                                            ? mapToGlobal(mouse.x, 0).x - startGlobalX
+                                            : startGlobalX - mapToGlobal(mouse.x, 0).x;
                                         pane.setColWidth(modelData.key, startWidth + delta, false);
                                     }
                                     onReleased: pane.setColWidth(modelData.key, pane.colWidth(modelData.key), true)
@@ -2160,6 +2181,7 @@ Item {
                                     text: modelData.label
                                     color: paneEngine.sort_by === modelData.key ? theme.primary : theme.textMuted
                                     font.pixelSize: theme.fs(11)
+                                    font.family: theme.fontFamily
                                     font.bold: true
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
@@ -2219,6 +2241,7 @@ Item {
                         Text {
                             text: section
                             font.pixelSize: theme.fs(12)
+                            font.family: theme.fontFamily
                             font.bold: true
                             color: theme.textMuted
                         }
@@ -2268,7 +2291,7 @@ Item {
                     parent: listView.contentItem
                     z: 100
                     visible: false
-                    color: Qt.rgba(theme.primary.r, theme.primary.g, theme.primary.b, theme.isDark ? 0.22 : 0.16)
+                    color: theme.selectionBox
                     border.color: theme.primary
                     border.width: 1.5
                     radius: theme.radiusM
@@ -2490,6 +2513,17 @@ Item {
                         border.width: row.isCursor ? 2 : 0
                     }
 
+                    // Selected rows need a real fill, not just bold text: in
+                    // light themes secondaryContainerFg is too close to
+                    // textMain to signal bulk/keyboard selection on its own.
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 2
+                        radius: theme.radiusM
+                        color: theme.secondaryContainer
+                        visible: row.isSelected
+                    }
+
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 12
@@ -2564,6 +2598,7 @@ Item {
                                     ColumnLayout {
                                         spacing: 0
                                         Text {
+                                            id: fileNameText
                                             Layout.fillWidth: true
                                             text: paneEngine.is_searching_everywhere ? (row.display_name || row.name) : row.name
                                             color: row.isSelected ? theme.secondaryContainerFg : theme.textMain
@@ -2571,8 +2606,16 @@ Item {
                                             font.bold: row.is_dir || row.isSelected
                                             font.weight: theme.fw(row.is_dir || row.isSelected)
                                             font.family: theme.fontFamily
-                                            elide: Text.ElideMiddle
+                                            elide: Text.ElideRight
                                             verticalAlignment: Text.AlignVCenter
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                acceptedButtons: Qt.NoButton
+                                                hoverEnabled: true
+                                                onEntered: if (fileNameText.truncated && typeof tooltip !== "undefined") tooltip.show(fileNameText, fileNameText.text)
+                                                onExited: if (typeof tooltip !== "undefined") tooltip.hide(fileNameText)
+                                            }
                                         }
                                         Text {
                                             // Where search / recent / trash items live.
@@ -2580,7 +2623,7 @@ Item {
                                             Layout.fillWidth: true
                                             text: row.detail
                                             color: theme.textMuted
-                                            font.pixelSize: theme.fs(10)
+                                            font.pixelSize: theme.fs(12)
                                             font.weight: theme.fontWeight
                                             font.family: theme.fontFamily
                                             elide: Text.ElideMiddle

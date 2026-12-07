@@ -94,6 +94,7 @@ Item {
     readonly property var defaultKeybindings: ({
         "undo": "Ctrl+Z",
         "redo": "Ctrl+Shift+Z",
+        "redoAlt": "Ctrl+Y",
         "copy": "Ctrl+C",
         "cut": "Ctrl+X",
         "paste": "Ctrl+V",
@@ -101,7 +102,10 @@ Item {
         "invertSelection": "Ctrl+Shift+I",
         "selectPattern": "Ctrl+S",
         "toggleHidden": "Ctrl+H",
+        "toggleBackup": "Ctrl+K",
+        "openTerminal": "Ctrl+.",
         "editPath": "Ctrl+L",
+        "editPathAlt": "Alt+D",
         "search": "Ctrl+F",
         "rename": "F2",
         "quickLook": "Space",
@@ -110,21 +114,29 @@ Item {
         "trash": "Delete",
         "deletePermanent": "Shift+Delete",
         "back": "Alt+Left",
+        "backStd": "Alt+Left",
         "forward": "Alt+Right",
+        "forwardStd": "Alt+Right",
         "up": "Alt+Up",
         "home": "Alt+Home",
         "backAlt": "Backspace",
         "refresh": "F5",
+        "refreshAlt": "Ctrl+R",
         "newTab": "Ctrl+T",
         "closeTab": "Ctrl+W",
         "nextTab": "Ctrl+Tab",
+        "nextTabAlt": "Ctrl+PgDown",
         "prevTab": "Ctrl+Shift+Tab",
+        "prevTabAlt": "Ctrl+PgUp",
         "newWindow": "Ctrl+N",
         "newFolder": "Ctrl+Shift+N",
         "toggleSplit": "F3",
         "toggleSidebar": "F9",
         "zoomIn": "Ctrl+=",
+        "zoomInAlt": "Ctrl++",
+        "zoomInStd": "Ctrl++",
         "zoomOut": "Ctrl+-",
+        "zoomOutAlt": "Ctrl+-",
         "zoomReset": "Ctrl+0",
         "viewGrid": "Ctrl+1",
         "viewList": "Ctrl+2",
@@ -132,7 +144,15 @@ Item {
         "bookmark": "Ctrl+D",
         "copyPath": "Ctrl+Shift+C",
         "properties": "Alt+Return",
-        "quit": "Ctrl+Q"
+        "propertiesAlt": "Ctrl+I",
+        "quit": "Ctrl+Q",
+        "extendUp": "Shift+Up",
+        "extendDown": "Shift+Down",
+        "extendLeft": "Shift+Left",
+        "extendRight": "Shift+Right",
+        "extendHome": "Shift+Home",
+        "extendEnd": "Shift+End",
+        "clearSelection": "Escape"
     })
 
     function shortcutFor(id) {
@@ -141,17 +161,104 @@ Item {
         return defaultKeybindings[id] || "";
     }
 
+    // Keys are stored in a canonical form so a rebind cannot bypass conflict
+    // detection with different casing or modifier order.
+    function normalizeSequence(seq) {
+        if (typeof seq !== "string" || seq.trim().length === 0)
+            return "";
+        var tokens = seq.trim().split("+");
+        var mods = [];
+        var keys = [];
+        for (var i = 0; i < tokens.length; ++i) {
+            var token = tokens[i].trim();
+            if (token.length === 0 && i < tokens.length - 1)
+                continue;
+            if (i === tokens.length - 1 && token.length === 0)
+                token = "+";
+            var lower = token.toLowerCase();
+            if (lower === "ctrl" || lower === "control") mods.push("Ctrl");
+            else if (lower === "alt" || lower === "option") mods.push("Alt");
+            else if (lower === "shift") mods.push("Shift");
+            else if (lower === "meta" || lower === "cmd" || lower === "super") mods.push("Meta");
+            else {
+                var aliases = { esc: "Escape", del: "Delete", space: "Space", spacebar: "Space", plus: "+" };
+                keys.push(aliases[lower] || (token.length === 1 ? token.toUpperCase() : token));
+            }
+        }
+        if (keys.length === 0)
+            return "";
+        var uniqueMods = [];
+        ["Ctrl", "Alt", "Shift", "Meta"].forEach(function(m) {
+            if (mods.indexOf(m) !== -1) uniqueMods.push(m);
+        });
+        return uniqueMods.concat(keys).join("+");
+    }
+
+    // Alt/Std IDs are aliases of the same command, not separate bindings.
+    function shortcutFamily(id) {
+        var match = /^(.*?)(Alt|Std)$/.exec(id);
+        return match ? match[1] : id;
+    }
+
+    function allShortcutIds() {
+        var ids = Object.keys(defaultKeybindings);
+        var overrides = keybindings || {};
+        Object.keys(overrides).forEach(function(id) {
+            if (ids.indexOf(id) === -1) ids.push(id);
+        });
+        return ids;
+    }
+
+    // Exact and prefix conflicts. A prefix is a chord: Ctrl+K conflicts with
+    // Ctrl+K+X because the first keystroke cannot be resolved unambiguously.
+    function conflictsFor(id, seq) {
+        var target = normalizeSequence(seq);
+        if (target.length === 0)
+            return [];
+        var out = [];
+        var ids = allShortcutIds();
+        for (var i = 0; i < ids.length; ++i) {
+            var other = ids[i];
+            if (other === id || shortcutFamily(other) === shortcutFamily(id))
+                continue;
+            var bound = normalizeSequence(shortcutFor(other));
+            if (bound.length === 0)
+                continue;
+            if (bound === target || bound.indexOf(target + "+") === 0 || target.indexOf(bound + "+") === 0)
+                out.push(other);
+        }
+        return out;
+    }
+
+    function isChordPrefix(seq) {
+        var target = normalizeSequence(seq);
+        if (target.length === 0)
+            return false;
+        var ids = allShortcutIds();
+        for (var i = 0; i < ids.length; ++i) {
+            if (normalizeSequence(shortcutFor(ids[i])).indexOf(target + "+") === 0)
+                return true;
+        }
+        return false;
+    }
+
     function setShortcut(id, seq) {
+        if (!defaultKeybindings[id])
+            return false;
+        var normalized = normalizeSequence(seq);
+        if (normalized.length > 0 && conflictsFor(id, normalized).length > 0)
+            return false;
         var next = Object.assign({}, keybindings || {});
-        if (!seq || seq === defaultKeybindings[id])
+        if (!normalized || normalized === defaultKeybindings[id])
             delete next[id];
         else
-            next[id] = seq;
+            next[id] = normalized;
         keybindings = next;
+        return true;
     }
 
     function resetShortcut(id) {
-        setShortcut(id, "");
+        return setShortcut(id, "");
     }
 
     function resetAllKeybindings() {
@@ -187,6 +294,7 @@ Item {
         case Qt.Key_Plus:
         case Qt.Key_Equal: keyName = (k === Qt.Key_Plus) ? "+" : "="; break;
         case Qt.Key_Minus: keyName = "-"; break;
+        case Qt.Key_Period: keyName = "."; break;
         default:
             if (k >= Qt.Key_F1 && k <= Qt.Key_F12)
                 keyName = "F" + (k - Qt.Key_F1 + 1);
@@ -2519,8 +2627,22 @@ Item {
         value = readSetting("archiveOpenAction");
         if (value === "browse" || value === "extract" || value === "open") archiveOpenAction = value;
         value = readSetting("keybindings");
+        keybindings = ({});
         if (value.length > 0) {
-            try { keybindings = JSON.parse(value); } catch (e) { keybindings = {}; }
+            var stored = null;
+            try { stored = JSON.parse(value); } catch (e) { stored = null; }
+            if (stored && typeof stored === "object") {
+                Object.keys(stored).forEach(function(id) {
+                    var seq = normalizeSequence(stored[id]);
+                    if (!defaultKeybindings[id] || seq.length === 0)
+                        return;
+                    if (conflictsFor(id, seq).length > 0)
+                        return;
+                    var next = Object.assign({}, keybindings || {});
+                    next[id] = seq;
+                    keybindings = next;
+                });
+            }
         }
         value = readSetting("clickToOpen");
         if (value.length > 0) clickToOpen = value;
