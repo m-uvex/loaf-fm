@@ -524,6 +524,36 @@ Item {
         return paneEngine.view_mode === "list";
     }
 
+    function previewAnchor() {
+        var idx = pane.cursorPath ? paneEngine.row_of(pane.cursorPath) : -1;
+        if (idx < 0 && paneEngine.item_count > 0)
+            idx = 0;
+        if (idx < 0) {
+            var center = pane.mapToItem(window.contentItem, pane.width / 2, pane.height / 2);
+            return { x: center.x - 60, y: center.y - 40, w: 120, h: 80 };
+        }
+
+        if (isList() && typeof listView !== "undefined" && listView) {
+            var rowH = pane.listRowH;
+            var ly = idx * (rowH + listView.spacing) - listView.contentY;
+            var pt = listView.mapToItem(window.contentItem, 40, ly);
+            return { x: pt.x, y: pt.y, w: Math.min(listView.width - 80, 480), h: rowH };
+        }
+
+        if (typeof gridView !== "undefined" && gridView) {
+            var c = cols();
+            var row = Math.floor(idx / c);
+            var col = idx % c;
+            var gx = col * gridView.cellWidth - gridView.contentX;
+            var gy = row * gridView.cellHeight - gridView.contentY;
+            var gpt = gridView.mapToItem(window.contentItem, gx, gy);
+            return { x: gpt.x, y: gpt.y, w: gridView.cellWidth, h: gridView.cellHeight };
+        }
+
+        var fallback = pane.mapToItem(window.contentItem, pane.width / 2, pane.height / 2);
+        return { x: fallback.x - 60, y: fallback.y - 40, w: 120, h: 80 };
+    }
+
     // Grid shift-selection is rectangular (the item directly underneath),
     // list shift-selection is a contiguous range.
     function rangeSelect(fromRow, toRow) {
