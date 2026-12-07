@@ -356,6 +356,66 @@ public:
         if (stopped())
             return GenResult::Transient;
 
+        // Layered image formats: extract embedded preview.
+        const QString ext = fi.suffix().toLower();
+        if (ext == QLatin1String("kra") || ext == QLatin1String("krz") || ext == QLatin1String("ora")) {
+            QProcess proc;
+            proc.start(QStringLiteral("python3"), {QStringLiteral("-c"),
+                QStringLiteral("import sys,zipfile\nz=zipfile.ZipFile(sys.argv[1])\nfor n in ('mergedimage.png','preview.png'):\n  try:\n    sys.stdout.buffer.write(z.read(n)); break\n  except Exception:\n    pass\n"),
+                fi.absoluteFilePath()});
+            if (proc.waitForStarted(3000) && proc.waitForFinished(10000)) {
+                if (proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0) {
+                    const QByteArray bytes = proc.readAllStandardOutput();
+                    if (!bytes.isEmpty()) {
+                        QImage qi;
+                        if (qi.loadFromData(bytes)) {
+                            img = qi;
+                            return GenResult::Ok;
+                        }
+                    }
+                }
+            }
+            if (stopped())
+                return GenResult::Transient;
+        }
+        if (ext == QLatin1String("psd") || ext == QLatin1String("psb") || ext == QLatin1String("xcf")
+            || ext == QLatin1String("afphoto") || ext == QLatin1String("afdesign") || ext == QLatin1String("afpub")
+            || ext == QLatin1String("clip") || ext == QLatin1String("pdn")) {
+            QTemporaryDir tmp;
+            if (tmp.isValid()) {
+                const QString out = tmp.filePath(QStringLiteral("preview.png"));
+                const QString in = fi.absoluteFilePath();
+                const QList<QStringList> cmds = {
+                    {QStringLiteral("magick"), in + QStringLiteral("[0]"), QStringLiteral("-flatten"), out},
+                    {QStringLiteral("convert"), in + QStringLiteral("[0]"), QStringLiteral("-flatten"), out},
+                    {QStringLiteral("ffmpeg"), QStringLiteral("-y"), QStringLiteral("-i"), in, QStringLiteral("-frames:v"), QStringLiteral("1"), out}
+                };
+                for (const QStringList &cmd : cmds) {
+                    if (stopped())
+                        return GenResult::Transient;
+                    QProcess proc;
+                    QStringList args = cmd;
+                    proc.setProgram(args.takeFirst());
+                    proc.setArguments(args);
+                    proc.setStandardOutputFile(QProcess::nullDevice());
+                    proc.setStandardErrorFile(QProcess::nullDevice());
+                    proc.start();
+                    if (!proc.waitForStarted(3000))
+                        continue;
+                    proc.waitForFinished(15000);
+                    if (proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0) {
+                        QImage qi(out);
+                        if (!qi.isNull()) {
+                            img = qi;
+                            return GenResult::Ok;
+                        }
+                    }
+                }
+            }
+            if (stopped())
+                return GenResult::Transient;
+        }
+
         // A system thumbnailer (ffmpegthumbnailer, evince, gdk-pixbuf, ...).
         const Thumbnailer *t = thumbnailerFor(mime);
         if (!t)

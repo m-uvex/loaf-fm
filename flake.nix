@@ -15,12 +15,17 @@
             pkgs.qt6.qtbase
             pkgs.qt6.qtdeclarative
             pkgs.qt6.qt5compat
+            pkgs.qt6.qtmultimedia
             pkgs.qt6.qtsvg
             pkgs.qt6.qtwayland
           ];
         in pkgs.rustPlatform.buildRustPackage {
           pname = "loaf";
-version = "0.5.2";
+<<<<<<< HEAD
+version = "0.5.3";
+=======
+version = "0.5.3";
+>>>>>>> 7876938a3c1d0b1ae629e33a9c82091a590db6e5
 src = ./.;
           cargoLock = {
             lockFile = ./Cargo.lock;
@@ -70,6 +75,7 @@ src = ./.;
           pkgs.qt6.qtbase
           pkgs.qt6.qtdeclarative
           pkgs.qt6.qt5compat
+          pkgs.qt6.qtmultimedia
           pkgs.qt6.qtsvg
           pkgs.qt6.qtwayland
         ];

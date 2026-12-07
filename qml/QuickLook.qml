@@ -1,6 +1,9 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtMultimedia
+import Qt5Compat.GraphicalEffects
+import M3Shapes
 import app.loaf
 
 // Quick Look (Space): preview images, text/code/markdown, archives, and
@@ -10,7 +13,10 @@ LoafPopup {
     parent: Overlay.overlay
     modal: false
     closePolicy: Popup.NoAutoClose
-    onClosed: window.removeQuickLook(quickLook)
+    onClosed: {
+        stopMedia();
+        window.removeQuickLook(quickLook);
+    }
 
     transformOrigin: Item.Center
     scale: 0.15
@@ -43,30 +49,107 @@ LoafPopup {
     property real resizeStartHeight: 0
     // Rendered once per open so scrolling never re-runs the highlighter.
     property string previewHtml: ""
+    property var previewProperties: []
 
     readonly property bool isCode: info.language !== undefined
         && info.language !== "" && info.language !== "text"
     readonly property bool isMarkdown: info.language === "markdown"
 
-    readonly property bool isAudio: info.kind === "media"
-        && /\.(mp3|flac|wav|ogg|oga|m4a|aac|opus|wma)$/i.test(String(info.name || ""))
+    readonly property bool isAudio: info.kind === "audio"
     readonly property bool hasThumb: (info.kind === "thumbnail" || info.kind === "media")
         && quickLookImage.status === Image.Ready
         && (quickLookImage.implicitWidth > 1 || quickLookImage.implicitHeight > 1)
+    readonly property bool isVideo: info.kind === "video"
+    readonly property bool isGif: info.kind === "gif"
+    readonly property bool isPlayableMedia: isVideo || isGif || isAudio
+    readonly property bool isFolder: info.kind === "folder"
+    readonly property bool playingNow: isGif ? gifImage.playing : (mediaPlayer.playbackState === MediaPlayer.PlayingState)
+    readonly property int mediaPos: isGif ? gifImage.currentFrame : mediaPlayer.position
+    readonly property int mediaDur: isGif ? Math.max(1, gifImage.frameCount - 1) : Math.max(1, mediaPlayer.duration)
+    readonly property real mediaProgressValue: Math.max(0, Math.min(1, mediaPos / Math.max(1, mediaDur)))
+    property real mediaAspect: 16 / 9
+
+    function updateMediaAspect(w, h) {
+        if (w > 0 && h > 0) {
+            mediaAspect = w / h;
+            fitMediaWindow();
+        }
+    }
+
+    function fitMediaWindow() {
+        if (!isPlayableMedia)
+            return;
+        var aspect = mediaAspect > 0 ? mediaAspect : (16 / 9);
+        var padding = (quickLook.leftPadding || 0) + (quickLook.rightPadding || 0);
+        if (padding < 20) padding = 40;
+        var maxW = Math.min(window.width - 120, 1100);
+        var maxH = Math.min(window.height - 140, 860);
+        var chromeH = 132;
+        var contentW = Math.max(320, Math.min(maxW - padding, (maxH - chromeH) * aspect));
+        var w = contentW + padding;
+        var h = contentW / aspect + chromeH;
+        if (h > maxH) {
+            h = maxH;
+            contentW = (h - chromeH) * aspect;
+            w = contentW + padding;
+        }
+        width = Math.round(w);
+        height = Math.round(h);
+        moveTo(Math.round((window.width - width) / 2), Math.round((window.height - height) / 2));
+    }
 
     function mediaIcon() {
+        if (isGif) return "gif";
         return info.kind === "archive" ? "file-zip" : info.kind === "folder" ? "folder"
             : (info.kind === "image" ? "image"
-            : (info.kind === "media" ? (isAudio ? "music" : "video") : "file-text"));
+            : (info.kind === "media" || info.kind === "video" ? (isAudio ? "music" : "video") : "file-text"));
     }
 
     function fallbackIcon() {
+        if (isGif) return "gif";
         return info.kind === "folder" ? "folder"
-            : (info.kind === "media" ? (isAudio ? "music" : "video") : "file");
+            : (info.kind === "media" || info.kind === "video" ? (isAudio ? "music" : "video") : "file");
     }
 
-    width: Math.min(window.width - 160, 900)
-    height: Math.min(window.height - 160, 640)
+    function stopMedia() {
+        if (mediaPlayer.playbackState !== MediaPlayer.StoppedState)
+            mediaPlayer.stop();
+        if (previewPlayer.playbackState !== MediaPlayer.StoppedState)
+            previewPlayer.stop();
+        gifImage.playing = false;
+    }
+
+    function togglePlayback() {
+        if (isGif) {
+            gifImage.playing = !gifImage.playing;
+            return;
+        }
+        if (mediaPlayer.playbackState === MediaPlayer.PlayingState)
+            mediaPlayer.pause();
+        else
+            mediaPlayer.play();
+    }
+
+    function seekTo(ratio) {
+        var r = Math.max(0, Math.min(1, ratio));
+        if (isGif) {
+            var frame = Math.round(r * Math.max(0, gifImage.frameCount - 1));
+            gifImage.currentFrame = frame;
+        } else {
+            mediaPlayer.position = Math.round(r * Math.max(0, mediaPlayer.duration));
+        }
+    }
+
+    function formatTime(ms) {
+        var total = Math.max(0, Math.floor(ms / 1000));
+        var m = Math.floor(total / 60);
+        var s = total % 60;
+        return m + ":" + (s < 10 ? "0" : "") + s;
+    }
+
+    contentPadding: 8
+    width: Math.min(window.width - 200, 820)
+    height: Math.min(window.height - 200, 580)
 
     background: Item {
         Rectangle {
@@ -213,7 +296,8 @@ LoafPopup {
         moveTo(newX, newY);
     }
 
-    function showFor(path, instanceIndex) {
+    function loadPath(path) {
+        stopMedia();
         sourcePath = path;
         var raw = "{}";
         try {
@@ -224,8 +308,100 @@ LoafPopup {
         info = JSON.parse(raw);
         imageFailed = false;
         previewHtml = buildPreviewHtml();
+        mediaAspect = isAudio ? 1 : (16 / 9);
+        if (isVideo || isAudio) {
+            mediaPlayer.source = info.media_url || "";
+            audioOutput.muted = isVideo ? true : false;
+            audioOutput.volume = 0.8;
+            mediaPlayer.play();
+        } else if (isGif) {
+            gifImage.source = info.media_url || info.image_url || "";
+            gifImage.playing = true;
+        }
+        aspectRetry.ticks = 0;
+        aspectRetry.running = isVideo;
+        if (isPlayableMedia)
+            fitMediaWindow();
+        if (isFolder)
+            folderGrid.positionViewAtBeginning();
+    }
+
+    function showFor(path, instanceIndex) {
+        loadPath(path);
         var offset = (instanceIndex % 8) * 28;
-        openAt((window.width - width) / 2 + offset, (window.height - height) / 2 + offset);
+        if (!visible)
+            openAt((window.width - width) / 2 + offset, (window.height - height) / 2 + offset);
+    }
+
+    function resolveNoteLink(target) {
+        var name = String(target || "");
+        if (name.length === 0) return "";
+        var dir = String(sourcePath || "");
+        var slash = dir.lastIndexOf("/");
+        dir = slash >= 0 ? dir.substring(0, slash) : "";
+        var candidates = [];
+        if (name.charAt(0) === "/") {
+            candidates.push(name);
+        } else {
+            candidates.push(dir + "/" + name);
+            if (!/\.[A-Za-z0-9]+$/.test(name)) {
+                candidates.push(dir + "/" + name + ".md");
+                candidates.push(dir + "/" + name + ".markdown");
+                candidates.push(dir + "/" + name + ".txt");
+            }
+        }
+        for (var i = 0; i < candidates.length; i++) {
+            var p = candidates[i];
+            try {
+                if (core.quick_look(p)) {
+                    var infoRaw = core.quick_look(p);
+                    var q = JSON.parse(infoRaw || "{}");
+                    if (q.kind && q.kind !== "none")
+                        return p;
+                }
+            } catch (e) {}
+        }
+        // Fallback to same-dir .md path even if stat check was inconclusive.
+        if (name.charAt(0) !== "/") {
+            if (/\.[A-Za-z0-9]+$/.test(name))
+                return dir + "/" + name;
+            return dir + "/" + name + ".md";
+        }
+        return name;
+    }
+
+    function openLink(link) {
+        var raw = String(link || "");
+        if (raw.indexOf("obsidian://") === 0) {
+            var target = decodeURIComponent(raw.substring("obsidian://".length));
+            var hash = target.indexOf("#");
+            if (hash >= 0) target = target.substring(0, hash);
+            var resolved = resolveNoteLink(target);
+            if (resolved.length > 0)
+                loadPath(resolved);
+            return;
+        }
+        if (raw.indexOf("http://") === 0 || raw.indexOf("https://") === 0 || raw.indexOf("mailto:") === 0) {
+            Qt.openUrlExternally(raw);
+            return;
+        }
+        if (raw.indexOf("file://") === 0) {
+            loadPath(decodeURIComponent(raw.replace(/^file:\/\//, "")));
+            return;
+        }
+        if (raw.charAt(0) === "/" || /^[A-Za-z]:[\\/]/.test(raw)) {
+            loadPath(raw);
+            return;
+        }
+        // Relative link (e.g. other-note.md) - resolve next to current file.
+        var dir = String(sourcePath || "");
+        var slash = dir.lastIndexOf("/");
+        dir = slash >= 0 ? dir.substring(0, slash) : "";
+        var resolvedRel = resolveNoteLink(raw);
+        if (resolvedRel.length > 0)
+            loadPath(resolvedRel);
+        else if (dir.length > 0)
+            loadPath(dir + "/" + raw);
     }
 
     function raiseToFront() {
@@ -245,30 +421,41 @@ LoafPopup {
     }
 
     function keywordSet(language) {
-        var common = "if else for while return function class const let var new this null true false import from export default switch case break continue do try catch finally throw async await typeof instanceof extends super static public private protected interface enum implements package void int float double char bool string bool";
+        var common = "if else for while return function class const let var new this null true false import from export default switch case break continue do try catch finally throw async await typeof instanceof extends super static public private protected interface enum implements package void int float double char bool string boolean";
         switch (language) {
         case "rust":
-            return "fn let mut const static struct enum impl trait pub use mod match if else for while loop return where ref self Self crate as in break continue unsafe move dyn box async await match Some None Ok Err";
+            return "fn let mut const static struct enum impl trait pub use mod match if else for while loop return where ref self Self crate as in break continue unsafe move dyn box async await Some None Ok Err true false type";
         case "python":
-            return "def class return if elif else for while import from as with try except finally raise lambda None True False and or not in is pass yield async await global nonlocal assert del";
+            return "def class return if elif else for while import from as with try except finally raise lambda None True False and or not in is pass yield async await global nonlocal assert del match case";
         case "javascript":
-            return common;
+            return common + " undefined NaN Infinity of yield";
+        case "typescript":
+            return common + " type interface readonly declare namespace keyof infer unknown never any satisfies as";
         case "c":
         case "cpp":
-            return common + " size_t typedef struct union enum namespace template typename operator using virtual override delete nullptr printf malloc free sizeof";
+            return common + " include define ifdef ifndef endif pragma size_t typedef struct union namespace template typename operator using virtual override delete nullptr printf malloc free sizeof auto constexpr inline extern volatile register signed unsigned";
         case "java":
-            return common + " public private protected abstract extends implements throws void int long double float boolean char byte short synchronized native final transient";
+            return common + " public private protected abstract extends implements throws int long double float boolean char byte short synchronized native final transient volatile record sealed permits";
         case "go":
-            return "package import func var const type struct interface map chan go defer if else for range return switch case break continue select fallthrough nil true false";
+            return "package import func var const type struct interface map chan go defer if else for range return switch case break continue select fallthrough default nil true false";
         case "shell":
+            return "if then else elif fi for while do done case esac function return export local readonly source echo cd exit set unset in select trap";
         case "nix":
-            return "if then else elif fi for while do done case esac function return export local readonly source echo cd exit set unset local in with let rec inherit";
+            return "if then else let in rec inherit with import builtins true false null or and";
         case "lua":
             return "function local end if then elseif else for while do return break repeat until nil true false and or not in";
         case "sql":
             return "select from where insert into values update set delete create table drop alter index join inner left right outer on group by order having limit offset union distinct as and or not null primary key foreign references default";
         case "css":
-            return "important media supports keyframes import charset font-face root inherit initial unset";
+            return "important media supports keyframes import charset font-face root inherit initial unset from to";
+        case "yaml":
+            return "true false null yes no";
+        case "json":
+            return "true false null";
+        case "ruby":
+            return "def end class module if elsif else unless while until do return yield begin rescue ensure raise require include extend attr_reader attr_writer attr_accessor self nil true false and or not in then";
+        case "perl":
+            return "my our local sub use require package return if elsif else unless while until for foreach do next last redo goto die warn print say chomp chop shift unshift push pop splice scalar defined exists delete bless ref undef and or not eq ne lt gt le ge";
         default:
             return common;
         }
@@ -286,16 +473,45 @@ LoafPopup {
 
     function highlightCode(code, language) {
         var keywords = keywordsFor(language);
-        var commentColor = theme.outline;
+        var commentColor = theme.textMuted;
         var stringColor = theme.syntaxString;
         var numberColor = theme.syntaxNumber;
         var keywordColor = theme.syntaxKeyword;
+        var typeColor = theme.secondaryContainerFg;
+        var fnColor = theme.primary;
+        var lang = String(language || "text");
 
-        // One pass over the source: the first alternative that matches at a
-        // position wins, so comments/strings are consumed whole.
-        var re = language === "python" || language === "shell" || language === "nix" || language === "yaml"
-            ? /(^#!.*|\/\/[^\n]*|#[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)/gm
-            : /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|<!--[\s\S]*?-->|#[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)/gm;
+        if (lang === "diff") {
+            var dlines = String(code).split("\n");
+            var dout = [];
+            for (var di = 0; di < dlines.length; di++) {
+                var dl = dlines[di];
+                if (dl.indexOf("+++") === 0 || dl.indexOf("---") === 0)
+                    dout.push(span(theme.textMuted, dl));
+                else if (dl.indexOf("@@") === 0)
+                    dout.push(span(theme.primary, dl, true));
+                else if (dl.indexOf("+") === 0)
+                    dout.push(span(theme.syntaxString, dl));
+                else if (dl.indexOf("-") === 0)
+                    dout.push(span(theme.danger, dl));
+                else
+                    dout.push(escapeHtml(dl));
+            }
+            return dout.join("\n");
+        }
+
+        var re;
+        if (lang === "python" || lang === "shell" || lang === "nix" || lang === "yaml" || lang === "json" || lang === "perl") {
+            re = /(^#!.*|#[^\n]*)|("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\b0x[0-9a-fA-F_]+\b|\b0b[01_]+\b|\b\d[\d_]*(?:\.\d[\d_]*)?\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)/gm;
+        } else if (lang === "markup" || lang === "html" || lang === "xml" || lang === "svg" || lang === "qml") {
+            re = /(<!--[\s\S]*?-->|\/\/[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\b\d+(?:\.\d+)?\b)|(<\/?[A-Za-z][A-Za-z0-9:._-]*|\/?>|[A-Za-z_:][A-Za-z0-9:._-]*(?=\s*=))|(\b[A-Za-z_][A-Za-z0-9_]*\b)/gm;
+        } else if (lang === "css") {
+            re = /(\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\b\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|s|ms|deg|fr)?\b|#[0-9a-fA-F]{3,8}\b)|(@[A-Za-z_-]+)|(\b[A-Za-z_-][A-Za-z0-9_-]*\b)/gm;
+        } else if (lang === "asm") {
+            re = /(;[^\n]*|#[^\n]*)|("(?:\\.|[^\"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\b0x[0-9a-fA-F]+\b|\$[0-9a-fA-F]+\b|\b\d+\b)|(\b[A-Za-z_.$][A-Za-z0-9_.$]*\b)/gm;
+        } else {
+            re = /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|<!--[\s\S]*?-->)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(\b0x[0-9a-fA-F_]+\b|\b0b[01_]+\b|\b\d[\d_]*(?:\.\d[\d_]*)?(?:px|ms|s)?\b)|(@[A-Za-z_][A-Za-z0-9_.]*|#![^\n]*|#\[[^\]\n]*\])|(\b[A-Za-z_][A-Za-z0-9_]*\b)/gm;
+        }
 
         var out = "";
         var last = 0;
@@ -303,100 +519,568 @@ LoafPopup {
         while ((m = re.exec(code)) !== null) {
             if (m.index > last)
                 out += escapeHtml(code.substring(last, m.index));
-            if (m[1])
-                out += span(commentColor, m[1]);
-            else if (m[2])
-                out += span(stringColor, m[2]);
-            else if (m[3])
-                out += span(numberColor, m[3]);
-            else if (m[4])
-                out += keywords[m[4]] ? span(keywordColor, m[4], true) : escapeHtml(m[4]);
+
+            var token = m[0];
+            if (m[1]) {
+                out += span(commentColor, token);
+            } else if (m[2]) {
+                out += span(stringColor, token);
+            } else if (m[3]) {
+                out += span(numberColor, token);
+            } else if (lang === "markup" || lang === "html" || lang === "xml" || lang === "svg" || lang === "qml") {
+                if (m[4]) {
+                    out += span(keywordColor, token, true);
+                } else if (m[5]) {
+                    out += keywords[token] ? span(keywordColor, token, true) : span(typeColor, token);
+                } else {
+                    out += escapeHtml(token);
+                }
+            } else if (lang === "css") {
+                if (m[4]) {
+                    out += span(typeColor, token);
+                } else if (m[5]) {
+                    out += keywords[token] ? span(keywordColor, token, true) : escapeHtml(token);
+                } else {
+                    out += escapeHtml(token);
+                }
+            } else {
+                var hashMode = (lang === "python" || lang === "shell" || lang === "nix" || lang === "yaml" || lang === "json" || lang === "perl" || lang === "asm");
+                if (hashMode) {
+                    if (m[4]) {
+                        if (keywords[token])
+                            out += span(keywordColor, token, true);
+                        else if (/^[A-Z][A-Za-z0-9_]*$/.test(token))
+                            out += span(typeColor, token);
+                        else {
+                            var nextH = code.substring(re.lastIndex, re.lastIndex + 1);
+                            if (nextH === "(")
+                                out += span(fnColor, token);
+                            else
+                                out += escapeHtml(token);
+                        }
+                    } else {
+                        out += escapeHtml(token);
+                    }
+                } else {
+                    if (m[4]) {
+                        out += span(typeColor, token);
+                    } else if (m[5]) {
+                        if (keywords[token]) {
+                            out += span(keywordColor, token, true);
+                        } else if (/^[A-Z][A-Za-z0-9_]*$/.test(token)) {
+                            out += span(typeColor, token);
+                        } else {
+                            var next = code.substring(re.lastIndex, re.lastIndex + 1);
+                            if (next === "(")
+                                out += span(fnColor, token);
+                            else
+                                out += escapeHtml(token);
+                        }
+                    } else {
+                        out += escapeHtml(token);
+                    }
+                }
+            }
+
             last = re.lastIndex;
-            if (m[0].length === 0)
+            if (token.length === 0)
                 re.lastIndex++;
         }
         out += escapeHtml(code.substring(last));
         return out;
     }
 
-    function renderMarkdownInline(escaped) {
-        var out = escaped;
-        out = out.replace(/`([^`]+)`/g, "<font color=\"" + theme.primary + "\"><i>$1</i></font>");
-        out = out.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
-        out = out.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
-        out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,
-            "<font color=\"" + theme.primary + "\" underline=\"single\">$1</font>");
+    function escapeForMd(text) {
+        var s = String(text);
+        s = s.replace(/&(?!(?:amp|lt|gt|quot|nbsp|#\d+|#x[0-9a-fA-F]+);)/g, "&amp;");
+        // Allow HTML tags through, but escape stray angle brackets.
+        s = s.replace(/<(?!\/?[A-Za-z][A-Za-z0-9-]*(?:\s[^>]*)?\/?>)/g, "&lt;");
+        return s;
+    }
+
+    function mdInline(text) {
+        var out = escapeForMd(text);
+        out = out.replace(/!\[\[([^\]|#]+)(#[^\]|]+)?(?:\|([^\]]+))?\]\]/g, function(_, target, anchor, alias) {
+            var name = alias || (target + (anchor || ""));
+            return "<font color=\"" + theme.primary + "\">" + escapeHtml(name) + "</font>";
+        });
+        out = out.replace(/\[\[([^\]|#]+)(#[^\]|]+)?(?:\|([^\]]+))?\]\]/g, function(_, target, anchor, alias) {
+            var name = alias || (target + (anchor || ""));
+            var href = "obsidian://" + encodeURIComponent(String(target)) + (anchor ? encodeURIComponent(String(anchor)) : "");
+            return "<a href=\"" + href + "\" style=\"color:" + theme.primary + "; text-decoration:underline;\">" + escapeHtml(name) + "</a>";
+        });
+        out = out.replace(/`([^`\n]+)`/g, function(_, code) {
+            return "<font face=\"" + theme.monoFont + "\" color=\"" + theme.primary + "\">" + escapeHtml(code) + "</font>";
+        });
+        out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function(_, alt) {
+            return "<font color=\"" + theme.textMuted + "\">[" + escapeHtml(alt || "image") + "]</font>";
+        });
+        out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function(_, label, url) {
+            var safeUrl = escapeHtml(url);
+            return "<a href=\"" + safeUrl + "\" style=\"color:" + theme.primary + "; text-decoration:underline;\">" + escapeForMd(label) + "</a>";
+        });
+        out = out.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
+        out = out.replace(/__([^_\n]+)__/g, "<b>$1</b>");
+        out = out.replace(/~~([^~\n]+)~~/g, "<s>$1</s>");
+        out = out.replace(/==([^=\n]+)==/g, "<font color=\"" + theme.primary + "\"><u>$1</u></font>");
+        out = out.replace(/(^|[^\*])\*([^*\n]+)\*(?!\*)/g, "$1<i>$2</i>");
+        out = out.replace(/(^|[^_])_([^_\n]+)_(?!_)/g, "$1<i>$2</i>");
+        out = out.replace(/(^|[\s(])#([A-Za-z0-9_\-\/]+)/g, "$1<font color=\"" + theme.secondary + "\">#$2</font>");
         return out;
     }
 
+    function mdHeadingSize(level) {
+        var sizes = [24, 20, 17, 15, 14, 13];
+        var idx = Math.max(1, Math.min(6, level)) - 1;
+        return theme.fs(sizes[idx]);
+    }
+
+    function mdTableRow(line) {
+        var cells = String(line).trim();
+        if (cells.charAt(0) === "|") cells = cells.substring(1);
+        if (cells.charAt(cells.length - 1) === "|") cells = cells.substring(0, cells.length - 1);
+        return cells.split("|").map(function(c) { return c.trim(); });
+    }
+
+    function mdIsTableSep(line) {
+        var trimmed = String(line).trim();
+        if (trimmed.indexOf("|") === -1 || trimmed.indexOf("-") === -1) return false;
+        var cells = mdTableRow(trimmed);
+        if (cells.length === 0) return false;
+        var ok = 0;
+        for (var i = 0; i < cells.length; i++) {
+            if (/^:?-+:?$/.test(cells[i]))
+                ok++;
+        }
+        return ok > 0 && ok === cells.length;
+    }
+
+    function mdIsTableLine(line) {
+        var t = String(line).trim();
+        return t.indexOf("|") !== -1;
+    }
+
+    function parseFrontmatterLines(lines, from, to) {
+        var props = [];
+        var current = null;
+        for (var i = from; i <= to; i++) {
+            var line = lines[i];
+            var m = /^([A-Za-z0-9_\- ]+):\s*(.*)$/.exec(line);
+            if (m) {
+                var key = m[1].trim();
+                var val = m[2].trim();
+                var isList = false;
+                var values = [];
+                if (val === "") {
+                    // may be followed by list items
+                } else if (val.charAt(0) === "[" && val.charAt(val.length - 1) === "]") {
+                    values = val.slice(1, -1).split(",").map(function(s) { return s.trim().replace(/^["']|["']$/g, ""); }).filter(function(s) { return s.length > 0; });
+                    isList = values.length > 1;
+                    val = values.join(", ");
+                } else {
+                    val = val.replace(/^["']|["']$/g, "");
+                }
+                current = { key: key, value: val, values: values, kind: "text" };
+                if (/^(true|false)$/i.test(val)) current.kind = "checkbox";
+                if (/^\d{4}-\d{2}-\d{2}/.test(val)) current.kind = "date";
+                if (isList || values.length > 1) current.kind = "list";
+                props.push(current);
+                continue;
+            }
+            var li = /^\s*-\s+(.*)$/.exec(line);
+            if (li && current) {
+                var item = li[1].trim().replace(/^["']|["']$/g, "");
+                if (item.length > 0) {
+                    current.values.push(item);
+                    current.value = current.values.join(", ");
+                    current.kind = current.values.length > 1 ? "list" : current.kind;
+                }
+            }
+        }
+        // detect list kind for single-item lists that were started as empty key:
+        for (var j = 0; j < props.length; j++) {
+            if (props[j].values.length === 1 && props[j].value === props[j].values[0] && props[j].kind === "text")
+                props[j].kind = "text";
+            if (props[j].values.length > 0 && props[j].kind !== "checkbox" && props[j].kind !== "date")
+                props[j].kind = props[j].values.length > 1 ? "list" : (props[j].values.length === 1 ? "pill" : props[j].kind);
+            if (props[j].values.length === 0 && props[j].value.length > 0 && /^(true|false)$/i.test(props[j].value))
+                props[j].kind = "checkbox";
+            if (props[j].values.length === 0 && /^\d{4}-\d{2}-\d{2}/.test(props[j].value))
+                props[j].kind = "date";
+        }
+        return props;
+    }
+
+    function parseFrontmatter(src) {
+        var text = String(src).replace(/\r\n/g, "\n");
+        text = text.replace(/%%[\s\S]*?%%/g, "");
+        var lines = text.split("\n");
+        if (lines.length === 0 || lines[0].trim() !== "---")
+            return { properties: [], body: text };
+        var end = -1;
+        for (var fi = 1; fi < lines.length; fi++) {
+            if (lines[fi].trim() === "---") { end = fi; break; }
+        }
+        if (end <= 0)
+            return { properties: [], body: text };
+        return {
+            properties: parseFrontmatterLines(lines, 1, end - 1),
+            body: lines.slice(end + 1).join("\n")
+        };
+    }
+
     function renderMarkdown(src) {
-        var lines = src.split("\n");
+        var text = String(src).replace(/\r\n/g, "\n");
+        // Strip Obsidian comments.
+        text = text.replace(/%%[\s\S]*?%%/g, "");
+        var lines = text.split("\n");
+        var start = 0;
         var html = "";
         var inCode = false;
-        var headingColor = theme.primary;
-        for (var i = 0; i < lines.length; ++i) {
+        var codeLang = "";
+        var codeLines = [];
+        var inList = false;
+        var listType = "";
+
+        function closeList() {
+            if (!inList) return;
+            html += listType === "ol" ? "</ol>" : "</ul>";
+            inList = false;
+            listType = "";
+        }
+
+        function openList(type) {
+            if (inList && listType === type) return;
+            closeList();
+            listType = type;
+            inList = true;
+            html += type === "ol" ? "<ol style=\"margin-top:4px; margin-bottom:4px;\">" : "<ul style=\"margin-top:4px; margin-bottom:4px;\">";
+        }
+
+        function flushCode() {
+            var rendered = [];
+            for (var ci = 0; ci < codeLines.length; ci++) {
+                var cl = escapeHtml(codeLines[ci]);
+                var lead = cl.match(/^ */);
+                if (lead && lead[0].length > 0)
+                    cl = "&nbsp;".repeat(lead[0].length) + cl.substring(lead[0].length);
+                rendered.push(cl);
+            }
+            var langLabel = codeLang ? ("<tr><td bgcolor=\"" + theme.surfaceContainerHigh + "\" cellpadding=\"6\">"
+                + "<font color=\"" + theme.textMuted + "\" size=\"" + theme.fs(10) + "\" face=\"" + theme.monoFont + "\">"
+                + escapeHtml(codeLang) + "</font></td></tr>") : "";
+            html += "<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-top:6px; margin-bottom:8px;\">"
+                + langLabel
+                + "<tr><td bgcolor=\"" + theme.surfaceContainer + "\">"
+                + "<table width=\"100%\" cellpadding=\"10\" cellspacing=\"0\"><tr><td>"
+                + "<font face=\"" + theme.monoFont + "\" color=\"" + theme.textMain + "\" size=\"" + theme.fs(12) + "\">"
+                + rendered.join("<br>") + "</font></td></tr></table>"
+                + "</td></tr></table>";
+            codeLines = [];
+            codeLang = "";
+        }
+
+        for (var i = start; i < lines.length; ++i) {
             var line = lines[i];
             var trimmed = line.trim();
 
-            if (/^```/.test(trimmed)) {
-                inCode = !inCode;
-                html += span(theme.outline, trimmed) + "<br>";
+            if (/^(```|~~~)/.test(trimmed)) {
+                if (inCode) {
+                    inCode = false;
+                    flushCode();
+                } else {
+                    closeList();
+                    inCode = true;
+                    codeLang = trimmed.replace(/^(```|~~~)\s*/, "");
+                    codeLines = [];
+                }
                 continue;
             }
             if (inCode) {
-                html += span(theme.secondaryContainerFg, line) + "<br>";
+                codeLines.push(line);
                 continue;
             }
+
+            // Table
+            if (mdIsTableLine(trimmed) && i + 1 < lines.length && mdIsTableSep(lines[i + 1])) {
+                closeList();
+                var headers = mdTableRow(line);
+                i += 2; // skip header + separator
+                html += "<table cellpadding=\"5\" cellspacing=\"0\" border=\"1\" style=\"margin-top:6px; margin-bottom:6px;\">";
+                html += "<tr>";
+                for (var h = 0; h < headers.length; h++)
+                    html += "<th align=\"left\"><font color=\"" + theme.textMuted + "\"><b>" + mdInline(headers[h]) + "</b></font></th>";
+                html += "</tr>";
+                while (i < lines.length && mdIsTableLine(lines[i]) && !mdIsTableSep(lines[i])) {
+                    var row = mdTableRow(lines[i]);
+                    html += "<tr>";
+                    for (var c = 0; c < headers.length; c++) {
+                        var cell = c < row.length ? row[c] : "";
+                        html += "<td valign=\"top\"><font color=\"" + theme.textMain + "\">" + mdInline(cell) + "</font></td>";
+                    }
+                    html += "</tr>";
+                    i++;
+                }
+                i--;
+                html += "</table>";
+                continue;
+            }
+
             if (trimmed.length === 0) {
-                html += "<br>";
+                closeList();
+                html += "<div style=\"margin-top:6px;\"></div>";
                 continue;
             }
+
             var heading = /^(#{1,6})\s+(.*)$/.exec(trimmed);
             if (heading) {
+                closeList();
                 var level = heading[1].length;
-                html += "<font color=\"" + headingColor + "\" weight=\"bold\" size=\""
-                    + (20 - level * 2) + "\">" + renderMarkdownInline(escapeHtml(heading[2])) + "</font><br>";
+                var headingText = heading[2].replace(/\s+#+\s*$/, "");
+                html += "<div style=\"margin-top:" + (level <= 2 ? 10 : 6) + "px; margin-bottom:4px;\">"
+                    + "<font color=\"" + theme.primary + "\" size=\"" + mdHeadingSize(level) + "\"><b>"
+                    + mdInline(headingText) + "</b></font></div>";
                 continue;
             }
+
             if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
-                html += span(theme.outline, "──────────") + "<br>";
+                closeList();
+                html += "<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-top:10px; margin-bottom:10px;\">"
+                    + "<tr><td bgcolor=\"" + theme.outlineAlpha(theme.separator) + "\" height=\"1\">"
+                    + "<font size=\"1\">&nbsp;</font></td></tr></table>";
                 continue;
             }
-            if (/^>\s?/.test(trimmed)) {
-                html += span(theme.textMuted, "│ " + renderMarkdownInline(escapeHtml(trimmed.replace(/^>\s?/, "")))) + "<br>";
+
+            // Obsidian callout / blockquote
+            var quote = /^>\s?(.*)$/.exec(line);
+            if (quote) {
+                closeList();
+                var qtext = quote[1];
+                var callout = /^\[!([A-Za-z]+)\]([+-]?)\s*(.*)$/.exec(qtext.trim());
+                if (callout) {
+                    var kind = callout[1].toLowerCase();
+                    var title = callout[3] || (kind.charAt(0).toUpperCase() + kind.slice(1));
+                    var cColor = theme.primary;
+                    if (kind === "warning" || kind === "caution" || kind === "attention") cColor = theme.warning;
+                    if (kind === "danger" || kind === "error" || kind === "bug" || kind === "failure") cColor = theme.danger;
+                    if (kind === "success" || kind === "tip" || kind === "done" || kind === "check") cColor = theme.success;
+                    if (kind === "note" || kind === "info" || kind === "abstract" || kind === "summary" || kind === "tldr") cColor = theme.primary;
+                    if (kind === "example" || kind === "question" || kind === "quote") cColor = theme.secondary;
+                    html += "<table width=\"100%\" cellpadding=\"8\" cellspacing=\"0\" style=\"margin-top:6px; margin-bottom:6px;\"><tr>"
+                        + "<td width=\"4\" bgcolor=\"" + cColor + "\"></td>"
+                        + "<td bgcolor=\"" + theme.surfaceContainer + "\"><font color=\"" + cColor + "\"><b>" + escapeHtml(title) + "</b></font>";
+                    // consume following quote lines
+                    while (i + 1 < lines.length && /^>\s?/.test(lines[i + 1])) {
+                        i++;
+                        var nextQ = lines[i].replace(/^>\s?/, "");
+                        if (nextQ.trim().length === 0)
+                            html += "<div style=\"margin-top:4px;\"></div>";
+                        else
+                            html += "<div><font color=\"" + theme.textMain + "\">" + mdInline(nextQ) + "</font></div>";
+                    }
+                    html += "</td></tr></table>";
+                    continue;
+                }
+                var quoteLines = [mdInline(qtext)];
+                while (i + 1 < lines.length && /^>\s?/.test(lines[i + 1])) {
+                    i++;
+                    var nq = lines[i].replace(/^>\s?/, "");
+                    if (nq.trim().length === 0)
+                        quoteLines.push("");
+                    else
+                        quoteLines.push(mdInline(nq));
+                }
+                var quoteBody = "";
+                for (var qi = 0; qi < quoteLines.length; qi++) {
+                    if (quoteLines[qi].length === 0)
+                        quoteBody += "<div style=\"margin-top:4px;\"></div>";
+                    else
+                        quoteBody += "<div><font color=\"" + theme.textMuted + "\">" + quoteLines[qi] + "</font></div>";
+                }
+                html += "<table width=\"100%\" cellpadding=\"6\" cellspacing=\"0\" style=\"margin-top:4px; margin-bottom:4px;\"><tr>"
+                    + "<td width=\"3\" bgcolor=\"" + theme.outline + "\"></td>"
+                    + "<td>" + quoteBody + "</td></tr></table>";
                 continue;
             }
-            var bullet = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(line);
+
+            // Task list
+            var task = /^(\s*)[-*+]\s+\[([ xX])\]\s+(.*)$/.exec(line);
+            if (task) {
+                openList("ul");
+                var checked = task[2].toLowerCase() === "x";
+                var box = checked ? "☑" : "☐";
+                var taskText = mdInline(task[3]);
+                if (checked)
+                    taskText = "<s><font color=\"" + theme.textMuted + "\">" + taskText + "</font></s>";
+                html += "<li><font color=\"" + (checked ? theme.success : theme.textMuted) + "\">" + box + "</font> " + taskText + "</li>";
+                continue;
+            }
+
+            // Unordered list
+            var bullet = /^(\s*)[-*+]\s+(.*)$/.exec(line);
             if (bullet) {
-                var pad = bullet[1].length > 0 ? "&nbsp;".repeat(Math.min(bullet[1].length, 8)) : "";
-                var marker = /^\d/.test(bullet[2]) ? bullet[2] + " " : "• ";
-                html += pad + span(theme.primary, marker) + renderMarkdownInline(escapeHtml(bullet[3])) + "<br>";
+                openList("ul");
+                var indent = Math.floor(bullet[1].length / 2);
+                var pad = indent > 0 ? " style=\"margin-left:" + (indent * 14) + "px;\"" : "";
+                html += "<li" + pad + ">" + mdInline(bullet[2]) + "</li>";
                 continue;
             }
-            html += renderMarkdownInline(escapeHtml(line)) + "<br>";
+
+            // Ordered list
+            var ordered = /^(\s*)\d+[.)]\s+(.*)$/.exec(line);
+            if (ordered) {
+                openList("ol");
+                html += "<li>" + mdInline(ordered[2]) + "</li>";
+                continue;
+            }
+
+            closeList();
+            html += "<p style=\"margin-top:2px; margin-bottom:6px;\">" + mdInline(line) + "</p>";
         }
+
+        closeList();
+        if (inCode)
+            flushCode();
         return html;
     }
 
+    function splitHighlightedLines(html) {
+        var parts = String(html).split("\n");
+        var openTag = "";
+        for (var i = 0; i < parts.length; i++) {
+            var line = parts[i];
+            if (openTag.length > 0)
+                line = openTag + line;
+            var tagRe = /<font\b[^>]*>|<\/font>/g;
+            var m;
+            var stack = [];
+            while ((m = tagRe.exec(line)) !== null) {
+                if (m[0].charAt(1) === "/")
+                    stack.pop();
+                else
+                    stack.push(m[0]);
+            }
+            if (stack.length > 0) {
+                openTag = stack[stack.length - 1];
+                for (var s = 0; s < stack.length; s++)
+                    line += "</font>";
+            } else {
+                openTag = "";
+            }
+            parts[i] = line;
+        }
+        return parts;
+    }
+
+    function codeToHtml(text, language, showLineNumbers) {
+        var source = String(text).replace(/\r\n/g, "\n");
+        var maxLines = 800;
+        var rawLines = source.split("\n");
+        var truncatedByLines = rawLines.length > maxLines;
+        if (truncatedByLines)
+            source = rawLines.slice(0, maxLines).join("\n");
+
+        var highlighted;
+        if (source.length > 65536 || theme.lowPower)
+            highlighted = escapeHtml(source);
+        else
+            highlighted = highlightCode(source, language || "text");
+        var lines = splitHighlightedLines(highlighted);
+
+        var gutter = [];
+        var code = [];
+        for (var i = 0; i < lines.length; i++) {
+            var line = lines[i];
+            var lead = line.match(/^ */);
+            if (lead && lead[0].length > 0)
+                line = "&nbsp;".repeat(lead[0].length) + line.substring(lead[0].length);
+            if (line.length === 0)
+                line = "&nbsp;";
+            gutter.push(String(i + 1));
+            code.push(line);
+        }
+        if (truncatedByLines) {
+            gutter.push("...");
+            code.push("<font color=\"" + theme.textMuted + "\">preview truncated</font>");
+        }
+
+        if (!showLineNumbers)
+            return "<pre style=\"margin:0; font-family:'" + theme.monoFont + "';\">"
+                + code.join("<br>") + "</pre>";
+
+        return "<table cellpadding=\"0\" cellspacing=\"0\">"
+            + "<tr>"
+            + "<td valign=\"top\" align=\"right\" style=\"padding-right:12px;\">"
+            + "<font color=\"" + theme.textMuted + "\" face=\"" + theme.monoFont + "\">" + gutter.join("<br>") + "</font></td>"
+            + "<td valign=\"top\">"
+            + "<font color=\"" + theme.textMain + "\" face=\"" + theme.monoFont + "\">" + code.join("<br>") + "</font></td>"
+            + "</tr></table>";
+    }
+
     function buildPreviewHtml() {
-        if (!info || (info.kind !== "text" && info.kind !== "archive"))
+        if (!info || (info.kind !== "text" && info.kind !== "archive")) {
+            previewProperties = [];
             return "";
-        if (info.language === "markdown")
-            return renderMarkdown(String(info.text || ""));
+        }
         var text = String(info.text || "");
+        if (info.language === "markdown") {
+            var parsed = parseFrontmatter(text);
+            previewProperties = parsed.properties || [];
+            return renderMarkdown(parsed.body);
+        }
+        previewProperties = [];
         if (info.kind === "archive")
-            return "<pre style=\"margin:0px\">" + escapeHtml(text) + "</pre>";
-        if (!isCode)
-            return escapeHtml(text);
-        // Highlighting runs in JS on the UI thread: keep it bounded.
-        if (text.length > 65536 || theme.lowPower)
-            return "<pre style=\"margin:0px\">" + escapeHtml(text) + "</pre>";
-        return "<pre style=\"margin:0px\">" + highlightCode(text, info.language) + "</pre>";
+            return codeToHtml(text, "text", false);
+        if (isCode)
+            return codeToHtml(text, info.language, true);
+        return escapeHtml(text).replace(/\n/g, "<br>");
+    }
+
+    MediaPlayer {
+        id: mediaPlayer
+        source: ""
+        audioOutput: AudioOutput {
+            id: audioOutput
+            muted: true
+            volume: 0.8
+        }
+        videoOutput: videoOutput
+
+        onMetaDataChanged: videoOutput.syncAspect()
+        onTracksChanged: videoOutput.syncAspect()
+        onPlaybackStateChanged: videoOutput.syncAspect()
+        onDurationChanged: videoOutput.syncAspect()
+        onHasVideoChanged: videoOutput.syncAspect()
+    }
+
+    Timer {
+        id: aspectRetry
+        interval: 200
+        repeat: true
+        running: quickLook.visible && quickLook.isVideo
+        property int ticks: 0
+        onTriggered: {
+            ticks++;
+            videoOutput.syncAspect();
+            if (ticks > 30)
+                running = false;
+        }
+    }
+
+    MediaPlayer {
+        id: previewPlayer
+        source: quickLook.isVideo ? (quickLook.info.media_url || "") : ""
+        audioOutput: AudioOutput {
+            muted: true
+            volume: 0
+        }
+        videoOutput: previewVideoOutput
     }
 
     ColumnLayout {
+        id: contentColumn
         width: quickLook.width - 2 * quickLook.contentPadding
-        spacing: 10
+        spacing: 6
 
         TapHandler {
             acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -514,37 +1198,864 @@ LoafPopup {
             }
         }
 
+        Item {
+            id: mediaBlock
+            visible: quickLook.isPlayableMedia
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 6
+
+                Item {
+                    id: mediaFrame
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.max(120, Math.min(width / Math.max(0.1, quickLook.mediaAspect), Math.max(120, quickLook.height - 150)))
+
+                    Item {
+                        id: mediaSurface
+                        anchors.fill: parent
+                        layer.enabled: true
+                        layer.effect: OpacityMask {
+                            maskSource: Rectangle {
+                                width: mediaSurface.width
+                                height: mediaSurface.height
+                                radius: theme.radiusM
+                            }
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            color: quickLook.isAudio ? theme.surfaceContainerHigh : "#000000"
+                        }
+
+                        Item {
+                            id: audioDisc
+                            visible: quickLook.isAudio
+                            anchors.fill: parent
+                            scale: mediaPress.pressed ? 0.96 : (mediaPress.containsMouse ? 1.02 : 1.0)
+                            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+
+                            MaterialShape {
+                                id: audioShape
+                                anchors.centerIn: parent
+                                width: Math.min(parent.width, parent.height) * 0.62
+                                height: width
+                                shape: mediaPress.pressed ? MaterialShape.Cookie9Sided : (mediaPress.containsMouse ? MaterialShape.Sunny : MaterialShape.Cookie12Sided)
+                                animationDuration: theme.animate ? 350 : 0
+                                color: theme.primaryContainer
+                                rotation: 0
+
+                                NumberAnimation on rotation {
+                                    id: audioSpin
+                                    from: 0
+                                    to: 360
+                                    duration: 18000
+                                    loops: Animation.Infinite
+                                    running: quickLook.visible && quickLook.isAudio && theme.animate
+                                    paused: !quickLook.playingNow
+                                }
+                            }
+
+                            Item {
+                                id: audioCoverFrame
+                                anchors.centerIn: audioShape
+                                width: audioShape.width * 0.86
+                                height: width
+                                rotation: audioShape.rotation
+                                visible: quickLook.info.thumb_id !== undefined && quickLook.info.thumb_id !== ""
+                                layer.enabled: true
+                                layer.effect: OpacityMask {
+                                    maskSource: MaterialShape {
+                                        width: audioCoverFrame.width
+                                        height: audioCoverFrame.height
+                                        shape: audioShape.shape
+                                        animationDuration: theme.animate ? 350 : 0
+                                    }
+                                }
+
+                                Image {
+                                    anchors.fill: parent
+                                    source: quickLook.info.thumb_id ? ("image://thumb/" + quickLook.info.thumb_id) : ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    cache: true
+                                    smooth: true
+                                    mipmap: true
+                                    sourceSize.width: 512
+                                    sourceSize.height: 512
+                                }
+                            }
+
+                            LoafIcon {
+                                anchors.centerIn: audioShape
+                                visible: !audioCoverFrame.visible
+                                name: "music-note"
+                                size: Math.max(40, audioShape.width * 0.28)
+                                color: theme.primary
+                            }
+                        }
+
+                        VideoOutput {
+                            id: videoOutput
+                            anchors.fill: parent
+                            visible: quickLook.isVideo
+                            fillMode: VideoOutput.PreserveAspectFit
+
+                            function syncAspect() {
+                                if (quickLook.isVideo && sourceRect.width > 0 && sourceRect.height > 0)
+                                    quickLook.updateMediaAspect(sourceRect.width, sourceRect.height);
+                            }
+
+                            onSourceRectChanged: syncAspect()
+                            Component.onCompleted: syncAspect()
+                        }
+
+                        AnimatedImage {
+                            id: gifImage
+                            anchors.fill: parent
+                            visible: quickLook.isGif
+                            fillMode: Image.PreserveAspectFit
+                            playing: false
+                            cache: true
+                            asynchronous: true
+
+                            onStatusChanged: {
+                                if (status === Image.Ready && quickLook.isGif)
+                                    quickLook.updateMediaAspect(implicitWidth, implicitHeight);
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: mediaPress
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: quickLook.togglePlayback()
+                    }
+
+                    Rectangle {
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: 10
+                        radius: height / 2
+                        color: Qt.rgba(0, 0, 0, 0.55)
+                        border.color: Qt.rgba(1, 1, 1, 0.10)
+                        border.width: 1
+                        implicitWidth: timeChipText.implicitWidth + 16
+                        implicitHeight: 24
+                        width: implicitWidth
+                        height: implicitHeight
+                        z: 2
+
+                        Text {
+                            id: timeChipText
+                            anchors.centerIn: parent
+                            text: quickLook.isGif
+                                ? ((gifImage.currentFrame + 1) + " / " + Math.max(1, gifImage.frameCount))
+                                : (quickLook.formatTime(mediaPlayer.position) + " / " + quickLook.formatTime(Math.max(0, mediaPlayer.duration)))
+                            color: "#FFFFFF"
+                            font.pixelSize: theme.fs(11)
+                            font.family: theme.fontFamily
+                            font.bold: true
+                        }
+                    }
+                }
+
+                // Controls
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 2
+                    Layout.rightMargin: 2
+                    spacing: 8
+
+                    TopIconButton {
+                        iconName: quickLook.playingNow ? "pause" : "play"
+                        accessibleName: quickLook.playingNow ? qsTr("Pause") : qsTr("Play")
+                        onClicked: quickLook.togglePlayback()
+                    }
+
+                    // Squiggly seekbar
+                    Item {
+                        id: seekBar
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 34
+
+                        property real progress: quickLook.mediaProgressValue
+                        property real phase: 0
+                        property bool seeking: false
+                        property real seekRatio: progress
+                        property real hoverRatio: 0
+                        property bool hoverActive: seekMouse.containsMouse || seeking
+                        property int hoverBucket: -1
+
+                        function ratioFromX(mouseX) {
+                            return Math.max(0, Math.min(1, mouseX / Math.max(1, width)));
+                        }
+
+                        function previewTextAt(ratio) {
+                            if (quickLook.isGif) {
+                                var frame = Math.round(Math.max(0, Math.min(1, ratio)) * Math.max(0, gifImage.frameCount - 1));
+                                return (frame + 1) + " / " + Math.max(1, gifImage.frameCount);
+                            }
+                            return quickLook.formatTime(Math.max(0, Math.round(ratio * Math.max(0, mediaPlayer.duration))));
+                        }
+
+                        function updatePreview(ratio) {
+                            hoverRatio = Math.max(0, Math.min(1, ratio));
+                            var bucket = quickLook.isGif
+                                ? Math.round(hoverRatio * Math.max(0, gifImage.frameCount - 1))
+                                : Math.floor(hoverRatio * Math.max(0, mediaPlayer.duration) / 1000);
+                            if (bucket === hoverBucket)
+                                return;
+                            hoverBucket = bucket;
+                            if (quickLook.isGif) {
+                                previewGif.currentFrame = bucket;
+                            } else if (quickLook.isVideo) {
+                                previewPlayer.position = bucket * 1000;
+                                previewPlayer.pause();
+                            }
+                        }
+
+                        onProgressChanged: {
+                            if (!seeking)
+                                seekRatio = progress;
+                            seekCanvas.requestPaint();
+                        }
+                        onSeekRatioChanged: seekCanvas.requestPaint()
+                        onWidthChanged: seekCanvas.requestPaint()
+                        Component.onCompleted: seekCanvas.requestPaint()
+
+                        NumberAnimation on phase {
+                            from: 0
+                            to: Math.PI * 2
+                            duration: 1400
+                            loops: Animation.Infinite
+                            running: theme.animate && quickLook.visible && quickLook.playingNow
+                        }
+                        onPhaseChanged: seekCanvas.requestPaint()
+
+                        Canvas {
+                            id: seekCanvas
+                            anchors.fill: parent
+                            onPaint: {
+                                var ctx = getContext("2d");
+                                ctx.clearRect(0, 0, width, height);
+                                var mid = height / 2;
+                                var startX = 6;
+                                var endX = width - 6;
+                                var total = Math.max(1, endX - startX);
+                                var ratio = seekBar.seeking ? seekBar.seekRatio : seekBar.progress;
+                                var splitX = startX + total * ratio;
+                                var amp = (theme.animate && quickLook.playingNow) ? 3.0 : 0.0;
+                                var waveLen = 18;
+                                var gap = 7;
+
+                                // inactive track
+                                ctx.beginPath();
+                                ctx.strokeStyle = theme.surfaceContainerHighest;
+                                ctx.lineWidth = 4;
+                                ctx.lineCap = "round";
+                                ctx.moveTo(startX, mid);
+                                ctx.lineTo(endX, mid);
+                                ctx.stroke();
+
+                                // active track (squiggly when playing, straight when paused)
+                                var activeEnd = Math.max(startX, splitX - gap);
+                                if (activeEnd > startX + 1) {
+                                    ctx.beginPath();
+                                    ctx.strokeStyle = theme.primary;
+                                    ctx.lineWidth = 4;
+                                    ctx.lineCap = "round";
+                                    ctx.lineJoin = "round";
+                                    for (var x = startX; x <= activeEnd; x += 1) {
+                                        var t = (x - startX) / waveLen;
+                                        var y = mid + Math.sin(t * Math.PI * 2 + seekBar.phase) * amp;
+                                        if (x === startX)
+                                            ctx.moveTo(x, y);
+                                        else
+                                            ctx.lineTo(x, y);
+                                    }
+                                    ctx.stroke();
+                                }
+
+                                // thumb
+                                var thumbX = Math.max(startX, Math.min(endX, splitX));
+                                ctx.beginPath();
+                                ctx.fillStyle = theme.primary;
+                                var thumbW = seekMouse.pressed ? 5 : 4;
+                                var thumbH = seekMouse.pressed ? 22 : 18;
+                                var r = thumbW / 2;
+                                ctx.roundedRect(thumbX - thumbW / 2, mid - thumbH / 2, thumbW, thumbH, r, r);
+                                ctx.fill();
+                            }
+                        }
+
+                        Connections {
+                            target: theme
+                            function onPrimaryChanged() { seekCanvas.requestPaint(); }
+                        }
+
+                        Rectangle {
+                            id: seekPreview
+                            visible: seekBar.hoverActive
+                            z: 10
+                            radius: theme.radiusM
+                            color: theme.surfaceContainerHigh
+                            border.color: theme.outlineAlpha(theme.borderSubtle)
+                            border.width: 1
+                            width: quickLook.isAudio ? (seekPreviewText.implicitWidth + 24) : 172
+                            height: previewColumn.implicitHeight + 12
+                            y: -height - 8
+                            x: {
+                                var px = 6 + (seekBar.width - 12) * seekBar.hoverRatio;
+                                return Math.max(0, Math.min(seekBar.width - width, px - width / 2));
+                            }
+
+                            Column {
+                                id: previewColumn
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.top: parent.top
+                                anchors.topMargin: 6
+                                spacing: quickLook.isAudio ? 0 : 6
+                                width: parent.width - 12
+
+                                Item {
+                                    visible: !quickLook.isAudio
+                                    width: parent.width
+                                    height: visible ? Math.round(width / Math.max(0.1, quickLook.mediaAspect)) : 0
+
+                                    Rectangle {
+                                        id: previewMask
+                                        anchors.fill: parent
+                                        radius: 10
+                                        visible: false
+                                    }
+
+                                    Item {
+                                        id: previewSurface
+                                        anchors.fill: parent
+                                        visible: false
+
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            color: "#000000"
+                                        }
+
+                                        VideoOutput {
+                                            id: previewVideoOutput
+                                            anchors.fill: parent
+                                            visible: quickLook.isVideo
+                                            fillMode: VideoOutput.PreserveAspectFit
+                                        }
+
+                                        AnimatedImage {
+                                            id: previewGif
+                                            anchors.fill: parent
+                                            visible: quickLook.isGif
+                                            source: quickLook.isGif ? (quickLook.info.media_url || quickLook.info.image_url || "") : ""
+                                            playing: false
+                                            fillMode: Image.PreserveAspectFit
+                                            cache: true
+                                            asynchronous: true
+                                        }
+                                    }
+
+                                    OpacityMask {
+                                        anchors.fill: parent
+                                        source: previewSurface
+                                        maskSource: previewMask
+                                    }
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: seekBar.previewTextAt(seekBar.hoverRatio)
+                                    color: theme.textMain
+                                    font.pixelSize: theme.fs(11)
+                                    font.family: theme.fontFamily
+                                    font.bold: true
+                                }
+                            }
+                        }
+
+                        MouseArea {
+                            id: seekMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onPressed: function(mouse) {
+                                seekBar.seeking = true;
+                                seekBar.hoverBucket = -1;
+                                seekBar.updatePreview(seekBar.ratioFromX(mouse.x));
+                                seekBar.seekRatio = seekBar.hoverRatio;
+                            }
+                            onPositionChanged: function(mouse) {
+                                if (seekBar.hoverActive || pressed)
+                                    seekBar.updatePreview(seekBar.ratioFromX(mouse.x));
+                                if (pressed)
+                                    seekBar.seekRatio = seekBar.hoverRatio;
+                            }
+                            onReleased: function(mouse) {
+                                var ratio = seekBar.ratioFromX(mouse.x);
+                                seekBar.updatePreview(ratio);
+                                seekBar.seeking = false;
+                                quickLook.seekTo(ratio);
+                            }
+                            onCanceled: {
+                                seekBar.seeking = false;
+                                seekBar.seekRatio = seekBar.progress;
+                                seekBar.hoverBucket = -1;
+                            }
+                            onExited: {
+                                if (!pressed)
+                                    seekBar.hoverBucket = -1;
+                            }
+                        }
+                    }
+
+
+                    // Mute + volume (videos only)
+                    Item {
+                        id: volumeArea
+                        visible: quickLook.isVideo || quickLook.isAudio
+                        Layout.preferredHeight: 36
+                        Layout.preferredWidth: volumeLayout.implicitWidth
+                        implicitWidth: volumeLayout.implicitWidth
+
+                        readonly property bool hasAudio: mediaPlayer.hasAudio
+                        property bool expanded: hasAudio && (volumeHover.containsMouse || muteButton.hovered || muteButton.containsMouse || volumeSliderMouse.pressed || volumeSliderMouse.containsMouse)
+
+                        MouseArea {
+                            id: volumeHover
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.NoButton
+                        }
+
+                        RowLayout {
+                            id: volumeLayout
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 4
+
+                            Item {
+                                id: volumeSliderWrap
+                                visible: volumeArea.hasAudio
+                                Layout.preferredWidth: volumeArea.expanded ? 100 : 0
+                                Layout.preferredHeight: 32
+                                opacity: volumeArea.expanded ? 1.0 : 0.0
+                                clip: true
+
+                                Behavior on Layout.preferredWidth {
+                                    enabled: theme.animate
+                                    NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic }
+                                }
+                                Behavior on opacity {
+                                    enabled: theme.animate
+                                    NumberAnimation { duration: theme.durationFast }
+                                }
+
+                                Rectangle {
+                                    id: volumeTrack
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: 6
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    height: 6
+                                    radius: 3
+                                    color: theme.surfaceContainerHighest
+
+                                    Rectangle {
+                                        anchors.left: parent.left
+                                        anchors.top: parent.top
+                                        anchors.bottom: parent.bottom
+                                        width: parent.width * (audioOutput.muted ? 0 : Math.max(0, Math.min(1, audioOutput.volume)))
+                                        radius: 3
+                                        color: theme.primary
+                                    }
+
+                                    Rectangle {
+                                        width: 14
+                                        height: 14
+                                        radius: 7
+                                        color: theme.primary
+                                        y: (parent.height - height) / 2
+                                        x: Math.max(0, Math.min(parent.width - width, parent.width * (audioOutput.muted ? 0 : Math.max(0, Math.min(1, audioOutput.volume))) - width / 2))
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: volumeSliderMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    function setVolume(mouseX) {
+                                        var track = volumeTrack;
+                                        var localX = mapToItem(track, mouseX, 0).x;
+                                        var v = Math.max(0, Math.min(1, localX / Math.max(1, track.width)));
+                                        audioOutput.volume = v;
+                                        if (v > 0 && audioOutput.muted)
+                                            audioOutput.muted = false;
+                                        if (v <= 0)
+                                            audioOutput.muted = true;
+                                    }
+                                    onPressed: function(mouse) { setVolume(mouse.x); }
+                                    onPositionChanged: function(mouse) { if (pressed) setVolume(mouse.x); }
+                                }
+                            }
+
+                            Item {
+                                id: muteButton
+                                implicitWidth: 36
+                                implicitHeight: 36
+                                Layout.preferredWidth: 36
+                                Layout.preferredHeight: 36
+                                opacity: volumeArea.hasAudio ? 1.0 : 0.45
+
+                                property bool hovered: muteMouse.containsMouse
+                                property bool containsMouse: muteMouse.containsMouse
+                                property bool pressedDown: muteMouse.pressed
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: muteMouse.pressed ? theme.scaledRadius(10) : theme.pillRadius(width, height)
+                                    color: muteMouse.pressed ? theme.secondaryContainer
+                                         : (muteMouse.containsMouse ? theme.hoverOverlay : "transparent")
+                                    Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                                }
+
+                                LoafIcon {
+                                    anchors.centerIn: parent
+                                    name: volumeArea.hasAudio ? ((audioOutput.muted || audioOutput.volume === 0) ? "speaker-slash" : (audioOutput.volume < 0.5 ? "speaker-low" : "speaker-high")) : "speaker-slash"
+                                    size: 18
+                                    color: theme.textMain
+                                }
+
+                                MouseArea {
+                                    id: muteMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: volumeArea.hasAudio ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    enabled: volumeArea.hasAudio
+                                    onClicked: {
+                                        if (audioOutput.muted) {
+                                            audioOutput.muted = false;
+                                            if (audioOutput.volume <= 0)
+                                                audioOutput.volume = 0.6;
+                                        } else {
+                                            audioOutput.muted = true;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         Flickable {
             id: previewFlick
             visible: quickLook.info.kind === "text" || quickLook.info.kind === "archive"
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            contentWidth: Math.max(width, previewText.implicitWidth + 24)
-            contentHeight: Math.max(height, previewText.implicitHeight + 24)
+            readonly property bool codeLike: (quickLook.isCode || quickLook.info.kind === "archive") && !quickLook.isMarkdown
+            contentWidth: codeLike ? Math.max(width, contentCol.implicitWidth + 24) : width
+            contentHeight: Math.max(height, contentCol.implicitHeight + 24)
             boundsBehavior: Flickable.StopAtBounds
 
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-            ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
+            ScrollBar.horizontal: ScrollBar { policy: codeLike ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
 
-            Text {
-                id: previewText
+            Column {
+                id: contentCol
                 x: 12
                 y: 12
-                text: quickLook.previewHtml
-                textFormat: Text.RichText
-                color: theme.textMain
-                font.pixelSize: theme.fs(13)
-                wrapMode: quickLook.isCode && !quickLook.isMarkdown ? Text.NoWrap : Text.Wrap
-                width: quickLook.isCode && !quickLook.isMarkdown
-                    ? implicitWidth
-                    : previewFlick.width - 24
+                width: previewFlick.codeLike ? Math.max(previewFlick.width - 24, previewText.implicitWidth) : (previewFlick.width - 24)
+                spacing: 10
+
+                Rectangle {
+                    id: propertiesCard
+                    visible: quickLook.previewProperties.length > 0
+                    width: parent.width
+                    radius: theme.radiusM
+                    color: theme.surfaceContainerLow
+                    border.color: theme.outlineAlpha(theme.borderSubtle)
+                    border.width: 1
+                    implicitHeight: propsCol.implicitHeight + 16
+
+                    Column {
+                        id: propsCol
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 10
+                        spacing: 8
+
+                        Text {
+                            text: qsTr("Properties")
+                            color: theme.textMuted
+                            font.pixelSize: theme.fs(10)
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: 0.4
+                        }
+
+                        Repeater {
+                            model: quickLook.previewProperties
+
+                            RowLayout {
+                                width: propsCol.width
+                                spacing: 12
+
+                                Text {
+                                    Layout.preferredWidth: Math.max(84, propsCol.width * 0.3)
+                                    Layout.alignment: Qt.AlignTop
+                                    text: modelData.key || ""
+                                    color: theme.textMuted
+                                    font.pixelSize: theme.fs(11)
+                                    elide: Text.ElideRight
+                                }
+
+                                Loader {
+                                    Layout.fillWidth: true
+                                    Layout.alignment: Qt.AlignVCenter
+                                    sourceComponent: (modelData.kind === "checkbox") ? checkboxValue
+                                        : (modelData.kind === "date") ? dateValue
+                                        : (modelData.kind === "list" || modelData.kind === "pill") ? listValue
+                                        : textValue
+
+                                    property var prop: modelData
+
+                                    Component {
+                                        id: textValue
+                                        Text {
+                                            width: parent ? parent.width : implicitWidth
+                                            text: (prop.value && prop.value.length > 0) ? prop.value : "—"
+                                            color: (prop.value && prop.value.length > 0) ? theme.textMain : theme.textMuted
+                                            font.pixelSize: theme.fs(12)
+                                            wrapMode: Text.Wrap
+                                        }
+                                    }
+
+                                    Component {
+                                        id: checkboxValue
+                                        Row {
+                                            spacing: 8
+                                            Rectangle {
+                                                width: 16
+                                                height: 16
+                                                radius: Math.min(height / 2, theme.radiusS)
+                                                color: String(prop.value).toLowerCase() === "true" ? theme.primary : "transparent"
+                                                border.color: String(prop.value).toLowerCase() === "true" ? theme.primary : theme.outline
+                                                border.width: 1
+                                                LoafIcon {
+                                                    anchors.centerIn: parent
+                                                    visible: String(prop.value).toLowerCase() === "true"
+                                                    name: "check"
+                                                    size: 10
+                                                    color: theme.primaryFg
+                                                }
+                                            }
+                                            Text {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: String(prop.value).toLowerCase() === "true" ? qsTr("Yes") : qsTr("No")
+                                                color: theme.textMuted
+                                                font.pixelSize: theme.fs(11)
+                                            }
+                                        }
+                                    }
+
+                                    Component {
+                                        id: dateValue
+                                        Rectangle {
+                                            implicitWidth: dateRow.implicitWidth + 12
+                                            implicitHeight: 22
+                                            radius: Math.min(height / 2, theme.radiusM)
+                                            color: theme.surfaceContainerHigh
+                                            border.color: theme.outlineAlpha(theme.borderSubtle)
+                                            border.width: 1
+
+                                            Row {
+                                                id: dateRow
+                                                anchors.centerIn: parent
+                                                spacing: 6
+                                                LoafIcon {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    name: "calendar-blank"
+                                                    size: 11
+                                                    color: theme.textMuted
+                                                }
+                                                Text {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: prop.value || "—"
+                                                    color: theme.textMain
+                                                    font.pixelSize: theme.fs(11)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Component {
+                                        id: listValue
+                                        Flow {
+                                            width: parent ? parent.width : 0
+                                            spacing: 6
+                                            Repeater {
+                                                model: (prop.values && prop.values.length > 0) ? prop.values : ((prop.value && prop.value.length > 0) ? [prop.value] : [])
+                                                Rectangle {
+                                                    implicitWidth: pillText.implicitWidth + 12
+                                                    implicitHeight: 22
+                                                    radius: Math.min(height / 2, theme.radiusM)
+                                                    color: theme.surfaceContainerHigh
+                                                    border.color: theme.outlineAlpha(theme.borderSubtle)
+                                                    border.width: 1
+                                                    Text {
+                                                        id: pillText
+                                                        anchors.centerIn: parent
+                                                        text: String(modelData)
+                                                        color: theme.textMain
+                                                        font.pixelSize: theme.fs(11)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    id: previewText
+                    width: previewFlick.codeLike ? Math.max(parent.width, implicitWidth) : parent.width
+                    visible: quickLook.previewHtml.length > 0
+                    text: quickLook.previewHtml
+                    textFormat: Text.RichText
+                    color: theme.textMain
+                    font.pixelSize: theme.fs(13)
+                    font.family: previewFlick.codeLike ? theme.monoFont : theme.fontFamily
+                    wrapMode: previewFlick.codeLike ? Text.NoWrap : Text.Wrap
+                    lineHeight: quickLook.isMarkdown ? 1.35 : 1.2
+                    onLinkActivated: function(link) { quickLook.openLink(link) }
+
+                    HoverHandler {
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        cursorShape: previewText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    }
+                }
+            }
+        }
+
+        Item {
+            visible: quickLook.isFolder
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            GridView {
+                id: folderGrid
+                anchors.fill: parent
+                anchors.margins: 4
+                clip: true
+                cellWidth: 112
+                cellHeight: 112
+                model: quickLook.info.entries || []
+                boundsBehavior: Flickable.StopAtBounds
+
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                delegate: Item {
+                    id: folderCard
+                    width: folderGrid.cellWidth
+                    height: folderGrid.cellHeight
+
+                    readonly property var entry: modelData
+                    property bool hovered: folderMouse.containsMouse
+
+                    scale: folderMouse.pressed ? 0.94 : (folderMouse.containsMouse ? 1.03 : 1.0)
+                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 4
+                        radius: theme.radiusM
+                        color: folderMouse.containsMouse ? theme.hoverOverlay : "transparent"
+                        visible: folderMouse.containsMouse
+
+                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    }
+
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 8
+
+                        Item {
+                            width: parent.width
+                            height: 56
+
+                            Image {
+                                id: entryThumb
+                                anchors.centerIn: parent
+                                width: 48
+                                height: 48
+                                visible: status === Image.Ready && !entry.is_dir && (entry.image_url || entry.thumb_id)
+                                source: {
+                                    if (entry.is_dir) return "";
+                                    if (entry.image_url) return entry.image_url;
+                                    if (entry.thumb_id) return "image://thumb/" + entry.thumb_id;
+                                    return "";
+                                }
+                                sourceSize.width: 96
+                                sourceSize.height: 96
+                                fillMode: Image.PreserveAspectCrop
+                                smooth: true
+                                asynchronous: true
+                                cache: true
+                            }
+
+                            LoafIcon {
+                                anchors.centerIn: parent
+                                visible: !entryThumb.visible
+                                name: entry.icon || (entry.is_dir ? "folder" : "file")
+                                size: 40
+                                color: entry.is_dir ? theme.primary : theme.textMain
+                            }
+                        }
+
+                        Text {
+                            width: parent.width
+                            text: entry.name || ""
+                            color: theme.textMain
+                            font.pixelSize: theme.fs(11)
+                            font.family: theme.fontFamily
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideMiddle
+                            maximumLineCount: 2
+                            wrapMode: Text.Wrap
+                        }
+                    }
+
+                    MouseArea {
+                        id: folderMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: quickLook.showFor(entry.path, 0)
+                    }
+                }
             }
         }
 
         ColumnLayout {
             visible: quickLook.info.kind !== "image" && quickLook.info.kind !== "text" && quickLook.info.kind !== "archive"
-                && !quickLook.hasThumb
+                && !quickLook.hasThumb && !quickLook.isPlayableMedia && !quickLook.isFolder
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 8
