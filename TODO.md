@@ -18,13 +18,14 @@ Legend: `[x]` done, `[~]` partial / missing a piece, `[ ]` not started
 
 ### 0.5.3 — Quick View formats
 Each format is its own viewer component so 0.6 can reuse it.
-- [ ] **PDF**: page rendering with scrolling and page count.
-- [ ] **Video and GIF**: playable, with seek bar and mute.
-- [ ] **Audio**: playable, with waveform or cover art and tags.
-- [ ] **Folders**: list of the files inside with counts and total size.
-- [ ] **Archives** (zip, tar, 7z, rar, ...): browse the contents without extracting.
+- [x] **PDF**: page rendering with scrolling and page count.
+- [x] **Video and GIF**: playable, with seek bar and mute.
+- [x] **Audio**: playable, with cover art and tags. (Waveform not done.)
+- [x] **Folders**: list of the files inside with counts and total size.
+- [~] **Archives** (zip, tar, 7z, rar, ...): browse the contents without extracting. (Basic contents preview in Quick Look; richer browser polish still possible.)
 - [ ] **`.excalidraw`**: render the drawing.
 - [ ] **`.git` folders / repos**: branch, remotes, status, and a commit history graph.
+- [ ] **EPUB**: render ebook pages. (Detected, not rendered yet.)
 - [ ] More formats as they come up (fonts, 3D models, ebooks, office documents, ...).
 
 ### 0.6 — Open files inside Loaf
@@ -46,7 +47,9 @@ Each format is its own viewer component so 0.6 can reuse it.
   - [ ] **Split View Focus-Follows-Mouse**: Optional tiling WM / Hyprland-style focus switching where hovering over a split pane automatically activates it without requiring a click.
   - [ ] **Split-View Safe Page Routing**: Automatically open singleton full-page views (like Settings and "This PC") in a dedicated new tab when split view is active to avoid breaking the split pane layout.
 - [~] **Quick Look / File Preview & Right Sidebar**: Instant preview panel / overlay (Spacebar trigger) and dedicated collapsible right sidebar with file info and preview.
-  - [ ] **Multi-Format QuickLook Expansion**: Interactive video playback (MP4/GIF), rich PDF page rendering, and audio playback in Spacebar Quick Look. (Planned for 0.5.2, see Release Plan.)
+  - [x] **Multi-Format QuickLook Expansion**: Interactive video playback (MP4/GIF), PDF page rendering, audio playback with metadata, folder grid, and layered image previews in Spacebar Quick Look. (Landed on main; release packaging pending.)
+  - [ ] **EPUB Quick Look**: Render ebook pages in Quick Look. (Detected, not rendered yet.)
+  - [ ] **Quick Look "Open" action**: Fix/confirm Enter-to-open from Quick Look for supported formats (reported for PDF).
   - [x] **Rich Code Syntax Highlighting**: Expand file preview parser with syntax-highlighted and formatted rendering for common languages and config files.
   - [x] **Markdown Live Preview**: Render formatted Markdown `.md` text with headers, tables, links, and code blocks directly in QuickLook.
 - [~] **Tabs & Experimental Vertical Tabs**: Tabbed browsing interface with support for an experimental vertical tabs layout mode. (Tabs done; vertical tabs not yet.)
@@ -58,6 +61,7 @@ Each format is its own viewer component so 0.6 can reuse it.
 - [ ] **Advanced Item Filter**: Narrow the current folder with glob patterns (`*.mkv`) plus property filters for size, modified date, and MIME type. (From Sigma File Manager.)
 - [ ] **Vim Navigation Keybindings**: Full keyboard-driven navigation (`h`, `j`, `k`, `l`, visual select, quick filter jump) for power users who want a GUI with terminal-speed navigation.
 - [x] **Direct Path Entry**: Clickable path bar toggle to edit raw Unix paths directly with tab completion.
+- [ ] **Copy Path from Breadcrumb Bar**: Click the breadcrumb/path bar area to copy the current full path (while keeping segment click navigation). (#11)
 - [~] **State & Session Persistence**: Retain last visited directory, open tabs, and window geometry across application restarts.
   - [ ] **Configurable Startup Target**: User setting to choose startup behavior (resume previous session, resume previous session + open a specific tab, or start fresh from a designated folder).
 - [ ] **Global File Hide Filter (Global Ignore Pattern)**: Configurable global exclusion list (e.g. `.idea`, `.git`, `.DS_Store`, build outputs) to hide designated files and directories across every visited folder.
@@ -70,6 +74,7 @@ Each format is its own viewer component so 0.6 can reuse it.
 
 ## Animation & Performance
 - [ ] **Complete Animation Overhaul**: Remake all UI transitions, spring physics, hover micro-interactions, modal reveals, and layout state shifts for maximum consistency, 60+ FPS performance, and visual polish.
+- [ ] **Large-Directory Scroll Performance**: Fix slow mouse-wheel scrolling and missing scroll acceleration in big folders (e.g. 500+ items, high-step wheels like MX Master). (#169, #39)
 
 ---
 
@@ -91,6 +96,7 @@ Each format is its own viewer component so 0.6 can reuse it.
 ## File Operations & Reliability
 - [x] **Guaranteed Sync / Safe Buffer Flush**: Enforce filesystem buffer flush (`sync`) before marking file copy/move operations as completed on removable drives, preventing data loss on early disconnect.
 - [x] **High-Performance Safe Copy/Move Pipeline**: Explore integration with tools like [`cppp`](https://github.com/kernelginar/cppp) or native Rust `copy_file_range` / `io_uring` with guaranteed buffer sync.
+- [ ] **Server-Side / CoW Copy for Remote Shares**: Use server-side copy and reflink/CoW where available (e.g. `FICLONE`/`BTRFS_IOC_CLONE`, CIFS `CIFS_IOC_COPYCHUNK_FILE`/`FSCTL_DUPLICATE_EXTENTS_TO_FILE`, opportunistic `copy_file_range`) to avoid client round-trips on NAS/NFS/SMB copies. (#137)
 - [x] **Inline File Renaming**: Direct in-place text label editing on `F2` without spawning intrusive modal dialog windows.
 - [x] **Smart Conflict Resolution Dialog**: Intelligent conflict prompt when pasting or moving existing files (side-by-side date and size comparisons, overwrite, auto-rename, skip, replace all).
 - [x] **Bulk Renamer**: Pattern-based and sequential multi-file renaming utility.
@@ -115,6 +121,7 @@ Each format is its own viewer component so 0.6 can reuse it.
 - [~] **Dynamic Wallpaper Theming (Matugen / Pywal)**:
   - [x] Automatic color extraction and dynamic M3 palette generation based on current desktop wallpaper.
   - [ ] **Respect Theme Mode in Wallpaper Palette**: Fix wallpaper color extraction overwriting explicit dark/light theme choices. Maintain independent light and dark variants of wallpaper tokens so choosing Dark mode stays dark, Light mode stays light, and Auto mode adheres to system color-scheme preference regardless of wallpaper luminance.
+  - [ ] **Distinct Light/Dark Token Sets**: Make light mode use clearly distinct tokens (not near-dark values) so custom palettes/renderers can target light and dark separately. (#53)
 - [~] **Custom Color Palette / User Config**: Preset accent palettes exist, but user-defined custom color tokens / config file planned.
   - [ ] **Palette Creator, Manager & Sharing**: In-app UI to build custom M3-compliant color palettes, save them locally, and export/import/share palette presets (JSON or sharing link).
   - [ ] **Custom Theme Files & Sharing**: Load and save custom `.theme` / `.json` palettes from `~/.config/loaf/themes/` to easily rice and share.
@@ -124,12 +131,14 @@ Each format is its own viewer component so 0.6 can reuse it.
 - [x] **Header Hierarchy & Layout Polish**: Branding badge vs breadcrumb path toggle and polish.
 - [~] **Mini / Compact Mode**: Ultra-compact layout mode showing only essential information for minimalist workflows. (`--mini` starts with a collapsed sidebar and smaller icons.)
 - [x] **Background Opacity Control**: Adjustable background opacity with opaque text and icons; desktop compositor supplies blur. See [usage and checks](docs/background-opacity.md).
+- [ ] **Custom Background Image / Color**: Optional custom window background image or solid color (separate from wallpaper-derived palette). (#39)
 - [ ] **Customizable Directory Icons**: Override theme and app defaults for any directory's icon and color. Dedicated settings manager tab for viewing and bulk-customizing all custom folder icons.
 
 ---
 
 ## Sidebar & Context Menu Customization
 - [x] **Sidebar Customization**: Reorder, add, or remove items (including "Any file" and default places) and manage storage/remote devices.
+- [ ] **Editable XDG Place Paths**: Let users edit default sidebar place paths (Documents/Pictures/etc.) for localized/non-English folder names. (#17)
 - [x] **Context Menu Editor**: Customizer to enable, disable, or reorder any button in context menus for complete decluttering.
 
 ---
