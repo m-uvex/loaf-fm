@@ -16,8 +16,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 const KEY: &str = "customIcons";
+const TYPE_KEY: &str = "fileTypeIcons";
 
 static CACHE: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+static TYPE_CACHE: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 
 fn icons_dir() -> PathBuf {
     util::data_home().join("loaf/custom-icons")
@@ -39,6 +41,49 @@ fn save(map: &HashMap<String, String>) {
 fn raw(path: &str) -> Option<String> {
     let mut guard = util::lock(&CACHE);
     guard.get_or_insert_with(load).get(path).cloned()
+}
+
+fn load_types() -> HashMap<String, String> {
+    state::get(TYPE_KEY)
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+fn save_types(map: &HashMap<String, String>) {
+    state::set(
+        TYPE_KEY,
+        &serde_json::to_string(map).unwrap_or_else(|_| "{}".into()),
+    );
+}
+
+/// The icon setting for a file type category.
+/// Returns `"thumbnail"` or a JSON icon spec, or `None` for default.
+pub fn type_icon(category: &str) -> Option<String> {
+    let mut guard = util::lock(&TYPE_CACHE);
+    guard.get_or_insert_with(load_types).get(category).cloned()
+}
+
+/// All file type icon settings.
+pub fn all_type_icons() -> HashMap<String, String> {
+    let mut guard = util::lock(&TYPE_CACHE);
+    guard.get_or_insert_with(load_types).clone()
+}
+
+/// Sets the icon setting for a file type category.
+/// `value` is `"thumbnail"` or a JSON icon spec.
+pub fn set_type_icon(category: &str, value: &str) {
+    let mut guard = util::lock(&TYPE_CACHE);
+    let map = guard.get_or_insert_with(load_types);
+    map.insert(category.to_string(), value.to_string());
+    save_types(map);
+}
+
+/// Clears the icon setting for a file type category (back to default).
+pub fn clear_type_icon(category: &str) {
+    let mut guard = util::lock(&TYPE_CACHE);
+    let map = guard.get_or_insert_with(load_types);
+    map.remove(category);
+    save_types(map);
 }
 
 /// The image used as the icon of `path`, if one was set and still exists.

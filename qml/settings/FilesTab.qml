@@ -22,11 +22,10 @@ ColumnLayout {
 
     readonly property bool matchDensity: matches("layout density compact comfortable spacious row height spacing")
     readonly property bool matchThumbShape: matches("thumbnail shape square crop original aspect ratio preview image photo")
-    readonly property bool matchThumbnails: matches("picture thumbnails preview image photo svg gallery")
     readonly property bool matchSearch: matches("search file contents text inside")
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchDensity ? 1 : 0) + (matchThumbShape ? 1 : 0) + (matchThumbnails ? 1 : 0) + (matchSearch ? 1 : 0))
+        ? ((matchDensity ? 1 : 0) + (matchThumbShape ? 1 : 0) + (matchSearch ? 1 : 0))
         : 0
 
     Layout.fillWidth: true
@@ -79,26 +78,10 @@ ColumnLayout {
 
     // Content: what shows up in folders and searches
     SettingCard {
-        visible: root.matchThumbnails || root.matchSearch
+        visible: root.matchSearch
         title: qsTr("Content")
-        subtitle: qsTr("Thumbnails and search")
+        subtitle: qsTr("Search")
         icon: "folder-notch-open"
-
-        SettingRow {
-            visible: root.matchThumbnails
-            icon: "image"
-            title: qsTr("Picture thumbnails")
-            subtitle: qsTr("Previews for images, videos and SVGs")
-
-            LoafSwitch {
-                id: thumbSwitch
-                checked: theme.showThumbnails
-                onToggled: theme.showThumbnails = checked
-            }
-        }
-
-
-        SettingDivider { visible: root.matchThumbnails && root.matchSearch }
 
         SettingRow {
             visible: root.matchSearch
@@ -112,13 +95,5 @@ ColumnLayout {
             }
         }
 
-    }
-
-    Connections {
-        target: theme
-        function onShowThumbnailsChanged() {
-            if (thumbSwitch.checked !== theme.showThumbnails)
-                thumbSwitch.checked = theme.showThumbnails
-        }
     }
 }

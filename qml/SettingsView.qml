@@ -133,6 +133,14 @@ Item {
     onActiveTabChanged: { ensureLoaded(activeTab); Qt.callLater(updateHighlight); }
     onIsCompactChanged: Qt.callLater(updateHighlight)
 
+    Connections {
+        target: window
+        function onSettingsTabChanged() {
+            if (settingsView.activeTab !== window.settingsTab)
+                settingsView.activeTab = window.settingsTab;
+        }
+    }
+
     RowLayout {
         anchors.fill: parent
         spacing: settingsView.isCompact ? 10 : 16

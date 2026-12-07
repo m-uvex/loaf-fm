@@ -1777,6 +1777,7 @@ Item {
                     required property string display_name
                     required property bool starred
                     required property string custom_icon
+                    required property string type_icon
 
                     itemIndex: index
                     itemName: name
@@ -1786,6 +1787,7 @@ Item {
                     itemIcon: icon
                     itemSystemIcon: system_icon
                     itemCustomIcon: custom_icon
+                    itemTypeIcon: type_icon
                     itemThumbable: thumbable
                     itemThumbId: thumb_id
                     itemDisplayName: display_name
@@ -2031,6 +2033,7 @@ Item {
                                     itemIcon: modelData.icon
                                     itemSystemIcon: modelData.system_icon
                                     itemCustomIcon: modelData.custom_icon || ""
+                                    itemTypeIcon: modelData.type_icon || ""
                                     itemThumbable: modelData.thumbable
                                     itemThumbId: modelData.thumb_id
                                     itemDisplayName: modelData.display_name
@@ -2464,10 +2467,12 @@ Item {
                     required property string display_name
                     required property bool starred
                     required property string custom_icon
+                    required property string type_icon
 
                     readonly property bool isSelected: !!pane.selection[path]
                     readonly property bool isCut: !!window.cutSet[path]
-                    readonly property var customIcon: custom_icon.length > 0 ? JSON.parse(custom_icon) : null
+                    readonly property string effectiveCustomIcon: custom_icon.length > 0 ? custom_icon : type_icon
+                    readonly property var customIcon: effectiveCustomIcon.length > 0 ? JSON.parse(effectiveCustomIcon) : null
                     readonly property bool customGlyph: !!customIcon && customIcon.kind === "glyph" && !isCut
                     readonly property bool customTheme: !!customIcon && customIcon.kind === "theme" && !isCut
                     readonly property bool isDropTarget: listDrop.containsDrag
@@ -2801,6 +2806,7 @@ Item {
                                     itemIcon: modelData.icon
                                     itemSystemIcon: modelData.system_icon
                                     itemCustomIcon: modelData.custom_icon || ""
+                                    itemTypeIcon: modelData.type_icon || ""
                                     itemThumbable: modelData.thumbable
                                     itemThumbId: modelData.thumb_id
                                     itemDisplayName: modelData.display_name

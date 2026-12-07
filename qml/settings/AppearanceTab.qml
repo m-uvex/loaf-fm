@@ -42,9 +42,51 @@ ColumnLayout {
         { id: "rosepine", label: qsTr("Rosé Pine") }
     ]
 
+    readonly property bool matchFileTypeIcons: matches("file type icons thumbnail images videos documents folders audio archives code text fonts applications")
+
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchTheme ? 1 : 0) + (matchPalette ? 1 : 0) + (matchOpacity ? 1 : 0) + (matchOutlines ? 1 : 0) + (matchCorners ? 1 : 0) + (matchIconStyle ? 1 : 0) + (matchIconWeight ? 1 : 0) + (matchIconColor ? 1 : 0) + (matchTopBar ? 1 : 0) + (matchMenus ? 1 : 0))
+        ? ((matchTheme ? 1 : 0) + (matchPalette ? 1 : 0) + (matchOpacity ? 1 : 0) + (matchOutlines ? 1 : 0) + (matchCorners ? 1 : 0) + (matchIconStyle ? 1 : 0) + (matchIconWeight ? 1 : 0) + (matchIconColor ? 1 : 0) + (matchTopBar ? 1 : 0) + (matchMenus ? 1 : 0) + (matchFileTypeIcons ? 1 : 0))
         : 0
+
+    property string iconsJson: "{}"
+    function reloadFileTypeIcons() {
+        if (typeof core !== "undefined" && core)
+            root.iconsJson = core.file_type_icons_json();
+    }
+    Component.onCompleted: reloadFileTypeIcons()
+
+    readonly property var fileTypes: [
+        { key: "folder",       label: qsTr("Folders"),       icon: "folder",       systemIcon: "folder",                   thumbable: false, desc: qsTr("Folder icons") },
+        { key: "image",        label: qsTr("Images"),        icon: "file-image",   systemIcon: "image-x-generic",          thumbable: true,  desc: qsTr("PNG, JPG, SVG, GIF and more") },
+        { key: "video",        label: qsTr("Videos"),        icon: "file-video",   systemIcon: "video-x-generic",          thumbable: true,  desc: qsTr("MP4, MKV, WebM and more") },
+        { key: "audio",        label: qsTr("Audio"),         icon: "file-audio",   systemIcon: "audio-x-generic",          thumbable: false, desc: qsTr("MP3, FLAC, OGG and more") },
+        { key: "pdf",          label: qsTr("PDFs"),          icon: "file-pdf",     systemIcon: "application-pdf",          thumbable: true,  desc: qsTr("PDF documents") },
+        { key: "document",     label: qsTr("Documents"),     icon: "file-text",    systemIcon: "x-office-document",        thumbable: true,  desc: qsTr("Word, ODT, RTF, Pages") },
+        { key: "spreadsheet",  label: qsTr("Spreadsheets"),  icon: "table",        systemIcon: "x-office-spreadsheet",    thumbable: true,  desc: qsTr("Excel, ODS, CSV") },
+        { key: "presentation", label: qsTr("Presentations"), icon: "presentation-chart", systemIcon: "x-office-presentation", thumbable: true,  desc: qsTr("PowerPoint, ODP, Keynote") },
+        { key: "ebook",        label: qsTr("Ebooks"),        icon: "book-open",    systemIcon: "x-office-document",        thumbable: true,  desc: qsTr("EPUB, DJVU, MOBI, comics") },
+        { key: "archive",      label: qsTr("Archives"),      icon: "file-archive", systemIcon: "package-x-generic",        thumbable: false, desc: qsTr("ZIP, TAR, 7z, RAR and more") },
+        { key: "code",         label: qsTr("Code"),          icon: "file-code",    systemIcon: "text-x-script",            thumbable: false, desc: qsTr("Source code and scripts") },
+        { key: "text",         label: qsTr("Text files"),    icon: "file-text",    systemIcon: "text-x-generic",           thumbable: false, desc: qsTr("Plain text, Markdown, config files") },
+        { key: "font",         label: qsTr("Fonts"),         icon: "file",         systemIcon: "font-x-generic",           thumbable: true,  desc: qsTr("TTF, OTF, WOFF") },
+        { key: "application",  label: qsTr("Applications"),  icon: "file",         systemIcon: "application-x-executable", thumbable: false, desc: qsTr("Executables and app bundles") },
+        { key: "file",         label: qsTr("Other files"),   icon: "file",         systemIcon: "text-x-generic",           thumbable: false, desc: qsTr("Everything else") }
+    ]
+
+    function typeValue(key) {
+        try { var m = JSON.parse(root.iconsJson || "{}"); return m[key] || ""; } catch (e) { return ""; }
+    }
+    function typeSpec(key) {
+        var v = typeValue(key);
+        if (v.length > 0 && v !== "thumbnail") return JSON.parse(v);
+        return null;
+    }
+    function modeLabel(key, thumbable) {
+        var v = typeValue(key);
+        if (v === "thumbnail") return qsTr("Thumbnail");
+        if (v.length > 0) return qsTr("Custom icon");
+        return thumbable ? qsTr("Thumbnail") : qsTr("Default");
+    }
 
     Layout.fillWidth: true
     spacing: 16
@@ -434,6 +476,88 @@ ColumnLayout {
                             onEntered: if (typeof tooltip !== "undefined") tooltip.show(swatchDotMouse, modelData.label)
                             onExited: if (typeof tooltip !== "undefined") tooltip.hide(swatchDotMouse)
                             onClicked: theme.iconColor = modelData.value
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    IconPickerDialog {
+        id: typePicker
+        onChanged: { root.reloadFileTypeIcons(); window.refreshPanes(); }
+    }
+
+    SettingCard {
+        visible: root.matchFileTypeIcons || (!searchQuery || searchQuery.trim().length === 0)
+        title: qsTr("File type icons")
+        subtitle: qsTr("Pick an icon for each file type")
+        icon: "shapes"
+        collapsible: true
+        collapsed: true
+
+        Repeater {
+            model: root.fileTypes
+            delegate: ColumnLayout {
+                required property var modelData
+                required property int index
+                Layout.fillWidth: true
+                spacing: 0
+                visible: root.matches(modelData.label + " " + modelData.desc + " icon filetype type " + modelData.key)
+
+                SettingDivider { visible: index > 0 }
+
+                SettingRow {
+                    title: modelData.label
+                    subtitle: root.modeLabel(modelData.key, modelData.thumbable) + " · " + modelData.desc
+
+                    RowLayout {
+                        spacing: 8
+
+                        Item {
+                            width: 32
+                            height: 32
+
+                            readonly property var spec: root.typeSpec(modelData.key)
+                            readonly property string val: root.typeValue(modelData.key)
+                            readonly property bool useThumb: modelData.thumbable && (val === "thumbnail" || val.length === 0)
+                            readonly property bool customGlyph: !!spec && spec.kind === "glyph" && !useThumb
+                            readonly property bool customThemeIcon: !!spec && spec.kind === "theme" && !useThumb
+
+                            LoafIcon {
+                                visible: parent.useThumb || (!parent.customThemeIcon && (theme.iconSource === "phosphor" || parent.customGlyph))
+                                anchors.centerIn: parent
+                                name: parent.useThumb ? "image" : (parent.customGlyph ? parent.spec.name : modelData.icon)
+                                weight: parent.customGlyph ? (parent.spec.weight || "") : ""
+                                size: 22
+                                color: parent.customGlyph && parent.spec.color ? parent.spec.color
+                                    : (parent.useThumb ? theme.primary : theme.textMain)
+                            }
+                            Image {
+                                visible: !parent.useThumb && !parent.customGlyph && (theme.iconSource !== "phosphor" || parent.customThemeIcon)
+                                anchors.centerIn: parent
+                                width: 22
+                                height: 22
+                                source: parent.customThemeIcon ? window.systemIcon(parent.spec.name)
+                                    : theme.iconSource !== "phosphor" ? window.systemIcon(modelData.systemIcon) : ""
+                                sourceSize.width: 44
+                                sourceSize.height: 44
+                                fillMode: Image.PreserveAspectFit
+                            }
+                        }
+
+                        LoafButton {
+                            icon: "pencil-simple"
+                            text: qsTr("Edit")
+                            variant: "tonal"
+                            onClicked: {
+                                var current = root.typeValue(modelData.key);
+                                typePicker.showForType(modelData.key, modelData.label, {
+                                    icon: modelData.icon,
+                                    system_icon: modelData.systemIcon,
+                                    type_value: current
+                                }, modelData.thumbable);
+                            }
                         }
                     }
                 }

@@ -336,6 +336,15 @@ pub mod qobject {
             path: &QString,
             spec_json: &QString,
         ) -> QString;
+        /// File type icon settings as JSON (category -> "thumbnail" or spec).
+        #[qinvokable]
+        fn file_type_icons_json(self: &LoafCore) -> QString;
+        /// Sets a file type icon. `value` is "thumbnail" or a JSON icon spec.
+        #[qinvokable]
+        fn set_file_type_icon(self: Pin<&mut LoafCore>, category: &QString, value: &QString) -> QString;
+        /// Clears a file type icon override (back to default).
+        #[qinvokable]
+        fn clear_file_type_icon(self: Pin<&mut LoafCore>, category: &QString);
         /// Icon names of an icon theme ("system", "adwaita" or a theme id).
         #[qinvokable]
         fn theme_icon_names_json(self: &LoafCore, theme_name: &QString) -> QString;
@@ -3064,6 +3073,35 @@ impl qobject::LoafCore {
             Ok(()) => QString::default(),
             Err(e) => q(&e),
         }
+    }
+
+    pub fn file_type_icons_json(&self) -> QString {
+        q(&serde_json::to_string(&crate::custom_icons::all_type_icons()).unwrap_or_else(|_| "{}".into()))
+    }
+
+    pub fn set_file_type_icon(self: Pin<&mut Self>, category: &QString, value: &QString) -> QString {
+        let category = category.to_string();
+        let value = value.to_string();
+        if category.is_empty() {
+            return q("missing file type");
+        }
+        if value != "thumbnail" {
+            let v: serde_json::Value = match serde_json::from_str(&value) {
+                Ok(v) => v,
+                Err(e) => return q(&e.to_string()),
+            };
+            let kind = v["kind"].as_str().unwrap_or("");
+            let name = v["name"].as_str().unwrap_or("");
+            if !matches!(kind, "glyph" | "theme") || name.is_empty() {
+                return q("invalid icon");
+            }
+        }
+        crate::custom_icons::set_type_icon(&category, &value);
+        QString::default()
+    }
+
+    pub fn clear_file_type_icon(self: Pin<&mut Self>, category: &QString) {
+        crate::custom_icons::clear_type_icon(&category.to_string());
     }
 
     pub fn theme_icon_names_json(&self, theme_name: &QString) -> QString {

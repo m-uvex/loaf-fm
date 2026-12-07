@@ -19,7 +19,9 @@ Item {
     property string itemIcon: ""
     property string itemSystemIcon: ""
     property string itemCustomIcon: ""
-    readonly property var customIcon: itemCustomIcon.length > 0 ? JSON.parse(itemCustomIcon) : null
+    property string itemTypeIcon: ""
+    readonly property string effectiveCustomIcon: itemCustomIcon.length > 0 ? itemCustomIcon : itemTypeIcon
+    readonly property var customIcon: effectiveCustomIcon.length > 0 ? JSON.parse(effectiveCustomIcon) : null
     readonly property bool customGlyph: !!customIcon && customIcon.kind === "glyph" && !isCut
     readonly property bool customTheme: !!customIcon && customIcon.kind === "theme" && !isCut
     property bool itemThumbable: false

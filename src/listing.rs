@@ -109,6 +109,42 @@ pub fn is_audio_ext(ext: &str) -> bool {
     )
 }
 
+/// Key used for per-filetype icon overrides.
+pub fn icon_type_key(name: &str, is_dir: bool) -> &'static str {
+    if is_dir {
+        return "folder";
+    }
+    let ext = extension(name);
+    if is_image_ext(&ext) {
+        return "image";
+    }
+    if is_video_ext(&ext) {
+        return "video";
+    }
+    if is_audio_ext(&ext) {
+        return "audio";
+    }
+    match ext.as_str() {
+        "pdf" => "pdf",
+        "epub" | "djvu" | "mobi" | "azw" | "azw3" | "fb2" | "cbz" | "cbr" => "ebook",
+        "doc" | "docx" | "odt" | "rtf" | "pages" => "document",
+        "xls" | "xlsx" | "ods" | "csv" | "tsv" | "numbers" => "spreadsheet",
+        "ppt" | "pptx" | "odp" | "key" => "presentation",
+        "html" | "htm" | "xhtml" | "css" | "scss" | "sass" | "less"
+        | "rs" | "nix" | "js" | "mjs" | "cjs" | "ts" | "jsx" | "tsx" | "py" | "c" | "cc" | "cpp" | "h"
+        | "hpp" | "lua" | "go" | "java" | "kt" | "rb" | "php" | "swift" | "zig" | "qml" | "cs"
+        | "dart" | "hs" | "vue" | "svelte" | "sql" | "r" | "m" | "mm" | "pl" | "ex" | "exs"
+        | "sh" | "bash" | "zsh" | "fish" => "code",
+        "zip" | "jar" | "apk" | "tar" | "gz" | "xz" | "zst" | "bz2" | "7z" | "rar" | "tgz" | "txz"
+        | "tbz2" | "cab" | "arj" | "lha" | "lzh" | "cpio" | "iso" | "deb" | "rpm" | "AppImage" => "archive",
+        "md" | "txt" | "json" | "toml" | "yaml" | "yml" | "log" | "ini" | "conf" | "cfg" | "xml"
+        | "lock" | "env" | "gitignore" | "editorconfig" => "text",
+        "ttf" | "otf" | "woff" | "woff2" => "font",
+        "desktop" | "appimage" | "exe" | "msi" | "flatpakref" => "application",
+        _ => "file",
+    }
+}
+
 /// (phosphor icon, freedesktop icon, category, thumbnail candidate)
 pub fn classify(name: &str, is_dir: bool) -> (&'static str, &'static str, &'static str, bool) {
     if is_dir {

@@ -9,8 +9,7 @@ Rectangle {
     property string title: ""
     property string subtitle: ""
     property string icon: ""
-    // Only long cards opt in; short ones stay open without a chevron.
-    property bool collapsible: false
+    property bool collapsible: true
     property bool collapsed: false
     property alias headerActions: headerActionsSlot.data
 
