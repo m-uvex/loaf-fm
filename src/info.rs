@@ -25,13 +25,13 @@ pub struct QuickLookEntry {
 pub struct QuickLook {
     pub name: String,
     pub path: String,
-    /// image | gif | video | text | media | thumbnail | archive | folder | none
+    /// image | gif | video | audio | text | media | thumbnail | archive | folder | none
     pub kind: String,
     pub language: String,
     pub text: String,
     pub truncated: bool,
     pub image_url: String,
-    /// Local file URL used for playable media (video/gif).
+    /// Local file URL used for playable media (video/gif/audio).
     pub media_url: String,
     /// For "thumbnail" kind: id for image://thumb/ (video, pdf, font...).
     pub thumb_id: String,
@@ -39,6 +39,9 @@ pub struct QuickLook {
     pub modified: i64,
     pub mime: String,
     pub note: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
     pub entries: Vec<QuickLookEntry>,
 }
 
@@ -184,6 +187,42 @@ fn extract_embedded_preview(path: &Path) -> Option<String> {
     None
 }
 
+fn read_audio_metadata(path: &Path) -> (String, String, String) {
+    let mut out = None;
+    for cmd in ["ffprobe", "/run/current-system/sw/bin/ffprobe", "/etc/profiles/per-user/m_uvex/bin/ffprobe"] {
+        if let Ok(o) = std::process::Command::new(cmd)
+            .args(["-v", "quiet", "-print_format", "json", "-show_format"])
+            .arg(path)
+            .output() {
+            if o.status.success() {
+                out = Some(o);
+                break;
+            }
+        }
+    }
+    let Some(out) = out else { return (String::new(), String::new(), String::new()); };
+    let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) else {
+        return (String::new(), String::new(), String::new());
+    };
+    let tags = &v["format"]["tags"];
+    let get = |name: &str| -> String {
+        if let Some(obj) = tags.as_object() {
+            for (k, val) in obj {
+                if k.eq_ignore_ascii_case(name) {
+                    if let Some(s) = val.as_str() {
+                        let t = s.trim();
+                        if !t.is_empty() {
+                            return t.to_string();
+                        }
+                    }
+                }
+            }
+        }
+        String::new()
+    };
+    (get("title"), get("artist"), get("album"))
+}
+
 pub fn quick_look(path: &Path) -> QuickLook {
     let name = path
         .file_name()
@@ -315,6 +354,10 @@ pub fn quick_look(path: &Path) -> QuickLook {
         q.kind = "audio".into();
         q.media_url = format!("file://{}", crate::trash::encode_path(path));
         q.thumb_id = format!("{}-{}", crate::pane::hex_path(&q.path), meta.mtime());
+        let (title, artist, album) = read_audio_metadata(path);
+        q.title = title;
+        q.artist = artist;
+        q.album = album;
         q.note.clear();
         return q;
     }

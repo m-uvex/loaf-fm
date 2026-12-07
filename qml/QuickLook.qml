@@ -1295,6 +1295,43 @@ LoafPopup {
                                 size: Math.max(40, audioShape.width * 0.28)
                                 color: theme.primary
                             }
+
+                            Column {
+                                anchors.top: audioShape.bottom
+                                anchors.topMargin: 14
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: Math.min(parent.width - 40, 420)
+                                spacing: 4
+                                visible: quickLook.isAudio
+
+                                Text {
+                                    width: parent.width
+                                    visible: quickLook.info.title && quickLook.info.title.length > 0
+                                    text: quickLook.info.title || ""
+                                    color: theme.textMain
+                                    font.pixelSize: theme.fs(15)
+                                    font.bold: true
+                                    font.family: theme.fontFamily
+                                    horizontalAlignment: Text.AlignHCenter
+                                    elide: Text.ElideRight
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    visible: (quickLook.info.artist && quickLook.info.artist.length > 0) || (quickLook.info.album && quickLook.info.album.length > 0)
+                                    text: {
+                                        var parts = [];
+                                        if (quickLook.info.artist && quickLook.info.artist.length > 0) parts.push(quickLook.info.artist);
+                                        if (quickLook.info.album && quickLook.info.album.length > 0) parts.push(quickLook.info.album);
+                                        return parts.join(" · ");
+                                    }
+                                    color: theme.textMuted
+                                    font.pixelSize: theme.fs(12)
+                                    font.family: theme.fontFamily
+                                    horizontalAlignment: Text.AlignHCenter
+                                    elide: Text.ElideRight
+                                }
+                            }
                         }
 
                         VideoOutput {
