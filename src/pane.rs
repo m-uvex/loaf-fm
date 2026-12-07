@@ -707,14 +707,17 @@ impl qobject::LoafEngine {
             11 => {
                 let per = crate::custom_icons::spec(&e.path);
                 let type_key = listing::icon_type_key(&e.name, e.is_dir);
-    let type_setting = crate::custom_icons::type_icon(type_key)
-        .or_else(|| crate::custom_icons::type_icon(e.category));
+                let type_setting = crate::custom_icons::type_icon(type_key)
+                    .or_else(|| crate::custom_icons::type_icon(e.category));
                 let thumb_wanted = match type_setting.as_deref() {
                     Some("thumbnail") => e.thumbable,
                     Some(v) if v.starts_with('{') => false,
                     _ => e.thumbable,
                 };
-                QVariant::from(&((per.is_none() && thumb_wanted) || crate::custom_icons::get(&e.path).is_some()))
+                QVariant::from(
+                    &((per.is_none() && thumb_wanted)
+                        || crate::custom_icons::get(&e.path).is_some()),
+                )
             }
             12 => {
                 // A custom icon is shown through the thumbnail path. Its file
@@ -724,8 +727,8 @@ impl qobject::LoafEngine {
                 } else {
                     let per = crate::custom_icons::spec(&e.path);
                     let type_key = listing::icon_type_key(&e.name, e.is_dir);
-    let type_setting = crate::custom_icons::type_icon(type_key)
-        .or_else(|| crate::custom_icons::type_icon(e.category));
+                    let type_setting = crate::custom_icons::type_icon(type_key)
+                        .or_else(|| crate::custom_icons::type_icon(e.category));
                     let thumb_wanted = match type_setting.as_deref() {
                         Some("thumbnail") => e.thumbable,
                         Some(v) if v.starts_with('{') => false,
@@ -756,7 +759,11 @@ impl qobject::LoafEngine {
             19 => s(&crate::custom_icons::spec(&e.path).unwrap_or_default()),
             20 => {
                 let t = crate::custom_icons::type_icon(e.category).unwrap_or_default();
-                if t.starts_with('{') { s(&t) } else { s("") }
+                if t.starts_with('{') {
+                    s(&t)
+                } else {
+                    s("")
+                }
             }
             _ => QVariant::default(),
         }

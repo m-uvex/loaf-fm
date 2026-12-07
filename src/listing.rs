@@ -137,15 +137,16 @@ pub fn icon_type_key(name: &str, is_dir: bool) -> &'static str {
         "doc" | "docx" | "odt" | "rtf" | "pages" => "document",
         "xls" | "xlsx" | "ods" | "csv" | "tsv" | "numbers" => "spreadsheet",
         "ppt" | "pptx" | "odp" | "key" => "presentation",
-        "html" | "htm" | "xhtml" | "css" | "scss" | "sass" | "less"
-        | "rs" | "nix" | "js" | "mjs" | "cjs" | "ts" | "jsx" | "tsx" | "py" | "c" | "cc" | "cpp" | "h"
-        | "hpp" | "lua" | "go" | "java" | "kt" | "rb" | "php" | "swift" | "zig" | "qml" | "cs"
-        | "dart" | "hs" | "vue" | "svelte" | "sql" | "r" | "m" | "mm" | "pl" | "ex" | "exs"
-        | "sh" | "bash" | "zsh" | "fish" => "code",
-        "zip" | "jar" | "apk" | "tar" | "gz" | "xz" | "zst" | "bz2" | "7z" | "rar" | "tgz" | "txz"
-        | "tbz2" | "cab" | "arj" | "lha" | "lzh" | "cpio" | "iso" | "deb" | "rpm" | "AppImage" => "archive",
-        "md" | "txt" | "json" | "toml" | "yaml" | "yml" | "log" | "ini" | "conf" | "cfg" | "xml"
-        | "lock" | "env" | "gitignore" | "editorconfig" => "text",
+        "html" | "htm" | "xhtml" | "css" | "scss" | "sass" | "less" | "rs" | "nix" | "js"
+        | "mjs" | "cjs" | "ts" | "jsx" | "tsx" | "py" | "c" | "cc" | "cpp" | "h" | "hpp"
+        | "lua" | "go" | "java" | "kt" | "rb" | "php" | "swift" | "zig" | "qml" | "cs" | "dart"
+        | "hs" | "vue" | "svelte" | "sql" | "r" | "m" | "mm" | "pl" | "ex" | "exs" | "sh"
+        | "bash" | "zsh" | "fish" => "code",
+        "zip" | "jar" | "apk" | "tar" | "gz" | "xz" | "zst" | "bz2" | "7z" | "rar" | "tgz"
+        | "txz" | "tbz2" | "cab" | "arj" | "lha" | "lzh" | "cpio" | "iso" | "deb" | "rpm"
+        | "AppImage" => "archive",
+        "md" | "txt" | "json" | "toml" | "yaml" | "yml" | "log" | "ini" | "conf" | "cfg"
+        | "xml" | "lock" | "env" | "gitignore" | "editorconfig" => "text",
         "ttf" | "otf" | "woff" | "woff2" => "font",
         "desktop" | "appimage" | "exe" | "msi" | "flatpakref" => "application",
         _ => "file",

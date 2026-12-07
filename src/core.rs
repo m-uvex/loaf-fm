@@ -343,7 +343,11 @@ pub mod qobject {
         fn file_type_icons_json(self: &LoafCore) -> QString;
         /// Sets a file type icon. `value` is "thumbnail" or a JSON icon spec.
         #[qinvokable]
-        fn set_file_type_icon(self: Pin<&mut LoafCore>, category: &QString, value: &QString) -> QString;
+        fn set_file_type_icon(
+            self: Pin<&mut LoafCore>,
+            category: &QString,
+            value: &QString,
+        ) -> QString;
         /// Clears a file type icon override (back to default).
         #[qinvokable]
         fn clear_file_type_icon(self: Pin<&mut LoafCore>, category: &QString);
@@ -3087,10 +3091,17 @@ impl qobject::LoafCore {
     }
 
     pub fn file_type_icons_json(&self) -> QString {
-        q(&serde_json::to_string(&crate::custom_icons::all_type_icons()).unwrap_or_else(|_| "{}".into()))
+        q(
+            &serde_json::to_string(&crate::custom_icons::all_type_icons())
+                .unwrap_or_else(|_| "{}".into()),
+        )
     }
 
-    pub fn set_file_type_icon(self: Pin<&mut Self>, category: &QString, value: &QString) -> QString {
+    pub fn set_file_type_icon(
+        self: Pin<&mut Self>,
+        category: &QString,
+        value: &QString,
+    ) -> QString {
         let category = category.to_string();
         let value = value.to_string();
         if category.is_empty() {
