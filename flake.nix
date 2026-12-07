@@ -21,12 +21,8 @@
           ];
         in pkgs.rustPlatform.buildRustPackage {
           pname = "loaf";
-<<<<<<< HEAD
-version = "0.5.3";
-=======
-version = "0.5.3";
->>>>>>> 7876938a3c1d0b1ae629e33a9c82091a590db6e5
-src = ./.;
+          version = "0.5.3";
+          src = ./.;
           cargoLock = {
             lockFile = ./Cargo.lock;
           };
