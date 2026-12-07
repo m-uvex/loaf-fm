@@ -51,6 +51,8 @@ Item {
     property bool showThumbnails: true
     // "square": thumbnails cropped to the icon box; "original": their own aspect ratio.
     property string thumbnailShape: "square"
+    // Per-filetype icon overrides: category -> "thumbnail" or a JSON icon spec.
+    property string fileTypeIcons: "{}"
     property bool showExperimentalIcons: false
     property bool showAdvancedArchives: false
     property bool shareViaLinkEnabled: false
@@ -2449,6 +2451,8 @@ Item {
         if (value.length > 0) showThumbnails = (value === "true");
         value = readSetting("thumbnailShape");
         if (value === "square" || value === "original") thumbnailShape = value;
+        value = readSetting("fileTypeIcons");
+        if (value.length > 0) fileTypeIcons = value;
         value = readSetting("showExperimentalIcons");
         if (value.length > 0) showExperimentalIcons = (value === "true");
         value = readSetting("showAdvancedArchives");
@@ -2730,6 +2734,7 @@ Item {
     onDragActionChanged: writeSetting("dragAction", dragAction)
     onShowThumbnailsChanged: writeSetting("showThumbnails", showThumbnails)
     onThumbnailShapeChanged: writeSetting("thumbnailShape", thumbnailShape)
+    onFileTypeIconsChanged: writeSetting("fileTypeIcons", fileTypeIcons)
     onShowExperimentalIconsChanged: writeSetting("showExperimentalIcons", showExperimentalIcons)
     onShowAdvancedArchivesChanged: writeSetting("showAdvancedArchives", showAdvancedArchives)
     onShareViaLinkEnabledChanged: writeSetting("shareViaLinkEnabled", shareViaLinkEnabled)

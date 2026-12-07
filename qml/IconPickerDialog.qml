@@ -15,6 +15,10 @@ LoafDialog {
     property string path: ""
     property string fallbackIcon: "file"
     property string fallbackSystemIcon: ""
+    property bool typeMode: false
+    property string typeKey: ""
+    property bool allowThumbnail: false
+    property bool thumbnailSelected: false
     signal changed()
 
     readonly property bool usesGlyphs: theme.iconSource === "phosphor"
@@ -40,38 +44,82 @@ LoafDialog {
         "#6e56cf", "#d6409f", "#8d8d8d"
     ]
 
-    function showFor(itemPath, info) {
-        path = itemPath;
-        fallbackIcon = info.icon || (info.is_dir ? "folder" : "file");
-        fallbackSystemIcon = info.system_icon || "";
-        filter = "";
-        var spec = info.custom_icon_spec ? JSON.parse(info.custom_icon_spec) : null;
-        selected = spec ? spec.name : "";
-        colorValue = spec && spec.color ? spec.color : "";
-        var w = spec && spec.weight ? spec.weight : "regular";
-        style = w === "fill" || w === "duotone" ? w : "outline";
-        weightIndex = Math.max(0, weights.indexOf(w === "fill" || w === "duotone" ? "regular" : w));
+    function loadNames() {
         if (usesGlyphs) {
             theme.allIconWeights = true;
             allNames = Object.keys(theme.glyphs).sort();
         } else {
             allNames = JSON.parse(core.theme_icon_names_json(theme.iconSource === "custom" ? theme.customIconTheme : theme.iconSource) || "[]");
         }
+    }
+
+    function applySpec(spec) {
+        selected = spec ? (spec.name || "") : "";
+        colorValue = spec && spec.color ? spec.color : "";
+        var w = spec && spec.weight ? spec.weight : "regular";
+        style = w === "fill" || w === "duotone" ? w : "outline";
+        weightIndex = Math.max(0, weights.indexOf(w === "fill" || w === "duotone" ? "regular" : w));
+    }
+
+    function showFor(itemPath, info) {
+        typeMode = false;
+        typeKey = "";
+        allowThumbnail = false;
+        thumbnailSelected = false;
+        path = itemPath;
+        fallbackIcon = info.icon || (info.is_dir ? "folder" : "file");
+        fallbackSystemIcon = info.system_icon || "";
+        filter = "";
+        var spec = info.custom_icon_spec ? JSON.parse(info.custom_icon_spec) : null;
+        applySpec(spec);
+        loadNames();
+        open();
+        search.forceActiveFocus();
+    }
+
+    function showForType(key, label, info, canThumb) {
+        typeMode = true;
+        typeKey = key;
+        allowThumbnail = !!canThumb;
+        path = "";
+        fallbackIcon = info.icon || "file";
+        fallbackSystemIcon = info.system_icon || "";
+        filter = "";
+        var raw = info.type_value || "";
+        thumbnailSelected = (raw === "thumbnail");
+        var spec = (raw.length > 0 && raw !== "thumbnail") ? JSON.parse(raw) : null;
+        applySpec(spec);
+        loadNames();
         open();
         search.forceActiveFocus();
     }
 
     function apply() {
         var err = "";
-        if (selected.length === 0) {
-            core.clear_custom_icon(path);
+        if (typeMode) {
+            if (thumbnailSelected) {
+                err = core.set_file_type_icon(typeKey, "thumbnail");
+            } else if (selected.length === 0) {
+                core.clear_file_type_icon(typeKey);
+            } else {
+                err = core.set_file_type_icon(typeKey, JSON.stringify({
+                    kind: usesGlyphs ? "glyph" : "theme",
+                    name: selected,
+                    color: usesGlyphs ? colorValue : "",
+                    weight: usesGlyphs ? weight : ""
+                }));
+            }
         } else {
-            err = core.set_custom_icon_spec(path, JSON.stringify({
-                kind: usesGlyphs ? "glyph" : "theme",
-                name: selected,
-                color: usesGlyphs ? colorValue : "",
-                weight: usesGlyphs ? weight : ""
-            }));
+            if (selected.length === 0) {
+                core.clear_custom_icon(path);
+            } else {
+                err = core.set_custom_icon_spec(path, JSON.stringify({
+                    kind: usesGlyphs ? "glyph" : "theme",
+                    name: selected,
+                    color: usesGlyphs ? colorValue : "",
+                    weight: usesGlyphs ? weight : ""
+                }));
+            }
         }
         if (err.length > 0) {
             window.toast("error", err);
@@ -111,7 +159,7 @@ LoafDialog {
                     animationDuration: theme.animate ? 450 : 0
                 }
                 LoafIcon {
-                    visible: picker.usesGlyphs
+                    visible: !picker.thumbnailSelected && picker.usesGlyphs
                     anchors.centerIn: parent
                     name: picker.selected || picker.fallbackIcon
                     weight: picker.selected ? picker.weight : ""
@@ -119,7 +167,7 @@ LoafDialog {
                     color: picker.colorValue || theme.textMain
                 }
                 Image {
-                    visible: !picker.usesGlyphs
+                    visible: !picker.thumbnailSelected && !picker.usesGlyphs
                     anchors.centerIn: parent
                     width: 80
                     height: 80
@@ -128,7 +176,33 @@ LoafDialog {
                     sourceSize.height: 160
                     fillMode: Image.PreserveAspectFit
                 }
+                Column {
+                    visible: picker.thumbnailSelected
+                    anchors.centerIn: parent
+                    spacing: 8
+                    LoafIcon {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        name: "image"
+                        size: 56
+                        color: theme.primary
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: qsTr("Thumbnail")
+                        color: theme.textMuted
+                        font.pixelSize: theme.fs(12)
+                    }
+                }
                 MouseArea { id: previewMouse; anchors.fill: parent; hoverEnabled: true }
+            }
+
+            LoafButton {
+                visible: picker.allowThumbnail
+                Layout.fillWidth: true
+                text: qsTr("Use thumbnail")
+                icon: "image"
+                variant: picker.thumbnailSelected ? "filled" : "tonal"
+                onClicked: { picker.thumbnailSelected = true; picker.selected = ""; }
             }
 
             ColumnLayout {
@@ -214,7 +288,11 @@ LoafDialog {
                     text: qsTr("Reset")
                     icon: "arrow-counter-clockwise"
                     variant: "text"
-                    onClicked: { picker.selected = ""; picker.apply(); }
+                    onClicked: {
+                        picker.selected = "";
+                        picker.thumbnailSelected = picker.typeMode && picker.allowThumbnail;
+                        picker.apply();
+                    }
                 }
                 Item { Layout.fillWidth: true }
                 LoafButton {
@@ -225,7 +303,7 @@ LoafDialog {
                 LoafButton {
                     text: qsTr("Apply")
                     variant: "filled"
-                    enabled: picker.selected.length > 0
+                    enabled: picker.typeMode || picker.thumbnailSelected || picker.selected.length > 0
                     onClicked: picker.apply()
                 }
             }
@@ -315,8 +393,8 @@ LoafDialog {
                             cursorShape: Qt.PointingHandCursor
                             onEntered: if (typeof tooltip !== "undefined") tooltip.show(cellMouse, cell.modelData)
                             onExited: if (typeof tooltip !== "undefined") tooltip.hide(cellMouse)
-                            onClicked: picker.selected = cell.modelData
-                            onDoubleClicked: { picker.selected = cell.modelData; picker.apply(); }
+                            onClicked: { picker.thumbnailSelected = false; picker.selected = cell.modelData; }
+                            onDoubleClicked: { picker.thumbnailSelected = false; picker.selected = cell.modelData; picker.apply(); }
                         }
                     }
                 }

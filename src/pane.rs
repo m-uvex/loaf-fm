@@ -471,7 +471,7 @@ impl Default for PaneRust {
 
 // Model roles (Qt::UserRole + n).
 const ROLE_BASE: i32 = 0x0100;
-const ROLES: [&str; 20] = [
+const ROLES: [&str; 21] = [
     "name",
     "path",
     "is_dir",
@@ -492,6 +492,7 @@ const ROLES: [&str; 20] = [
     "date_group",
     "group_label",
     "custom_icon",
+    "type_icon",
 ];
 
 pub fn hex_path(p: &str) -> String {
@@ -511,6 +512,21 @@ fn entry_json(
 ) -> serde_json::Value {
     let date_group = listing::date_group_label(e.modified, date_ctx);
     let group_label = listing::group_label(e, group_by, date_ctx);
+    let per_icon = crate::custom_icons::spec(&e.path).unwrap_or_default();
+    let type_key = listing::icon_type_key(&e.name, e.is_dir);
+    let type_setting = crate::custom_icons::type_icon(type_key)
+        .or_else(|| crate::custom_icons::type_icon(e.category));
+    let type_spec = type_setting
+        .as_deref()
+        .filter(|s| s.starts_with('{'))
+        .unwrap_or_default()
+        .to_string();
+    let thumb_wanted = match type_setting.as_deref() {
+        Some("thumbnail") => e.thumbable,
+        Some(s) if s.starts_with('{') => false,
+        _ => e.thumbable,
+    };
+    let show_thumb = per_icon.is_empty() && thumb_wanted;
     serde_json::json!({
         "name": e.name,
         "path": e.path,
@@ -523,15 +539,16 @@ fn entry_json(
         "icon": e.icon,
         "system_icon": e.system_icon,
         "category": e.category,
-        "thumbable": e.thumbable,
-        "thumb_id": if e.thumbable { format!("{}-{}", hex_path(&e.path), e.modified) } else { String::new() },
+        "thumbable": show_thumb,
+        "thumb_id": if show_thumb { format!("{}-{}", hex_path(&e.path), e.modified) } else { String::new() },
         "detail": e.detail,
         "parent_path": e.detail,
         "display_name": e.display_name,
         "starred": starred,
         "date_group": date_group,
         "group_label": group_label,
-        "custom_icon": crate::custom_icons::spec(&e.path).unwrap_or_default(),
+        "custom_icon": per_icon,
+        "type_icon": type_spec,
     })
 }
 
@@ -687,19 +704,41 @@ impl qobject::LoafEngine {
             8 => s(e.icon),
             9 => s(e.system_icon),
             10 => s(e.category),
-            11 => QVariant::from(&(e.thumbable || crate::custom_icons::get(&e.path).is_some())),
+            11 => {
+                let per = crate::custom_icons::spec(&e.path);
+                let type_key = listing::icon_type_key(&e.name, e.is_dir);
+    let type_setting = crate::custom_icons::type_icon(type_key)
+        .or_else(|| crate::custom_icons::type_icon(e.category));
+                let thumb_wanted = match type_setting.as_deref() {
+                    Some("thumbnail") => e.thumbable,
+                    Some(v) if v.starts_with('{') => false,
+                    _ => e.thumbable,
+                };
+                QVariant::from(&((per.is_none() && thumb_wanted) || crate::custom_icons::get(&e.path).is_some()))
+            }
             12 => {
                 // A custom icon is shown through the thumbnail path. Its file
                 // name changes with every change, so no mtime is needed.
                 if let Some(icon) = crate::custom_icons::get(&e.path) {
                     s(&format!("{}-0", hex_path(&icon)))
-                } else if e.thumbable {
-                    use std::fmt::Write;
-                    let mut id = hex_path(&e.path);
-                    let _ = write!(id, "-{}", e.modified);
-                    s(&id)
                 } else {
-                    s("")
+                    let per = crate::custom_icons::spec(&e.path);
+                    let type_key = listing::icon_type_key(&e.name, e.is_dir);
+    let type_setting = crate::custom_icons::type_icon(type_key)
+        .or_else(|| crate::custom_icons::type_icon(e.category));
+                    let thumb_wanted = match type_setting.as_deref() {
+                        Some("thumbnail") => e.thumbable,
+                        Some(v) if v.starts_with('{') => false,
+                        _ => e.thumbable,
+                    };
+                    if per.is_none() && thumb_wanted {
+                        use std::fmt::Write;
+                        let mut id = hex_path(&e.path);
+                        let _ = write!(id, "-{}", e.modified);
+                        s(&id)
+                    } else {
+                        s("")
+                    }
                 }
             }
             13 | 16 => s(&e.detail),
@@ -715,6 +754,10 @@ impl qobject::LoafEngine {
                 }
             }
             19 => s(&crate::custom_icons::spec(&e.path).unwrap_or_default()),
+            20 => {
+                let t = crate::custom_icons::type_icon(e.category).unwrap_or_default();
+                if t.starts_with('{') { s(&t) } else { s("") }
+            }
             _ => QVariant::default(),
         }
     }
