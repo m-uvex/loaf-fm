@@ -4106,6 +4106,10 @@ ApplicationWindow {
             }
         }
     }
+        }
+        Connections { target: searchSettingsMenuLoader.item; ignoreUnknownSignals: true; function onClosed() { searchSettingsMenuUnload.restart(); } }
+        Timer { id: searchSettingsMenuUnload; interval: 1500; onTriggered: if (searchSettingsMenuLoader.item && !searchSettingsMenuLoader.item.visible) searchSettingsMenuLoader.active = false }
+    }
 
     LoafMenu {
         id: savedSearchesMenu
@@ -4169,10 +4173,6 @@ ApplicationWindow {
                 }
             }
         }
-    }
-        }
-        Connections { target: searchSettingsMenuLoader.item; ignoreUnknownSignals: true; function onClosed() { searchSettingsMenuUnload.restart(); } }
-        Timer { id: searchSettingsMenuUnload; interval: 1500; onTriggered: if (searchSettingsMenuLoader.item && !searchSettingsMenuLoader.item.visible) searchSettingsMenuLoader.active = false }
     }
 
     Loader {
