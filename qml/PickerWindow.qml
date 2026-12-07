@@ -18,6 +18,9 @@ Window {
 
     readonly property var filters: request.filters || []
     readonly property bool appHasCatchAll: request.app_has_catch_all === true
+    // In Save / Save Files dialogs, the header Filter moves to the footer as
+    // the unified File type dropdown.
+    readonly property bool useFooterFileType: (isSave || isSaveFiles) && filters.length > 0
     readonly property var filterOptions: {
         var options = [];
         if (!appHasCatchAll)
@@ -31,6 +34,50 @@ Window {
 
     function filterAt(index) {
         return index >= 0 && index < filters.length ? filters[index] : null;
+    }
+
+    function selectFilter(index) {
+        var prev = activeFilter;
+        if (prev === index)
+            return;
+        activeFilter = index;
+        if (isSave)
+            updateSaveExtension(prev, index);
+    }
+
+    // Catch-all filters (no concrete extensions) leave the name alone.
+    function updateSaveExtension(prevIndex, nextIndex) {
+        var next = filterAt(nextIndex);
+        var nextExts = next && next.extensions ? next.extensions : [];
+        if (nextExts.length === 0)
+            return;
+        var name = nameField.text.trim();
+        if (name.length === 0)
+            return;
+        var lower = name.toLowerCase();
+        for (var i = 0; i < nextExts.length; ++i) {
+            if (lower.endsWith(nextExts[i]))
+                return;
+        }
+        var stem = name;
+        var stripped = false;
+        var prev = filterAt(prevIndex);
+        var prevExts = prev && prev.extensions ? prev.extensions : [];
+        var longestMatch = "";
+        for (var j = 0; j < prevExts.length; ++j) {
+            if (lower.endsWith(prevExts[j]) && prevExts[j].length > longestMatch.length && name.length > prevExts[j].length)
+                longestMatch = prevExts[j];
+        }
+        if (longestMatch.length > 0) {
+            stem = name.slice(0, name.length - longestMatch.length);
+            stripped = true;
+        }
+        if (!stripped) {
+            var dot = name.lastIndexOf(".");
+            if (dot > 0 && dot < name.length - 1)
+                stem = name.slice(0, dot);
+        }
+        nameField.text = stem + nextExts[0];
     }
 
     property var choiceValues: ({})
@@ -107,6 +154,26 @@ Window {
                 }
             }
         }
+        // In Save mode without an explicit current_filter, preselect the filter
+        // matching the initial filename's extension.
+        if (activeFilter === -1 && isSave && filters.length > 0) {
+            var initialName = (request.current_name || "").toLowerCase();
+            if (initialName.length > 0) {
+                for (var k = 0; k < filters.length && activeFilter === -1; ++k) {
+                    var exts = filters[k].extensions || [];
+                    for (var m = 0; m < exts.length; ++m) {
+                        if (initialName.endsWith(exts[m])) {
+                            activeFilter = k;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        // When the app provides its own catch-all, "-1" is omitted from
+        // filterOptions; default to the first filter so the selector is never blank.
+        if (activeFilter === -1 && appHasCatchAll && filters.length > 0)
+            activeFilter = 0;
         nativeBridge.setPickerTransient(picker, request.parent_window || "", modal);
         applyPickerRules();
     }
@@ -377,7 +444,7 @@ Window {
                 anchors.right: parent.right
                 anchors.rightMargin: 20
                 anchors.verticalCenter: parent.verticalCenter
-                visible: filters.length > 0
+                visible: !useFooterFileType && filters.length > 0
                 spacing: 10
 
                 Text {
@@ -391,7 +458,7 @@ Window {
                     options: filterOptions
                     value: String(activeFilter)
                     accessibleName: qsTr("File type filter")
-                    onSelected: function(value) { activeFilter = parseInt(value); }
+                    onSelected: function(value) { selectFilter(parseInt(value)); }
                 }
             }
         }
@@ -820,6 +887,25 @@ Window {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 10
+
+                RowLayout {
+                    visible: useFooterFileType
+                    spacing: 10
+
+                    Text {
+                        text: qsTr("File type")
+                        color: theme.textMuted
+                        font.pixelSize: theme.fs(13)
+                    }
+                    LoafSelect {
+                        id: fileTypeSelect
+                        Layout.preferredWidth: 240
+                        options: filterOptions
+                        value: String(activeFilter)
+                        accessibleName: qsTr("File type")
+                        onSelected: function(value) { selectFilter(parseInt(value)); }
+                    }
+                }
 
                 Item { Layout.fillWidth: true }
                 LoafButton {
