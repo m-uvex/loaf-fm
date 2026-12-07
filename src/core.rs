@@ -1289,12 +1289,10 @@ impl qobject::LoafCore {
         }
         let thread = self.qt_thread();
         std::thread::spawn(move || {
-            let t = Instant::now();
             let preferred = state::get("wallpaperPaletteSource").unwrap_or_default();
             let content =
                 theme::read_wallpaper_colors_source_for(&preferred).map(|(_, content, _)| content);
             let sources = theme::wallpaper_color_sources_json();
-            util::timing("wallpaper:reload-probes", t);
             let _ = thread.queue(move |mut core| {
                 core.as_mut().rust_mut().wallpaper_sources_json = q(&sources);
                 state::set("wallpaperSources", &sources);
@@ -4570,14 +4568,10 @@ impl cxx_qt::Initialize for qobject::LoafCore {
         // doing it in the GUI constructor delayed the first frame.
         let t_warm = self.qt_thread();
         std::thread::spawn(move || {
-            let t = Instant::now();
             let _ = apps::all();
             games::warm_library_indexes();
-            util::timing("warmup:apps", t);
-            let t = Instant::now();
             let colors = theme::read_wallpaper_colors();
             let sources = theme::wallpaper_color_sources_json();
-            util::timing("warmup:wallpaper-probes", t);
             let _ = t_warm.queue(move |mut core| {
                 core.as_mut().rust_mut().wallpaper_sources_json = q(&sources);
                 state::set("wallpaperSources", &sources);

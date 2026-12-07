@@ -315,7 +315,7 @@ pub fn normalize_wallpaper_colors(content: &str) -> String {
         .or_else(|| nested_dark.and_then(|d| str_from(d, "primary")))
         .or_else(|| nested_light.and_then(|l| str_from(l, "primary")))
         .or_else(|| pywal_colors.and_then(|c| str_from(c, "primary")))
-        .or_else(|| representative.as_deref())
+        .or(representative.as_deref())
         .or_else(|| val.get("color4").and_then(|v| v.as_str()))
         .or_else(|| pywal_colors.and_then(|c| str_from(c, "color4")))
         .or_else(|| val.get("color1").and_then(|v| v.as_str()))
@@ -1250,24 +1250,12 @@ pub fn wallpaper_color_sources(home: &Path) -> Vec<WallpaperSourceEntry> {
     // Live daemons first, then desktop environments' saved wallpaper. Each
     // probe shells out or scans /proc; time them so LOAF_TIMING can show which
     // one dominates startup.
-    let t = std::time::Instant::now();
     let hyprpaper = hyprpaper_wallpaper(home);
-    crate::util::timing("wallpaper:hyprpaper-probe", t);
-    let t = std::time::Instant::now();
     let awww = awww_wallpaper();
-    crate::util::timing("wallpaper:awww-probe", t);
-    let t = std::time::Instant::now();
     let swaybg = swaybg_wallpaper();
-    crate::util::timing("wallpaper:swaybg-probe", t);
-    let t = std::time::Instant::now();
     let omarchy = omarchy_wallpaper(home);
-    crate::util::timing("wallpaper:omarchy-probe", t);
-    let t = std::time::Instant::now();
     let kde = kde_wallpaper(home);
-    crate::util::timing("wallpaper:kde-probe", t);
-    let t = std::time::Instant::now();
     let gnome = gnome_wallpaper();
-    crate::util::timing("wallpaper:gnome-probe", t);
     let image_sources: [(&str, &str, Option<PathBuf>); 6] = [
         ("hyprpaper", "hyprpaper", hyprpaper),
         ("awww", "awww", awww),
@@ -1370,9 +1358,7 @@ fn cached_seed(path: &str, mtime: u64, decode: impl FnOnce() -> String) -> Optio
     if let Some(seed) = cached {
         return Some(seed);
     }
-    let t = std::time::Instant::now();
     let seed = decode();
-    crate::util::timing("wallpaper:image-decode", t);
     if seed.is_empty() {
         return None;
     }
@@ -1572,10 +1558,7 @@ pub fn read_wallpaper_colors_source() -> Option<(String, String, u64)> {
 /// Returns (source_path, content, mtime_secs) for `preferred`, falling back to
 /// the first available source when it is missing or `preferred` is "auto"/empty.
 pub fn read_wallpaper_colors_source_for(preferred: &str) -> Option<(String, String, u64)> {
-    let t = std::time::Instant::now();
-    let result = read_source_for_inner(preferred);
-    crate::util::timing("wallpaper:read-source", t);
-    result
+    read_source_for_inner(preferred)
 }
 
 fn read_source_for_inner(preferred: &str) -> Option<(String, String, u64)> {
