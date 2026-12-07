@@ -31,6 +31,7 @@ static RUNNING: AtomicBool = AtomicBool::new(false);
 static LAUNCHED: OnceLock<u64> = OnceLock::new();
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
 pub struct Status {
     /// idle, checking, downloading, available, uptodate, ready, managed, error
     pub state: String,
@@ -42,6 +43,8 @@ pub struct Status {
     pub remote: String,
     /// Who manages this install when Loaf can't update it itself, e.g. "Nix".
     pub manager: String,
+    pub notes: String,
+    pub notes_version: String,
     pub updated_at: u64,
 }
 
@@ -117,6 +120,23 @@ fn set_state(state_name: &str, message: &str) {
     status.message = message.to_string();
     status.channel = channel();
     status.label = build_label();
+    status.updated_at = now();
+    write_status(&status);
+}
+
+fn set_outcome(outcome: Outcome) {
+    let mut status = read_status();
+    status.state = outcome.state;
+    status.message = outcome.message;
+    status.channel = channel();
+    status.label = build_label();
+    if !outcome.remote.is_empty() {
+        status.remote = outcome.remote;
+    }
+    if !outcome.notes_version.is_empty() {
+        status.notes = outcome.notes;
+        status.notes_version = outcome.notes_version;
+    }
     status.updated_at = now();
     write_status(&status);
 }
@@ -271,7 +291,54 @@ fn writable(dir: &Path) -> bool {
 struct Release {
     tag: String,
     commit: String,
+    notes: String,
     assets: Vec<(String, String)>,
+}
+
+struct Outcome {
+    state: String,
+    message: String,
+    remote: String,
+    notes: String,
+    notes_version: String,
+}
+
+impl Outcome {
+    fn new(state: &str, message: String) -> Self {
+        Self {
+            state: state.to_string(),
+            message,
+            remote: String::new(),
+            notes: String::new(),
+            notes_version: String::new(),
+        }
+    }
+
+    fn with_notes(mut self, release: &Release, remote: &str, notes_version: &str) -> Self {
+        self.remote = remote.to_string();
+        self.notes = release.notes.clone();
+        self.notes_version = notes_version.to_string();
+        self
+    }
+}
+
+fn release_notes(body: &str) -> String {
+    const MAX_CHARS: usize = 20_000;
+    let mut kept = String::new();
+    for line in body.lines() {
+        if line.trim() == "---" && !kept.trim().is_empty() {
+            break;
+        }
+        kept.push_str(line);
+        kept.push('\n');
+    }
+    let trimmed = kept.trim();
+    if trimmed.chars().count() <= MAX_CHARS {
+        return trimmed.to_string();
+    }
+    let mut short: String = trimmed.chars().take(MAX_CHARS).collect();
+    short.push('…');
+    short
 }
 
 fn curl(url: &str) -> Result<String, String> {
@@ -328,6 +395,7 @@ fn parse_release(body: &str) -> Result<Release, String> {
             .chars()
             .take(7)
             .collect(),
+        notes: release_notes(v["body"].as_str().unwrap_or("")),
         assets,
     })
 }
@@ -427,12 +495,12 @@ fn install_file(target: &Target, url: &str, expected: &str) -> Result<(), String
 }
 
 /// Runs one check, and installs if `apply` is set and an update exists.
-fn run(apply: bool) -> Result<(String, String), String> {
+fn run(apply: bool) -> Result<Outcome, String> {
     let channel = channel();
     let target = match install() {
         Ok(target) => target,
         Err(unsupported) => {
-            return Ok((unsupported.state.to_string(), unsupported.message.clone()))
+            return Ok(Outcome::new(unsupported.state, unsupported.message.clone()))
         }
     };
     let release = fetch_release(&channel)?;
@@ -459,27 +527,42 @@ fn run(apply: bool) -> Result<(String, String), String> {
         .cloned()
         .ok_or_else(|| format!("SHA256SUMS does not list {name}."))?;
 
-    let remote = if channel == "nightly" {
-        nightly_label(&release.commit)
+    let (remote, notes_version) = if channel == "nightly" {
+        let label = nightly_label(&release.commit);
+        (label.clone(), label)
     } else {
-        release.tag.clone()
+        (
+            release.tag.clone(),
+            release
+                .tag
+                .strip_prefix('v')
+                .unwrap_or(&release.tag)
+                .to_string(),
+        )
     };
     let local = sha256_of(&target.path)?;
     if local == expected {
-        return Ok((
-            "uptodate".to_string(),
+        return Ok(Outcome::new(
+            "uptodate",
             format!("You have the latest {remote}."),
         ));
     }
     if !apply {
-        return Ok(("available".to_string(), format!("{remote} is available.")));
+        return Ok(
+            Outcome::new("available", format!("{remote} is available.")).with_notes(
+                &release,
+                &remote,
+                &notes_version,
+            ),
+        );
     }
     set_state("downloading", &format!("Downloading {remote}…"));
     install_file(target, &url, &expected)?;
-    Ok((
-        "ready".to_string(),
+    Ok(Outcome::new(
+        "ready",
         format!("Updated to {remote}. Restart Loaf to use it."),
-    ))
+    )
+    .with_notes(&release, &remote, &notes_version))
 }
 
 /// Starts a check on a worker thread. With `apply`, a newer build is downloaded
@@ -493,11 +576,10 @@ pub fn start(apply: bool) {
     }
     set_state("checking", "Checking for updates…");
     std::thread::spawn(move || {
-        let (state_name, message) = match run(apply) {
-            Ok(result) => result,
-            Err(message) => ("error".to_string(), message),
-        };
-        set_state(&state_name, &message);
+        match run(apply) {
+            Ok(outcome) => set_outcome(outcome),
+            Err(message) => set_state("error", &message),
+        }
         RUNNING.store(false, Ordering::SeqCst);
     });
 }
@@ -597,5 +679,41 @@ mod tests {
             sums.get("Loaf-0.5.1-x86_64.AppImage").map(String::as_str),
             Some("1234")
         );
+    }
+
+    #[test]
+    fn keeps_changes_and_drops_install_instructions() {
+        assert_eq!(
+            release_notes("## What changed\n\nFixed things."),
+            "## What changed\n\nFixed things."
+        );
+        assert_eq!(
+            release_notes(
+                "## What changed\n\nFixed things.\n\n---\n\n## Install this nightly\n\nLong list."
+            ),
+            "## What changed\n\nFixed things."
+        );
+        assert_eq!(release_notes(""), "");
+        assert_eq!(release_notes("---\nTop"), "---\nTop");
+    }
+
+    #[test]
+    fn parses_release_notes_from_github() {
+        let release = parse_release(
+            "{\"tag_name\":\"v0.5.4\",\"target_commitish\":\"abcdef1234\",\"body\":\"## What changed\\n\\nFaster listings.\",\"assets\":[]}",
+        )
+        .unwrap();
+        assert_eq!(release.tag, "v0.5.4");
+        assert_eq!(release.commit, "abcdef1");
+        assert_eq!(release.notes, "## What changed\n\nFaster listings.");
+    }
+
+    #[test]
+    fn reads_status_files_from_before_release_notes() {
+        let old = r#"{"state":"ready","message":"Updated.","channel":"stable","label":"0.5.0","remote":"","manager":"","updated_at":1}"#;
+        let status: Status = serde_json::from_str(old).unwrap();
+        assert_eq!(status.state, "ready");
+        assert_eq!(status.notes, "");
+        assert_eq!(status.notes_version, "");
     }
 }
