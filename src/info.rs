@@ -116,6 +116,74 @@ pub fn read_head(path: &Path) -> (String, bool, bool) {
     )
 }
 
+fn extract_embedded_preview(path: &Path) -> Option<String> {
+    let ext = listing::extension(&path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+    let zip_based = matches!(ext.as_str(), "kra" | "krz" | "ora");
+    let render_based = matches!(ext.as_str(), "psd" | "psb" | "xcf" | "afphoto" | "afdesign" | "afpub" | "clip" | "pdn");
+    if !zip_based && !render_based {
+        return None;
+    }
+    let dir = std::env::temp_dir().join("loaf-quicklook");
+    let _ = fs::create_dir_all(&dir);
+    let mtime = fs::metadata(path).ok().map(|m| m.mtime()).unwrap_or(0);
+    let base = format!("{}-{}", crate::pane::hex_path(&path.to_string_lossy()), mtime);
+    let out = dir.join(format!("{}.png", base));
+    if out.exists() {
+        return Some(out.to_string_lossy().to_string());
+    }
+
+    if zip_based {
+        for member in ["mergedimage.png", "preview.png"] {
+            let member_owned = member.to_string();
+            let path_str = path.to_string_lossy().to_string();
+            let tools: Vec<(&str, Vec<String>)> = vec![
+                ("unzip", vec!["-p".into(), path_str.clone(), member_owned.clone()]),
+                ("7z", vec!["e".into(), "-so".into(), path_str.clone(), member_owned.clone()]),
+                ("7za", vec!["e".into(), "-so".into(), path_str.clone(), member_owned.clone()]),
+                ("bsdtar", vec!["-xOf".into(), path_str.clone(), member_owned.clone()]),
+                ("python3", vec!["-c".into(), "import sys,zipfile\nz=zipfile.ZipFile(sys.argv[1])\nsys.stdout.buffer.write(z.read(sys.argv[2]))\n".into(), path_str.clone(), member_owned.clone()]),
+            ];
+            for (tool, args) in tools {
+                let status = std::process::Command::new(tool)
+                    .args(&args)
+                    .stdout(std::process::Stdio::piped())
+                    .stderr(std::process::Stdio::null())
+                    .output();
+                if let Ok(outp) = status {
+                    if outp.status.success() && !outp.stdout.is_empty() {
+                        if fs::write(&out, &outp.stdout).is_ok() {
+                            return Some(out.to_string_lossy().to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if render_based {
+        let input = path.to_string_lossy().to_string();
+        let output = out.to_string_lossy().to_string();
+        let cmds: Vec<(String, Vec<String>)> = vec![
+            ("magick".into(), vec![format!("{}[0]", input), "-flatten".into(), output.clone()]),
+            ("convert".into(), vec![format!("{}[0]", input), "-flatten".into(), output.clone()]),
+            ("ffmpeg".into(), vec!["-y".into(), "-i".into(), input.clone(), "-frames:v".into(), "1".into(), output.clone()]),
+        ];
+        for (cmd, args) in cmds {
+            let status = std::process::Command::new(&cmd)
+                .args(&args)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+            if let Ok(st) = status {
+                if st.success() && out.exists() {
+                    return Some(out.to_string_lossy().to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
 pub fn quick_look(path: &Path) -> QuickLook {
     let name = path
         .file_name()
@@ -194,7 +262,11 @@ pub fn quick_look(path: &Path) -> QuickLook {
     }
     if listing::is_image_ext(&ext) || q.mime.starts_with("image/") {
         q.kind = "image".into();
-        q.image_url = format!("file://{}", crate::trash::encode_path(path));
+        if let Some(preview) = extract_embedded_preview(path) {
+            q.image_url = format!("file://{}", crate::trash::encode_path(Path::new(&preview)));
+        } else {
+            q.image_url = format!("file://{}", crate::trash::encode_path(path));
+        }
         // Formats Qt can't decode fall back to a large generated thumbnail.
         q.thumb_id = format!("{}-{}", crate::pane::hex_path(&q.path), meta.mtime());
         q.note.clear();
