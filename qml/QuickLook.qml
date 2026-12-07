@@ -63,6 +63,20 @@ LoafPopup {
     readonly property bool isGif: info.kind === "gif"
     readonly property bool isPlayableMedia: isVideo || isGif || isAudio
     readonly property bool isFolder: info.kind === "folder"
+    readonly property bool isDocument: info.kind === "document"
+    property int documentPageMode: 1
+    property int docTick: 0
+    property real docPageAspect: 0.707
+    property bool docAspectLocked: false
+    onDocumentPageModeChanged: if (isDocument) fitDocumentWindow()
+
+    Timer {
+        id: docRefresh
+        interval: 350
+        repeat: true
+        running: quickLook.visible && quickLook.isDocument
+        onTriggered: quickLook.docTick++
+    }
     readonly property bool playingNow: isGif ? gifImage.playing : (mediaPlayer.playbackState === MediaPlayer.PlayingState)
     readonly property int mediaPos: isGif ? gifImage.currentFrame : mediaPlayer.position
     readonly property int mediaDur: isGif ? Math.max(1, gifImage.frameCount - 1) : Math.max(1, mediaPlayer.duration)
@@ -74,6 +88,27 @@ LoafPopup {
             mediaAspect = w / h;
             fitMediaWindow();
         }
+    }
+
+    function fitDocumentWindow() {
+        if (!isDocument) return;
+        var maxW = Math.min(window.width - 160, 1200);
+        var maxH = Math.min(window.height - 140, 860);
+        var frameW = 32;
+        var frameH = 118; // header + divider + margins
+        var aspect = docPageAspect > 0 ? docPageAspect : 0.707;
+        var pageAspect = (documentPageMode === 2) ? (aspect * 2) : aspect;
+        var h = maxH;
+        var w = (h - frameH) * pageAspect + frameW;
+        if (w > maxW) {
+            w = maxW;
+            h = (w - frameW) / pageAspect + frameH;
+        }
+        if (h > maxH) h = maxH;
+        width = Math.max(420, Math.round(w));
+        height = Math.max(360, Math.round(h));
+        if (!visible)
+            openAt((window.width - width) / 2, (window.height - height) / 2);
     }
 
     function fitMediaWindow() {
@@ -324,6 +359,12 @@ LoafPopup {
             fitMediaWindow();
         if (isFolder)
             folderGrid.positionViewAtBeginning();
+        if (isDocument) {
+            docTick = 0;
+            docAspectLocked = false;
+            docPageAspect = 0.707;
+            fitDocumentWindow();
+        }
     }
 
     function showFor(path, instanceIndex) {
@@ -1137,6 +1178,20 @@ LoafPopup {
                 HoverHandler { cursorShape: Qt.SizeAllCursor }
             }
 
+            LoafSegmented {
+                visible: quickLook.isDocument
+                Layout.alignment: Qt.AlignVCenter
+                Layout.preferredWidth: 96
+                Layout.maximumWidth: 96
+                Layout.preferredHeight: 32
+                implicitHeight: 32
+                segmentWidth: 47
+                iconOnly: true
+                options: [{ value: 1, label: qsTr("Single page"), icon: "file-text" }, { value: 2, label: qsTr("Two pages"), icon: "book-open" }]
+                value: quickLook.documentPageMode
+                onSelected: function(v) { quickLook.documentPageMode = v; }
+            }
+
             Item {
                 Layout.preferredWidth: 28
                 Layout.preferredHeight: 28
@@ -1195,6 +1250,129 @@ LoafPopup {
                 text: qsTr("Could not render this image")
                 color: theme.textMuted
                 font.pixelSize: theme.fs(13)
+            }
+        }
+
+        ListView {
+            id: docList
+            visible: quickLook.isDocument
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            spacing: 12
+            boundsBehavior: Flickable.StopAtBounds
+            model: quickLook.isDocument ? Math.ceil((quickLook.info.page_count || 0) / quickLook.documentPageMode) : 0
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+            delegate: Item {
+                required property int index
+                width: docList.width
+                height: docList.height
+
+                property int leftPage: index * quickLook.documentPageMode + 1
+                property int rightPage: leftPage + 1
+
+                Rectangle {
+                    id: pageCard
+                    anchors.centerIn: parent
+                    width: quickLook.documentPageMode === 1 ? parent.width : parent.width
+                    height: parent.height
+                    radius: theme.radiusM
+                    color: theme.surfaceContainerHigh
+                    border.color: theme.outlineAlpha(theme.separator)
+                    border.width: 1
+                    clip: true
+
+                    Row {
+                        anchors.fill: parent
+                        anchors.margins: 0
+                        spacing: 0
+
+                        Item {
+                            width: quickLook.documentPageMode === 1 ? parent.width : parent.width / 2
+                            height: parent.height
+
+                            Image {
+                                id: leftImg
+                                anchors.fill: parent
+                                anchors.margins: 1
+                                fillMode: Image.PreserveAspectFit
+                                smooth: true
+                                asynchronous: true
+                                cache: true
+                                property int renderWidth: quickLook.documentPageMode === 2 ? 900 : 1200
+                                property string renderPath: {
+                                    quickLook.docTick;
+                                    return quickLook.isDocument ? core.document_page(quickLook.sourcePath, leftPage, renderWidth) : "";
+                                }
+                                source: renderPath.length > 0 ? ("file://" + renderPath) : ""
+                                onStatusChanged: {
+                                    if (status === Image.Ready && implicitWidth > 0 && implicitHeight > 0 && !quickLook.docAspectLocked) {
+                                        quickLook.docPageAspect = implicitWidth / implicitHeight;
+                                        quickLook.docAspectLocked = true;
+                                        quickLook.fitDocumentWindow();
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                visible: leftImg.status !== Image.Ready
+                                color: "transparent"
+
+                                Column {
+                                    anchors.centerIn: parent
+                                    spacing: 8
+                                    LoafIcon { anchors.horizontalCenter: parent.horizontalCenter; name: "file-pdf"; size: 28; color: theme.textMuted; opacity: 0.6 }
+                                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Loading page %1").arg(leftPage); color: theme.textMuted; font.pixelSize: theme.fs(12); font.family: theme.fontFamily }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            visible: quickLook.documentPageMode === 2
+                            width: 1
+                            height: parent.height
+                            color: theme.outlineAlpha(theme.separator)
+                        }
+
+                        Item {
+                            visible: quickLook.documentPageMode === 2
+                            width: quickLook.documentPageMode === 2 ? parent.width / 2 - 1 : 0
+                            height: parent.height
+
+                            Image {
+                                id: rightImg
+                                anchors.fill: parent
+                                anchors.margins: 1
+                                fillMode: Image.PreserveAspectFit
+                                smooth: true
+                                asynchronous: true
+                                cache: true
+                                property int renderWidth: 900
+                                property string renderPath: {
+                                    quickLook.docTick;
+                                    return (quickLook.isDocument && quickLook.documentPageMode === 2 && rightPage <= (quickLook.info.page_count || 0))
+                                        ? core.document_page(quickLook.sourcePath, rightPage, renderWidth) : "";
+                                }
+                                source: renderPath.length > 0 ? ("file://" + renderPath) : ""
+                            }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                visible: rightImg.status !== Image.Ready && rightPage <= (quickLook.info.page_count || 0)
+                                color: "transparent"
+
+                                Column {
+                                    anchors.centerIn: parent
+                                    spacing: 8
+                                    LoafIcon { anchors.horizontalCenter: parent.horizontalCenter; name: "file-pdf"; size: 28; color: theme.textMuted; opacity: 0.6 }
+                                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Loading page %1").arg(rightPage); color: theme.textMuted; font.pixelSize: theme.fs(12); font.family: theme.fontFamily }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -2092,7 +2270,7 @@ LoafPopup {
 
         ColumnLayout {
             visible: quickLook.info.kind !== "image" && quickLook.info.kind !== "text" && quickLook.info.kind !== "archive"
-                && !quickLook.hasThumb && !quickLook.isPlayableMedia && !quickLook.isFolder
+                && !quickLook.hasThumb && !quickLook.isPlayableMedia && !quickLook.isFolder && !quickLook.isDocument
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 8

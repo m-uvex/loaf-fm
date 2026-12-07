@@ -317,6 +317,8 @@ pub mod qobject {
         #[qinvokable]
         fn quick_look(self: &LoafCore, path: &QString) -> QString;
         #[qinvokable]
+        fn document_page(self: &LoafCore, path: &QString, page: i32, width: i32) -> QString;
+        #[qinvokable]
         fn preview_mtp(self: Pin<&mut LoafCore>, path: &QString);
         #[qinvokable]
         fn get_item_info(self: &LoafCore, path: &QString) -> QString;
@@ -3005,6 +3007,11 @@ impl qobject::LoafCore {
             &serde_json::to_string(&info::quick_look(Path::new(&path.to_string())))
                 .unwrap_or_else(|_| "{}".into()),
         )
+    }
+
+    pub fn document_page(&self, path: &QString, page: i32, width: i32) -> QString {
+        let p = info::document_page(Path::new(&path.to_string()), page.max(1) as u32, width.max(320) as u32);
+        q(&p)
     }
 
     pub fn get_item_info(&self, path: &QString) -> QString {

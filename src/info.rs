@@ -42,6 +42,7 @@ pub struct QuickLook {
     pub title: String,
     pub artist: String,
     pub album: String,
+    pub page_count: u32,
     pub entries: Vec<QuickLookEntry>,
 }
 
@@ -252,6 +253,72 @@ fn read_audio_metadata(path: &Path) -> (String, String, String) {
     (get("title"), get("artist"), get("album"))
 }
 
+pub fn document_page(path: &Path, page: u32, width: u32) -> String {
+    let ext = listing::extension(&path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+    let dir = std::env::temp_dir().join("loaf-doc-preview");
+    let _ = fs::create_dir_all(&dir);
+    let mtime = fs::metadata(path).ok().map(|m| m.mtime()).unwrap_or(0);
+    let base = format!("{}-{}-{}", crate::pane::hex_path(&path.to_string_lossy()), mtime, width);
+    let out = dir.join(format!("{}-{}.png", base, page));
+    if out.exists() {
+        return out.to_string_lossy().to_string();
+    }
+
+    let lock = dir.join(format!("{}-{}.lock", base, page));
+    if lock.exists() {
+        return String::new();
+    }
+    let _ = fs::write(&lock, b"1");
+
+    let path = path.to_path_buf();
+    std::thread::spawn(move || {
+        let out_prefix = dir.join(format!("{}-{}", base, page));
+        let out_prefix_str = out_prefix.to_string_lossy().to_string();
+        let path_str = path.to_string_lossy().to_string();
+        let page_s = page.to_string();
+        let width_s = width.max(320).to_string();
+        if ext == "pdf" {
+            let _ = std::process::Command::new("pdftoppm")
+                .args(["-png", "-f", &page_s, "-l", &page_s, "-scale-to-x", &width_s, "-scale-to-y", "-1", &path_str, &out_prefix_str])
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+            if let Ok(rd) = fs::read_dir(&dir) {
+                for e in rd.flatten() {
+                    let name = e.file_name().to_string_lossy().to_string();
+                    if name.starts_with(&format!("{}-", base)) && name.ends_with(".png") {
+                        let stem = name.trim_end_matches(".png");
+                        let num = stem.rsplit('-').next().unwrap_or("");
+                        if num.parse::<u32>().ok() == Some(page) {
+                            let _ = fs::rename(e.path(), &out);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        let _ = fs::remove_file(&lock);
+    });
+    String::new()
+}
+
+pub fn document_page_count(path: &Path) -> u32 {
+    let ext = listing::extension(&path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+    if ext == "pdf" {
+        if let Ok(out) = std::process::Command::new("pdfinfo").arg(path).output() {
+            if out.status.success() {
+                let s = String::from_utf8_lossy(&out.stdout);
+                for line in s.lines() {
+                    if let Some(v) = line.strip_prefix("Pages:") {
+                        return v.trim().parse::<u32>().unwrap_or(0);
+                    }
+                }
+            }
+        }
+    }
+    0
+}
+
 pub fn quick_look(path: &Path) -> QuickLook {
     let name = path
         .file_name()
@@ -368,6 +435,13 @@ pub fn quick_look(path: &Path) -> QuickLook {
             }
             Err(e) => q.note = e.to_string(),
         }
+        return q;
+    }
+    let is_document = matches!(ext.as_str(), "pdf" | "epub");
+    if is_document {
+        q.kind = "document".into();
+        q.page_count = document_page_count(path);
+        q.note.clear();
         return q;
     }
     let is_video = listing::is_video_ext(&ext) || q.mime.starts_with("video/");
