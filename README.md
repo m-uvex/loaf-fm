@@ -180,6 +180,8 @@ Contributors: to regenerate the master catalogue, run
 `lrelease translations/loaf_<locale>.ts -qm loaf_<locale>.qm`, and list each locale in
 `qml/settings/languages.json` so the Language picker shows it.
 
+Translations are also welcome on Weblate (https://hosted.weblate.org/projects/loaf-fm/).
+
 Optional at runtime (features degrade gracefully without them):
 - `7zip`/`p7zip` (zip, 7z, rar, iso, encrypted archives), `tar`, `zstd`, `cpio`
 - `udisks2` (mount, eject, unlock encrypted drives, rename labels)
@@ -323,6 +325,12 @@ loaf/
 ├── Cargo.toml               Rust package manifest
 └── flake.nix                Nix flake declaring devShell and default package
 ```
+
+---
+
+## Translations
+
+Help translate Loaf on [Weblate](https://hosted.weblate.org/projects/loaf-fm/). New languages and fixes are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md#-translations) for the manual PR flow.
 
 ---
 

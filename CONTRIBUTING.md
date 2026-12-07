@@ -173,6 +173,38 @@ Comments are for the next person reading the code. Write them like a person woul
 - **Delete instead of patching.** If a comment goes stale or stops being useful, remove it.
 - **If you used AI**, check its comments too: it tends to narrate the code and the change it just made. Rewrite or remove those before opening the PR.
 
+## 🌍 Translations
+
+Loaf uses Qt Linguist `.ts` catalogues in `translations/`. You can translate on Weblate (https://hosted.weblate.org/projects/loaf-fm/) or open a PR.
+
+### Add or update a translation
+
+1. Install Qt tools (`qttools` provides `lupdate` and `lrelease`).
+2. Refresh the source strings when UI text changed:
+   ```bash
+   lupdate cpp qml -ts translations/loaf_en_US.ts
+   ```
+3. Create a new catalogue from the English template:
+   ```bash
+   cp translations/loaf_en_US.ts translations/loaf_<locale>.ts
+   ```
+   Or edit an existing `translations/loaf_<locale>.ts`.
+4. Translate with Qt Linguist:
+   ```bash
+   linguist translations/loaf_<locale>.ts
+   ```
+5. Add the locale to `qml/settings/languages.json` so it appears in Settings:
+   ```json
+   { "value": "<locale>", "label": "<Native language name>" }
+   ```
+6. Build to verify the catalogue compiles:
+   ```bash
+   cargo build
+   ```
+7. Open a PR against `main`.
+
+When a new language is merged, it also needs the `qml/settings/languages.json` entry. The language picker reads that file, not the compiled catalogues.
+
 ---
 
 ## 🧪 Testing Your Changes
