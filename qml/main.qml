@@ -444,6 +444,7 @@ ApplicationWindow {
         || !!(commandModalLoader.item && commandModalLoader.item.visible)
         || !!(batchRename && batchRename.visible)
         || !!(confirmDialogLoader.item && confirmDialogLoader.item.visible)
+        || !!(updateNotesLoader.item && updateNotesLoader.item.visible)
         || !!(patternModalLoader.item && patternModalLoader.item.visible)
         || !!(placeEditLoader.item && placeEditLoader.item.visible)
         || !!(customizePlacesLoader.item && customizePlacesLoader.item.visible)
@@ -1374,9 +1375,31 @@ ApplicationWindow {
     function checkForUpdates() {
         core.start_update(core.get_setting("autoUpdate") !== "false");
     }
+    function maybeShowUpdateNotes() {
+        if (typeof core === "undefined" || !core)
+            return;
+        var status = {};
+        try {
+            status = JSON.parse(core.update_status_json() || "{}");
+        } catch (e) {
+            return;
+        }
+        var version = status.notes_version || "";
+        var notes = status.notes || "";
+        if (version.length === 0 || version !== (status.label || "") || notes.trim().length === 0)
+            return;
+        if ((core.get_setting("seenUpdateNotes") || "") === version)
+            return;
+        core.set_setting("seenUpdateNotes", version);
+        var remote = status.remote || "";
+        var url = remote.length === 0 ? "" : "https://github.com/m-uvex/loaf-fm/releases/tag/"
+            + (status.channel === "nightly" ? "nightly" : remote);
+        openLazy(updateNotesLoader, "showFor", [version, notes, url]);
+    }
     property string lastUpdateState: ""
     Timer { interval: 15000; running: true; onTriggered: window.checkForUpdates() }
     Timer { interval: 6 * 60 * 60 * 1000; running: true; repeat: true; onTriggered: window.checkForUpdates() }
+    Timer { interval: 3000; running: true; onTriggered: window.maybeShowUpdateNotes() }
     Timer {
         interval: 5000
         running: true
@@ -4239,6 +4262,13 @@ ApplicationWindow {
         sourceComponent: ConflictDialog {}
         Connections { target: conflictDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { conflictUnload.restart(); } }
         Timer { id: conflictUnload; interval: 1500; onTriggered: if (conflictDialogLoader.item && !conflictDialogLoader.item.visible) conflictDialogLoader.active = false }
+    }
+    Loader {
+        id: updateNotesLoader
+        active: false
+        sourceComponent: UpdateNotesDialog {}
+        Connections { target: updateNotesLoader.item; ignoreUnknownSignals: true; function onClosed() { updateNotesUnload.restart(); } }
+        Timer { id: updateNotesUnload; interval: 1500; onTriggered: if (updateNotesLoader.item && !updateNotesLoader.item.visible) updateNotesLoader.active = false }
     }
 
     Loader {
