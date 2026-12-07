@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import app.loaf
 
@@ -39,7 +41,8 @@ ColumnLayout {
         { id: "nord", label: qsTr("Nord") },
         { id: "tokyonight", label: qsTr("Tokyo Night") },
         { id: "gruvbox", label: qsTr("Gruvbox") },
-        { id: "rosepine", label: qsTr("Rosé Pine") }
+        { id: "rosepine", label: qsTr("Rosé Pine") },
+        { id: "custom", label: qsTr("Custom") }
     ]
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
@@ -89,7 +92,7 @@ ColumnLayout {
 
             Flow {
                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                Layout.maximumWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 4 * 40 : 8 * 40
+                Layout.maximumWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 5 * 40 : 9 * 40
                 Layout.preferredWidth: Layout.maximumWidth
                 spacing: 8
                 layoutDirection: Qt.RightToLeft
@@ -104,9 +107,13 @@ ColumnLayout {
                         height: 32
                         readonly property var pal: theme.palettes[modelData.id] || theme.palettes["lavender"]
                         readonly property bool isSelected: theme.accentName === modelData.id
-                        readonly property color primaryColor: modelData.id === "wallpaper" && isSelected
-                            ? theme.primary : (theme.isDark ? pal.darkPrimary : pal.lightPrimary)
-                        readonly property color surfaceColor: theme.isDark ? pal.darkSurfaceHighest : pal.lightSurfaceHighest
+                        readonly property color primaryColor: modelData.id === "custom"
+                            ? theme.customAccentColor
+                            : (modelData.id === "wallpaper" && isSelected
+                                ? theme.primary : (theme.isDark ? pal.darkPrimary : pal.lightPrimary))
+                        readonly property color surfaceColor: modelData.id === "custom"
+                            ? (theme.isDark ? Qt.darker(theme.customAccentColor, 2.6) : Qt.lighter(theme.customAccentColor, 1.85))
+                            : (theme.isDark ? pal.darkSurfaceHighest : pal.lightSurfaceHighest)
 
                         // Selection ring sits outside the swatch.
                         Rectangle {
@@ -140,8 +147,8 @@ ColumnLayout {
 
                             LoafIcon {
                                 anchors.centerIn: parent
-                                visible: modelData.id === "wallpaper" || palSwatch.isSelected
-                                name: palSwatch.isSelected ? "check" : "image"
+                                visible: modelData.id === "wallpaper" || modelData.id === "custom" || palSwatch.isSelected
+                                name: palSwatch.isSelected ? "check" : (modelData.id === "custom" ? "eyedropper" : "image")
                                 size: 12
                                 color: theme.onColor(palSwatch.primaryColor)
                             }
@@ -164,7 +171,71 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { visible: paletteRow.visible && wallpaperSourceRow.visible }
+        SettingDivider { visible: paletteRow.visible && (wallpaperSourceRow.visible || customAccentRow.visible) }
+
+        SettingRow {
+            id: customAccentRow
+            visible: root.matchPalette && theme.accentName === "custom"
+            icon: "eyedropper"
+            title: qsTr("Custom accent color")
+            subtitle: qsTr("Pick any color or enter a hex code")
+
+            RowLayout {
+                spacing: 8
+                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+
+                Rectangle {
+                    width: 24
+                    height: 24
+                    radius: 12
+                    color: theme.customAccentColor
+                    border.width: 1
+                    border.color: theme.outlineAlpha(theme.outlineVariant)
+                }
+
+                TextField {
+                    id: customHexInput
+                    Layout.preferredWidth: 96
+                    text: theme.customAccentColor
+                    maximumLength: 7
+                    selectByMouse: true
+                    color: theme.textMain
+                    font.family: theme.monoFontFamily
+                    font.pixelSize: theme.fs(12)
+                    background: Rectangle {
+                        radius: theme.scaledRadius(8)
+                        color: theme.surfaceContainerHigh
+                        border.width: customHexInput.activeFocus ? 2 : 1
+                        border.color: customHexInput.activeFocus ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
+                    }
+                    onEditingFinished: {
+                        var v = text.trim();
+                        if (/^#[0-9a-fA-F]{6}$/.test(v))
+                            theme.customAccentColor = v;
+                        else
+                            text = theme.customAccentColor;
+                    }
+                    Accessible.name: qsTr("Custom accent hex color")
+                }
+
+                LoafButton {
+                    text: qsTr("Pick color")
+                    icon: "eyedropper"
+                    variant: "tonal"
+                    onClicked: accentColorDialog.open()
+                }
+            }
+        }
+
+        ColorDialog {
+            id: accentColorDialog
+            title: qsTr("Choose accent color")
+            selectedColor: theme.customAccentColor
+            onAccepted: {
+                theme.customAccentColor = selectedColor.toString();
+                theme.accentName = "custom";
+            }
+        }
 
         SettingRow {
             id: wallpaperSourceRow
@@ -436,6 +507,43 @@ ColumnLayout {
                             onClicked: theme.iconColor = modelData.value
                         }
                     }
+                }
+
+                Rectangle {
+                    id: customIconSwatch
+                    readonly property bool isCustom: theme.iconColor.indexOf("#") === 0
+                    Layout.preferredWidth: 26
+                    Layout.preferredHeight: 26
+                    radius: theme.scaledRadius(13)
+                    color: isCustom ? theme.iconColor : theme.surfaceContainerHigh
+                    border.width: isCustom ? 2 : 1
+                    border.color: isCustom ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
+                    scale: customIconMouse.pressed ? 0.9 : (customIconMouse.containsMouse ? 1.12 : 1.0)
+                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+
+                    LoafIcon {
+                        anchors.centerIn: parent
+                        name: customIconSwatch.isCustom ? "check" : "eyedropper"
+                        size: 13
+                        color: customIconSwatch.isCustom ? theme.onColor(customIconSwatch.color) : theme.textMain
+                    }
+
+                    MouseArea {
+                        id: customIconMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: if (typeof tooltip !== "undefined") tooltip.show(customIconMouse, qsTr("Custom color"))
+                        onExited: if (typeof tooltip !== "undefined") tooltip.hide(customIconMouse)
+                        onClicked: iconColorDialog.open()
+                    }
+                }
+
+                ColorDialog {
+                    id: iconColorDialog
+                    title: qsTr("Choose icon color")
+                    selectedColor: theme.iconColor.indexOf("#") === 0 ? theme.iconColor : theme.primary
+                    onAccepted: theme.iconColor = selectedColor.toString()
                 }
             }
         }
