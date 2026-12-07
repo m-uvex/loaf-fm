@@ -469,8 +469,23 @@ ApplicationWindow {
         if (pane1Loader.item) pane1Loader.item.engine.refresh_with_reset();
     }
 
+    // Persistent record of errors and undo offers. Toasts are transient; a
+    // long copy can produce several failures that would otherwise vanish.
+    property var notifications: []
+
     function toast(kind, text) {
         toastItem.show(kind, text);
+        if (kind !== "error" && kind !== "undo")
+            return;
+        var entries = window.notifications.slice();
+        entries.unshift({
+            kind: kind,
+            text: theme.resolveRustMessage(text),
+            when: new Date().toLocaleTimeString(Qt.locale(), "hh:mm")
+        });
+        if (entries.length > 40)
+            entries.length = 40;
+        window.notifications = entries;
     }
 
     function openNetworkEditor(profile) {
@@ -2399,6 +2414,13 @@ ApplicationWindow {
                     }
                 }
             }
+            TopIconButton {
+                id: notificationsButton
+                iconName: "bell"
+                accessibleName: qsTr("Notifications")
+                visible: window.notifications.length > 0
+                onClicked: notificationPopup.open()
+            }
             Rectangle {
                 id: mainEmptyTrashChip
                 visible: window.activeView === "files" && engine.location_kind === "trash" && engine.item_count > 0
@@ -3037,6 +3059,84 @@ ApplicationWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 34
+    }
+
+    Popup {
+        id: notificationPopup
+        width: Math.min(420, window.width - 40)
+        height: Math.min(360, window.height - 80)
+        anchors.centerIn: Overlay.overlay
+        padding: 12
+        modal: false
+        background: Rectangle {
+            radius: theme.radiusL
+            color: theme.surfaceContainerHigh
+            border.width: 1
+            border.color: theme.outlineAlpha(theme.outlineVariant)
+        }
+        contentItem: ColumnLayout {
+            spacing: 8
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: qsTr("Notifications")
+                    color: theme.textMain
+                    font.pixelSize: theme.fs(14)
+                    font.bold: true
+                    Layout.fillWidth: true
+                }
+                LoafButton {
+                    text: qsTr("Clear all")
+                    variant: "text"
+                    enabled: window.notifications.length > 0
+                    onClicked: window.notifications = []
+                }
+            }
+            ListView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: window.notifications
+                delegate: Item {
+                    width: ListView.view.width
+                    height: row.implicitHeight + 12
+                    RowLayout {
+                        id: row
+                        anchors.fill: parent
+                        anchors.margins: 6
+                        spacing: 8
+                        LoafIcon {
+                            name: modelData.kind === "error" ? "warning-circle" : "info"
+                            size: 18
+                            color: modelData.kind === "error" ? theme.danger : theme.primary
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Text {
+                                Layout.fillWidth: true
+                                text: modelData.text
+                                color: theme.textMain
+                                font.pixelSize: theme.fs(12)
+                                wrapMode: Text.Wrap
+                            }
+                            Text {
+                                text: modelData.when
+                                color: theme.textMuted
+                                font.pixelSize: theme.fs(10)
+                            }
+                        }
+                    }
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: window.notifications.length === 0
+                    text: qsTr("No notifications")
+                    color: theme.textMuted
+                    font.pixelSize: theme.fs(12)
+                }
+            }
+        }
     }
     QtObject {
         id: dragManager

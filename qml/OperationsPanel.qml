@@ -31,8 +31,8 @@ Item {
     Timer { id: showDelay; interval: 350; onTriggered: panel.shown = panel.ops.length > 0 }
 
     visible: shown
-    width: expanded ? 340 : pill.implicitWidth + 32
-    height: expanded ? list.implicitHeight + 24 : 44
+    width: expanded ? Math.min(340, Math.max(240, window.width - 32)) : pill.implicitWidth + 32
+    height: expanded ? Math.min(list.implicitHeight + 24, Math.max(160, window.height - 140)) : 44
     Accessible.role: Accessible.ProgressBar
     Accessible.name: ops.length > 0 ? theme.resolveRustMessage(ops[0].title) : ""
 
@@ -168,6 +168,18 @@ Item {
                         Layout.fillWidth: true
                     }
                     LoafButton {
+                        visible: !modelData.queued
+                        icon: modelData.paused ? "play" : "pause"
+                        variant: "text"
+                        Accessible.name: modelData.paused ? qsTr("Resume") : qsTr("Pause")
+                        onClicked: {
+                            if (modelData.paused)
+                                core.resume_operation(modelData.id);
+                            else
+                                core.pause_operation(modelData.id);
+                        }
+                    }
+                    LoafButton {
                         icon: "x"
                         variant: "text"
                         Accessible.name: qsTr("Cancel")
@@ -187,7 +199,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 12
                     Text {
-                        text: theme.resolveRustMessage(modelData.detail)
+                        text: modelData.queued ? qsTr("Queued") : theme.resolveRustMessage(modelData.detail)
                         visible: text.length > 0
                         color: theme.textMuted
                         font.family: theme.fontFamily

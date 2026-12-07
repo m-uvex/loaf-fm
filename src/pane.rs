@@ -246,7 +246,7 @@ use cxx_qt_lib::{
 };
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -400,6 +400,8 @@ pub struct PaneRust {
     back: Vec<String>,
     forward: Vec<String>,
     generation: Arc<AtomicU64>,
+    /// A watcher refresh is already queued; further bursts coalesce into it.
+    refresh_queued: Arc<AtomicBool>,
     watcher: Option<watcher::DirWatcher>,
     archive_cache: Option<(PathBuf, i64, Vec<archive::Entry>)>,
     pub date_ctx: listing::DateGroupContext,
@@ -455,6 +457,7 @@ impl Default for PaneRust {
             back: Vec::new(),
             forward: Vec::new(),
             generation: Arc::new(AtomicU64::new(0)),
+            refresh_queued: Arc::new(AtomicBool::new(false)),
             watcher: None,
             archive_cache: None,
             date_ctx: listing::DateGroupContext::default(),
@@ -2038,8 +2041,20 @@ fn parse_stamp(s: &str) -> i64 {
 impl cxx_qt::Initialize for qobject::LoafEngine {
     fn initialize(mut self: Pin<&mut Self>) {
         let thread = self.qt_thread();
+        let refresh_queued = self.refresh_queued.clone();
         let w = watcher::DirWatcher::new(move || {
-            let _ = thread.queue(|pane| pane.refresh());
+            // Thousands of inotify events during a copy must not queue one
+            // full rescan each; coalesce them into a single pending refresh.
+            if refresh_queued
+                .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+                .is_ok()
+            {
+                let flag = refresh_queued.clone();
+                let _ = thread.queue(move |pane| {
+                    flag.store(false, Ordering::SeqCst);
+                    pane.refresh();
+                });
+            }
         });
         self.as_mut().rust_mut().watcher = w;
         // Start at home; QML restores a session or applies CLI paths later.
