@@ -165,6 +165,29 @@ pub mod qobject {
         #[qinvokable]
         fn flash_drive(self: Pin<&mut LoafCore>, image: &QString, disk: &QString);
         #[qinvokable]
+        fn format_filesystems_json(self: &LoafCore) -> QString;
+        #[qinvokable]
+        fn btrfs_subvolumes(self: Pin<&mut LoafCore>, mount: &QString);
+        #[qinvokable]
+        fn btrfs_action(
+            self: Pin<&mut LoafCore>,
+            mount: &QString,
+            action: &QString,
+            name: &QString,
+            source: &QString,
+        );
+        #[qinvokable]
+        fn format_drive(
+            self: Pin<&mut LoafCore>,
+            device: &QString,
+            disk: &QString,
+            whole_disk: bool,
+            filesystem: &QString,
+            label: &QString,
+            table: &QString,
+            erase: bool,
+        );
+        #[qinvokable]
         fn unlock_drive(
             self: Pin<&mut LoafCore>,
             device: &QString,
@@ -1670,6 +1693,134 @@ impl qobject::LoafCore {
                 )),
             },
         );
+    }
+
+    pub fn format_filesystems_json(&self) -> QString {
+        q(&serde_json::to_string(&drives::format_filesystems()).unwrap_or_else(|_| "[]".into()))
+    }
+
+    pub fn format_drive(
+        self: Pin<&mut Self>,
+        device: &QString,
+        disk: &QString,
+        whole_disk: bool,
+        filesystem: &QString,
+        label: &QString,
+        table: &QString,
+        erase: bool,
+    ) {
+        let dev = device.to_string();
+        let disk = disk.to_string();
+        let filesystem = filesystem.to_string();
+        let label = label.to_string();
+        let table = table.to_string();
+        let dev_clone = dev.clone();
+        let disk_clone = disk.clone();
+        let target = if whole_disk {
+            disk_clone.clone()
+        } else {
+            dev_clone.clone()
+        };
+        self.drive_job(
+            format!("Formatting {}", target),
+            dev,
+            move || match drives::format(
+                &dev_clone,
+                &disk_clone,
+                whole_disk,
+                &filesystem,
+                &label,
+                &table,
+                erase,
+            ) {
+                Ok(()) => Ok(serde_json::json!({
+                    "action": "format",
+                    "device": dev_clone,
+                    "message": "Format completed"
+                })),
+                Err(error) => Err((
+                    error,
+                    serde_json::json!({
+                        "action": "format",
+                        "device": dev_clone
+                    }),
+                )),
+            },
+        );
+    }
+
+    pub fn btrfs_subvolumes(self: Pin<&mut Self>, mount: &QString) {
+        let mount = mount.to_string();
+        let mount_clone = mount.clone();
+        self.spawn_op(
+            "drive",
+            "Reading Btrfs subvolumes".to_string(),
+            move |_op| {
+                let result = match crate::btrfs::subvolumes(&mount_clone) {
+                    Ok(list) => serde_json::json!({
+                        "btrfs_list": true,
+                        "mount": mount_clone,
+                        "subvolumes": list
+                    }),
+                    Err(error) => serde_json::json!({
+                        "btrfs_list": true,
+                        "mount": mount_clone,
+                        "subvolumes": [],
+                        "error": error
+                    }),
+                };
+                let mut outcome = Outcome::ok(String::new());
+                outcome.result = result;
+                outcome
+            },
+        );
+    }
+
+    pub fn btrfs_action(
+        self: Pin<&mut Self>,
+        mount: &QString,
+        action: &QString,
+        name: &QString,
+        source: &QString,
+    ) {
+        let mount = mount.to_string();
+        let action = action.to_string();
+        let name = name.to_string();
+        let source = source.to_string();
+        let mount_clone = mount.clone();
+        let action_clone = action.clone();
+        let title = match action.as_str() {
+            "snapshot" => "Creating Btrfs snapshot",
+            "delete" => "Deleting Btrfs subvolume",
+            _ => "Creating Btrfs subvolume",
+        }
+        .to_string();
+        self.drive_job(title, mount, move || {
+            let result = match action_clone.as_str() {
+                "create" => crate::btrfs::create(&mount_clone, &name).map(|_| "Subvolume created"),
+                "snapshot" => {
+                    crate::btrfs::snapshot(&mount_clone, &source, &name).map(|_| "Snapshot created")
+                }
+                "delete" => crate::btrfs::remove(&mount_clone, &name).map(|_| "Subvolume deleted"),
+                _ => Err("Unsupported Btrfs action".to_string()),
+            };
+            match result {
+                Ok(message) => Ok(serde_json::json!({
+                    "btrfs": true,
+                    "action": action_clone,
+                    "mount": mount_clone,
+                    "message": message
+                })),
+                Err(error) => Err((
+                    error,
+                    serde_json::json!({
+                        "btrfs": true,
+                        "action": action_clone,
+                        "mount": mount_clone
+                    }),
+                )),
+            }
+        });
     }
 
     pub fn unlock_drive(

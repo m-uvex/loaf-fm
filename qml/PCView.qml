@@ -396,6 +396,26 @@ Item {
         p.open();
     }
 
+    function requestFormat(d) {
+        if (!d || !d.device)
+            return;
+        formatDriveDialogLoader.active = true;
+        var dialog = formatDriveDialogLoader.item;
+        if (!dialog)
+            return;
+        dialog.showFor(d);
+    }
+
+    function requestBtrfs(d) {
+        if (!d || !d.mount_point)
+            return;
+        btrfsDialogLoader.active = true;
+        var dialog = btrfsDialogLoader.item;
+        if (!dialog)
+            return;
+        dialog.showFor(d);
+    }
+
     function requestPcRename() {
         pcNamePromptLoader.active = true;
         var p = pcNamePromptLoader.item;
@@ -474,6 +494,20 @@ Item {
                 "separatorBefore": true,
                 "action": function () { pcView.requestRename(d); }
             });
+            items.push({
+                "text": qsTr("Format…"),
+                "icon": "eraser",
+                "danger": true,
+                "action": function () { pcView.requestFormat(d); }
+            });
+            if (mounted && d.fs_type === "btrfs") {
+                items.push({
+                    "text": qsTr("Btrfs Subvolumes…"),
+                    "icon": "tree-structure",
+                    "separatorBefore": true,
+                    "action": function () { pcView.requestBtrfs(d); }
+                });
+            }
         }
         var driveId = (d && (d.device || d.name)) || "";
         if (driveId.length > 0) {
@@ -1385,6 +1419,24 @@ Item {
         }
         Connections { target: renamePromptLoader.item; ignoreUnknownSignals: true; function onClosed() { renamePromptUnload.restart(); } }
         Timer { id: renamePromptUnload; interval: 1500; onTriggered: if (renamePromptLoader.item && !renamePromptLoader.item.visible) renamePromptLoader.active = false }
+    }
+    Loader {
+        id: formatDriveDialogLoader
+        active: false
+        sourceComponent: Component {
+            FormatDriveDialog {}
+        }
+        Connections { target: formatDriveDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { formatDriveUnload.restart(); } }
+        Timer { id: formatDriveUnload; interval: 1500; onTriggered: if (formatDriveDialogLoader.item && !formatDriveDialogLoader.item.visible) formatDriveDialogLoader.active = false }
+    }
+    Loader {
+        id: btrfsDialogLoader
+        active: false
+        sourceComponent: Component {
+            BtrfsDialog {}
+        }
+        Connections { target: btrfsDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { btrfsUnload.restart(); } }
+        Timer { id: btrfsUnload; interval: 1500; onTriggered: if (btrfsDialogLoader.item && !btrfsDialogLoader.item.visible) btrfsDialogLoader.active = false }
     }
     Loader {
         id: pcNamePromptLoader
