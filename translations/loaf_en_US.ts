@@ -36,12 +36,12 @@
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="291"/>
         <source>Website</source>
-        <translation type="unfinished"></translation>
+        <translation>Website</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="292"/>
         <source>Discord</source>
-        <translation type="unfinished"></translation>
+        <translation>Discord</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="293"/>
@@ -228,27 +228,27 @@
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="185"/>
         <source>Readability &amp; Vision</source>
-        <translation type="unfinished"></translation>
+        <translation>Readability &amp; Vision</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="186"/>
         <source>Contrast and tooltip adjustments for improved accessibility</source>
-        <translation type="unfinished"></translation>
+        <translation>Contrast and tooltip adjustments for improved accessibility</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="192"/>
         <source>High contrast</source>
-        <translation type="unfinished"></translation>
+        <translation>High contrast</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="193"/>
         <source>Increase contrast across all text, borders, and interactive surfaces for improved readability</source>
-        <translation type="unfinished"></translation>
+        <translation>Increase contrast across all text, borders, and interactive surfaces for improved readability</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="206"/>
         <source>Layout density</source>
-        <translation type="unfinished"></translation>
+        <translation>Layout density</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="207"/>
