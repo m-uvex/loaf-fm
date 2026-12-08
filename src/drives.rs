@@ -859,16 +859,28 @@ fn format_disk(
     .map(|_| ())
 }
 
-pub fn format(
-    device: &str,
-    disk: &str,
-    whole_disk: bool,
-    filesystem: &str,
-    label: &str,
-    table: &str,
-    erase: bool,
-    size_bytes: u64,
-) -> Result<(), String> {
+pub struct FormatRequest<'a> {
+    pub device: &'a str,
+    pub disk: &'a str,
+    pub whole_disk: bool,
+    pub filesystem: &'a str,
+    pub label: &'a str,
+    pub table: &'a str,
+    pub erase: bool,
+    pub size_bytes: u64,
+}
+
+pub fn format(request: FormatRequest<'_>) -> Result<(), String> {
+    let FormatRequest {
+        device,
+        disk,
+        whole_disk,
+        filesystem,
+        label,
+        table,
+        erase,
+        size_bytes,
+    } = request;
     let Some((_, _, max_label, _)) = FORMAT_FILESYSTEMS.iter().find(|(id, ..)| *id == filesystem)
     else {
         return Err("Choose a supported filesystem".to_string());
@@ -1370,16 +1382,16 @@ mod tests {
     #[test]
     fn format_rejects_unlisted_filesystems_before_touching_the_device() {
         for filesystem in ["swap", "ext3", "ext2", ""] {
-            let error = format(
-                "/dev/null",
-                "/dev/null",
-                false,
+            let error = format(FormatRequest {
+                device: "/dev/null",
+                disk: "/dev/null",
+                whole_disk: false,
                 filesystem,
-                "",
-                "gpt",
-                false,
-                0,
-            )
+                label: "",
+                table: "gpt",
+                erase: false,
+                size_bytes: 0,
+            })
             .unwrap_err();
             assert!(error.contains("supported filesystem"), "{error}");
         }
@@ -1387,16 +1399,16 @@ mod tests {
 
     #[test]
     fn format_enforces_the_filesystem_label_limit() {
-        let error = format(
-            "/dev/null",
-            "/dev/null",
-            false,
-            "vfat",
-            "a-label-that-is-too-long",
-            "gpt",
-            false,
-            0,
-        )
+        let error = format(FormatRequest {
+            device: "/dev/null",
+            disk: "/dev/null",
+            whole_disk: false,
+            filesystem: "vfat",
+            label: "a-label-that-is-too-long",
+            table: "gpt",
+            erase: false,
+            size_bytes: 0,
+        })
         .unwrap_err();
         assert!(error.contains("at most 11 characters"), "{error}");
     }

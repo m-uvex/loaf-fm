@@ -1731,16 +1731,16 @@ impl qobject::LoafCore {
         self.drive_job(
             format!("Formatting {}", target),
             dev,
-            move || match drives::format(
-                &dev_clone,
-                &disk_clone,
+            move || match drives::format(drives::FormatRequest {
+                device: &dev_clone,
+                disk: &disk_clone,
                 whole_disk,
-                &filesystem,
-                &label,
-                &table,
+                filesystem: &filesystem,
+                label: &label,
+                table: &table,
                 erase,
                 size_bytes,
-            ) {
+            }) {
                 Ok(()) => Ok(serde_json::json!({
                     "action": "format",
                     "device": dev_clone,
