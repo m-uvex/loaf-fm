@@ -38,7 +38,8 @@ Item {
             return color;
         return Qt.rgba(color.r, color.g, color.b, effectivePanelOpacity);
     }
-    property string accentName: "wallpaper" // "wallpaper", "lavender", "amber", "catppuccin", "nord", "tokyonight", "gruvbox", "rosepine"
+    property string accentName: "wallpaper" // "wallpaper", "lavender", "amber", "catppuccin", "nord", "tokyonight", "gruvbox", "rosepine", "custom"
+    property string customAccentColor: "#8b5cf6"
     // Which wallpaper palette source to extract colors from when accentName is "wallpaper".
     // "auto" uses the first detected generated palette or KDE accent source.
     property string wallpaperPaletteSource: "auto"
@@ -261,7 +262,8 @@ Item {
 
     // The foreground Material color the tint uses. Resolved once so every
     // view picks the same swatch for "Icon color".
-    readonly property color iconColorValue: iconColor === "secondary" ? secondaryContainerFg
+    readonly property color iconColorValue: iconColor.indexOf("#") === 0 ? iconColor
+        : iconColor === "secondary" ? secondaryContainerFg
         : iconColor === "tertiary" ? tertiaryContainer
         : iconColor === "danger" ? danger
         : iconColor === "textMain" ? textMain
@@ -376,8 +378,8 @@ Item {
     property string density: "comfortable" // "compact", "comfortable", "spacious"
     readonly property real densityFactor: density === "compact" ? 0.85 : (density === "spacious" ? 1.18 : 1.0)
     // Only load bundled fonts when selected so unused TTFs stay out of RAM at startup.
-    FontLoader { id: googleFlexFont; source: fontChoice === "google_flex" ? "qrc:/loaf/fonts/GoogleSansFlex-Regular.ttf" : "" }
-    FontLoader { id: openDyslexicFont; source: fontChoice === "opendyslexic" ? "qrc:/loaf/fonts/OpenDyslexic-Regular.ttf" : "" }
+    FontLoader { id: googleFlexFont; source: (fontChoice === "google_flex" || headerFontChoice === "google_flex") ? "qrc:/loaf/fonts/GoogleSansFlex-Regular.ttf" : "" }
+    FontLoader { id: openDyslexicFont; source: (fontChoice === "opendyslexic" || headerFontChoice === "opendyslexic") ? "qrc:/loaf/fonts/OpenDyslexic-Regular.ttf" : "" }
 
     readonly property string defaultFontFamily: {
         if (fontChoice === "google_flex")
@@ -399,11 +401,30 @@ Item {
     readonly property string fontFamily: defaultFontFamily
     readonly property string monoFont: monoFontFamily.length > 0 ? monoFontFamily : "monospace"
 
+    // Headings (pane titles, section headers, dialog titles, column headers)
+    // are tuned independently of body text. "inherit" preserves old behaviour.
+    property string headerFontChoice: "inherit" // inherit, system, google_flex, opendyslexic, custom
+    property string headerCustomFontFamily: ""
+    property real headerScaleSetting: 1.0
+    property int headerFontWeight: 700
+    readonly property string headerFontFamily: {
+        if (headerFontChoice === "inherit") return fontFamily;
+        if (headerFontChoice === "google_flex")
+            return googleFlexFont.status === FontLoader.Ready ? googleFlexFont.name : "Google Sans Flex";
+        if (headerFontChoice === "opendyslexic")
+            return openDyslexicFont.status === FontLoader.Ready ? openDyslexicFont.name : "OpenDyslexic";
+        if (headerFontChoice === "custom") return headerCustomFontFamily;
+        if (typeof nativeBridge !== "undefined" && nativeBridge) return nativeBridge.systemFontFamily();
+        return fontFamily;
+    }
+
     property int fontWeight: 400 // 200 to 800
 
     function fw(isBold) {
         return isBold ? Math.min(900, Math.max(600, fontWeight + 250)) : fontWeight;
     }
+    function hfs(px) { return Math.round(px * fontScale * headerScaleSetting); }
+    function hfw() { return Math.max(200, Math.min(900, headerFontWeight)); }
 
     function weightName(w) {
         if (w <= 200) return qsTr("Thin");
@@ -446,53 +467,69 @@ Item {
         }
     }
 
-    function wp(key, fallback, isDarkTheme) {
-        if (!wallpaperData || typeof wallpaperData !== "object") return fallback;
-        if (isDarkTheme && wallpaperData.dark && wallpaperData.dark[key]) return wallpaperData.dark[key];
-        if (!isDarkTheme && wallpaperData.light && wallpaperData.light[key]) return wallpaperData.light[key];
-        if (isDarkTheme && wallpaperData[key]) return wallpaperData[key];
-        if (!isDarkTheme && wallpaperData["light_" + key]) return wallpaperData["light_" + key];
+    readonly property var customPaletteData: {
+        try {
+            return (typeof core !== "undefined" && core && customAccentColor.indexOf("#") === 0)
+                ? JSON.parse(core.derive_palette_json(customAccentColor))
+                : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function wp(key, fallback, isDarkTheme, data) {
+        var d = data || wallpaperData;
+        if (!d || typeof d !== "object") return fallback;
+        if (isDarkTheme && d.dark && d.dark[key]) return d.dark[key];
+        if (!isDarkTheme && d.light && d.light[key]) return d.light[key];
+        if (isDarkTheme && d[key]) return d[key];
+        if (!isDarkTheme && d["light_" + key]) return d["light_" + key];
         return fallback;
     }
 
-    readonly property var palettes: ({
-        "wallpaper": {
-            darkBg: wp("background", "#121214", true),
-            darkSurfaceLowest: wp("surface_container_lowest", "#0d0e0f", true),
-            darkSurfaceLow: wp("surface_container_low", "#18191a", true),
-            darkSurface: wp("surface_container", "#1e2021", true),
-            darkSurfaceHigh: wp("surface_container_high", "#282a2b", true),
-            darkSurfaceHighest: wp("surface_container_highest", "#333537", true),
-            darkPrimary: wp("primary", "#cfc6ab", true),
-            darkFg: wp("on_primary", "#201b0a", true),
-            darkContainer: wp("primary_container", "#4c4732", true),
-            darkContainerFg: wp("on_primary_container", "#ece2c6", true),
-            darkSecondaryContainer: wp("secondary_container", "#454336", true),
-            darkSecondaryContainerFg: wp("on_secondary_container", "#ece2c6", true),
-            darkTertiaryContainer: wp("tertiary_container", "#524332", true),
-            darkTextMain: wp("on_surface", "#e6e2dd", true),
-            darkTextMuted: wp("on_surface_variant", "#cac6c1", true),
-            darkOutline: wp("outline", "#92908a", true),
-            darkOutlineVariant: wp("outline_variant", "#484742", true),
+    function paletteFrom(d) {
+        return {
+            darkBg: wp("background", "#121214", true, d),
+            darkSurfaceLowest: wp("surface_container_lowest", "#0d0e0f", true, d),
+            darkSurfaceLow: wp("surface_container_low", "#18191a", true, d),
+            darkSurface: wp("surface_container", "#1e2021", true, d),
+            darkSurfaceHigh: wp("surface_container_high", "#282a2b", true, d),
+            darkSurfaceHighest: wp("surface_container_highest", "#333537", true, d),
+            darkPrimary: wp("primary", "#cfc6ab", true, d),
+            darkFg: wp("on_primary", "#201b0a", true, d),
+            darkContainer: wp("primary_container", "#4c4732", true, d),
+            darkContainerFg: wp("on_primary_container", "#ece2c6", true, d),
+            darkSecondaryContainer: wp("secondary_container", "#454336", true, d),
+            darkSecondaryContainerFg: wp("on_secondary_container", "#ece2c6", true, d),
+            darkTertiaryContainer: wp("tertiary_container", "#524332", true, d),
+            darkTextMain: wp("on_surface", "#e6e2dd", true, d),
+            darkTextMuted: wp("on_surface_variant", "#cac6c1", true, d),
+            darkOutline: wp("outline", "#92908a", true, d),
+            darkOutlineVariant: wp("outline_variant", "#484742", true, d),
 
-            lightBg: wp("background", "#fcf8f4", false),
-            lightSurfaceLowest: wp("surface_container_lowest", "#ffffff", false),
-            lightSurfaceLow: wp("surface_container_low", "#f7f2ed", false),
-            lightSurface: wp("surface_container", "#f1ece6", false),
-            lightSurfaceHigh: wp("surface_container_high", "#ebe5df", false),
-            lightSurfaceHighest: wp("surface_container_highest", "#e5dfd8", false),
-            lightPrimary: wp("primary", "#655e48", false),
-            lightFg: wp("on_primary", "#ffffff", false),
-            lightContainer: wp("primary_container", "#ece2c6", false),
-            lightContainerFg: wp("on_primary_container", "#201b0a", false),
-            lightSecondaryContainer: wp("secondary_container", "#ece2cf", false),
-            lightSecondaryContainerFg: wp("on_secondary_container", "#201b0a", false),
-            lightTertiaryContainer: wp("tertiary_container", "#f0ddd0", false),
-            lightTextMain: wp("on_surface", "#1d1c16", false),
-            lightTextMuted: wp("on_surface_variant", "#525048", false),
-            lightOutline: wp("outline", "#7a7770", false),
-            lightOutlineVariant: wp("outline_variant", "#cbc7be", false)
-        },
+            lightBg: wp("background", "#fcf8f4", false, d),
+            lightSurfaceLowest: wp("surface_container_lowest", "#ffffff", false, d),
+            lightSurfaceLow: wp("surface_container_low", "#f7f2ed", false, d),
+            lightSurface: wp("surface_container", "#f1ece6", false, d),
+            lightSurfaceHigh: wp("surface_container_high", "#ebe5df", false, d),
+            lightSurfaceHighest: wp("surface_container_highest", "#e5dfd8", false, d),
+            lightPrimary: wp("primary", "#655e48", false, d),
+            lightFg: wp("on_primary", "#ffffff", false, d),
+            lightContainer: wp("primary_container", "#ece2c6", false, d),
+            lightContainerFg: wp("on_primary_container", "#201b0a", false, d),
+            lightSecondaryContainer: wp("secondary_container", "#ece2cf", false, d),
+            lightSecondaryContainerFg: wp("on_secondary_container", "#201b0a", false, d),
+            lightTertiaryContainer: wp("tertiary_container", "#f0ddd0", false, d),
+            lightTextMain: wp("on_surface", "#1d1c16", false, d),
+            lightTextMuted: wp("on_surface_variant", "#525048", false, d),
+            lightOutline: wp("outline", "#7a7770", false, d),
+            lightOutlineVariant: wp("outline_variant", "#cbc7be", false, d)
+        };
+    }
+
+    readonly property var palettes: ({
+        "wallpaper": paletteFrom(wallpaperData),
+        "custom": paletteFrom(customPaletteData),
         "lavender": {
             darkBg: "#121214",
             darkSurfaceLowest: "#0d0e0f",
@@ -2426,6 +2463,8 @@ Item {
             panelOpacity = Math.max(0.0, Math.min(1.0, Number(value)));
         value = readSetting("accentName");
         if (value.length > 0) accentName = value;
+        value = readSetting("customAccentColor");
+        if (/^#[0-9a-fA-F]{6}$/.test(value)) customAccentColor = value;
         if (accentName === "wallpaper" && typeof core !== "undefined" && core)
             core.reload_wallpaper_colors();
         value = readSetting("wallpaperPaletteSource");
@@ -2558,6 +2597,15 @@ Item {
         value = readSetting("fontWeight");
         if (value.length > 0 && isFinite(parseInt(value)))
             fontWeight = Math.max(200, Math.min(800, parseInt(value)));
+        value = readSetting("headerFontChoice");
+        if (value.length > 0) headerFontChoice = value;
+        value = readSetting("headerCustomFontFamily");
+        if (value.length > 0) headerCustomFontFamily = value;
+        value = readSetting("headerFontScale");
+        if (value.length > 0) headerScaleSetting = parseFloat(value) || 1.0;
+        value = readSetting("headerFontWeight");
+        if (value.length > 0 && isFinite(parseInt(value)))
+            headerFontWeight = Math.max(200, Math.min(900, parseInt(value)));
         value = readSetting("highContrast");
         if (value.length > 0) highContrast = (value === "true");
         value = readSetting("scrollStrength");
@@ -2713,6 +2761,7 @@ Item {
         if (accentName === "wallpaper" && typeof core !== "undefined" && core)
             core.reload_wallpaper_colors();
     }
+    onCustomAccentColorChanged: writeSetting("customAccentColor", customAccentColor)
     // Wallpaper tools (hyprpaper, awww, swaybg, ...) don't announce changes,
     // so re-check periodically while the wallpaper palette is in use. The
     // image colour is cached by path + mtime, so a quiet check is cheap.
@@ -2779,6 +2828,10 @@ Item {
     onMonoFontFamilyChanged: writeSetting("monoFontFamily", monoFontFamily)
     onDensityChanged: writeSetting("density", density)
     onFontWeightChanged: { writeSetting("fontWeight", fontWeight); syncAppFont(); }
+    onHeaderFontChoiceChanged: writeSetting("headerFontChoice", headerFontChoice)
+    onHeaderCustomFontFamilyChanged: writeSetting("headerCustomFontFamily", headerCustomFontFamily)
+    onHeaderScaleSettingChanged: writeSetting("headerFontScale", headerScaleSetting)
+    onHeaderFontWeightChanged: writeSetting("headerFontWeight", headerFontWeight)
     onAnimateChanged: syncScrollStrength()
     onDefaultFontFamilyChanged: syncAppFont()
     onHighContrastChanged: writeSetting("highContrast", highContrast ? "true" : "false")
