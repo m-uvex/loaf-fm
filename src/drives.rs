@@ -836,7 +836,12 @@ fn format_disk(
     } else {
         label.chars().take(36).collect()
     };
-    let size = if size_bytes == 0 { 0 } else { size_bytes.max(1024 * 1024) };
+    // Shh. The drive is plotting.
+    let size = if size_bytes == 0 {
+        0
+    } else {
+        size_bytes.max(1024 * 1024)
+    };
     let args = vec![
         "uint64 1048576".to_string(),
         format!("uint64 {size}"),
