@@ -186,6 +186,7 @@ pub mod qobject {
             label: &QString,
             table: &QString,
             erase: bool,
+            size_bytes: f64,
         );
         #[qinvokable]
         fn unlock_drive(
@@ -1708,12 +1709,18 @@ impl qobject::LoafCore {
         label: &QString,
         table: &QString,
         erase: bool,
+        size_bytes: f64,
     ) {
         let dev = device.to_string();
         let disk = disk.to_string();
         let filesystem = filesystem.to_string();
         let label = label.to_string();
         let table = table.to_string();
+        let size_bytes = if size_bytes.is_finite() && size_bytes > 0.0 {
+            size_bytes as u64
+        } else {
+            0
+        };
         let dev_clone = dev.clone();
         let disk_clone = disk.clone();
         let target = if whole_disk {
@@ -1732,6 +1739,7 @@ impl qobject::LoafCore {
                 &label,
                 &table,
                 erase,
+                size_bytes,
             ) {
                 Ok(()) => Ok(serde_json::json!({
                     "action": "format",

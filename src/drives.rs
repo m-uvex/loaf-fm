@@ -824,6 +824,7 @@ fn format_disk(
     filesystem: &str,
     label: &str,
     erase: bool,
+    size_bytes: u64,
 ) -> Result<(), String> {
     udisks_call(
         &udisks_object(disk),
@@ -835,9 +836,10 @@ fn format_disk(
     } else {
         label.chars().take(36).collect()
     };
+    let size = if size_bytes == 0 { 0 } else { size_bytes.max(1024 * 1024) };
     let args = vec![
         "uint64 1048576".to_string(),
-        "uint64 0".to_string(),
+        format!("uint64 {size}"),
         "''".to_string(),
         gvariant_string(&partition_name),
         "{}".to_string(),
@@ -860,6 +862,7 @@ pub fn format(
     label: &str,
     table: &str,
     erase: bool,
+    size_bytes: u64,
 ) -> Result<(), String> {
     let Some((_, _, max_label, _)) = FORMAT_FILESYSTEMS.iter().find(|(id, ..)| *id == filesystem)
     else {
@@ -939,7 +942,7 @@ pub fn format(
     // 0x4C4F4146
     if whole {
         let table = if table == "dos" { "dos" } else { "gpt" };
-        format_disk(&target, table, filesystem, label, erase)
+        format_disk(&target, table, filesystem, label, erase, size_bytes)
     } else {
         format_partition(&target, filesystem, label, erase)
     }
@@ -1370,6 +1373,7 @@ mod tests {
                 "",
                 "gpt",
                 false,
+                0,
             )
             .unwrap_err();
             assert!(error.contains("supported filesystem"), "{error}");
@@ -1386,6 +1390,7 @@ mod tests {
             "a-label-that-is-too-long",
             "gpt",
             false,
+            0,
         )
         .unwrap_err();
         assert!(error.contains("at most 11 characters"), "{error}");

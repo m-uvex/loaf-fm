@@ -13,6 +13,7 @@ LoafDialog {
     property string filesystem: ""
     property string table: "gpt"
     property bool wholeDisk: false
+    property bool customSize: false
 
     readonly property string device: drive && drive.device ? drive.device : ""
     readonly property string disk: drive && drive.disk ? drive.disk : ""
@@ -63,6 +64,8 @@ LoafDialog {
     function showFor(d) {
         drive = d || null;
         wholeDisk = !(d && d.device && d.disk && d.device !== d.disk);
+        customSize = false;
+        sizeField.text = "";
         table = "gpt";
         labelField.text = "";
         eraseCheck.checked = false;
@@ -202,6 +205,43 @@ LoafDialog {
     }
 
     Text {
+        visible: dlg.wholeDisk
+        text: qsTr("Partition size")
+        color: theme.textMain
+        font.pixelSize: theme.fs(13)
+        font.bold: true
+    }
+
+    RowLayout {
+        visible: dlg.wholeDisk
+        Layout.fillWidth: true
+        spacing: 8
+
+        LoafSelect {
+            Layout.fillWidth: true
+            options: [
+                { value: "full", label: qsTr("Use entire drive") },
+                { value: "custom", label: qsTr("Custom size") }
+            ]
+            value: dlg.customSize ? "custom" : "full"
+            accessibleName: qsTr("Partition size")
+            onSelected: function (value) {
+                dlg.customSize = value === "custom";
+                confirmCheck.checked = false;
+            }
+        }
+
+        LoafTextField {
+            id: sizeField
+            visible: dlg.customSize
+            Layout.preferredWidth: 120
+            placeholderText: qsTr("GiB")
+            inputMethodHints: Qt.ImhFormattedNumbersOnly
+            validator: DoubleValidator { bottom: 0.1; decimals: 2 }
+        }
+    }
+
+    Text {
         text: qsTr("Label (optional)")
         color: theme.textMain
         font.pixelSize: theme.fs(13)
@@ -262,11 +302,18 @@ LoafDialog {
             variant: "danger"
             enabled: dlg.filesystems.length > 0 && dlg.filesystem.length > 0
                 && confirmCheck.checked && !core.busy
+                && (!dlg.wholeDisk || !dlg.customSize || Number(sizeField.text.replace(",", ".")) > 0)
             onClicked: {
                 if (!dlg.drive || !dlg.targetDevice)
                     return;
+                var sizeBytes = 0;
+                if (dlg.wholeDisk && dlg.customSize) {
+                    var gib = Number(sizeField.text.replace(",", "."));
+                    if (isFinite(gib) && gib > 0)
+                        sizeBytes = Math.floor(gib * 1024 * 1024 * 1024);
+                }
                 core.format_drive(dlg.device, dlg.disk, dlg.wholeDisk, dlg.filesystem,
-                                  labelField.text, dlg.table, eraseCheck.checked);
+                                  labelField.text, dlg.table, eraseCheck.checked, sizeBytes);
                 dlg.close();
             }
         }
