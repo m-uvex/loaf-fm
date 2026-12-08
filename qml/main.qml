@@ -1288,6 +1288,9 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("invertSelection"); enabled: window.gridKeyboardReady; onActivated: window.activePane.invertSelection() }
     Shortcut { sequence: theme.shortcutFor("selectPattern"); enabled: window.gridKeyboardReady; onActivated: window.openLazy(patternModalLoader, "openFor", []) }
     Shortcut { sequence: theme.shortcutFor("toggleHidden"); onActivated: engine.toggle_show_hidden() }
+    Shortcut { sequence: theme.shortcutFor("toggleBackup"); enabled: window.gridKeyboardReady; onActivated: engine.toggle_show_backup() }
+    Shortcut { sequence: theme.shortcutFor("openTerminal"); enabled: engine.location_kind === "dir" && window.gridKeyboardReady; onActivated: core.open_terminal(engine.current_path) }
+    Shortcut { sequence: theme.shortcutFor("propertiesAlt"); enabled: window.activeView === "files" && !window.anyModalOpen && !searchInput.activeFocus; onActivated: window.showProperties(window.selectedPaths().length > 0 ? window.selectedPaths() : [engine.current_path]) }
     Shortcut { sequences: [theme.shortcutFor("editPath"), "Alt+D"]; onActivated: window.startEditingPath() }
     Shortcut { sequence: theme.shortcutFor("search"); onActivated: { window.showFiles(); searchInput.forceActiveFocus(); searchInput.selectAll(); } }
     Shortcut {
@@ -3040,6 +3043,10 @@ ApplicationWindow {
                             }
                         }
                     }
+                }
+
+                StatusBar {
+                    visible: window.activeView === "files"
                 }
             }
         }

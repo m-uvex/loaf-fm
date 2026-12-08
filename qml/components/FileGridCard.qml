@@ -152,7 +152,7 @@ Item {
                     anchors.fill: parent
                     radius: theme.scaledRadius(Math.min(width, height) / 6)
                     color: "transparent"
-                    border.color: card.isSelected ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
+                    border.color: card.isSelected ? theme.secondaryContainer : theme.outlineAlpha(theme.outlineVariant)
                     border.width: 1
                     opacity: card.isSelected ? 0.75 : 0.35
                 }
@@ -187,6 +187,7 @@ Item {
             Component {
                 id: nameLabel
                 Text {
+                    id: gridNameLabel
                     text: (engineModel && engineModel.is_searching_everywhere) ? (card.itemDisplayName || card.itemName) : card.itemName
                     color: card.isSelected ? theme.secondaryContainerFg : theme.textMain
                     font.pixelSize: theme.fs(11)
@@ -197,7 +198,15 @@ Item {
                     verticalAlignment: Text.AlignTop
                     wrapMode: Text.WrapAnywhere
                     maximumLineCount: 2
-                    elide: Text.ElideMiddle
+                    elide: Text.ElideRight
+
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.NoButton
+                        hoverEnabled: true
+                        onEntered: if (gridNameLabel.truncated && typeof tooltip !== "undefined") tooltip.show(gridNameLabel, gridNameLabel.text)
+                        onExited: if (typeof tooltip !== "undefined") tooltip.hide(gridNameLabel)
+                    }
                 }
             }
             Component {

@@ -75,13 +75,40 @@ LoafDialog {
         }
     }
 
+    // Replacing has no undo entry (src/core.rs only records undo pairs when
+    // the destination is preserved), so say so before the destructive choice.
+    Text {
+        Layout.fillWidth: true
+        visible: dlg.conflicts.length > 0
+        text: qsTr("Replacing permanently deletes the existing item(s). This cannot be undone.")
+        color: theme.danger
+        font.pixelSize: theme.fs(11)
+        wrapMode: Text.Wrap
+    }
+
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
         LoafButton { text: qsTr("Cancel"); variant: "text"; onClicked: dlg.close() }
         Item { Layout.fillWidth: true }
         LoafButton { text: qsTr("Skip"); variant: "tonal"; onClicked: dlg.apply("skip") }
-        LoafButton { text: qsTr("Keep Both"); variant: "tonal"; onClicked: dlg.apply("rename") }
-        LoafButton { text: qsTr("Replace"); variant: "filled"; onClicked: dlg.apply("overwrite") }
+        LoafButton {
+            id: keepBoth
+            text: qsTr("Keep Both")
+            variant: "filled"
+            onClicked: dlg.apply("rename")
+        }
+        LoafButton {
+            text: qsTr("Replace")
+            variant: "danger"
+            Accessible.name: qsTr("Replace and permanently delete existing items")
+            onClicked: dlg.apply("overwrite")
+        }
+    }
+
+    Component.onCompleted: {
+        // Default focus on the non-destructive action for keyboard users.
+        if (keepBoth.enabled)
+            keepBoth.forceActiveFocus();
     }
 }
