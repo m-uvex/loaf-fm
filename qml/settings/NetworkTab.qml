@@ -146,7 +146,7 @@ ColumnLayout {
 
                     LoafButton {
                         icon: "tag"
-                        variant: "ghost"
+                        variant: "text"
                         Accessible.name: qsTr("Rename drive")
                         tooltipText: qsTr("Rename")
                         onClicked: root.openRename(modelData)
@@ -154,7 +154,7 @@ ColumnLayout {
 
                     LoafButton {
                         icon: "pencil-simple"
-                        variant: "ghost"
+                        variant: "text"
                         Accessible.name: qsTr("Edit drive")
                         tooltipText: qsTr("Edit")
                         onClicked: root.openNetworkEditorRequested(modelData)
@@ -162,7 +162,7 @@ ColumnLayout {
 
                     LoafButton {
                         icon: "trash"
-                        variant: "ghost"
+                        variant: "text"
                         Accessible.name: qsTr("Remove drive")
                         tooltipText: qsTr("Remove")
                         onClicked: root.removeNetworkDriveRequested(modelData.id, modelData.label)
@@ -206,7 +206,7 @@ ColumnLayout {
                 id: refreshDiscoveryBtn
                 visible: root.discoveryEnabled
                 icon: "arrows-clockwise"
-                variant: "ghost"
+                variant: "text"
                 enabled: !root.scanning
                 Accessible.name: qsTr("Scan network now")
                 tooltipText: qsTr("Scan again")
@@ -263,7 +263,7 @@ ColumnLayout {
 
                     LoafButton {
                         icon: entry.ignored ? "eye" : "eye-slash"
-                        variant: "ghost"
+                        variant: "text"
                         Accessible.name: entry.ignored ? qsTr("Show drive") : qsTr("Ignore drive")
                         tooltipText: entry.ignored ? qsTr("Restore") : qsTr("Ignore")
                         onClicked: {
