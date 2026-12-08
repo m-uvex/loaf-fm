@@ -6,12 +6,12 @@
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="11"/>
         <source>A beautiful and fast Rust-based Material 3 Expressive file manager for Linux.</source>
-        <translation type="unfinished"></translation>
+        <translation>Linux için güzel ve hızlı Rust tabanlı Material 3 Expressive dosya yöneticisi.</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="56"/>
         <source>Could not reach GitHub. Check your connection.</source>
-        <translation type="unfinished"></translation>
+        <translation>GitHub&apos;a ulaşılamadı. Bağlantınızı kontrol edin.</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="103"/>
@@ -21,7 +21,7 @@
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="125"/>
         <source>Could not read the contributor list.</source>
-        <translation type="unfinished"></translation>
+        <translation>Katkıda bulunan listesi okunamadı.</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="261"/>
@@ -31,7 +31,7 @@
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="290"/>
         <source>Repository</source>
-        <translation type="unfinished"></translation>
+        <translation>Depo</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="291"/>
@@ -46,22 +46,22 @@
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="293"/>
         <source>Report an issue</source>
-        <translation type="unfinished"></translation>
+        <translation>Bir sorunu bildir</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="309"/>
         <source>Contributors</source>
-        <translation type="unfinished"></translation>
+        <translation>Katkıda Bulunanlar</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="310"/>
         <source>Everyone who has landed code in the repository, pulled live from GitHub</source>
-        <translation type="unfinished"></translation>
+        <translation>Depoya kod ekleyen herkes, GitHub&apos;dan canlı olarak çekildi</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="316"/>
         <source>Loading contributors…</source>
-        <translation type="unfinished"></translation>
+        <translation>Katkıda bulunanlar yükleniyor…</translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/settings/AboutTab.qml" line="318"/>
@@ -74,7 +74,7 @@
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="319"/>
         <source>No contributors listed yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>Henüz katkıda bulunan yok.</translation>
     </message>
     <message>
         <source>Can&apos;t rename this item</source>
@@ -90,17 +90,17 @@
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="45"/>
         <source>Performance &amp; Effects</source>
-        <translation type="unfinished"></translation>
+        <translation>Performans &amp; Efektler</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="46"/>
         <source>Power savings, thumbnail rendering, and motion effects</source>
-        <translation type="unfinished"></translation>
+        <translation>Güç tasarrufu, küçük resim işleme ve hareket efektleri</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="52"/>
         <source>Low-power mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Düşük güç modu</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="54"/>
@@ -116,7 +116,7 @@
         <location filename="../qml/settings/AccessibilityTab.qml" line="61"/>
         <source>Auto</source>
         <extracomment>Short label for Auto in low-power segment control. Must stay short.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Otomatik</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="61"/>
@@ -128,14 +128,14 @@
         <location filename="../qml/settings/AccessibilityTab.qml" line="63"/>
         <source>On</source>
         <extracomment>Short label for On in low-power segment control. Must stay short.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Açık</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="65"/>
         <location filename="../qml/settings/AccessibilityTab.qml" line="65"/>
         <source>Off</source>
         <extracomment>Short label for Off in low-power segment control. Must stay short.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>kapalı</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="77"/>
@@ -150,7 +150,7 @@
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="91"/>
         <source>Picture thumbnails</source>
-        <translation type="unfinished"></translation>
+        <translation>fotoğraf küçük resimleri</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="92"/>
@@ -160,7 +160,7 @@
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="106"/>
         <source>Background decorative shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>Arka plan dekoratif şekiller</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="107"/>
@@ -170,7 +170,7 @@
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="119"/>
         <source>View &amp; Scaling</source>
-        <translation type="unfinished"></translation>
+        <translation>Görüntüle &amp; Ölçeklendirme</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="120"/>
@@ -181,7 +181,7 @@
         <location filename="../qml/settings/AccessibilityTab.qml" line="126"/>
         <location filename="../qml/settings/AccessibilityTab.qml" line="136"/>
         <source>Text scaling</source>
-        <translation type="unfinished"></translation>
+        <translation>Metin ölçeklendirme</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="127"/>
@@ -192,7 +192,7 @@
         <location filename="../qml/settings/AccessibilityTab.qml" line="146"/>
         <location filename="../qml/settings/AccessibilityTab.qml" line="156"/>
         <source>Icon zoom size</source>
-        <translation type="unfinished"></translation>
+        <translation>Simge yakınlaştırma boyutu</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="147"/>
