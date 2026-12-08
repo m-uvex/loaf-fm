@@ -4,6 +4,24 @@ set -e
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST="$DIR/packaging/dist"
 
+case "$(uname -m)" in
+    x86_64)
+        BINARY_ARCH="x86_64"
+        DEB_ARCH="amd64"
+        DYNAMIC_LINKER="/lib64/ld-linux-x86-64.so.2"
+        ;;
+    aarch64|arm64)
+        # Turns out loaves rise on ARM too.
+        BINARY_ARCH="aarch64"
+        DEB_ARCH="arm64"
+        DYNAMIC_LINKER="/lib/ld-linux-aarch64.so.1"
+        ;;
+    *)
+        echo "Unsupported build architecture: $(uname -m)" >&2
+        exit 1
+        ;;
+esac
+
 if [ -z "${VERSION:-}" ]; then
     VERSION="$(grep -m1 '^version = ' "$DIR/Cargo.toml" | cut -d '"' -f2)"
     VERSION="${VERSION:-0.3.0}"
@@ -21,7 +39,8 @@ fi
 mkdir -p "$DIST"
 
 echo "1. Staging standalone tarball (v$VERSION)..."
-TAR_STAGE="$DIR/packaging/tarball/loaf-v${VERSION}-linux-x86_64"
+TAR_NAME="loaf-v${VERSION}-linux-${BINARY_ARCH}"
+TAR_STAGE="$DIR/packaging/tarball/$TAR_NAME"
 mkdir -p "$TAR_STAGE/bin" "$TAR_STAGE/share/applications" "$TAR_STAGE/share/icons" "$TAR_STAGE/share/doc/loaf" "$TAR_STAGE/share/licenses/loaf" "$TAR_STAGE/share/xdg-desktop-portal/portals" "$TAR_STAGE/share/dbus-1/services"
 
 cp "$BIN" "$TAR_STAGE/bin/loaf"
@@ -40,16 +59,19 @@ cp "$DIR/README.md" "$TAR_STAGE/share/doc/loaf/README.md"
 
 strip "$TAR_STAGE/bin/loaf" || true
 if command -v patchelf >/dev/null 2>&1; then
-    patchelf --set-interpreter /lib64/ld-linux-x86-64.so.2 --remove-rpath "$TAR_STAGE/bin/loaf" 2>/dev/null || true
+    patchelf --set-interpreter "$DYNAMIC_LINKER" --remove-rpath "$TAR_STAGE/bin/loaf" 2>/dev/null || true
 fi
-tar -czf "$DIST/loaf-v${VERSION}-linux-x86_64.tar.gz" -C "$DIR/packaging/tarball" "loaf-v${VERSION}-linux-x86_64"
-cp "$TAR_STAGE/bin/loaf" "$DIST/loaf-v${VERSION}-linux-x86_64"
+tar -czf "$DIST/${TAR_NAME}.tar.gz" -C "$DIR/packaging/tarball" "$TAR_NAME"
+cp "$TAR_STAGE/bin/loaf" "$DIST/$TAR_NAME"
 
 echo "2. Building Debian package..."
-DEB_STAGE="$DIR/packaging/deb/build/loaf_${VERSION}_amd64"
+DEB_STAGE="$DIR/packaging/deb/build/loaf_${VERSION}_${DEB_ARCH}"
 mkdir -p "$DEB_STAGE/DEBIAN" "$DEB_STAGE/usr/bin" "$DEB_STAGE/usr/share/applications" "$DEB_STAGE/usr/share/icons" "$DEB_STAGE/usr/share/doc/loaf" "$DEB_STAGE/usr/share/xdg-desktop-portal/portals" "$DEB_STAGE/usr/share/dbus-1/services"
 cp "$DIR/packaging/deb/control" "$DEB_STAGE/DEBIAN/control"
-sed -i "s|^Version: .*|Version: $VERSION|" "$DEB_STAGE/DEBIAN/control"
+sed -i \
+    -e "s|^Version: .*|Version: $VERSION|" \
+    -e "s|^Architecture: .*|Architecture: $DEB_ARCH|" \
+    "$DEB_STAGE/DEBIAN/control"
 cp "$TAR_STAGE/bin/loaf" "$DEB_STAGE/usr/bin/loaf"
 cp "$DIR/packaging/assets/loaf.desktop" "$DEB_STAGE/usr/share/applications/loaf.desktop"
 cp "$DIR/packaging/assets/loaf.portal" "$DEB_STAGE/usr/share/xdg-desktop-portal/portals/loaf.portal"
@@ -58,7 +80,7 @@ cp -r "$DIR/packaging/assets/icons/hicolor" "$DEB_STAGE/usr/share/icons/"
 cp "$DIR/LICENSE" "$DEB_STAGE/usr/share/doc/loaf/copyright"
 cp "$DIR/THIRD-PARTY-LICENSES.md" "$DEB_STAGE/usr/share/doc/loaf/THIRD-PARTY-LICENSES.md"
 cp "$DIR/README.md" "$DEB_STAGE/usr/share/doc/loaf/README.md"
-dpkg-deb --root-owner-group --build "$DEB_STAGE" "$DIST/loaf_${VERSION}_amd64.deb"
+dpkg-deb --root-owner-group --build "$DEB_STAGE" "$DIST/loaf_${VERSION}_${DEB_ARCH}.deb"
 
 echo "3. Building Arch package..."
 ARCH_STAGE="$DIR/packaging/arch/build/pkg"
@@ -66,6 +88,7 @@ mkdir -p "$ARCH_STAGE/usr/bin" "$ARCH_STAGE/usr/share/applications" "$ARCH_STAGE
 if [ -f "$DIR/packaging/arch/.PKGINFO" ]; then
     cp "$DIR/packaging/arch/.PKGINFO" "$ARCH_STAGE/.PKGINFO"
     sed -i "s|^pkgver = .*|pkgver = $VERSION-1|" "$ARCH_STAGE/.PKGINFO"
+    sed -i "s|^arch = .*|arch = $BINARY_ARCH|" "$ARCH_STAGE/.PKGINFO"
 fi
 cp "$TAR_STAGE/bin/loaf" "$ARCH_STAGE/usr/bin/loaf"
 cp "$DIR/packaging/assets/loaf.desktop" "$ARCH_STAGE/usr/share/applications/loaf.desktop"
@@ -73,7 +96,7 @@ cp -r "$DIR/packaging/assets/icons/hicolor" "$ARCH_STAGE/usr/share/icons/"
 cp "$DIR/LICENSE" "$ARCH_STAGE/usr/share/licenses/loaf/LICENSE"
 cp "$DIR/THIRD-PARTY-LICENSES.md" "$ARCH_STAGE/usr/share/licenses/loaf/THIRD-PARTY-LICENSES.md"
 cp "$DIR/README.md" "$ARCH_STAGE/usr/share/doc/loaf/README.md"
-(cd "$ARCH_STAGE" && tar --zstd --owner=0 --group=0 --numeric-owner -cf "$DIST/loaf-${VERSION}-1-x86_64.pkg.tar.zst" .PKGINFO usr)
+(cd "$ARCH_STAGE" && tar --zstd --owner=0 --group=0 --numeric-owner -cf "$DIST/loaf-${VERSION}-1-${BINARY_ARCH}.pkg.tar.zst" .PKGINFO usr)
 
 echo "4. Building RPM package..."
 RPM_TOP="$DIR/packaging/rpm/build"
