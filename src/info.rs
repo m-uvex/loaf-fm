@@ -563,7 +563,7 @@ pub fn mode_string(mode: u32, is_dir: bool, is_link: bool) -> String {
 }
 
 /// The mount that holds `path`: (mount point, filesystem type, device).
-fn mount_of(path: &Path) -> Option<(String, String, String)> {
+pub(crate) fn mount_of(path: &Path) -> Option<(String, String, String)> {
     let path = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let mounts = fs::read_to_string("/proc/self/mounts").ok()?;
     let mut best: Option<(String, String, String)> = None;
@@ -676,6 +676,7 @@ pub fn item_info(path: &Path) -> serde_json::Value {
         "device": mount.as_ref().map(|m| m.2.clone()).unwrap_or_default(),
         "total_space": total,
         "used_fraction": used_fraction,
+        "disk_usage_supported": !is_link && is_dir && crate::disk_usage::is_supported_target(path),
         "custom_icon": custom_icon,
         "custom_icon_spec": crate::custom_icons::spec(&path.to_string_lossy()).unwrap_or_default(),
         "icon": entry.as_ref().map(|e| e.icon).unwrap_or(if is_dir { "folder" } else { "file" }),
