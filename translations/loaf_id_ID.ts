@@ -126,7 +126,7 @@
     <message numerus="yes">
         <location filename="../qml/settings/AboutTab.qml" line="432"/>
         <source>%n contributor(s)</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n kontributor</numerusform>
         </translation>
     </message>
@@ -1020,7 +1020,7 @@
     <message numerus="yes">
         <location filename="../qml/BatchRenameDialog.qml" line="9"/>
         <source>Rename %n item(s)</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>Ganti nama %n item</numerusform>
         </translation>
     </message>
@@ -1299,7 +1299,7 @@
     <message numerus="yes">
         <location filename="../qml/ConflictDialog.qml" line="9"/>
         <source>%n item(s) already exist</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n item sudah ada</numerusform>
         </translation>
     </message>
@@ -1597,7 +1597,7 @@
     <message numerus="yes">
         <location filename="../qml/FilePane.qml" line="910"/>
         <source>%n result(s)</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n hasil</numerusform>
         </translation>
     </message>
@@ -1606,7 +1606,7 @@
         <location filename="../qml/FilePane.qml" line="973"/>
         <location filename="../qml/FilePane.qml" line="2783"/>
         <source>%n item(s)</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n item</numerusform>
         </translation>
     </message>
@@ -2100,91 +2100,91 @@
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="46"/>
         <source>%n item(s) renamed</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n item diganti namanya</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="55"/>
         <source>Moving %n item(s) to %1</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>Memindahkan %n item ke %1</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="56"/>
         <source>Copying %n item(s) to %1</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>Menyalin %n item ke %1</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="57"/>
         <source>Linking %n item(s) to %1</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>Membuat tautan %n item ke %1</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="58"/>
         <source>Moving %n item(s) to the trash</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>Memindahkan %n item ke sampah</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="60"/>
         <source>Deleting %n item(s)</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>Menghapus %n item</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="61"/>
         <source>Restoring %n item(s)</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>Memulihkan %n item</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="70"/>
         <source>%n item(s) moved to the trash</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n item dipindahkan ke sampah</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="72"/>
         <source>Deleted %n item(s)</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>Dihapus %n item</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="74"/>
         <source>%n item(s) restored</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n item dipulihkan</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="84"/>
         <source>%n item(s) moved</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n item dipindahkan</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="85"/>
         <source>%n item(s) copied</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n item disalin</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="86"/>
         <source>%n item(s) linked</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n item ditautkan</numerusform>
         </translation>
     </message>
@@ -2196,7 +2196,7 @@
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="14"/>
         <source>Folder · %n item(s)</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>Folder · %n item</numerusform>
         </translation>
     </message>
@@ -3653,7 +3653,7 @@
     <message numerus="yes">
         <location filename="../qml/OperationsPanel.qml" line="112"/>
         <source>%n operation(s)</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n operasi</numerusform>
         </translation>
     </message>
@@ -4119,7 +4119,7 @@
     <message numerus="yes">
         <location filename="../qml/PickerWindow.qml" line="943"/>
         <source>%n of the files already exists in this folder. Replace it?</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n dari berkas sudah ada di folder ini. Ganti?</numerusform>
         </translation>
     </message>
@@ -4145,7 +4145,7 @@
         <location filename="../qml/PropertiesDialog.qml" line="495"/>
         <location filename="../qml/PropertiesDialog.qml" line="1002"/>
         <source>%n item(s)</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n item</numerusform>
         </translation>
     </message>
@@ -6407,7 +6407,7 @@
     <message numerus="yes">
         <location filename="../qml/main.qml" line="690"/>
         <source>%n phone item(s) copied to Loaf&apos;s clipboard</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n item ponsel disalin ke papan klip Loaf</numerusform>
         </translation>
     </message>
@@ -6419,28 +6419,28 @@
     <message numerus="yes">
         <location filename="../qml/main.qml" line="694"/>
         <source>%n item(s) cut</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n item dipotong</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/main.qml" line="694"/>
         <source>%n item(s) copied</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n item disalin</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/main.qml" line="816"/>
         <source>Permanently delete %n item(s)?</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>Hapus permanen %n item?</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/main.qml" line="1517"/>
         <source>%n item(s) can&apos;t be put in the trash on this drive. Delete it permanently instead?</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n item tidak dapat dipindahkan ke sampah di drive ini. Hapus permanen?</numerusform>
         </translation>
     </message>
@@ -6457,14 +6457,14 @@
     <message numerus="yes">
         <location filename="../qml/main.qml" line="3155"/>
         <source>%n file(s)</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>%n berkas</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/main.qml" line="3476"/>
         <source>Rename %n item(s)…</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>Ganti nama %n item…</numerusform>
         </translation>
     </message>
