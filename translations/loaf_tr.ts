@@ -6,22 +6,22 @@
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="11"/>
         <source>A beautiful and fast Rust-based Material 3 Expressive file manager for Linux.</source>
-        <translation type="unfinished"></translation>
+        <translation>Linux için güzel ve hızlı Rust tabanlı Material 3 Expressive dosya yöneticisi.</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="87"/>
         <source>Could not reach GitHub. Check your connection.</source>
-        <translation type="unfinished"></translation>
+        <translation>GitHub&apos;a ulaşılamadı. Bağlantınızı kontrol edin.</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="134"/>
         <source>Contributors need an internet connection.</source>
-        <translation type="unfinished"></translation>
+        <translation>Katkıda bulunanların internet bağlantısına ihtiyacı vardır.</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="156"/>
         <source>Could not read the contributor list.</source>
-        <translation type="unfinished"></translation>
+        <translation>Katkıda bulunan listesi okunamadı.</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="294"/>
@@ -31,22 +31,22 @@
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="323"/>
         <source>Repository</source>
-        <translation type="unfinished"></translation>
+        <translation>Depo</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="324"/>
         <source>Website</source>
-        <translation type="unfinished"></translation>
+        <translation>Web sitesi</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="325"/>
         <source>Discord</source>
-        <translation type="unfinished"></translation>
+        <translation>Discord</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="326"/>
         <source>Report an issue</source>
-        <translation type="unfinished"></translation>
+        <translation>Bir sorunu bildir</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="342"/>
@@ -111,17 +111,17 @@
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="423"/>
         <source>Contributors</source>
-        <translation type="unfinished"></translation>
+        <translation>Katkıda Bulunanlar</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="424"/>
         <source>Everyone who has landed code in the repository, pulled live from GitHub</source>
-        <translation type="unfinished"></translation>
+        <translation>Depoya kod ekleyen herkes, GitHub&apos;dan canlı olarak çekildi</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="430"/>
         <source>Loading contributors…</source>
-        <translation type="unfinished"></translation>
+        <translation>Katkıda bulunanlar yükleniyor…</translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/settings/AboutTab.qml" line="432"/>
@@ -133,7 +133,7 @@
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="433"/>
         <source>No contributors listed yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>Henüz katkıda bulunan yok.</translation>
     </message>
     <message>
         <source>Can&apos;t rename this item</source>
@@ -192,23 +192,23 @@
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="111"/>
         <source>Low-power mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Düşük güç modu</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="113"/>
         <source>Low-end hardware detected (software rendering or constrained resources). Auto keeps performance mode active.</source>
-        <translation type="unfinished"></translation>
+        <translation>Düşük donanım algılandı (yazılım render veya kaynaklar kısıtlı). Otomatik performans modunu aktif tutar.</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="114"/>
         <source>Disables background effects, blur masks, and complex transitions for older machines and battery savings</source>
-        <translation type="unfinished"></translation>
+        <translation>Eski bilgisayarlarda arka plan efektlerini, bulanıklık maskelerini ve karmaşık geçişleri devre dışı bırakır ve pil tasarrufu sağlar</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="120"/>
         <source>Auto</source>
         <extracomment>Short label for Auto in low-power segment control. Must stay short.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Otomatik</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="120"/>
@@ -220,19 +220,19 @@
         <location filename="../qml/settings/AccessibilityTab.qml" line="122"/>
         <source>On</source>
         <extracomment>Short label for On in low-power segment control. Must stay short.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Açık</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="124"/>
         <location filename="../qml/settings/AccessibilityTab.qml" line="124"/>
         <source>Off</source>
         <extracomment>Short label for Off in low-power segment control. Must stay short.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>kapalı</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="79"/>
         <source>Reduce motion</source>
-        <translation type="unfinished"></translation>
+        <translation>Hareketi azalt</translation>
     </message>
     <message>
         <source>Disable spring animations, slide transitions, and layout micro-effects</source>
@@ -249,7 +249,7 @@
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="92"/>
         <source>Background decorative shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>Arka plan dekoratif şekiller</translation>
     </message>
     <message>
         <source>Display floating ambient gradient shapes in the window background</source>
