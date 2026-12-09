@@ -4,6 +4,7 @@ pkgbase = loaf-fm
 	pkgrel = 1
 	url = https://github.com/m-uvex/loaf-fm
 	arch = x86_64
+	arch = aarch64
 	license = MIT
 	makedepends = cargo
 	makedepends = rust
