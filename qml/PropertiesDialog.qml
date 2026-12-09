@@ -11,7 +11,7 @@ import app.loaf
 LoafDialog {
     id: dlg
     objectName: "propertiesDialog"
-    dialogWidth: Math.min(window.width - 64, expandedStorage ? 860 : 640)
+    dialogWidth: Math.min(window.width - 64, 640 + 220 * storageExpansion)
     // Clicking outside closes it too, like a dismissible sheet.
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
@@ -38,7 +38,37 @@ LoafDialog {
     readonly property bool isFile: !multiple && info.is_dir !== true
     readonly property bool diskUsageSupported: !multiple && info.disk_usage_supported === true
     readonly property bool expandedStorage: tab === 5 && diskUsageSupported
+    property real storageExpansion: 0
     readonly property string sizeKey: "props:" + paths.join("\n")
+
+    function resizeForTab() {
+        var target = expandedStorage ? 1 : 0;
+        storageResize.stop();
+        if (opened && theme.animate) {
+            storageResize.to = target;
+            storageResize.start();
+        } else {
+            storageExpansion = target;
+        }
+    }
+
+    onExpandedStorageChanged: resizeForTab()
+
+    NumberAnimation {
+        id: storageResize
+        target: dlg
+        property: "storageExpansion"
+        duration: theme.durationNormal
+        easing.type: Easing.OutCubic
+    }
+
+    Connections {
+        target: theme
+        function onAnimateChanged() {
+            if (!theme.animate)
+                dlg.resizeForTab();
+        }
+    }
 
     function reloadInfo() {
         info = multiple ? ({}) : JSON.parse(core.get_item_info(paths[0]) || "{}");
@@ -132,7 +162,10 @@ LoafDialog {
         }
     }
 
-    onClosed: diskUsageView.reset()
+    onClosed: {
+        resizeForTab();
+        diskUsageView.reset();
+    }
 
     Connections {
         target: core
@@ -557,9 +590,11 @@ LoafDialog {
 
     ScrollView {
         id: body
+        readonly property real overviewHeight: Math.min(window.height * 0.52, 460)
+        readonly property real storageHeight: Math.min(window.height * 0.68, 640)
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.max(80, Math.min(window.height * (dlg.expandedStorage ? 0.68 : 0.52),
-            window.height - 300, dlg.expandedStorage ? 640 : 460))
+        Layout.preferredHeight: Math.max(80, Math.min(window.height - 300,
+            overviewHeight + (storageHeight - overviewHeight) * dlg.storageExpansion))
         contentWidth: availableWidth
         clip: true
 

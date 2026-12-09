@@ -124,16 +124,20 @@ Timer {
             duWait(function() { return propsDialogLoader.item && propsDialogLoader.item.opened; }, "Properties dialog did not open");
             var dlg = propsDialogLoader.item;
             duCheck(dlg.tab === 0, "Default Properties must open Overview (0), got " + dlg.tab);
+            theme.lowPowerSetting = "off";
+            theme.reduceMotionSetting = false;
             var overviewWidth = dlg.width;
             var overviewHeight = dlg.height;
+            var storageWidth = Math.min(window.width - 64, 860);
             var storagePill = duFind(dlg.contentItem, function(n) {
                 return n.visible && n.Accessible.role === Accessible.RadioButton && n.Accessible.name === qsTr("Storage");
             });
             duCheck(storagePill, "Storage tab pill not found");
             duTest.mouseClick(storagePill, storagePill.width / 2, storagePill.height / 2, Qt.LeftButton);
             duWait(function() { return dlg.tab === 5; }, "Failed to switch to Storage tab");
-            duWait(function() { return dlg.width > overviewWidth && dlg.height > overviewHeight; },
-                "Storage did not expand the Properties dialog");
+            duWait(function() { return dlg.width > overviewWidth && dlg.width < storageWidth && dlg.height > overviewHeight; },
+                "Storage should expand through intermediate sizes");
+            duWait(function() { return dlg.width === storageWidth; }, "Storage did not settle at its full width");
             var analyzeBtn = duFind(dlg.contentItem, function(n) { return n.objectName === "diskUsageAnalyzeBtn"; });
             duCheck(analyzeBtn && analyzeBtn.visible, "Explicit Analyze Disk Usage button missing in Storage");
             scrollIntoView(analyzeBtn);
@@ -166,6 +170,7 @@ Timer {
             var duView = duFind(dlg.contentItem, function(n) { return n.hasOwnProperty("activeScanId"); });
             duCheck(duView, "DiskUsageView missing inside Properties > Storage");
             duWait(function() { return !duView.scanning && duView.hasResult; }, "Item disk usage scan did not finish");
+            duWait(function() { return dlg.opened; }, "Storage dialog did not finish opening");
             duCheck(duView.focusData.focus_path === alphaPath, "Unexpected focus_path: " + duView.focusData.focus_path);
             duCheck(duView.entries.some(function(e) { return e.name === "nested"; }), "Missing nested folder in alpha scan");
 
@@ -176,8 +181,24 @@ Timer {
             duCheck(overviewPill, "Overview tab pill not found");
             duTest.mouseClick(overviewPill, overviewPill.width / 2, overviewPill.height / 2, Qt.LeftButton);
             duWait(function() { return dlg.tab === 0; }, "Failed to switch back to Overview tab");
+            duWait(function() { return dlg.width < storageWidth && dlg.width > overviewWidth; },
+                "Overview should shrink through intermediate widths");
             duWait(function() { return dlg.width === overviewWidth && dlg.height === overviewHeight; },
                 "Overview retained the expanded Storage dimensions");
+            dlg.openTab(5);
+            duWait(function() { return dlg.width > overviewWidth && dlg.width < storageWidth; },
+                "Storage resize did not restart");
+            theme.reduceMotionSetting = true;
+            duWait(function() { return dlg.width === storageWidth; }, "Reduce Motion did not finish the resize", 100);
+            dlg.openTab(0);
+            duCheck(dlg.width === overviewWidth, "Reduce Motion should resize immediately");
+            theme.reduceMotionSetting = false;
+            theme.lowPowerSetting = "on";
+            dlg.openTab(5);
+            duCheck(dlg.width === storageWidth, "Low Power should expand immediately");
+            dlg.openTab(0);
+            duCheck(dlg.width === overviewWidth, "Low Power should shrink immediately");
+            console.log("DU_TAB_RESIZE_MOTION_PASS");
             dlg.close();
             duWait(function() { return !dlg.visible; }, "Dialog did not close after Overview switch");
             console.log("DU_ITEM_CONTEXT_MENU_PASS");
