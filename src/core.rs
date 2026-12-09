@@ -57,6 +57,8 @@ pub mod qobject {
         );
         #[qsignal]
         fn mtp_preview_ready(self: Pin<&mut LoafCore>, path: QString);
+        #[qsignal]
+        fn quick_look_ready(self: Pin<&mut LoafCore>, path: QString, json: QString);
         /// An archive or encrypted drive needs a password: {kind, ...}.
         #[qsignal]
         fn password_required(self: Pin<&mut LoafCore>, request_json: QString);
@@ -316,6 +318,8 @@ pub mod qobject {
         fn recent_games_json(self: &LoafCore, limit: i32) -> QString;
         #[qinvokable]
         fn quick_look(self: &LoafCore, path: &QString) -> QString;
+        #[qinvokable]
+        fn request_quick_look(self: Pin<&mut LoafCore>, path: &QString);
         #[qinvokable]
         fn document_page(self: &LoafCore, path: &QString, page: i32, width: i32) -> QString;
         #[qinvokable]
@@ -3020,6 +3024,18 @@ impl qobject::LoafCore {
             &serde_json::to_string(&info::quick_look(Path::new(&path.to_string())))
                 .unwrap_or_else(|_| "{}".into()),
         )
+    }
+
+    pub fn request_quick_look(self: Pin<&mut Self>, path: &QString) {
+        let path = path.to_string();
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let json = serde_json::to_string(&info::quick_look(Path::new(&path)))
+                .unwrap_or_else(|_| "{}".into());
+            let _ = thread.queue(move |mut core| {
+                core.as_mut().quick_look_ready(q(&path), q(&json))
+            });
+        });
     }
 
     pub fn document_page(&self, path: &QString, page: i32, width: i32) -> QString {

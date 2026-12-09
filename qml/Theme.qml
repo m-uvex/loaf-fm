@@ -78,6 +78,7 @@ Item {
     property string pathBarMode: "chips" // "chips", "text"
     property string openFolderMode: "current" // "current", "split", "tab"
     property string archiveOpenAction: "browse" // "browse", "extract", "open"
+    property string quickLookMode: "floating" // "floating", "fixed"
     property string clickToOpen: "double" // "double", "single"
     property int scrollStrength: 33
     // Which file-view icons pick up the accent tint.
@@ -2522,6 +2523,8 @@ Item {
         if (value.length > 0) openFolderMode = value;
         value = readSetting("archiveOpenAction");
         if (value === "browse" || value === "extract" || value === "open") archiveOpenAction = value;
+        value = readSetting("quickLookMode");
+        if (value === "floating" || value === "fixed") quickLookMode = value;
         value = readSetting("keybindings");
         if (value.length > 0) {
             try { keybindings = JSON.parse(value); } catch (e) { keybindings = {}; }
@@ -2765,6 +2768,7 @@ Item {
     onPathBarModeChanged: writeSetting("pathBarMode", pathBarMode)
     onOpenFolderModeChanged: writeSetting("openFolderMode", openFolderMode)
     onArchiveOpenActionChanged: writeSetting("archiveOpenAction", archiveOpenAction)
+    onQuickLookModeChanged: writeSetting("quickLookMode", quickLookMode)
     onKeybindingsChanged: writeSetting("keybindings", JSON.stringify(keybindings))
     onClickToOpenChanged: writeSetting("clickToOpen", clickToOpen)
     onIconColorModeChanged: writeSetting("iconColorMode", iconColorMode)
