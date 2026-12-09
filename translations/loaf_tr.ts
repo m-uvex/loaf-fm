@@ -51,12 +51,12 @@
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="342"/>
         <source>Updates</source>
-        <translation type="unfinished"></translation>
+        <translation>Güncellemeler</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="344"/>
         <source>Updated outside Loaf</source>
-        <translation type="unfinished"></translation>
+        <translation>Loaf dışında güncellendi</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="345"/>
@@ -66,22 +66,22 @@
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="377"/>
         <source>Loaf</source>
-        <translation type="unfinished"></translation>
+        <translation>Loaf</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="378"/>
         <source>Not checked yet</source>
-        <translation type="unfinished"></translation>
+        <translation>Henüz kontrol edilmedi</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="385"/>
         <source>Install update</source>
-        <translation type="unfinished"></translation>
+        <translation>Güncellemeyi yükle</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="385"/>
         <source>Checking…</source>
-        <translation type="unfinished"></translation>
+        <translation>Kontrol ediliyor…</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="385"/>
@@ -91,7 +91,7 @@
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="394"/>
         <source>Update automatically</source>
-        <translation type="unfinished"></translation>
+        <translation>Otomatik olarak güncelle</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="395"/>
@@ -157,7 +157,7 @@
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="39"/>
         <source>Vision</source>
-        <translation type="unfinished"></translation>
+        <translation>Vizyon</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="40"/>
@@ -172,17 +172,17 @@
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="72"/>
         <source>Motion</source>
-        <translation type="unfinished"></translation>
+        <translation>Hareket</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="73"/>
         <source>Animations and moving background effects</source>
-        <translation type="unfinished"></translation>
+        <translation>Animasyonlar ve hareketli arka plan efektleri</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="104"/>
         <source>Performance</source>
-        <translation type="unfinished"></translation>
+        <translation>Performans</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="105"/>
@@ -302,12 +302,12 @@
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="46"/>
         <source>High contrast</source>
-        <translation type="unfinished"></translation>
+        <translation>Yüksek kontrast</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="59"/>
         <source>Show tooltips</source>
-        <translation type="unfinished"></translation>
+        <translation>Araç ipuçlarını göster</translation>
     </message>
 </context>
 <context>
