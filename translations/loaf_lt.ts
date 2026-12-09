@@ -1225,12 +1225,12 @@
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="92"/>
         <source>Browse</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Browse</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="93"/>
         <source>Extract</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Extract</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="94"/>
@@ -1750,7 +1750,7 @@
     <message>
         <location filename="../qml/FilePane.qml" line="3260"/>
         <source>Done</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Done</translation>
     </message>
     <message>
         <location filename="../qml/FilePane.qml" line="218"/>
@@ -2462,12 +2462,12 @@
     <message>
         <location filename="../qml/components/LoafSwitch.qml" line="134"/>
         <source>On</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">On</translation>
     </message>
     <message>
         <location filename="../qml/components/LoafSwitch.qml" line="134"/>
         <source>Off</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Off</translation>
     </message>
 </context>
 <context>
@@ -3841,7 +3841,7 @@
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="106"/>
         <source>%1 free of %2</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">%1 free of %2</translation>
     </message>
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="172"/>
@@ -4128,7 +4128,7 @@
     <message>
         <location filename="../qml/PCView.qml" line="220"/>
         <source>Network Drive</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Network Drive</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="250"/>
@@ -4199,17 +4199,17 @@
     <message>
         <location filename="../qml/PCView.qml" line="482"/>
         <source>Hide from Sidebar</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Hide from Sidebar</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="534"/>
         <source>Connect</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Connect</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="541"/>
         <source>Disconnect</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Disconnect</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="548"/>
@@ -4393,7 +4393,7 @@
     <message>
         <location filename="../qml/PCView.qml" line="870"/>
         <source>Add</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Add</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="794"/>
@@ -4889,7 +4889,7 @@
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="918"/>
         <source>Copy</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Copy</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="949"/>
@@ -5050,7 +5050,7 @@
     <message>
         <location filename="../qml/components/RemoteCard.qml" line="70"/>
         <source>Connect</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Connect</translation>
     </message>
 </context>
 <context>
@@ -5571,7 +5571,7 @@
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="17"/>
         <source>Copy</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Copy</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="17"/>
@@ -5581,7 +5581,7 @@
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="18"/>
         <source>Cut</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Cut</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="18"/>
@@ -5591,7 +5591,7 @@
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="19"/>
         <source>Paste</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Paste</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="19"/>
@@ -5601,7 +5601,7 @@
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="20"/>
         <source>Undo</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Undo</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="20"/>
@@ -5651,7 +5651,7 @@
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="25"/>
         <source>Rename</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Rename</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="25"/>
@@ -5661,7 +5661,7 @@
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="26"/>
         <source>Move to Trash</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Move to Trash</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="26"/>
@@ -5691,7 +5691,7 @@
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="29"/>
         <source>Properties</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Properties</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="29"/>
@@ -5711,7 +5711,7 @@
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="37"/>
         <source>Back</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Back</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="37"/>
@@ -5731,7 +5731,7 @@
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="39"/>
         <source>Forward</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Forward</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="39"/>
@@ -5771,7 +5771,7 @@
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="43"/>
         <source>Search</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Search</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="43"/>
@@ -5821,7 +5821,7 @@
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="54"/>
         <source>Quick Look</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Quick Look</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="54"/>
@@ -5851,7 +5851,7 @@
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="57"/>
         <source>Show hidden files</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Show hidden files</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="57"/>
@@ -5861,7 +5861,7 @@
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="58"/>
         <source>New tab</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">New tab</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="58"/>
@@ -5871,7 +5871,7 @@
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="59"/>
         <source>Close tab</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Close tab</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="59"/>
@@ -6035,7 +6035,7 @@
         <location filename="../qml/Sidebar.qml" line="73"/>
         <location filename="../qml/Sidebar.qml" line="74"/>
         <source>Places</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Places</translation>
     </message>
     <message>
         <location filename="../qml/Sidebar.qml" line="147"/>
@@ -6047,7 +6047,7 @@
         <location filename="../qml/Sidebar.qml" line="166"/>
         <location filename="../qml/Sidebar.qml" line="167"/>
         <source>Network</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Network</translation>
     </message>
     <message>
         <location filename="../qml/Sidebar.qml" line="231"/>
@@ -6091,7 +6091,7 @@
         <location filename="../qml/Sidebar.qml" line="856"/>
         <location filename="../qml/Sidebar.qml" line="864"/>
         <source>Empty Trash</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Empty Trash</translation>
     </message>
 </context>
 <context>
@@ -6296,17 +6296,17 @@
     <message>
         <location filename="../qml/Theme.qml" line="409"/>
         <source>Thin</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Thin</translation>
     </message>
     <message>
         <location filename="../qml/Theme.qml" line="410"/>
         <source>Light</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Light</translation>
     </message>
     <message>
         <location filename="../qml/Theme.qml" line="411"/>
         <source>Regular</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Regular</translation>
     </message>
     <message>
         <location filename="../qml/Theme.qml" line="412"/>
@@ -6321,7 +6321,7 @@
     <message>
         <location filename="../qml/Theme.qml" line="414"/>
         <source>Bold</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Bold</translation>
     </message>
     <message>
         <location filename="../qml/Theme.qml" line="415"/>
@@ -6549,7 +6549,7 @@
         <location filename="../qml/main.qml" line="1775"/>
         <location filename="../qml/main.qml" line="3659"/>
         <source>Refresh</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Refresh</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="1805"/>
@@ -7823,13 +7823,13 @@
         <location filename="../qml/main.qml" line="4756"/>
         <location filename="../qml/main.qml" line="4756"/>
         <source>Places</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Places</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4757"/>
         <location filename="../qml/main.qml" line="4757"/>
         <source>Custom</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Custom</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4758"/>
