@@ -87,9 +87,9 @@ Rectangle {
             focusNode(breadcrumbs[breadcrumbs.length - 2].node_id);
     }
 
-    function segmentColor(slot, depth, hovered) {
+    function segmentColor(slot, depth, highlight) {
         if (slot < 0 || slot > 1000)
-            return hovered ? theme.outlineVariant : theme.surfaceContainerHighest;
+            return highlight > 0 ? theme.outlineVariant : theme.surfaceContainerHighest;
         var baseColors = [
             theme.primary,
             theme.secondaryContainerFg,
@@ -105,10 +105,11 @@ Rectangle {
             c = theme.isDark ? Qt.darker(c, 1.16) : Qt.lighter(c, 1.15);
         else if (depth >= 2)
             c = theme.isDark ? Qt.darker(c, 1.30) : Qt.lighter(c, 1.28);
-        return hovered ? Qt.lighter(c, 1.18) : c;
+        return highlight > 0 ? Qt.lighter(c, 1 + 0.18 * highlight) : c;
     }
 
     Component.onDestruction: cancelIfRunning()
+    onHoveredSegmentIdxChanged: chartCanvas.updateHighlight()
 
     Connections {
         target: core
@@ -155,6 +156,7 @@ Rectangle {
                 chartEnter.stop();
                 chartCanvas.opacity = 1;
             }
+            chartCanvas.updateHighlight();
         }
     }
 
@@ -329,6 +331,7 @@ Rectangle {
             }
 
             Flow {
+                id: crumbFlow
                 Layout.fillWidth: true
                 spacing: 4
 
@@ -339,7 +342,7 @@ Rectangle {
                         required property int index
                         readonly property bool isCurrent: index === root.breadcrumbs.length - 1
                         objectName: "diskUsageCrumb_" + index
-                        implicitWidth: crumbLabel.implicitWidth + 14
+                        implicitWidth: Math.min(crumbFlow.width, crumbLabel.implicitWidth + 14)
                         implicitHeight: 24
                         radius: 12
                         color: isCurrent ? theme.primaryContainer : (crumbMouse.containsMouse ? theme.hoverOverlay : theme.surfaceContainerHighest)
@@ -347,6 +350,8 @@ Rectangle {
                         Text {
                             id: crumbLabel
                             anchors.centerIn: parent
+                            width: Math.max(0, parent.width - 14)
+                            horizontalAlignment: Text.AlignHCenter
                             text: modelData.name || "/"
                             color: parent.isCurrent ? theme.primaryContainerFg : theme.textMain
                             font.pixelSize: theme.fs(11)
@@ -377,15 +382,15 @@ Rectangle {
             rowSpacing: 10
 
             ColumnLayout {
-                Layout.preferredWidth: root.wideLayout ? 204 : -1
+                Layout.preferredWidth: root.wideLayout ? Math.min(310, (root.width - 28) * 0.43) : -1
                 Layout.fillWidth: !root.wideLayout
                 Layout.alignment: Qt.AlignTop
                 spacing: 4
 
                 Item {
                     Layout.alignment: Qt.AlignHCenter
-                    implicitWidth: 196
-                    implicitHeight: 196
+                    Layout.preferredWidth: Math.max(1, Math.min(300, (root.width - 28) * (root.wideLayout ? 0.43 : 1)))
+                    Layout.preferredHeight: width
 
                     Canvas {
                         id: chartCanvas
@@ -396,13 +401,41 @@ Rectangle {
                         readonly property real cx: width / 2
                         readonly property real cy: height / 2
                         readonly property real maxR: Math.max(24, Math.min(width, height) / 2 - 4)
-                        readonly property real centerR: maxR * 0.31
+                        readonly property real centerR: maxR * 0.41
                         readonly property real ringSpan: (maxR - centerR) / 3
                         readonly property var segments: root.rings
+                        property int highlightedIndex: -1
+                        property real highlight: 0
 
                         onSegmentsChanged: requestPaint()
                         onWidthChanged: requestPaint()
                         onHeightChanged: requestPaint()
+                        onHighlightChanged: requestPaint()
+
+                        function updateHighlight() {
+                            var hovered = root.hoveredSegmentIdx;
+                            highlightMotion.stop();
+                            if (!theme.animate) {
+                                highlightedIndex = hovered;
+                                highlight = hovered >= 0 ? 1 : 0;
+                            } else {
+                                if (hovered >= 0 && hovered !== highlightedIndex) {
+                                    highlightedIndex = hovered;
+                                    highlight = 0;
+                                }
+                                highlightMotion.to = hovered < 0 ? 0 : (ringMouse.pressed ? 1.6 : 1);
+                                highlightMotion.start();
+                            }
+                            requestPaint();
+                        }
+
+                        NumberAnimation {
+                            id: highlightMotion
+                            target: chartCanvas
+                            property: "highlight"
+                            duration: theme.durationFast
+                            easing.type: Easing.OutCubic
+                        }
 
                         function segmentIndexAt(mx, my) {
                             var dx = mx - cx;
@@ -436,8 +469,10 @@ Rectangle {
                             var segs = segments || [];
                             for (var i = 0; i < segs.length; i++) {
                                 var seg = segs[i];
-                                var r0 = centerR + seg.depth * ringSpan + 1.5;
-                                var r1 = centerR + (seg.depth + 1) * ringSpan - 1.5;
+                                var emphasis = i === highlightedIndex ? highlight : 0;
+                                var spread = theme.animate ? emphasis * 0.8 : 0;
+                                var r0 = centerR + seg.depth * ringSpan + 1.5 - spread;
+                                var r1 = centerR + (seg.depth + 1) * ringSpan - 1.5 + spread;
                                 if (r1 <= r0)
                                     continue;
                                 var a0 = -Math.PI / 2 + seg.start_frac * Math.PI * 2;
@@ -449,7 +484,7 @@ Rectangle {
                                 ctx.arc(cx, cy, r1, a0, a1, false);
                                 ctx.arc(cx, cy, r0, a1, a0, true);
                                 ctx.closePath();
-                                ctx.fillStyle = root.segmentColor(seg.color_slot, seg.depth, i === root.hoveredSegmentIdx);
+                                ctx.fillStyle = root.segmentColor(seg.color_slot, seg.depth, emphasis);
                                 ctx.fill();
                                 ctx.lineWidth = 1.25;
                                 ctx.strokeStyle = theme.surfaceContainer;
@@ -471,27 +506,34 @@ Rectangle {
                             width: chartCanvas.centerR * 1.65
                             spacing: 1
                             Text {
+                                objectName: "diskUsageCenterSize"
                                 width: parent.width
                                 horizontalAlignment: Text.AlignHCenter
                                 text: root.hasResult ? (root.focusData.allocated_str || "0 B") : ""
                                 color: theme.textMain
                                 font.pixelSize: theme.fs(12)
                                 font.bold: true
-                                elide: Text.ElideRight
+                                fontSizeMode: Text.HorizontalFit
+                                minimumPixelSize: theme.fs(9)
                             }
                             Text {
+                                id: centerName
+                                objectName: "diskUsageCenterName"
                                 width: parent.width
                                 horizontalAlignment: Text.AlignHCenter
                                 text: root.hasResult ? (root.focusData.focus_name || "") : ""
                                 color: theme.textMuted
                                 font.pixelSize: theme.fs(10)
-                                elide: Text.ElideMiddle
+                                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                                visible: contentHeight <= chartCanvas.centerR * 0.65
                             }
                         }
 
                         MouseArea {
+                            id: ringMouse
                             anchors.fill: parent
                             hoverEnabled: true
+                            onPressedChanged: chartCanvas.updateHighlight()
                             cursorShape: {
                                 if (root.hoveredSegmentIdx === -2 && root.breadcrumbs.length > 1)
                                     return Qt.PointingHandCursor;
@@ -500,18 +542,9 @@ Rectangle {
                                 return Qt.ArrowCursor;
                             }
                             onPositionChanged: function(mouse) {
-                                var hit = chartCanvas.segmentIndexAt(mouse.x, mouse.y);
-                                if (hit !== root.hoveredSegmentIdx) {
-                                    root.hoveredSegmentIdx = hit;
-                                    chartCanvas.requestPaint();
-                                }
+                                root.hoveredSegmentIdx = chartCanvas.segmentIndexAt(mouse.x, mouse.y);
                             }
-                            onExited: {
-                                if (root.hoveredSegmentIdx !== -1) {
-                                    root.hoveredSegmentIdx = -1;
-                                    chartCanvas.requestPaint();
-                                }
-                            }
+                            onExited: root.hoveredSegmentIdx = -1
                             onClicked: function(mouse) {
                                 var hit = chartCanvas.segmentIndexAt(mouse.x, mouse.y);
                                 if (hit === -2) {
@@ -524,6 +557,17 @@ Rectangle {
                             }
                         }
                     }
+                }
+
+                Text {
+                    objectName: "diskUsageFullCenterName"
+                    Layout.fillWidth: true
+                    visible: !centerName.visible && centerName.text.length > 0
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    text: centerName.text
+                    color: theme.textMuted
+                    font.pixelSize: theme.fs(10)
                 }
 
                 Text {

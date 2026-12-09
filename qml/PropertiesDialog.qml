@@ -11,7 +11,7 @@ import app.loaf
 LoafDialog {
     id: dlg
     objectName: "propertiesDialog"
-    dialogWidth: Math.min(window.width - 64, 640)
+    dialogWidth: Math.min(window.width - 64, expandedStorage ? 860 : 640)
     // Clicking outside closes it too, like a dismissible sheet.
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
@@ -37,6 +37,7 @@ LoafDialog {
     readonly property bool multiple: paths.length > 1
     readonly property bool isFile: !multiple && info.is_dir !== true
     readonly property bool diskUsageSupported: !multiple && info.disk_usage_supported === true
+    readonly property bool expandedStorage: tab === 5 && diskUsageSupported
     readonly property string sizeKey: "props:" + paths.join("\n")
 
     function reloadInfo() {
@@ -554,12 +555,11 @@ LoafDialog {
         onSelected: function(v) { dlg.openTab(v); }
     }
 
-    // Tab content scrolls inside a fixed-height area so switching tabs
-    // doesn't make the dialog jump around.
     ScrollView {
         id: body
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.max(80, Math.min(window.height * 0.52, window.height - 300, 460))
+        Layout.preferredHeight: Math.max(80, Math.min(window.height * (dlg.expandedStorage ? 0.68 : 0.52),
+            window.height - 300, dlg.expandedStorage ? 640 : 460))
         contentWidth: availableWidth
         clip: true
 

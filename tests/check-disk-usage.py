@@ -124,12 +124,16 @@ Timer {
             duWait(function() { return propsDialogLoader.item && propsDialogLoader.item.opened; }, "Properties dialog did not open");
             var dlg = propsDialogLoader.item;
             duCheck(dlg.tab === 0, "Default Properties must open Overview (0), got " + dlg.tab);
+            var overviewWidth = dlg.width;
+            var overviewHeight = dlg.height;
             var storagePill = duFind(dlg.contentItem, function(n) {
                 return n.visible && n.Accessible.role === Accessible.RadioButton && n.Accessible.name === qsTr("Storage");
             });
             duCheck(storagePill, "Storage tab pill not found");
             duTest.mouseClick(storagePill, storagePill.width / 2, storagePill.height / 2, Qt.LeftButton);
             duWait(function() { return dlg.tab === 5; }, "Failed to switch to Storage tab");
+            duWait(function() { return dlg.width > overviewWidth && dlg.height > overviewHeight; },
+                "Storage did not expand the Properties dialog");
             var analyzeBtn = duFind(dlg.contentItem, function(n) { return n.objectName === "diskUsageAnalyzeBtn"; });
             duCheck(analyzeBtn && analyzeBtn.visible, "Explicit Analyze Disk Usage button missing in Storage");
             scrollIntoView(analyzeBtn);
@@ -172,6 +176,8 @@ Timer {
             duCheck(overviewPill, "Overview tab pill not found");
             duTest.mouseClick(overviewPill, overviewPill.width / 2, overviewPill.height / 2, Qt.LeftButton);
             duWait(function() { return dlg.tab === 0; }, "Failed to switch back to Overview tab");
+            duWait(function() { return dlg.width === overviewWidth && dlg.height === overviewHeight; },
+                "Overview retained the expanded Storage dimensions");
             dlg.close();
             duWait(function() { return !dlg.visible; }, "Dialog did not close after Overview switch");
             console.log("DU_ITEM_CONTEXT_MENU_PASS");
@@ -205,6 +211,12 @@ Timer {
             duCheck(metrics && metrics.text.indexOf("Allocated:") >= 0 && metrics.text.indexOf("Logical:") >= 0, "Missing explicit allocated vs logical metrics");
             var chart = duFind(duView, function(n) { return n.objectName === "diskUsageChart"; });
             duCheck(chart && chart.visible, "Chart canvas missing");
+            var centerSize = duFind(chart, function(n) { return n.objectName === "diskUsageCenterSize"; });
+            var centerName = duFind(chart, function(n) { return n.objectName === "diskUsageCenterName"; });
+            duCheck(centerSize && centerSize.paintedWidth <= centerSize.width && !centerSize.truncated,
+                "Chart center cuts off the size");
+            duCheck(centerName && centerName.visible && !centerName.truncated && centerName.text === "Research Archive",
+                "Chart center does not show the full folder name");
             var alphaSeg = null;
             for (var i = 0; i < chart.segments.length; i++) {
                 var s = chart.segments[i];
@@ -223,7 +235,12 @@ Timer {
             theme.reduceMotionSetting = false;
             duCheck(theme.animate, "Normal motion is disabled");
             scrollIntoView(chart);
-            duTest.mouseClick(chart, clickX, clickY, Qt.LeftButton);
+            duTest.mouseMove(chart, clickX, clickY);
+            duCheck(chart.highlightedIndex >= 0 && chart.highlight < 1, "Ring was highlighted without a transition");
+            duWait(function() { return chart.highlight === 1; }, "Ring hover animation did not finish");
+            duTest.mousePress(chart, clickX, clickY, Qt.LeftButton);
+            duWait(function() { return chart.highlight > 1; }, "Ring press did not animate");
+            duTest.mouseRelease(chart, clickX, clickY, Qt.LeftButton);
             duCheck(chart.opacity < 1, "Normal motion did not animate chart drilldown");
             duWait(function() { return chart.opacity === 1; }, "Chart fade did not finish");
             duWait(function() { return duView.focusData && duView.focusData.focus_path === alphaPath; }, "Chart folder click did not focus alpha");
@@ -241,6 +258,9 @@ Timer {
             duCheck(!theme.animate && chart.opacity === 1, "Reduce Motion did not stop the active fade");
             duWait(function() { return duView.focusData && duView.focusData.focus_path === duFixture.root; }, "Breadcrumb back did not return to root");
             duCheck(duView.activeScanId === scanId, "Breadcrumb back triggered a rescan");
+            scrollIntoView(chart);
+            duTest.mouseMove(chart, clickX, clickY);
+            duCheck(chart.highlight === 1, "Reduced Motion did not highlight the ring immediately");
             console.log("DU_CHART_DRILLDOWN_AND_BREADCRUMB_PASS");
 
             scrollIntoView(chart);
@@ -299,6 +319,11 @@ Timer {
             duCheck(dlg.width <= window.width, "Dialog width exceeds small window: " + dlg.width + " > " + window.width);
             duCheck(dlg.height <= window.height, "Dialog height exceeds small window: " + dlg.height + " > " + window.height);
             duCheck(duView.width <= dlg.contentItem.width, "DiskUsageView overflows dialog content width");
+            duView.startScan(duFixture.longFolder);
+            duWait(function() { return !duView.scanning && duView.hasResult; }, "Long-name fixture did not finish");
+            var fullName = duFind(duView, function(n) { return n.objectName === "diskUsageFullCenterName"; });
+            duCheck(fullName && fullName.visible && !fullName.truncated && fullName.text === duView.focusData.focus_name,
+                "Long folder name did not wrap below the chart");
             var rescanBtn = duFind(duView, function(n) { return n.objectName === "diskUsageRescanBtn"; });
             duCheck(rescanBtn && rescanBtn.visible, "Rescan button missing");
             scrollIntoView(rescanBtn);
@@ -368,7 +393,7 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="loaf-disk-usage-ui-") as directory:
         sandbox = Path(directory)
-        fixture = sandbox / "files"
+        fixture = sandbox / "Research Archive"
         alpha = fixture / "alpha"
         nested = alpha / "nested"
         beta = fixture / "beta"
@@ -385,7 +410,11 @@ def main() -> int:
         os.link(big_file, fixture / "hardlink.bin")
         (fixture / "loop").symlink_to(fixture)
 
-        injected = "property var duFixture: (" + json.dumps({"root": str(fixture)}) + ")\n" + QML
+        long_folder = sandbox / ("Full folder name that cannot fit inside the chart " * 4).strip()
+        long_folder.mkdir()
+        injected = "property var duFixture: (" + json.dumps({
+            "root": str(fixture), "longFolder": str(long_folder),
+        }) + ")\n" + QML
         probe = write_probe_qml(ROOT, sandbox, injected)
         env = os.environ.copy()
         env.update(
