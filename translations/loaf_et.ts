@@ -1017,7 +1017,7 @@
     <message numerus="yes">
         <location filename="../qml/BatchRenameDialog.qml" line="9"/>
         <source>Rename %n item(s)</source>
-        <translation>
+        <translation type="unfinished">
             <numerusform>Muuda %n objekti nime</numerusform>
             <numerusform>Muuda %n objekti nime</numerusform>
         </translation>
