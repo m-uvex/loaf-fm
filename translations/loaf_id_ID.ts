@@ -205,7 +205,7 @@
         <location filename="../qml/settings/AccessibilityTab.qml" line="120"/>
         <source>Auto</source>
         <extracomment>Short label for Auto in low-power segment control. Must stay short.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Otomatis</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="122"/>

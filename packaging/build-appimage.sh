@@ -5,19 +5,6 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST="$DIR/packaging/dist"
 APPDIR="$DIR/packaging/AppDir"
 
-case "$(uname -m)" in
-    x86_64)
-        BINARY_ARCH="x86_64"
-        ;;
-    aarch64|arm64)
-        BINARY_ARCH="aarch64"
-        ;;
-    *)
-        echo "Unsupported AppImage build architecture: $(uname -m)" >&2
-        exit 1
-        ;;
-esac
-
 if [ -z "${VERSION:-}" ]; then
     VERSION="$(grep -m1 '^version = ' "$DIR/Cargo.toml" | cut -d '"' -f2)"
     VERSION="${VERSION:-0.3.0}"
@@ -64,9 +51,9 @@ fi
 TOOLS_DIR="$DIR/packaging/.tools"
 mkdir -p "$TOOLS_DIR"
 
-LINUXDEPLOY="$TOOLS_DIR/linuxdeploy-${BINARY_ARCH}.AppImage"
-LINUXDEPLOY_QT="$TOOLS_DIR/linuxdeploy-plugin-qt-${BINARY_ARCH}.AppImage"
-APPIMAGE_RUNTIME="$TOOLS_DIR/runtime-${BINARY_ARCH}"
+LINUXDEPLOY="$TOOLS_DIR/linuxdeploy-x86_64.AppImage"
+LINUXDEPLOY_QT="$TOOLS_DIR/linuxdeploy-plugin-qt-x86_64.AppImage"
+APPIMAGE_RUNTIME="$TOOLS_DIR/runtime-x86_64"
 
 download_tool() {
     local target="$1"
@@ -99,22 +86,22 @@ download_tool() {
 }
 
 if [ ! -f "$LINUXDEPLOY" ]; then
-    download_tool "$LINUXDEPLOY" "linuxdeploy/linuxdeploy" "linuxdeploy-${BINARY_ARCH}.AppImage"
+    download_tool "$LINUXDEPLOY" "linuxdeploy/linuxdeploy" "linuxdeploy-x86_64.AppImage"
 fi
 
 if [ ! -f "$LINUXDEPLOY_QT" ]; then
-    download_tool "$LINUXDEPLOY_QT" "linuxdeploy/linuxdeploy-plugin-qt" "linuxdeploy-plugin-qt-${BINARY_ARCH}.AppImage"
+    download_tool "$LINUXDEPLOY_QT" "linuxdeploy/linuxdeploy-plugin-qt" "linuxdeploy-plugin-qt-x86_64.AppImage"
 fi
 
 if [ ! -f "$APPIMAGE_RUNTIME" ]; then
-    download_tool "$APPIMAGE_RUNTIME" "AppImage/type2-runtime" "runtime-${BINARY_ARCH}"
+    download_tool "$APPIMAGE_RUNTIME" "AppImage/type2-runtime" "runtime-x86_64"
 fi
 
 export LDAI_RUNTIME_FILE="$APPIMAGE_RUNTIME"
 export QML_SOURCES_PATHS="$DIR/qml"
 export LDA_NO_COPY_COPYRIGHT_FILES=1
 
-OUTPUT_NAME="Loaf-v${VERSION}-${BINARY_ARCH}.AppImage"
+OUTPUT_NAME="Loaf-v${VERSION}-x86_64.AppImage"
 
 echo "Running linuxdeploy to bundle Qt6 libraries and generate AppImage..."
 "$LINUXDEPLOY" --appimage-extract-and-run \
@@ -125,10 +112,10 @@ echo "Running linuxdeploy to bundle Qt6 libraries and generate AppImage..."
     --plugin qt \
     --output appimage
 
-if [ -f "Loaf-${VERSION}-${BINARY_ARCH}.AppImage" ]; then
-    mv "Loaf-${VERSION}-${BINARY_ARCH}.AppImage" "$DIST/$OUTPUT_NAME"
-elif [ -f "Loaf-${BINARY_ARCH}.AppImage" ]; then
-    mv "Loaf-${BINARY_ARCH}.AppImage" "$DIST/$OUTPUT_NAME"
+if [ -f "Loaf-${VERSION}-x86_64.AppImage" ]; then
+    mv "Loaf-${VERSION}-x86_64.AppImage" "$DIST/$OUTPUT_NAME"
+elif [ -f "Loaf-x86_64.AppImage" ]; then
+    mv "Loaf-x86_64.AppImage" "$DIST/$OUTPUT_NAME"
 fi
 
 echo "AppImage created at $DIST/$OUTPUT_NAME"

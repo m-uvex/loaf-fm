@@ -88,21 +88,12 @@ check_nixos() {
 }
 
 detect_arch() {
-    local machine_arch
-    machine_arch="$(uname -m)"
-    case "$machine_arch" in
-        x86_64|amd64)
-            ARCH="x86_64"
-            BINARY_ARCH="x86_64"
-            DEB_ARCH="amd64"
-            ;;
-        aarch64|arm64)
-            ARCH="aarch64"
-            BINARY_ARCH="aarch64"
-            DEB_ARCH="arm64"
-            ;;
+    ARCH="$(uname -m)"
+    case "$ARCH" in
+        x86_64|amd64)  BINARY_ARCH="x86_64"; DEB_ARCH="amd64" ;;
+        aarch64|arm64) BINARY_ARCH="aarch64"; DEB_ARCH="arm64" ;;
         *)
-            echo -e "${RED}Error: Unsupported architecture: $machine_arch${RESET}"
+            echo -e "${RED}Error: Unsupported architecture: $ARCH${RESET}"
             exit 1
             ;;
     esac

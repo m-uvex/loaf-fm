@@ -78,18 +78,14 @@ curl -sSL https://raw.githubusercontent.com/m-uvex/loaf-fm/main/install.sh | bas
 ### Pre-built Packages
 
 Download pre-compiled binaries from the **[Releases](https://github.com/m-uvex/loaf-fm/releases)** page.
-Release packages are available for both x86_64 and ARM64 (aarch64); choose the
-asset matching your system architecture.
 
-#### AppImage
+#### AppImage (Universal)
 
 ```bash
 chmod +x Loaf-*.AppImage
 ./Loaf-*.AppImage
-```
 
-AppImages are architecture-specific; download the x86_64 or aarch64 asset that
-matches your system.
+```
 
 For SMB network shares, GVfs and its SMB backend must be installed on the host.
 The install script and native `.deb`, Arch, and RPM packages install these
@@ -100,10 +96,7 @@ automatically; for a manually run AppImage, install `gvfs` plus `gvfs-smb`
 #### Debian / Ubuntu / Mint (`.deb`)
 
 ```bash
-# x86_64
 sudo apt install ./loaf_*_amd64.deb
-# ARM64
-sudo apt install ./loaf_*_arm64.deb
 
 ```
 
