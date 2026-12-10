@@ -64,6 +64,10 @@ pub mod qobject {
         fn password_required(self: Pin<&mut LoafCore>, request_json: QString);
         #[qsignal]
         fn dir_size_ready(self: Pin<&mut LoafCore>, key: QString, info_json: QString);
+        #[qsignal]
+        fn disk_usage_progress(self: Pin<&mut LoafCore>, scan_id: i32, info_json: QString);
+        #[qsignal]
+        fn disk_usage_ready(self: Pin<&mut LoafCore>, scan_id: i32, focus_json: QString);
         /// Extra metadata for the Properties dialog: [{label, value, category}].
         #[qsignal]
         fn item_details_ready(self: Pin<&mut LoafCore>, path: QString, details_json: QString);
@@ -353,6 +357,14 @@ pub mod qobject {
         #[qinvokable]
         fn start_dir_size(self: Pin<&mut LoafCore>, key: &QString, paths_json: &QString);
         #[qinvokable]
+        fn is_disk_usage_supported(self: &LoafCore, path: &QString) -> bool;
+        #[qinvokable]
+        fn start_disk_usage(self: Pin<&mut LoafCore>, path: &QString) -> i32;
+        #[qinvokable]
+        fn cancel_disk_usage(self: Pin<&mut LoafCore>);
+        #[qinvokable]
+        fn focus_disk_usage(self: &LoafCore, scan_id: i32, node_id: i32) -> QString;
+        #[qinvokable]
         fn start_item_details(self: Pin<&mut LoafCore>, path: &QString);
         /// Uses a copy of `image` as the item's icon. Returns "" or an error.
         #[qinvokable]
@@ -480,7 +492,8 @@ use crate::fsops::{self, Monitor};
 use crate::message::{Message, MessageKey};
 use crate::share;
 use crate::{
-    apps, drives, games, icons, info, native, network, smb, state, theme, trash, util, watcher, xdg,
+    apps, disk_usage, drives, games, icons, info, native, network, smb, state, theme, trash, util,
+    watcher, xdg,
 };
 use core::pin::Pin;
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
@@ -665,6 +678,10 @@ pub struct CoreRust {
     drive_generation: Arc<AtomicU64>,
     network_generation: Arc<AtomicU64>,
     size_generation: Arc<AtomicU64>,
+    disk_usage_generation: Arc<AtomicU64>,
+    disk_usage_tree: Option<disk_usage::DiskScanTree>,
+    disk_usage_running: bool,
+    disk_usage_pending: Option<PathBuf>,
     device_watcher: Option<watcher::DeviceWatcher>,
 }
 
@@ -713,6 +730,10 @@ impl Default for CoreRust {
             drive_generation: Arc::new(AtomicU64::new(0)),
             network_generation: Arc::new(AtomicU64::new(0)),
             size_generation: Arc::new(AtomicU64::new(0)),
+            disk_usage_generation: Arc::new(AtomicU64::new(0)),
+            disk_usage_tree: None,
+            disk_usage_running: false,
+            disk_usage_pending: None,
             device_watcher: None,
         }
     }
@@ -1016,6 +1037,10 @@ fn secret_get(key: &str) -> String {
     } else {
         String::new()
     }
+}
+
+fn disk_usage_scan_id(generation: u64) -> i32 {
+    (generation % i32::MAX as u64 + 1) as i32
 }
 
 impl qobject::LoafCore {
@@ -3345,6 +3370,102 @@ impl qobject::LoafCore {
             .to_string();
             let _ = thread.queue(move |mut core| core.as_mut().dir_size_ready(q(&key), q(&json)));
         });
+    }
+
+    pub fn is_disk_usage_supported(&self, path: &QString) -> bool {
+        disk_usage::is_supported_target(Path::new(&path.to_string()))
+    }
+
+    pub fn start_disk_usage(mut self: Pin<&mut Self>, path: &QString) -> i32 {
+        let raw_gen = self.disk_usage_generation.fetch_add(1, Ordering::SeqCst) + 1;
+        let mut state = self.as_mut().rust_mut();
+        state.disk_usage_tree = None;
+        state.disk_usage_pending = Some(PathBuf::from(path.to_string()));
+        self.run_pending_disk_usage();
+        disk_usage_scan_id(raw_gen)
+    }
+
+    fn run_pending_disk_usage(mut self: Pin<&mut Self>) {
+        if self.disk_usage_running {
+            return;
+        }
+        let Some(root) = self.as_mut().rust_mut().disk_usage_pending.take() else {
+            return;
+        };
+        self.as_mut().rust_mut().disk_usage_running = true;
+        let raw_gen = self.disk_usage_generation.load(Ordering::SeqCst);
+        let scan_id = disk_usage_scan_id(raw_gen);
+        let gen_ref = self.disk_usage_generation.clone();
+        let thread = self.qt_thread();
+
+        std::thread::spawn(move || {
+            let mut progress_cb = |items: u64, alloc: u64, logical: u64, current: &Path| {
+                if gen_ref.load(Ordering::Relaxed) != raw_gen {
+                    return;
+                }
+                let payload = serde_json::json!({
+                    "scan_id": scan_id,
+                    "items": items,
+                    "allocated_bytes": alloc,
+                    "allocated_str": util::format_size(alloc),
+                    "logical_bytes": logical,
+                    "logical_str": util::format_size(logical),
+                    "current_path": current.to_string_lossy(),
+                })
+                .to_string();
+                let gen_check = gen_ref.clone();
+                let _ = thread.queue(move |mut core| {
+                    if gen_check.load(Ordering::SeqCst) == raw_gen {
+                        core.as_mut().disk_usage_progress(scan_id, q(&payload));
+                    }
+                });
+            };
+
+            let result = disk_usage::scan_tree(
+                &root,
+                &|| gen_ref.load(Ordering::Relaxed) != raw_gen,
+                &mut progress_cb,
+            )
+            .filter(|_| gen_ref.load(Ordering::SeqCst) == raw_gen)
+            .map(|tree| {
+                let json = tree.focus_json(scan_id as u64, 0).to_string();
+                (tree, json)
+            });
+            let _ = thread.queue(move |mut core| {
+                core.as_mut().rust_mut().disk_usage_running = false;
+                if gen_ref.load(Ordering::SeqCst) == raw_gen {
+                    if let Some((tree, json)) = result {
+                        core.as_mut().rust_mut().disk_usage_tree = Some(tree);
+                        core.as_mut().disk_usage_ready(scan_id, q(&json));
+                    }
+                }
+                core.run_pending_disk_usage();
+            });
+        });
+    }
+
+    pub fn cancel_disk_usage(mut self: Pin<&mut Self>) {
+        self.disk_usage_generation.fetch_add(1, Ordering::SeqCst);
+        let mut state = self.as_mut().rust_mut();
+        state.disk_usage_pending = None;
+        state.disk_usage_tree = None;
+    }
+
+    pub fn focus_disk_usage(&self, scan_id: i32, node_id: i32) -> QString {
+        if scan_id <= 0 || node_id < 0 {
+            return q(r#"{"valid":false}"#);
+        }
+        match self.disk_usage_tree.as_ref() {
+            Some(tree)
+                if disk_usage_scan_id(self.disk_usage_generation.load(Ordering::SeqCst))
+                    == scan_id =>
+            {
+                q(&tree
+                    .focus_json(scan_id as u64, node_id as usize)
+                    .to_string())
+            }
+            _ => q(r#"{"valid":false}"#),
+        }
     }
 
     pub fn set_permissions(

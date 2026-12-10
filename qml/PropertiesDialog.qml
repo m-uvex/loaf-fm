@@ -10,7 +10,8 @@ import app.loaf
 // cards like the Settings pages.
 LoafDialog {
     id: dlg
-    dialogWidth: Math.min(window.width - 64, 640)
+    objectName: "propertiesDialog"
+    dialogWidth: Math.min(window.width - 64, 640 + 220 * storageExpansion)
     // Clicking outside closes it too, like a dismissible sheet.
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
@@ -32,9 +33,42 @@ LoafDialog {
     property string sha256Text: ""
     property string checksumError: ""
     property string compareHash: ""
+    property bool dirSizeRequested: false
     readonly property bool multiple: paths.length > 1
     readonly property bool isFile: !multiple && info.is_dir !== true
+    readonly property bool diskUsageSupported: !multiple && info.disk_usage_supported === true
+    readonly property bool expandedStorage: tab === 5 && diskUsageSupported
+    property real storageExpansion: 0
     readonly property string sizeKey: "props:" + paths.join("\n")
+
+    function resizeForTab() {
+        var target = expandedStorage ? 1 : 0;
+        storageResize.stop();
+        if (opened && theme.animate) {
+            storageResize.to = target;
+            storageResize.start();
+        } else {
+            storageExpansion = target;
+        }
+    }
+
+    onExpandedStorageChanged: resizeForTab()
+
+    NumberAnimation {
+        id: storageResize
+        target: dlg
+        property: "storageExpansion"
+        duration: theme.durationNormal
+        easing.type: Easing.OutCubic
+    }
+
+    Connections {
+        target: theme
+        function onAnimateChanged() {
+            if (!theme.animate)
+                dlg.resizeForTab();
+        }
+    }
 
     function reloadInfo() {
         info = multiple ? ({}) : JSON.parse(core.get_item_info(paths[0]) || "{}");
@@ -42,12 +76,22 @@ LoafDialog {
         nameField.text = info.name || "";
     }
 
-    function showFor(list) {
+    function ensureDirSize() {
+        if (!dirSizeRequested && (multiple || info.is_dir) && paths.length > 0) {
+            dirSizeRequested = true;
+            if (sizeText.length === 0)
+                sizeText = qsTr("Calculating…");
+            core.start_dir_size(sizeKey, JSON.stringify(paths));
+        }
+    }
+
+    function showFor(list, startDiskUsage) {
+        diskUsageView.reset();
         paths = list;
-        tab = 0;
         recursive = false;
         sizeText = "";
         dirSize = null;
+        dirSizeRequested = false;
         details = [];
         detailsLoading = false;
         detailsLoaded = false;
@@ -57,17 +101,19 @@ LoafDialog {
         checksumError = "";
         compareHash = "";
         reloadInfo();
+        var analyze = !!startDiskUsage && diskUsageSupported;
+        tab = analyze ? 5 : 0;
         apps = [];
         defaultApp = "";
         if (isFile) {
             apps = JSON.parse(core.open_with_apps(list[0]) || "[]");
             defaultApp = core.default_app_for(list[0]);
         }
-        if (multiple || info.is_dir) {
-            sizeText = qsTr("Calculating…");
-            core.start_dir_size(sizeKey, JSON.stringify(list));
-        }
+        if (!analyze)
+            ensureDirSize();
         open();
+        if (analyze)
+            diskUsageView.startScan(paths[0]);
     }
 
     function rename() {
@@ -81,6 +127,7 @@ LoafDialog {
             return;
         }
         paths = [info.parent.replace(/\/$/, "") + "/" + name];
+        diskUsageView.reset();
         reloadInfo();
     }
 
@@ -100,7 +147,11 @@ LoafDialog {
     }
 
     function openTab(v) {
+        if (tab === 5 && v !== 5)
+            diskUsageView.cancelIfRunning();
         tab = v;
+        if (v === 0)
+            ensureDirSize();
         if (v === 1 && !detailsLoaded && !detailsLoading) {
             detailsLoading = true;
             core.start_item_details(paths[0]);
@@ -109,6 +160,11 @@ LoafDialog {
             checksumLoading = true;
             nativeBridge.computeChecksums(paths[0]);
         }
+    }
+
+    onClosed: {
+        resizeForTab();
+        diskUsageView.reset();
     }
 
     Connections {
@@ -532,12 +588,13 @@ LoafDialog {
         onSelected: function(v) { dlg.openTab(v); }
     }
 
-    // Tab content scrolls inside a fixed-height area so switching tabs
-    // doesn't make the dialog jump around.
     ScrollView {
         id: body
+        readonly property real overviewHeight: Math.min(window.height * 0.52, 460)
+        readonly property real storageHeight: Math.min(window.height * 0.68, 640)
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(window.height * 0.52, 460)
+        Layout.preferredHeight: Math.max(80, Math.min(window.height - 300,
+            overviewHeight + (storageHeight - overviewHeight) * dlg.storageExpansion))
         contentWidth: availableWidth
         clip: true
 
@@ -984,14 +1041,14 @@ LoafDialog {
                                 Layout.fillWidth: true
                                 Text {
                                     text: dlg.info.is_dir
-                                        ? (dlg.dirSize ? dlg.sizeText.split(" (")[0].split(",")[0] : qsTr("Calculating…"))
+                                        ? (dlg.dirSize ? dlg.sizeText.split(" (")[0].split(",")[0] : (dlg.sizeText || "–"))
                                         : ((dlg.info.size_str || "").split(" (")[0] || "–")
                                     color: theme.textMain
                                     font.pixelSize: theme.fs(24)
                                     font.bold: true
                                 }
                                 Text {
-                                    text: dlg.info.is_dir ? qsTr("total size") : qsTr("size")
+                                    text: dlg.info.is_dir ? qsTr("logical total") : qsTr("size")
                                     color: theme.textMuted
                                     font.pixelSize: theme.fs(13)
                                     Layout.alignment: Qt.AlignBaseline
@@ -1021,6 +1078,13 @@ LoafDialog {
                     }
                 }
 
+                DiskUsageView {
+                    id: diskUsageView
+                    visible: dlg.tab === 5 && dlg.diskUsageSupported
+                    targetPath: dlg.paths.length === 1 ? dlg.paths[0] : ""
+                    supported: dlg.diskUsageSupported
+                }
+
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 3
@@ -1033,6 +1097,7 @@ LoafDialog {
                     StatTile { icon: "link-simple"; label: qsTr("Hard links"); value: String(dlg.info.hard_links || "–"); shape: MaterialShape.Clover4Leaf; tone: theme.surfaceContainerHighest; toneFg: theme.textMain }
                     StatTile { icon: dlg.info.is_hidden ? "eye-slash" : "eye"; label: qsTr("Visibility"); value: dlg.info.is_hidden ? qsTr("Hidden") : qsTr("Visible"); shape: MaterialShape.SoftBurst; tone: theme.surfaceContainerHighest; toneFg: theme.textMain }
                 }
+
                 Item { Layout.preferredHeight: 4 }
             }
         }

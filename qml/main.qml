@@ -450,7 +450,10 @@ ApplicationWindow {
     function showRmbDropMenu(px, py, paths, dest, supported) {
         openLazy(rmbDropMenuLoader, "showAt", [px, py, paths, dest, supported]);
     }
-    function openPropsDialog(paths) { propsDialogLoader.active = true; propsDialogLoader.item.showFor(paths); }
+    function openPropsDialog(paths, initialAnalysis) {
+        propsDialogLoader.active = true;
+        propsDialogLoader.item.showFor(paths, !!initialAnalysis);
+    }
     function openBatchRename(items) { batchRenameLoader.active = true; batchRenameLoader.item.showFor(items); }
     function openConflictDialog(conflicts, paths, dest, mode, fromCut) { conflictDialogLoader.active = true; conflictDialogLoader.item.showFor(conflicts, paths, dest, mode, fromCut); }
 
@@ -850,11 +853,11 @@ ApplicationWindow {
             function() { core.delete_items(JSON.stringify(paths)); pane.clearSelection(); });
     }
 
-    function showProperties(paths) {
+    function showProperties(paths, initialAnalysis) {
         if (paths.some(function(path) { return path.indexOf("mtp:") === 0; }))
             return;
         if (paths.length > 0)
-            openPropsDialog(paths);
+            openPropsDialog(paths, !!initialAnalysis);
     }
 
     function startNewFolder() {
@@ -3683,6 +3686,8 @@ ApplicationWindow {
             m.push({ text: qsTr("Delete Permanently"), icon: "x-circle", shortcut: "Shift+Del", itemKey: "permanent_delete", danger: true, action: function() { window.deleteSelection(); } });
         }
         m.push({ text: qsTr("Properties"), icon: "info", shortcut: "Alt+Enter", itemKey: "properties", separatorBefore: true, enabled: !inArchive, action: function() { window.showProperties(paths); } });
+        if (single && item.is_dir && !item.is_symlink && !inArchive && core.is_disk_usage_supported(item.path))
+            m.push({ text: qsTr("Analyze Disk Usage"), icon: "chart-donut", itemKey: "disk_usage", action: function() { window.showProperties(paths, true); } });
 
         function shouldIncludeItem(row) {
             if (!row || !row.itemKey) return true;
@@ -3760,6 +3765,8 @@ ApplicationWindow {
             if (!nativeBridge.isAdmin)
                 m.push({ text: qsTr("Open as Administrator"), icon: "shield-check", itemKey: "admin", action: function() { core.open_as_admin(e.current_path, theme.fontFamily, theme.systemFontFactor); } });
             m.push({ text: qsTr("Properties"), icon: "info", itemKey: "properties", separatorBefore: true, action: function() { window.showProperties([e.current_path]); } });
+            if (core.is_disk_usage_supported(e.current_path))
+                m.push({ text: qsTr("Analyze Disk Usage"), icon: "chart-donut", itemKey: "disk_usage", action: function() { window.showProperties([e.current_path], true); } });
         }
 
         function shouldIncludeEmpty(row) {
@@ -5575,6 +5582,7 @@ ApplicationWindow {
             { id: "delete", name: qsTr("Move to Trash"), icon: "trash", shortcut: "Del" },
             { id: "permanent_delete", name: qsTr("Delete Permanently"), icon: "x-circle", shortcut: "Shift+Del" },
             { id: "properties", name: qsTr("Properties"), icon: "info", shortcut: "Alt+Enter" },
+            { id: "disk_usage", name: qsTr("Analyze Disk Usage"), icon: "chart-donut", shortcut: "" },
             { id: "new", name: qsTr("New…"), icon: "plus-circle", shortcut: "" },
             { id: "select_all", name: qsTr("Select All"), icon: "selection-all", shortcut: "Ctrl+A" },
             { id: "select_pattern", name: qsTr("Select by Pattern…"), icon: "selection", shortcut: "Ctrl+S" }

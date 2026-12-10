@@ -463,6 +463,13 @@ Item {
                 "action": function () { pcView.mountDrive(d); }
             });
         }
+        if (mounted && !isVirtual && d.mount_point && d.mount_point.indexOf("/") === 0 && core.is_disk_usage_supported(d.mount_point)) {
+            items.push({
+                "text": qsTr("Analyze Disk Usage"),
+                "icon": "chart-donut",
+                "action": function () { window.showProperties([d.mount_point], true); }
+            });
+        }
         if (mounted && !isMtp) {
             items.push({
                 "text": qsTr("Unmount"),
