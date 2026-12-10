@@ -3032,9 +3032,8 @@ impl qobject::LoafCore {
         std::thread::spawn(move || {
             let json = serde_json::to_string(&info::quick_look(Path::new(&path)))
                 .unwrap_or_else(|_| "{}".into());
-            let _ = thread.queue(move |mut core| {
-                core.as_mut().quick_look_ready(q(&path), q(&json))
-            });
+            let _ =
+                thread.queue(move |mut core| core.as_mut().quick_look_ready(q(&path), q(&json)));
         });
     }
 
