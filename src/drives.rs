@@ -13,6 +13,7 @@ pub struct Drive {
     pub device: String,
     /// The whole disk this partition belongs to (for power-off/eject).
     pub disk: String,
+    pub disk_size_bytes: u64,
     pub mount_point: String,
     pub is_mounted: bool,
     pub is_external: bool,
@@ -143,6 +144,7 @@ pub fn parse_lsblk(
     };
     struct Ctx<'a> {
         disk: String,
+        disk_size: u64,
         model: String,
         external: bool,
         usage: &'a dyn Fn(&str) -> Option<(u64, u64)>,
@@ -224,6 +226,7 @@ pub fn parse_lsblk(
             name: display,
             device: path,
             disk: ctx.disk.clone(),
+            disk_size_bytes: ctx.disk_size,
             mount_point: mount,
             is_mounted: mounted,
             is_external: ctx.external,
@@ -263,6 +266,10 @@ pub fn parse_lsblk(
             } else {
                 s(d, "path").to_string()
             },
+            disk_size: d
+                .get("size")
+                .and_then(serde_json::Value::as_u64)
+                .unwrap_or(0),
             model: s(d, "model").trim().to_string(),
             external,
             usage,
@@ -353,6 +360,7 @@ pub fn parse_mtp_devices(json: &str) -> Vec<Drive> {
             },
             device: location.url(),
             disk: String::new(),
+            disk_size_bytes: total,
             mount_point: String::new(),
             is_mounted: false,
             is_external: true,
@@ -612,6 +620,348 @@ pub fn set_label(device: &str, label: &str) -> Result<(), String> {
             .filter(|l| !l.is_empty())
             .map(|l| Message::raw(l).to_string())
             .unwrap_or_else(|| Message::key(MessageKey::DriveErrorRenameFailed).to_string()))
+    }
+}
+
+const FORMAT_FILESYSTEMS: &[(&str, &str, usize, &[&str])] = &[
+    ("ext4", "ext4", 16, &["mkfs.ext4"]),
+    ("btrfs", "Btrfs", 255, &["mkfs.btrfs"]),
+    ("xfs", "XFS", 12, &["mkfs.xfs"]),
+    ("f2fs", "F2FS", 16, &["mkfs.f2fs"]),
+    ("vfat", "FAT32", 11, &["mkfs.vfat", "mkfs.fat"]),
+    ("exfat", "exFAT", 11, &["mkfs.exfat"]),
+    ("ntfs", "NTFS", 32, &["mkfs.ntfs", "mkfs.ntfs3"]),
+];
+
+pub fn format_filesystems() -> Vec<serde_json::Value> {
+    FORMAT_FILESYSTEMS
+        .iter()
+        .filter(|(_, _, _, tools)| tools.iter().any(|tool| which(tool).is_some()))
+        .map(|(id, label, max_label, _)| {
+            serde_json::json!({
+                "id": id,
+                "label": label,
+                "max_label": max_label
+            })
+        })
+        .collect()
+}
+
+fn gvariant_string(value: &str) -> String {
+    let mut out = String::from("'");
+    for c in value.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '\'' => out.push_str("\\'"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            _ => out.push(c),
+        }
+    }
+    out.push('\'');
+    out
+}
+
+fn udisks_call(object: &str, method: &str, args: &[String]) -> Result<String, String> {
+    let gdbus = which("gdbus")
+        .ok_or_else(|| Message::key(MessageKey::DriveErrorGdbusMissing).to_string())?;
+    let mut cmd = Command::new(gdbus);
+    cmd.args([
+        "call",
+        "--system",
+        "--dest",
+        "org.freedesktop.UDisks2",
+        "--object-path",
+        object,
+        "--method",
+        method,
+    ])
+    .args(args);
+    let (ok, out, err) = util::run_capture(cmd, None);
+    if ok {
+        Ok(out)
+    } else {
+        Err(err
+            .lines()
+            .chain(out.lines())
+            .map(str::trim)
+            .rfind(|line| !line.is_empty())
+            .map(|line| line.trim_start_matches("Error: ").to_string())
+            .unwrap_or_else(|| Message::key(MessageKey::DriveErrorUdisksFailed).to_string()))
+    }
+}
+
+fn format_options(label: &str, erase: bool, update_partition_type: bool) -> String {
+    let mut items = Vec::new();
+    if !label.is_empty() {
+        items.push(format!("'label': <{}>", gvariant_string(label)));
+    }
+    if erase {
+        items.push("'erase': <'zero'>".to_string());
+    }
+    if update_partition_type {
+        items.push("'update-partition-type': <true>".to_string());
+    }
+    items.push("'take-ownership': <true>".to_string());
+    format!("{{{}}}", items.join(", "))
+}
+
+fn lsblk_tree(target: &str) -> Result<serde_json::Value, String> {
+    let lsblk = which("lsblk").ok_or_else(|| "lsblk is required to format drives".to_string())?;
+    for columns in [
+        "NAME,PATH,TYPE,FSTYPE,MOUNTPOINTS,SIZE",
+        "NAME,PATH,TYPE,FSTYPE,MOUNTPOINT,SIZE",
+    ] {
+        let output = Command::new(&lsblk)
+            .args(["-J", "-b", "--paths", "--output", columns, "--", target])
+            .output()
+            .map_err(|error| format!("Could not inspect the drive: {error}"))?;
+        if !output.status.success() {
+            continue;
+        }
+        let value = serde_json::from_slice::<serde_json::Value>(&output.stdout)
+            .map_err(|error| format!("Could not inspect the drive: {error}"))?;
+        if value
+            .get("blockdevices")
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|devices| !devices.is_empty())
+        {
+            return Ok(value);
+        }
+    }
+    Err("Could not inspect the drive".to_string())
+}
+
+fn collect_block_tree(
+    node: &serde_json::Value,
+    paths: &mut Vec<String>,
+    mounts: &mut Vec<(String, String)>,
+    crypts: &mut Vec<String>,
+) {
+    let path = s(node, "path").to_string();
+    if path.starts_with("/dev/") {
+        paths.push(path.clone());
+    }
+    let mount = mountpoint_of(node);
+    if mount != "[SWAP]" && !mount.is_empty() && path.starts_with("/dev/") {
+        mounts.push((path.clone(), mount));
+    }
+    if s(node, "fstype") == "crypto_LUKS" && !path.is_empty() {
+        let unlocked = node
+            .get("children")
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|children| children.iter().any(|child| s(child, "type") == "crypt"));
+        if unlocked {
+            crypts.push(path);
+        }
+    }
+    if let Some(children) = node.get("children").and_then(serde_json::Value::as_array) {
+        for child in children {
+            collect_block_tree(child, paths, mounts, crypts);
+        }
+    }
+}
+
+fn active_swaps() -> Vec<String> {
+    std::fs::read_to_string("/proc/swaps")
+        .map(|text| {
+            text.lines()
+                .skip(1)
+                .filter_map(|line| line.split_whitespace().next())
+                .filter(|path| path.starts_with("/dev/"))
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn critical_mount(mount: &str) -> bool {
+    matches!(
+        mount,
+        "/" | "/boot"
+            | "/boot/efi"
+            | "/efi"
+            | "/usr"
+            | "/var"
+            | "/etc"
+            | "/opt"
+            | "/srv"
+            | "/root"
+            | "/home"
+            | "/nix"
+            | "/gnu"
+            | "/snap"
+    ) || mount.starts_with("/boot/")
+        || mount.starts_with("/usr/")
+        || mount.starts_with("/var/")
+        || mount.starts_with("/etc/")
+        || mount.starts_with("/nix/")
+        || mount.starts_with("/gnu/")
+        || mount.starts_with("/snap/")
+}
+
+fn format_partition(
+    device: &str,
+    filesystem: &str,
+    label: &str,
+    erase: bool,
+) -> Result<(), String> {
+    udisks_call(
+        &udisks_object(device),
+        "org.freedesktop.UDisks2.Block.Format",
+        &[
+            gvariant_string(filesystem),
+            format_options(label, erase, true),
+        ],
+    )
+    .map(|_| ())
+}
+
+fn format_disk(
+    disk: &str,
+    table: &str,
+    filesystem: &str,
+    label: &str,
+    erase: bool,
+    size_bytes: u64,
+) -> Result<(), String> {
+    udisks_call(
+        &udisks_object(disk),
+        "org.freedesktop.UDisks2.Block.Format",
+        &[gvariant_string(table), format_options("", erase, false)],
+    )?;
+    let partition_name = if label.is_empty() {
+        "Loaf".to_string()
+    } else {
+        label.chars().take(36).collect()
+    };
+    // Shh. The drive is plotting.
+    let size = if size_bytes == 0 {
+        0
+    } else {
+        size_bytes.max(1024 * 1024)
+    };
+    let args = vec![
+        "uint64 1048576".to_string(),
+        format!("uint64 {size}"),
+        "''".to_string(),
+        gvariant_string(&partition_name),
+        "{}".to_string(),
+        gvariant_string(filesystem),
+        format_options(label, false, false),
+    ];
+    udisks_call(
+        &udisks_object(disk),
+        "org.freedesktop.UDisks2.PartitionTable.CreatePartitionAndFormat",
+        &args,
+    )
+    .map(|_| ())
+}
+
+pub struct FormatRequest<'a> {
+    pub device: &'a str,
+    pub disk: &'a str,
+    pub whole_disk: bool,
+    pub filesystem: &'a str,
+    pub label: &'a str,
+    pub table: &'a str,
+    pub erase: bool,
+    pub size_bytes: u64,
+}
+
+pub fn format(request: FormatRequest<'_>) -> Result<(), String> {
+    let FormatRequest {
+        device,
+        disk,
+        whole_disk,
+        filesystem,
+        label,
+        table,
+        erase,
+        size_bytes,
+    } = request;
+    let Some((_, _, max_label, _)) = FORMAT_FILESYSTEMS.iter().find(|(id, ..)| *id == filesystem)
+    else {
+        return Err("Choose a supported filesystem".to_string());
+    };
+    let label = label.trim();
+    if label.len() > *max_label {
+        return Err(format!(
+            "The {filesystem} label can be at most {max_label} characters"
+        ));
+    }
+    if label.chars().any(char::is_control) {
+        return Err("The drive label contains unsupported characters".to_string());
+    }
+    let requested = if whole_disk && disk.starts_with("/dev/") {
+        disk
+    } else {
+        device
+    };
+    if !requested.starts_with("/dev/") {
+        return Err("Only local block devices can be formatted".to_string());
+    }
+    let tree = lsblk_tree(requested)?;
+    let root = tree
+        .get("blockdevices")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|devices| devices.first())
+        .ok_or_else(|| "The selected drive is no longer available".to_string())?;
+    let whole = s(root, "type") == "disk";
+    let size = root
+        .get("size")
+        .and_then(serde_json::Value::as_u64)
+        .unwrap_or(0);
+    if size == 0 {
+        return Err("Could not determine the drive capacity".to_string());
+    }
+    if whole && size < 2 * 1024 * 1024 {
+        return Err("The drive is too small to partition".to_string());
+    }
+    let target = s(root, "path").to_string();
+    let mut paths = Vec::new();
+    let mut mounts = Vec::new();
+    let mut crypts = Vec::new();
+    collect_block_tree(root, &mut paths, &mut mounts, &mut crypts);
+    let system_paths = block_ancestors(&mounted_source(Path::new("/"))?)?;
+    let parent_disk = if disk.starts_with("/dev/") {
+        disk
+    } else {
+        target.as_str()
+    };
+    if system_paths
+        .iter()
+        .any(|path| path == &target || path == parent_disk)
+    {
+        return Err("The running system is on this drive".to_string());
+    }
+    if let Some((_, mount)) = mounts.iter().find(|(_, mount)| critical_mount(mount)) {
+        return Err(format!(
+            "The drive is in use at {mount}. Unmount system drives before formatting them"
+        ));
+    }
+    let swaps = active_swaps();
+    if paths
+        .iter()
+        .any(|path| swaps.iter().any(|swap| swap == path))
+    {
+        return Err("Turn off swap on this drive before formatting it".to_string());
+    }
+    mounts.sort_by(|a, b| a.0.cmp(&b.0));
+    mounts.dedup_by(|a, b| a.0 == b.0);
+    for (path, mount) in &mounts {
+        unmount(path).map_err(|error| format!("Could not unmount {mount}: {error}"))?;
+    }
+    for crypto in &crypts {
+        let _ = lock(crypto);
+    }
+    // 0x4C4F4146
+    if whole {
+        let table = if table == "dos" { "dos" } else { "gpt" };
+        format_disk(&target, table, filesystem, label, erase, size_bytes)
+    } else {
+        format_partition(&target, filesystem, label, erase)
     }
 }
 
@@ -1014,6 +1364,53 @@ mod tests {
         assert!(unlock(uri, "unused").is_err());
         assert!(eject(uri, &[]).is_err());
         assert!(set_label(uri, "Phone").is_err());
+    }
+
+    #[test]
+    fn format_options_are_valid_gvariant() {
+        let options = format_options("my 'drive'\\x", false, true);
+        assert!(options.starts_with('{') && options.ends_with('}'));
+        assert!(options.contains("'label': <'my \\'drive\\'\\\\x'>"));
+        assert!(options.contains("'update-partition-type': <true>"));
+        assert!(options.contains("'take-ownership': <true>"));
+        assert!(!options.contains("'erase'"));
+        let options = format_options("", true, false);
+        assert!(options.contains("'erase': <'zero'>"));
+        assert!(!options.contains("'label'"));
+    }
+
+    #[test]
+    fn format_rejects_unlisted_filesystems_before_touching_the_device() {
+        for filesystem in ["swap", "ext3", "ext2", ""] {
+            let error = format(FormatRequest {
+                device: "/dev/null",
+                disk: "/dev/null",
+                whole_disk: false,
+                filesystem,
+                label: "",
+                table: "gpt",
+                erase: false,
+                size_bytes: 0,
+            })
+            .unwrap_err();
+            assert!(error.contains("supported filesystem"), "{error}");
+        }
+    }
+
+    #[test]
+    fn format_enforces_the_filesystem_label_limit() {
+        let error = format(FormatRequest {
+            device: "/dev/null",
+            disk: "/dev/null",
+            whole_disk: false,
+            filesystem: "vfat",
+            label: "a-label-that-is-too-long",
+            table: "gpt",
+            erase: false,
+            size_bytes: 0,
+        })
+        .unwrap_err();
+        assert!(error.contains("at most 11 characters"), "{error}");
     }
 
     #[test]

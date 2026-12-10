@@ -37,8 +37,20 @@ Requires:       qt6-qtdeclarative
 Requires:       qt6-qtsvg
 Requires:       hicolor-icon-theme
 Requires:       gvfs
+# Drives: mount, eject, unlock encrypted (LUKS) volumes, rename labels, format.
+Requires:       udisks2
+Requires:       glib2
+Requires:       util-linux
+Requires:       e2fsprogs
+Requires:       dosfstools
+Requires:       exfatprogs
+Requires:       ntfs-3g
+Requires:       btrfs-progs
+Requires:       xfsprogs
+Requires:       f2fs-tools
 %if 0%{?suse_version}
 Requires:       qt6-qt5compat-imports
+Requires:       glib2-tools
 Requires:       gvfs-backend-samba
 %else
 Requires:       qt6-qt5compat
@@ -49,8 +61,6 @@ Recommends:     qt6-qtwayland
 Recommends:     (7zip or p7zip)
 Recommends:     tar
 Recommends:     zstd
-# Drives: mount, eject, unlock encrypted (LUKS) volumes, rename labels.
-Recommends:     udisks2
 # Video / PDF thumbnails through the freedesktop thumbnailer system.
 Recommends:     ffmpegthumbnailer
 Suggests:       evince-thumbnailer

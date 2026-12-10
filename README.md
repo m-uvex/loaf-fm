@@ -40,7 +40,7 @@ Loaf is designed to replace crowded, outdated file managers with an interface th
 
 * **Tabs & Split View**: Multi-task efficiently with browser-style tabs (`Ctrl+T`) and side-by-side dual pane view (`F3`).
 * **Flexible View Modes**: Responsive Grid and Detailed List views featuring connected, fluid item selection.
-* **Drive & Storage Dashboard**: A dedicated "This PC" hub with partition usage bars, mount/eject controls, and customizable layouts. Right-click an `.iso`, `.img`, `.raw`, or `.bin` image in Files and choose **Flash to USB** to write it to a removable drive. Loaf checks the target and capacity, asks for confirmation, and requests authorization; flashing erases all data on the selected drive.
+* **Drive & Storage Dashboard**: A dedicated "This PC" hub with partition usage bars, mount/eject controls, drive formatting, Btrfs subvolume/snapshot management, and customizable layouts. Right-click an `.iso`, `.img`, `.raw`, or `.bin` image in Files and choose **Flash to USB** to write it to a removable drive. Loaf checks the target and capacity, asks for confirmation, and requests authorization; flashing erases all data on the selected drive.
 
 ### Deep Customization & Extensibility
 
@@ -96,6 +96,14 @@ The install script and native `.deb`, Arch, and RPM packages install these
 automatically; for a manually run AppImage, install `gvfs` plus `gvfs-smb`
 (Arch/Fedora), `gvfs-backends` (Debian/Ubuntu), or `gvfs-backend-samba`
 (openSUSE).
+
+Drive formatting also runs through UDisks2 on the host. The native packages
+declare UDisks2, GLib (`gdbus`), partition tools, and the common filesystem
+tools as dependencies, and the install script installs them for tarball and
+AppImage installs. For a manually run AppImage, install `udisks2`, `glib`
+(`gdbus`), and the tools for the filesystems you need
+(`e2fsprogs`, `dosfstools`, `exfatprogs`, `ntfs-3g`, `btrfs-progs`, `xfsprogs`,
+`f2fs-tools`, `util-linux`).
 
 #### Debian / Ubuntu / Mint (`.deb`)
 
@@ -191,7 +199,8 @@ Translations are also welcome on Weblate (https://hosted.weblate.org/projects/lo
 
 Optional at runtime (features degrade gracefully without them):
 - `7zip`/`p7zip` (zip, 7z, rar, iso, encrypted archives), `tar`, `zstd`, `cpio`
-- `udisks2` (mount, eject, unlock encrypted drives, rename labels)
+- `udisks2` (mount, eject, unlock encrypted drives, rename labels, format)
+- `glib` (`gdbus`), `util-linux`, `e2fsprogs`, `dosfstools`, `exfatprogs`, `ntfs-3g`, `btrfs-progs`, `xfsprogs`, `f2fs-tools` (format drives; `btrfs-progs` also powers subvolume and snapshot management)
 - `gvfs` and its SMB backend (`gvfs-smb` on Arch/Fedora, `gvfs-backends` on Debian/Ubuntu, `gvfs-backend-samba` on openSUSE) for SMB network shares when running a manually built binary
 - Optional MTP USB phone support: `kio-extras` package on Arch (`pacman -S kio-extras`), Debian/Ubuntu (`apt install kio-extras`), or `pkgs.kdePackages.kio-extras` on NixOS. This package provides the canonical session D-Bus service `org.kde.kmtpd5` (executed via `kio-extras-service`/`kiod6`) for USB phone browsing and read/write transfers. On NixOS, install it at the system level (`environment.systemPackages = [ pkgs.kdePackages.kio-extras ];` and `services.dbus.packages = [ pkgs.kdePackages.kio-extras ];`) so its D-Bus service is registered in the session activation registry, rather than merely in a transient `nix-shell`. A full KDE Plasma desktop environment or manually running daemon is not required (the host D-Bus session bus activates the service on demand across Hyprland, Sway, GNOME, etc., provided the service file is registered). When absent or unregistered, MTP devices degrade cleanly without affecting local disk browsing or causing UI hangs; KIOFuse is not required.
 - `ffmpegthumbnailer` / `evince-thumbnailer` (video and PDF thumbnails)
@@ -204,7 +213,8 @@ Features degrade gracefully if these are not installed:
 
 * `kio-extras` – MTP USB phone support (requires session D-Bus registration)
 * `7zip` / `p7zip`, `tar`, `zstd` – Archive browsing and extraction
-* `udisks2` – Drive management, mounting, and passphrase unlocking
+* `udisks2` – Drive management, mounting, passphrase unlocking, and formatting
+* `glib` (`gdbus`), `util-linux`, and filesystem tools (`e2fsprogs`, `dosfstools`, `exfatprogs`, `ntfs-3g`, `btrfs-progs`, `xfsprogs`, `f2fs-tools`) – Drive formatting and Btrfs subvolumes/snapshots
 * `ffmpegthumbnailer`, `evince-thumbnailer` – Video and PDF thumbnails
 * `polkit` – Admin file operations
 

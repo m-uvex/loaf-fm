@@ -176,6 +176,7 @@ pub fn to_drives() -> Vec<Drive> {
             name: Message::raw(d.name).to_string(),
             device: device_uri(&d.id),
             disk: String::new(),
+            disk_size_bytes: 0,
             mount_point: d.mount_point.clone(),
             is_mounted: d.is_mounted,
             is_external: true,
