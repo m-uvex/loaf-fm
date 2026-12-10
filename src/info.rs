@@ -517,7 +517,6 @@ pub fn quick_look(path: &Path) -> QuickLook {
     q.note.clear();
     q
 }
-
 fn user_name(uid: u32) -> String {
     let mut buf = vec![0i8; 4096];
     let mut pw: libc::passwd = unsafe { std::mem::zeroed() };
@@ -526,7 +525,7 @@ fn user_name(uid: u32) -> String {
         libc::getpwuid_r(
             uid,
             &mut pw,
-            buf.as_mut_ptr() as *mut u8,
+            buf.as_mut_ptr() as *mut libc::c_char,
             buf.len(),
             &mut out,
         )
@@ -547,7 +546,7 @@ fn group_name(gid: u32) -> String {
         libc::getgrgid_r(
             gid,
             &mut gr,
-            buf.as_mut_ptr() as *mut u8,
+            buf.as_mut_ptr() as *mut libc::c_char,
             buf.len(),
             &mut out,
         )
