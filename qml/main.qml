@@ -879,14 +879,23 @@ ApplicationWindow {
     property double spacePressedAt: 0
 
     function toggleQuickLook() {
+        var paths = selectedPaths();
+        var path = paths.length > 0 ? (activePane.cursorPath || paths[paths.length - 1]) : "";
         if (quickLook && quickLook.visible) {
+            // Same file: toggle off. Different file in floating: open another.
+            if (path.length > 0 && quickLook.sourcePath !== path) {
+                if (theme.quickLookMode === "fixed") {
+                    window.previewItem(path);
+                    return;
+                }
+                window.previewItem(path);
+                return;
+            }
             quickLook.close();
             return;
         }
-        var paths = selectedPaths();
-        if (paths.length === 0)
+        if (path.length === 0)
             return;
-        var path = activePane.cursorPath || paths[paths.length - 1];
         window.previewItem(path);
     }
     function saveCurrentTab() {

@@ -20,8 +20,6 @@ LoafPopup {
         window.removeQuickLook(quickLook);
     }
 
-    property real animFromX: 0
-    property real animFromY: 0
     property bool hasAnimOrigin: false
     property bool suppressReposition: false
 
@@ -50,8 +48,31 @@ LoafPopup {
     scale: 0.15
     opacity: 0.0
 
+    Shortcut {
+        sequences: ["Return", "Enter"]
+        enabled: quickLook.visible
+            && (typeof window === "undefined" || !window || window.quickLook === quickLook)
+        onActivated: quickLook.openCurrent()
+    }
+
+    function openCurrent() {
+        if (!quickLook.sourcePath || quickLook.sourcePath.length === 0)
+            return;
+        if (quickLook.isFolder) {
+            var pane = (typeof window !== "undefined" && window && window.activePane) ? window.activePane : null;
+            if (pane && pane.engine) {
+                pane.engine.set_path(quickLook.sourcePath);
+                if (typeof window.showFiles === "function") window.showFiles();
+            }
+            quickLook.close();
+            return;
+        }
+        core.open_item(quickLook.sourcePath);
+        quickLook.close();
+    }
+
     enter: Transition {
-        enabled: theme.animate && !quickLook.hasAnimOrigin
+        enabled: theme.animate
         ParallelAnimation {
             NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
             NumberAnimation { property: "scale"; from: 0.08; to: 1.0; duration: 420; easing.type: Easing.OutBack; easing.overshoot: 1.8 }
@@ -62,12 +83,8 @@ LoafPopup {
         id: openAnim
         property real toX: 0
         property real toY: 0
-        property real toScale: 1.0
-        property real toOpacity: 1.0
         SpringAnimation { target: quickLook; property: "x"; to: openAnim.toX; spring: 4.0; damping: 0.23; mass: 1.0; epsilon: 0.5 }
         SpringAnimation { target: quickLook; property: "y"; to: openAnim.toY; spring: 4.0; damping: 0.23; mass: 1.0; epsilon: 0.5 }
-        SpringAnimation { target: quickLook; property: "scale"; to: openAnim.toScale; spring: 4.0; damping: 0.23; mass: 1.0; epsilon: 0.5 }
-        SpringAnimation { target: quickLook; property: "opacity"; to: openAnim.toOpacity; spring: 4.0; damping: 0.23; mass: 1.0; epsilon: 0.5 }
         onFinished: {
             quickLook.suppressReposition = false;
             quickLook.moveTo(openAnim.toX, openAnim.toY);
@@ -97,7 +114,6 @@ LoafPopup {
     // Rendered once per open so scrolling never re-runs the highlighter.
     property string previewHtml: ""
     property var previewProperties: []
-    property bool pendingAnim: false
 
     readonly property bool fixedMode: theme.quickLookMode === "fixed"
 
@@ -140,10 +156,12 @@ LoafPopup {
         }
     }
 
-    function fitDocumentWindow() {
+    function fitDocumentWindow(recenter) {
         if (!isDocument) return;
-        var maxW = Math.min(window.width - 160, 1200);
-        var maxH = Math.min(window.height - 140, 860);
+        var winW = winWidth();
+        var winH = winHeight();
+        var maxW = Math.min(winW - 160, 1200);
+        var maxH = Math.min(winH - 140, 860);
         var frameW = 32;
         var frameH = 118; // header + divider + margins
         var aspect = docPageAspect > 0 ? docPageAspect : 0.707;
@@ -157,20 +175,32 @@ LoafPopup {
         if (h > maxH) h = maxH;
         width = Math.max(420, Math.round(w));
         height = Math.max(360, Math.round(h));
-        if (!visible)
-            openAt((window.width - width) / 2, (window.height - height) / 2);
+        var doRecenter = (recenter === undefined) ? true : recenter;
+        var cx = Math.round((winW - width) / 2);
+        var cy = Math.round((winH - height) / 2);
+        if (doRecenter && openAnim.running) {
+            openAnim.toX = cx;
+            openAnim.toY = cy;
+        } else if (doRecenter && !suppressReposition) {
+            if (!visible)
+                openAt(cx, cy);
+            else
+                moveTo(cx, cy);
+        }
     }
 
-    function fitMediaWindow() {
+    function fitMediaWindow(recenter) {
         if (!isPlayableMedia)
             return;
-        var aspect = mediaAspect > 0 ? mediaAspect : (16 / 9);
+        var winW = winWidth();
+        var winH = winHeight();
+        var aspect = isAudio ? 1 : (mediaAspect > 0 ? mediaAspect : (16 / 9));
         var padding = (quickLook.leftPadding || 0) + (quickLook.rightPadding || 0);
         if (padding < 20) padding = 40;
-        var maxW = Math.min(window.width - 120, 1100);
-        var maxH = Math.min(window.height - 140, 860);
-        var chromeH = 132;
-        var contentW = Math.max(320, Math.min(maxW - padding, (maxH - chromeH) * aspect));
+        var maxW = Math.min(winW - 120, isAudio ? 480 : 1100);
+        var maxH = Math.min(winH - 140, isAudio ? 560 : 860);
+        var chromeH = isAudio ? 150 : 132;
+        var contentW = Math.max(isAudio ? 280 : 320, Math.min(maxW - padding, (maxH - chromeH) * aspect));
         var w = contentW + padding;
         var h = contentW / aspect + chromeH;
         if (h > maxH) {
@@ -180,7 +210,15 @@ LoafPopup {
         }
         width = Math.round(w);
         height = Math.round(h);
-        moveTo(Math.round((window.width - width) / 2), Math.round((window.height - height) / 2));
+        var doRecenter = (recenter === undefined) ? true : recenter;
+        var cx = Math.round((winW - width) / 2);
+        var cy = Math.round((winH - height) / 2);
+        if (doRecenter && openAnim.running) {
+            openAnim.toX = cx;
+            openAnim.toY = cy;
+        } else if (doRecenter && !suppressReposition) {
+            moveTo(cx, cy);
+        }
     }
 
     function mediaIcon() {
@@ -357,8 +395,10 @@ LoafPopup {
 
     function moveTo(px, py) {
         var margin = 10;
-        x = Math.max(margin, Math.min(px, window.width - width - margin));
-        y = Math.max(margin, Math.min(py, window.height - height - margin));
+        var winW = winWidth();
+        var winH = winHeight();
+        x = Math.max(margin, Math.min(px, winW - width - margin));
+        y = Math.max(margin, Math.min(py, winH - height - margin));
         requestedX = x;
         requestedY = y;
     }
@@ -373,8 +413,10 @@ LoafPopup {
     function resizeFromEdges(fromLeft, fromRight, fromTop, fromBottom, dx, dy) {
         if (fixedMode)
             return;
-        var maxWidth = Math.max(1, window.width - 20);
-        var maxHeight = Math.max(1, window.height - 20);
+        var winW = winWidth();
+        var winH = winHeight();
+        var maxWidth = Math.max(1, winW - 20);
+        var maxHeight = Math.max(1, winH - 20);
         var minWidth = Math.min(360, maxWidth);
         var minHeight = Math.min(240, maxHeight);
         var newWidth = Math.max(minWidth, Math.min(maxWidth,
@@ -441,15 +483,7 @@ LoafPopup {
         if (isFolder)
             folderGrid.positionViewAtBeginning();
         loading = false;
-        if (pendingAnim && hasAnimOrigin && theme.animate) {
-            pendingAnim = false;
-            openAnim.stop();
-            openAnim.toX = requestedX;
-            openAnim.toY = requestedY;
-            openAnim.toScale = 1.0;
-            openAnim.toOpacity = 1.0;
-            openAnim.start();
-        } else {
+        if (!openAnim.running) {
             suppressReposition = false;
             Qt.callLater(function() {
                 if (quickLook.visible)
@@ -493,11 +527,13 @@ LoafPopup {
         loadPath(path);
         var w = width > 0 ? width : implicitWidth;
         var h = height > 0 ? height : implicitHeight;
+        var winW = winWidth();
+        var winH = winHeight();
 
         function guessKind(p) {
             var ext = p.substring(p.lastIndexOf(".") + 1).toLowerCase();
-            if (["mp3", "flac", "ogg", "wav", "m4a", "aac", "opus"].includes(ext)) return "audio";
-            if (["mp4", "webm", "mkv", "mov", "avi", "flv", "wmv"].includes(ext)) return "video";
+            if (["mp3", "flac", "ogg", "wav", "m4a", "aac", "opus", "m4b"].includes(ext)) return "audio";
+            if (["mp4", "webm", "mkv", "mov", "avi", "flv", "wmv", "m4v"].includes(ext)) return "video";
             if (["gif"].includes(ext)) return "gif";
             if (["pdf"].includes(ext)) return "document";
             return "unknown";
@@ -506,46 +542,58 @@ LoafPopup {
         var needsSizeCalc = (kind === "audio" || kind === "document" || kind === "video" || kind === "gif");
         if (needsSizeCalc) {
             if (kind === "audio") {
-                var aspect = 1;
-                var padding = 40;
-                var maxW = Math.min(window.width - 120, 1100);
-                var maxH = Math.min(window.height - 140, 860);
-                var chromeH = 132;
-                var contentW = Math.max(320, Math.min(maxW - padding, (maxH - chromeH) * aspect));
-                w = contentW + padding;
-                h = contentW / aspect + chromeH;
+                var aspectA = 1;
+                var paddingA = 40;
+                var maxWA = Math.min(winW - 120, 480);
+                var maxHA = Math.min(winH - 140, 560);
+                var chromeHA = 150;
+                var contentWA = Math.max(280, Math.min(maxWA - paddingA, (maxHA - chromeHA) * aspectA));
+                w = Math.round(contentWA + paddingA);
+                h = Math.round(contentWA / aspectA + chromeHA);
+                if (h > maxHA) {
+                    h = maxHA;
+                    contentWA = (h - chromeHA) * aspectA;
+                    w = Math.round(contentWA + paddingA);
+                }
             } else if (kind === "document") {
-                var maxW = Math.min(window.width - 160, 1200);
-                var maxH = Math.min(window.height - 140, 860);
+                var maxWD = Math.min(winW - 160, 1200);
+                var maxHD = Math.min(winH - 140, 860);
                 var frameW = 32;
                 var frameH = 118;
-                var aspect = 0.707;
-                var pageAspect = aspect;
-                var h = maxH;
-                var w = (h - frameH) * pageAspect + frameW;
-                if (w > maxW) {
-                    w = maxW;
+                var aspectD = 0.707;
+                var pageAspect = aspectD;
+                h = maxHD;
+                w = (h - frameH) * pageAspect + frameW;
+                if (w > maxWD) {
+                    w = maxWD;
                     h = (w - frameW) / pageAspect + frameH;
                 }
-                if (h > maxH) h = maxH;
+                if (h > maxHD) h = maxHD;
                 w = Math.max(420, Math.round(w));
                 h = Math.max(360, Math.round(h));
             } else if (kind === "video" || kind === "gif") {
-                var aspect = mediaAspect > 0 ? mediaAspect : (16 / 9);
-                var padding = 40;
-                var maxW = Math.min(window.width - 120, 1100);
-                var maxH = Math.min(window.height - 140, 860);
-                var chromeH = 132;
-                var contentW = Math.max(320, Math.min(maxW - padding, (maxH - chromeH) * aspect));
-                w = contentW + padding;
-                h = contentW / aspect + chromeH;
+                var aspectV = (mediaAspect > 0 && isFinite(mediaAspect)) ? mediaAspect : (16 / 9);
+                if (aspectV < 0.25 || aspectV > 4) aspectV = 16 / 9;
+                var paddingV = 40;
+                var maxWV = Math.min(winW - 120, 1100);
+                var maxHV = Math.min(winH - 140, 860);
+                var chromeHV = 132;
+                var contentWV = Math.max(320, Math.min(maxWV - paddingV, (maxHV - chromeHV) * aspectV));
+                w = Math.round(contentWV + paddingV);
+                h = Math.round(contentWV / aspectV + chromeHV);
+                if (h > maxHV) {
+                    h = maxHV;
+                    contentWV = (h - chromeHV) * aspectV;
+                    w = Math.round(contentWV + paddingV);
+                }
             }
         }
+
         var offset = fixedMode ? 0 : ((idx % 8) * 28);
-        var px = Math.round((window.width - w) / 2 + offset);
-        var py = Math.round((window.height - h) / 2 + offset);
-        px = Math.max(10, Math.min(px, window.width - w - 10));
-        py = Math.max(10, Math.min(py, window.height - h - 10));
+        var px = Math.round((winW - w) / 2 + offset);
+        var py = Math.round((winH - h) / 2 + offset);
+        px = Math.max(10, Math.min(px, winW - w - 10));
+        py = Math.max(10, Math.min(py, winH - h - 10));
 
         if (!visible) {
             hasAnimOrigin = (ax !== undefined && ax !== null && ax >= 0);
@@ -554,33 +602,31 @@ LoafPopup {
             if (hasAnimOrigin) {
                 fromX = Math.round(ax + (aw > 0 ? aw / 2 : 0) - w / 2);
                 fromY = Math.round(ay + (ah > 0 ? ah / 2 : 0) - h / 2);
-                fromX = Math.max(10, Math.min(fromX, window.width - w - 10));
-                fromY = Math.max(10, Math.min(fromY, window.height - h - 10));
+                fromX = Math.max(10, Math.min(fromX, winW - w - 10));
+                fromY = Math.max(10, Math.min(fromY, winH - h - 10));
             }
-            animFromX = fromX;
-            animFromY = fromY;
             requestedX = px;
             requestedY = py;
             suppressReposition = true;
+
+            // Apply precomputed size before opening so anchor math and centering are correct.
+            if (needsSizeCalc) {
+                width = w;
+                height = h;
+            }
+
             x = fromX;
             y = fromY;
-            if (hasAnimOrigin && theme.animate) {
-                scale = 0.08;
-                opacity = 0.0;
-            } else {
-                scale = 0.15;
-                opacity = 0.0;
+            if (!theme.animate) {
+                scale = 1.0;
+                opacity = 1.0;
             }
             open();
-            if (hasAnimOrigin && theme.animate && !needsSizeCalc) {
+            if (hasAnimOrigin && theme.animate) {
                 openAnim.stop();
                 openAnim.toX = px;
                 openAnim.toY = py;
-                openAnim.toScale = 1.0;
-                openAnim.toOpacity = 1.0;
                 openAnim.start();
-            } else if (hasAnimOrigin && theme.animate && needsSizeCalc) {
-                pendingAnim = true;
             } else {
                 suppressReposition = false;
                 moveTo(px, py);
@@ -588,6 +634,10 @@ LoafPopup {
         } else if (fixedMode) {
             hasAnimOrigin = false;
             suppressReposition = false;
+            if (needsSizeCalc) {
+                width = w;
+                height = h;
+            }
             openAt(px, py);
         }
     }
