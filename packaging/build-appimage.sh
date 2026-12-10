@@ -19,8 +19,11 @@ case "$(uname -m)" in
 esac
 
 if [ -z "${VERSION:-}" ]; then
-    VERSION="$(grep -m1 '^version = ' "$DIR/Cargo.toml" | cut -d '"' -f2)"
-    VERSION="${VERSION:-0.3.0}"
+    VERSION="$(sed -n 's/^version = "\([^"]*\)"/\1/p' "$DIR/Cargo.toml" | head -n1)"
+fi
+if [ -z "$VERSION" ]; then
+    echo "Could not determine AppImage version from Cargo.toml or VERSION." >&2
+    exit 1
 fi
 
 BIN="$DIR/target/release/loaf"

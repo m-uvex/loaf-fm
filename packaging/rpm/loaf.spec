@@ -1,19 +1,19 @@
 # RPM spec for Loaf (Fedora / RHEL / openSUSE-compatible).
 #
-# Build from a source tarball (needs network access for crates.io unless the
-# crates are vendored):
-#   git archive --prefix=loaf-0.2.0/ -o ~/rpmbuild/SOURCES/loaf-0.2.0.tar.gz HEAD
-#   rpmbuild -ba packaging/rpm/loaf.spec
+# The package version comes from Cargo.toml. Pass it as loaf_version when
+# invoking rpmbuild directly; packaging/build-packages.sh does this automatically.
+#   VERSION=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)
+#   rpmbuild -ba --define "loaf_version $VERSION" packaging/rpm/loaf.spec
 #
 # Or package an already built binary (target/release/loaf) without
 # compiling again:
-#   rpmbuild -bb --define "_prebuilt 1" --define "_sourcedir $PWD" packaging/rpm/loaf.spec
+#   rpmbuild -bb --define "loaf_version $VERSION" --define "_prebuilt 1" --define "_sourcedir $PWD" packaging/rpm/loaf.spec
 
 %global debug_package %{nil}
 %define _prefix /usr
 
 Name:           loaf
-Version:        0.3.0
+Version:        %{loaf_version}
 Release:        1%{?dist}
 Summary:        Material 3 Expressive file manager built with Rust and Qt 6
 License:        MIT
