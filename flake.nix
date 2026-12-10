@@ -35,6 +35,22 @@
             qt6.wrapQtAppsHook
           ];
           RUSTFLAGS = "-C link-arg=-fuse-ld=mold";
+          qtWrapperArgs = [
+            "--prefix PATH : ${
+              pkgs.lib.makeBinPath (with pkgs; [
+                glib
+                udisks2
+                util-linux
+                e2fsprogs
+                dosfstools
+                exfatprogs
+                ntfs3g
+                btrfs-progs
+                xfsprogs
+                f2fs-tools
+              ])
+            }"
+          ];
           dontUseCmakeConfigure = true;
           dontUseNinjaBuild = true;
           dontUseNinjaInstall = true;

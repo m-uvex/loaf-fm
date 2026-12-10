@@ -12,21 +12,82 @@ LoafPopup {
     id: quickLook
     parent: Overlay.overlay
     modal: false
-    closePolicy: Popup.NoAutoClose
+    closePolicy: quickLook.fixedMode ? (Popup.CloseOnEscape | Popup.CloseOnPressOutside) : Popup.NoAutoClose
     onClosed: {
+        suppressReposition = false;
+        openAnim.stop();
         stopMedia();
         window.removeQuickLook(quickLook);
+    }
+
+    property bool hasAnimOrigin: false
+    property bool suppressReposition: false
+
+    function reposition() {
+        if (suppressReposition)
+            return;
+        var margin = 10;
+        var w = width > 0 ? width : (implicitWidth > 0 ? implicitWidth : 200);
+        var h = (typeof computeHeight === "function") ? computeHeight()
+            : (height > 0 ? height : (implicitHeight > 0 ? implicitHeight : 120));
+        var winW = winWidth();
+        var winH = winHeight();
+        var tx = requestedX;
+        var ty = requestedY;
+        if (tx + w > winW - margin)
+            tx = requestedX - w;
+        if (ty + h > winH - margin)
+            ty = requestedY - flipVerticalOffset - h;
+        tx = Math.max(margin, Math.min(tx, Math.max(margin, winW - w - margin)));
+        ty = Math.max(margin, Math.min(ty, Math.max(margin, winH - h - margin)));
+        x = tx;
+        y = ty;
     }
 
     transformOrigin: Item.Center
     scale: 0.15
     opacity: 0.0
 
+    Shortcut {
+        sequences: ["Return", "Enter"]
+        enabled: quickLook.visible
+            && (typeof window === "undefined" || !window || window.quickLook === quickLook)
+        onActivated: quickLook.openCurrent()
+    }
+
+    function openCurrent() {
+        if (!quickLook.sourcePath || quickLook.sourcePath.length === 0)
+            return;
+        if (quickLook.isFolder) {
+            var pane = (typeof window !== "undefined" && window && window.activePane) ? window.activePane : null;
+            if (pane && pane.engine) {
+                pane.engine.set_path(quickLook.sourcePath);
+                if (typeof window.showFiles === "function") window.showFiles();
+            }
+            quickLook.close();
+            return;
+        }
+        core.open_item(quickLook.sourcePath);
+        quickLook.close();
+    }
+
     enter: Transition {
         enabled: theme.animate
         ParallelAnimation {
-            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 240; easing.type: Easing.OutCubic }
-            NumberAnimation { property: "scale"; from: 0.15; to: 1.0; duration: 280; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
+            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "scale"; from: 0.08; to: 1.0; duration: 420; easing.type: Easing.OutBack; easing.overshoot: 1.8 }
+        }
+    }
+
+    ParallelAnimation {
+        id: openAnim
+        property real toX: 0
+        property real toY: 0
+        SpringAnimation { target: quickLook; property: "x"; to: openAnim.toX; spring: 4.0; damping: 0.23; mass: 1.0; epsilon: 0.5 }
+        SpringAnimation { target: quickLook; property: "y"; to: openAnim.toY; spring: 4.0; damping: 0.23; mass: 1.0; epsilon: 0.5 }
+        onFinished: {
+            quickLook.suppressReposition = false;
+            quickLook.moveTo(openAnim.toX, openAnim.toY);
         }
     }
 
@@ -40,6 +101,9 @@ LoafPopup {
 
     property var info: ({})
     property string sourcePath: ""
+    property string pendingPath: ""
+    property bool loading: false
+    property int loadToken: 0
     property bool imageFailed: false
     property real moveStartX: 0
     property real moveStartY: 0
@@ -50,6 +114,8 @@ LoafPopup {
     // Rendered once per open so scrolling never re-runs the highlighter.
     property string previewHtml: ""
     property var previewProperties: []
+
+    readonly property bool fixedMode: theme.quickLookMode === "fixed"
 
     readonly property bool isCode: info.language !== undefined
         && info.language !== "" && info.language !== "text"
@@ -90,10 +156,12 @@ LoafPopup {
         }
     }
 
-    function fitDocumentWindow() {
+    function fitDocumentWindow(recenter) {
         if (!isDocument) return;
-        var maxW = Math.min(window.width - 160, 1200);
-        var maxH = Math.min(window.height - 140, 860);
+        var winW = winWidth();
+        var winH = winHeight();
+        var maxW = Math.min(winW - 160, 1200);
+        var maxH = Math.min(winH - 140, 860);
         var frameW = 32;
         var frameH = 118; // header + divider + margins
         var aspect = docPageAspect > 0 ? docPageAspect : 0.707;
@@ -107,20 +175,32 @@ LoafPopup {
         if (h > maxH) h = maxH;
         width = Math.max(420, Math.round(w));
         height = Math.max(360, Math.round(h));
-        if (!visible)
-            openAt((window.width - width) / 2, (window.height - height) / 2);
+        var doRecenter = (recenter === undefined) ? true : recenter;
+        var cx = Math.round((winW - width) / 2);
+        var cy = Math.round((winH - height) / 2);
+        if (doRecenter && openAnim.running) {
+            openAnim.toX = cx;
+            openAnim.toY = cy;
+        } else if (doRecenter && !suppressReposition) {
+            if (!visible)
+                openAt(cx, cy);
+            else
+                moveTo(cx, cy);
+        }
     }
 
-    function fitMediaWindow() {
+    function fitMediaWindow(recenter) {
         if (!isPlayableMedia)
             return;
-        var aspect = mediaAspect > 0 ? mediaAspect : (16 / 9);
+        var winW = winWidth();
+        var winH = winHeight();
+        var aspect = isAudio ? 1 : (mediaAspect > 0 ? mediaAspect : (16 / 9));
         var padding = (quickLook.leftPadding || 0) + (quickLook.rightPadding || 0);
         if (padding < 20) padding = 40;
-        var maxW = Math.min(window.width - 120, 1100);
-        var maxH = Math.min(window.height - 140, 860);
-        var chromeH = 132;
-        var contentW = Math.max(320, Math.min(maxW - padding, (maxH - chromeH) * aspect));
+        var maxW = Math.min(winW - 120, isAudio ? 480 : 1100);
+        var maxH = Math.min(winH - 140, isAudio ? 560 : 860);
+        var chromeH = isAudio ? 150 : 132;
+        var contentW = Math.max(isAudio ? 280 : 320, Math.min(maxW - padding, (maxH - chromeH) * aspect));
         var w = contentW + padding;
         var h = contentW / aspect + chromeH;
         if (h > maxH) {
@@ -130,7 +210,15 @@ LoafPopup {
         }
         width = Math.round(w);
         height = Math.round(h);
-        moveTo(Math.round((window.width - width) / 2), Math.round((window.height - height) / 2));
+        var doRecenter = (recenter === undefined) ? true : recenter;
+        var cx = Math.round((winW - width) / 2);
+        var cy = Math.round((winH - height) / 2);
+        if (doRecenter && openAnim.running) {
+            openAnim.toX = cx;
+            openAnim.toY = cy;
+        } else if (doRecenter && !suppressReposition) {
+            moveTo(cx, cy);
+        }
     }
 
     function mediaIcon() {
@@ -203,6 +291,7 @@ LoafPopup {
         }
 
         Loader {
+            visible: !quickLook.fixedMode
             x: 12
             y: 0
             width: parent.width - 24
@@ -211,6 +300,7 @@ LoafPopup {
             onLoaded: item.fromTop = true
         }
         Loader {
+            visible: !quickLook.fixedMode
             x: 12
             y: parent.height - height
             width: parent.width - 24
@@ -219,6 +309,7 @@ LoafPopup {
             onLoaded: item.fromBottom = true
         }
         Loader {
+            visible: !quickLook.fixedMode
             x: 0
             y: 12
             width: 12
@@ -227,6 +318,7 @@ LoafPopup {
             onLoaded: item.fromLeft = true
         }
         Loader {
+            visible: !quickLook.fixedMode
             x: parent.width - width
             y: 12
             width: 12
@@ -235,6 +327,7 @@ LoafPopup {
             onLoaded: item.fromRight = true
         }
         Loader {
+            visible: !quickLook.fixedMode
             x: 0
             y: 0
             width: 14
@@ -243,6 +336,7 @@ LoafPopup {
             onLoaded: { item.fromLeft = true; item.fromTop = true; }
         }
         Loader {
+            visible: !quickLook.fixedMode
             x: parent.width - width
             y: 0
             width: 14
@@ -251,6 +345,7 @@ LoafPopup {
             onLoaded: { item.fromRight = true; item.fromTop = true; }
         }
         Loader {
+            visible: !quickLook.fixedMode
             x: 0
             y: parent.height - height
             width: 14
@@ -259,6 +354,7 @@ LoafPopup {
             onLoaded: { item.fromLeft = true; item.fromBottom = true; }
         }
         Loader {
+            visible: !quickLook.fixedMode
             x: parent.width - width
             y: parent.height - height
             width: 14
@@ -299,8 +395,10 @@ LoafPopup {
 
     function moveTo(px, py) {
         var margin = 10;
-        x = Math.max(margin, Math.min(px, window.width - width - margin));
-        y = Math.max(margin, Math.min(py, window.height - height - margin));
+        var winW = winWidth();
+        var winH = winHeight();
+        x = Math.max(margin, Math.min(px, winW - width - margin));
+        y = Math.max(margin, Math.min(py, winH - height - margin));
         requestedX = x;
         requestedY = y;
     }
@@ -313,8 +411,12 @@ LoafPopup {
     }
 
     function resizeFromEdges(fromLeft, fromRight, fromTop, fromBottom, dx, dy) {
-        var maxWidth = Math.max(1, window.width - 20);
-        var maxHeight = Math.max(1, window.height - 20);
+        if (fixedMode)
+            return;
+        var winW = winWidth();
+        var winH = winHeight();
+        var maxWidth = Math.max(1, winW - 20);
+        var maxHeight = Math.max(1, winH - 20);
         var minWidth = Math.min(360, maxWidth);
         var minHeight = Math.min(240, maxHeight);
         var newWidth = Math.max(minWidth, Math.min(maxWidth,
@@ -331,16 +433,31 @@ LoafPopup {
         moveTo(newX, newY);
     }
 
-    function loadPath(path) {
+    function clearPreviewState() {
         stopMedia();
-        sourcePath = path;
-        var raw = "{}";
+        imageFailed = false;
+        previewHtml = "";
+        previewProperties = [];
+        info = ({});
+        mediaAspect = 16 / 9;
+        aspectRetry.running = false;
+        aspectRetry.ticks = 0;
+        gifImage.source = "";
+        gifImage.currentFrame = 0;
+        mediaPlayer.source = "";
+        previewPlayer.source = "";
+    }
+
+    function applyPreview(raw, path) {
+        if (path !== sourcePath)
+            return;
+        var parsed = {};
         try {
-            raw = core.quick_look(path) || "{}";
+            parsed = JSON.parse(raw || "{}");
         } catch (e) {
-            raw = "{}";
+            parsed = {};
         }
-        info = JSON.parse(raw);
+        info = parsed;
         imageFailed = false;
         previewHtml = buildPreviewHtml();
         mediaAspect = isAudio ? 1 : (16 / 9);
@@ -357,21 +474,172 @@ LoafPopup {
         aspectRetry.running = isVideo;
         if (isPlayableMedia)
             fitMediaWindow();
-        if (isFolder)
-            folderGrid.positionViewAtBeginning();
         if (isDocument) {
             docTick = 0;
             docAspectLocked = false;
             docPageAspect = 0.707;
             fitDocumentWindow();
         }
+        if (isFolder)
+            folderGrid.positionViewAtBeginning();
+        loading = false;
+        if (!openAnim.running) {
+            suppressReposition = false;
+            Qt.callLater(function() {
+                if (quickLook.visible)
+                    quickLook.reposition();
+            });
+        }
     }
 
-    function showFor(path, instanceIndex) {
+    function loadPath(path) {
+        loadToken += 1;
+        sourcePath = path;
+        clearPreviewState();
+        loading = true;
+        core.request_quick_look(path);
+    }
+
+    function anchorOriginPoint(anchorX, anchorY, anchorW, anchorH, popupX, popupY, popupW, popupH) {
+        if (anchorX === undefined || anchorX === null || anchorX < 0)
+            return Qt.point(popupW / 2, popupH / 2);
+        var cx = anchorX + (anchorW > 0 ? anchorW / 2 : 0);
+        var cy = anchorY + (anchorH > 0 ? anchorH / 2 : 0);
+        var ox = Math.max(0, Math.min(popupW, cx - popupX));
+        var oy = Math.max(0, Math.min(popupH, cy - popupY));
+        return Qt.point(ox, oy);
+    }
+
+    function showFor(path, anchorX, anchorY, anchorW, anchorH, instanceIndex) {
+        var ax = anchorX;
+        var ay = anchorY;
+        var aw = anchorW;
+        var ah = anchorH;
+        var idx = instanceIndex === undefined ? 0 : instanceIndex;
+        // Legacy call: showFor(path, instanceIndex)
+        if (arguments.length === 2 && typeof anchorX === "number") {
+            ax = -1;
+            ay = -1;
+            aw = 0;
+            ah = 0;
+            idx = anchorX;
+        }
         loadPath(path);
-        var offset = (instanceIndex % 8) * 28;
-        if (!visible)
-            openAt((window.width - width) / 2 + offset, (window.height - height) / 2 + offset);
+        var w = width > 0 ? width : implicitWidth;
+        var h = height > 0 ? height : implicitHeight;
+        var winW = winWidth();
+        var winH = winHeight();
+
+        function guessKind(p) {
+            var ext = p.substring(p.lastIndexOf(".") + 1).toLowerCase();
+            if (["mp3", "flac", "ogg", "wav", "m4a", "aac", "opus", "m4b"].includes(ext)) return "audio";
+            if (["mp4", "webm", "mkv", "mov", "avi", "flv", "wmv", "m4v"].includes(ext)) return "video";
+            if (["gif"].includes(ext)) return "gif";
+            if (["pdf"].includes(ext)) return "document";
+            return "unknown";
+        }
+        var kind = guessKind(path);
+        var needsSizeCalc = (kind === "audio" || kind === "document" || kind === "video" || kind === "gif");
+        if (needsSizeCalc) {
+            if (kind === "audio") {
+                var aspectA = 1;
+                var paddingA = 40;
+                var maxWA = Math.min(winW - 120, 480);
+                var maxHA = Math.min(winH - 140, 560);
+                var chromeHA = 150;
+                var contentWA = Math.max(280, Math.min(maxWA - paddingA, (maxHA - chromeHA) * aspectA));
+                w = Math.round(contentWA + paddingA);
+                h = Math.round(contentWA / aspectA + chromeHA);
+                if (h > maxHA) {
+                    h = maxHA;
+                    contentWA = (h - chromeHA) * aspectA;
+                    w = Math.round(contentWA + paddingA);
+                }
+            } else if (kind === "document") {
+                var maxWD = Math.min(winW - 160, 1200);
+                var maxHD = Math.min(winH - 140, 860);
+                var frameW = 32;
+                var frameH = 118;
+                var aspectD = 0.707;
+                var pageAspect = aspectD;
+                h = maxHD;
+                w = (h - frameH) * pageAspect + frameW;
+                if (w > maxWD) {
+                    w = maxWD;
+                    h = (w - frameW) / pageAspect + frameH;
+                }
+                if (h > maxHD) h = maxHD;
+                w = Math.max(420, Math.round(w));
+                h = Math.max(360, Math.round(h));
+            } else if (kind === "video" || kind === "gif") {
+                var aspectV = (mediaAspect > 0 && isFinite(mediaAspect)) ? mediaAspect : (16 / 9);
+                if (aspectV < 0.25 || aspectV > 4) aspectV = 16 / 9;
+                var paddingV = 40;
+                var maxWV = Math.min(winW - 120, 1100);
+                var maxHV = Math.min(winH - 140, 860);
+                var chromeHV = 132;
+                var contentWV = Math.max(320, Math.min(maxWV - paddingV, (maxHV - chromeHV) * aspectV));
+                w = Math.round(contentWV + paddingV);
+                h = Math.round(contentWV / aspectV + chromeHV);
+                if (h > maxHV) {
+                    h = maxHV;
+                    contentWV = (h - chromeHV) * aspectV;
+                    w = Math.round(contentWV + paddingV);
+                }
+            }
+        }
+
+        var offset = fixedMode ? 0 : ((idx % 8) * 28);
+        var px = Math.round((winW - w) / 2 + offset);
+        var py = Math.round((winH - h) / 2 + offset);
+        px = Math.max(10, Math.min(px, winW - w - 10));
+        py = Math.max(10, Math.min(py, winH - h - 10));
+
+        if (!visible) {
+            hasAnimOrigin = (ax !== undefined && ax !== null && ax >= 0);
+            var fromX = px;
+            var fromY = py;
+            if (hasAnimOrigin) {
+                fromX = Math.round(ax + (aw > 0 ? aw / 2 : 0) - w / 2);
+                fromY = Math.round(ay + (ah > 0 ? ah / 2 : 0) - h / 2);
+                fromX = Math.max(10, Math.min(fromX, winW - w - 10));
+                fromY = Math.max(10, Math.min(fromY, winH - h - 10));
+            }
+            requestedX = px;
+            requestedY = py;
+            suppressReposition = true;
+
+            // Apply precomputed size before opening so anchor math and centering are correct.
+            if (needsSizeCalc) {
+                width = w;
+                height = h;
+            }
+
+            x = fromX;
+            y = fromY;
+            if (!theme.animate) {
+                scale = 1.0;
+                opacity = 1.0;
+            }
+            open();
+            if (hasAnimOrigin && theme.animate) {
+                openAnim.stop();
+                openAnim.toX = px;
+                openAnim.toY = py;
+                openAnim.start();
+            } else {
+                suppressReposition = false;
+                moveTo(px, py);
+            }
+        } else if (fixedMode) {
+            hasAnimOrigin = false;
+            suppressReposition = false;
+            if (needsSizeCalc) {
+                width = w;
+                height = h;
+            }
+            openAt(px, py);
+        }
     }
 
     function resolveNoteLink(target) {
@@ -394,8 +662,8 @@ LoafPopup {
         for (var i = 0; i < candidates.length; i++) {
             var p = candidates[i];
             try {
-                if (core.quick_look(p)) {
-                    var infoRaw = core.quick_look(p);
+                var infoRaw = core.quick_look(p);
+                if (infoRaw) {
                     var q = JSON.parse(infoRaw || "{}");
                     if (q.kind && q.kind !== "none")
                         return p;
@@ -1077,6 +1345,14 @@ LoafPopup {
         return escapeHtml(text).replace(/\n/g, "<br>");
     }
 
+    Connections {
+        target: core
+        function onQuick_look_ready(path, json) {
+            if (path === quickLook.sourcePath)
+                quickLook.applyPreview(json, path);
+        }
+    }
+
     MediaPlayer {
         id: mediaPlayer
         source: ""
@@ -1163,6 +1439,7 @@ LoafPopup {
                 DragHandler {
                     target: null
                     acceptedButtons: Qt.LeftButton
+                    enabled: !quickLook.fixedMode
                     onActiveChanged: {
                         if (active) {
                             quickLook.raiseToFront();
@@ -1175,7 +1452,7 @@ LoafPopup {
                             quickLook.moveTo(quickLook.moveStartX + translation.x, quickLook.moveStartY + translation.y);
                     }
                 }
-                HoverHandler { cursorShape: Qt.SizeAllCursor }
+                HoverHandler { cursorShape: quickLook.fixedMode ? Qt.ArrowCursor : Qt.SizeAllCursor }
             }
 
             LoafSegmented {

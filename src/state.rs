@@ -211,6 +211,7 @@ pub const ADMIN_SETTINGS_ALLOWLIST: &[&str] = &[
     "openFolderMode",
     "dragAction",
     "archiveOpenAction",
+    "quickLookMode",
     "showAdvancedArchives",
     "searchContents",
     "disabledMenuItems",

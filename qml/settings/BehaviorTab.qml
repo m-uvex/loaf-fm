@@ -23,6 +23,7 @@ ColumnLayout {
     readonly property bool matchOpenDirs: matches("open folders directories navigation split view new tab current view")
     readonly property bool matchClickToOpen: matches("click to open single click double click behavior folder file")
     readonly property bool matchArchives: matches("open archives zip tar 7z enter extract browse default app")
+    readonly property bool matchQuickLook: matches("quick look preview space floating fixed window single popup position")
     readonly property bool matchNewWindow: matches("open in new window instance running tab folders")
     readonly property bool matchDrag: matches("left click drag action selection box pan scroll view rubberband marquee mouse")
     readonly property bool matchScrollStrength: matches("scroll scrolling speed strength wheel touchpad mouse sensitivity")
@@ -30,7 +31,7 @@ ColumnLayout {
     readonly property bool matchSession: matches("session restore tabs remember last folder window startup launch")
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchOpenDirs ? 1 : 0) + (matchClickToOpen ? 1 : 0) + (matchArchives ? 1 : 0) + (matchNewWindow ? 1 : 0) + (matchDrag ? 1 : 0) + (matchScrollStrength ? 1 : 0) + (matchRename ? 1 : 0) + (matchSession ? 1 : 0))
+        ? ((matchOpenDirs ? 1 : 0) + (matchClickToOpen ? 1 : 0) + (matchArchives ? 1 : 0) + (matchQuickLook ? 1 : 0) + (matchNewWindow ? 1 : 0) + (matchDrag ? 1 : 0) + (matchScrollStrength ? 1 : 0) + (matchRename ? 1 : 0) + (matchSession ? 1 : 0))
         : 0
 
     Layout.fillWidth: true
@@ -38,7 +39,7 @@ ColumnLayout {
 
     // Opening: what a click or Enter does
     SettingCard {
-        visible: root.matchOpenDirs || root.matchClickToOpen || root.matchArchives || root.matchNewWindow
+        visible: root.matchOpenDirs || root.matchClickToOpen || root.matchArchives || root.matchQuickLook || root.matchNewWindow
         title: qsTr("Opening")
         subtitle: qsTr("How folders, files and archives open")
         icon: "folder-open"
@@ -98,7 +99,26 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { visible: (root.matchOpenDirs || root.matchClickToOpen || root.matchArchives) && root.matchNewWindow }
+        SettingDivider { visible: (root.matchOpenDirs || root.matchClickToOpen || root.matchArchives) && root.matchQuickLook }
+
+        SettingRow {
+            visible: root.matchQuickLook
+            icon: "eye"
+            title: qsTr("Quick Look")
+            subtitle: qsTr("Floating windows can be moved and opened in multiples")
+
+            LoafSegmented {
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
+                options: [
+                    { value: "floating", label: qsTr("Floating"), shortLabel: qsTr("Float"), icon: "app-window" },
+                    { value: "fixed", label: qsTr("Fixed"), shortLabel: qsTr("Fixed"), icon: "square" }
+                ]
+                value: theme.quickLookMode
+                onSelected: function(v) { theme.quickLookMode = v; }
+            }
+        }
+
+        SettingDivider { visible: (root.matchOpenDirs || root.matchClickToOpen || root.matchArchives || root.matchQuickLook) && root.matchNewWindow }
 
         SettingRow {
             visible: root.matchNewWindow

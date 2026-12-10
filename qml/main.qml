@@ -368,7 +368,22 @@ ApplicationWindow {
     readonly property var rmbDropMenu: rmbDropMenuLoader.item
     readonly property var viewMenu: viewMenuLoader.item
 
-    function openQuickLook(path) {
+    function openQuickLook(path, anchor) {
+        if (theme.quickLookMode === "fixed") {
+            var existing = quickLook;
+            if (existing) {
+                var keep = [existing];
+                for (var i = 0; i < quickLooks.length; ++i) {
+                    if (quickLooks[i] !== existing) {
+                        quickLooks[i].close();
+                    }
+                }
+                quickLooks = keep;
+                window.activateQuickLook(existing);
+                existing.showFor(path, anchor ? anchor.x : -1, anchor ? anchor.y : -1, anchor ? anchor.w : 0, anchor ? anchor.h : 0, 0);
+                return;
+            }
+        }
         var preview = quickLookComponent.createObject(window.contentItem);
         if (!preview) {
             console.error("Could not create Quick Look preview");
@@ -378,7 +393,7 @@ ApplicationWindow {
         previews.push(preview);
         quickLooks = previews;
         window.activateQuickLook(preview);
-        preview.showFor(path, previews.length - 1);
+        preview.showFor(path, anchor ? anchor.x : -1, anchor ? anchor.y : -1, anchor ? anchor.w : 0, anchor ? anchor.h : 0, previews.length - 1);
     }
     function activateQuickLook(preview) {
         var previews = quickLooks.slice();
@@ -403,8 +418,10 @@ ApplicationWindow {
         preview.destroy();
     }
     function cloneQuickLook() {
+        if (theme.quickLookMode === "fixed")
+            return;
         if (quickLook && quickLook.visible)
-            window.previewItem(quickLook.sourcePath);
+            window.openQuickLook(quickLook.sourcePath, window.currentPreviewAnchor());
     }
     function closeQuickLook() {
         if (quickLook && quickLook.visible)
@@ -566,6 +583,20 @@ ApplicationWindow {
     }
 
     Connections {
+        target: theme
+        function onQuickLookModeChanged() {
+            if (theme.quickLookMode !== "fixed")
+                return;
+            var keep = quickLook;
+            var previews = quickLooks.slice();
+            for (var i = 0; i < previews.length; ++i) {
+                if (previews[i] && previews[i] !== keep)
+                    previews[i].close();
+            }
+        }
+    }
+
+    Connections {
         target: nativeBridge
         function onClipboardChanged() {
             window.mtpClipboardPaths = [];
@@ -664,7 +695,7 @@ ApplicationWindow {
         } else if (pane.engine.location_kind === "mtp") {
             core.open_item(item.path);
         } else if (pane.engine.location_kind === "trash") {
-            openQuickLook(item.path);
+            openQuickLook(item.path, window.currentPreviewAnchor());
         } else if (core.is_archive_file(item.path) && theme.archiveOpenAction === "extract") {
             core.extract(item.path, true, "");
         } else if (theme.browseArchives && theme.archiveOpenAction === "browse" && core.is_archive_file(item.path)) {
@@ -835,22 +866,39 @@ ApplicationWindow {
         window.openLazy(inputModalLoader, "showNewFolder", []);
     }
 
+    function currentPreviewAnchor() {
+        if (activePane && activePane.previewAnchor)
+            return activePane.previewAnchor();
+        return null;
+    }
+
     function previewItem(path) {
+        var anchor = window.currentPreviewAnchor();
         if (path.indexOf("mtp:") === 0) core.preview_mtp(path);
-        else openQuickLook(path);
+        else openQuickLook(path, anchor);
     }
 
     property bool spaceHeldForQuickLook: false
+    property double spacePressedAt: 0
 
     function toggleQuickLook() {
+        var paths = selectedPaths();
+        var path = paths.length > 0 ? (activePane.cursorPath || paths[paths.length - 1]) : "";
         if (quickLook && quickLook.visible) {
+            // Same file: toggle off. Different file in floating: open another.
+            if (path.length > 0 && quickLook.sourcePath !== path) {
+                if (theme.quickLookMode === "fixed") {
+                    window.previewItem(path);
+                    return;
+                }
+                window.previewItem(path);
+                return;
+            }
             quickLook.close();
             return;
         }
-        var paths = selectedPaths();
-        if (paths.length === 0)
+        if (path.length === 0)
             return;
-        var path = activePane.cursorPath || paths[paths.length - 1];
         window.previewItem(path);
     }
     function saveCurrentTab() {
@@ -1310,7 +1358,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: theme.shortcutFor("cloneQuickLook")
-        enabled: quickLooks.length > 0 && !window.anyModalOpen
+        enabled: quickLooks.length > 0 && !window.anyModalOpen && theme.quickLookMode !== "fixed"
         onActivated: window.cloneQuickLook()
     }
     Shortcut {
@@ -1510,7 +1558,7 @@ ApplicationWindow {
             }
         }
         onNotify: function(kind, text) { window.toast(kind, text); }
-        onMtp_preview_ready: function(path) { openQuickLook(path); }
+        onMtp_preview_ready: function(path) { openQuickLook(path, window.currentPreviewAnchor()); }
         onOperation_finished: function(kind, ok, resultJson) {
             var r = null;
             try { r = JSON.parse(resultJson); } catch (e) { r = null; }
@@ -3399,7 +3447,7 @@ ApplicationWindow {
         }
         if (kind === "trash") {
             m.push({ text: qsTr("Restore"), icon: "arrow-counter-clockwise", action: function() { core.restore_items(JSON.stringify(paths)); pane.clearSelection(); } });
-            m.push({ text: qsTr("Preview"), icon: "eye", shortcut: "Space", action: function() { openQuickLook(item.path); } });
+            m.push({ text: qsTr("Preview"), icon: "eye", shortcut: "Space", action: function() { openQuickLook(item.path, window.currentPreviewAnchor()); } });
             m.push({ text: qsTr("Delete Permanently"), icon: "trash", danger: true, separatorBefore: true, shortcut: "Del", action: function() { window.deleteSelection(); } });
             m.push({ text: qsTr("Properties"), icon: "info", separatorBefore: true, action: function() { window.showProperties(paths); } });
             if (m.length === 0)
@@ -3461,7 +3509,7 @@ ApplicationWindow {
                 m.push({ text: qsTr("Extract to Folder"), icon: "folder-plus", itemKey: "extract", action: function() { core.extract(item.path, true, ""); } });
             }
         }
-        m.push({ text: qsTr("Quick Look"), icon: "eye", shortcut: "Space", itemKey: "quick_look", action: function() { openQuickLook(item.path); } });
+        m.push({ text: qsTr("Quick Look"), icon: "eye", shortcut: "Space", itemKey: "quick_look", action: function() { openQuickLook(item.path, window.currentPreviewAnchor()); } });
         if (!inArchive) {
             var termDir = item.is_dir ? item.path : (item.parent_path || pane.engine.current_path);
             m.push({ text: qsTr("Open in Terminal"), icon: "terminal", itemKey: "terminal", action: function() { core.open_terminal(termDir); } });
@@ -4235,6 +4283,19 @@ ApplicationWindow {
     // One shared hover tooltip for the whole app (see components/LoafTooltip.qml).
     LoafTooltip { id: tooltip }
     Component { id: quickLookComponent; QuickLook {} }
+
+    Timer {
+        interval: 1200
+        repeat: false
+        running: true
+        onTriggered: {
+            if (window.quickLooks.length > 0)
+                return;
+            var warm = quickLookComponent.createObject(window.contentItem);
+            if (warm)
+                warm.destroy();
+        }
+    }
     // Rarely used dialogs: unloaded again a moment after they close so their
     // item trees (and bindings) don't stay alive for the rest of the session.
     Loader {

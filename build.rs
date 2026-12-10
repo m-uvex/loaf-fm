@@ -153,6 +153,8 @@ fn main() {
             .qml_file("qml/IconPickerDialog.qml")
             .qml_file("qml/BatchRenameDialog.qml")
             .qml_file("qml/FlashImageDialog.qml")
+            .qml_file("qml/FormatDriveDialog.qml")
+            .qml_file("qml/BtrfsDialog.qml")
             .qml_file("qml/ConflictDialog.qml")
             .qml_file("qml/ShareLinkDialog.qml")
             .qml_file("qml/UpdateNotesDialog.qml")

@@ -9,12 +9,11 @@ pkgname=loaf-fm-nightly-bin
 pkgver=0.3.0.nightly.20261110
 pkgrel=1
 pkgdesc="Material 3 Expressive File Manager built with Qt6 Quick and Rust (nightly binary)"
-arch=('x86_64')
+arch=('x86_64' 'aarch64')
 url="https://github.com/m-uvex/loaf-fm"
 license=('MIT')
-depends=('glibc' 'libgcc' 'libstdc++' 'qt6-base' 'qt6-declarative' 'qt6-5compat' 'qt6-svg' 'qt6-wayland' 'hicolor-icon-theme' 'gvfs' 'gvfs-smb')
+depends=('glibc' 'libgcc' 'libstdc++' 'qt6-base' 'qt6-declarative' 'qt6-5compat' 'qt6-svg' 'qt6-wayland' 'hicolor-icon-theme' 'gvfs' 'gvfs-smb' 'udisks2' 'glib2' 'util-linux' 'e2fsprogs' 'dosfstools' 'exfatprogs' 'ntfs-3g' 'btrfs-progs' 'xfsprogs' 'f2fs-tools')
 optdepends=('7zip: zip/7z/rar/iso and encrypted archives'
-            'udisks2: mount, eject and unlock drives'
             'ffmpegthumbnailer: video thumbnails'
             'xdg-utils: open files with their default application'
             'libsecret: remember encrypted drive passphrases'
@@ -26,6 +25,8 @@ options=('!strip')
 # so the checksum cannot be pinned.
 source_x86_64=("loaf-nightly-$CARCH.pkg.tar.zst::https://github.com/m-uvex/loaf-fm/releases/download/nightly/loaf-nightly-x86_64.pkg.tar.zst")
 sha256sums_x86_64=('SKIP')
+source_aarch64=("loaf-nightly-$CARCH.pkg.tar.zst::https://github.com/m-uvex/loaf-fm/releases/download/nightly/loaf-nightly-aarch64.pkg.tar.zst")
+sha256sums_aarch64=('SKIP')
 
 noextract=("loaf-nightly-$CARCH.pkg.tar.zst")
 

@@ -16,7 +16,7 @@ env:
 jobs:
   build-and-test-nightly:
     name: Build & Verify Nightly
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
 
     outputs:
       commit: ${{ steps.find_commit.outputs.commit }}
@@ -197,16 +197,16 @@ jobs:
             curl -sSL https://raw.githubusercontent.com/m-uvex/loaf-fm/main/install.sh | bash -s -- --nightly
             ```
 
-            **Manual install** — pick your package (x86_64):
+            **Manual install** — pick the package matching your CPU architecture:
 
-            | Platform | Asset | Install |
+            | Platform | x86_64 asset | ARM64 asset |
             |---|---|---|
-            | Debian / Ubuntu / Mint | `loaf_nightly_amd64.deb` | `sudo apt install ./loaf_nightly_amd64.deb` |
-            | Fedora / RHEL / openSUSE | `loaf-nightly.x86_64.rpm` | `sudo dnf install ./loaf-nightly.x86_64.rpm` |
-            | Arch / Manjaro / CachyOS | `loaf-nightly-x86_64.pkg.tar.zst` | `sudo pacman -U ./loaf-nightly-x86_64.pkg.tar.zst` |
-            | Anywhere (AppImage) | `Loaf-nightly-x86_64.AppImage` | `chmod +x Loaf-nightly-x86_64.AppImage && ./Loaf-nightly-x86_64.AppImage` |
-            | Portable tarball | `loaf-nightly-linux-x86_64.tar.gz` | `tar -xzf loaf-nightly-linux-x86_64.tar.gz && ./loaf-v*/bin/loaf` |
-            | Raw binary | `loaf-nightly-linux-x86_64` | `chmod +x loaf-nightly-linux-x86_64 && ./loaf-nightly-linux-x86_64` |
+            | Debian / Ubuntu / Mint | `loaf_nightly_amd64.deb` | `loaf_nightly_arm64.deb` |
+            | Fedora / RHEL / openSUSE | `loaf-nightly.x86_64.rpm` | `loaf-nightly.aarch64.rpm` |
+            | Arch / Manjaro / CachyOS | `loaf-nightly-x86_64.pkg.tar.zst` | `loaf-nightly-aarch64.pkg.tar.zst` |
+            | AppImage | `Loaf-nightly-x86_64.AppImage` | `Loaf-nightly-aarch64.AppImage` |
+            | Portable tarball | `loaf-nightly-linux-x86_64.tar.gz` | `loaf-nightly-linux-aarch64.tar.gz` |
+            | Raw binary | `loaf-nightly-linux-x86_64` | `loaf-nightly-linux-aarch64` |
 
             **AUR** (community-maintained):
 
@@ -266,3 +266,83 @@ jobs:
 
       - name: Build Nix Package
         run: nix build .#packages.x86_64-linux.default --print-build-logs
+
+  build-arm64-nightly:
+    name: Build & Publish ARM64 Nightly
+    needs: build-and-test-nightly
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout verified commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build-and-test-nightly.outputs.commit }}
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Qt6 and packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake ninja-build mold pkg-config \
+            qt6-base-dev qt6-declarative-dev qt6-multimedia-dev qt6-l10n-tools \
+            libqt6quick6 qml6-module-qtqml qml6-module-qtqml-workerscript \
+            qml6-module-qtquick qml6-module-qt5compat-graphicaleffects \
+            qml6-module-qtmultimedia qml6-module-qtquick-controls \
+            qml6-module-qtquick-layouts qml6-module-qtquick-templates \
+            qml6-module-qtquick-shapes qml6-module-qtquick-window \
+            qml6-module-qtquick-dialogs libgl1-mesa-dev libgl1-mesa-dri \
+            libxkbcommon-dev libvulkan-dev libfuse2 desktop-file-utils \
+            rpm dpkg-dev zstd dbus xvfb
+          echo "LRELEASE=/usr/lib/qt6/bin/lrelease" >> "$GITHUB_ENV"
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Verify ARM64 startup
+        run: dbus-run-session -- timeout 90s python3 scripts/smoke_ready.py ./target/release/loaf /tmp
+
+      - name: Build distribution packages
+        run: bash packaging/build-packages.sh
+
+      - name: Build standalone AppImage
+        run: bash packaging/build-appimage.sh
+
+      - name: Stage canonical ARM64 nightly assets
+        run: |
+          cd packaging/dist
+          DEB_FILE=$(ls -1 loaf_*_arm64.deb | head -n1)
+          RPM_FILE=$(ls -1 loaf-*.aarch64.rpm | head -n1)
+          PKG_FILE=$(ls -1 loaf-*-aarch64.pkg.tar.zst | head -n1)
+          TAR_FILE=$(ls -1 loaf-*-linux-aarch64.tar.gz | head -n1)
+          BIN_FILE=$(ls -1 loaf-v*-linux-aarch64 | head -n1)
+          APPIMAGE_FILE=$(ls -1 Loaf-*-aarch64.AppImage | head -n1)
+
+          cp -f "$DEB_FILE" loaf_nightly_arm64.deb
+          cp -f "$RPM_FILE" loaf-nightly.aarch64.rpm
+          cp -f "$PKG_FILE" loaf-nightly-aarch64.pkg.tar.zst
+          cp -f "$TAR_FILE" loaf-nightly-linux-aarch64.tar.gz
+          cp -f "$BIN_FILE" loaf-nightly-linux-aarch64
+          cp -f "$APPIMAGE_FILE" Loaf-nightly-aarch64.AppImage
+
+          sha256sum loaf_nightly_arm64.deb loaf-nightly.aarch64.rpm \
+            loaf-nightly-aarch64.pkg.tar.zst loaf-nightly-linux-aarch64.tar.gz \
+            loaf-nightly-linux-aarch64 Loaf-nightly-aarch64.AppImage \
+            > SHA256SUMS-aarch64
+
+      - name: Publish ARM64 nightly assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload nightly \
+            packaging/dist/loaf_nightly_arm64.deb \
+            packaging/dist/loaf-nightly.aarch64.rpm \
+            packaging/dist/loaf-nightly-aarch64.pkg.tar.zst \
+            packaging/dist/loaf-nightly-linux-aarch64.tar.gz \
+            packaging/dist/loaf-nightly-linux-aarch64 \
+            packaging/dist/Loaf-nightly-aarch64.AppImage \
+            packaging/dist/SHA256SUMS-aarch64 \
+            --clobber

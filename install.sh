@@ -88,12 +88,21 @@ check_nixos() {
 }
 
 detect_arch() {
-    ARCH="$(uname -m)"
-    case "$ARCH" in
-        x86_64|amd64)  BINARY_ARCH="x86_64"; DEB_ARCH="amd64" ;;
-        aarch64|arm64) BINARY_ARCH="aarch64"; DEB_ARCH="arm64" ;;
+    local machine_arch
+    machine_arch="$(uname -m)"
+    case "$machine_arch" in
+        x86_64|amd64)
+            ARCH="x86_64"
+            BINARY_ARCH="x86_64"
+            DEB_ARCH="amd64"
+            ;;
+        aarch64|arm64)
+            ARCH="aarch64"
+            BINARY_ARCH="aarch64"
+            DEB_ARCH="arm64"
+            ;;
         *)
-            echo -e "${RED}Error: Unsupported architecture: $ARCH${RESET}"
+            echo -e "${RED}Error: Unsupported architecture: $machine_arch${RESET}"
             exit 1
             ;;
     esac
@@ -280,9 +289,33 @@ install_gvfs_smb() {
     esac
 }
 
+install_drive_tools() {
+    echo -e "${CYAN}[*] Installing drive management and formatting support...${RESET}"
+    case "$PKG_FAMILY" in
+        deb)
+            as_root apt-get update -qq || true
+            as_root apt-get install -y udisks2 libglib2.0-bin util-linux e2fsprogs dosfstools exfatprogs ntfs-3g btrfs-progs xfsprogs f2fs-tools
+            ;;
+        pacman)
+            as_root pacman -S --needed --noconfirm udisks2 glib2 util-linux e2fsprogs dosfstools exfatprogs ntfs-3g btrfs-progs xfsprogs f2fs-tools
+            ;;
+        rpm)
+            if [ "$RPM_FRONTEND" = "zypper" ]; then
+                as_root zypper --non-interactive install udisks2 glib2 glib2-tools util-linux e2fsprogs dosfstools exfatprogs ntfs-3g btrfs-progs xfsprogs f2fs-tools
+            else
+                as_root dnf install -y udisks2 glib2 util-linux e2fsprogs dosfstools exfatprogs ntfs-3g btrfs-progs xfsprogs f2fs-tools
+            fi
+            ;;
+        *)
+            echo -e "${AMBER}[!] Install udisks2, glib2 (gdbus), and filesystem tools manually to format drives.${RESET}"
+            ;;
+    esac
+}
+
 install_from_tree() {
     local tree="$1"
     install_gvfs_smb
+    install_drive_tools
     echo -e "${CYAN}[*] Installing files into $PREFIX...${RESET}"
     mkdir -p "$PREFIX/bin" "$PREFIX/share/applications" "$PREFIX/share/icons/hicolor"
 
@@ -387,6 +420,7 @@ do_install() {
     if [ "${FORCE_APPIMAGE:-0}" -eq 1 ]; then
         if download_asset "$WORKDIR" appimage; then
             install_gvfs_smb
+            install_drive_tools
             mkdir -p "$PREFIX/bin"
             install -m 755 "$ASSET_FILE" "$PREFIX/bin/loaf"
             installed=1

@@ -7,15 +7,14 @@ pkgname=loaf-fm-nightly-git
 pkgver=0.3.0.r20.gaad33b3
 pkgrel=1
 pkgdesc="Material 3 Expressive File Manager built with Qt6 Quick and Rust (nightly git build)"
-arch=('x86_64')
+arch=('x86_64' 'aarch64')
 url="https://github.com/m-uvex/loaf-fm"
 license=('MIT')
-depends=('qt6-base' 'qt6-declarative' 'qt6-5compat' 'qt6-svg' 'qt6-wayland' 'glibc' 'gcc-libs' 'hicolor-icon-theme' 'gvfs' 'gvfs-smb')
+depends=('qt6-base' 'qt6-declarative' 'qt6-5compat' 'qt6-svg' 'qt6-wayland' 'glibc' 'gcc-libs' 'hicolor-icon-theme' 'gvfs' 'gvfs-smb' 'udisks2' 'glib2' 'util-linux' 'e2fsprogs' 'dosfstools' 'exfatprogs' 'ntfs-3g' 'btrfs-progs' 'xfsprogs' 'f2fs-tools')
 makedepends=('git' 'cargo' 'rust' 'cmake' 'ninja' 'pkgconf' 'clang')
 # GCC LTO objects from the cxx-qt C++ side can't be linked by rustc
 options=('!lto')
 optdepends=('7zip: zip/7z/rar/iso and encrypted archives'
-            'udisks2: mount, eject and unlock drives'
             'ffmpegthumbnailer: video thumbnails'
             'xdg-utils: open files with their default application'
             'libsecret: remember encrypted drive passphrases'

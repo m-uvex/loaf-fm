@@ -16,6 +16,7 @@ finish-args:
   - --filesystem=/mnt
   - --talk-name=org.freedesktop.Notifications
   - --talk-name=org.freedesktop.UDisks2
+  - --system-talk-name=org.freedesktop.UDisks2
   - --talk-name=org.freedesktop.FileManager1
   - --talk-name=org.freedesktop.secrets
   - --own-name=org.freedesktop.FileManager1

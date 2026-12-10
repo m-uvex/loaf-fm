@@ -524,6 +524,52 @@ Item {
         return paneEngine.view_mode === "list";
     }
 
+    function previewAnchor() {
+        var target = Overlay.overlay;
+        var idx = pane.cursorPath ? paneEngine.row_of(pane.cursorPath) : -1;
+        if (idx < 0 && paneEngine.item_count > 0)
+            idx = 0;
+        if (idx < 0) {
+            var center = pane.mapToItem(target, pane.width / 2, pane.height / 2);
+            return { x: center.x - 60, y: center.y - 40, w: 120, h: 80 };
+        }
+
+        if (isList() && typeof listView !== "undefined" && listView) {
+            var rowH = pane.listRowH;
+            var ly = idx * (rowH + listView.spacing) - listView.contentY;
+            var pt = listView.mapToItem(target, 40, ly);
+            return { x: pt.x, y: pt.y, w: Math.min(listView.width - 80, 480), h: rowH };
+        }
+
+        if (isGroupedGrid() && typeof groupedListView !== "undefined" && groupedListView) {
+            var m = groupedFileToVisual[idx];
+            if (m) {
+                var row = groupedRows[m.visualRow];
+                if (row) {
+                    var cw = pane.cellW;
+                    var ch = pane.cellH;
+                    var gx = m.col * cw + 4;
+                    var gy = row.y + 4 - groupedListView.contentY;
+                    var gpt = groupedListView.mapToItem(target, gx, gy);
+                    return { x: gpt.x, y: gpt.y, w: Math.max(40, cw - 8), h: Math.max(40, ch - 8) };
+                }
+            }
+        }
+
+        if (typeof gridView !== "undefined" && gridView) {
+            var c = cols();
+            var row = Math.floor(idx / c);
+            var col = idx % c;
+            var gx = col * gridView.cellWidth - gridView.contentX;
+            var gy = row * gridView.cellHeight - gridView.contentY;
+            var gpt = gridView.mapToItem(target, gx, gy);
+            return { x: gpt.x, y: gpt.y, w: gridView.cellWidth, h: gridView.cellHeight };
+        }
+
+        var fallback = pane.mapToItem(target, pane.width / 2, pane.height / 2);
+        return { x: fallback.x - 60, y: fallback.y - 40, w: 120, h: 80 };
+    }
+
     // Grid shift-selection is rectangular (the item directly underneath),
     // list shift-selection is a contiguous range.
     function rangeSelect(fromRow, toRow) {
