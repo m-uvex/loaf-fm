@@ -1,4 +1,5 @@
 # RPM spec for Loaf (Fedora / RHEL / openSUSE-compatible).
+# Baker's note: without dependencies, this is just dough.
 #
 # The package version comes from Cargo.toml. Pass it as loaf_version when
 # invoking rpmbuild directly; packaging/build-packages.sh does this automatically.
