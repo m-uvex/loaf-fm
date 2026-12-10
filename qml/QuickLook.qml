@@ -493,9 +493,19 @@ LoafPopup {
         loadPath(path);
         var w = width > 0 ? width : implicitWidth;
         var h = height > 0 ? height : implicitHeight;
-        var needsSizeCalc = isAudio || isDocument || isVideo || isGif;
+
+        function guessKind(p) {
+            var ext = p.substring(p.lastIndexOf(".") + 1).toLowerCase();
+            if (["mp3", "flac", "ogg", "wav", "m4a", "aac", "opus"].includes(ext)) return "audio";
+            if (["mp4", "webm", "mkv", "mov", "avi", "flv", "wmv"].includes(ext)) return "video";
+            if (["gif"].includes(ext)) return "gif";
+            if (["pdf"].includes(ext)) return "document";
+            return "unknown";
+        }
+        var kind = guessKind(path);
+        var needsSizeCalc = (kind === "audio" || kind === "document" || kind === "video" || kind === "gif");
         if (needsSizeCalc) {
-            if (isAudio) {
+            if (kind === "audio") {
                 var aspect = 1;
                 var padding = 40;
                 var maxW = Math.min(window.width - 120, 1100);
@@ -504,7 +514,7 @@ LoafPopup {
                 var contentW = Math.max(320, Math.min(maxW - padding, (maxH - chromeH) * aspect));
                 w = contentW + padding;
                 h = contentW / aspect + chromeH;
-            } else if (isDocument) {
+            } else if (kind === "document") {
                 var maxW = Math.min(window.width - 160, 1200);
                 var maxH = Math.min(window.height - 140, 860);
                 var frameW = 32;
@@ -520,7 +530,7 @@ LoafPopup {
                 if (h > maxH) h = maxH;
                 w = Math.max(420, Math.round(w));
                 h = Math.max(360, Math.round(h));
-            } else if (isVideo || isGif) {
+            } else if (kind === "video" || kind === "gif") {
                 var aspect = mediaAspect > 0 ? mediaAspect : (16 / 9);
                 var padding = 40;
                 var maxW = Math.min(window.width - 120, 1100);
