@@ -51,12 +51,12 @@
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="342"/>
         <source>Updates</source>
-        <translation type="unfinished"></translation>
+        <translation>Uuendused</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="344"/>
         <source>Updated outside Loaf</source>
-        <translation type="unfinished"></translation>
+        <translation>Uuendatakse väljaspool Loafi</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="345"/>
@@ -66,32 +66,32 @@
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="377"/>
         <source>Loaf</source>
-        <translation type="unfinished"></translation>
+        <translation>Loaf</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="378"/>
         <source>Not checked yet</source>
-        <translation type="unfinished"></translation>
+        <translation>Pole veel kontrollitud</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="385"/>
         <source>Install update</source>
-        <translation type="unfinished"></translation>
+        <translation>Paigalda uuendus</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="385"/>
         <source>Checking…</source>
-        <translation type="unfinished"></translation>
+        <translation>Kontrollin…</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="385"/>
         <source>Check for updates</source>
-        <translation type="unfinished"></translation>
+        <translation>Kontrolli uuenduste olemasolu</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="394"/>
         <source>Update automatically</source>
-        <translation type="unfinished"></translation>
+        <translation>Uuenda automaatselt</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="395"/>
@@ -126,9 +126,9 @@
     <message numerus="yes">
         <location filename="../qml/settings/AboutTab.qml" line="432"/>
         <source>%n contributor(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n kaasautor</numerusform>
+            <numerusform>%n kaasautorit</numerusform>
         </translation>
     </message>
     <message>
@@ -366,7 +366,7 @@
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="35"/>
         <source>Wallpaper</source>
-        <translation type="unfinished"></translation>
+        <translation>Taustapilt</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="36"/>
@@ -407,7 +407,7 @@
         <location filename="../qml/settings/AppearanceTab.qml" line="59"/>
         <location filename="../qml/settings/AppearanceTab.qml" line="421"/>
         <source>Folders</source>
-        <translation type="unfinished"></translation>
+        <translation>Kaustad</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="59"/>
@@ -417,7 +417,7 @@
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="60"/>
         <source>Images</source>
-        <translation type="unfinished"></translation>
+        <translation>Pildid</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="60"/>
@@ -1017,7 +1017,7 @@
     <message numerus="yes">
         <location filename="../qml/BatchRenameDialog.qml" line="9"/>
         <source>Rename %n item(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>Muuda %n objekti nime</numerusform>
             <numerusform>Muuda %n objekti nime</numerusform>
         </translation>
@@ -1076,12 +1076,12 @@
     <message>
         <location filename="../qml/BatchRenameDialog.qml" line="133"/>
         <source>lowercase</source>
-        <translation type="unfinished"></translation>
+        <translation>väiketähed</translation>
     </message>
     <message>
         <location filename="../qml/BatchRenameDialog.qml" line="134"/>
         <source>UPPERCASE</source>
-        <translation type="unfinished"></translation>
+        <translation>SUURTÄHED</translation>
     </message>
     <message>
         <location filename="../qml/BatchRenameDialog.qml" line="135"/>
@@ -1183,7 +1183,7 @@
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="179"/>
         <source>Startup</source>
-        <translation type="unfinished"></translation>
+        <translation>Käivitamine</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="180"/>
@@ -1198,7 +1198,7 @@
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="74"/>
         <source>Double-click</source>
-        <translation type="unfinished"></translation>
+        <translation>Topeltklõps</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="74"/>
@@ -1208,7 +1208,7 @@
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="75"/>
         <source>Single-click</source>
-        <translation type="unfinished"></translation>
+        <translation>Üks klõps</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="75"/>
@@ -1419,7 +1419,7 @@
     <message>
         <location filename="../qml/settings/DefaultAppsTab.qml" line="117"/>
         <source>Terminal</source>
-        <translation type="unfinished"></translation>
+        <translation>Terminal</translation>
     </message>
     <message>
         <location filename="../qml/settings/DefaultAppsTab.qml" line="118"/>
@@ -1450,7 +1450,7 @@
     <message>
         <location filename="../qml/settings/DefaultAppsTab.qml" line="197"/>
         <source>Integrations</source>
-        <translation type="unfinished"></translation>
+        <translation>Lõimingud</translation>
     </message>
     <message>
         <location filename="../qml/settings/DefaultAppsTab.qml" line="198"/>
@@ -1478,7 +1478,7 @@
     <message>
         <location filename="../qml/components/DiscCard.qml" line="272"/>
         <source>Play</source>
-        <translation type="unfinished"></translation>
+        <translation>Esita</translation>
     </message>
 </context>
 <context>
@@ -1599,7 +1599,7 @@
     <message>
         <location filename="../qml/FilePane.qml" line="40"/>
         <source>…</source>
-        <translation type="unfinished"></translation>
+        <translation>…</translation>
     </message>
     <message>
         <location filename="../qml/FilePane.qml" line="44"/>
@@ -1614,7 +1614,7 @@
     <message>
         <location filename="../qml/FilePane.qml" line="48"/>
         <source>unavailable</source>
-        <translation type="unfinished"></translation>
+        <translation>pole saadaval</translation>
     </message>
     <message>
         <location filename="../qml/FilePane.qml" line="305"/>
@@ -1634,7 +1634,7 @@
     <message>
         <location filename="../qml/FilePane.qml" line="881"/>
         <source>Icons</source>
-        <translation type="unfinished"></translation>
+        <translation>Ikoonid</translation>
     </message>
     <message>
         <location filename="../qml/FilePane.qml" line="884"/>
@@ -1772,7 +1772,7 @@
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="37"/>
         <source>Layout</source>
-        <translation type="unfinished"></translation>
+        <translation>Paigutus</translation>
     </message>
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="38"/>
@@ -1788,17 +1788,17 @@
         <location filename="../qml/settings/FilesTab.qml" line="49"/>
         <location filename="../qml/settings/FilesTab.qml" line="49"/>
         <source>Compact</source>
-        <translation type="unfinished"></translation>
+        <translation>Kompaktne</translation>
     </message>
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="50"/>
         <source>Comfortable</source>
-        <translation type="unfinished"></translation>
+        <translation>Mugav</translation>
     </message>
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="50"/>
         <source>Normal</source>
-        <translation type="unfinished"></translation>
+        <translation>Tavaline</translation>
     </message>
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="51"/>
@@ -1830,12 +1830,12 @@
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="82"/>
         <source>Content</source>
-        <translation type="unfinished"></translation>
+        <translation>Sisu</translation>
     </message>
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="83"/>
         <source>Search</source>
-        <translation type="unfinished"></translation>
+        <translation>Otsi</translation>
     </message>
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="89"/>
@@ -1868,7 +1868,7 @@
     <message>
         <location filename="../qml/FlashImageDialog.qml" line="166"/>
         <source>mounted</source>
-        <translation type="unfinished"></translation>
+        <translation>haagitud</translation>
     </message>
     <message>
         <location filename="../qml/FlashImageDialog.qml" line="197"/>
@@ -1898,7 +1898,7 @@
     <message>
         <location filename="../qml/FlashImageDialog.qml" line="240"/>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation>Katkesta</translation>
     </message>
     <message>
         <location filename="../qml/FlashImageDialog.qml" line="242"/>
@@ -1921,7 +1921,7 @@
     <message>
         <location filename="../qml/components/GameLaunchCarousel.qml" line="40"/>
         <source>Windows</source>
-        <translation type="unfinished"></translation>
+        <translation>Windows</translation>
     </message>
     <message>
         <location filename="../qml/components/GameLaunchCarousel.qml" line="41"/>
@@ -1931,7 +1931,7 @@
     <message>
         <location filename="../qml/components/GameLaunchCarousel.qml" line="42"/>
         <source>Script</source>
-        <translation type="unfinished"></translation>
+        <translation>Skript</translation>
     </message>
     <message>
         <location filename="../qml/components/GameLaunchCarousel.qml" line="43"/>
@@ -1966,12 +1966,12 @@
     <message>
         <location filename="../qml/components/GameLaunchCarousel.qml" line="318"/>
         <source>Play</source>
-        <translation type="unfinished"></translation>
+        <translation>Esita</translation>
     </message>
     <message>
         <location filename="../qml/components/GameLaunchCarousel.qml" line="318"/>
         <source>Run</source>
-        <translation type="unfinished"></translation>
+        <translation>Käivita</translation>
     </message>
 </context>
 <context>
@@ -1979,7 +1979,7 @@
     <message>
         <location filename="../qml/IconPickerDialog.qml" line="191"/>
         <source>Thumbnail</source>
-        <translation type="unfinished"></translation>
+        <translation>Pisipilt</translation>
     </message>
     <message>
         <location filename="../qml/IconPickerDialog.qml" line="202"/>
@@ -2009,17 +2009,17 @@
     <message>
         <location filename="../qml/IconPickerDialog.qml" line="288"/>
         <source>Reset</source>
-        <translation type="unfinished"></translation>
+        <translation>Lähtesta</translation>
     </message>
     <message>
         <location filename="../qml/IconPickerDialog.qml" line="299"/>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation>Katkesta</translation>
     </message>
     <message>
         <location filename="../qml/IconPickerDialog.qml" line="304"/>
         <source>Apply</source>
-        <translation type="unfinished"></translation>
+        <translation>Rakenda</translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/IconPickerDialog.qml" line="329"/>
@@ -2678,13 +2678,13 @@
     <message>
         <location filename="../qml/Messages.qml" line="30"/>
         <source>Trash</source>
-        <translation type="unfinished"></translation>
+        <translation>Prügikast</translation>
     </message>
     <message>
         <location filename="../qml/Messages.qml" line="31"/>
         <location filename="../qml/Messages.qml" line="92"/>
         <source>Cancelled</source>
-        <translation type="unfinished"></translation>
+        <translation>Katkestatud</translation>
     </message>
     <message>
         <location filename="../qml/Messages.qml" line="32"/>
@@ -3177,7 +3177,7 @@
     <message>
         <location filename="../qml/Messages.qml" line="147"/>
         <source>Moved</source>
-        <translation type="unfinished"></translation>
+        <translation>Teisaldatud</translation>
     </message>
     <message>
         <location filename="../qml/Messages.qml" line="148"/>
@@ -3187,7 +3187,7 @@
     <message>
         <location filename="../qml/Messages.qml" line="149"/>
         <source>Copied</source>
-        <translation type="unfinished"></translation>
+        <translation>Kopeeritud</translation>
     </message>
     <message>
         <location filename="../qml/Messages.qml" line="150"/>
@@ -3303,12 +3303,12 @@
     <message>
         <location filename="../qml/Messages.qml" line="172"/>
         <source>Compress</source>
-        <translation type="unfinished"></translation>
+        <translation>Paki kokku</translation>
     </message>
     <message>
         <location filename="../qml/Messages.qml" line="173"/>
         <source>Extract</source>
-        <translation type="unfinished"></translation>
+        <translation>Paki lahti</translation>
     </message>
     <message>
         <location filename="../qml/Messages.qml" line="174"/>
@@ -3328,12 +3328,12 @@
     <message>
         <location filename="../qml/Messages.qml" line="177"/>
         <source>Rename</source>
-        <translation type="unfinished"></translation>
+        <translation>Muuda nime</translation>
     </message>
     <message>
         <location filename="../qml/Messages.qml" line="178"/>
         <source>Move</source>
-        <translation type="unfinished"></translation>
+        <translation>Teisalda</translation>
     </message>
     <message>
         <location filename="../qml/Messages.qml" line="179"/>
@@ -3343,7 +3343,7 @@
     <message>
         <location filename="../qml/Messages.qml" line="180"/>
         <source>Copy</source>
-        <translation type="unfinished"></translation>
+        <translation>Kopeeri</translation>
     </message>
     <message>
         <location filename="../qml/Messages.qml" line="181"/>
@@ -3831,7 +3831,7 @@
         <location filename="../qml/settings/NetworkTab.qml" line="172"/>
         <location filename="../qml/settings/NetworkTab.qml" line="280"/>
         <source>Connect</source>
-        <translation type="unfinished"></translation>
+        <translation>Ühenda</translation>
     </message>
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="150"/>
@@ -3861,7 +3861,7 @@
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="151"/>
         <source>Rename</source>
-        <translation type="unfinished"></translation>
+        <translation>Muuda nime</translation>
     </message>
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="158"/>
@@ -3871,7 +3871,7 @@
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="159"/>
         <source>Edit</source>
-        <translation type="unfinished"></translation>
+        <translation>Muuda</translation>
     </message>
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="166"/>
@@ -3906,7 +3906,7 @@
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="200"/>
         <source>Scanning…</source>
-        <translation type="unfinished"></translation>
+        <translation>Skaneerin…</translation>
     </message>
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="202"/>
@@ -4236,7 +4236,7 @@
     <message>
         <location filename="../qml/PCView.qml" line="883"/>
         <source>Icons</source>
-        <translation type="unfinished"></translation>
+        <translation>Ikoonid</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="886"/>
@@ -4704,17 +4704,17 @@
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="152"/>
         <source>Overview</source>
-        <translation type="unfinished"></translation>
+        <translation>Ülevaade</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="154"/>
         <source>Storage</source>
-        <translation type="unfinished"></translation>
+        <translation>Andmeruum</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="156"/>
         <source>Details</source>
-        <translation type="unfinished"></translation>
+        <translation>Üksikasjad</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="423"/>
@@ -4730,7 +4730,7 @@
         <location filename="../qml/PropertiesDialog.qml" line="501"/>
         <location filename="../qml/PropertiesDialog.qml" line="1034"/>
         <source>Hidden</source>
-        <translation type="unfinished"></translation>
+        <translation>Peidetud</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="557"/>
@@ -4750,12 +4750,12 @@
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="589"/>
         <source>Opened</source>
-        <translation type="unfinished"></translation>
+        <translation>Avatud</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="595"/>
         <source>Unknown</source>
-        <translation type="unfinished"></translation>
+        <translation>Pole teada</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="648"/>
@@ -4792,7 +4792,7 @@
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="827"/>
         <source>Apply</source>
-        <translation type="unfinished"></translation>
+        <translation>Rakenda</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="919"/>
@@ -4802,7 +4802,7 @@
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="924"/>
         <source>Verify</source>
-        <translation type="unfinished"></translation>
+        <translation>Kontrolli</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="931"/>
@@ -4844,7 +4844,7 @@
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="857"/>
         <source>Default</source>
-        <translation type="unfinished"></translation>
+        <translation>Vaikimisi</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="878"/>
@@ -4884,7 +4884,7 @@
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="994"/>
         <source>size</source>
-        <translation type="unfinished"></translation>
+        <translation>suurus</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="1016"/>
@@ -4899,7 +4899,7 @@
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="1030"/>
         <source>Device</source>
-        <translation type="unfinished"></translation>
+        <translation>Seade</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="1031"/>
@@ -6178,7 +6178,7 @@
         <location filename="../qml/settings/TextTab.qml" line="140"/>
         <location filename="../qml/settings/TextTab.qml" line="151"/>
         <source>Language</source>
-        <translation type="unfinished"></translation>
+        <translation>Keel</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="146"/>
@@ -6361,7 +6361,7 @@
         <location filename="../qml/main.qml" line="2083"/>
         <location filename="../qml/main.qml" line="2729"/>
         <source>Settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Seadistused</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="16"/>
@@ -6684,7 +6684,7 @@
         <location filename="../qml/main.qml" line="3415"/>
         <location filename="../qml/main.qml" line="5492"/>
         <source>Open</source>
-        <translation type="unfinished"></translation>
+        <translation>Ava</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="3363"/>
@@ -7554,7 +7554,7 @@
     <message>
         <location filename="../qml/main.qml" line="1652"/>
         <source>Appearance</source>
-        <translation type="unfinished"></translation>
+        <translation>Välimus</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="1652"/>
