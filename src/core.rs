@@ -585,7 +585,7 @@ impl Monitor for Op {
     fn advance(&self, bytes: u64, current: &Path) {
         self.done.fetch_add(bytes, Ordering::Relaxed);
         if let Some(n) = current.file_name() {
-            *util::lock(&self.current) = n.to_string_lossy().to_string();
+            *util::lock_strict(&self.current) = n.to_string_lossy().to_string();
         }
         self.publish_soon();
     }
@@ -787,10 +787,11 @@ pub fn validate_name(name: &str) -> Result<String, String> {
     Ok(n.to_string())
 }
 
-/// Copying to removable media must be flushed before we call it done.
+/// Copying to removable media must be flushed before we call it done. The
+/// destination is judged as a link, not by following it to a different device.
 fn needs_sync(dest: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
-    let dev = match std::fs::metadata(dest) {
+    let dev = match std::fs::symlink_metadata(dest) {
         Ok(m) => m.dev(),
         Err(_) => return false,
     };
@@ -1059,7 +1060,7 @@ impl qobject::LoafCore {
                 let is_byte_op = total > 0 && op.kind != "delete" && op.kind != "trash";
                 let (speed_text, eta_text) = if is_byte_op {
                     let now_ms = op.started.elapsed().as_millis() as u64;
-                    let mut st = util::lock(&op.speed);
+                    let mut st = util::lock_strict(&op.speed);
                     let dt_ms = now_ms.saturating_sub(st.last_ms);
                     if dt_ms >= 150 && done >= st.last_bytes {
                         let inst_bps = (done - st.last_bytes) as f64 / (dt_ms as f64 / 1000.0);
@@ -1104,7 +1105,7 @@ impl qobject::LoafCore {
                     "detail": detail,
                     "speed": speed_text,
                     "eta": eta_text,
-                    "current": util::lock(&op.current).clone(),
+                    "current": util::lock_strict(&op.current).clone(),
                     "seconds": op.started.elapsed().as_secs(),
                 })
             })
@@ -2028,7 +2029,7 @@ impl qobject::LoafCore {
             self.spawn_op(
                 "rclone",
                 title,
-                move |_op| match crate::rclone::transfer_to_remote(&target, &extra_s, is_move) {
+                move |op| match crate::rclone::transfer_to_remote(&target, &extra_s, is_move, op) {
                     Ok(msg) => Outcome::ok(msg),
                     Err(e) => Outcome::err(e),
                 },
@@ -3517,8 +3518,12 @@ impl qobject::LoafCore {
                 continue;
             };
             let target = dest.join(name);
-            let Ok(dmeta) = std::fs::symlink_metadata(&target) else {
-                continue;
+            // Only a confirmed absence means there is no conflict. A denied
+            // stat must be surfaced, never mistaken for a free name.
+            let (dmeta, dest_error) = match std::fs::symlink_metadata(&target) {
+                Ok(m) => (Some(m), None),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => (None, Some(e.to_string())),
             };
             let smeta = std::fs::symlink_metadata(&src).ok();
             let mtime = |m: &std::fs::Metadata| std::os::unix::fs::MetadataExt::mtime(m);
@@ -3527,10 +3532,10 @@ impl qobject::LoafCore {
                 "src_path": src.to_string_lossy(),
                 "dest_path": target.to_string_lossy(),
                 "src_size": smeta.as_ref().map(|m| if m.is_dir() { "-".to_string() } else { util::format_size(m.len()) }).unwrap_or_default(),
-                "dest_size": if dmeta.is_dir() { "-".to_string() } else { util::format_size(dmeta.len()) },
+                "dest_size": dmeta.as_ref().map(|m| if m.is_dir() { "-".to_string() } else { util::format_size(m.len()) }).or(dest_error).unwrap_or_default(),
                 "src_modified": smeta.as_ref().map(mtime).unwrap_or_default(),
-                "dest_modified": mtime(&dmeta),
-                "is_dir": dmeta.is_dir(),
+                "dest_modified": dmeta.as_ref().map(mtime).unwrap_or_default(),
+                "is_dir": dmeta.as_ref().is_some_and(|m| m.is_dir()),
                 "src_is_dir": smeta.map(|m| m.is_dir()).unwrap_or(false),
             }));
         }
@@ -3863,20 +3868,26 @@ impl qobject::LoafCore {
             });
             let _ = fsops::remove_tree(&staging);
             match built {
-                Ok(target) => {
-                    fsops::sync_filesystem(&target);
-                    let mut o = Outcome::ok(
-                        Message::key(MessageKey::OutcomeCreatedArchive)
-                            .text(file_name(&target))
+                Ok(target) => match fsops::sync_filesystem(&target) {
+                    Ok(()) => {
+                        let mut o = Outcome::ok(
+                            Message::key(MessageKey::OutcomeCreatedArchive)
+                                .text(file_name(&target))
+                                .to_string(),
+                        );
+                        o.undo = Some(UndoEntry {
+                            label: Message::key(MessageKey::UndoCompress).to_string(),
+                            action: UndoAction::Create(vec![target.clone()]),
+                        });
+                        o.result = serde_json::json!({"created": [target.to_string_lossy()]});
+                        o
+                    }
+                    Err(e) => Outcome::err(
+                        Message::key(MessageKey::OutcomeArchiveCreateErr)
+                            .text(e.to_string())
                             .to_string(),
-                    );
-                    o.undo = Some(UndoEntry {
-                        label: Message::key(MessageKey::UndoCompress).to_string(),
-                        action: UndoAction::Create(vec![target.clone()]),
-                    });
-                    o.result = serde_json::json!({"created": [target.to_string_lossy()]});
-                    o
-                }
+                    ),
+                },
                 Err(ArchiveError::Cancelled) => Outcome::ok(""),
                 Err(e) => Outcome::err(
                     Message::key(MessageKey::OutcomeArchiveCreateErr)
@@ -4076,21 +4087,25 @@ impl qobject::LoafCore {
         if to == from {
             return QString::default();
         }
-        if let Ok(existing) = std::fs::symlink_metadata(&to) {
-            // Case-only renames on case-insensitive drives hit the same file.
-            let same = std::fs::symlink_metadata(&from)
-                .map(|m| {
-                    std::os::unix::fs::MetadataExt::ino(&m)
-                        == std::os::unix::fs::MetadataExt::ino(&existing)
-                })
-                .unwrap_or(false);
-            if !same {
-                return q(&Message::key(MessageKey::OutcomeRenameExists)
-                    .text(name)
-                    .to_string());
+        match std::fs::symlink_metadata(&to) {
+            Ok(existing) => {
+                // Case-only renames on case-insensitive drives hit the same file.
+                let same = std::fs::symlink_metadata(&from)
+                    .map(|m| {
+                        std::os::unix::fs::MetadataExt::ino(&m)
+                            == std::os::unix::fs::MetadataExt::ino(&existing)
+                    })
+                    .unwrap_or(false);
+                if !same {
+                    return q(&Message::key(MessageKey::OutcomeRenameExists)
+                        .text(name)
+                        .to_string());
+                }
             }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return q(&e.to_string()),
         }
-        match std::fs::rename(&from, &to) {
+        match fsops::rename_noreplace(&from, &to) {
             Ok(()) => {
                 if xdg::starred().contains(&from) {
                     let _ = xdg::set_starred(&from, false);
@@ -4475,7 +4490,14 @@ fn extract_safely(
         }
     }
     let _ = fsops::remove_tree(&staging);
-    fsops::sync_filesystem(parent);
+    if let Err(e) = fsops::sync_filesystem(parent) {
+        failed.get_or_insert(
+            Message::key(MessageKey::OutcomeItemFailed)
+                .text(file_name(parent))
+                .text(e.to_string())
+                .to_string(),
+        );
+    }
     Ok((created, failed))
 }
 
@@ -4490,18 +4512,23 @@ pub fn batch_rename_pairs(pairs: &[(PathBuf, PathBuf)]) -> Result<(), String> {
                 .text(file_name(to))
                 .to_string());
         }
-        if std::fs::symlink_metadata(to).is_ok() && !sources.contains(to) {
-            return Err(Message::key(MessageKey::OutcomeRenameExists)
-                .text(file_name(to))
-                .to_string());
+        match std::fs::symlink_metadata(to) {
+            Ok(_) if !sources.contains(to) => {
+                return Err(Message::key(MessageKey::OutcomeRenameExists)
+                    .text(file_name(to))
+                    .to_string());
+            }
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.to_string()),
         }
     }
     let mut staged: Vec<(PathBuf, PathBuf, PathBuf)> = Vec::new();
     for (i, (from, to)) in pairs.iter().enumerate() {
         let tmp = from.with_file_name(format!(".loaf-rename-{}-{}", std::process::id(), i));
-        if let Err(e) = std::fs::rename(from, &tmp) {
+        if let Err(e) = fsops::rename_noreplace(from, &tmp) {
             for (f, t, _) in staged.iter().rev() {
-                let _ = std::fs::rename(t, f);
+                let _ = fsops::rename_noreplace(t, f);
             }
             return Err(Message::key(MessageKey::OutcomeItemFailed)
                 .text(file_name(from))
@@ -4512,14 +4539,14 @@ pub fn batch_rename_pairs(pairs: &[(PathBuf, PathBuf)]) -> Result<(), String> {
     }
     let mut finished: Vec<(PathBuf, PathBuf)> = Vec::new();
     for (from, tmp, to) in &staged {
-        if let Err(e) = std::fs::rename(tmp, to) {
+        if let Err(e) = fsops::rename_noreplace(tmp, to) {
             // Roll everything back to the original names.
             for (f, t) in finished.iter().rev() {
-                let _ = std::fs::rename(t, f);
+                let _ = fsops::rename_noreplace(t, f);
             }
             for (f, t, _) in &staged {
                 if t.exists() {
-                    let _ = std::fs::rename(t, f);
+                    let _ = fsops::rename_noreplace(t, f);
                 }
             }
             return Err(Message::key(MessageKey::OutcomeItemFailed)
@@ -4530,6 +4557,31 @@ pub fn batch_rename_pairs(pairs: &[(PathBuf, PathBuf)]) -> Result<(), String> {
         finished.push((from.clone(), to.clone()));
     }
     Ok(())
+}
+
+/// A successful move stays undoable even when it replaced an item: the moved
+/// data can go back to its source. (The overwritten copy itself is gone.)
+fn undoable_pair(mode: &str, overwrite: bool) -> bool {
+    !overwrite || mode == "move"
+}
+
+/// Builds the undo entry that `finish_op` turns into `can_undo`. Kept pure so
+/// a partially completed transfer is covered by unit tests.
+fn transfer_undo(mode: &str, pairs: Vec<(PathBuf, PathBuf)>) -> Option<UndoEntry> {
+    if pairs.is_empty() {
+        return None;
+    }
+    let action = match mode {
+        "move" => UndoAction::Move(pairs),
+        "link" => UndoAction::Create(pairs.into_iter().map(|(_, t)| t).collect()),
+        _ => UndoAction::Copy(pairs),
+    };
+    let label = match mode {
+        "move" => Message::key(MessageKey::UndoMove).to_string(),
+        "link" => Message::key(MessageKey::UndoLink).to_string(),
+        _ => Message::key(MessageKey::UndoCopy).to_string(),
+    };
+    Some(UndoEntry { label, action })
 }
 
 fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: &str) -> Outcome {
@@ -4556,7 +4608,19 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
             continue;
         }
         let plain = dest.join(&name);
-        let exists = std::fs::symlink_metadata(&plain).is_ok();
+        let exists = match std::fs::symlink_metadata(&plain) {
+            Ok(_) => true,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+            // A destination we cannot stat is a recorded error, not a free name.
+            Err(e) => {
+                errors.push(
+                    Message::key(MessageKey::OutcomeItemFailed)
+                        .text(name.clone())
+                        .text(e.to_string()),
+                );
+                continue;
+            }
+        };
         let (target, overwrite) = if same_dir || (exists && res == "rename") {
             (fsops::unique_name(&dest, &name), false)
         } else if exists && res == "skip" {
@@ -4580,7 +4644,7 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
         };
         match result {
             Ok(()) => {
-                if !overwrite {
+                if undoable_pair(mode, overwrite) {
                     pairs.push((src.clone(), target));
                 }
             }
@@ -4593,9 +4657,15 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
         }
     }
     if mode != "link" && !pairs.is_empty() && needs_sync(&dest) {
-        *util::lock(&op.current) = Message::key(MessageKey::OpWritingDrive).to_string();
+        *util::lock_strict(&op.current) = Message::key(MessageKey::OpWritingDrive).to_string();
         op.publish_soon();
-        fsops::sync_filesystem(&dest);
+        if let Err(e) = fsops::sync_filesystem(&dest) {
+            errors.push(
+                Message::key(MessageKey::OutcomeItemFailed)
+                    .text(file_name(&dest))
+                    .text(e.to_string()),
+            );
+        }
     }
     let created: Vec<String> = pairs
         .iter()
@@ -4621,19 +4691,7 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
                 .to_string(),
         )
     };
-    if n > 0 {
-        let action = match mode {
-            "move" => UndoAction::Move(pairs),
-            "link" => UndoAction::Create(pairs.into_iter().map(|(_, t)| t).collect()),
-            _ => UndoAction::Copy(pairs),
-        };
-        let label = match mode {
-            "move" => Message::key(MessageKey::UndoMove).to_string(),
-            "link" => Message::key(MessageKey::UndoLink).to_string(),
-            _ => Message::key(MessageKey::UndoCopy).to_string(),
-        };
-        o.undo = Some(UndoEntry { label, action });
-    }
+    o.undo = transfer_undo(mode, pairs);
     o.result = serde_json::json!({"created": created, "mode": mode});
     o
 }
@@ -5195,6 +5253,24 @@ mod tests {
         assert!(validate_name("a/b").is_err());
         assert!(validate_name("..").is_err());
         assert_eq!(validate_name("  ok.txt ").unwrap(), "ok.txt");
+    }
+
+    #[test]
+    fn partial_overwrite_moves_remain_undoable() {
+        let pairs = vec![(PathBuf::from("/tmp/src/a"), PathBuf::from("/tmp/dst/a"))];
+        assert!(
+            undoable_pair("move", true),
+            "overwrite move still has an undo pair"
+        );
+        assert!(undoable_pair("move", false));
+        assert!(!undoable_pair("copy", true));
+        // An undo entry is what makes finish_op set can_undo.
+        let undo = transfer_undo("move", pairs.clone()).expect("can_undo");
+        assert!(matches!(undo.action, UndoAction::Move(p) if p == pairs));
+        assert!(
+            transfer_undo("move", vec![]).is_none(),
+            "nothing done: nothing to undo"
+        );
     }
 
     #[test]
