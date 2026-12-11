@@ -167,6 +167,11 @@ inputs.loaf.url = "github:m-uvex/loaf-fm";
 
 ## Building from Source
 
+The Loaf application version is set in `Cargo.toml` under `[package]` (`version`).
+Release package builds use that version for the `.deb`, Arch, RPM, tarball, and
+AppImage filenames and metadata. The release workflow updates it from the `v*`
+release tag; update this Cargo.toml value when changing the version manually.
+
 ### Option A: Using Nix (Recommended)
 
 The dev shell provides all Qt6 dependencies and toolchains automatically:

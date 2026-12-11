@@ -23,8 +23,11 @@ case "$(uname -m)" in
 esac
 
 if [ -z "${VERSION:-}" ]; then
-    VERSION="$(grep -m1 '^version = ' "$DIR/Cargo.toml" | cut -d '"' -f2)"
-    VERSION="${VERSION:-0.3.0}"
+    VERSION="$(sed -n 's/^version = "\([^"]*\)"/\1/p' "$DIR/Cargo.toml" | head -n1)"
+fi
+if [ -z "$VERSION" ]; then
+    echo "Could not determine package version from Cargo.toml or VERSION." >&2
+    exit 1
 fi
 
 if [ -f "$DIR/target/release/loaf" ]; then
@@ -108,7 +111,7 @@ cp "$DIR/LICENSE" "$RPM_TOP/SOURCES/"
 cp "$DIR/THIRD-PARTY-LICENSES.md" "$RPM_TOP/SOURCES/"
 mkdir -p "$RPM_TOP/SOURCES/target/release"
 cp "$TAR_STAGE/bin/loaf" "$RPM_TOP/SOURCES/target/release/loaf"
-rpmbuild -bb --nodeps --define "_topdir $RPM_TOP" --define "_dbpath $RPM_TOP/DB" --define "_prefix /usr" --define "_prebuilt 1" --define "_sourcedir $RPM_TOP/SOURCES" --define "version $VERSION" "$DIR/packaging/rpm/loaf.spec"
+rpmbuild -bb --nodeps --define "_topdir $RPM_TOP" --define "_dbpath $RPM_TOP/DB" --define "_prefix /usr" --define "_prebuilt 1" --define "_sourcedir $RPM_TOP/SOURCES" --define "loaf_version $VERSION" "$DIR/packaging/rpm/loaf.spec"
 find "$RPM_TOP/RPMS" -name "*.rpm" -exec cp {} "$DIST/" \;
 
 echo "5. Updating SHA256 checksums..."
