@@ -461,17 +461,36 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
     let mut child = None;
     let mut tunnel_error = None;
     match cloudflared_bin {
-        Some(bin) => match start_tunnel(&bin, local_port, &stop_flag) {
-            Ok((c, base)) => {
-                child = Some(c);
-                links.push(ShareLink {
-                    label: "Internet".into(),
-                    kind: "internet".into(),
-                    url: format!("{}/{}/", base, public_token),
-                });
+        Some(bin) => {
+            // A quick tunnel prints its URL before the edge serves it, so a link
+            // handed out at once can open on a Cloudflare error page. Only use a
+            // tunnel once its public link answers; otherwise start it again.
+            for _ in 0..TUNNEL_ATTEMPTS {
+                match start_tunnel(&bin, local_port, &stop_flag) {
+                    Ok((mut c, base)) => {
+                        let url = format!("{}/{}/", base, public_token);
+                        if tunnel_answers(&url) {
+                            child = Some(c);
+                            links.push(ShareLink {
+                                label: "Internet".into(),
+                                kind: "internet".into(),
+                                url,
+                            });
+                            tunnel_error = None;
+                            break;
+                        }
+                        let _ = c.kill();
+                        let _ = c.wait();
+                        tunnel_error =
+                            Some(Message::key(MessageKey::ShareErrorTimeout).to_string());
+                    }
+                    Err(e) => tunnel_error = Some(e),
+                }
+                if stop_flag.load(Ordering::Relaxed) {
+                    break;
+                }
             }
-            Err(e) => tunnel_error = Some(e),
-        },
+        }
         None => {
             tunnel_error = Some(Message::key(MessageKey::ShareErrorCloudflaredMissing).to_string())
         }
@@ -485,6 +504,13 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         get_manager().stop_share(&share_id);
         return Err(tunnel_error
             .unwrap_or_else(|| Message::key(MessageKey::ShareErrorNoNetwork).to_string()));
+    }
+    if child.is_none() {
+        // Direct links still work, so the share stays up. Record why the
+        // internet link is missing.
+        if let Some(s) = get_manager().shares.lock().unwrap().get_mut(&share_id) {
+            s.error_message = tunnel_error.clone();
+        }
     }
     let direct_url = links[0].url.clone();
 
@@ -521,6 +547,43 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
     }
 
     Ok((share_id, direct_url))
+}
+
+/// How many times the tunnel is started again when its link doesn't answer.
+const TUNNEL_ATTEMPTS: usize = 3;
+/// How long a new tunnel link gets to answer before it is replaced.
+const TUNNEL_READY_SECS: u64 = 30;
+
+/// True once the public link answers with 200. Without curl the link can't be
+/// checked, so it is used as before.
+fn tunnel_answers(url: &str) -> bool {
+    let Some(curl) = util::which("curl") else {
+        return true;
+    };
+    let deadline = std::time::Instant::now() + Duration::from_secs(TUNNEL_READY_SECS);
+    loop {
+        let code = Command::new(&curl)
+            .args([
+                "-s",
+                "-o",
+                "/dev/null",
+                "-w",
+                "%{http_code}",
+                "-m",
+                "8",
+                url,
+            ])
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default();
+        if code == "200" {
+            return true;
+        }
+        if std::time::Instant::now() >= deadline {
+            return false;
+        }
+        thread::sleep(Duration::from_secs(2));
+    }
 }
 
 /// Starts a Cloudflare quick tunnel to the local port and returns the process
@@ -645,3 +708,4 @@ fn tree_size(path: &std::path::Path) -> u64 {
         meta.len()
     }
 }
+
