@@ -550,9 +550,11 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
 }
 
 /// How many times the tunnel is started again when its link doesn't answer.
-const TUNNEL_ATTEMPTS: usize = 3;
-/// How long a new tunnel link gets to answer before it is replaced.
-const TUNNEL_READY_SECS: u64 = 30;
+const TUNNEL_ATTEMPTS: usize = 2;
+/// How long a new tunnel link gets to answer. Quick tunnels measured at 40 to
+/// 76 seconds before the edge serves them, so a shorter wait threw away
+/// tunnels that were about to work.
+const TUNNEL_READY_SECS: u64 = 120;
 
 /// True once the public link answers with 200. Without curl the link can't be
 /// checked, so it is used as before.
