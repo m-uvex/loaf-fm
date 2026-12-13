@@ -1225,33 +1225,66 @@ ApplicationWindow {
         return false;
     }
 
-    // Paths from the command line or D-Bus (another `loaf`, a browser's
-    // "Show in folder", ...). The empty start-up emission from queueOpen
-    // must not un-hide a portal-only window.
-    function handleOpenRequest(paths, mode) {
-        // A second `loaf --portal` only checks that we serve the portal.
-        if (mode === "portal")
-            return;
-        if (!visible && (mode === "window" || paths.length > 0))
-            visible = true;
-        if (mode === "window" || paths.length === 0) {
-            if (visible) {
-                window.raise();
-                window.requestActivate();
-            }
-            if (mode === "window")
-                newTab(core.user_dir("HOME"));
+    property bool skipSessionSave: false
+
+    function normalizeTabPath(p) {
+        if (!p || typeof p !== "string")
+            return "";
+        return (p.length > 1 && p.charAt(p.length - 1) === "/") ? p.slice(0, -1) : p;
+    }
+
+    function findTabForDir(dir) {
+        var target = normalizeTabPath(dir);
+        if (!target)
+            return null;
+        for (var i = 0; i < tabs.length; ++i) {
+            if (normalizeTabPath(resolveTabDestination(i, false)) === target)
+                return { tab: i, splitRight: false };
+            if (tabs[i] && tabs[i].split && normalizeTabPath(resolveTabDestination(i, true)) === target)
+                return { tab: i, splitRight: true };
+        }
+        return null;
+    }
+
+    function openOrFocusDir(dir, pickPaths, replaceInitial) {
+        if (replaceInitial) {
+            pane0.engine.set_path(dir);
+            if (pickPaths && pickPaths.length > 0)
+                activePane.pendingSelect = pickPaths;
             return;
         }
-        // Group by folder so several files in one folder end up selected
-        // together in a single view.
+        var match = findTabForDir(dir);
+        if (match) {
+            var switched = match.tab !== currentTab;
+            if (switched)
+                switchTab(match.tab);
+            else if (activeView !== "files")
+                showFiles();
+            activePane = (match.splitRight && splitView && pane1Loader.item) ? pane1Loader.item : pane0;
+            if (pickPaths && pickPaths.length > 0) {
+                if (switched || activePane.engine.loading)
+                    activePane.pendingSelect = pickPaths;
+                else
+                    activePane.selectPaths(pickPaths);
+            }
+        } else {
+            newTab(dir);
+            if (pickPaths && pickPaths.length > 0)
+                activePane.pendingSelect = pickPaths;
+        }
+    }
+
+    function applyOpenPaths(paths, mode, replaceInitial) {
         var dirs = [];
         var picks = {};
         var props = [];
         for (var i = 0; i < paths.length; ++i) {
             var p = paths[i];
             if (p.indexOf("mtp://") === 0) {
-                if (mode !== "properties" && mode !== "select") newTab(p);
+                if (mode !== "properties" && mode !== "select") {
+                    openOrFocusDir(p, [], replaceInitial);
+                    replaceInitial = false;
+                }
                 continue;
             }
             var info = JSON.parse(core.get_item_info(p) || "{}");
@@ -1273,21 +1306,40 @@ ApplicationWindow {
             showProperties(props);
         for (var j = 0; j < dirs.length; ++j) {
             var d = dirs[j];
-            if (activeView === "files" && engine.current_path === d) {
-                // Already showing that folder: just select the items.
-                if (picks[d].length > 0)
-                    activePane.selectPaths(picks[d]);
-            } else {
-                newTab(d);
-                if (picks[d].length > 0)
-                    activePane.pendingSelect = picks[d];
-            }
+            openOrFocusDir(d, picks[d], replaceInitial);
+            replaceInitial = false;
         }
+    }
+
+    // Paths from the command line or D-Bus (another `loaf`, a browser's
+    // "Show in folder", ...). The empty start-up emission from queueOpen
+    // must not un-hide a portal-only window.
+    function handleOpenRequest(paths, mode) {
+        // A second `loaf --portal` only checks that we serve the portal.
+        if (mode === "portal")
+            return;
+        if (!visible && (mode === "window" || paths.length > 0))
+            visible = true;
+        if (mode === "window" || paths.length === 0) {
+            if (visible) {
+                window.raise();
+                window.requestActivate();
+            }
+            if (mode === "window") {
+                openOrFocusDir(core.user_dir("HOME"), [], false);
+                if (!skipSessionSave)
+                    saveSession();
+            }
+            return;
+        }
+        applyOpenPaths(paths, mode, false);
+        if (!skipSessionSave)
+            saveSession();
         window.raise();
         window.requestActivate();
     }
 
-    onClosing: saveSession()
+    onClosing: if (!skipSessionSave) saveSession()
 
     Connections {
         target: pane0.engine
@@ -1302,32 +1354,15 @@ ApplicationWindow {
         viewPrefs.load();
         refreshCutSet();
         var pending = nativeBridge.takePendingOpen();
-        var restored = restoreSession(pending.length > 0);
+        // Explicit new-window launches with target paths stay single-tab without overwriting the main session.
+        skipSessionSave = nativeBridge.newWindowOnly && pending.length > 0;
+        var restored = restoreSession(skipSessionSave);
         if (nativeBridge.startupMode === "mini") {
             sidebar.expanded = false;
             viewPrefs.setZoom(1);
         }
-        var first = !restored;
-        for (var i = 0; i < pending.length; ++i) {
-            var p = pending[i];
-            if (p.indexOf("mtp://") === 0) {
-                if (first) { pane0.engine.set_path(p); first = false; }
-                else newTab(p);
-                continue;
-            }
-            var info = JSON.parse(core.get_item_info(p) || "{}");
-            if (!info.exists)
-                continue;
-            var dir = info.is_dir ? p : info.parent;
-            if (first) {
-                pane0.engine.set_path(dir);
-                first = false;
-            } else {
-                newTab(dir);
-            }
-            if (!info.is_dir)
-                activePane.pendingSelect = [p];
-        }
+        if (pending.length > 0)
+            applyOpenPaths(pending, "", !restored);
         globalKeyHandler.forceActiveFocus();
     }
     Shortcut { sequence: theme.shortcutFor("undo"); enabled: core.can_undo && !window.anyModalOpen && !searchInput.activeFocus; onActivated: core.undo() }
