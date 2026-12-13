@@ -12,6 +12,7 @@ LoafDialog {
     property string phase: "loading" // "loading", "ready", "error"
     property string errorText: ""
     property var links: []
+    property string tunnelNote: ""
     property int linkIndex: 0
     property bool copied: false
 
@@ -38,6 +39,8 @@ LoafDialog {
             links = [];
         }
         linkIndex = 0;
+        var hasInternet = links.some(function (l) { return l.kind === "internet"; });
+        tunnelNote = hasInternet ? "" : theme.resolveRustMessage(core.share_error(shareId) || "");
         phase = links.length > 0 ? "ready" : "error";
         if (phase === "ready") {
             copyCurrent();
@@ -132,7 +135,7 @@ LoafDialog {
             wrapMode: Text.WordWrap
             color: theme.textMuted
             font.pixelSize: theme.fs(14)
-            text: qsTr("Starting the share and opening a public tunnel. This can take a few seconds…")
+            text: qsTr("Starting the share and opening a public tunnel. This can take up to two minutes…")
         }
 
         RowLayout {
@@ -183,6 +186,15 @@ LoafDialog {
                 color: theme.textMuted
                 font.pixelSize: theme.fs(13)
             }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            visible: dialog.phase === "ready" && dialog.tunnelNote !== ""
+            wrapMode: Text.WordWrap
+            color: theme.textMuted
+            font.pixelSize: theme.fs(13)
+            text: qsTr("No internet link: %1. Only devices on the same network or VPN can open this share.").arg(dialog.tunnelNote)
         }
 
         Rectangle {

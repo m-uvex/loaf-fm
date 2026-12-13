@@ -204,6 +204,16 @@ impl ShareManager {
         serde_json::to_string(&shares).unwrap_or_else(|_| "[]".into())
     }
 
+    /// Why a share has no internet link, or an empty string when there is no reason to show.
+    pub fn error_of(&self, share_id: &str) -> String {
+        self.shares
+            .lock()
+            .unwrap()
+            .get(share_id)
+            .and_then(|s| s.error_message.clone())
+            .unwrap_or_default()
+    }
+
     pub fn links_of(&self, share_id: &str) -> Vec<ShareLink> {
         self.shares
             .lock()
@@ -469,7 +479,7 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
                 match start_tunnel(&bin, local_port, &stop_flag) {
                     Ok((mut c, base)) => {
                         let url = format!("{}/{}/", base, public_token);
-                        if tunnel_answers(&url) {
+                        if tunnel_answers(&url, &|| share_cancelled(&share_id)) {
                             child = Some(c);
                             links.push(ShareLink {
                                 label: "Internet".into(),
@@ -486,7 +496,7 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
                     }
                     Err(e) => tunnel_error = Some(e),
                 }
-                if stop_flag.load(Ordering::Relaxed) {
+                if stop_flag.load(Ordering::Relaxed) || share_cancelled(&share_id) {
                     break;
                 }
             }
@@ -500,10 +510,22 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         label: a.label,
         kind: a.kind,
     }));
-    if links.is_empty() {
+    if share_cancelled(&share_id) || links.is_empty() {
+        // Nothing else holds the server or tunnel yet, so stop them here.
+        stop_flag.store(true, Ordering::SeqCst);
+        if let Some(mut c) = child.take() {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+        if let Some(tmp) = temp_file.as_ref() {
+            let _ = std::fs::remove_file(tmp);
+        }
         get_manager().stop_share(&share_id);
-        return Err(tunnel_error
-            .unwrap_or_else(|| Message::key(MessageKey::ShareErrorNoNetwork).to_string()));
+        if links.is_empty() {
+            return Err(tunnel_error
+                .unwrap_or_else(|| Message::key(MessageKey::ShareErrorNoNetwork).to_string()));
+        }
+        return Err(Message::raw("cancelled").to_string());
     }
     if child.is_none() {
         // Direct links still work, so the share stays up. Record why the
@@ -556,14 +578,25 @@ const TUNNEL_ATTEMPTS: usize = 2;
 /// tunnels that were about to work.
 const TUNNEL_READY_SECS: u64 = 120;
 
+/// True once the share was stopped while it was starting.
+fn share_cancelled(share_id: &str) -> bool {
+    match get_manager().shares.lock().unwrap().get(share_id) {
+        Some(s) => s.status == "expired",
+        None => true,
+    }
+}
+
 /// True once the public link answers with 200. Without curl the link can't be
 /// checked, so it is used as before.
-fn tunnel_answers(url: &str) -> bool {
+fn tunnel_answers(url: &str, cancelled: &dyn Fn() -> bool) -> bool {
     let Some(curl) = util::which("curl") else {
         return true;
     };
     let deadline = std::time::Instant::now() + Duration::from_secs(TUNNEL_READY_SECS);
     loop {
+        if cancelled() {
+            return false;
+        }
         let code = Command::new(&curl)
             .args([
                 "-s",
@@ -710,4 +743,5 @@ fn tree_size(path: &std::path::Path) -> u64 {
         meta.len()
     }
 }
+
 
