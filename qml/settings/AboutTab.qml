@@ -23,6 +23,7 @@ ColumnLayout {
     readonly property string repoUrl: "https://github.com/m-uvex/loaf-fm"
     readonly property string siteUrl: "https://loaf.muvex.dev"
     readonly property string discordUrl: "https://discord.gg/VCZf2AqCAG"
+    readonly property string sponsorUrl: "https://github.com/sponsors/m-uvex"
 
     function matches(keywords) {
         if (!searchQuery || searchQuery.trim().length === 0) return true;
@@ -67,7 +68,7 @@ ColumnLayout {
         onTriggered: root.refreshUpdateStatus()
     }
 
-    readonly property bool matchAbout: matches("about loaf version credits github contributors license repo description website discord community issue bug report")
+    readonly property bool matchAbout: matches("about loaf version credits github contributors license repo description website discord community issue bug report sponsor donate support donation")
     readonly property bool matchUpdates: matches("update updates version nightly channel automatic auto release build")
     readonly property bool matchContributors: matches("contributors people team authors credits github")
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
@@ -323,14 +324,16 @@ ColumnLayout {
                     { text: qsTr("Repository"), icon: "github-logo", variant: "filled" },
                     { text: qsTr("Website"), icon: "globe", variant: "filled" },
                     { text: qsTr("Discord"), icon: "discord-logo", variant: "filled" },
-                    { text: qsTr("Report an issue"), icon: "bug", variant: "tonal" }
+                    { text: qsTr("Report an issue"), icon: "bug", variant: "tonal" },
+                    { text: qsTr("Support Loaf"), icon: "heart", variant: "tonal" }
                 ]
                 onClicked: function(index) {
                     Qt.openUrlExternally([
                         root.repoUrl,
                         root.siteUrl,
                         root.discordUrl,
-                        root.repoUrl + "/issues/new?template=bug_report.md"
+                        root.repoUrl + "/issues/new?template=bug_report.md",
+                        root.sponsorUrl
                     ][index]);
                 }
             }

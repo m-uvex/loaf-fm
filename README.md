@@ -362,6 +362,12 @@ We welcome contributions of all kinds! Please see [CONTRIBUTING.md](CONTRIBUTING
 
 ---
 
+## Support Loaf
+
+Loaf is free, open source, and has no ads or tracking. If it saves you time, you can support development through [GitHub Sponsors](https://github.com/sponsors/m-uvex). Sponsors at the company tier get their logo here and on [loaf.muvex.dev](https://loaf.muvex.dev).
+
+---
+
 ## License
 
 This project is licensed under the MIT License. See [LICENSE](LICENSE) for the full license text and [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) for third-party notices and LGPL compliance details.

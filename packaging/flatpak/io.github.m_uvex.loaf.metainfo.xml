@@ -19,6 +19,7 @@
   </developer>
   <url type="homepage">https://github.com/m-uvex/loaf-fm</url>
   <url type="bugtracker">https://github.com/m-uvex/loaf-fm/issues</url>
+  <url type="donation">https://github.com/sponsors/m-uvex</url>
   <content_rating type="oars-1.1" />
   <releases>
     <release version="0.5.0" date="2026-11-29">
