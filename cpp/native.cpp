@@ -937,6 +937,7 @@ void setup_engine(QQmlApplicationEngine &engine, const rust::Vec<rust::String> &
     const bool newWindow = modeStr.contains(QLatin1String("new-window"));
     const bool portalMode = modeStr.contains(QLatin1String("portal"));
     native->setPortalMode(portalMode);
+    native->setNewWindowMode(newWindow);
     native->queueOpen(toLocalPaths(raw), modeStr.section(QLatin1Char(','), 0, 0));
 
     QDBusConnection bus = QDBusConnection::sessionBus();

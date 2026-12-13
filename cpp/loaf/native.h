@@ -39,6 +39,8 @@ class LoafNative : public QObject
     // True when started through D-Bus activation (--portal): only picker
     // windows are shown until a normal open request arrives.
     Q_PROPERTY(bool portalOnly READ portalOnly CONSTANT)
+    // True when started as an explicit standalone window (--new-window, admin, or custom --class).
+    Q_PROPERTY(bool newWindowOnly READ newWindowOnly CONSTANT)
     // True when started through "Open as Administrator".
     Q_PROPERTY(bool isAdmin READ isAdmin CONSTANT)
     // Whether the window was created with an alpha channel (see native.cpp).
@@ -78,8 +80,10 @@ public:
 
     void queueOpen(const QStringList &paths, const QString &mode);
     void setPortalMode(bool portal) { m_portalOnly = portal; }
+    void setNewWindowMode(bool newWindow) { m_newWindowOnly = newWindow; }
     QString startupMode() const { return m_mode; }
     bool portalOnly() const { return m_portalOnly; }
+    bool newWindowOnly() const { return m_newWindowOnly; }
     bool isAdmin() const;
     bool alphaBuffer() const;
     int scrollStrength() const { return m_scrollStrength; }
@@ -126,6 +130,7 @@ private:
     QStringList m_pending;
     QString m_mode = QStringLiteral("tab");
     bool m_portalOnly = false;
+    bool m_newWindowOnly = false;
     int m_scrollStrength = 33;
     bool m_animate = true;
     QVariantMap m_clipboard;
