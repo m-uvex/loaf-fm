@@ -16,6 +16,8 @@ Item {
     property string itemPath: ""
     property bool itemIsDir: false
     property bool itemIsSymlink: false
+    // Git status letter from the pane: M, A, D, U, or I for ignored.
+    property string itemGit: ""
     property string itemIcon: ""
     property string itemSystemIcon: ""
     property string itemCustomIcon: ""
@@ -85,7 +87,7 @@ Item {
 
     ColumnLayout {
         id: cardContentCol
-        opacity: card.isCut ? 0.52 : (card.itemName.startsWith(".") && !card.isRenaming ? 0.75 : 1.0)
+        opacity: card.isCut ? 0.52 : ((card.itemName.startsWith(".") || card.itemGit === "I") && !card.isRenaming ? 0.75 : 1.0)
         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
         anchors.fill: parent
         anchors.margins: 12 * (viewPane ? viewPane.chromeScale : 1)
@@ -156,6 +158,18 @@ Item {
                     border.width: 1
                     opacity: card.isSelected ? 0.75 : 0.35
                 }
+            }
+            Rectangle {
+                visible: card.itemGit.length > 0 && card.itemGit !== "I"
+                width: 12; height: 12; radius: 6
+                // New items get a ring, changed ones a filled dot.
+                color: card.itemGit === "U" || card.itemGit === "D" ? theme.danger
+                    : card.itemGit === "A" ? theme.surfaceContainer : theme.primary
+                border.color: card.itemGit === "A" ? theme.primary : theme.surfaceContainer
+                border.width: 2
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.margins: -2
             }
             Rectangle {
                 visible: card.itemIsSymlink

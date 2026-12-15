@@ -54,6 +54,55 @@ Item {
     property string renamingPath: ""
     // Selected after the next load (new folder, pasted items, ...).
     property var pendingSelect: []
+    // Git state of the folder shown here ({} outside a repository).
+    property var gitInfo: ({})
+    readonly property var gitFiles: gitInfo.files || ({})
+    function refreshGit() {
+        if (paneEngine.location_kind === "dir" && paneEngine.current_path.length > 0)
+            core.git_status(paneEngine.current_path);
+        else
+            pane.gitInfo = ({});
+    }
+    function gitText() {
+        var g = pane.gitInfo;
+        var parts = [g.branch];
+        if (g.changed > 0) parts.push(qsTr("%n changed", "", g.changed));
+        if (g.ahead > 0) parts.push("↑" + g.ahead);
+        if (g.behind > 0) parts.push("↓" + g.behind);
+        return parts.join(" · ");
+    }
+    function gitBadgeColor(letter) {
+        return letter === "U" || letter === "D" ? theme.danger
+            : letter === "A" ? theme.surfaceContainer : theme.primary;
+    }
+    function gitBadgeTip(letter) {
+        return letter === "M" ? qsTr("Changed")
+            : letter === "A" ? qsTr("New")
+            : letter === "D" ? qsTr("Deleted")
+            : letter === "U" ? qsTr("Conflict") : "";
+    }
+    function openGitMenu(mx, my) {
+        var g = pane.gitInfo;
+        var path = paneEngine.current_path;
+        var m = [];
+        if (g.upstream) {
+            m.push({ text: qsTr("Pull"), icon: "arrow-down", action: function() { window.toast("info", qsTr("Pulling…")); core.git_sync(path, "pull"); } });
+            m.push({ text: qsTr("Push"), icon: "arrow-up", action: function() { window.toast("info", qsTr("Pushing…")); core.git_sync(path, "push"); } });
+            m.push({ text: qsTr("Fetch"), icon: "arrows-clockwise", action: function() { core.git_sync(path, "fetch"); } });
+        }
+        m.push({ text: qsTr("Copy Branch Name"), icon: "copy-simple", separatorBefore: m.length > 0, action: function() { nativeBridge.setClipboardText(g.branch); window.toast("info", qsTr("Branch name copied")); } });
+        if (g.root !== path)
+            m.push({ text: qsTr("Go to Repository Root"), icon: "folder", action: function() { paneEngine.set_path(g.root); } });
+        window.openContextMenu(m, mx, my);
+    }
+    Connections {
+        target: core
+        function onGit_status_ready(path, json) {
+            if (path !== paneEngine.current_path) return;
+            try { pane.gitInfo = JSON.parse(json); } catch (e) { pane.gitInfo = ({}); }
+        }
+    }
+
     // Syncthing state of the folder shown here ({} when it isn't synced).
     property var syncInfo: ({})
     readonly property bool syncBusy: !!syncInfo.id && !syncInfo.paused && syncInfo.state !== "idle"
@@ -113,12 +162,14 @@ Item {
             pane.pendingSelect = [];
             pane.pendingRename = false;
             pane.syncInfo = ({});
+            pane.gitInfo = ({});
             pane.refreshSync();
             if (theme.animate)
                 enterAnim.restart();
         }
         onLoaded: {
             pane.afterLoad();
+            pane.refreshGit();
             if (pane.selectedCount > 0)
                 paneEngine.set_selected_size_paths(JSON.stringify(pane.selectedPaths()));
         }
@@ -903,7 +954,7 @@ Item {
         GridLayout {
             visible: pane.showHeader && !pane.showGameCarousel
             Layout.fillWidth: true
-            columns: pane.compactHeader ? 1 : 6
+            columns: pane.compactHeader ? 1 : 7
             columnSpacing: 10
             rowSpacing: 6
 
@@ -951,6 +1002,46 @@ Item {
                     color: theme.primaryContainerFg
                     font.pixelSize: theme.fs(11)
                     font.bold: true
+                }
+            }
+
+            Rectangle {
+                id: gitBadge
+                visible: !!pane.gitInfo.branch
+                Layout.preferredHeight: 28
+                Layout.preferredWidth: Math.min(gitRow.implicitWidth + 20, pane.badgeWidthLimit)
+                Layout.maximumWidth: pane.badgeWidthLimit
+                radius: theme.pillRadius(width, height)
+                color: gitArea.containsMouse ? theme.surfaceContainerHighest : theme.surfaceContainerHigh
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Git: %1").arg(pane.gitText())
+                Row {
+                    id: gitRow
+                    anchors.centerIn: parent
+                    spacing: 6
+                    LoafIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        size: 14
+                        name: "git-branch"
+                        color: theme.textMuted
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: pane.gitText()
+                        color: theme.textMuted
+                        font.pixelSize: theme.fs(11)
+                        font.bold: true
+                    }
+                }
+                MouseArea {
+                    id: gitArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: function(mouse) {
+                        var pt = mapToItem(window.contentItem, 0, height + 4);
+                        pane.openGitMenu(pt.x, pt.y);
+                    }
                 }
             }
 
@@ -1919,6 +2010,7 @@ Item {
                     itemPath: path
                     itemIsDir: is_dir
                     itemIsSymlink: is_symlink
+                    itemGit: pane.gitFiles[name] || ""
                     itemIcon: icon
                     itemSystemIcon: system_icon
                     itemCustomIcon: custom_icon
@@ -2639,7 +2731,7 @@ Item {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 10
-                            opacity: row.name.startsWith(".") && !row.isCut
+                            opacity: (row.name.startsWith(".") || pane.gitFiles[row.name] === "I") && !row.isCut
                                 && pane.renamingPath !== row.path ? 0.75 : 1.0
 
                             Item {
@@ -2681,6 +2773,19 @@ Item {
                                         sourceSize.width: 24; sourceSize.height: 24
                                         asynchronous: true
                                     }
+                                }
+                                Rectangle {
+                                    readonly property string letter: pane.gitFiles[row.name] || ""
+                                    visible: letter.length > 0 && letter !== "I"
+                                    width: 10; height: 10; radius: 5
+                                    color: pane.gitBadgeColor(letter)
+                                    border.color: letter === "A" ? theme.primary : theme.surfaceContainer
+                                    border.width: 1.5
+                                    anchors.top: parent.top
+                                    anchors.right: parent.right
+                                    ToolTip.visible: gitDotHover.hovered
+                                    ToolTip.text: pane.gitBadgeTip(letter)
+                                    HoverHandler { id: gitDotHover }
                                 }
                                 Rectangle {
                                     visible: row.is_symlink

@@ -61,6 +61,9 @@ pub mod qobject {
         /// LocalSend devices found on the network, as `[{id, name, type}]`.
         #[qsignal]
         fn localsend_devices_ready(self: Pin<&mut LoafCore>, json: QString);
+        /// Git state for the folder `path` (`{}` outside a repository).
+        #[qsignal]
+        fn git_status_ready(self: Pin<&mut LoafCore>, path: QString, json: QString);
         #[qsignal]
         fn syncthing_status_ready(self: Pin<&mut LoafCore>, path: QString, json: QString);
         #[qsignal]
@@ -489,6 +492,10 @@ pub mod qobject {
         fn share_to_kdeconnect(self: Pin<&mut LoafCore>, device_id: &QString, paths_json: &QString);
         #[qinvokable]
         fn localsend_discover(self: Pin<&mut LoafCore>);
+        #[qinvokable]
+        fn git_status(self: Pin<&mut LoafCore>, path: &QString);
+        #[qinvokable]
+        fn git_sync(self: Pin<&mut LoafCore>, path: &QString, action: &QString);
         #[qinvokable]
         fn syncthing_status(self: Pin<&mut LoafCore>, path: &QString);
         #[qinvokable]
@@ -4376,6 +4383,41 @@ impl qobject::LoafCore {
             let devices = crate::localsend::discover(std::time::Duration::from_secs(3));
             let json = crate::localsend::devices_json(&devices);
             let _ = thread.queue(move |mut core| core.as_mut().localsend_devices_ready(q(&json)));
+        });
+    }
+
+    pub fn git_status(self: Pin<&mut Self>, path: &QString) {
+        let path = path.to_string();
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let json = crate::git::status_json(&path).to_string();
+            let _ =
+                thread.queue(move |mut core| core.as_mut().git_status_ready(q(&path), q(&json)));
+        });
+    }
+
+    /// Fetch, pull (fast-forward only) or push the repository holding `path`.
+    pub fn git_sync(self: Pin<&mut Self>, path: &QString, action: &QString) {
+        let path = path.to_string();
+        let action = action.to_string();
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let result = crate::git::sync(&path, &action);
+            let json = crate::git::status_json(&path).to_string();
+            let _ = thread.queue(move |mut core| {
+                match result {
+                    Ok(_) => {
+                        let done = match action.as_str() {
+                            "fetch" => "Fetched",
+                            "pull" => "Pulled",
+                            _ => "Pushed",
+                        };
+                        core.as_mut().notify(q("info"), q(done));
+                    }
+                    Err(e) => core.as_mut().notify(q("error"), q(&e)),
+                }
+                core.as_mut().git_status_ready(q(&path), q(&json));
+            });
         });
     }
 

@@ -11,6 +11,7 @@ pub mod disk_usage;
 pub mod drives;
 pub mod fsops;
 pub mod games;
+pub mod git;
 pub mod icons;
 pub mod info;
 pub mod kdeconnect;
