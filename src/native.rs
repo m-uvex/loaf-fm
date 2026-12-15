@@ -59,6 +59,9 @@ pub fn list_kmtp_devices_json() -> String {
 }
 
 pub fn list_mtp_directory(url: &str) -> String {
+    if crate::adb::is_adb_url(url) {
+        return crate::adb::list_json(url);
+    }
     ffi::list_mtp_directory(url)
 }
 
@@ -75,6 +78,9 @@ pub fn languages_json() -> String {
 }
 
 pub fn mtp_operation_json(action: &str, url: &str, argument: &str) -> String {
+    if crate::adb::is_adb_url(url) {
+        return crate::adb::operation_json(action, url, argument);
+    }
     ffi::mtp_operation_json(action, url, argument)
 }
 

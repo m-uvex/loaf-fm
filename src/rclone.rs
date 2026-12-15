@@ -547,6 +547,8 @@ pub fn to_drives() -> Vec<crate::drives::Drive> {
                 model: service_name(&kind),
                 provider: "rclone".to_string(),
                 icon: icon_for(&kind).to_string(),
+                online: true,
+                routes: Vec::new(),
             }
         })
         .collect()
@@ -655,7 +657,7 @@ pub fn cloud_mount_for_path(path: &Path) -> Option<(PathBuf, String)> {
 /// Opens a terminal running `rclone config`, where accounts are added.
 pub fn open_config() -> Result<(), String> {
     let bin = util::which("rclone").ok_or("rclone isn't installed")?;
-    let (term, prefix) = crate::apps::terminal_command().ok_or_else(|| {
+    let (term, prefix) = crate::apps::preferred_terminal_command().ok_or_else(|| {
         crate::message::Message::key(crate::message::MessageKey::NotifyNoTerminal).to_string()
     })?;
     Command::new(term)

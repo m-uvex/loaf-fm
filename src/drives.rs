@@ -35,6 +35,12 @@ pub struct Drive {
     pub provider: String,
     /// Icon override (e.g. "device-mobile" for phones).
     pub icon: String,
+    /// For phones: reachable right now (paired but away is false).
+    pub online: bool,
+    /// For phones: every connection to the same device, best first, as
+    /// (provider, device). The entry itself is the first; the rest are
+    /// fallbacks for sending.
+    pub routes: Vec<(String, String)>,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
@@ -244,6 +250,8 @@ pub fn parse_lsblk(
             model: ctx.model.clone(),
             provider: "block".to_string(),
             icon: String::new(),
+            online: true,
+            routes: Vec::new(),
         });
     }
     for d in devs {
@@ -314,10 +322,131 @@ pub fn list() -> Vec<Drive> {
     let mut drives = list_block();
     let mtp_json = crate::native::list_kmtp_devices_json();
     drives.extend(parse_mtp_devices(&mtp_json));
+    drives.extend(adb_drives());
     drives.extend(crate::kdeconnect::to_drives());
     drives.extend(crate::nectarlink::to_drives());
+    let mut drives = merge_phones(drives);
     drives.extend(crate::rclone::to_drives());
     drives
+}
+
+/// Phones with USB debugging on, browsed like MTP phones.
+fn adb_drives() -> Vec<Drive> {
+    crate::adb::devices()
+        .into_iter()
+        .filter_map(|d| {
+            let hex: String = crate::adb::udi(&d.serial)
+                .bytes()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            let root = crate::mtp::Location::parse(&format!("mtp://loaf/{hex}/"))?;
+            Some(Drive {
+                name: Message::raw(d.name).to_string(),
+                device: root.url(),
+                disk: String::new(),
+                disk_size_bytes: 0,
+                mount_point: String::new(),
+                is_mounted: false,
+                is_external: true,
+                is_locked: false,
+                is_encrypted: false,
+                crypt_device: String::new(),
+                fs_type: "adb".to_string(),
+                total_bytes: 0,
+                used_bytes: 0,
+                free_bytes: 0,
+                total_str: String::new(),
+                used_str: String::new(),
+                free_str: String::new(),
+                percent: 0.0,
+                model: "USB".to_string(),
+                provider: "mtp".to_string(),
+                icon: "device-mobile".to_string(),
+                online: true,
+                routes: vec![("adb".to_string(), d.serial)],
+            })
+        })
+        .collect()
+}
+
+/// How a phone entry is reached, as a sendable route (None for MTP, which
+/// Loaf only browses).
+fn phone_route(d: &Drive) -> Option<(String, String)> {
+    match d.provider.as_str() {
+        "nectarlink" => Some((
+            "nectarlink".into(),
+            d.device.trim_start_matches("nectarlink://").to_string(),
+        )),
+        "kdeconnect" => Some((
+            "kdeconnect".into(),
+            d.device.trim_start_matches("kdeconnect://").to_string(),
+        )),
+        _ => d.routes.first().cloned(),
+    }
+}
+
+/// Lower opens first: a cable beats Wi-Fi, and anything reachable beats
+/// a phone that's away.
+fn open_rank(d: &Drive) -> u8 {
+    let away = if d.online { 0 } else { 10 };
+    away + match (d.provider.as_str(), d.fs_type.as_str()) {
+        (_, "adb") => 0,
+        ("mtp", _) => 1,
+        ("nectarlink", _) => 2,
+        _ => 3,
+    }
+}
+
+fn send_rank(d: &Drive) -> u8 {
+    let away = if d.online { 0 } else { 10 };
+    away + match (d.provider.as_str(), d.fs_type.as_str()) {
+        (_, "adb") => 0,
+        ("nectarlink", _) => 1,
+        _ => 2,
+    }
+}
+
+/// The same phone reached several ways (USB, NectarLink, KDE Connect)
+/// becomes one entry: the best connection to open, with every way to send
+/// to it kept in `routes`, best first.
+pub fn merge_phones(drives: Vec<Drive>) -> Vec<Drive> {
+    fn key(name: &str) -> String {
+        name.chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect()
+    }
+    let is_phone = |d: &Drive| matches!(d.provider.as_str(), "mtp" | "kdeconnect" | "nectarlink");
+    let mut out: Vec<Drive> = Vec::new();
+    let mut groups: Vec<(String, Vec<Drive>)> = Vec::new();
+    for d in drives {
+        if !is_phone(&d) {
+            out.push(d);
+            continue;
+        }
+        // Names are stored as message JSON ({"raw": "…"}).
+        let shown = serde_json::from_str::<serde_json::Value>(&d.name)
+            .ok()
+            .and_then(|v| v.get("raw").and_then(|r| r.as_str()).map(str::to_string))
+            .unwrap_or_else(|| d.name.clone());
+        let k = key(&shown);
+        match groups.iter_mut().find(|(gk, _)| !k.is_empty() && *gk == k) {
+            Some((_, g)) => g.push(d),
+            None => groups.push((k, vec![d])),
+        }
+    }
+    for (_, mut group) in groups {
+        let mut senders: Vec<&Drive> = group.iter().filter(|d| phone_route(d).is_some()).collect();
+        senders.sort_by_key(|d| send_rank(d));
+        let routes: Vec<(String, String)> = senders.iter().filter_map(|d| phone_route(d)).collect();
+        let online = group.iter().any(|d| d.online);
+        group.sort_by_key(open_rank);
+        let mut best = group.swap_remove(0);
+        best.routes = routes;
+        best.online = online;
+        out.push(best);
+    }
+    out
 }
 
 pub fn parse_mtp_devices(json: &str) -> Vec<Drive> {
@@ -380,6 +509,8 @@ pub fn parse_mtp_devices(json: &str) -> Vec<Drive> {
             model,
             provider: "mtp".to_string(),
             icon: "device-mobile".to_string(),
+            online: true,
+            routes: Vec::new(),
         });
     }
     out

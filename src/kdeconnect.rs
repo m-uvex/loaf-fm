@@ -327,6 +327,8 @@ pub fn to_drives() -> Vec<Drive> {
             model: d.device_type.clone(),
             provider: "kdeconnect".to_string(),
             icon: icon_for(&d.device_type).to_string(),
+            online: d.is_reachable,
+            routes: Vec::new(),
         })
         .collect()
 }

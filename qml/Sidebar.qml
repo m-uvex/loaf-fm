@@ -589,14 +589,8 @@ Rectangle {
                         else rail.placeMenuRequested(entry.modelData, x, y);
                     }
                     onFilesDropped: function(paths, asCopy, d) {
-                        if (entry.isDevice && (entry.modelData.drive.provider === "nectarlink" || entry.modelData.drive.provider === "kdeconnect")) {
-                            var provider = String(entry.modelData.drive.provider || "");
-                            var devId = String(entry.modelData.drive.device || "");
-                            if (provider === "kdeconnect")
-                                devId = devId.replace(/^kdeconnect:\/\//, "");
-                            else if (provider === "nectarlink")
-                                devId = devId.replace(/^nectarlink:\/\//, "");
-                            core.share_to_device(provider, devId, JSON.stringify(paths));
+                        if (entry.isDevice && entry.modelData.drive.routes && entry.modelData.drive.routes.length > 0) {
+                            core.share_to_device("auto", String(entry.modelData.drive.device), JSON.stringify(paths));
                             return;
                         }
                         if (dropPath.length > 0) {

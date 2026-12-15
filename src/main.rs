@@ -1,3 +1,4 @@
+pub mod adb;
 pub mod apps;
 pub mod archive;
 pub mod btrfs;
