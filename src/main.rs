@@ -35,6 +35,7 @@ pub mod share_server;
 pub mod size_totals;
 pub mod smb;
 pub mod state;
+pub mod syncthing;
 pub mod theme;
 pub mod trash;
 pub mod util;

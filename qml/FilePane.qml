@@ -54,6 +54,49 @@ Item {
     property string renamingPath: ""
     // Selected after the next load (new folder, pasted items, ...).
     property var pendingSelect: []
+    // Syncthing state of the folder shown here ({} when it isn't synced).
+    property var syncInfo: ({})
+    readonly property bool syncBusy: !!syncInfo.id && !syncInfo.paused && syncInfo.state !== "idle"
+    function refreshSync() {
+        if (paneEngine.location_kind === "dir" && paneEngine.current_path.length > 0)
+            core.syncthing_status(paneEngine.current_path);
+        else
+            pane.syncInfo = ({});
+    }
+    function syncText() {
+        var s = pane.syncInfo;
+        if (s.paused) return qsTr("Sync paused");
+        if (s.errors > 0) return qsTr("Sync errors");
+        if (s.state === "syncing" || s.state === "sync-preparing") return qsTr("Syncing %1%").arg(s.percent);
+        if (s.state === "scanning" || s.state === "scan-waiting") return qsTr("Checking for changes");
+        if (s.state === "error") return qsTr("Sync stopped");
+        if (s.percent < 100) return qsTr("Out of sync");
+        return qsTr("Synced");
+    }
+    function openSyncMenu(mx, my) {
+        var s = pane.syncInfo;
+        var path = paneEngine.current_path;
+        window.openContextMenu([
+            { text: qsTr("Rescan Now"), icon: "arrows-clockwise", action: function() { core.syncthing_rescan(s.id, path); } },
+            { text: s.paused ? qsTr("Resume Syncing") : qsTr("Pause Syncing"), icon: s.paused ? "play" : "pause",
+              action: function() { core.syncthing_set_paused(s.id, !s.paused, path); } },
+            { text: qsTr("Open Syncthing"), icon: "arrow-square-out", separatorBefore: true, action: function() { core.open_uri(s.url); } }
+        ], mx, my);
+    }
+    Connections {
+        target: core
+        function onSyncthing_status_ready(path, json) {
+            if (path !== paneEngine.current_path) return;
+            try { pane.syncInfo = JSON.parse(json); } catch (e) { pane.syncInfo = ({}); }
+        }
+    }
+    Timer {
+        // Only polls inside a synced folder: quickly while it changes, slowly at rest.
+        interval: pane.syncBusy ? 3000 : 30000
+        running: pane.visible && !!pane.syncInfo.id
+        repeat: true
+        onTriggered: pane.refreshSync()
+    }
     property bool pendingRename: false
 
     signal activated()
@@ -69,6 +112,8 @@ Item {
             // Pending selections belong to the folder they were made for.
             pane.pendingSelect = [];
             pane.pendingRename = false;
+            pane.syncInfo = ({});
+            pane.refreshSync();
             if (theme.animate)
                 enterAnim.restart();
         }
@@ -858,7 +903,7 @@ Item {
         GridLayout {
             visible: pane.showHeader && !pane.showGameCarousel
             Layout.fillWidth: true
-            columns: pane.compactHeader ? 1 : 5
+            columns: pane.compactHeader ? 1 : 6
             columnSpacing: 10
             rowSpacing: 6
 
@@ -906,6 +951,50 @@ Item {
                     color: theme.primaryContainerFg
                     font.pixelSize: theme.fs(11)
                     font.bold: true
+                }
+            }
+
+            Rectangle {
+                id: syncBadge
+                visible: !!pane.syncInfo.id
+                Layout.preferredHeight: 28
+                Layout.preferredWidth: Math.min(syncRow.implicitWidth + 20, pane.badgeWidthLimit)
+                Layout.maximumWidth: pane.badgeWidthLimit
+                radius: theme.pillRadius(width, height)
+                color: syncArea.containsMouse ? theme.surfaceContainerHighest : theme.surfaceContainerHigh
+                ToolTip.visible: syncArea.containsMouse
+                ToolTip.text: qsTr("Synced by Syncthing as “%1”").arg(pane.syncInfo.label || "")
+                Accessible.role: Accessible.Button
+                Accessible.name: pane.syncText()
+                Row {
+                    id: syncRow
+                    anchors.centerIn: parent
+                    spacing: 6
+                    LoafIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        size: 14
+                        name: pane.syncInfo.paused ? "pause"
+                            : (pane.syncInfo.errors > 0 || pane.syncInfo.state === "error") ? "warning-circle"
+                            : pane.syncBusy ? "arrows-clockwise" : "cloud-check"
+                        color: (pane.syncInfo.errors > 0 || pane.syncInfo.state === "error") ? theme.danger : theme.textMuted
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: pane.syncText()
+                        color: theme.textMuted
+                        font.pixelSize: theme.fs(11)
+                        font.bold: true
+                    }
+                }
+                MouseArea {
+                    id: syncArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: function(mouse) {
+                        var pt = mapToItem(window.contentItem, 0, height + 4);
+                        pane.openSyncMenu(pt.x, pt.y);
+                    }
                 }
             }
 

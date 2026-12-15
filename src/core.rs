@@ -57,6 +57,9 @@ pub mod qobject {
         );
         #[qsignal]
         fn mtp_preview_ready(self: Pin<&mut LoafCore>, path: QString);
+        /// Syncthing state for the folder holding `path` (`{}` when not synced).
+        #[qsignal]
+        fn syncthing_status_ready(self: Pin<&mut LoafCore>, path: QString, json: QString);
         #[qsignal]
         fn quick_look_ready(self: Pin<&mut LoafCore>, path: QString, json: QString);
         /// An archive or encrypted drive needs a password: {kind, ...}.
@@ -481,6 +484,17 @@ pub mod qobject {
         fn remove_share(self: Pin<&mut LoafCore>, share_id: &QString) -> bool;
         #[qinvokable]
         fn share_to_kdeconnect(self: Pin<&mut LoafCore>, device_id: &QString, paths_json: &QString);
+        #[qinvokable]
+        fn syncthing_status(self: Pin<&mut LoafCore>, path: &QString);
+        #[qinvokable]
+        fn syncthing_rescan(self: Pin<&mut LoafCore>, folder_id: &QString, path: &QString);
+        #[qinvokable]
+        fn syncthing_set_paused(
+            self: Pin<&mut LoafCore>,
+            folder_id: &QString,
+            paused: bool,
+            path: &QString,
+        );
         #[qinvokable]
         fn share_to_device(
             self: Pin<&mut LoafCore>,
@@ -4349,6 +4363,52 @@ impl qobject::LoafCore {
 
     pub fn remove_share(self: Pin<&mut Self>, share_id: &QString) -> bool {
         share::get_manager().remove_share(&share_id.to_string())
+    }
+
+    pub fn syncthing_status(self: Pin<&mut Self>, path: &QString) {
+        let path = path.to_string();
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let json = crate::syncthing::status_json(&path).to_string();
+            let _ = thread
+                .queue(move |mut core| core.as_mut().syncthing_status_ready(q(&path), q(&json)));
+        });
+    }
+
+    pub fn syncthing_rescan(self: Pin<&mut Self>, folder_id: &QString, path: &QString) {
+        let id = folder_id.to_string();
+        self.syncthing_action(path, move || crate::syncthing::rescan(&id));
+    }
+
+    pub fn syncthing_set_paused(
+        self: Pin<&mut Self>,
+        folder_id: &QString,
+        paused: bool,
+        path: &QString,
+    ) {
+        let id = folder_id.to_string();
+        self.syncthing_action(path, move || crate::syncthing::set_paused(&id, paused));
+    }
+
+    /// Runs a Syncthing request off the UI thread, then refreshes the state
+    /// shown for `path`, or reports why it failed.
+    fn syncthing_action(
+        self: Pin<&mut Self>,
+        path: &QString,
+        action: impl FnOnce() -> Result<(), String> + Send + 'static,
+    ) {
+        let path = path.to_string();
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let result = action();
+            let json = crate::syncthing::status_json(&path).to_string();
+            let _ = thread.queue(move |mut core| {
+                if let Err(error) = result {
+                    core.as_mut().notify(q("error"), q(&error));
+                }
+                core.as_mut().syncthing_status_ready(q(&path), q(&json));
+            });
+        });
     }
 
     pub fn share_to_kdeconnect(self: Pin<&mut Self>, device_id: &QString, paths_json: &QString) {
