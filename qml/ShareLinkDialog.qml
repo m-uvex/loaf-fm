@@ -135,7 +135,7 @@ LoafDialog {
             wrapMode: Text.WordWrap
             color: theme.textMuted
             font.pixelSize: theme.fs(14)
-            text: qsTr("Starting the share and opening a public tunnel. This can take up to two minutes…")
+            text: qsTr("Starting the share and opening a public tunnel. This usually takes under half a minute…")
         }
 
         RowLayout {

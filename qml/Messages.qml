@@ -109,6 +109,7 @@ QtObject {
         case "share.error-no-url": return qsTr("Tunnel did not produce a public URL");
         case "share.error-no-network": return qsTr("No network connection to share on");
         case "share.error-timeout": return qsTr("Timed out waiting for Cloudflare Tunnel to connect");
+        case "share.error-rate-limited": return qsTr("Cloudflare is limiting new internet links from this network for a while, try again later");
         case "trash.error-no-usable": return qsTr("This drive has no usable trash folder");
         case "trash.error-already": return qsTr("Item is already in the trash");
         case "trash.error-unsafe": return qsTr("Unsafe trash directory");
