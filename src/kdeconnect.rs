@@ -382,6 +382,13 @@ pub fn unmount(id: &str) -> Result<(), String> {
 }
 
 pub fn share_files(id: &str, paths: &[String]) -> Result<(), String> {
+    if let Some(device) = list_paired().into_iter().find(|d| d.id == id) {
+        if !device.is_reachable {
+            return Err(Message::key(MessageKey::PhoneOffline)
+                .text(device.name)
+                .to_string());
+        }
+    }
     for path in paths {
         let p = Path::new(path);
         if !p.exists() {

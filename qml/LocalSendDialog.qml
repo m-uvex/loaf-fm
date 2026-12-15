@@ -20,7 +20,8 @@ LoafDialog {
         paths = p;
         devices = [];
         open();
-        search();
+        // One search at a time: its results land here either way.
+        if (!searching) search();
     }
 
     function search() {
@@ -54,7 +55,7 @@ LoafDialog {
             required property var modelData
             icon: modelData.type === "mobile" ? "device-mobile"
                 : modelData.type === "web" ? "globe" : "desktop"
-            title: modelData.name
+            title: qsTr("%1 (LocalSend)").arg(modelData.name)
             onActivated: {
                 window.toast("info", qsTr("Waiting for %1 to accept…").arg(modelData.name));
                 core.share_to_device("localsend", modelData.id, JSON.stringify(dialog.paths));

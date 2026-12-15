@@ -420,6 +420,43 @@ fn curl(args: &[&str], stdin: Option<&[u8]>) -> Result<(String, u16), String> {
     }
 }
 
+/// Streams one file as a POST body. The file goes in through stdin, not
+/// `-T <name>`, because curl reads `[` and `{` in that name as a pattern.
+fn curl_upload(path: &Path, url: &str) -> Result<u16, String> {
+    let curl = util::which("curl").ok_or("curl is needed to send with LocalSend")?;
+    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let size = file.metadata().map(|m| m.len()).unwrap_or(0);
+    let out = Command::new(curl)
+        .args([
+            "-sk",
+            "--connect-timeout",
+            "10",
+            "-o",
+            "/dev/null",
+            "-w",
+            "%{http_code}",
+        ])
+        .args(["-X", "POST", "-H", "Content-Type: application/octet-stream"])
+        .arg(format!("-HContent-Length: {size}"))
+        // `-T -` streams stdin; `--data-binary @-` would load it all first.
+        .args(["-T", "-", url])
+        .stdin(file)
+        .stderr(std::process::Stdio::piped())
+        .output()
+        .map_err(|e| e.to_string())?;
+    match String::from_utf8_lossy(&out.stdout).trim().parse::<u16>() {
+        Ok(0) | Err(_) => {
+            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            Err(if err.is_empty() {
+                "The device stopped answering".into()
+            } else {
+                err
+            })
+        }
+        Ok(code) => Ok(code),
+    }
+}
+
 fn status_error(code: u16) -> String {
     match code {
         401 => "The device asks for a PIN, which Loaf can't send yet".into(),
@@ -482,8 +519,7 @@ pub fn send_files(base_url: &str, paths: &[String]) -> Result<usize, String> {
             encode(&session),
             encode(token)
         );
-        let path = path.to_string_lossy();
-        let (_, code) = curl(&["-X", "POST", "-T", &path, &url], None)?;
+        let code = curl_upload(path, &url)?;
         if code != 200 {
             let cancel = format!("{base_url}{API}/cancel?sessionId={}", encode(&session));
             let _ = curl(&["--max-time", "5", "-X", "POST", &cancel], None);
