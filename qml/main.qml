@@ -4665,12 +4665,17 @@ ApplicationWindow {
             id: networkProtocolSelect
             Layout.fillWidth: true
             options: [
-                { value: "smb", label: qsTr("SMB / CIFS") },
-                { value: "webdav", label: qsTr("WebDAV") }
+                { value: "smb", label: qsTr("SMB") },
+                { value: "webdav", label: qsTr("WebDAV") },
+                { value: "sftp", label: qsTr("SFTP") },
+                { value: "ftp", label: qsTr("FTP") }
             ]
             value: networkDialog.editingProtocol
             onSelected: function(v) {
                 networkDialog.editingProtocol = v;
+                // Most FTP servers have no TLS; WebDAV almost always does.
+                if (networkDialog.editingId.length === 0)
+                    networkSslSwitch.checked = v !== "ftp";
             }
         }
 
@@ -4681,11 +4686,15 @@ ApplicationWindow {
             font.pixelSize: theme.fs(12)
             text: networkDialog.editingProtocol === "webdav"
                 ? qsTr("Connect to a WebDAV cloud storage (Nextcloud, ownCloud, Apache) with your credentials.")
-                : qsTr("Connect to a Windows, Samba or NAS share with your username and password.")
+                : networkDialog.editingProtocol === "sftp"
+                    ? qsTr("Connect to any computer or server you can SSH into. Your SSH keys are used when the server accepts them.")
+                    : networkDialog.editingProtocol === "ftp"
+                        ? qsTr("Connect to an FTP server. Turn on TLS when the server supports FTPS.")
+                        : qsTr("Connect to a Windows, Samba or NAS share with your username and password.")
         }
 
         Text { text: qsTr("Display name"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
-        LoafTextField { id: networkNameField; Layout.fillWidth: true; color: theme.textMain; placeholderText: networkDialog.editingProtocol === "webdav" ? qsTr("My Cloud") : qsTr("Studio NAS") }
+        LoafTextField { id: networkNameField; Layout.fillWidth: true; color: theme.textMain; placeholderText: networkDialog.editingProtocol === "webdav" ? qsTr("My Cloud") : networkDialog.editingProtocol === "sftp" ? qsTr("Home Server") : qsTr("Studio NAS") }
 
         RowLayout {
             Layout.fillWidth: true
@@ -4694,25 +4703,34 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 spacing: 6
                 Text { text: qsTr("Server / Host"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
-                LoafTextField { id: networkServerField; Layout.fillWidth: true; color: theme.textMain; placeholderText: networkDialog.editingProtocol === "webdav" ? "cloud.example.com" : "192.168.1.20" }
+                LoafTextField { id: networkServerField; Layout.fillWidth: true; color: theme.textMain; placeholderText: networkDialog.editingProtocol === "webdav" || networkDialog.editingProtocol === "ftp" ? "files.example.com" : "192.168.1.20" }
             }
             ColumnLayout {
                 Layout.preferredWidth: 90
                 spacing: 6
                 Text { text: qsTr("Port (opt)"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
-                LoafTextField { id: networkPortField; Layout.fillWidth: true; color: theme.textMain; placeholderText: networkDialog.editingProtocol === "webdav" ? (networkSslSwitch.checked ? "443" : "80") : "445" }
+                LoafTextField { id: networkPortField; Layout.fillWidth: true; color: theme.textMain; placeholderText: networkDialog.editingProtocol === "webdav" ? (networkSslSwitch.checked ? "443" : "80")
+                    : networkDialog.editingProtocol === "sftp" ? "22"
+                    : networkDialog.editingProtocol === "ftp" ? "21" : "445" }
             }
         }
 
-        Text { text: networkDialog.editingProtocol === "webdav" ? qsTr("Remote path") : qsTr("Share name"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
-        LoafTextField { id: networkShareField; Layout.fillWidth: true; color: theme.textMain; placeholderText: networkDialog.editingProtocol === "webdav" ? "/remote.php/webdav" : "media" }
+        Text {
+            text: networkDialog.editingProtocol === "webdav" ? qsTr("Remote path")
+                : networkDialog.editingProtocol === "smb" ? qsTr("Share name") : qsTr("Folder to open (optional)")
+            color: theme.textMuted; font.pixelSize: theme.fs(12)
+        }
+        LoafTextField { id: networkShareField; Layout.fillWidth: true; color: theme.textMain
+            placeholderText: networkDialog.editingProtocol === "webdav" ? "/remote.php/webdav"
+                : networkDialog.editingProtocol === "smb" ? "media"
+                : networkDialog.editingProtocol === "sftp" ? "/home/alice" : "/pub" }
 
         RowLayout {
-            visible: networkDialog.editingProtocol === "webdav"
+            visible: networkDialog.editingProtocol === "webdav" || networkDialog.editingProtocol === "ftp"
             Layout.fillWidth: true
             spacing: 12
             Text {
-                text: qsTr("Use HTTPS (SSL)")
+                text: networkDialog.editingProtocol === "ftp" ? qsTr("Use TLS (FTPS)") : qsTr("Use HTTPS (SSL)")
                 color: theme.textMain
                 font.pixelSize: theme.fs(13)
                 Layout.fillWidth: true
@@ -4748,7 +4766,7 @@ ApplicationWindow {
             LoafButton {
                 text: networkDialog.editingId.length > 0 ? qsTr("Save") : qsTr("Add")
                 variant: "filled"
-                enabled: networkServerField.text.trim().length > 0 && (networkDialog.editingProtocol === "webdav" || networkShareField.text.trim().length > 0)
+                enabled: networkServerField.text.trim().length > 0 && (networkDialog.editingProtocol !== "smb" || networkShareField.text.trim().length > 0)
                 onClicked: {
                     var portNum = parseInt(networkPortField.text.trim(), 10);
                     if (isNaN(portNum) || portNum <= 0 || portNum > 65535) portNum = 0;
