@@ -575,9 +575,12 @@ fn crumb(name: &str, path: &str, icon: &str, sys: &str, root: bool) -> Crumb {
 
 /// Breadcrumbs for a real folder: start at Home for anything inside ~$USER,
 /// or at the filesystem root for system paths.
-/// A phone mounted by NectarLink or KDE Connect: its mount root and name.
+/// A phone (NectarLink, KDE Connect) or cloud account (rclone) mounted
+/// somewhere: its mount root and name.
 fn phone_mount_for_path(path: &Path) -> Option<(PathBuf, String)> {
-    crate::nectarlink::mount_for_path(path).or_else(|| crate::kdeconnect::mount_for_path(path))
+    crate::nectarlink::mount_for_path(path)
+        .or_else(|| crate::kdeconnect::mount_for_path(path))
+        .or_else(|| crate::rclone::cloud_mount_for_path(path))
 }
 
 fn dir_crumbs(target: &Path) -> Vec<Crumb> {
@@ -585,11 +588,16 @@ fn dir_crumbs(target: &Path) -> Vec<Crumb> {
     let mut out = Vec::new();
 
     if let Some((mount_root, label)) = phone_mount_for_path(target) {
+        let cloud = crate::rclone::cloud_mount_for_path(&mount_root).is_some();
         out.push(crumb(
             &label,
             &mount_root.to_string_lossy(),
-            "device-mobile",
-            "phone-symbolic",
+            if cloud { "cloud" } else { "device-mobile" },
+            if cloud {
+                "folder-cloud"
+            } else {
+                "phone-symbolic"
+            },
             true,
         ));
         let mut cur = mount_root.clone();

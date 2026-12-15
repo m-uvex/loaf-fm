@@ -398,3 +398,355 @@ mod tests {
         assert_eq!(remote_path_for(&mount, Path::new("/mnt/gdrive")), "gdrive:");
     }
 }
+
+// ---- Cloud accounts: rclone remotes as drives -------------------------------
+
+/// A device id for an rclone remote: `rclone://<name>`.
+pub fn device_uri(name: &str) -> String {
+    format!("rclone://{name}")
+}
+
+pub fn parse_device(uri: &str) -> Option<&str> {
+    uri.strip_prefix("rclone://").filter(|n| is_remote_name(n))
+}
+
+/// rclone allows letters, digits, `_ - . + @` and spaces (not leading).
+fn is_remote_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with(['-', ' '])
+        && name
+            .chars()
+            .all(|c| c.is_alphanumeric() || "_-.+@ ".contains(c))
+}
+
+/// `rclone listremotes --long`: `name:   type` per line.
+fn parse_remotes_long(out: &str) -> Vec<(String, String)> {
+    out.lines()
+        .filter_map(|line| {
+            let (name, kind) = line.rsplit_once(':')?;
+            let name = name.trim();
+            is_remote_name(name).then(|| (name.to_string(), kind.trim().to_string()))
+        })
+        .collect()
+}
+
+/// The service behind an rclone backend type, for the drive's subtitle.
+fn service_name(kind: &str) -> String {
+    match kind {
+        "drive" => "Google Drive",
+        "gphotos" => "Google Photos",
+        "onedrive" => "OneDrive",
+        "dropbox" => "Dropbox",
+        "box" => "Box",
+        "mega" => "MEGA",
+        "pcloud" => "pCloud",
+        "protondrive" => "Proton Drive",
+        "iclouddrive" => "iCloud Drive",
+        "s3" => "S3",
+        "b2" => "Backblaze B2",
+        "webdav" => "WebDAV",
+        "sftp" => "SFTP",
+        "ftp" => "FTP",
+        "smb" => "SMB",
+        "yandex" => "Yandex Disk",
+        "koofr" => "Koofr",
+        "jottacloud" => "Jottacloud",
+        "seafile" => "Seafile",
+        "filen" => "Filen",
+        other => other,
+    }
+    .to_string()
+}
+
+fn icon_for(kind: &str) -> &'static str {
+    match kind {
+        "drive" | "gphotos" => "google-drive-logo",
+        "dropbox" => "dropbox-logo",
+        _ => "cloud",
+    }
+}
+
+/// Where Loaf mounts a remote: a folder named after it in the runtime dir.
+fn mount_dir(name: &str) -> PathBuf {
+    let runtime = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    runtime.join("loaf-cloud").join(name)
+}
+
+/// Mount points of active rclone mounts, by remote name.
+fn active_mounts(mounts: &str) -> Vec<(String, String)> {
+    mounts
+        .lines()
+        .filter_map(parse_rclone_mount_line)
+        .map(|(src, target)| {
+            let name = src.split_once(':').map(|(n, _)| n).unwrap_or(&src);
+            (name.trim().to_string(), target)
+        })
+        .collect()
+}
+
+/// Every configured rclone remote as a drive; mounted ones open directly,
+/// the others mount when opened.
+pub fn to_drives() -> Vec<crate::drives::Drive> {
+    let Some(bin) = util::which("rclone") else {
+        return Vec::new();
+    };
+    let mut cmd = Command::new(bin);
+    cmd.args(["listremotes", "--long"]);
+    let (ok, out, _) = util::run_capture(cmd, None);
+    if !ok {
+        return Vec::new();
+    }
+    let mounts = std::fs::read_to_string("/proc/self/mounts").unwrap_or_default();
+    let active = active_mounts(&mounts);
+    parse_remotes_long(&out)
+        .into_iter()
+        .map(|(name, kind)| {
+            let mount_point = active
+                .iter()
+                .find(|(n, _)| *n == name)
+                .map(|(_, t)| t.clone())
+                .unwrap_or_default();
+            let (total, free) = if mount_point.is_empty() {
+                (0, 0)
+            } else {
+                crate::drives::statvfs(&mount_point).unwrap_or((0, 0))
+            };
+            let used = total.saturating_sub(free);
+            let size = |b: u64| {
+                if total > 0 {
+                    util::format_size(b)
+                } else {
+                    String::new()
+                }
+            };
+            crate::drives::Drive {
+                name: crate::message::Message::raw(name.clone()).to_string(),
+                device: device_uri(&name),
+                disk: String::new(),
+                disk_size_bytes: 0,
+                is_mounted: !mount_point.is_empty(),
+                mount_point,
+                is_external: true,
+                is_locked: false,
+                is_encrypted: false,
+                crypt_device: String::new(),
+                fs_type: "rclone".to_string(),
+                total_bytes: total,
+                used_bytes: used,
+                free_bytes: free,
+                total_str: size(total),
+                used_str: size(used),
+                free_str: size(free),
+                percent: if total > 0 {
+                    (used as f64 / total as f64 * 1000.0).round() / 10.0
+                } else {
+                    0.0
+                },
+                model: service_name(&kind),
+                provider: "rclone".to_string(),
+                icon: icon_for(&kind).to_string(),
+            }
+        })
+        .collect()
+}
+
+/// Mounts a remote (or finds its existing mount) and returns the folder.
+pub fn mount_remote(name: &str) -> Result<String, String> {
+    let mounts = std::fs::read_to_string("/proc/self/mounts").unwrap_or_default();
+    if let Some((_, target)) = active_mounts(&mounts).into_iter().find(|(n, _)| n == name) {
+        return Ok(target);
+    }
+    let bin = util::which("rclone").ok_or("rclone isn't installed")?;
+    let dir = mount_dir(name);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    // Runs in the background on its own; its log says why when it fails.
+    let log_path = dir.with_extension("log");
+    let log = std::fs::File::create(&log_path).map_err(|e| e.to_string())?;
+    let mut cmd = Command::new(bin);
+    cmd.args(["mount", &format!("{name}:")])
+        .arg(&dir)
+        .args(["--vfs-cache-mode", "writes", "--volname", name])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(log);
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
+    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    let target = dir.to_string_lossy().into_owned();
+    loop {
+        let mounts = std::fs::read_to_string("/proc/self/mounts").unwrap_or_default();
+        if active_mounts(&mounts).iter().any(|(_, t)| *t == target) {
+            // Reap it whenever it exits, so it never lingers as a zombie.
+            std::thread::spawn(move || {
+                let _ = child.wait();
+            });
+            let _ = std::fs::remove_file(&log_path);
+            return Ok(target);
+        }
+        let exited = matches!(child.try_wait(), Ok(Some(_)));
+        if exited || std::time::Instant::now() > deadline {
+            if !exited {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+            let text = std::fs::read_to_string(&log_path).unwrap_or_default();
+            let _ = std::fs::remove_file(&log_path);
+            let _ = std::fs::remove_dir(&dir);
+            return Err(mount_error(&text));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(150));
+    }
+}
+
+/// The useful part of rclone's log: the first error, without its timestamp.
+fn mount_error(log: &str) -> String {
+    let line = log
+        .lines()
+        .find(|l| {
+            l.contains("ERROR") || l.contains("CRITICAL") || l.contains("NOTICE: mount helper")
+        })
+        .or_else(|| log.lines().rfind(|l| !l.trim().is_empty()))
+        .unwrap_or("rclone couldn't connect");
+    let line = line
+        .split_once(" : ")
+        .or_else(|| line.split_once(": "))
+        .map(|(_, m)| m)
+        .unwrap_or(line);
+    line.trim().trim_start_matches("Fatal error: ").to_string()
+}
+
+/// Unmounts a remote that Loaf or anything else mounted.
+pub fn unmount_remote(name: &str) -> Result<(), String> {
+    let mounts = std::fs::read_to_string("/proc/self/mounts").unwrap_or_default();
+    let Some((_, target)) = active_mounts(&mounts).into_iter().find(|(n, _)| n == name) else {
+        return Ok(());
+    };
+    let tool = util::which("fusermount3")
+        .or_else(|| util::which("fusermount"))
+        .ok_or("fusermount not found")?;
+    let mut cmd = Command::new(tool);
+    cmd.args(["-u", &target]);
+    let (ok, _, err) = util::run_capture(cmd, None);
+    if !ok {
+        return Err(err.trim().to_string());
+    }
+    // Remove the folder only if it is the one Loaf made.
+    if Path::new(&target) == mount_dir(name) {
+        let _ = std::fs::remove_dir(&target);
+    }
+    Ok(())
+}
+
+/// The remote a path inside one of its mounts belongs to: mount root and name.
+pub fn cloud_mount_for_path(path: &Path) -> Option<(PathBuf, String)> {
+    let mounts = std::fs::read_to_string("/proc/self/mounts").ok()?;
+    active_mounts(&mounts)
+        .into_iter()
+        .map(|(name, target)| (PathBuf::from(target), name))
+        .filter(|(root, _)| path.starts_with(root))
+        .max_by_key(|(root, _)| root.as_os_str().len())
+}
+
+/// Opens a terminal running `rclone config`, where accounts are added.
+pub fn open_config() -> Result<(), String> {
+    let bin = util::which("rclone").ok_or("rclone isn't installed")?;
+    let (term, prefix) = crate::apps::terminal_command().ok_or_else(|| {
+        crate::message::Message::key(crate::message::MessageKey::NotifyNoTerminal).to_string()
+    })?;
+    Command::new(term)
+        .args(prefix)
+        .arg(bin)
+        .arg("config")
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod cloud_tests {
+    use super::*;
+
+    #[test]
+    fn reads_long_remote_lists() {
+        let out = "gdrive:      drive\nwork box:    onedrive\n-bad:  s3\n";
+        assert_eq!(
+            parse_remotes_long(out),
+            vec![
+                ("gdrive".to_string(), "drive".to_string()),
+                ("work box".to_string(), "onedrive".to_string())
+            ]
+        );
+        assert_eq!(service_name("onedrive"), "OneDrive");
+        assert_eq!(service_name("weird"), "weird");
+    }
+
+    #[test]
+    fn finds_rclone_mounts_by_remote() {
+        let mounts = "gdrive: /run/user/1/loaf-cloud/gdrive fuse.rclone rw 0 0\nphotos:Albums /home/u/Pics fuse.rclone rw 0 0\n/dev/sda1 / ext4 rw 0 0\n";
+        assert_eq!(
+            active_mounts(mounts),
+            vec![
+                (
+                    "gdrive".to_string(),
+                    "/run/user/1/loaf-cloud/gdrive".to_string()
+                ),
+                ("photos".to_string(), "/home/u/Pics".to_string())
+            ]
+        );
+    }
+
+    #[test]
+    fn mount_errors_drop_the_log_prefix() {
+        let log = "2026/12/15 17:16:25 NOTICE: mount helper error: fusermount3: mount failed: Operation not permitted\n2026/12/15 17:16:25 CRITICAL: Fatal error: failed to mount FUSE fs\n";
+        assert_eq!(
+            mount_error(log),
+            "mount helper error: fusermount3: mount failed: Operation not permitted"
+        );
+        assert_eq!(
+            mount_error("2026/12/15 10:00:00 CRITICAL: Failed to create file system for \"x:\": didn't find section in config file\n"),
+            "Failed to create file system for \"x:\": didn't find section in config file"
+        );
+    }
+
+    #[test]
+    fn device_ids_only_take_remote_names() {
+        assert_eq!(parse_device("rclone://gdrive"), Some("gdrive"));
+        assert_eq!(parse_device("rclone://--config=x"), None);
+        assert_eq!(parse_device("rclone://a/b"), None);
+    }
+}
+
+#[cfg(test)]
+mod live_cloud_check {
+    /// Run by hand with rclone installed and RCLONE_CONFIG naming a config
+    /// with a `TestCloud` remote: `cargo test live_rclone -- --ignored`.
+    #[test]
+    #[ignore]
+    fn live_rclone_mount_round_trip() {
+        let drives = super::to_drives();
+        let d = drives
+            .iter()
+            .find(|d| d.device == "rclone://TestCloud")
+            .expect("remote listed");
+        assert!(!d.is_mounted);
+        let path = super::mount_remote("TestCloud").expect("mounts");
+        assert!(
+            std::path::Path::new(&path).join("Docs/a.txt").exists(),
+            "{path}"
+        );
+        let again = super::to_drives();
+        let d = again
+            .iter()
+            .find(|d| d.device == "rclone://TestCloud")
+            .unwrap();
+        assert!(d.is_mounted && d.mount_point == path);
+        assert!(super::cloud_mount_for_path(&std::path::Path::new(&path).join("Docs")).is_some());
+        super::unmount_remote("TestCloud").expect("unmounts");
+        assert!(!std::path::Path::new(&path).exists());
+    }
+}

@@ -447,7 +447,8 @@ Item {
         var isMtp = d && d.provider === "mtp";
         var isKdeConnect = d && d.provider === "kdeconnect";
         var isNectarLink = d && d.provider === "nectarlink";
-        var isVirtual = isMtp || isKdeConnect || isNectarLink;
+        var isCloud = d && d.provider === "rclone";
+        var isVirtual = isMtp || isKdeConnect || isNectarLink || isCloud;
         var items = [];
 
         items.push({
@@ -458,7 +459,7 @@ Item {
         });
         if (!mounted && !isNectarLink) {
             items.push({
-                "text": isMtp ? qsTr("Browse") : qsTr("Mount"),
+                "text": isMtp ? qsTr("Browse") : isCloud ? qsTr("Connect") : qsTr("Mount"),
                 "icon": isMtp ? "plugs-connected" : "download",
                 "separatorBefore": true,
                 "action": function () { pcView.mountDrive(d); }
@@ -473,7 +474,7 @@ Item {
         }
         if (mounted && !isMtp && !isNectarLink) {
             items.push({
-                "text": qsTr("Unmount"),
+                "text": isCloud ? qsTr("Disconnect") : qsTr("Unmount"),
                 "icon": "eject",
                 "separatorBefore": true,
                 "action": function () { pcView.unmountDrive(d); }

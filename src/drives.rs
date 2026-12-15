@@ -316,6 +316,7 @@ pub fn list() -> Vec<Drive> {
     drives.extend(parse_mtp_devices(&mtp_json));
     drives.extend(crate::kdeconnect::to_drives());
     drives.extend(crate::nectarlink::to_drives());
+    drives.extend(crate::rclone::to_drives());
     drives
 }
 
