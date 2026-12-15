@@ -34,6 +34,10 @@ jobs:
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Dependencies are built against this Qt; a cache from another
+          # Qt or runner image can leave the QML resources out of the binary.
+          key: qt6.6.3-ubuntu22.04
 
       - name: Install system dependencies
         run: |
@@ -286,6 +290,10 @@ jobs:
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Dependencies are built against this Qt; a cache from another
+          # Qt or runner image can leave the QML resources out of the binary.
+          key: qt6.7.3-ubuntu22.04-arm
 
       - name: Install system dependencies
         run: |
