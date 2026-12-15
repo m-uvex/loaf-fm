@@ -62,7 +62,7 @@ jobs:
           version: '6.6.3'
           host: 'linux'
           target: 'desktop'
-          arch: 'linux_gcc_64'
+          arch: 'gcc_64'
           modules: 'qtmultimedia qt5compat qtshadertools'
           cache: true
 
