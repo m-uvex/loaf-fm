@@ -134,6 +134,114 @@ fn parse_branch(head: &str, status: &mut Status) {
     }
 }
 
+/// The web page of a remote URL: `git@github.com:o/r.git`,
+/// `ssh://git@host/o/r` and `https://host/o/r.git` all become
+/// `https://host/o/r`. None for local paths and unknown schemes.
+fn web_url(remote: &str) -> Option<String> {
+    let remote = remote.trim();
+    let rest = if let Some(r) = remote
+        .strip_prefix("https://")
+        .or_else(|| remote.strip_prefix("http://"))
+    {
+        r.to_string()
+    } else if let Some(r) = remote
+        .strip_prefix("ssh://")
+        .or_else(|| remote.strip_prefix("git://"))
+    {
+        r.to_string()
+    } else if !remote.contains("://") && remote.contains(':') && !remote.starts_with('/') {
+        // scp-like: user@host:owner/repo
+        remote.replacen(':', "/", 1)
+    } else {
+        return None;
+    };
+    let rest = rest.rsplit_once('@').map(|(_, r)| r).unwrap_or(&rest);
+    let (host, path) = rest.split_once('/')?;
+    let host = host.split(':').next()?; // drop an ssh port
+    let path = path.trim_end_matches('/').trim_end_matches(".git");
+    if host.is_empty() || path.is_empty() {
+        return None;
+    }
+    Some(format!("https://{host}/{path}"))
+}
+
+/// What to call the remote's site in menus: "GitHub", "GitLab", ...
+fn host_name(web: &str) -> &'static str {
+    let host = web
+        .trim_start_matches("https://")
+        .split('/')
+        .next()
+        .unwrap_or("");
+    if host == "github.com" {
+        "GitHub"
+    } else if host.contains("gitlab") {
+        "GitLab"
+    } else if host == "codeberg.org" {
+        "Codeberg"
+    } else if host == "bitbucket.org" {
+        "Bitbucket"
+    } else {
+        ""
+    }
+}
+
+/// The web page of the repository's `origin` remote (or its only remote).
+fn remote_web(root: &Path) -> Option<String> {
+    let mut cmd = git(root)?;
+    cmd.args(["remote"]);
+    let (ok, out, _) = util::run_capture(cmd, None);
+    if !ok {
+        return None;
+    }
+    let remotes: Vec<&str> = out
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let name = if remotes.contains(&"origin") {
+        "origin"
+    } else {
+        remotes.first()?
+    };
+    let mut cmd = git(root)?;
+    cmd.args(["remote", "get-url", name]);
+    let (ok, out, _) = util::run_capture(cmd, None);
+    ok.then(|| web_url(&out)).flatten()
+}
+
+/// Clones `url` into a new folder inside `dest` and returns its path.
+pub fn clone(url: &str, dest: &str) -> Result<String, String> {
+    let url = url.trim();
+    if url.is_empty() || url.starts_with('-') {
+        return Err("Enter a repository address".into());
+    }
+    let name = url
+        .trim_end_matches('/')
+        .trim_end_matches(".git")
+        .rsplit(['/', ':'])
+        .next()
+        .filter(|n| !n.is_empty() && *n != "." && *n != "..")
+        .ok_or("Can't tell the repository's name from that address")?;
+    let target = Path::new(dest).join(name);
+    if target.exists() {
+        return Err(format!("{name} already exists here"));
+    }
+    let mut cmd = git(Path::new(dest)).ok_or("git not found")?;
+    cmd.args(["clone", "--quiet", "--", url]).arg(&target);
+    let (ok, _, err) = util::run_capture(cmd, None);
+    if ok {
+        Ok(target.to_string_lossy().into_owned())
+    } else {
+        let msg = err.trim();
+        Err(msg
+            .lines()
+            .find(|l| l.starts_with("fatal:"))
+            .unwrap_or(msg.lines().next().unwrap_or("Clone failed"))
+            .trim_start_matches("fatal: ")
+            .to_string())
+    }
+}
+
 /// Git state for `dir`, as JSON for the pane:
 /// `{root, branch, upstream, ahead, behind, changed, files: {name: letter}}`,
 /// or `{}` outside a repository.
@@ -167,6 +275,7 @@ pub fn status_json(dir: &str) -> serde_json::Value {
         .map(|p| format!("{p}/"))
         .unwrap_or_default();
     let s = parse_status(&out, &prefix);
+    let web = remote_web(&root).unwrap_or_default();
     let files: serde_json::Map<String, serde_json::Value> = s
         .files
         .into_iter()
@@ -179,6 +288,8 @@ pub fn status_json(dir: &str) -> serde_json::Value {
         "ahead": s.ahead,
         "behind": s.behind,
         "changed": s.changed,
+        "web": web,
+        "host": host_name(&web),
         "files": files,
     })
 }
@@ -226,6 +337,30 @@ mod tests {
         assert_eq!((s.branch.as_str(), s.upstream), ("dev", false));
         let s = parse_status("## HEAD (no branch)\0", "");
         assert_eq!(s.branch, "Detached");
+    }
+
+    #[test]
+    fn turns_remotes_into_web_pages() {
+        let gh = Some("https://github.com/m-uvex/loaf-fm".to_string());
+        assert_eq!(web_url("git@github.com:m-uvex/loaf-fm.git"), gh);
+        assert_eq!(web_url("https://github.com/m-uvex/loaf-fm.git\n"), gh);
+        assert_eq!(web_url("ssh://git@github.com:22/m-uvex/loaf-fm"), gh);
+        assert_eq!(web_url("https://user:tok@github.com/m-uvex/loaf-fm"), gh);
+        assert_eq!(
+            web_url("git@gitlab.com:group/sub/proj.git").as_deref(),
+            Some("https://gitlab.com/group/sub/proj")
+        );
+        assert_eq!(web_url("/srv/repos/x.git"), None);
+        assert_eq!(web_url("file:///srv/x"), None);
+        assert_eq!(host_name("https://github.com/a/b"), "GitHub");
+        assert_eq!(host_name("https://gitlab.gnome.org/a/b"), "GitLab");
+        assert_eq!(host_name("https://git.example.com/a/b"), "");
+    }
+
+    #[test]
+    fn clone_rejects_option_like_addresses() {
+        assert!(clone("--upload-pack=x", "/tmp").is_err());
+        assert!(clone("  ", "/tmp").is_err());
     }
 
     #[test]

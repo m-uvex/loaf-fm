@@ -495,6 +495,8 @@ pub mod qobject {
         #[qinvokable]
         fn git_status(self: Pin<&mut LoafCore>, path: &QString);
         #[qinvokable]
+        fn git_clone(self: Pin<&mut LoafCore>, url: &QString, dest: &QString);
+        #[qinvokable]
         fn git_sync(self: Pin<&mut LoafCore>, path: &QString, action: &QString);
         #[qinvokable]
         fn syncthing_status(self: Pin<&mut LoafCore>, path: &QString);
@@ -4393,6 +4395,27 @@ impl qobject::LoafCore {
             let json = crate::git::status_json(&path).to_string();
             let _ =
                 thread.queue(move |mut core| core.as_mut().git_status_ready(q(&path), q(&json)));
+        });
+    }
+
+    /// Clones a repository into a new folder inside `dest`.
+    pub fn git_clone(self: Pin<&mut Self>, url: &QString, dest: &QString) {
+        let url = url.to_string();
+        let dest = dest.to_string();
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let result = crate::git::clone(&url, &dest);
+            let _ = thread.queue(move |mut core| match result {
+                Ok(path) => {
+                    let name = Path::new(&path)
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or(path);
+                    core.as_mut()
+                        .notify(q("info"), q(&format!("Cloned {name}")));
+                }
+                Err(e) => core.as_mut().notify(q("error"), q(&e)),
+            });
         });
     }
 

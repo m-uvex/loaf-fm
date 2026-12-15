@@ -81,6 +81,21 @@ Item {
             : letter === "D" ? qsTr("Deleted")
             : letter === "U" ? qsTr("Conflict") : "";
     }
+    // The remote's web page for an item in this repository ("" if none).
+    function gitWebLink(path, isDir) {
+        var g = pane.gitInfo;
+        if (!g.web || !g.root || g.branch === "Detached") return "";
+        var rel = path === g.root ? "" : path.substring(g.root.length + 1);
+        if (rel.length === 0) return g.web;
+        var sep = g.host === "GitLab" ? "/-/" : "/";
+        // A branch that was never pushed has no page; HEAD is the default branch.
+        var ref = g.upstream ? g.branch : "HEAD";
+        return g.web + sep + (isDir ? "tree" : "blob") + "/" + ref.split("/").map(encodeURIComponent).join("/")
+            + "/" + rel.split("/").map(encodeURIComponent).join("/");
+    }
+    function gitWebLabel() {
+        return pane.gitInfo.host ? qsTr("Open on %1").arg(pane.gitInfo.host) : qsTr("Open Remote in Browser");
+    }
     function openGitMenu(mx, my) {
         var g = pane.gitInfo;
         var path = paneEngine.current_path;
@@ -90,7 +105,10 @@ Item {
             m.push({ text: qsTr("Push"), icon: "arrow-up", action: function() { window.toast("info", qsTr("Pushing…")); core.git_sync(path, "push"); } });
             m.push({ text: qsTr("Fetch"), icon: "arrows-clockwise", action: function() { core.git_sync(path, "fetch"); } });
         }
-        m.push({ text: qsTr("Copy Branch Name"), icon: "copy-simple", separatorBefore: m.length > 0, action: function() { nativeBridge.setClipboardText(g.branch); window.toast("info", qsTr("Branch name copied")); } });
+        var here = pane.gitWebLink(path, true);
+        if (here.length > 0)
+            m.push({ text: pane.gitWebLabel(), icon: "arrow-square-out", separatorBefore: m.length > 0, action: function() { core.open_uri(here); } });
+        m.push({ text: qsTr("Copy Branch Name"), icon: "copy-simple", separatorBefore: m.length > 0 && here.length === 0, action: function() { nativeBridge.setClipboardText(g.branch); window.toast("info", qsTr("Branch name copied")); } });
         if (g.root !== path)
             m.push({ text: qsTr("Go to Repository Root"), icon: "folder", action: function() { paneEngine.set_path(g.root); } });
         window.openContextMenu(m, mx, my);

@@ -3619,6 +3619,16 @@ ApplicationWindow {
             }
             m.push({ text: qsTr("Compress"), icon: "file-archive", itemKey: "compress", submenu: compressSubmenu(paths) });
 
+            if (single && pane.gitWebLink) {
+                var webLink = pane.gitWebLink(item.path, !!item.is_dir);
+                if (webLink.length > 0) {
+                    m.push({ text: pane.gitWebLabel(), icon: "arrow-square-out", itemKey: "git_web", action: function() { core.open_uri(webLink); } });
+                    m.push({ text: qsTr("Copy %1 Link").arg(pane.gitInfo.host || qsTr("Web")), icon: "link", itemKey: "git_web_copy", action: function() {
+                        nativeBridge.setClipboardText(webLink);
+                        window.toast("info", qsTr("Link copied"));
+                    } });
+                }
+            }
             if (single) {
                 var rcCtx = null;
                 try { rcCtx = JSON.parse(core.rclone_context(item.path) || "{}"); } catch (e) {}
@@ -3779,6 +3789,8 @@ ApplicationWindow {
                 { text: qsTr("Empty File"), icon: "file-plus", action: function() { window.openLazy(inputModalLoader, "showNewFile", []); } },
                 { text: qsTr("Symlink…"), icon: "link", action: function() { window.openLazy(symlinkModalLoader, "openFor", [e.current_path]); } }
             ];
+            if (kind === "dir")
+                newSub.push({ text: qsTr("Clone Repository…"), icon: "git-branch", action: function() { window.openLazy(cloneModalLoader, "openFor", [e.current_path]); } });
             if (kind === "mtp") newSub = newSub.filter(function(row) { return row.icon !== "link"; });
             var templates = kind === "dir" ? JSON.parse(core.templates_json() || "[]") : [];
             if (templates.length > 0) {
@@ -4468,6 +4480,31 @@ ApplicationWindow {
         }
         Connections { target: commandModalLoader.item; ignoreUnknownSignals: true; function onClosed() { commandModalUnload.restart(); } }
         Timer { id: commandModalUnload; interval: 1500; onTriggered: if (commandModalLoader.item && !commandModalLoader.item.visible) commandModalLoader.active = false }
+    }
+
+    Loader {
+        id: cloneModalLoader
+        active: false
+        sourceComponent: Component {
+    LoafTextPrompt {
+        property string dest: ""
+        title: qsTr("Clone Repository")
+        label: qsTr("Repository address. It's cloned into a new folder here.")
+        placeholder: "https://github.com/owner/repo"
+        confirmText: qsTr("Clone")
+        selectBasename: false
+        function openFor(path) { dest = path; initialText = ""; open(); }
+        onAccepted: function(text) {
+            var url = (text || "").trim();
+            if (url.length === 0)
+                return;
+            window.toast("info", qsTr("Cloning…"));
+            core.git_clone(url, dest);
+        }
+    }
+        }
+        Connections { target: cloneModalLoader.item; ignoreUnknownSignals: true; function onClosed() { cloneModalUnload.restart(); } }
+        Timer { id: cloneModalUnload; interval: 1500; onTriggered: if (cloneModalLoader.item && !cloneModalLoader.item.visible) cloneModalLoader.active = false }
     }
 
     Loader {
