@@ -242,13 +242,56 @@ impl ShareManager {
             }
         }
 
-        let mut s_guard = self.shares.lock().unwrap();
-        if let Some(s) = s_guard.get_mut(share_id) {
-            s.status = "expired".into();
-            share_tunnel::remove_route(&s.public_code);
-            return true;
+        let stopped = {
+            let mut s_guard = self.shares.lock().unwrap();
+            s_guard.get_mut(share_id).map(|s| {
+                s.status = "expired".into();
+                share_tunnel::remove_route(&s.public_code);
+            })
+        };
+        crate::native::ffi::share_tray_changed();
+        stopped.is_some()
+    }
+
+    pub fn stop_all(&self) {
+        let ids: Vec<String> = self.shares.lock().unwrap().keys().cloned().collect();
+        for id in ids {
+            self.stop_share(&id);
         }
-        false
+    }
+
+    /// Running shares for the tray menu, newest first, each with the link
+    /// worth copying: the internet one when there is one.
+    pub fn tray_links_json(&self) -> String {
+        let mut shares: Vec<ShareItem> = self
+            .shares
+            .lock()
+            .unwrap()
+            .values()
+            .filter(|s| s.status == "ready" || s.status == "starting")
+            .cloned()
+            .collect();
+        shares.sort_by_key(|s| std::cmp::Reverse(s.created_at));
+        let list: Vec<serde_json::Value> = shares
+            .iter()
+            .map(|s| {
+                let url = s
+                    .links
+                    .iter()
+                    .find(|l| l.kind == "internet")
+                    .or_else(|| s.links.first())
+                    .map(|l| l.url.clone())
+                    .unwrap_or_default();
+                serde_json::json!({
+                    "id": s.id,
+                    "name": s.name,
+                    "url": url,
+                    "expires_at": s.expires_at,
+                    "starting": s.status == "starting",
+                })
+            })
+            .collect();
+        serde_json::Value::Array(list).to_string()
     }
 
     /// Points every running share's internet link at the tunnel `base`, so
@@ -483,6 +526,8 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         let mut guard = get_manager().shares.lock().unwrap();
         guard.insert(share_id.clone(), item);
     }
+    // A share that is still starting also keeps Loaf running.
+    crate::native::ffi::share_tray_changed();
 
     let counter_id = share_id.clone();
     let ctx = Arc::new(share_server::ServerContext::new(
@@ -589,6 +634,7 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
             s.status = "ready".into();
         }
     }
+    crate::native::ffi::share_tray_changed();
 
     // Close the share once it expires.
     if params.expiration_hours > 0 {

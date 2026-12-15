@@ -227,6 +227,10 @@ void apply_language(rust::Str localeName);
 
 rust::String languages_json();
 
+// Tells the share tray that the set of active shared links changed. Safe to
+// call from any thread.
+void share_tray_changed();
+
 // Enumerates MTP devices via KDE kiod6 / kmtpd over D-Bus without blocking the UI thread.
 // Returns a JSON-encoded array of MTP device objects:
 // [{"name": "...", "udi": "...", "url": "...", "model": "...", "icon": "device-mobile",
