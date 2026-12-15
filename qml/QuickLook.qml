@@ -1709,7 +1709,7 @@ LoafPopup {
                                     duration: 18000
                                     loops: Animation.Infinite
                                     running: quickLook.visible && quickLook.isAudio && theme.animate
-                                    paused: !quickLook.playingNow
+                                    paused: running && !quickLook.playingNow
                                 }
                             }
 
@@ -1761,7 +1761,7 @@ LoafPopup {
 
                                 Text {
                                     width: parent.width
-                                    visible: quickLook.info.title && quickLook.info.title.length > 0
+                                    visible: text.length > 0
                                     text: quickLook.info.title || ""
                                     color: theme.textMain
                                     font.pixelSize: theme.fs(15)
@@ -1773,7 +1773,7 @@ LoafPopup {
 
                                 Text {
                                     width: parent.width
-                                    visible: (quickLook.info.artist && quickLook.info.artist.length > 0) || (quickLook.info.album && quickLook.info.album.length > 0)
+                                    visible: text.length > 0
                                     text: {
                                         var parts = [];
                                         if (quickLook.info.artist && quickLook.info.artist.length > 0) parts.push(quickLook.info.artist);
@@ -2063,8 +2063,8 @@ LoafPopup {
                                 }
 
                                 Text {
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
+                                    id: seekPreviewText
+                                    anchors.horizontalCenter: parent.horizontalCenter
                                     text: seekBar.previewTextAt(seekBar.hoverRatio)
                                     color: theme.textMain
                                     font.pixelSize: theme.fs(11)
@@ -2263,7 +2263,7 @@ LoafPopup {
             boundsBehavior: Flickable.StopAtBounds
 
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-            ScrollBar.horizontal: ScrollBar { policy: codeLike ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
+            ScrollBar.horizontal: ScrollBar { policy: previewFlick.codeLike ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
 
             Column {
                 id: contentCol
