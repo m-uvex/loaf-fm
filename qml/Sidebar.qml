@@ -115,7 +115,7 @@ Rectangle {
 
         // Drives
         var availableDrives = drives.filter(function(d) {
-            if (rail.pickerMode && (d.provider === "mtp" || d.provider === "kdeconnect"))
+            if (rail.pickerMode && (d.provider === "mtp" || d.provider === "kdeconnect" || d.provider === "nectarlink"))
                 return false;
             if (!theme.sidebarShowInternalDrives && !d.is_external && d.provider !== "mtp")
                 return false;
@@ -124,9 +124,9 @@ Rectangle {
                 return false;
             return true;
         }).map(function(d) {
-            var iconName = d.icon || (d.provider === "mtp" || d.provider === "kdeconnect" ? "device-mobile" : (d.is_external ? "usb" : "hard-drive"));
-            var sysIcon = d.provider === "mtp" ? "phone-symbolic"
-                : (d.provider === "kdeconnect" ? "phone-symbolic" : (d.is_external ? "drive-removable-media" : "drive-harddisk"));
+            var iconName = d.icon || ((d.provider === "mtp" || d.provider === "kdeconnect" || d.provider === "nectarlink") ? "device-mobile" : (d.is_external ? "usb" : "hard-drive"));
+            var sysIcon = (d.provider === "mtp" || d.provider === "kdeconnect" || d.provider === "nectarlink") ? "phone-symbolic"
+                : (d.is_external ? "drive-removable-media" : "drive-harddisk");
             return {
                 id: "device:" + d.device,
                 kind: "device",
@@ -570,11 +570,11 @@ Rectangle {
                     label: theme.resolveRustMessage(entry.modelData.name)
                     showLabel: rail.expanded
                     selected: rail.activeId === entry.modelData.id
-                    dimmed: entry.isDevice ? (entry.modelData.drive.provider !== "mtp" && entry.modelData.drive.provider !== "kdeconnect" && !entry.modelData.drive.is_mounted)
+                    dimmed: entry.isDevice ? (entry.modelData.drive.provider !== "mtp" && entry.modelData.drive.provider !== "kdeconnect" && entry.modelData.drive.provider !== "nectarlink" && !entry.modelData.drive.is_mounted)
                         : entry.modelData.missing === true || ((entry.modelData.kind === "smb" || entry.modelData.kind === "network") && entry.modelData.connected !== true)
                     dropPath: entry.isDevice ? (entry.modelData.drive.is_mounted ? entry.modelData.path : "")
                         : ((entry.modelData.kind === "place" || entry.modelData.kind === "bookmark" || entry.isCustomPlace || ((entry.modelData.kind === "smb" || entry.modelData.kind === "network") && entry.modelData.connected === true)) ? entry.modelData.path : "")
-                    accessibleName: label + (entry.isDevice && entry.modelData.drive.provider !== "mtp" && entry.modelData.drive.provider !== "kdeconnect" && !entry.modelData.drive.is_mounted ? " (" + qsTr("unmounted") + ")" : "")
+                    accessibleName: label + (entry.isDevice && entry.modelData.drive.provider !== "mtp" && entry.modelData.drive.provider !== "kdeconnect" && entry.modelData.drive.provider !== "nectarlink" && !entry.modelData.drive.is_mounted ? " (" + qsTr("unmounted") + ")" : "")
                     onActiveFocusChanged: if (activeFocus) placeList.positionViewAtIndex(entry.index, ListView.Contain)
                     onClicked: {
                         if (entry.isDevice) rail.driveClicked(entry.modelData.drive, false);
@@ -589,6 +589,16 @@ Rectangle {
                         else rail.placeMenuRequested(entry.modelData, x, y);
                     }
                     onFilesDropped: function(paths, asCopy, d) {
+                        if (entry.isDevice && (entry.modelData.drive.provider === "nectarlink" || entry.modelData.drive.provider === "kdeconnect")) {
+                            var provider = String(entry.modelData.drive.provider || "");
+                            var devId = String(entry.modelData.drive.device || "");
+                            if (provider === "kdeconnect")
+                                devId = devId.replace(/^kdeconnect:\/\//, "");
+                            else if (provider === "nectarlink")
+                                devId = devId.replace(/^nectarlink:\/\//, "");
+                            core.share_to_device(provider, devId, JSON.stringify(paths));
+                            return;
+                        }
                         if (dropPath.length > 0) {
                             if (dragManager.isRmb) {
                                 var pt = mapToItem(window.contentItem, d.x, d.y);
@@ -832,7 +842,7 @@ Rectangle {
         DropArea {
             id: drop
             anchors.fill: parent
-            enabled: btn.dropPath.length > 0 || btn.acceptsTrashDrop
+            enabled: btn.dropPath.length > 0 || btn.acceptsTrashDrop || (btn.entryData && btn.entryData.kind === "device" && (btn.entryData.drive.provider === "nectarlink" || btn.entryData.drive.provider === "kdeconnect"))
             keys: ["text/uri-list"]
             onDropped: function(d) {
                 var paths = window.urlsToPaths(d.urls);

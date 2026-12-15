@@ -20,6 +20,7 @@ pub mod metadata;
 pub mod mtp;
 pub mod mtp_ops;
 pub mod native;
+pub mod nectarlink;
 pub mod netaddr;
 pub mod network;
 pub mod pane;

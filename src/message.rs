@@ -116,6 +116,15 @@ pub enum MessageKey {
     #[serde(rename = "notify.mtp-no-trash")]
     #[strum(serialize = "notify.mtp-no-trash")]
     NotifyMtpNoTrash,
+    #[serde(rename = "nectarlink.app-closed")]
+    #[strum(serialize = "nectarlink.app-closed")]
+    NectarlinkAppClosed,
+    #[serde(rename = "nectarlink.storage-off")]
+    #[strum(serialize = "nectarlink.storage-off")]
+    NectarlinkStorageOff,
+    #[serde(rename = "nectarlink.offline")]
+    #[strum(serialize = "nectarlink.offline")]
+    NectarlinkOffline,
     #[serde(rename = "notify.already-exists")]
     #[strum(serialize = "notify.already-exists")]
     NotifyAlreadyExists,

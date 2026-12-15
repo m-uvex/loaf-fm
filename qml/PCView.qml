@@ -446,7 +446,8 @@ Item {
         var external = d && d.is_external === true;
         var isMtp = d && d.provider === "mtp";
         var isKdeConnect = d && d.provider === "kdeconnect";
-        var isVirtual = isMtp || isKdeConnect;
+        var isNectarLink = d && d.provider === "nectarlink";
+        var isVirtual = isMtp || isKdeConnect || isNectarLink;
         var items = [];
 
         items.push({
@@ -455,7 +456,7 @@ Item {
             "enabled": mounted || isVirtual,
             "action": function () { pcView.openDrive(d); }
         });
-        if (!mounted) {
+        if (!mounted && !isNectarLink) {
             items.push({
                 "text": isMtp ? qsTr("Browse") : qsTr("Mount"),
                 "icon": isMtp ? "plugs-connected" : "download",
@@ -470,7 +471,7 @@ Item {
                 "action": function () { window.showProperties([d.mount_point], true); }
             });
         }
-        if (mounted && !isMtp) {
+        if (mounted && !isMtp && !isNectarLink) {
             items.push({
                 "text": qsTr("Unmount"),
                 "icon": "eject",

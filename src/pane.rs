@@ -1204,15 +1204,26 @@ impl qobject::LoafEngine {
             let cancelled = || gen_ref.load(Ordering::SeqCst) != gen;
             let mut new_cache = None;
             let result: Result<Vec<Entry>, String> = match &loc {
-                Loc::Dir(p) => listing::scan(p, &cancelled).map_err(|e| match e.kind() {
-                    std::io::ErrorKind::PermissionDenied => {
-                        Message::key(MessageKey::PaneErrorPermission).to_string()
-                    }
-                    std::io::ErrorKind::NotFound => {
-                        Message::key(MessageKey::PaneErrorNotfound).to_string()
-                    }
-                    _ => e.to_string(),
-                }),
+                Loc::Dir(p) => listing::scan(p, &cancelled)
+                    .and_then(|entries| {
+                        match entries
+                            .is_empty()
+                            .then(|| crate::nectarlink::offline_reason(p))
+                            .flatten()
+                        {
+                            Some(reason) => Err(std::io::Error::other(reason)),
+                            None => Ok(entries),
+                        }
+                    })
+                    .map_err(|e| match e.kind() {
+                        std::io::ErrorKind::PermissionDenied => {
+                            Message::key(MessageKey::PaneErrorPermission).to_string()
+                        }
+                        std::io::ErrorKind::NotFound => {
+                            Message::key(MessageKey::PaneErrorNotfound).to_string()
+                        }
+                        _ => e.to_string(),
+                    }),
                 Loc::Trash => Ok(trash::list()
                     .into_iter()
                     .filter_map(|it| {

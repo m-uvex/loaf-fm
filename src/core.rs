@@ -481,6 +481,13 @@ pub mod qobject {
         fn remove_share(self: Pin<&mut LoafCore>, share_id: &QString) -> bool;
         #[qinvokable]
         fn share_to_kdeconnect(self: Pin<&mut LoafCore>, device_id: &QString, paths_json: &QString);
+        #[qinvokable]
+        fn share_to_device(
+            self: Pin<&mut LoafCore>,
+            provider: &QString,
+            device_id: &QString,
+            paths_json: &QString,
+        );
     }
 
     impl cxx_qt::Threading for LoafCore {}
@@ -1622,6 +1629,9 @@ impl qobject::LoafCore {
             move || {
                 let result = if let Some(id) = crate::kdeconnect::parse_device_id(&dev_clone) {
                     crate::kdeconnect::mount(id)
+                } else if let Some(id) = crate::nectarlink::parse_device_id(&dev_clone) {
+                    // The NectarLink app mounts phones itself; open its folder.
+                    crate::nectarlink::open_path(id)
                 } else {
                     drives::mount(&dev_clone)
                 };
@@ -1654,6 +1664,9 @@ impl qobject::LoafCore {
             move || {
                 let result = if let Some(id) = crate::kdeconnect::parse_device_id(&dev_clone) {
                     crate::kdeconnect::unmount(id).map(|_| String::new())
+                } else if crate::nectarlink::parse_device_id(&dev_clone).is_some() {
+                    // The app owns the mount; leave it alone.
+                    Ok(String::new())
                 } else {
                     drives::unmount(&dev_clone).map(|_| String::new())
                 };
@@ -4338,11 +4351,17 @@ impl qobject::LoafCore {
         share::get_manager().remove_share(&share_id.to_string())
     }
 
-    pub fn share_to_kdeconnect(
+    pub fn share_to_kdeconnect(self: Pin<&mut Self>, device_id: &QString, paths_json: &QString) {
+        self.share_to_device(&q("kdeconnect"), device_id, paths_json);
+    }
+
+    pub fn share_to_device(
         mut self: Pin<&mut Self>,
+        provider: &QString,
         device_id: &QString,
         paths_json: &QString,
     ) {
+        let provider = provider.to_string();
         let id = device_id.to_string();
         let paths: Vec<String> = serde_json::from_str::<Vec<String>>(&paths_json.to_string())
             .unwrap_or_default()
@@ -4353,16 +4372,25 @@ impl qobject::LoafCore {
             self.as_mut().notify(q("error"), q("No files to share"));
             return;
         }
+        let provider_name = match provider.as_str() {
+            "nectarlink" => "NectarLink",
+            "kdeconnect" => "KDE Connect",
+            _ => "device",
+        };
         let thread = self.qt_thread();
         std::thread::spawn(move || {
-            let result = crate::kdeconnect::share_files(&id, &paths);
+            let result = match provider.as_str() {
+                "kdeconnect" => crate::kdeconnect::share_files(&id, &paths),
+                "nectarlink" => crate::nectarlink::send_files(&id, &paths),
+                _ => Err(format!("Unknown device provider: {}", provider)),
+            };
             let _ = thread.queue(move |mut core| match result {
                 Ok(()) => {
                     let n = paths.len();
                     let msg = if n == 1 {
-                        "Shared 1 file via KDE Connect".to_string()
+                        format!("Shared 1 file via {}", provider_name)
                     } else {
-                        format!("Shared {} files via KDE Connect", n)
+                        format!("Shared {} files via {}", n, provider_name)
                     };
                     core.as_mut().notify(q("info"), q(&msg));
                 }

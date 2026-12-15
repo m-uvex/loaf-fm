@@ -3565,15 +3565,16 @@ ApplicationWindow {
                 m.push({ text: qsTr("Duplicate"), icon: "copy-simple", itemKey: "duplicate", action: function() { core.transfer(JSON.stringify(paths), pane.engine.current_path, "copy", "rename"); } });
                 m.push({ text: qsTr("Make Link"), icon: "link", itemKey: "make_link", action: function() { core.transfer(JSON.stringify(paths), pane.engine.current_path, "link", "rename"); } });
             }
-            var kdeConnectDevices = [];
+            var shareDevices = [];
             try {
                 var allDrives = JSON.parse(core.drives_json || "[]");
                 for (var kdi = 0; kdi < allDrives.length; ++kdi) {
-                    if (allDrives[kdi].provider === "kdeconnect")
-                        kdeConnectDevices.push(allDrives[kdi]);
+                    var p = allDrives[kdi].provider;
+                    if (p === "kdeconnect" || p === "nectarlink")
+                        shareDevices.push(allDrives[kdi]);
                 }
             } catch (e) {}
-            if (theme.shareViaLinkEnabled || kdeConnectDevices.length > 0) {
+            if (theme.shareViaLinkEnabled || shareDevices.length > 0) {
                 var shareSub = [];
                 if (theme.shareViaLinkEnabled) {
                     shareSub.push({
@@ -3590,18 +3591,23 @@ ApplicationWindow {
                         }
                     });
                 }
-                for (var kdj = 0; kdj < kdeConnectDevices.length; ++kdj) {
+                for (var kdj = 0; kdj < shareDevices.length; ++kdj) {
                     (function(dev) {
-                        var devId = String(dev.device || "").replace(/^kdeconnect:\/\//, "");
+                        var provider = String(dev.provider || "");
+                        var devId = String(dev.device || "");
+                        if (provider === "kdeconnect")
+                            devId = devId.replace(/^kdeconnect:\/\//, "");
+                        else if (provider === "nectarlink")
+                            devId = devId.replace(/^nectarlink:\/\//, "");
                         var devName = theme.resolveRustMessage(dev.name || devId);
                         shareSub.push({
-                            text: qsTr("Share to %1").arg(devName),
+                            text: qsTr("Send to %1").arg(devName),
                             icon: dev.icon || "device-mobile",
                             action: function() {
-                                core.share_to_kdeconnect(devId, JSON.stringify(paths));
+                                core.share_to_device(provider, devId, JSON.stringify(paths));
                             }
                         });
-                    })(kdeConnectDevices[kdj]);
+                    })(shareDevices[kdj]);
                 }
                 m.push({ text: qsTr("Share…"), icon: "share-network", itemKey: "share", submenu: shareSub });
             }

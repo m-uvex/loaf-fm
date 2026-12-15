@@ -15,7 +15,7 @@ LoafListRow {
 
     readonly property var d: root.drive || {}
     readonly property bool isMounted: root.d.mounted !== undefined ? root.d.mounted === true : root.d.is_mounted === true
-    readonly property bool isPhone: root.d.provider === "kdeconnect"
+    readonly property bool isPhone: root.d.provider === "kdeconnect" || root.d.provider === "nectarlink"
     readonly property bool isBrowsable: root.d.provider === "mtp" || root.isPhone
     readonly property bool showUsage: root.isMounted && !root.isPhone
     readonly property real usedBytes: Number(root.d.used_bytes) || 0
