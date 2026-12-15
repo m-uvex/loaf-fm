@@ -122,9 +122,9 @@ pub enum MessageKey {
     #[serde(rename = "nectarlink.storage-off")]
     #[strum(serialize = "nectarlink.storage-off")]
     NectarlinkStorageOff,
-    #[serde(rename = "nectarlink.offline")]
-    #[strum(serialize = "nectarlink.offline")]
-    NectarlinkOffline,
+    #[serde(rename = "phone.offline")]
+    #[strum(serialize = "phone.offline")]
+    PhoneOffline,
     #[serde(rename = "notify.already-exists")]
     #[strum(serialize = "notify.already-exists")]
     NotifyAlreadyExists,

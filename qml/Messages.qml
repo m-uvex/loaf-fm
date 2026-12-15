@@ -42,7 +42,7 @@ QtObject {
         case "notify.pkexec-missing": return qsTr("pkexec (polkit) is not installed");
         case "notify.mtp-no-trash": return qsTr("Phone files have no trash. Use Delete Permanently.");
         case "nectarlink.app-closed": return qsTr("Open the NectarLink app to reach your phone.");
-        case "nectarlink.offline": return qsTr("%1 isn't connected to NectarLink right now.").arg(a[0] || "");
+        case "phone.offline": return qsTr("%1 isn't connected right now.").arg(a[0] || "");
         case "nectarlink.storage-off": return qsTr("Turn on file access for %1 in the NectarLink app to browse it here.").arg(a[0] || "");
         case "notify.already-exists": return qsTr("“%1” already exists");
         case "notify.create-error": return qsTr("Could not create “%1”: %2");

@@ -280,6 +280,18 @@ pub fn mount_path(device_id: &str, device_name: &str) -> Option<String> {
     pick_mount(&app_mounts(&mounts), device_id, device_name)
 }
 
+/// The phone a path inside the app's mounts belongs to: its mount root and
+/// name (the folder is named after the phone).
+pub fn mount_for_path(path: &std::path::Path) -> Option<(std::path::PathBuf, String)> {
+    let mounts = std::fs::read_to_string("/proc/self/mounts").ok()?;
+    let root = app_mounts(&mounts)
+        .into_iter()
+        .map(std::path::PathBuf::from)
+        .find(|m| path.starts_with(m))?;
+    let name = root.file_name()?.to_string_lossy().into_owned();
+    Some((root, name))
+}
+
 /// Why a folder inside a phone's mount came back empty, when the phone is
 /// offline: the app's mount lists nothing then instead of failing.
 pub fn offline_reason(dir: &std::path::Path) -> Option<String> {
@@ -290,7 +302,7 @@ pub fn offline_reason(dir: &std::path::Path) -> Option<String> {
         .into_iter()
         .find(|d| pick_mount(&mounts, &d.id, &d.name).as_ref() == Some(mount))?;
     (!device.is_online).then(|| {
-        Message::key(MessageKey::NectarlinkOffline)
+        Message::key(MessageKey::PhoneOffline)
             .text(device.name)
             .to_string()
     })
@@ -302,7 +314,7 @@ pub fn open_path(device_id: &str) -> Result<String, String> {
         return Err(Message::key(MessageKey::NectarlinkAppClosed).to_string());
     };
     if !device.is_online {
-        return Err(Message::key(MessageKey::NectarlinkOffline)
+        return Err(Message::key(MessageKey::PhoneOffline)
             .text(device.name)
             .to_string());
     }

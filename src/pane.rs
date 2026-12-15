@@ -575,11 +575,39 @@ fn crumb(name: &str, path: &str, icon: &str, sys: &str, root: bool) -> Crumb {
 
 /// Breadcrumbs for a real folder: start at Home for anything inside ~$USER,
 /// or at the filesystem root for system paths.
+/// A phone mounted by NectarLink or KDE Connect: its mount root and name.
+fn phone_mount_for_path(path: &Path) -> Option<(PathBuf, String)> {
+    crate::nectarlink::mount_for_path(path).or_else(|| crate::kdeconnect::mount_for_path(path))
+}
+
 fn dir_crumbs(target: &Path) -> Vec<Crumb> {
     let home = util::home();
     let mut out = Vec::new();
 
-    if target.starts_with(&home) {
+    if let Some((mount_root, label)) = phone_mount_for_path(target) {
+        out.push(crumb(
+            &label,
+            &mount_root.to_string_lossy(),
+            "device-mobile",
+            "phone-symbolic",
+            true,
+        ));
+        let mut cur = mount_root.clone();
+        if let Ok(rel) = target.strip_prefix(&mount_root) {
+            for comp in rel.components() {
+                if let std::path::Component::Normal(c) = comp {
+                    cur.push(c);
+                    out.push(crumb(
+                        &c.to_string_lossy(),
+                        &cur.to_string_lossy(),
+                        "folder",
+                        "folder",
+                        false,
+                    ));
+                }
+            }
+        }
+    } else if target.starts_with(&home) {
         out.push(crumb(
             "Home",
             &home.to_string_lossy(),
@@ -964,6 +992,11 @@ impl qobject::LoafEngine {
             Loc::Dir(p) => {
                 let name = if *p == util::home() {
                     "Home".to_string()
+                } else if let Some(label) = phone_mount_for_path(p)
+                    .filter(|(root, _)| root == p)
+                    .map(|(_, label)| label)
+                {
+                    label
                 } else if let Some((mount_root, label)) = crate::network::gvfs_mount_for_path(p) {
                     if *p == mount_root {
                         label
