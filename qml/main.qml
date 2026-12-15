@@ -2699,20 +2699,21 @@ ApplicationWindow {
                         nativeBridge.cancelScrollAnimation();
                         var item = itemAtIndex(index);
                         grabOffset = item ? x + contentX - item.x : 0;
+                        insertionIndex = index;
                         pressedTab = index;
                         pressX = pointerX = x;
                         pointerY = y;
                     }
                     function updateInsertion() {
                         var pos = Math.max(0, Math.min(width, pointerX)) + contentX;
-                        insertionIndex = window.tabs.length;
                         for (var i = 0; i < count; ++i) {
                             var item = itemAtIndex(i);
                             if (item && pos < item.x + item.width / 2) {
                                 insertionIndex = i;
-                                break;
+                                return;
                             }
                         }
+                        insertionIndex = count;
                     }
                     function updateReorder(x, y, threshold) {
                         if (pressedTab < 0) return;

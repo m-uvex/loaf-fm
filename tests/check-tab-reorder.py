@@ -99,6 +99,13 @@ Timer { interval: 200; running: true; onTriggered: {
             check(Math.abs(neighbor.mapToItem(tabStrip, 0, 0).x - neighborStart) < 1, "Cancel left a shifted neighbor");
         }
         theme.lowPowerSetting = "off"; theme.reduceMotionSetting = false; reorderTest.wait(250);
+        var lastPointer = center(2) + 32;
+        press(2); move(lastPointer);
+        check(tabStrip.visualReorder, "Last-tab drag did not start");
+        for (var i = 0; i < 2; ++i)
+            check(Math.abs(tab(i).mapToItem(tabStrip, 0, 0).x - (tab(i).x - tabStrip.contentX)) < 1,
+                "Earlier tab shifted when dragging the last tab to the right");
+        release(lastPointer);
         var draggedWidth = tab(0).width;
         drag(0, 2);
         check(window.tabs[2] === original[0] && Math.abs(tab(2).width - draggedWidth) < 1, "Animated drop stretched the dragged tab");
