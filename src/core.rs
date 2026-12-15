@@ -58,6 +58,9 @@ pub mod qobject {
         #[qsignal]
         fn mtp_preview_ready(self: Pin<&mut LoafCore>, path: QString);
         /// Syncthing state for the folder holding `path` (`{}` when not synced).
+        /// LocalSend devices found on the network, as `[{id, name, type}]`.
+        #[qsignal]
+        fn localsend_devices_ready(self: Pin<&mut LoafCore>, json: QString);
         #[qsignal]
         fn syncthing_status_ready(self: Pin<&mut LoafCore>, path: QString, json: QString);
         #[qsignal]
@@ -484,6 +487,8 @@ pub mod qobject {
         fn remove_share(self: Pin<&mut LoafCore>, share_id: &QString) -> bool;
         #[qinvokable]
         fn share_to_kdeconnect(self: Pin<&mut LoafCore>, device_id: &QString, paths_json: &QString);
+        #[qinvokable]
+        fn localsend_discover(self: Pin<&mut LoafCore>);
         #[qinvokable]
         fn syncthing_status(self: Pin<&mut LoafCore>, path: &QString);
         #[qinvokable]
@@ -4365,6 +4370,15 @@ impl qobject::LoafCore {
         share::get_manager().remove_share(&share_id.to_string())
     }
 
+    pub fn localsend_discover(self: Pin<&mut Self>) {
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let devices = crate::localsend::discover(std::time::Duration::from_secs(3));
+            let json = crate::localsend::devices_json(&devices);
+            let _ = thread.queue(move |mut core| core.as_mut().localsend_devices_ready(q(&json)));
+        });
+    }
+
     pub fn syncthing_status(self: Pin<&mut Self>, path: &QString) {
         let path = path.to_string();
         let thread = self.qt_thread();
@@ -4435,6 +4449,7 @@ impl qobject::LoafCore {
         let provider_name = match provider.as_str() {
             "nectarlink" => "NectarLink",
             "kdeconnect" => "KDE Connect",
+            "localsend" => "LocalSend",
             _ => "device",
         };
         let thread = self.qt_thread();
@@ -4442,6 +4457,7 @@ impl qobject::LoafCore {
             let result = match provider.as_str() {
                 "kdeconnect" => crate::kdeconnect::share_files(&id, &paths),
                 "nectarlink" => crate::nectarlink::send_files(&id, &paths),
+                "localsend" => crate::localsend::send_files(&id, &paths).map(|_| ()),
                 _ => Err(format!("Unknown device provider: {}", provider)),
             };
             let _ = thread.queue(move |mut core| match result {

@@ -3574,7 +3574,7 @@ ApplicationWindow {
                         shareDevices.push(allDrives[kdi]);
                 }
             } catch (e) {}
-            if (theme.shareViaLinkEnabled || shareDevices.length > 0) {
+            {
                 var shareSub = [];
                 if (theme.shareViaLinkEnabled) {
                     shareSub.push({
@@ -3609,6 +3609,12 @@ ApplicationWindow {
                         });
                     })(shareDevices[kdj]);
                 }
+                shareSub.push({
+                    text: qsTr("Send with LocalSend…"),
+                    icon: "broadcast",
+                    separatorBefore: shareSub.length > 0,
+                    action: function() { window.openLazy(localSendDialogLoader, "openFor", [paths]); }
+                });
                 m.push({ text: qsTr("Share…"), icon: "share-network", itemKey: "share", submenu: shareSub });
             }
             m.push({ text: qsTr("Compress"), icon: "file-archive", itemKey: "compress", submenu: compressSubmenu(paths) });
@@ -4360,6 +4366,13 @@ ApplicationWindow {
         sourceComponent: BatchRenameDialog {}
         Connections { target: batchRenameLoader.item; ignoreUnknownSignals: true; function onClosed() { batchUnload.restart(); } }
         Timer { id: batchUnload; interval: 1500; onTriggered: if (batchRenameLoader.item && !batchRenameLoader.item.visible) batchRenameLoader.active = false }
+    }
+    Loader {
+        id: localSendDialogLoader
+        active: false
+        sourceComponent: LocalSendDialog {}
+        Connections { target: localSendDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { localSendUnload.restart(); } }
+        Timer { id: localSendUnload; interval: 1500; onTriggered: if (localSendDialogLoader.item && !localSendDialogLoader.item.visible) localSendDialogLoader.active = false }
     }
     Loader {
         id: shareDialogLoader
