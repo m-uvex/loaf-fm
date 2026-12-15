@@ -138,20 +138,29 @@ fn rest(
     if gui.tls {
         let curl = util::which("curl").ok_or("curl not found")?;
         let mut cmd = std::process::Command::new(curl);
-        cmd.args(["-sk", "--max-time", "5", "-X", method, "-H"])
-            .arg(format!("X-API-Key: {}", gui.api_key))
+        // The key goes in through stdin so it never shows in the process list.
+        cmd.args(["-sk", "--max-time", "5", "-K", "-", "-X", method])
             .args([
                 "-H",
                 "Content-Type: application/json",
-                "--data-binary",
-                &payload,
-            ])
-            .arg(format!("https://{address}{path}"));
-        let (ok, out, err) = util::run_capture(cmd, None);
-        if !ok {
-            return Err(err);
+                "-w",
+                "\n%{http_code}",
+            ]);
+        if body.is_some() {
+            cmd.args(["--data-binary", &payload]);
         }
-        return Ok(serde_json::from_str(&out).unwrap_or(serde_json::Value::Null));
+        cmd.arg(format!("https://{address}{path}"));
+        let config = format!("header = \"X-API-Key: {}\"\n", gui.api_key);
+        let (_, out, err) = util::run_capture(cmd, Some(config.as_bytes()));
+        let (body, code) = out.rsplit_once('\n').unwrap_or(("", out.as_str()));
+        if !code.trim().starts_with('2') {
+            return Err(if code.trim() == "000" {
+                err.trim().to_string()
+            } else {
+                format!("Syncthing answered {}", code.trim())
+            });
+        }
+        return Ok(serde_json::from_str(body).unwrap_or(serde_json::Value::Null));
     }
     use std::io::{Read, Write};
     use std::net::{TcpStream, ToSocketAddrs};
@@ -165,7 +174,7 @@ fn rest(
         TcpStream::connect_timeout(&addr, Duration::from_secs(2)).map_err(|e| e.to_string())?;
     stream.set_read_timeout(Some(Duration::from_secs(5))).ok();
     let request = format!(
-        "{method} {path} HTTP/1.1\r\nHost: {address}\r\nX-API-Key: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}",
+        "{method} {path} HTTP/1.0\r\nHost: {address}\r\nX-API-Key: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}",
         gui.api_key,
         payload.len()
     );
@@ -278,6 +287,319 @@ pub fn set_paused(folder_id: &str, paused: bool) -> Result<(), String> {
     .map(|_| ())
 }
 
+/// The API connection, or a plain reason it isn't available.
+fn gui() -> Result<Gui, String> {
+    let xml =
+        std::fs::read_to_string(config_path().ok_or("Syncthing isn't set up on this computer")?)
+            .map_err(|e| e.to_string())?;
+    parse_config(&xml)
+        .0
+        .ok_or_else(|| "Syncthing's web interface is turned off".to_string())
+}
+
+fn str_of(v: &serde_json::Value, k: &str) -> String {
+    v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string()
+}
+
+/// Everything the Sync settings page shows, in one JSON object:
+/// `{installed, running, error, myId, myName, url, folders, devices,
+/// pendingDevices, pendingFolders}`.
+pub fn installed() -> bool {
+    util::which("syncthing").is_some() || config_path().is_some()
+}
+
+pub fn overview_json() -> serde_json::Value {
+    let installed = installed();
+    let gui = match gui() {
+        Ok(g) => g,
+        Err(e) => {
+            return serde_json::json!({ "installed": installed, "running": false, "error": e })
+        }
+    };
+    let scheme = if gui.tls { "https" } else { "http" };
+    let url = format!("{scheme}://{}/", connect_address(&gui.address));
+    let status = match rest(&gui, "GET", "/rest/system/status", None) {
+        Ok(v) => v,
+        Err(_) => {
+            return serde_json::json!({
+                "installed": installed, "running": false, "url": url,
+                "error": "Syncthing isn't running",
+            })
+        }
+    };
+    let my_id = str_of(&status, "myID");
+    let config = rest(&gui, "GET", "/rest/config", None).unwrap_or_default();
+    let connections = rest(&gui, "GET", "/rest/system/connections", None).unwrap_or_default();
+    let empty = Vec::new();
+    let devices_cfg = config
+        .get("devices")
+        .and_then(|d| d.as_array())
+        .unwrap_or(&empty);
+    let name_of = |id: &str| -> String {
+        devices_cfg
+            .iter()
+            .find(|d| str_of(d, "deviceID") == id)
+            .map(|d| str_of(d, "name"))
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| id.chars().take(7).collect())
+    };
+    let my_name = name_of(&my_id);
+    let devices: Vec<serde_json::Value> = devices_cfg
+        .iter()
+        .filter(|d| str_of(d, "deviceID") != my_id)
+        .map(|d| {
+            let id = str_of(d, "deviceID");
+            let connected = connections
+                .pointer(&format!("/connections/{id}/connected"))
+                .and_then(|c| c.as_bool())
+                .unwrap_or(false);
+            serde_json::json!({
+                "id": id,
+                "name": name_of(&id),
+                "connected": connected,
+                "paused": d.get("paused").and_then(|p| p.as_bool()).unwrap_or(false),
+            })
+        })
+        .collect();
+    let folders: Vec<serde_json::Value> = config
+        .get("folders")
+        .and_then(|f| f.as_array())
+        .unwrap_or(&empty)
+        .iter()
+        .map(|f| {
+            let id = str_of(f, "id");
+            let st = rest(&gui, "GET", &format!("/rest/db/status?folder={}", encode(&id)), None)
+                .unwrap_or_default();
+            let num = |k: &str| st.get(k).and_then(|n| n.as_f64()).unwrap_or(0.0);
+            let (global, need) = (num("globalBytes"), num("needBytes"));
+            let label = str_of(f, "label");
+            let shared: Vec<String> = f
+                .get("devices")
+                .and_then(|d| d.as_array())
+                .unwrap_or(&empty)
+                .iter()
+                .map(|d| str_of(d, "deviceID"))
+                .filter(|d| *d != my_id)
+                .collect();
+            serde_json::json!({
+                "id": id,
+                "label": if label.is_empty() { id.clone() } else { label },
+                "path": expand_home(&str_of(f, "path")).to_string_lossy(),
+                "paused": f.get("paused").and_then(|p| p.as_bool()).unwrap_or(false),
+                "state": str_of(&st, "state"),
+                "percent": if global > 0.0 { ((global - need) / global * 100.0).clamp(0.0, 100.0).floor() } else { 100.0 },
+                "errors": num("errors") + num("pullErrors"),
+                "devices": shared,
+            })
+        })
+        .collect();
+    let pending_devices: Vec<serde_json::Value> =
+        rest(&gui, "GET", "/rest/cluster/pending/devices", None)
+            .ok()
+            .and_then(|v| v.as_object().cloned())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(id, info)| serde_json::json!({ "id": id, "name": str_of(&info, "name") }))
+            .collect();
+    let mut pending_folders = Vec::new();
+    if let Some(map) = rest(&gui, "GET", "/rest/cluster/pending/folders", None)
+        .ok()
+        .and_then(|v| v.as_object().cloned())
+    {
+        for (folder_id, info) in map {
+            if let Some(offers) = info.get("offeredBy").and_then(|o| o.as_object()) {
+                for (device, offer) in offers {
+                    let label = str_of(offer, "label");
+                    let label = if label.is_empty() {
+                        folder_id.clone()
+                    } else {
+                        label
+                    };
+                    pending_folders.push(serde_json::json!({
+                        "id": folder_id,
+                        "label": label,
+                        "device": device,
+                        "deviceName": name_of(device),
+                    }));
+                }
+            }
+        }
+    }
+    serde_json::json!({
+        "installed": true,
+        "running": true,
+        "myId": my_id,
+        "myName": my_name,
+        "url": url,
+        "folders": folders,
+        "devices": devices,
+        "pendingDevices": pending_devices,
+        "pendingFolders": pending_folders,
+    })
+}
+
+/// Device IDs are 56 base32 characters, usually in eight dash-separated
+/// groups. Returns the cleaned-up ID, or None if it can't be one.
+fn normalize_device_id(raw: &str) -> Option<String> {
+    let compact: String = raw
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '-')
+        .map(|c| c.to_ascii_uppercase())
+        .collect();
+    if compact.len() != 56
+        || !compact
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || ('2'..='7').contains(&c))
+    {
+        return None;
+    }
+    Some(
+        compact
+            .as_bytes()
+            .chunks(7)
+            .map(|c| std::str::from_utf8(c).unwrap_or(""))
+            .collect::<Vec<_>>()
+            .join("-"),
+    )
+}
+
+/// A new folder ID in Syncthing's own style: `abcde-fghij`.
+fn new_folder_id() -> String {
+    let mut bytes = [0u8; 10];
+    if let Ok(mut f) = std::fs::File::open("/dev/urandom") {
+        use std::io::Read;
+        let _ = f.read_exact(&mut bytes);
+    }
+    const ALPHABET: &[u8] = b"abcdefghijkmnopqrstuvwxyz23456789";
+    let s: String = bytes
+        .iter()
+        .map(|b| ALPHABET[*b as usize % ALPHABET.len()] as char)
+        .collect();
+    format!("{}-{}", &s[..5], &s[5..])
+}
+
+/// Starts syncing `path`, shared with `devices`. `id` is kept when accepting
+/// a folder another device offered, so both sides join up.
+pub fn add_folder(
+    path: &str,
+    label: &str,
+    devices: &[String],
+    id: Option<&str>,
+) -> Result<(), String> {
+    let gui = gui()?;
+    let path = path.trim();
+    if path.is_empty() {
+        return Err("Choose a folder to sync".into());
+    }
+    let full = expand_home(path);
+    if !full.is_absolute() {
+        return Err("Use a full folder path, like ~/Sync/Photos".into());
+    }
+    std::fs::create_dir_all(&full).map_err(|e| format!("Can't create that folder: {e}"))?;
+    let label = if label.trim().is_empty() {
+        full.file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "Folder".into())
+    } else {
+        label.trim().to_string()
+    };
+    let devices: Vec<serde_json::Value> = devices
+        .iter()
+        .map(|d| serde_json::json!({ "deviceID": d }))
+        .collect();
+    let folder = serde_json::json!({
+        "id": id.map(str::to_string).unwrap_or_else(new_folder_id),
+        "label": label,
+        "path": full.to_string_lossy(),
+        "type": "sendreceive",
+        "devices": devices,
+    });
+    rest(&gui, "POST", "/rest/config/folders", Some(&folder)).map(|_| ())
+}
+
+/// Stops syncing a folder. Its files stay where they are.
+pub fn remove_folder(folder_id: &str) -> Result<(), String> {
+    let gui = gui()?;
+    rest(
+        &gui,
+        "DELETE",
+        &format!("/rest/config/folders/{}", encode(folder_id)),
+        None,
+    )
+    .map(|_| ())
+}
+
+/// Which other devices a folder is shared with.
+pub fn set_folder_devices(folder_id: &str, devices: &[String]) -> Result<(), String> {
+    let gui = gui()?;
+    let my_id = rest(&gui, "GET", "/rest/system/status", None).map(|s| str_of(&s, "myID"))?;
+    let mut list: Vec<serde_json::Value> = vec![serde_json::json!({ "deviceID": my_id })];
+    list.extend(devices.iter().map(|d| serde_json::json!({ "deviceID": d })));
+    let body = serde_json::json!({ "devices": list });
+    rest(
+        &gui,
+        "PATCH",
+        &format!("/rest/config/folders/{}", encode(folder_id)),
+        Some(&body),
+    )
+    .map(|_| ())
+}
+
+/// Adds another device by its ID, so folders can be shared with it.
+pub fn add_device(raw_id: &str, name: &str) -> Result<(), String> {
+    let id = normalize_device_id(raw_id).ok_or("That doesn't look like a Syncthing device ID")?;
+    let gui = gui()?;
+    let body = serde_json::json!({ "deviceID": id, "name": name.trim() });
+    rest(&gui, "POST", "/rest/config/devices", Some(&body)).map(|_| ())
+}
+
+pub fn remove_device(id: &str) -> Result<(), String> {
+    let gui = gui()?;
+    rest(
+        &gui,
+        "DELETE",
+        &format!("/rest/config/devices/{}", encode(id)),
+        None,
+    )
+    .map(|_| ())
+}
+
+/// Turns down a device or folder offer so it stops being asked about.
+pub fn dismiss_pending(device: &str, folder: Option<&str>) -> Result<(), String> {
+    let gui = gui()?;
+    let path = match folder {
+        Some(f) => format!(
+            "/rest/cluster/pending/folders?folder={}&device={}",
+            encode(f),
+            encode(device)
+        ),
+        None => format!("/rest/cluster/pending/devices?device={}", encode(device)),
+    };
+    rest(&gui, "DELETE", &path, None).map(|_| ())
+}
+
+/// Starts Syncthing: its user service when there is one, else in the background.
+pub fn start() -> Result<(), String> {
+    if let Some(systemctl) = util::which("systemctl") {
+        let mut cmd = std::process::Command::new(systemctl);
+        cmd.args(["--user", "start", "syncthing.service"]);
+        if util::run_capture(cmd, None).0 {
+            return Ok(());
+        }
+    }
+    let bin = util::which("syncthing").ok_or("Syncthing isn't installed")?;
+    use std::os::unix::process::CommandExt;
+    std::process::Command::new(bin)
+        .args(["serve", "--no-browser"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .process_group(0)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -337,6 +659,20 @@ mod tests {
         );
         assert!(folder_for(&folders, Path::new("/elsewhere")).is_none());
         assert!(folder_for(&folders, Path::new("/sibling")).is_none());
+    }
+
+    #[test]
+    fn device_ids_are_cleaned_up() {
+        let id = "MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZDMM-FZWI3DP-BONSGYY-LTMRWAD";
+        assert_eq!(
+            normalize_device_id(&id.to_lowercase().replace('-', " ")).as_deref(),
+            Some(id)
+        );
+        assert!(normalize_device_id("not an id").is_none());
+        assert!(normalize_device_id(&id[..40]).is_none());
+        let f = new_folder_id();
+        assert_eq!(f.len(), 11);
+        assert_eq!(&f[5..6], "-");
     }
 
     #[test]

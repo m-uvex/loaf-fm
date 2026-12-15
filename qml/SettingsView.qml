@@ -27,7 +27,8 @@ Item {
             { id: "behavior", index: 3, name: qsTr("Behavior"), iconName: "cursor-click", subtitle: qsTr("Opening, mouse and scrolling, and startup") },
             { id: "apps", index: 4, name: qsTr("Default Apps"), iconName: "app-window", subtitle: qsTr("Terminal, file type handlers and integrations") },
             { id: "accessibility", index: 5, name: qsTr("Accessibility"), iconName: "person-arms-spread", subtitle: qsTr("Contrast, tooltips, motion and performance") },
-            { id: "network", index: 6, name: qsTr("Network"), iconName: "network", subtitle: qsTr("Saved network drives and auto discovery") }
+            { id: "network", index: 6, name: qsTr("Network"), iconName: "network", subtitle: qsTr("Saved network drives and auto discovery") },
+            { id: "sync", index: 11, name: qsTr("Sync"), iconName: "arrows-clockwise", subtitle: qsTr("Folders Syncthing keeps the same on your devices") }
         ];
         if (theme.shareViaLinkEnabled) {
             t.push({ id: "share", index: 7, name: qsTr("Share"), iconName: "share-network", subtitle: qsTr("Cloudflare tunnel file hosting and active streams") });
@@ -86,7 +87,7 @@ Item {
     }
     readonly property var tabLoaders: ({
         appearance: tabAppearance, text: tabText, files: tabFiles, behavior: tabBehavior,
-        apps: tabApps, accessibility: tabAccessibility, network: tabNetwork,
+        apps: tabApps, accessibility: tabAccessibility, network: tabNetwork, sync: tabSync,
         share: tabShare, shortcuts: tabShortcuts, experimental: tabExperimental, about: tabAbout
     })
 
@@ -651,6 +652,17 @@ Item {
                             function onOpenNetworkEditorRequested(p) { settingsView.openNetworkEditorRequested(p); }
                             function onRemoveNetworkDriveRequested(id, l) { settingsView.removeNetworkDriveRequested(id, l); }
                         }
+                    }
+
+                    Loader {
+                        id: tabSync
+                        Layout.fillWidth: true
+                        asynchronous: true
+                        active: settingsView.wantTab(11)
+                        visible: settingsView.tabShown(11, settingsView.countOf(tabSync))
+                        sourceComponent: Component { SyncTab { searchQuery: settingsView.searchQuery } }
+                        opacity: settingsView.tabRevealed(11) ? 1.0 : 0.0
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
 
                     Loader {

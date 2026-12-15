@@ -1728,7 +1728,16 @@ ApplicationWindow {
     // The settings tab is part of the URL: settings://behavior and friends.
     // Order matches the `index` ids in SettingsView.mainTabsModel.
     readonly property var settingsSlugs: ["appearance", "text", "files", "behavior", "apps",
-        "accessibility", "network", "share", "shortcuts", "experimental", "about"]
+        "accessibility", "network", "share", "shortcuts", "experimental", "about", "sync"]
+
+    // A folder the Sync settings page should offer to add, set from
+    // "Sync with Syncthing…" and taken (cleared) by the page.
+    property string syncFolderRequest: ""
+    function syncWithSyncthing(path) {
+        syncFolderRequest = path;
+        settingsTab = 11;
+        if (activeView !== "settings") openSettings();
+    }
 
     function settingsUrl() {
         return "settings://" + (settingsSlugs[window.settingsTab] || settingsSlugs[0]);
@@ -3549,6 +3558,10 @@ ApplicationWindow {
         if (!inArchive) {
             var termDir = item.is_dir ? item.path : (item.parent_path || pane.engine.current_path);
             m.push({ text: qsTr("Open in Terminal"), icon: "terminal", itemKey: "terminal", action: function() { core.open_terminal(termDir); } });
+            if (single && item.is_dir && core.syncthing_installed()) {
+                var syncPath = item.path;
+                m.push({ text: qsTr("Sync with Syncthing…"), icon: "arrows-clockwise", itemKey: "syncthing", action: function() { window.syncWithSyncthing(syncPath); } });
+            }
             if (single && !item.is_dir && core.is_runnable(item.path))
                 m.push({ text: qsTr("Run Executable"), icon: "play", itemKey: "run", action: function() { core.run_executable(item.path); } });
 
@@ -3601,7 +3614,7 @@ ApplicationWindow {
                             devId = devId.replace(/^nectarlink:\/\//, "");
                         var devName = theme.resolveRustMessage(dev.name || devId);
                         shareSub.push({
-                            text: qsTr("Send to %1").arg(devName),
+                            text: qsTr("Send to %1 (%2)").arg(devName).arg(provider === "nectarlink" ? "NectarLink" : "KDE Connect"),
                             icon: dev.icon || "device-mobile",
                             action: function() {
                                 core.share_to_device(provider, devId, JSON.stringify(paths));
@@ -3907,6 +3920,11 @@ ApplicationWindow {
                     action: function() { window.openNetworkEditor({}); }
                 },
                 {
+                    text: qsTr("Add Cloud Account…"),
+                    icon: "cloud",
+                    action: function() { core.add_cloud_account(); }
+                },
+                {
                     text: qsTr("Scan for Network Shares"),
                     icon: "arrows-clockwise",
                     enabled: theme.smbAutoDiscovery,
@@ -4153,6 +4171,7 @@ ApplicationWindow {
                 m.push({ text: qsTr("Move Up"), icon: "arrow-up", separatorBefore: true, enabled: idx > 0, action: function() { core.move_place(place.id, idx - 1); } });
                 m.push({ text: qsTr("Move Down"), icon: "arrow-down", enabled: idx >= 0 && idx < all.length - 1, action: function() { core.move_place(place.id, idx + 1); } });
                 m.push({ text: qsTr("Add Network Share…"), icon: "plus", separatorBefore: true, action: function() { window.openNetworkEditor({}); } });
+                m.push({ text: qsTr("Add Cloud Account…"), icon: "cloud", action: function() { core.add_cloud_account(); } });
                 model = m;
                 openAt(x, y);
                 return;
@@ -5674,6 +5693,7 @@ ApplicationWindow {
             { id: "quick_look", name: qsTr("Quick Look"), icon: "eye", shortcut: "Space" },
             { id: "terminal", name: qsTr("Open in Terminal"), icon: "terminal", shortcut: "" },
             { id: "run", name: qsTr("Run Executable"), icon: "play", shortcut: "" },
+            { id: "syncthing", name: qsTr("Sync with Syncthing…"), icon: "arrows-clockwise", shortcut: "" },
             { id: "cut", name: qsTr("Cut"), icon: "scissors", shortcut: "Ctrl+X" },
             { id: "copy", name: qsTr("Copy"), icon: "copy", shortcut: "Ctrl+C" },
             { id: "copy_path", name: qsTr("Copy Path"), icon: "copy-simple", shortcut: theme.shortcutFor("copyPath") },

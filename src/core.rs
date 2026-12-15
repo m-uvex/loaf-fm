@@ -64,6 +64,9 @@ pub mod qobject {
         /// Git state for the folder `path` (`{}` outside a repository).
         #[qsignal]
         fn git_status_ready(self: Pin<&mut LoafCore>, path: QString, json: QString);
+        /// Everything for the Sync settings page (see `syncthing::overview_json`).
+        #[qsignal]
+        fn syncthing_overview_ready(self: Pin<&mut LoafCore>, json: QString);
         #[qsignal]
         fn syncthing_status_ready(self: Pin<&mut LoafCore>, path: QString, json: QString);
         #[qsignal]
@@ -492,12 +495,26 @@ pub mod qobject {
         fn share_to_kdeconnect(self: Pin<&mut LoafCore>, device_id: &QString, paths_json: &QString);
         #[qinvokable]
         fn localsend_discover(self: Pin<&mut LoafCore>);
+        /// Opens `rclone config` in a terminal to add a cloud account.
+        #[qinvokable]
+        fn add_cloud_account(self: Pin<&mut LoafCore>);
         #[qinvokable]
         fn git_status(self: Pin<&mut LoafCore>, path: &QString);
         #[qinvokable]
         fn git_clone(self: Pin<&mut LoafCore>, url: &QString, dest: &QString);
         #[qinvokable]
         fn git_sync(self: Pin<&mut LoafCore>, path: &QString, action: &QString);
+        #[qinvokable]
+        fn syncthing_overview(self: Pin<&mut LoafCore>);
+        /// Whether Syncthing is installed or set up, for showing its menu items.
+        #[qinvokable]
+        fn syncthing_installed(self: &LoafCore) -> bool;
+        /// A QR code for `text`, as `{size, bits}` JSON for LoafQrCode.
+        #[qinvokable]
+        fn qr_matrix_json(self: &LoafCore, text: &QString) -> QString;
+        /// Changes Syncthing's setup: `action` with its arguments as JSON.
+        #[qinvokable]
+        fn syncthing_manage(self: Pin<&mut LoafCore>, action: &QString, args_json: &QString);
         #[qinvokable]
         fn syncthing_status(self: Pin<&mut LoafCore>, path: &QString);
         #[qinvokable]
@@ -1660,6 +1677,8 @@ impl qobject::LoafCore {
                 } else if let Some(id) = crate::nectarlink::parse_device_id(&dev_clone) {
                     // The NectarLink app mounts phones itself; open its folder.
                     crate::nectarlink::open_path(id)
+                } else if let Some(name) = crate::rclone::parse_device(&dev_clone) {
+                    crate::rclone::mount_remote(name)
                 } else {
                     drives::mount(&dev_clone)
                 };
@@ -1695,6 +1714,8 @@ impl qobject::LoafCore {
                 } else if crate::nectarlink::parse_device_id(&dev_clone).is_some() {
                     // The app owns the mount; leave it alone.
                     Ok(String::new())
+                } else if let Some(name) = crate::rclone::parse_device(&dev_clone) {
+                    crate::rclone::unmount_remote(name).map(|_| String::new())
                 } else {
                     drives::unmount(&dev_clone).map(|_| String::new())
                 };
@@ -4390,6 +4411,17 @@ impl qobject::LoafCore {
         });
     }
 
+    pub fn add_cloud_account(mut self: Pin<&mut Self>) {
+        if let Err(e) = crate::rclone::open_config() {
+            let msg = if e == "rclone isn't installed" {
+                "Install rclone to add cloud accounts".to_string()
+            } else {
+                e
+            };
+            self.as_mut().notify(q("error"), q(&msg));
+        }
+    }
+
     pub fn git_status(self: Pin<&mut Self>, path: &QString) {
         let path = path.to_string();
         let thread = self.qt_thread();
@@ -4442,6 +4474,89 @@ impl qobject::LoafCore {
                     Err(e) => core.as_mut().notify(q("error"), q(&e)),
                 }
                 core.as_mut().git_status_ready(q(&path), q(&json));
+            });
+        });
+    }
+
+    pub fn syncthing_installed(&self) -> bool {
+        crate::syncthing::installed()
+    }
+
+    pub fn qr_matrix_json(&self, text: &QString) -> QString {
+        q(&crate::qr::matrix_json(&text.to_string()).to_string())
+    }
+
+    pub fn syncthing_overview(self: Pin<&mut Self>) {
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let json = crate::syncthing::overview_json().to_string();
+            let _ = thread.queue(move |mut core| core.as_mut().syncthing_overview_ready(q(&json)));
+        });
+    }
+
+    pub fn syncthing_manage(self: Pin<&mut Self>, action: &QString, args_json: &QString) {
+        let action = action.to_string();
+        let args: serde_json::Value =
+            serde_json::from_str(&args_json.to_string()).unwrap_or_default();
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            use crate::syncthing as st;
+            let s = |k: &str| {
+                args.get(k)
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string()
+            };
+            let list = |k: &str| -> Vec<String> {
+                args.get(k)
+                    .and_then(|v| v.as_array())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|x| x.as_str().map(str::to_string))
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            };
+            let (result, done) = match action.as_str() {
+                "add_folder" => {
+                    let id = s("id");
+                    (
+                        st::add_folder(
+                            &s("path"),
+                            &s("label"),
+                            &list("devices"),
+                            (!id.is_empty()).then_some(id.as_str()),
+                        ),
+                        "Folder added to Syncthing",
+                    )
+                }
+                "remove_folder" => (
+                    st::remove_folder(&s("id")),
+                    "Stopped syncing; the files are still there",
+                ),
+                "folder_devices" => (st::set_folder_devices(&s("id"), &list("devices")), ""),
+                "pause_folder" => (st::set_paused(&s("id"), true), ""),
+                "resume_folder" => (st::set_paused(&s("id"), false), ""),
+                "rescan" => (st::rescan(&s("id")), ""),
+                "add_device" => (st::add_device(&s("id"), &s("name")), "Device added"),
+                "remove_device" => (st::remove_device(&s("id")), ""),
+                "dismiss_device" => (st::dismiss_pending(&s("id"), None), ""),
+                "dismiss_folder" => (st::dismiss_pending(&s("device"), Some(&s("id"))), ""),
+                "start" => (st::start(), ""),
+                other => (Err(format!("Unknown Syncthing action: {other}")), ""),
+            };
+            if action == "start" {
+                // Give it a moment to come up before asking again.
+                std::thread::sleep(std::time::Duration::from_secs(3));
+            }
+            let json = st::overview_json().to_string();
+            let _ = thread.queue(move |mut core| {
+                match result {
+                    Ok(()) if !done.is_empty() => core.as_mut().notify(q("info"), q(done)),
+                    Ok(()) => {}
+                    Err(e) => core.as_mut().notify(q("error"), q(&e)),
+                }
+                core.as_mut().syncthing_overview_ready(q(&json));
             });
         });
     }
@@ -4521,19 +4636,24 @@ impl qobject::LoafCore {
         };
         let thread = self.qt_thread();
         std::thread::spawn(move || {
+            // LocalSend says how many files went, folders opened up.
             let result = match provider.as_str() {
-                "kdeconnect" => crate::kdeconnect::share_files(&id, &paths),
-                "nectarlink" => crate::nectarlink::send_files(&id, &paths),
-                "localsend" => crate::localsend::send_files(&id, &paths).map(|_| ()),
+                "kdeconnect" => crate::kdeconnect::share_files(&id, &paths).map(|_| paths.len()),
+                "nectarlink" => crate::nectarlink::send_files(&id, &paths).map(|_| paths.len()),
+                "localsend" => crate::localsend::send_files(&id, &paths),
                 _ => Err(format!("Unknown device provider: {}", provider)),
             };
             let _ = thread.queue(move |mut core| match result {
-                Ok(()) => {
-                    let n = paths.len();
-                    let msg = if n == 1 {
-                        format!("Shared 1 file via {}", provider_name)
+                Ok(n) => {
+                    let what = if provider == "localsend" {
+                        "file"
                     } else {
-                        format!("Shared {} files via {}", n, provider_name)
+                        "item"
+                    };
+                    let msg = if n == 1 {
+                        format!("Sent 1 {what} with {provider_name}")
+                    } else {
+                        format!("Sent {n} {what}s with {provider_name}")
                     };
                     core.as_mut().notify(q("info"), q(&msg));
                 }
