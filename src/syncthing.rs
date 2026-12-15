@@ -381,7 +381,31 @@ pub fn overview_json() -> serde_json::Value {
                 .map(|d| str_of(d, "deviceID"))
                 .filter(|d| *d != my_id)
                 .collect();
+            // How far along each other device is with this folder.
+            let remotes: Vec<serde_json::Value> = shared
+                .iter()
+                .map(|dev| {
+                    let c = rest(
+                        &gui,
+                        "GET",
+                        &format!("/rest/db/completion?folder={}&device={}", encode(&id), encode(dev)),
+                        None,
+                    )
+                    .unwrap_or_default();
+                    let connected = connections
+                        .pointer(&format!("/connections/{dev}/connected"))
+                        .and_then(|c| c.as_bool())
+                        .unwrap_or(false);
+                    serde_json::json!({
+                        "id": dev,
+                        "name": name_of(dev),
+                        "connected": connected,
+                        "completion": c.get("completion").and_then(|n| n.as_f64()).unwrap_or(0.0).floor(),
+                    })
+                })
+                .collect();
             serde_json::json!({
+                "remotes": remotes,
                 "id": id,
                 "label": if label.is_empty() { id.clone() } else { label },
                 "path": expand_home(&str_of(f, "path")).to_string_lossy(),

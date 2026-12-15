@@ -1734,9 +1734,7 @@ ApplicationWindow {
     // "Sync with Syncthing…" and taken (cleared) by the page.
     property string syncFolderRequest: ""
     function syncWithSyncthing(path) {
-        syncFolderRequest = path;
-        settingsTab = 11;
-        if (activeView !== "settings") openSettings();
+        openLazy(syncthingDialogLoader, "openFor", [path]);
     }
 
     function settingsUrl() {
@@ -3558,10 +3556,6 @@ ApplicationWindow {
         if (!inArchive) {
             var termDir = item.is_dir ? item.path : (item.parent_path || pane.engine.current_path);
             m.push({ text: qsTr("Open in Terminal"), icon: "terminal", itemKey: "terminal", action: function() { core.open_terminal(termDir); } });
-            if (single && item.is_dir && core.syncthing_installed()) {
-                var syncPath = item.path;
-                m.push({ text: qsTr("Sync with Syncthing…"), icon: "arrows-clockwise", itemKey: "syncthing", action: function() { window.syncWithSyncthing(syncPath); } });
-            }
             if (single && !item.is_dir && core.is_runnable(item.path))
                 m.push({ text: qsTr("Run Executable"), icon: "play", itemKey: "run", action: function() { core.run_executable(item.path); } });
 
@@ -3582,8 +3576,8 @@ ApplicationWindow {
             try {
                 var allDrives = JSON.parse(core.drives_json || "[]");
                 for (var kdi = 0; kdi < allDrives.length; ++kdi) {
-                    var p = allDrives[kdi].provider;
-                    if (p === "kdeconnect" || p === "nectarlink")
+                    // One entry per phone; Loaf picks the connection.
+                    if (allDrives[kdi].routes && allDrives[kdi].routes.length > 0)
                         shareDevices.push(allDrives[kdi]);
                 }
             } catch (e) {}
@@ -3604,30 +3598,30 @@ ApplicationWindow {
                         }
                     });
                 }
-                for (var kdj = 0; kdj < shareDevices.length; ++kdj) {
-                    (function(dev) {
-                        var provider = String(dev.provider || "");
-                        var devId = String(dev.device || "");
-                        if (provider === "kdeconnect")
-                            devId = devId.replace(/^kdeconnect:\/\//, "");
-                        else if (provider === "nectarlink")
-                            devId = devId.replace(/^nectarlink:\/\//, "");
-                        var devName = theme.resolveRustMessage(dev.name || devId);
-                        shareSub.push({
-                            text: qsTr("Send to %1 (%2)").arg(devName).arg(provider === "nectarlink" ? "NectarLink" : "KDE Connect"),
-                            icon: dev.icon || "device-mobile",
-                            action: function() {
-                                core.share_to_device(provider, devId, JSON.stringify(paths));
-                            }
-                        });
-                    })(shareDevices[kdj]);
-                }
                 shareSub.push({
                     text: qsTr("Send with LocalSend…"),
                     icon: "broadcast",
-                    separatorBefore: shareSub.length > 0,
                     action: function() { window.openLazy(localSendDialogLoader, "openFor", [paths]); }
                 });
+                if (single && item.is_dir && core.syncthing_installed()) {
+                    var syncPath = item.path;
+                    shareSub.push({ text: qsTr("Sync with Syncthing…"), icon: "arrows-clockwise", action: function() { window.syncWithSyncthing(syncPath); } });
+                }
+                var firstDevice = true;
+                for (var kdj = 0; kdj < shareDevices.length; ++kdj) {
+                    (function(dev) {
+                        var devName = theme.resolveRustMessage(dev.name || dev.device);
+                        shareSub.push({
+                            text: qsTr("Send to %1").arg(devName),
+                            icon: dev.icon || "device-mobile",
+                            separatorBefore: firstDevice,
+                            action: function() {
+                                core.share_to_device("auto", String(dev.device), JSON.stringify(paths));
+                            }
+                        });
+                        firstDevice = false;
+                    })(shareDevices[kdj]);
+                }
                 m.push({ text: qsTr("Share…"), icon: "share-network", itemKey: "share", submenu: shareSub });
             }
             m.push({ text: qsTr("Compress"), icon: "file-archive", itemKey: "compress", submenu: compressSubmenu(paths) });
@@ -4404,6 +4398,13 @@ ApplicationWindow {
         sourceComponent: LocalSendDialog {}
         Connections { target: localSendDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { localSendUnload.restart(); } }
         Timer { id: localSendUnload; interval: 1500; onTriggered: if (localSendDialogLoader.item && !localSendDialogLoader.item.visible) localSendDialogLoader.active = false }
+    }
+    Loader {
+        id: syncthingDialogLoader
+        active: false
+        sourceComponent: SyncthingDialog {}
+        Connections { target: syncthingDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { syncthingUnload.restart(); } }
+        Timer { id: syncthingUnload; interval: 1500; onTriggered: if (syncthingDialogLoader.item && !syncthingDialogLoader.item.visible) syncthingDialogLoader.active = false }
     }
     Loader {
         id: shareDialogLoader
@@ -5693,7 +5694,6 @@ ApplicationWindow {
             { id: "quick_look", name: qsTr("Quick Look"), icon: "eye", shortcut: "Space" },
             { id: "terminal", name: qsTr("Open in Terminal"), icon: "terminal", shortcut: "" },
             { id: "run", name: qsTr("Run Executable"), icon: "play", shortcut: "" },
-            { id: "syncthing", name: qsTr("Sync with Syncthing…"), icon: "arrows-clockwise", shortcut: "" },
             { id: "cut", name: qsTr("Cut"), icon: "scissors", shortcut: "Ctrl+X" },
             { id: "copy", name: qsTr("Copy"), icon: "copy", shortcut: "Ctrl+C" },
             { id: "copy_path", name: qsTr("Copy Path"), icon: "copy-simple", shortcut: theme.shortcutFor("copyPath") },

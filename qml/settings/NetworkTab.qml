@@ -25,8 +25,9 @@ ColumnLayout {
 
     readonly property bool matchSaved: matches("saved drives network shares storage connect mount remote host server edit rename remove")
     readonly property bool matchDiscovery: matches("auto discovery scan network servers find detect lan avahi mdns bonjour netbios ws-discovery")
+    readonly property bool matchCloud: matches("cloud accounts rclone google drive dropbox onedrive mega s3 remote")
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchSaved ? 1 : 0) + (matchDiscovery ? 1 : 0))
+        ? ((matchSaved ? 1 : 0) + (matchDiscovery ? 1 : 0) + (matchCloud ? 1 : 0))
         : 0
 
     readonly property var profiles: {
@@ -179,6 +180,76 @@ ColumnLayout {
                             else
                                 core.connect_network(modelData.id, "", false);
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    // Cloud accounts: rclone remotes, shown and mounted like drives.
+    readonly property var cloudAccounts: {
+        var out = [];
+        try {
+            var all = JSON.parse(core.drives_json || "[]");
+            for (var i = 0; i < all.length; ++i)
+                if (all[i].provider === "rclone") out.push(all[i]);
+        } catch (e) {}
+        return out;
+    }
+    readonly property bool rcloneInstalled: core.rclone_installed()
+
+    SettingCard {
+        visible: root.matchCloud
+        title: qsTr("Cloud Accounts")
+        subtitle: root.rcloneInstalled
+            ? qsTr("Google Drive, OneDrive, Dropbox and more, through rclone")
+            : qsTr("Install rclone to add Google Drive, OneDrive, Dropbox and more")
+        icon: "cloud"
+        headerActions: LoafButton {
+            text: qsTr("Add Account")
+            icon: "plus"
+            variant: "tonal"
+            enabled: root.rcloneInstalled
+            onClicked: core.add_cloud_account()
+        }
+
+        Text {
+            visible: root.rcloneInstalled && root.cloudAccounts.length === 0
+            Layout.fillWidth: true
+            text: qsTr("No accounts yet. Add Account opens rclone's setup in a terminal; the account shows up here and in the sidebar once it's done.")
+            color: theme.textMuted
+            font.pixelSize: theme.fs(12)
+            wrapMode: Text.Wrap
+        }
+
+        Repeater {
+            model: root.cloudAccounts
+            delegate: ColumnLayout {
+                id: cloudRow
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: 0
+                SettingDivider {}
+                SettingRow {
+                    title: modelData.name
+                    subtitle: modelData.is_mounted
+                        ? qsTr("%1 · connected").arg(modelData.model)
+                        : modelData.model
+                    LoafButton {
+                        visible: cloudRow.modelData.is_mounted
+                        icon: "folder-open"
+                        variant: "ghost"
+                        tooltipText: qsTr("Open")
+                        Accessible.name: qsTr("Open account")
+                        onClicked: window.openInNewTab(cloudRow.modelData.mount_point)
+                    }
+                    LoafButton {
+                        text: cloudRow.modelData.is_mounted ? qsTr("Disconnect") : qsTr("Connect")
+                        icon: cloudRow.modelData.is_mounted ? "eject" : "plug"
+                        variant: cloudRow.modelData.is_mounted ? "text" : "tonal"
+                        onClicked: cloudRow.modelData.is_mounted
+                            ? core.unmount_drive(cloudRow.modelData.device)
+                            : core.mount_drive(cloudRow.modelData.device)
                     }
                 }
             }

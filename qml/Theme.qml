@@ -49,6 +49,8 @@ Item {
     property string phosphorWeight: "regular" // "regular", "bold", "fill", "duotone", "light", "thin"
     property string dragAction: "select" // "select" (selection box) or "scroll" (pan view)
     property bool showThumbnails: true
+    // Small dots on files for git and sync status.
+    property bool showStatusDots: true
     // "square": thumbnails cropped to the icon box; "original": their own aspect ratio.
     property string thumbnailShape: "square"
     // Per-filetype icon overrides: category -> "thumbnail" or a JSON icon spec.
@@ -2448,6 +2450,8 @@ Item {
         value = readSetting("dragAction");
         if (value.length > 0) dragAction = value;
 
+        value = readSetting("showStatusDots");
+        if (value.length > 0) showStatusDots = (value === "true");
         value = readSetting("showThumbnails");
         if (value.length > 0) showThumbnails = (value === "true");
         value = readSetting("thumbnailShape");
@@ -2736,6 +2740,7 @@ Item {
     onPhosphorWeightChanged: writeSetting("phosphorWeight", phosphorWeight)
     onDragActionChanged: writeSetting("dragAction", dragAction)
     onShowThumbnailsChanged: writeSetting("showThumbnails", showThumbnails)
+    onShowStatusDotsChanged: writeSetting("showStatusDots", showStatusDots)
     onThumbnailShapeChanged: writeSetting("thumbnailShape", thumbnailShape)
     onFileTypeIconsChanged: writeSetting("fileTypeIcons", fileTypeIcons)
     onShowExperimentalIconsChanged: writeSetting("showExperimentalIcons", showExperimentalIcons)

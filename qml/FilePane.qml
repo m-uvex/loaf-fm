@@ -2028,7 +2028,7 @@ Item {
                     itemPath: path
                     itemIsDir: is_dir
                     itemIsSymlink: is_symlink
-                    itemGit: pane.gitFiles[name] || ""
+                    itemGit: theme.showStatusDots ? (pane.gitFiles[name] || "") : ""
                     itemIcon: icon
                     itemSystemIcon: system_icon
                     itemCustomIcon: custom_icon
@@ -2793,7 +2793,7 @@ Item {
                                     }
                                 }
                                 Rectangle {
-                                    readonly property string letter: pane.gitFiles[row.name] || ""
+                                    readonly property string letter: theme.showStatusDots ? (pane.gitFiles[row.name] || "") : ""
                                     visible: letter.length > 0 && letter !== "I"
                                     width: 10; height: 10; radius: 5
                                     color: pane.gitBadgeColor(letter)

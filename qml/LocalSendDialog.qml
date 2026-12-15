@@ -37,6 +37,13 @@ LoafDialog {
         }
     }
 
+    LoafShapeLoader {
+        visible: dialog.searching && dialog.devices.length === 0
+        running: visible
+        Layout.alignment: Qt.AlignHCenter
+        Layout.topMargin: 8
+    }
+
     Text {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap

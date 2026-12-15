@@ -67,6 +67,9 @@ pub mod qobject {
         /// Everything for the Sync settings page (see `syncthing::overview_json`).
         #[qsignal]
         fn syncthing_overview_ready(self: Pin<&mut LoafCore>, json: QString);
+        /// A `syncthing_manage` call finished; `error` is empty on success.
+        #[qsignal]
+        fn syncthing_action_done(self: Pin<&mut LoafCore>, action: QString, error: QString);
         #[qsignal]
         fn syncthing_status_ready(self: Pin<&mut LoafCore>, path: QString, json: QString);
         #[qsignal]
@@ -509,6 +512,8 @@ pub mod qobject {
         /// Whether Syncthing is installed or set up, for showing its menu items.
         #[qinvokable]
         fn syncthing_installed(self: &LoafCore) -> bool;
+        #[qinvokable]
+        fn rclone_installed(self: &LoafCore) -> bool;
         /// A QR code for `text`, as `{size, bits}` JSON for LoafQrCode.
         #[qinvokable]
         fn qr_matrix_json(self: &LoafCore, text: &QString) -> QString;
@@ -4478,6 +4483,10 @@ impl qobject::LoafCore {
         });
     }
 
+    pub fn rclone_installed(&self) -> bool {
+        util::which("rclone").is_some()
+    }
+
     pub fn syncthing_installed(&self) -> bool {
         crate::syncthing::installed()
     }
@@ -4551,11 +4560,13 @@ impl qobject::LoafCore {
             }
             let json = st::overview_json().to_string();
             let _ = thread.queue(move |mut core| {
+                let error = result.as_ref().err().cloned().unwrap_or_default();
                 match result {
                     Ok(()) if !done.is_empty() => core.as_mut().notify(q("info"), q(done)),
                     Ok(()) => {}
                     Err(e) => core.as_mut().notify(q("error"), q(&e)),
                 }
+                core.as_mut().syncthing_action_done(q(&action), q(&error));
                 core.as_mut().syncthing_overview_ready(q(&json));
             });
         });
@@ -4637,12 +4648,33 @@ impl qobject::LoafCore {
         let thread = self.qt_thread();
         std::thread::spawn(move || {
             // LocalSend says how many files went, folders opened up.
-            let result = match provider.as_str() {
-                "kdeconnect" => crate::kdeconnect::share_files(&id, &paths).map(|_| paths.len()),
-                "nectarlink" => crate::nectarlink::send_files(&id, &paths).map(|_| paths.len()),
-                "localsend" => crate::localsend::send_files(&id, &paths),
-                _ => Err(format!("Unknown device provider: {}", provider)),
+            // "auto": the drive entry's connections, best first, until one works.
+            let routes: Vec<(String, String)> = if provider == "auto" {
+                crate::drives::list()
+                    .into_iter()
+                    .find(|d| d.device == id)
+                    .map(|d| d.routes)
+                    .unwrap_or_default()
+            } else {
+                vec![(provider.clone(), id.clone())]
             };
+            let mut used = provider.clone();
+            let mut result = Err("This device can't receive files".to_string());
+            for (route, route_id) in &routes {
+                result = send_via(route, route_id, &paths);
+                used = route.clone();
+                if result.is_ok() {
+                    break;
+                }
+            }
+            let provider_name = match used.as_str() {
+                "nectarlink" => "NectarLink",
+                "kdeconnect" => "KDE Connect",
+                "localsend" => "LocalSend",
+                "adb" => "USB",
+                _ => provider_name,
+            };
+            let provider = used;
             let _ = thread.queue(move |mut core| match result {
                 Ok(n) => {
                     let what = if provider == "localsend" {
@@ -4662,6 +4694,18 @@ impl qobject::LoafCore {
                 }
             });
         });
+    }
+}
+
+/// Sends `paths` over one connection. Ok holds how many items went (LocalSend
+/// counts the files inside folders).
+fn send_via(provider: &str, id: &str, paths: &[String]) -> Result<usize, String> {
+    match provider {
+        "kdeconnect" => crate::kdeconnect::share_files(id, paths).map(|_| paths.len()),
+        "nectarlink" => crate::nectarlink::send_files(id, paths).map(|_| paths.len()),
+        "localsend" => crate::localsend::send_files(id, paths),
+        "adb" => crate::adb::send_files(id, paths).map(|_| paths.len()),
+        _ => Err(format!("Unknown device provider: {provider}")),
     }
 }
 

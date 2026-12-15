@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import M3Shapes
 import app.loaf
 
 // Syncthing at a glance: the folders it keeps in sync, the devices it syncs
@@ -160,8 +161,7 @@ ColumnLayout {
                 required property var modelData
                 Layout.fillWidth: true
                 spacing: 0
-                SettingDivider {}
-                SettingRow {
+                LoafListRow {
                     icon: "devices"
                     title: modelData.name || modelData.id.substring(0, 7)
                     subtitle: qsTr("Wants to connect to this computer")
@@ -185,8 +185,7 @@ ColumnLayout {
                 required property var modelData
                 Layout.fillWidth: true
                 spacing: 0
-                SettingDivider {}
-                SettingRow {
+                LoafListRow {
                     icon: "folder-simple-plus"
                     title: modelData.label
                     subtitle: qsTr("%1 wants to share this folder").arg(modelData.deviceName)
@@ -305,68 +304,275 @@ ColumnLayout {
 
         Repeater {
             model: root.folders
-            delegate: ColumnLayout {
-                id: folderRow
+            delegate: Rectangle {
+                id: folderCard
                 required property var modelData
-                readonly property bool editing: root.editingSharesFor === modelData.id
+                readonly property var f: modelData
+                readonly property bool editing: root.editingSharesFor === f.id
+                readonly property bool busy: !f.paused && (f.state === "syncing" || f.state === "sync-preparing" || f.state === "scanning")
+                readonly property bool bad: f.errors > 0 || f.state === "error"
+                readonly property bool narrow: width < 620
                 Layout.fillWidth: true
-                spacing: 0
-                SettingDivider {}
-                SettingRow {
-                    icon: modelData.paused ? "pause-circle" : (modelData.errors > 0 ? "warning-circle" : "folder-simple")
-                    title: modelData.label + "  ·  " + root.folderState(modelData)
-                    subtitle: modelData.path + "\n" + root.sharedWith(modelData)
+                Layout.topMargin: 6
+                implicitHeight: cardCol.implicitHeight + 24
+                radius: theme.radiusL
+                color: cardHover.hovered ? theme.surfaceContainerHighest : theme.surfaceContainerHigh
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                HoverHandler { id: cardHover }
 
-                    LoafButton {
-                        icon: "folder-open"
-                        variant: "ghost"
-                        tooltipText: qsTr("Open")
-                        Accessible.name: qsTr("Open folder")
-                        onClicked: window.openInNewTab(folderRow.modelData.path)
+                ColumnLayout {
+                    id: cardCol
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    spacing: 10
+
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: folderCard.narrow ? 1 : 4
+                        columnSpacing: 14
+                        rowSpacing: 10
+
+                        // This computer.
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            spacing: 12
+                            Item {
+                                Layout.preferredWidth: 44
+                                Layout.preferredHeight: 44
+                                MaterialShape {
+                                    id: localShape
+                                    anchors.fill: parent
+                                    shape: folderCard.bad ? MaterialShape.Pentagon
+                                        : folderCard.f.paused ? MaterialShape.Square
+                                        : cardHover.hovered ? MaterialShape.Cookie12Sided : MaterialShape.Cookie9Sided
+                                    color: folderCard.bad ? theme.dangerContainer
+                                        : folderCard.f.paused ? theme.surfaceContainerHighest : theme.primaryContainer
+                                    animationDuration: theme.animate ? 400 : 0
+                                    RotationAnimator on rotation {
+                                        running: folderCard.busy && theme.animate && folderCard.visible
+                                        from: 0; to: 360; duration: 6000; loops: Animation.Infinite
+                                    }
+                                }
+                                LoafIcon {
+                                    anchors.centerIn: parent
+                                    size: 20
+                                    name: folderCard.bad ? "warning" : folderCard.f.paused ? "pause" : "folder-simple"
+                                    color: folderCard.bad ? theme.danger
+                                        : folderCard.f.paused ? theme.textMuted : theme.primaryContainerFg
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: folderCard.f.label
+                                    color: theme.textMain
+                                    font.pixelSize: theme.fs(14)
+                                    font.weight: theme.fw(true)
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: folderCard.f.path
+                                    color: theme.textMuted
+                                    font.pixelSize: theme.fs(11)
+                                    elide: Text.ElideMiddle
+                                }
+                                Text {
+                                    text: qsTr("This computer · %1").arg(root.folderState(folderCard.f))
+                                    color: folderCard.bad ? theme.danger : theme.textMuted
+                                    font.pixelSize: theme.fs(11)
+                                    font.weight: theme.fw(true)
+                                }
+                                UsageBar {
+                                    visible: folderCard.busy && folderCard.f.percent < 100
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: 2
+                                    value: folderCard.f.percent / 100
+                                    thickness: 4
+                                }
+                            }
+                        }
+
+                        // The link between the two sides.
+                        Item {
+                            visible: !folderCard.narrow
+                            Layout.preferredWidth: 32
+                            Layout.preferredHeight: 32
+                            Layout.alignment: Qt.AlignVCenter
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: width / 2
+                                color: theme.surfaceContainer
+                            }
+                            LoafIcon {
+                                id: linkIcon
+                                anchors.centerIn: parent
+                                size: 16
+                                name: "arrows-left-right"
+                                color: folderCard.busy ? theme.primary : theme.textMuted
+                                SequentialAnimation on x {
+                                    running: folderCard.busy && theme.animate && folderCard.visible
+                                    loops: Animation.Infinite
+                                    NumberAnimation { from: linkIcon.x - 2; to: linkIcon.x + 2; duration: 600; easing.type: Easing.InOutSine }
+                                    NumberAnimation { from: linkIcon.x + 2; to: linkIcon.x - 2; duration: 600; easing.type: Easing.InOutSine }
+                                }
+                            }
+                        }
+
+                        // The other devices.
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            spacing: 6
+                            Text {
+                                visible: (folderCard.f.remotes || []).length === 0
+                                text: qsTr("Only on this computer")
+                                color: theme.textMuted
+                                font.pixelSize: theme.fs(12)
+                            }
+                            Repeater {
+                                model: folderCard.f.remotes || []
+                                delegate: RowLayout {
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    spacing: 10
+                                    Rectangle {
+                                        Layout.preferredWidth: 32
+                                        Layout.preferredHeight: 32
+                                        radius: modelData.connected ? theme.radiusM : width / 2
+                                        color: modelData.connected ? theme.secondaryContainer : theme.surfaceContainer
+                                        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                                        LoafIcon {
+                                            anchors.centerIn: parent
+                                            size: 16
+                                            name: "device-mobile"
+                                            color: modelData.connected ? theme.secondaryContainerFg : theme.textMuted
+                                        }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 1
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: modelData.name
+                                            color: theme.textMain
+                                            font.pixelSize: theme.fs(13)
+                                            font.weight: theme.fw(true)
+                                            elide: Text.ElideRight
+                                        }
+                                        Text {
+                                            text: !modelData.connected ? qsTr("Not connected")
+                                                : modelData.completion >= 100 ? qsTr("Up to date")
+                                                : qsTr("%1% there").arg(modelData.completion)
+                                            color: theme.textMuted
+                                            font.pixelSize: theme.fs(11)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Options.
+                        RowLayout {
+                            Layout.alignment: folderCard.narrow ? Qt.AlignRight : (Qt.AlignRight | Qt.AlignVCenter)
+                            spacing: 2
+                            LoafButton {
+                                icon: "folder-open"
+                                variant: "ghost"
+                                tooltipText: qsTr("Open")
+                                Accessible.name: qsTr("Open folder")
+                                onClicked: window.openInNewTab(folderCard.f.path)
+                            }
+                            LoafButton {
+                                icon: "users-three"
+                                variant: folderCard.editing ? "tonal" : "ghost"
+                                visible: root.devices.length > 0
+                                tooltipText: qsTr("Choose Devices")
+                                Accessible.name: qsTr("Choose devices")
+                                onClicked: root.editingSharesFor = folderCard.editing ? "" : folderCard.f.id
+                            }
+                            LoafButton {
+                                icon: "arrows-clockwise"
+                                variant: "ghost"
+                                tooltipText: qsTr("Rescan Now")
+                                Accessible.name: tooltipText
+                                onClicked: root.act("rescan", { id: folderCard.f.id })
+                            }
+                            LoafButton {
+                                icon: folderCard.f.paused ? "play" : "pause"
+                                variant: "ghost"
+                                tooltipText: folderCard.f.paused ? qsTr("Resume") : qsTr("Pause")
+                                Accessible.name: tooltipText
+                                onClicked: root.act(folderCard.f.paused ? "resume_folder" : "pause_folder", { id: folderCard.f.id })
+                            }
+                            LoafButton {
+                                icon: "trash"
+                                variant: "ghost"
+                                tooltipText: qsTr("Stop Syncing")
+                                Accessible.name: qsTr("Stop syncing")
+                                onClicked: window.askConfirm(
+                                    qsTr("Stop syncing “%1”?").arg(folderCard.f.label),
+                                    qsTr("The files stay in %1. Other devices keep their copy too.").arg(folderCard.f.path),
+                                    qsTr("Stop Syncing"),
+                                    function () { root.act("remove_folder", { id: folderCard.f.id }); })
+                            }
+                        }
                     }
-                    LoafButton {
-                        icon: "share-network"
-                        variant: "ghost"
-                        visible: root.devices.length > 0
-                        tooltipText: qsTr("Choose Devices")
-                        Accessible.name: qsTr("Choose devices")
-                        onClicked: root.editingSharesFor = folderRow.editing ? "" : folderRow.modelData.id
-                    }
-                    LoafButton {
-                        icon: folderRow.modelData.paused ? "play" : "pause"
-                        variant: "ghost"
-                        tooltipText: folderRow.modelData.paused ? qsTr("Resume") : qsTr("Pause")
-                        Accessible.name: tooltipText
-                        onClicked: root.act(folderRow.modelData.paused ? "resume_folder" : "pause_folder", { id: folderRow.modelData.id })
-                    }
-                    LoafButton {
-                        icon: "trash"
-                        variant: "ghost"
-                        tooltipText: qsTr("Stop Syncing")
-                        Accessible.name: qsTr("Stop syncing")
-                        onClicked: window.askConfirm(
-                            qsTr("Stop syncing “%1”?").arg(folderRow.modelData.label),
-                            qsTr("The files stay in %1. Other devices keep their copy too.").arg(folderRow.modelData.path),
-                            qsTr("Stop Syncing"),
-                            function () { root.act("remove_folder", { id: folderRow.modelData.id }); })
-                    }
-                }
-                Flow {
-                    visible: folderRow.editing
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 40
-                    Layout.bottomMargin: 10
-                    spacing: 6
-                    Repeater {
-                        model: root.devices
-                        delegate: LoafCheckBox {
-                            required property var modelData
-                            text: modelData.name
-                            checked: (folderRow.modelData.devices || []).indexOf(modelData.id) >= 0
-                            onClicked: root.act("folder_devices", {
-                                id: folderRow.modelData.id,
-                                devices: root.toggle(folderRow.modelData.devices || [], modelData.id)
-                            })
+
+                    // Which devices get this folder.
+                    Flow {
+                        visible: folderCard.editing
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Repeater {
+                            model: root.devices
+                            delegate: Rectangle {
+                                id: devChip
+                                required property var modelData
+                                readonly property bool on: (folderCard.f.devices || []).indexOf(modelData.id) >= 0
+                                implicitWidth: devChipRow.implicitWidth + 28
+                                implicitHeight: 34
+                                radius: on ? theme.radiusM : height / 2
+                                color: on ? theme.secondaryContainer : "transparent"
+                                border.width: on ? 0 : 1
+                                border.color: theme.outlineAlpha(theme.outline)
+                                scale: devChipMouse.pressed ? 0.95 : 1.0
+                                Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                                Accessible.role: Accessible.CheckBox
+                                Accessible.name: modelData.name
+                                Accessible.checked: on
+                                Row {
+                                    id: devChipRow
+                                    anchors.centerIn: parent
+                                    spacing: 6
+                                    LoafIcon {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        size: 16
+                                        name: devChip.on ? "check" : "plus"
+                                        color: devChip.on ? theme.secondaryContainerFg : theme.textMuted
+                                    }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: devChip.modelData.name
+                                        color: devChip.on ? theme.secondaryContainerFg : theme.textMain
+                                        font.pixelSize: theme.fs(13)
+                                    }
+                                }
+                                MouseArea {
+                                    id: devChipMouse
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.act("folder_devices", {
+                                        id: folderCard.f.id,
+                                        devices: root.toggle(folderCard.f.devices || [], devChip.modelData.id)
+                                    })
+                                }
+                            }
                         }
                     }
                 }
@@ -388,7 +594,7 @@ ColumnLayout {
             onClicked: { root.addingDevice = true; deviceIdField.forceActiveFocus(); }
         }
 
-        SettingRow {
+        LoafListRow {
             icon: "desktop"
             title: qsTr("This computer: %1").arg(root.info.myName || "")
             subtitle: qsTr("Give this ID to another device to connect them")
@@ -475,8 +681,7 @@ ColumnLayout {
                 required property var modelData
                 Layout.fillWidth: true
                 spacing: 0
-                SettingDivider {}
-                SettingRow {
+                LoafListRow {
                     icon: "device-mobile"
                     title: modelData.name
                     subtitle: modelData.paused ? qsTr("Paused") : (modelData.connected ? qsTr("Connected") : qsTr("Not connected"))

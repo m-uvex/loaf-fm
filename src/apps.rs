@@ -871,6 +871,23 @@ pub fn terminal_command() -> Option<(PathBuf, Vec<String>)> {
     Some(res.for_command())
 }
 
+/// The terminal the user picked in Settings (else the usual guess), set up
+/// to run a command.
+pub fn preferred_terminal_command() -> Option<(PathBuf, Vec<String>)> {
+    let preferred = crate::state::get("preferredTerminal");
+    let env_term = std::env::var("TERMINAL").ok();
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    let cfg = util::config_home();
+    let res = resolve_terminal_with_preference(
+        preferred.as_deref(),
+        env_term.as_deref(),
+        &desktop,
+        util::which,
+        &cfg,
+    )?;
+    Some(res.for_command())
+}
+
 /// Opens a terminal in `dir`.
 pub fn open_terminal_in(dir: &Path) -> std::io::Result<()> {
     if !dir.is_dir() {

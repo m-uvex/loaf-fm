@@ -23,9 +23,10 @@ ColumnLayout {
     readonly property bool matchDensity: matches("layout density compact comfortable spacious row height spacing")
     readonly property bool matchThumbShape: matches("thumbnail shape square crop original aspect ratio preview image photo")
     readonly property bool matchSearch: matches("search file contents text inside")
+    readonly property bool matchDots: matches("status dots circles git changed new sync badges indicators")
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchDensity ? 1 : 0) + (matchThumbShape ? 1 : 0) + (matchSearch ? 1 : 0))
+        ? ((matchDensity ? 1 : 0) + (matchThumbShape ? 1 : 0) + (matchSearch ? 1 : 0) + (matchDots ? 1 : 0))
         : 0
 
     Layout.fillWidth: true
@@ -78,10 +79,24 @@ ColumnLayout {
 
     // Content: what shows up in folders and searches
     SettingCard {
-        visible: root.matchSearch
+        visible: root.matchSearch || root.matchDots
         title: qsTr("Content")
-        subtitle: qsTr("Search")
+        subtitle: qsTr("Search and status dots")
         icon: "folder-notch-open"
+
+        SettingRow {
+            visible: root.matchDots
+            icon: "circle"
+            title: qsTr("Status dots")
+            subtitle: qsTr("Dots on files that changed in a git repository")
+
+            LoafSwitch {
+                checked: theme.showStatusDots
+                onToggled: function(c) { theme.showStatusDots = c; }
+            }
+        }
+
+        SettingDivider { visible: root.matchDots && root.matchSearch }
 
         SettingRow {
             visible: root.matchSearch
