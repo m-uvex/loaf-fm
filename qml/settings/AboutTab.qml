@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Qt5Compat.GraphicalEffects
 import app.loaf
 
 ColumnLayout {
@@ -491,28 +492,27 @@ ColumnLayout {
                                 }
                             }
 
-                            // Circular GitHub avatar, clipped by the canvas.
-                            Canvas {
+                            // Circular GitHub avatar: an async image masked to a
+                            // circle (a Canvas per chip stalled the first open).
+                            Item {
+                                id: avatarMask
                                 anchors.fill: parent
-                                property string src: modelData.avatar || ""
-
-                                onSrcChanged: requestPaint()
-                                onImageLoaded: requestPaint()
-                                onWidthChanged: requestPaint()
-                                Component.onCompleted: requestPaint()
-                                onPaint: {
-                                    var ctx = getContext("2d");
-                                    ctx.save();
-                                    ctx.clearRect(0, 0, width, height);
-                                    if (src.length > 0) {
-                                        ctx.beginPath();
-                                        ctx.arc(width / 2, height / 2, width / 2, 0, Math.PI * 2);
-                                        ctx.closePath();
-                                        ctx.clip();
-                                        ctx.drawImage(src, 0, 0, width, height);
-                                    }
-                                    ctx.restore();
-                                }
+                                visible: false
+                                layer.enabled: true
+                                Rectangle { anchors.fill: parent; radius: width / 2 }
+                            }
+                            Image {
+                                anchors.fill: parent
+                                visible: status === Image.Ready
+                                source: modelData.avatar ? modelData.avatar + (modelData.avatar.indexOf("?") >= 0 ? "&" : "?") + "s=56" : ""
+                                asynchronous: true
+                                cache: true
+                                smooth: true
+                                fillMode: Image.PreserveAspectCrop
+                                sourceSize.width: 56
+                                sourceSize.height: 56
+                                layer.enabled: status === Image.Ready
+                                layer.effect: OpacityMask { maskSource: avatarMask }
                             }
                         }
 

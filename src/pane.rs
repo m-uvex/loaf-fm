@@ -858,7 +858,10 @@ impl qobject::LoafEngine {
     }
 
     fn update_directory_size_total(mut self: Pin<&mut Self>) {
-        if !self.is_local_size_loc() || !self.error_text().is_empty() {
+        // Totalling a phone or cloud folder walks the whole device over the
+        // network and slows everything else on that mount down with it.
+        let device_mount = matches!(&self.loc, Loc::Dir(p) if phone_mount_for_path(p).is_some());
+        if !self.is_local_size_loc() || !self.error_text().is_empty() || device_mount {
             self.dir_size_lane.cancel();
             self.as_mut().rust_mut().last_dir_size_key = None;
             self.as_mut().set_directory_size_text(QString::default());
