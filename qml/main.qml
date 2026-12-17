@@ -3501,7 +3501,7 @@ ApplicationWindow {
 
         var inArchive = kind === "archive";
         var preloadedOpenData = null;
-        if (!item.is_dir && !inArchive) {
+        if (!inArchive) {
             Qt.callLater(function() {
                 preloadedOpenData = openWithData(paths);
             });
@@ -3516,8 +3516,8 @@ ApplicationWindow {
                 pane.engine.set_path(item.parent_path);
                 pane.pendingSelect = [target];
             } });
-        if (!item.is_dir && !inArchive) {
-            if (single && kind === "dir" && /\.(iso|img|raw|bin)$/i.test(item.name || "")) {
+        if (!inArchive) {
+            if (!item.is_dir && single && kind === "dir" && /\.(iso|img|raw|bin)$/i.test(item.name || "")) {
                 m.push({
                     text: qsTr("Flash to USB…"),
                     icon: "usb",
@@ -3546,7 +3546,7 @@ ApplicationWindow {
                     return setDefaultMenu(paths, openData);
                 }
             });
-            if (core.is_archive_file(item.path)) {
+            if (!item.is_dir && core.is_archive_file(item.path)) {
                 m.push({ text: qsTr("Browse Archive"), icon: "folder-open", itemKey: "browse_archive", action: function() { pane.engine.set_path("archive://" + item.path + "#"); } });
                 m.push({ text: qsTr("Extract Here"), icon: "archive", itemKey: "extract", action: function() { core.extract(item.path, false, ""); } });
                 m.push({ text: qsTr("Extract to Folder"), icon: "folder-plus", itemKey: "extract", action: function() { core.extract(item.path, true, ""); } });
@@ -3819,6 +3819,23 @@ ApplicationWindow {
         }
         if (kind === "dir") {
             m.push({ text: qsTr("Open Terminal Here"), icon: "terminal", itemKey: "terminal", separatorBefore: true, action: function() { core.open_terminal(e.current_path); } });
+            var openPaths = [e.current_path];
+            m.push({
+                text: qsTr("Open With"),
+                icon: "app-window",
+                itemKey: "open_with",
+                submenu: function() {
+                    return openWithMenu(openPaths, openWithData(openPaths));
+                }
+            });
+            m.push({
+                text: qsTr("Set Default Application"),
+                icon: "check-square",
+                itemKey: "set_default",
+                submenu: function() {
+                    return setDefaultMenu(openPaths, openWithData(openPaths));
+                }
+            });
             var marked = core.is_bookmarked(e.current_path);
             m.push({ text: marked ? qsTr("Remove from Sidebar") : qsTr("Add to Sidebar"), icon: "push-pin", shortcut: "Ctrl+D", itemKey: "pin", action: function() {
                 if (marked)
