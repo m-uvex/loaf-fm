@@ -22,10 +22,11 @@ ColumnLayout {
 
     readonly property bool matchDefaultApps: matches("default apps applications folders directories text txt plain text png images image file type mime formats")
     readonly property bool matchTerminal: matches("terminal emulator console shell kitty ghostty foot alacritty wezterm konsole default apps")
+    readonly property bool matchFolder: matches("folder folders directories directory open with default app file manager editor zed code")
     readonly property bool matchSgdb: matches("steamgriddb steam grid api key game covers bookshelf integrations")
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchTerminal ? 1 : 0) + (matchDefaultApps ? 1 : 0) + (matchSgdb ? 1 : 0))
+        ? ((matchTerminal ? 1 : 0) + (matchFolder ? 1 : 0) + (matchDefaultApps ? 1 : 0) + (matchSgdb ? 1 : 0))
         : 0
 
     property var mimeTypeOptions: []
@@ -33,6 +34,8 @@ ColumnLayout {
     // opens instantly instead of scanning every type up front.
     property var appOptionsByMime: ({})
     property int fillIndex: 0
+    property var folderAppOptions: []
+    property string selectedFolderApp: ""
     property var terminalEmulatorOptions: []
     property string selectedTerminalEmulator: ""
 
@@ -55,6 +58,7 @@ ColumnLayout {
         if (typeof core === "undefined" || !core)
             return;
         loadTerminalEmulatorSettings();
+        loadFolderDefaultSettings();
         try {
             var types = JSON.parse(core.used_mime_types() || "[]");
             mimeTypeOptions = types.map(function(type) {
@@ -65,6 +69,20 @@ ColumnLayout {
         } catch (e) {
             console.warn("Could not load supported file types: " + e);
             mimeTypeOptions = [];
+        }
+    }
+
+    function loadFolderDefaultSettings() {
+        folderAppOptions = loadAppOptions("inode/directory");
+        selectedFolderApp = core.user_default_app_for_mime("inode/directory");
+    }
+
+    function saveFolderDefault(id) {
+        if (id === "") {
+            if (core.clear_default_mime_app("inode/directory"))
+                selectedFolderApp = "";
+        } else if (core.set_default_mime_app("inode/directory", id)) {
+            selectedFolderApp = core.user_default_app_for_mime("inode/directory");
         }
     }
 
@@ -110,6 +128,39 @@ ColumnLayout {
 
     Layout.fillWidth: true
     spacing: 16
+
+    // Folders
+    SettingCard {
+        visible: root.matchFolder
+        title: qsTr("Folders")
+        subtitle: qsTr("Which app opens folders (for example, a code editor)")
+        icon: "folder-open"
+
+        SettingRow {
+            visible: root.matchFolder
+            icon: "folder-open"
+            title: qsTr("Open folders with")
+            subtitle: qsTr("Used when opening a folder with an app")
+
+            LoafSelect {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 320
+                options: root.folderAppOptions
+                value: root.selectedFolderApp
+                placeholder: qsTr("System default")
+                onSelected: function(id) { root.saveFolderDefault(id); }
+            }
+        }
+
+        Text {
+            visible: root.matchFolder
+            Layout.fillWidth: true
+            Layout.topMargin: 10
+            wrapMode: Text.Wrap
+            color: theme.textMuted
+            font.pixelSize: theme.fs(11)
+            text: qsTr("You can also right-click a folder and use Open With or Run Custom Command…")
+        }
+    }
 
     // Terminal
     SettingCard {

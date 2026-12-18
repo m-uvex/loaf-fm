@@ -105,7 +105,7 @@ LoafDialog {
         tab = analyze ? 5 : 0;
         apps = [];
         defaultApp = "";
-        if (isFile) {
+        if (isFile || (!multiple && info.is_dir)) {
             apps = JSON.parse(core.open_with_apps(list[0]) || "[]");
             defaultApp = core.default_app_for(list[0]);
         }
@@ -212,8 +212,10 @@ LoafDialog {
             t.push({ value: 1, label: qsTr("Details"), icon: "list-bullets" });
         if (!multiple)
             t.push({ value: 2, label: qsTr("Permissions"), icon: "lock" });
-        if (isFile) {
+        if (isFile || (!multiple && info.is_dir)) {
             t.push({ value: 3, label: qsTr("Open With"), icon: "app-window" });
+        }
+        if (isFile) {
             t.push({ value: 4, label: qsTr("Checksums"), icon: "fingerprint" });
         }
         return t;
