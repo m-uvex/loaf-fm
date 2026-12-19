@@ -334,6 +334,16 @@ pub fn transfer_to_remote(
     mon: &dyn Monitor,
 ) -> Result<String, String> {
     let bin = util::which("rclone").ok_or_else(|| "rclone is not installed".to_string())?;
+    transfer_with_bin(&bin, path, remote, is_move, mon)
+}
+
+fn transfer_with_bin(
+    bin: &Path,
+    path: &Path,
+    remote: &str,
+    is_move: bool,
+    mon: &dyn Monitor,
+) -> Result<String, String> {
     let subcmd = if is_move { "move" } else { "copy" };
     let dest = if path.is_dir() {
         let name = path
@@ -348,7 +358,7 @@ pub fn transfer_to_remote(
     } else {
         remote.to_string()
     };
-    let mut cmd = Command::new(&bin);
+    let mut cmd = Command::new(bin);
     cmd.args([subcmd, &path.to_string_lossy(), &dest])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -424,21 +434,19 @@ mod tests {
         std::fs::write(&stub, "#!/bin/sh\nexec sleep 30\n").unwrap();
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
-        std::env::set_var(
-            "PATH",
-            format!(
-                "{}:{}",
-                d.display(),
-                std::env::var("PATH").unwrap_or_default()
-            ),
-        );
         let mon = CancelAfterPolls {
             polls: AtomicUsize::new(0),
             after: 2,
         };
         let start = Instant::now();
-        let err = transfer_to_remote(Path::new("/tmp/loaf-rclone-input"), "remote:", false, &mon)
-            .unwrap_err();
+        let err = transfer_with_bin(
+            &stub,
+            Path::new("/tmp/loaf-rclone-input"),
+            "remote:",
+            false,
+            &mon,
+        )
+        .unwrap_err();
         assert_eq!(
             err,
             Message::key(MessageKey::ArchiveErrorCancelled).to_string()
