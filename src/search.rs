@@ -185,7 +185,7 @@ pub fn run_with(
     if raw.is_empty() {
         return 0;
     }
-    // An invalid pattern simply matches nothing instead of aborting the search.
+    // An invalid pattern matches nothing instead of aborting the search.
     let regex = if c.regex {
         PosixRegex::new(raw, !c.case_sensitive)
     } else {
