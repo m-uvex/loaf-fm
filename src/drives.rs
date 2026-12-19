@@ -285,6 +285,12 @@ pub fn parse_lsblk(
         walk(d, &ctx, "", &mut out);
     }
 
+    // LVM reports the same logical volume once under every physical volume
+    // it spans, always with the same device path. Keep one entry per device
+    // so it isn't counted, shown, or disambiguated several times.
+    let mut seen_devices = std::collections::HashSet::new();
+    out.retain(|d| seen_devices.insert(d.device.clone()));
+
     // Disambiguate duplicate display names across drives (e.g. btrfs multi-volumes sharing label)
     disambiguate_drive_names(&mut out);
 
@@ -299,20 +305,29 @@ fn disambiguate_drive_names(drives: &mut [Drive]) {
     }
 
     for d in drives.iter_mut() {
-        if counts.get(&d.name).copied().unwrap_or(0) > 1 {
-            let suffix = if !d.mount_point.is_empty() {
-                d.mount_point.clone()
-            } else {
-                Path::new(&d.device)
-                    .file_name()
-                    .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or_else(|| d.device.clone())
-            };
-            let base_name = serde_json::from_str::<serde_json::Value>(&d.name)
-                .ok()
-                .and_then(|v| v.get("raw").and_then(|r| r.as_str().map(String::from)))
-                .unwrap_or_else(|| d.name.clone());
-            d.name = Message::raw(format!("{} ({})", base_name, suffix)).to_string();
+        if counts.get(&d.name).copied().unwrap_or(0) <= 1 {
+            continue;
+        }
+        let suffix = if !d.mount_point.is_empty() {
+            d.mount_point.clone()
+        } else {
+            Path::new(&d.device)
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_else(|| d.device.clone())
+        };
+        match serde_json::from_str::<serde_json::Value>(&d.name).ok() {
+            Some(v) if v.get("raw").and_then(|r| r.as_str()).is_some() => {
+                let base_name = v.get("raw").and_then(|r| r.as_str()).unwrap_or_default();
+                d.name = Message::raw(format!("{} ({})", base_name, suffix)).to_string();
+            }
+            // Localized names are messages (`{"key":...}`), not text: keep the
+            // message intact so QML can still translate it instead of showing
+            // its JSON.
+            Some(v) if v.get("key").is_some() => {}
+            _ => {
+                d.name = Message::raw(format!("{} ({})", d.name, suffix)).to_string();
+            }
         }
     }
 }
@@ -1408,6 +1423,36 @@ mod tests {
 
         assert_eq!(d[3].device, "/dev/nvme0n1p10");
         assert_eq!(d[3].name, Message::raw("data (nvme0n1p10)").to_string());
+    }
+
+    #[test]
+    fn lvm_volume_spanning_disks_is_listed_once() {
+        // A logical volume built from several physical volumes is reported
+        // by lsblk once per PV, so the same device path appears repeatedly.
+        let json = r#"{"blockdevices":[
+          {"name":"sda","path":"/dev/sda","label":null,"mountpoints":[],"fstype":null,"size":500000000000,"rm":false,"hotplug":false,"tran":"sata","model":"Disk A","type":"disk","children":[
+            {"name":"sda1","path":"/dev/sda1","label":null,"mountpoints":[],"fstype":"LVM2_member","size":300000000000,"rm":false,"hotplug":false,"tran":"sata","model":null,"type":"part","children":[
+              {"name":"vg--root","path":"/dev/mapper/vg-root","label":null,"mountpoints":["/var/log","/"],"fstype":"ext4","size":500000000000,"rm":false,"hotplug":false,"tran":null,"model":null,"type":"lvm"}
+            ]}
+          ]},
+          {"name":"sdb","path":"/dev/sdb","label":null,"mountpoints":[],"fstype":null,"size":500000000000,"rm":false,"hotplug":false,"tran":"sata","model":"Disk B","type":"disk","children":[
+            {"name":"sdb1","path":"/dev/sdb1","label":null,"mountpoints":[],"fstype":"LVM2_member","size":200000000000,"rm":false,"hotplug":false,"tran":"sata","model":null,"type":"part","children":[
+              {"name":"vg--root","path":"/dev/mapper/vg-root","label":null,"mountpoints":["/var/log","/"],"fstype":"ext4","size":500000000000,"rm":false,"hotplug":false,"tran":null,"model":null,"type":"lvm"}
+            ]},
+            {"name":"sdb2","path":"/dev/sdb2","label":null,"mountpoints":[],"fstype":"LVM2_member","size":100000000000,"rm":false,"hotplug":false,"tran":"sata","model":null,"type":"part","children":[
+              {"name":"vg--root","path":"/dev/mapper/vg-root","label":null,"mountpoints":["/var/log","/"],"fstype":"ext4","size":500000000000,"rm":false,"hotplug":false,"tran":null,"model":null,"type":"lvm"}
+            ]}
+          ]}
+        ]}"#;
+        let d = parse_lsblk(json, &|_| Some((1000, 250)), &|_| false);
+        assert_eq!(d.len(), 1, "the same volume must not be listed three times");
+        assert_eq!(d[0].device, "/dev/mapper/vg-root");
+        assert_eq!(d[0].mount_point, "/");
+        assert_eq!(d[0].name, Message::key(MessageKey::DriveRoot).to_string());
+        assert_eq!(
+            d[0].free_bytes, 250,
+            "free space must not be counted thrice"
+        );
     }
 
     #[test]
