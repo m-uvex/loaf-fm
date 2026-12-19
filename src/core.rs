@@ -639,11 +639,6 @@ fn format_eta(secs: u64) -> String {
     }
 }
 
-struct QueuedOp {
-    op: Arc<Op>,
-    work: Box<dyn FnOnce(&Op) -> Outcome + Send>,
-}
-
 struct Op {
     id: u64,
     title: String,
@@ -652,8 +647,6 @@ struct Op {
     done: AtomicU64,
     cancel: AtomicBool,
     pause: AtomicBool,
-    /// Waiting for another operation to finish; the worker has not started.
-    queued: AtomicBool,
     current: Mutex<String>,
     last_publish: AtomicU64,
     speed: Mutex<SpeedTracker>,
@@ -771,9 +764,6 @@ pub struct CoreRust {
     low_end_hardware: bool,
 
     ops: Vec<Arc<Op>>,
-    /// Operations waiting for a free slot. At most two heavy jobs run at once
-    /// so several NAS copies cannot saturate IO and stall the UI.
-    pending_ops: Vec<QueuedOp>,
     next_op: u64,
     undo_stack: Vec<UndoEntry>,
     redo_stack: Vec<UndoEntry>,
@@ -847,7 +837,6 @@ impl Default for CoreRust {
             cloudflared_ready: share::is_cloudflared_installed(),
             low_end_hardware: is_low_end_hardware(),
             ops: Vec::new(),
-            pending_ops: Vec::new(),
             next_op: 1,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
@@ -1235,7 +1224,6 @@ impl qobject::LoafCore {
                     "current": util::lock(&op.current).clone(),
                     "seconds": op.started.elapsed().as_secs(),
                     "paused": op.pause.load(Ordering::Relaxed),
-                    "queued": op.queued.load(Ordering::Relaxed),
                 })
             })
             .collect();
@@ -1262,7 +1250,6 @@ impl qobject::LoafCore {
             done: AtomicU64::new(0),
             cancel: AtomicBool::new(false),
             pause: AtomicBool::new(false),
-            queued: AtomicBool::new(false),
             current: Mutex::new(String::new()),
             last_publish: AtomicU64::new(0),
             speed: Mutex::new(SpeedTracker::default()),
@@ -1270,35 +1257,8 @@ impl qobject::LoafCore {
             thread: self.qt_thread(),
         });
         self.as_mut().rust_mut().ops.push(op.clone());
-        let running = self
-            .ops
-            .iter()
-            .filter(|o| !o.queued.load(Ordering::Relaxed))
-            .count();
-        if running >= 2 {
-            op.queued.store(true, Ordering::Relaxed);
-            self.as_mut().rust_mut().pending_ops.push(QueuedOp {
-                op: op.clone(),
-                work: Box::new(work),
-            });
-        } else {
-            Self::launch(op, Box::new(work));
-        }
+        Self::launch(op, Box::new(work));
         self.as_mut().publish_ops();
-    }
-
-    /// Starts a queued operation when a slot frees up.
-    fn start_next(mut self: Pin<&mut Self>) {
-        let next = if self.pending_ops.is_empty() {
-            None
-        } else {
-            Some(self.as_mut().rust_mut().pending_ops.remove(0))
-        };
-        if let Some(QueuedOp { op, work }) = next {
-            op.queued.store(false, Ordering::Relaxed);
-            Self::launch(op, work);
-            self.as_mut().publish_ops();
-        }
     }
 
     fn launch(op: Arc<Op>, work: Box<dyn FnOnce(&Op) -> Outcome + Send>) {
@@ -1322,7 +1282,6 @@ impl qobject::LoafCore {
     ) {
         self.as_mut().rust_mut().ops.retain(|o| o.id != id);
         self.as_mut().publish_ops();
-        self.as_mut().start_next();
         if let Some(entry) = outcome.undo.clone() {
             if outcome.is_undo {
                 self.as_mut().rust_mut().redo_stack.push(entry);

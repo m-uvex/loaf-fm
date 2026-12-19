@@ -168,7 +168,6 @@ Item {
                         Layout.fillWidth: true
                     }
                     LoafButton {
-                        visible: !modelData.queued
                         icon: modelData.paused ? "play" : "pause"
                         variant: "text"
                         Accessible.name: modelData.paused ? qsTr("Resume") : qsTr("Pause")
@@ -199,7 +198,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 12
                     Text {
-                        text: modelData.queued ? qsTr("Queued") : theme.resolveRustMessage(modelData.detail)
+                        text: theme.resolveRustMessage(modelData.detail)
                         visible: text.length > 0
                         color: theme.textMuted
                         font.family: theme.fontFamily
