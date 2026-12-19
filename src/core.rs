@@ -686,7 +686,7 @@ impl Monitor for Op {
     fn advance(&self, bytes: u64, current: &Path) {
         self.done.fetch_add(bytes, Ordering::Relaxed);
         if let Some(n) = current.file_name() {
-            *util::lock_strict(&self.current) = n.to_string_lossy().to_string();
+            *util::lock(&self.current) = n.to_string_lossy().to_string();
         }
         self.publish_soon();
     }
@@ -1187,7 +1187,7 @@ impl qobject::LoafCore {
                 let is_byte_op = total > 0 && op.kind != "delete" && op.kind != "trash";
                 let (speed_text, eta_text) = if is_byte_op {
                     let now_ms = op.started.elapsed().as_millis() as u64;
-                    let mut st = util::lock_strict(&op.speed);
+                    let mut st = util::lock(&op.speed);
                     let dt_ms = now_ms.saturating_sub(st.last_ms);
                     if dt_ms >= 150 && done >= st.last_bytes {
                         let inst_bps = (done - st.last_bytes) as f64 / (dt_ms as f64 / 1000.0);
@@ -1232,7 +1232,7 @@ impl qobject::LoafCore {
                     "detail": detail,
                     "speed": speed_text,
                     "eta": eta_text,
-                    "current": util::lock_strict(&op.current).clone(),
+                    "current": util::lock(&op.current).clone(),
                     "seconds": op.started.elapsed().as_secs(),
                     "paused": op.pause.load(Ordering::Relaxed),
                     "queued": op.queued.load(Ordering::Relaxed),
@@ -4307,16 +4307,17 @@ impl qobject::LoafCore {
         if to == from {
             return QString::default();
         }
+        let mut case_only = false;
         match std::fs::symlink_metadata(&to) {
             Ok(existing) => {
                 // Case-only renames on case-insensitive drives hit the same file.
-                let same = std::fs::symlink_metadata(&from)
+                case_only = std::fs::symlink_metadata(&from)
                     .map(|m| {
                         std::os::unix::fs::MetadataExt::ino(&m)
                             == std::os::unix::fs::MetadataExt::ino(&existing)
                     })
                     .unwrap_or(false);
-                if !same {
+                if !case_only {
                     return q(&Message::key(MessageKey::OutcomeRenameExists)
                         .text(name)
                         .to_string());
@@ -4325,7 +4326,12 @@ impl qobject::LoafCore {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => return q(&e.to_string()),
         }
-        match fsops::rename_noreplace(&from, &to) {
+        let renamed = if case_only {
+            std::fs::rename(&from, &to)
+        } else {
+            fsops::rename_noreplace(&from, &to)
+        };
+        match renamed {
             Ok(()) => {
                 if xdg::starred().contains(&from) {
                     let _ = xdg::set_starred(&from, false);
@@ -5206,7 +5212,7 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
         }
     }
     if mode != "link" && !pairs.is_empty() && needs_sync(&dest) {
-        *util::lock_strict(&op.current) = Message::key(MessageKey::OpWritingDrive).to_string();
+        *util::lock(&op.current) = Message::key(MessageKey::OpWritingDrive).to_string();
         op.publish_soon();
         if let Err(e) = fsops::sync_filesystem(&dest) {
             errors.push(

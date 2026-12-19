@@ -124,7 +124,7 @@ pub fn topdir_of(p: &Path) -> Option<PathBuf> {
 
 fn is_sticky_real_dir(p: &Path) -> bool {
     match fs::symlink_metadata(p) {
-        // Explicit cast ensures target portability across platforms where libc::mode_t may differ from u32.
+        // mode_t is not u32 on every target.
         #[allow(clippy::unnecessary_cast)]
         Ok(m) => m.is_dir() && (m.mode() & (libc::S_ISVTX as u32)) != 0,
         Err(_) => false,
