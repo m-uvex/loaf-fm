@@ -20,7 +20,7 @@ ColumnLayout {
         return true;
     }
 
-    readonly property bool matchFontChoice: matches(qsTr("font chooser typography typeface opendyslexic dyslexic google flex sans system custom family monospace weight accessibility"))
+    readonly property bool matchFontChoice: matches(qsTr("font chooser typography typeface opendyslexic dyslexic google flex sans system custom family monospace weight accessibility header heading title"))
     readonly property bool matchTextScale: matches("text size font scale scaling accessibility larger zoom")
     readonly property bool matchLanguage: matches(qsTr("language locale translation bahasa indonesia"))
 
@@ -131,6 +131,87 @@ ColumnLayout {
                 formatPercent: true
                 accessibleName: qsTr("Text scaling")
                 onMoved: function(v) { theme.fontScaleSetting = v; }
+            }
+        }
+
+        SettingDivider { visible: root.matchFontChoice }
+
+        SettingRow {
+            visible: root.matchFontChoice
+            icon: "text-t"
+            title: qsTr("Header font")
+            subtitle: qsTr("Typeface for pane titles, section headings and dialog titles")
+
+            LoafSegmented {
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
+                options: [
+                    { value: "inherit", label: qsTr("Same as body"), shortLabel: qsTr("Same") },
+                    { value: "system", label: qsTr("System"), shortLabel: qsTr("System") },
+                    { value: "google_flex", label: qsTr("Google Flex Sans"), shortLabel: qsTr("Flex") },
+                    { value: "opendyslexic", label: qsTr("OpenDyslexic"), shortLabel: qsTr("Dyslexic") },
+                    { value: "custom", label: qsTr("Custom"), shortLabel: qsTr("Custom") }
+                ]
+                value: theme.headerFontChoice
+                onSelected: function(v) { theme.headerFontChoice = v; }
+            }
+        }
+
+        SettingRow {
+            visible: root.matchFontChoice && theme.headerFontChoice === "custom"
+            icon: "text-aa"
+            title: qsTr("Custom header font family")
+            subtitle: qsTr("Pick any installed system font for headings")
+
+            LoafSelect {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 180 : 260
+                accessibleName: qsTr("Custom header font family")
+                options: (theme.headerFontChoice === "custom" && typeof nativeBridge !== "undefined" && nativeBridge)
+                    ? [{ value: "", label: qsTr("System Default") }].concat(
+                        nativeBridge.systemFontFamilies().map(function (f) { return { value: f, label: f }; })
+                      )
+                    : [{ value: "", label: qsTr("System Default") }]
+                value: theme.headerCustomFontFamily
+                onSelected: function(v) { theme.headerCustomFontFamily = v; }
+            }
+        }
+
+        SettingDivider { visible: root.matchFontChoice }
+
+        SettingRow {
+            visible: root.matchFontChoice
+            icon: "text-aa"
+            title: qsTr("Header text scaling")
+            subtitle: qsTr("Size of headings, independently of the main text")
+
+            LoafSlider {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
+                from: 0.85
+                to: 1.40
+                stepSize: 0.05
+                value: theme.headerScaleSetting
+                formatPercent: true
+                accessibleName: qsTr("Header text scaling")
+                onMoved: function(v) { theme.headerScaleSetting = v; }
+            }
+        }
+
+        SettingDivider { visible: root.matchFontChoice }
+
+        SettingRow {
+            visible: root.matchFontChoice
+            icon: "text-b"
+            title: qsTr("Header font weight")
+            subtitle: qsTr("Boldness of pane titles and section headings")
+
+            LoafSlider {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
+                from: 200
+                to: 900
+                stepSize: 100
+                value: theme.headerFontWeight
+                customValueText: theme.weightName(theme.headerFontWeight)
+                accessibleName: qsTr("Header font weight")
+                onMoved: function(v) { theme.headerFontWeight = Math.round(v); }
             }
         }
     }

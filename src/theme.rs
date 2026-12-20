@@ -250,6 +250,42 @@ fn str_from<'a>(obj: &'a serde_json::Map<String, serde_json::Value>, key: &str) 
     obj.get(key).and_then(|v| v.as_str())
 }
 
+/// Pick the most representative swatch from a generated palette (pywal's
+/// `colors.colorN` or an array such as Aether's `palette`). A fixed index like
+/// `color4` is arbitrary and is frequently a muddy brown; prefer a saturated
+/// colour in the mid-lightness range instead.
+fn representative_accent(val: &serde_json::Value) -> Option<String> {
+    let mut best: Option<(f32, String)> = None;
+    let mut consider = |hex: &str| {
+        let Some(rgb) = parse_hex(hex) else { return };
+        let (_, s, l) = rgb_to_hsl(rgb);
+        if s < 0.12 || l < 0.15 || l > 0.85 {
+            return;
+        }
+        let score = s * (1.0 - (l - 0.5).abs() * 1.2);
+        if best.as_ref().is_none_or(|(top, _)| score > *top) {
+            best = Some((score, hex.to_string()));
+        }
+    };
+    if let Some(obj) = val.get("colors").and_then(|c| c.as_object()) {
+        for (key, value) in obj {
+            if key.starts_with("color") {
+                if let Some(hex) = value.as_str() {
+                    consider(hex);
+                }
+            }
+        }
+    }
+    if let Some(arr) = val.get("palette").and_then(|p| p.as_array()) {
+        for value in arr {
+            if let Some(hex) = value.as_str() {
+                consider(hex);
+            }
+        }
+    }
+    best.map(|(_, hex)| hex)
+}
+
 pub fn normalize_wallpaper_colors(content: &str) -> String {
     let Ok(val) = serde_json::from_str::<serde_json::Value>(content) else {
         return content.to_string();
@@ -269,18 +305,22 @@ pub fn normalize_wallpaper_colors(content: &str) -> String {
     let pywal_colors = val.get("colors").and_then(|c| c.as_object());
     let pywal_special = val.get("special").and_then(|s| s.as_object());
 
-    // Extract seed primary and background
+    // Extract seed primary and background. Generated palettes rarely expose a
+    // `primary` token, so fall back to their most representative swatch before
+    // considering a fixed index.
+    let representative = representative_accent(&val);
     let raw_primary = val
         .get("primary")
         .and_then(|v| v.as_str())
         .or_else(|| nested_dark.and_then(|d| str_from(d, "primary")))
         .or_else(|| nested_light.and_then(|l| str_from(l, "primary")))
         .or_else(|| pywal_colors.and_then(|c| str_from(c, "primary")))
+        .or(representative.as_deref())
         .or_else(|| val.get("color4").and_then(|v| v.as_str()))
         .or_else(|| pywal_colors.and_then(|c| str_from(c, "color4")))
         .or_else(|| val.get("color1").and_then(|v| v.as_str()))
         .or_else(|| pywal_colors.and_then(|c| str_from(c, "color1")))
-        .unwrap_or("#cfc6ab");
+        .unwrap_or("#9aa0a6");
 
     let raw_bg = val
         .get("background")
@@ -290,15 +330,29 @@ pub fn normalize_wallpaper_colors(content: &str) -> String {
         .or_else(|| pywal_colors.and_then(|c| str_from(c, "background")))
         .or_else(|| pywal_colors.and_then(|c| str_from(c, "color0")))
         .or_else(|| val.get("color0").and_then(|v| v.as_str()))
-        .unwrap_or("#141311");
+        .unwrap_or("#141417");
 
-    let primary_rgb = parse_hex(raw_primary).unwrap_or((207, 198, 171));
+    let primary_rgb = parse_hex(raw_primary).unwrap_or((154, 160, 166));
     let (p_h, p_s, _) = rgb_to_hsl(primary_rgb);
-    let bg_rgb = parse_hex(raw_bg).unwrap_or((20, 19, 17));
+    let bg_rgb = parse_hex(raw_bg).unwrap_or((20, 20, 23));
     let (bg_h, bg_s, _) = rgb_to_hsl(bg_rgb);
 
-    let tint_h = if bg_s > 0.05 { bg_h } else { p_h };
-    let tint_s = bg_s.clamp(0.04, 0.25);
+    // A dark (or near-white) background has a tiny, arbitrary hue — usually
+    // orange/brown from one channel being a couple of steps higher. Derive
+    // tints from the accent's hue instead, and only use the background hue
+    // when the accent itself is achromatic.
+    let tint_h = if p_s >= 0.12 {
+        p_h
+    } else if bg_s >= 0.12 {
+        bg_h
+    } else {
+        240.0
+    };
+    let tint_s = if p_s >= 0.12 {
+        p_s.clamp(0.06, 0.25)
+    } else {
+        bg_s.clamp(0.04, 0.18)
+    };
 
     // Light source colors (e.g. matugen in light mode)?
     let source_is_light = relative_lum(bg_rgb) > 0.40;
@@ -1036,6 +1090,44 @@ fn normalize_kde_globals(content: &str) -> Option<String> {
     ))
 }
 
+/// Omarchy stores the palette Aether generated for the active wallpaper in
+/// this simple `key = "value"` TOML file.
+fn normalize_omarchy_colors(content: &str) -> Option<String> {
+    let mut accent = None;
+    let mut background = None;
+    let mut foreground = None;
+    for line in content.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        let value = value.trim().trim_matches('"').trim_matches('\'');
+        if value.is_empty() {
+            continue;
+        }
+        match key.trim() {
+            "accent" => accent = Some(value.to_string()),
+            "background" => background = Some(value.to_string()),
+            "foreground" => foreground = Some(value.to_string()),
+            _ => {}
+        }
+    }
+    let mut flat = serde_json::Map::new();
+    flat.insert("primary".to_string(), serde_json::json!(accent?));
+    if let Some(bg) = background {
+        flat.insert("background".to_string(), serde_json::json!(bg));
+    }
+    if let Some(fg) = foreground {
+        flat.insert("on_surface".to_string(), serde_json::json!(fg));
+    }
+    Some(normalize_wallpaper_colors(
+        &serde_json::Value::Object(flat).to_string(),
+    ))
+}
+
 fn wallpaper_mtime(path: &Path) -> u64 {
     fs::metadata(path)
         .and_then(|m| m.modified())
@@ -1051,6 +1143,8 @@ enum SourceKind {
     JsonFile,
     /// KDE `kdeglobals` accent / window colors.
     Kde,
+    /// Omarchy's Aether-generated accent for the active wallpaper.
+    Omarchy,
     /// A wallpaper image; the palette is seeded from its dominant colour.
     Image,
 }
@@ -1068,6 +1162,25 @@ pub struct WallpaperSourceEntry {
 /// Every wallpaper palette source detected on this host, in preference order.
 pub fn wallpaper_color_sources(home: &Path) -> Vec<WallpaperSourceEntry> {
     let mut out: Vec<WallpaperSourceEntry> = Vec::new();
+
+    // Omarchy: the accent Aether derived for the active wallpaper. This is the
+    // most faithful palette on Hyprland setups, where hyprpaper often is not
+    // running and gsettings still points at the distro default wallpaper.
+    let omarchy_colors = home.join(".local/state/omarchy/current/theme/colors.toml");
+    if omarchy_colors.is_file()
+        && fs::read_to_string(&omarchy_colors)
+            .ok()
+            .and_then(|c| normalize_omarchy_colors(&c))
+            .is_some()
+    {
+        out.push(WallpaperSourceEntry {
+            id: "omarchy-accent".to_string(),
+            label: "Omarchy accent".to_string(),
+            path: omarchy_colors.to_string_lossy().into_owned(),
+            mtime: wallpaper_mtime(&omarchy_colors),
+            kind: SourceKind::Omarchy,
+        });
+    }
 
     // JSON palette files, grouped by family so the list stays short.
     let json_families: &[(&str, &str, &[&str])] = &[
@@ -1134,13 +1247,22 @@ pub fn wallpaper_color_sources(home: &Path) -> Vec<WallpaperSourceEntry> {
     }
 
     // The actual wallpaper image, from whichever wallpaper tool is running.
-    // Live daemons first, then desktop environments' saved wallpaper.
-    let image_sources: [(&str, &str, Option<PathBuf>); 5] = [
-        ("hyprpaper", "hyprpaper", hyprpaper_wallpaper(home)),
-        ("awww", "awww", awww_wallpaper()),
-        ("swaybg", "swaybg", swaybg_wallpaper()),
-        ("kde-wallpaper", "KDE Plasma wallpaper", kde_wallpaper(home)),
-        ("gnome-wallpaper", "GNOME wallpaper", gnome_wallpaper()),
+    // Live daemons first, then desktop environments' saved wallpaper. Each
+    // probe shells out or scans /proc; time them so LOAF_TIMING can show which
+    // one dominates startup.
+    let hyprpaper = hyprpaper_wallpaper(home);
+    let awww = awww_wallpaper();
+    let swaybg = swaybg_wallpaper();
+    let omarchy = omarchy_wallpaper(home);
+    let kde = kde_wallpaper(home);
+    let gnome = gnome_wallpaper();
+    let image_sources: [(&str, &str, Option<PathBuf>); 6] = [
+        ("hyprpaper", "hyprpaper", hyprpaper),
+        ("awww", "awww", awww),
+        ("swaybg", "swaybg", swaybg),
+        ("omarchy-wallpaper", "Omarchy wallpaper", omarchy),
+        ("kde-wallpaper", "KDE Plasma wallpaper", kde),
+        ("gnome-wallpaper", "GNOME wallpaper", gnome),
     ];
     for (id, label, path) in image_sources {
         if let Some(path) = path.filter(|p| p.is_file()) {
@@ -1188,6 +1310,10 @@ fn load_source(entry: &WallpaperSourceEntry) -> Option<String> {
             )
         }
         SourceKind::Kde => kde_accent_palette(),
+        SourceKind::Omarchy => {
+            let content = fs::read_to_string(Path::new(&entry.path)).ok()?;
+            normalize_omarchy_colors(&content)
+        }
         SourceKind::Image => {
             let seed = image_seed_cached(&entry.path, entry.mtime)?;
             Some(normalize_wallpaper_colors(
@@ -1197,21 +1323,46 @@ fn load_source(entry: &WallpaperSourceEntry) -> Option<String> {
     }
 }
 
-/// Seed colour for an image, cached by (path, mtime) so polling stays cheap.
+type SeedCache = Option<(String, u64, u64, String)>;
+
+/// A cached seed is only reusable for the exact same file revision. mtime has
+/// one-second resolution, so size is part of the key as well: a symlink can be
+/// repointed (or a file replaced) without changing its timestamp.
+fn seed_cache_is_fresh(cache: &SeedCache, path: &str, mtime: u64, size: u64) -> bool {
+    cache
+        .as_ref()
+        .is_some_and(|(p, m, s, _)| p == path && *m == mtime && *s == size)
+}
+
+/// Seed colour for an image, cached by (path, mtime, size) so polling stays cheap.
+/// Image decoding is slow; the cache lock must not be held while it runs or
+/// parallel palette reads queue up behind a single decode.
 fn image_seed_cached(path: &str, mtime: u64) -> Option<String> {
+    cached_seed(path, mtime, || crate::native::ffi::image_seed_color(path))
+}
+
+fn cached_seed(path: &str, mtime: u64, decode: impl FnOnce() -> String) -> Option<String> {
     use std::sync::Mutex;
-    static CACHE: Mutex<Option<(String, u64, String)>> = Mutex::new(None);
-    let mut cache = CACHE.lock().ok()?;
-    if let Some((p, m, seed)) = cache.as_ref() {
-        if p == path && *m == mtime {
-            return Some(seed.clone());
+    static CACHE: Mutex<SeedCache> = Mutex::new(None);
+    // A missing file must still reach the decode hook: callers (and tests)
+    // may supply a synthetic path, and the cache key only needs a stable size.
+    let size = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    let cached = {
+        let cache = crate::util::lock(&CACHE);
+        if seed_cache_is_fresh(&cache, path, mtime, size) {
+            cache.as_ref().map(|(_, _, _, seed)| seed.clone())
+        } else {
+            None
         }
+    };
+    if let Some(seed) = cached {
+        return Some(seed);
     }
-    let seed = crate::native::ffi::image_seed_color(path);
+    let seed = decode();
     if seed.is_empty() {
         return None;
     }
-    *cache = Some((path.to_string(), mtime, seed.clone()));
+    *crate::util::lock(&CACHE) = Some((path.to_string(), mtime, size, seed.clone()));
     Some(seed)
 }
 
@@ -1387,6 +1538,18 @@ fn gnome_wallpaper() -> Option<PathBuf> {
     None
 }
 
+/// Omarchy keeps the active wallpaper as a symlink in `current/`.
+fn omarchy_wallpaper(home: &Path) -> Option<PathBuf> {
+    let link = home.join(".local/state/omarchy/current/background");
+    let target = fs::read_link(&link).ok()?;
+    let path = if target.is_absolute() {
+        target
+    } else {
+        link.parent()?.join(target)
+    };
+    path.is_file().then_some(path)
+}
+
 /// Returns (source_path, content, mtime_secs) for the first readable palette source.
 pub fn read_wallpaper_colors_source() -> Option<(String, String, u64)> {
     read_wallpaper_colors_source_for("auto")
@@ -1395,6 +1558,10 @@ pub fn read_wallpaper_colors_source() -> Option<(String, String, u64)> {
 /// Returns (source_path, content, mtime_secs) for `preferred`, falling back to
 /// the first available source when it is missing or `preferred` is "auto"/empty.
 pub fn read_wallpaper_colors_source_for(preferred: &str) -> Option<(String, String, u64)> {
+    read_source_for_inner(preferred)
+}
+
+fn read_source_for_inner(preferred: &str) -> Option<(String, String, u64)> {
     let home_string = std::env::var("HOME").unwrap_or_default();
     let home = Path::new(&home_string);
     let sources = wallpaper_color_sources(home);
@@ -1434,10 +1601,18 @@ pub fn wallpaper_color_sources_json() -> String {
     serde_json::to_string(&arr).unwrap_or_else(|_| "[]".to_string())
 }
 
+/// Neutral palette used when no wallpaper source is available. Without this,
+/// QML falls back to its hard-coded beige/brown "wallpaper" swatches.
+fn neutral_wallpaper_colors() -> String {
+    normalize_wallpaper_colors(
+        &serde_json::json!({ "primary": "#9aa0a6", "background": "#141417" }).to_string(),
+    )
+}
+
 pub fn read_wallpaper_colors() -> String {
     read_wallpaper_colors_source()
         .map(|(_, content, _)| content)
-        .unwrap_or_else(|| "{}".to_string())
+        .unwrap_or_else(neutral_wallpaper_colors)
 }
 
 pub fn detect_device_type() -> &'static str {
@@ -1528,6 +1703,47 @@ mod tests {
     }
 
     #[test]
+    fn wallpaper_tint_follows_accent_not_near_black_background() {
+        let normalized = normalize_wallpaper_colors(
+            &serde_json::json!({"primary": "#b96291", "background": "#141311"}).to_string(),
+        );
+        let val: serde_json::Value = serde_json::from_str(&normalized).expect("valid json");
+        let surface = val["dark"]["surface_container"]
+            .as_str()
+            .expect("dark surface");
+        let (h, s, _) = rgb_to_hsl(parse_hex(surface).expect("surface hex"));
+        let (primary_h, _, _) = rgb_to_hsl(parse_hex("#b96291").expect("primary hex"));
+        let delta = (h - primary_h).abs().min(360.0 - (h - primary_h).abs());
+        assert!(
+            delta <= 20.0,
+            "surface hue {h:.0} should follow accent hue {primary_h:.0}: {surface}"
+        );
+        assert!(s >= 0.10, "surface should carry accent chroma: {surface}");
+    }
+
+    #[test]
+    fn pywal_picks_representative_accent_not_fixed_color4() {
+        let input = serde_json::json!({
+            "special": { "background": "#101014", "foreground": "#f2f2f2" },
+            "colors": {
+                "color4": "#7a5c33",
+                "color1": "#6e4a2a",
+                "color8": "#3da5ff",
+                "color9": "#48b1ff"
+            }
+        });
+        let normalized = normalize_wallpaper_colors(&input.to_string());
+        let val: serde_json::Value = serde_json::from_str(&normalized).expect("valid json");
+        let primary = val["dark"]["primary"].as_str().expect("dark primary");
+        let (h, s, _) = rgb_to_hsl(parse_hex(primary).expect("primary hex"));
+        assert!(s >= 0.25, "accent should be vivid: {primary}");
+        assert!(
+            (190.0..=230.0).contains(&h),
+            "accent should follow the vivid blue swatch, got {primary}"
+        );
+    }
+
+    #[test]
     fn normalizes_caelestia_scheme() {
         let input = r##"{
             "colours": {
@@ -1549,6 +1765,66 @@ mod tests {
         let normalized = normalize_kde_globals(content).expect("KDE accent color should load");
         let val: serde_json::Value = serde_json::from_str(&normalized).expect("valid json");
         assert_eq!(val["dark"]["primary"], "#4169e1");
+    }
+
+    #[test]
+    fn seed_cache_invalidates_on_path_mtime_or_size_change() {
+        let cached = Some(("img.jpg".to_string(), 100u64, 500u64, "#123456".to_string()));
+        assert!(seed_cache_is_fresh(&cached, "img.jpg", 100, 500));
+        assert!(!seed_cache_is_fresh(&cached, "other.jpg", 100, 500));
+        assert!(!seed_cache_is_fresh(&cached, "img.jpg", 101, 500));
+        assert!(!seed_cache_is_fresh(&cached, "img.jpg", 100, 501));
+    }
+
+    #[test]
+    fn reads_omarchy_theme_accent() {
+        let content = "# Generated by Aether\nmode = \"dark\"\naccent = \"#b96291\"\nbackground = \"#060508\"\nforeground = \"#FDFCEF\"\n";
+        let normalized = normalize_omarchy_colors(content).expect("Omarchy accent should load");
+        let val: serde_json::Value = serde_json::from_str(&normalized).expect("valid json");
+        assert_eq!(val["dark"]["primary"], "#b96291");
+        assert_eq!(val["dark"]["background"], "#060508");
+    }
+
+    #[test]
+    fn discovers_omarchy_wallpaper_sources() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system clock")
+            .as_nanos();
+        let home = std::env::temp_dir().join(format!(
+            "loaf-theme-omarchy-{}-{unique}",
+            std::process::id()
+        ));
+        let current = home.join(".local/state/omarchy/current");
+        let theme = current.join("theme");
+        let image = theme.join("backgrounds/1.jpg");
+        fs::create_dir_all(image.parent().expect("wallpaper parent")).expect("create directories");
+        fs::write(&image, b"wallpaper").expect("write wallpaper");
+        fs::write(
+            theme.join("colors.toml"),
+            "accent = \"#b96291\"\nbackground = \"#060508\"\n",
+        )
+        .expect("write colors.toml");
+        std::os::unix::fs::symlink(&image, current.join("background")).expect("link wallpaper");
+
+        let sources = wallpaper_color_sources(&home);
+        assert!(sources.iter().any(|s| s.id == "omarchy-accent"));
+        let wallpaper = sources
+            .iter()
+            .find(|s| s.id == "omarchy-wallpaper")
+            .expect("Omarchy wallpaper source");
+        assert_eq!(Path::new(&wallpaper.path), image.as_path());
+
+        fs::remove_dir_all(home).expect("remove temporary home");
+    }
+
+    #[test]
+    fn neutral_fallback_is_not_brown() {
+        let normalized = neutral_wallpaper_colors();
+        let val: serde_json::Value = serde_json::from_str(&normalized).expect("valid json");
+        let primary = val["dark"]["primary"].as_str().expect("primary");
+        let (_, s, _) = rgb_to_hsl(parse_hex(primary).expect("primary hex"));
+        assert!(s <= 0.15, "fallback should be neutral: {primary}");
     }
 
     #[test]
@@ -1587,5 +1863,44 @@ mod tests {
         }
 
         fs::remove_dir_all(home).expect("remove temporary home");
+    }
+
+    #[test]
+    fn image_seed_cache_never_blocks_on_a_decode() {
+        use std::sync::mpsc;
+        use std::time::{Duration, Instant};
+
+        let (entered_tx, entered_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel::<()>();
+        let slow = std::thread::spawn(move || {
+            cached_seed("/loaf/test/slow-image.png", 1, || {
+                entered_tx.send(()).expect("signal decode start");
+                release_rx.recv().expect("wait for release");
+                "#123456".to_string()
+            })
+        });
+        entered_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("slow decode started");
+
+        let t = Instant::now();
+        let fast = cached_seed("/loaf/test/fast-image.png", 1, || "#abcdef".to_string());
+        let waited = t.elapsed();
+        release_tx.send(()).expect("release slow decode");
+        assert_eq!(fast.as_deref(), Some("#abcdef"));
+        assert_eq!(
+            slow.join().expect("slow decode thread").as_deref(),
+            Some("#123456")
+        );
+        assert!(
+            waited < Duration::from_millis(500),
+            "cache lock blocked a reader for {waited:?}"
+        );
+
+        // A cache hit must not decode again.
+        assert_eq!(
+            cached_seed("/loaf/test/slow-image.png", 1, || "#000000".to_string()).as_deref(),
+            Some("#123456")
+        );
     }
 }

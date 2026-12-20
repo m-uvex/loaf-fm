@@ -1019,9 +1019,9 @@ Item {
                     ? (paneEngine.searching ? qsTr("Searching…") : qsTr("Search results"))
                     : paneEngine.current_dir_name
                 color: theme.textMain
-                font.pixelSize: theme.fs(24)
-                font.family: theme.fontFamily
-                font.bold: true
+                font.pixelSize: theme.hfs(24)
+                font.family: theme.headerFontFamily
+                font.weight: theme.hfw()
                 font.letterSpacing: -0.5
                 elide: Text.ElideRight
                 Layout.fillWidth: true
@@ -1833,9 +1833,9 @@ Item {
                     wrapMode: Text.Wrap
                     horizontalAlignment: Text.AlignHCenter
                     color: theme.textMuted
-                    font.pixelSize: theme.fs(14)
-                    font.family: theme.fontFamily
-                    font.bold: true
+                    font.pixelSize: theme.hfs(14)
+                    font.family: theme.headerFontFamily
+                    font.weight: theme.hfw()
                 }
             }
             LoafIcon {
@@ -2288,9 +2288,9 @@ Item {
                             spacing: 8
                             Text {
                                 text: modelData.title || ""
-                                font.pixelSize: theme.fs(12)
-                                font.family: theme.fontFamily
-                                font.bold: true
+                                font.pixelSize: theme.hfs(12)
+                                font.family: theme.headerFontFamily
+                                font.weight: theme.hfw()
                                 color: theme.textMuted
                             }
                             Rectangle {
@@ -2463,9 +2463,9 @@ Item {
                                 Text {
                                     text: modelData.label
                                     color: paneEngine.sort_by === modelData.key ? theme.primary : theme.textMuted
-                                    font.pixelSize: theme.fs(11)
-                                    font.family: theme.fontFamily
-                                    font.bold: true
+                                    font.pixelSize: theme.hfs(11)
+                                    font.family: theme.headerFontFamily
+                                    font.weight: theme.hfw()
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
@@ -2523,9 +2523,9 @@ Item {
                         spacing: 8
                         Text {
                             text: section
-                            font.pixelSize: theme.fs(12)
-                            font.family: theme.fontFamily
-                            font.bold: true
+                            font.pixelSize: theme.hfs(12)
+                            font.family: theme.headerFontFamily
+                            font.weight: theme.hfw()
                             color: theme.textMuted
                         }
                         Rectangle {
