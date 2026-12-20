@@ -15,6 +15,28 @@ Item {
     // Hover label shown after the shared tooltip delay; empty keeps it silent.
     property string tooltipText: ""
     Accessible.name: accessibleName.length > 0 ? accessibleName : (text.length > 0 ? text : icon)
+    Accessible.role: Accessible.Button
+    Accessible.onPressAction: root.clicked()
+
+    // Handled here so every LoafButton is reachable and activatable without a
+    // mouse, including the icon-only ones inside dialogs and toolbars.
+    activeFocusOnTab: root.enabled
+    Keys.onReturnPressed: function(event) {
+        if (!root.enabled) return;
+        event.accepted = true;
+        root.clicked();
+    }
+    Keys.onEnterPressed: function(event) {
+        if (!root.enabled) return;
+        event.accepted = true;
+        root.clicked();
+    }
+    Keys.onSpacePressed: function(event) {
+        if (!root.enabled) return;
+        event.accepted = true;
+        root.clicked();
+    }
+    Accessible.ignored: !root.enabled
 
     // Hover signals for callers that want their own hover handling (e.g.
     // tooltip wiring from outside this file).
@@ -32,7 +54,7 @@ Item {
     Layout.preferredHeight: 34
     Layout.preferredWidth: implicitWidth
 
-    opacity: enabled ? 1.0 : 0.45
+    opacity: enabled ? 1.0 : 0.65
 
     // M3 Expressive shape morph: round at rest, square when toggled on,
     // and corners tighten while pressed (small button: 8dp pressed, 12dp
@@ -94,6 +116,15 @@ Item {
         Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
     }
 
+    Rectangle {
+        anchors.fill: parent
+        radius: root.cornerRadius
+        color: "transparent"
+        border.width: root.activeFocus ? 2 : 0
+        border.color: theme.primary
+        visible: root.activeFocus
+    }
+
     RowLayout {
         id: contentRow
         anchors.centerIn: parent
@@ -114,6 +145,9 @@ Item {
             font.bold: root.variant === "filled" || root.variant === "tonal"
             font.weight: theme.fw(root.variant === "filled" || root.variant === "tonal")
             font.family: theme.fontFamily
+            // Large text scaling must not overflow or widen the pill past its slot.
+            Layout.maximumWidth: Math.max(0, root.width - 28 - (root.icon.length > 0 ? 24 : 0))
+            elide: Text.ElideRight
         }
     }
 

@@ -44,6 +44,11 @@ pub fn extension(name: &str) -> String {
     }
 }
 
+/// Editor backup files (the trailing `~` Caja/Nautilus hide by default).
+pub fn is_backup(name: &str) -> bool {
+    name.ends_with('~')
+}
+
 pub fn is_image_ext(ext: &str) -> bool {
     matches!(
         ext,
@@ -932,12 +937,15 @@ fn parse_size_filter(filter_lower: &str) -> Option<(u8, u64)> {
     Some((op, (num * mult) as u64))
 }
 
-/// Which entries are shown: hidden files only when asked, unless the
-/// filter starts with a dot (so ".bashrc" can be found).
+/// Which entries are shown: hidden files and editor backups only when asked,
+/// unless the filter starts with a dot (so ".bashrc" can be found).
 /// `filter_lower` comes from `lower_filter`.
 /// Supports plain substring, `*`/`?` globs (`*.rs`), and size predicates (`>10mb`).
-pub fn visible(e: &Entry, show_hidden: bool, filter_lower: &str) -> bool {
+pub fn visible(e: &Entry, show_hidden: bool, show_backup: bool, filter_lower: &str) -> bool {
     if e.is_hidden && !show_hidden && !filter_lower.starts_with('.') {
+        return false;
+    }
+    if !show_backup && is_backup(&e.name) {
         return false;
     }
     if filter_lower.is_empty() {
@@ -1617,13 +1625,23 @@ mod tests {
     #[test]
     fn hidden_filter_rules() {
         let dot = e(".bashrc", false, 1);
-        assert!(!visible(&dot, false, ""));
+        assert!(!visible(&dot, false, true, ""));
         assert!(
-            visible(&dot, false, ".bash"),
+            visible(&dot, false, true, ".bash"),
             "typing a dot finds dotfiles (issue #12)"
         );
-        assert!(!visible(&dot, false, "bash"));
-        assert!(visible(&dot, true, "bash"));
+        assert!(!visible(&dot, false, true, "bash"));
+        assert!(visible(&dot, true, true, "bash"));
+    }
+
+    #[test]
+    fn backup_filter_rules() {
+        let backup = e("notes.txt~", false, 1);
+        let plain = e("notes.txt", false, 1);
+        assert!(!visible(&backup, false, false, ""));
+        assert!(visible(&backup, false, true, ""));
+        assert!(visible(&backup, false, true, "notes"));
+        assert!(visible(&plain, false, false, ""));
     }
 
     #[test]
@@ -1634,13 +1652,13 @@ mod tests {
         big.size = 20 * 1024 * 1024;
         let dir = e("src", true, 1);
 
-        assert!(visible(&rs, false, "*.rs"));
-        assert!(visible(&rs, false, "m?in.rs"));
-        assert!(!visible(&big, false, "*.rs"));
-        assert!(visible(&big, false, ">10mb"));
-        assert!(!visible(&rs, false, ">10mb"));
-        assert!(visible(&rs, false, "<=2kb"));
-        assert!(!visible(&dir, false, ">0"));
+        assert!(visible(&rs, false, true, "*.rs"));
+        assert!(visible(&rs, false, true, "m?in.rs"));
+        assert!(!visible(&big, false, true, "*.rs"));
+        assert!(visible(&big, false, true, ">10mb"));
+        assert!(!visible(&rs, false, true, ">10mb"));
+        assert!(visible(&rs, false, true, "<=2kb"));
+        assert!(!visible(&dir, false, true, ">0"));
     }
 
     fn check_diff(old: Vec<Entry>, new: Vec<Entry>) {
