@@ -74,7 +74,7 @@ Each format is its own viewer component so 0.6 can reuse it.
 
 ## Animation & Performance
 - [ ] **Complete Animation Overhaul**: Remake all UI transitions, spring physics, hover micro-interactions, modal reveals, and layout state shifts for maximum consistency, 60+ FPS performance, and visual polish.
-- [ ] **Large-Directory Scroll Performance**: Fix slow mouse-wheel scrolling and missing scroll acceleration in big folders (e.g. 500+ items, high-step wheels like MX Master). (#169, #39)
+- [x] **Large-Directory Scroll Performance**: Fix slow mouse-wheel scrolling and missing scroll acceleration in big folders (e.g. 500+ items, high-step wheels like MX Master). (#169, #39; wheel acceleration shipped in v0.5.3)
 
 ---
 
@@ -148,11 +148,18 @@ Each format is its own viewer component so 0.6 can reuse it.
 - [x] **Automatic SMB Discovery**: Detect SMB/CIFS servers and shares on the local network without manual host entry, using mDNS/Avahi, WS-Discovery, and NetBIOS name resolution, and surface discovered hosts in the sidebar and "This PC" network section.
   - [x] **Discovery Toggle & Refresh**: Setting to enable/disable LAN scanning, plus manual refresh and an ignore list for unwanted hosts.
   - [x] **One-Click Add from Discovery**: Turn a discovered server/share into a saved SMB profile with prompted credentials, then mount it directly.
-- [~] **Remote Protocols & Cloud Services**: WebDAV cloud storage mounted natively; active rclone mounts detected with disk usage and copy/move-to-remote actions; SFTP, FTP, NFS, Google Drive, and Microsoft OneDrive planned.
+- [~] **Remote Protocols & Cloud Services**: WebDAV cloud storage mounted natively; rclone remotes shown as drives with copy/move-to-remote actions; SFTP, FTP, NFS, and signing in to Google Drive / OneDrive from Loaf planned.
+- [~] **Phones & Nearby Devices (0.6)**: Built in this order: NectarLink (browse the app's phone mount) → KDE Connect at the same level as NectarLink → Syncthing → LocalSend → RQuickShare → git → GitHub → cloud accounts → SFTP and similar.
+  - [x] USB phones over ADB, one entry per phone.
+  - [~] NectarLink: sidebar, send, storage browsing and drag to send built; needs a live test.
+  - [ ] KDE Connect parity with NectarLink.
+  - [~] Syncthing: Sync page in Settings and a Syncthing dialog; folder status in the file view still missing.
+  - [~] LocalSend: native sender and discovery (`src/localsend.rs`); receiving not built.
+  - [ ] RQuickShare: the app accepts no files from other apps, so the approach is still open.
 - [x] **Keyring Integration**: Secure password storage in system keyring for SMB and encrypted volumes.
 
-- [ ] **QR Code for P2P Share Links**: Show a scannable QR next to the generated local share link so phones can open it without typing. (From Sigma File Manager.)
-- [ ] **Stream Shared Media in the Browser**: Shared video and audio play directly on the receiving device's browser page (range requests, seekable) instead of having to download first. (From Sigma File Manager.)
+- [x] **QR Code for P2P Share Links**: Show a scannable QR next to the generated local share link so phones can open it without typing. (From Sigma File Manager.)
+- [x] **Stream Shared Media in the Browser**: Shared video and audio play directly on the receiving device's browser page (range requests, seekable) instead of having to download first. (From Sigma File Manager.)
 ---
 
 ## CLI & Runtime Options
@@ -171,7 +178,7 @@ Each format is its own viewer component so 0.6 can reuse it.
 - [x] **Custom Terminal Emulator Selection**: User setting in Behavior → Default Applications to configure the preferred installed terminal emulator for "Open in Terminal".
 - [ ] **Integrated Terminal**: Embedded terminal panel that opens directly inside Loaf, styled to match the active theme.
 - [ ] **Direct File Viewer & Editor**: In-app viewing and lightweight editing support for documents and markup (e.g. `.md`).
-- [ ] **Syncthing Integration**: Native integration with Syncthing to show folder sync status, manage shared folders, and control sync settings directly inside Loaf.
+- [~] **Syncthing Integration**: Native integration with Syncthing to show folder sync status, manage shared folders, and control sync settings directly inside Loaf.
 - [~] **Device Sharing (LocalSend, KDE Connect & Bluetooth)**: Send selected files directly to local devices via LocalSend, KDE Connect, or Bluetooth file transfer. (KDE Connect done: paired devices show as drives and files can be shared to them; LocalSend and Bluetooth not yet.)
 - [x] **Share via Link (Local Host / Cloudflare Tunnel)**: Instant peer-to-peer link sharing served directly from the user's machine via an on-demand Cloudflare Tunnel without third-party cloud storage limits. Includes configurable compression (.zip, .7z, .tar.gz), optional password encryption, link expiration, bandwidth throttling, and an active shares manager.
 - [ ] **Share via Link (Dedicated Server / Cloud Backend)**: Upload-and-host file sharing to a dedicated backend server (e.g. self-hosted on home server or VPS) with automatic 24-hour expiration sweeps, chunked streaming for 10–50GB+ large files, and direct download links.
@@ -192,4 +199,4 @@ Each format is its own viewer component so 0.6 can reuse it.
 
 ## Web & Landing Page
 - [x] **Landing Page (`loaf.muvex.dev`)**: Build and publish a clean landing page website for `loaf` at `loaf.muvex.dev`. (Live from the `website` branch: home, install, and gallery pages.)
-  - [ ] **New App Icon on the Site**: Swap the favicon and logo badge for the new duotone bread icon.
+  - [x] **New App Icon on the Site**: Swap the favicon and logo badge for the new duotone bread icon.
