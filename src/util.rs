@@ -7,10 +7,25 @@ use std::sync::Mutex;
 
 static WHICH_CACHE: Mutex<Option<HashMap<String, Option<PathBuf>>>> = Mutex::new(None);
 
-/// Locks a mutex even if a previous holder panicked: the data we keep behind
-/// these locks (caches, lists) is always in a usable state.
+/// Locks a cache mutex even if a previous holder panicked: cached data is
+/// always in a usable state and losing it is only a performance hit.
 pub fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|poison| poison.into_inner())
+}
+
+/// Locks operation state strictly. A poisoned state guard means a worker
+/// panicked mid-update; continuing with half-written state would report
+/// bogus progress, so fail loudly instead of recovering.
+pub fn lock_strict<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().expect("operation-state lock poisoned")
+}
+
+/// Emits a one-line duration when `LOAF_TIMING=1`, so startup work can be
+/// measured without leaving instrumentation in the normal path.
+pub fn timing(label: &str, started: std::time::Instant) {
+    if std::env::var_os("LOAF_TIMING").is_some() {
+        eprintln!("loaf-timing: {label} {} ms", started.elapsed().as_millis());
+    }
 }
 
 /// Finds an executable on `$PATH` (plus the usual NixOS profile locations

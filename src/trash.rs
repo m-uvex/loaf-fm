@@ -124,7 +124,7 @@ pub fn topdir_of(p: &Path) -> Option<PathBuf> {
 
 fn is_sticky_real_dir(p: &Path) -> bool {
     match fs::symlink_metadata(p) {
-        // mode_t is not u32 on every target.
+        // Explicit cast ensures target portability across platforms where libc::mode_t may differ from u32.
         #[allow(clippy::unnecessary_cast)]
         Ok(m) => m.is_dir() && (m.mode() & (libc::S_ISVTX as u32)) != 0,
         Err(_) => false,
@@ -237,8 +237,11 @@ fn reserve_info(root: &Path, name: &str, contents: &str) -> io::Result<String> {
         } else {
             format!("{}.{}{}", stem, i, ext)
         };
-        if fs::symlink_metadata(files_dir.join(&cand)).is_ok() {
-            continue;
+        match fs::symlink_metadata(files_dir.join(&cand)) {
+            Ok(_) => continue,
+            // Only a confirmed absence lets us reserve this name.
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e),
         }
         match fs::OpenOptions::new()
             .write(true)
@@ -255,6 +258,18 @@ fn reserve_info(root: &Path, name: &str, contents: &str) -> io::Result<String> {
         }
     }
     unreachable!()
+}
+
+/// Moves an item into its reserved trash slot. A no-replace rename refuses a
+/// name another process created after the reservation. Rename is atomic, so
+/// an error confirms the item did not land: only then is the `.trashinfo`
+/// reservation cleaned up, leaving no orphan; on success it is kept.
+fn finish_trash(abs: &Path, info: &Path, trashed: &Path) -> io::Result<()> {
+    if let Err(e) = crate::fsops::rename_noreplace(abs, trashed) {
+        let _ = fs::remove_file(info);
+        return Err(e);
+    }
+    Ok(())
 }
 
 /// Moves `path` into the matching trash. Never copies across filesystems.
@@ -292,10 +307,7 @@ pub fn trash(path: &Path) -> io::Result<TrashedItem> {
     let chosen = reserve_info(&root, &name, &contents)?;
     let info = root.join("info").join(format!("{}.trashinfo", chosen));
     let trashed = root.join("files").join(&chosen);
-    if let Err(e) = fs::rename(&abs, &trashed) {
-        let _ = fs::remove_file(&info);
-        return Err(e);
-    }
+    finish_trash(&abs, &info, &trashed)?;
     Ok(TrashedItem {
         original: abs,
         trashed,
@@ -615,6 +627,53 @@ mod tests {
         .unwrap();
         assert!(list_in(&[root2]).is_empty());
         let _ = fs::remove_dir_all(&d);
+    }
+
+    fn reserved_sandbox(tag: &str) -> (PathBuf, PathBuf) {
+        let d = sandbox(tag);
+        let root = d.join("trash");
+        fs::create_dir_all(root.join("files")).unwrap();
+        fs::create_dir_all(root.join("info")).unwrap();
+        (d, root)
+    }
+
+    #[test]
+    fn trash_rename_is_noreplace() {
+        let (d, root) = reserved_sandbox("noreplace");
+        let item = d.join("item");
+        fs::write(&item, b"payload").unwrap();
+        let chosen = reserve_info(&root, "item", "[Trash Info]\nPath=/item\n").unwrap();
+        let info = root.join("info").join(format!("{}.trashinfo", chosen));
+        let trashed = root.join("files").join(&chosen);
+        // Someone else wins the name after our reservation was made.
+        fs::write(&trashed, b"other").unwrap();
+        let err = finish_trash(&item, &info, &trashed).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(&trashed).unwrap(), b"other", "must not replace");
+        assert_eq!(fs::read(&item).unwrap(), b"payload", "source must survive");
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn trash_toctou_no_orphan() {
+        let (d, root) = reserved_sandbox("toctou");
+        let item = d.join("victim");
+        fs::write(&item, b"payload").unwrap();
+        let chosen = reserve_info(&root, "victim", "[Trash Info]\nPath=/victim\n").unwrap();
+        let info = root.join("info").join(format!("{}.trashinfo", chosen));
+        let trashed = root.join("files").join(&chosen);
+        assert!(info.exists());
+        fs::write(&trashed, b"late arrival").unwrap();
+        let err = finish_trash(&item, &info, &trashed).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+        assert!(
+            !info.exists(),
+            "failed move must not leave an orphaned info"
+        );
+        assert_eq!(fs::read(&trashed).unwrap(), b"late arrival");
+        assert_eq!(fs::read(&item).unwrap(), b"payload");
+        assert!(list_in(std::slice::from_ref(&root)).is_empty());
+        fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]
