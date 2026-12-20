@@ -3254,10 +3254,6 @@ ApplicationWindow {
                         }
                     }
                 }
-
-                StatusBar {
-                    visible: window.activeView === "files"
-                }
             }
         }
     }
