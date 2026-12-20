@@ -203,7 +203,12 @@ LoafNative::LoafNative(QObject *parent)
             m_clipboard = readClipboard();
             Q_EMIT clipboardChanged();
         });
-        m_clipboard = readClipboard();
+        // Defer the first read until after the window is on screen: asking a
+        // slow selection owner for its data here delays the first frame.
+        QTimer::singleShot(0, this, [this] {
+            m_clipboard = readClipboard();
+            Q_EMIT clipboardChanged();
+        });
     }
 }
 
@@ -413,7 +418,9 @@ bool forward_to_running_instance(const rust::Vec<rust::String> &paths, rust::Str
                                                       QStringLiteral("io.github.m_uvex.Loaf"), QStringLiteral("Open"));
     msg << toLocalPaths(raw) << toQString(mode);
     // A hung instance must not stall this launch for long.
-    QDBusMessage reply = bus.call(msg, QDBus::Block, 3000);
+    // A hung instance must not stall this process for three seconds before
+    // it can decide whether to forward the open request.
+    QDBusMessage reply = bus.call(msg, QDBus::Block, 500);
     return reply.type() == QDBusMessage::ReplyMessage;
 }
 

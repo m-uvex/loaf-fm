@@ -143,9 +143,10 @@ impl DirWatcher {
                     }
                     if let Some(first) = first_dirty {
                         let min = Duration::from_millis(min_t.load(Ordering::Relaxed));
-                        let quiet = last_event.elapsed() >= Duration::from_millis(120);
-                        // Keep refreshing during a long copy, but not too often.
-                        let overdue = first.elapsed() >= Duration::from_millis(800);
+                        let quiet = last_event.elapsed() >= Duration::from_millis(300);
+                        // A bulk copy produces thousands of events; a full
+                        // 12k-entry rescan every 800ms is a visible stutter.
+                        let overdue = first.elapsed() >= Duration::from_millis(2000);
                         if (quiet || overdue) && last_fire.elapsed() >= min {
                             first_dirty = None;
                             last_fire = Instant::now();
