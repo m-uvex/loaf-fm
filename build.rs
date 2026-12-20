@@ -251,10 +251,7 @@ fn main() {
     let rustflags = std::env::var("CARGO_ENCODED_RUSTFLAGS").unwrap_or_default();
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux")
         && !rustflags.contains("-fuse-ld")
-        && std::process::Command::new("mold")
-            .arg("--version")
-            .output()
-            .is_ok_and(|out| out.status.success())
+        && mold_is_usable()
     {
         println!("cargo:rustc-link-arg=-fuse-ld=mold");
     }
@@ -272,4 +269,22 @@ fn main() {
     ] {
         println!("cargo:rustc-link-arg=-l{lib}");
     }
+}
+
+// mold 1.x (Ubuntu 22.04 ships 1.0.3) drops the static initializers that
+// register the QML module, so the binary starts without main.qml. Only
+// newer mold is trusted; otherwise the default linker is used.
+fn mold_is_usable() -> bool {
+    let Ok(out) = std::process::Command::new("mold").arg("--version").output() else {
+        return false;
+    };
+    if !out.status.success() {
+        return false;
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    text.split_whitespace()
+        .nth(1)
+        .and_then(|v| v.split('.').next())
+        .and_then(|major| major.parse::<u32>().ok())
+        .is_some_and(|major| major >= 2)
 }
