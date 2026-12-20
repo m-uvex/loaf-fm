@@ -17,6 +17,16 @@ ColumnLayout {
         captureError = "";
     }
 
+    function labelFor(id) {
+        for (var g = 0; g < groups.length; ++g) {
+            for (var i = 0; i < groups[g].items.length; ++i) {
+                if (groups[g].items[i].id === id)
+                    return groups[g].items[i].label;
+            }
+        }
+        return id;
+    }
+
     function commitCapture() {
         if (capturingId.length === 0)
             return;
@@ -25,7 +35,7 @@ ColumnLayout {
         pendingChord = "";
         var conflicts = theme.conflictsFor(capturingId, seq);
         if (seq.length > 0 && conflicts.length > 0) {
-            captureError = qsTr("Already used by: %1").arg(conflicts.join(", "));
+            captureError = qsTr("Already used by: %1").arg(conflicts.map(labelFor).join(", "));
             capturingId = "";
             return;
         }
@@ -171,11 +181,11 @@ ColumnLayout {
             var seq = theme.keyEventToSequence(event);
             if (seq.length === 0) return;
             if (root.pendingChord.length > 0)
-                seq = root.pendingChord + "+" + seq;
+                seq = root.pendingChord + ", " + seq;
             // A 1.5 s buffer lets a second keystroke complete a chord. Esc still
             // cancels at any point; a plain key commits immediately.
+            root.pendingChord = seq;
             if (theme.isChordPrefix(seq)) {
-                root.pendingChord = seq;
                 chordTimer.restart();
                 return;
             }

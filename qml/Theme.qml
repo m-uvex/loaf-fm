@@ -169,8 +169,23 @@ Item {
 
     // Keys are stored in a canonical form so a rebind cannot bypass conflict
     // detection with different casing or modifier order.
+    // A sequence is up to four comma-separated keystrokes, as Qt writes them.
     function normalizeSequence(seq) {
         if (typeof seq !== "string" || seq.trim().length === 0)
+            return "";
+        var strokes = [];
+        var parts = seq.split(/,(?=\s*\S)/);
+        for (var p = 0; p < parts.length; ++p) {
+            var stroke = normalizeKeystroke(parts[p]);
+            if (stroke.length === 0)
+                return "";
+            strokes.push(stroke);
+        }
+        return strokes.join(", ");
+    }
+
+    function normalizeKeystroke(seq) {
+        if (seq.trim().length === 0)
             return "";
         var tokens = seq.trim().split("+");
         var mods = [];
@@ -215,8 +230,8 @@ Item {
         return ids;
     }
 
-    // Exact and prefix conflicts. A prefix is a chord: Ctrl+K conflicts with
-    // Ctrl+K+X because the first keystroke cannot be resolved unambiguously.
+    // Exact and prefix conflicts. Ctrl+K conflicts with the chord Ctrl+K, X
+    // because the first keystroke cannot be resolved unambiguously.
     function conflictsFor(id, seq) {
         var target = normalizeSequence(seq);
         if (target.length === 0)
@@ -230,7 +245,7 @@ Item {
             var bound = normalizeSequence(shortcutFor(other));
             if (bound.length === 0)
                 continue;
-            if (bound === target || bound.indexOf(target + "+") === 0 || target.indexOf(bound + "+") === 0)
+            if (bound === target || bound.indexOf(target + ", ") === 0 || target.indexOf(bound + ", ") === 0)
                 out.push(other);
         }
         return out;
@@ -242,7 +257,7 @@ Item {
             return false;
         var ids = allShortcutIds();
         for (var i = 0; i < ids.length; ++i) {
-            if (normalizeSequence(shortcutFor(ids[i])).indexOf(target + "+") === 0)
+            if (normalizeSequence(shortcutFor(ids[i])).indexOf(target + ", ") === 0)
                 return true;
         }
         return false;
