@@ -251,6 +251,19 @@ pub fn mount_for_path(path: &Path) -> Option<(PathBuf, String)> {
     })
 }
 
+/// Why a folder inside a KDE Connect mount could not be read, when its phone
+/// has dropped off: the sshfs mount stays behind and only fails with I/O or
+/// "not connected" errors.
+pub fn offline_reason(dir: &Path) -> Option<String> {
+    let (root, name) = mount_for_path(dir)?;
+    let id = root.file_name()?.to_string_lossy().into_owned();
+    let reachable = paired_from_daemon()?
+        .into_iter()
+        .find(|(pid, _, _)| *pid == id)
+        .map(|(_, _, reachable)| reachable)?;
+    (!reachable).then(|| Message::key(MessageKey::PhoneOffline).text(name).to_string())
+}
+
 pub fn list_reachable() -> Vec<ConnectedDevice> {
     let Some(_) = kdeconnect_cli() else {
         return vec![];
