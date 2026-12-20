@@ -145,9 +145,6 @@ Item {
             font.bold: root.variant === "filled" || root.variant === "tonal"
             font.weight: theme.fw(root.variant === "filled" || root.variant === "tonal")
             font.family: theme.fontFamily
-            // Large text scaling must not overflow or widen the pill past its slot.
-            Layout.maximumWidth: Math.max(0, root.width - 28 - (root.icon.length > 0 ? 24 : 0))
-            elide: Text.ElideRight
         }
     }
 
