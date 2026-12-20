@@ -3,13 +3,16 @@
 //! stays on local filesystems.
 
 use crate::listing::{self, Entry};
+use serde::Deserialize;
 use std::collections::HashSet;
+use std::ffi::CString;
 use std::fs;
 use std::io::Read;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+#[derive(Clone)]
 pub struct Query {
     pub text: String,
     pub root: PathBuf,
@@ -17,6 +20,62 @@ pub struct Query {
     /// Also look inside text files.
     pub contents: bool,
     pub max_results: usize,
+}
+
+/// Optional filters applied on top of the text query. Sizes are bytes and
+/// dates are Unix seconds; QML converts human input before passing them here.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Criteria {
+    pub min_size: Option<u64>,
+    pub max_size: Option<u64>,
+    pub modified_after: Option<i64>,
+    pub modified_before: Option<i64>,
+    /// "any" (default), "files" or "folders".
+    #[serde(alias = "type")]
+    pub kind: String,
+    pub case_sensitive: bool,
+    pub regex: bool,
+}
+
+/// POSIX extended regular expression via libc (no new Cargo dependency).
+struct PosixRegex {
+    raw: libc::regex_t,
+}
+
+impl PosixRegex {
+    fn new(pattern: &str, icase: bool) -> Option<Self> {
+        let pattern = CString::new(pattern).ok()?;
+        let mut raw = std::mem::MaybeUninit::<libc::regex_t>::uninit();
+        let mut flags = libc::REG_EXTENDED | libc::REG_NOSUB;
+        if icase {
+            flags |= libc::REG_ICASE;
+        }
+        // SAFETY: `raw` is a properly aligned, writable regex_t; regcomp
+        // initialises it fully on success and we only use it afterwards.
+        if unsafe { libc::regcomp(raw.as_mut_ptr(), pattern.as_ptr(), flags) } != 0 {
+            return None;
+        }
+        Some(Self {
+            raw: unsafe { raw.assume_init() },
+        })
+    }
+
+    fn is_match(&self, text: &str) -> bool {
+        let Ok(text) = CString::new(text) else {
+            return false;
+        };
+        // SAFETY: `raw` is a compiled regex; nmatch=0 with a null pmatch is
+        // valid because REG_NOSUB was set.
+        unsafe { libc::regexec(&self.raw, text.as_ptr(), 0, std::ptr::null_mut(), 0) == 0 }
+    }
+}
+
+impl Drop for PosixRegex {
+    fn drop(&mut self) {
+        // SAFETY: `raw` was successfully compiled and is freed exactly once.
+        unsafe { libc::regfree(&mut self.raw) }
+    }
 }
 
 /// Folders that are almost never what a person is searching for.
@@ -69,8 +128,29 @@ fn excluded_devices() -> HashSet<u64> {
     out
 }
 
-fn file_contains(path: &Path, needle_lower: &str, size: u64) -> bool {
-    if size == 0 || size > 4 * 1024 * 1024 || needle_lower.is_empty() {
+fn text_matches(
+    text: &str,
+    raw: &str,
+    needle_lower: &str,
+    c: &Criteria,
+    regex: Option<&PosixRegex>,
+) -> bool {
+    match regex {
+        Some(re) => re.is_match(text),
+        None if c.case_sensitive => text.contains(raw),
+        None => text.to_lowercase().contains(needle_lower),
+    }
+}
+
+fn file_contains(
+    path: &Path,
+    raw: &str,
+    needle_lower: &str,
+    size: u64,
+    c: &Criteria,
+    regex: Option<&PosixRegex>,
+) -> bool {
+    if size == 0 || size > 4 * 1024 * 1024 || raw.is_empty() {
         return false;
     }
     let Ok(mut f) = fs::File::open(path) else {
@@ -83,19 +163,34 @@ fn file_contains(path: &Path, needle_lower: &str, size: u64) -> bool {
     if buf.iter().take(8192).any(|b| *b == 0) {
         return false; // binary
     }
-    String::from_utf8_lossy(&buf)
-        .to_lowercase()
-        .contains(needle_lower)
+    text_matches(&String::from_utf8_lossy(&buf), raw, needle_lower, c, regex)
 }
 
 /// Runs the search, calling `emit` with batches of matches (roughly every
 /// 150 ms) until done, cancelled, or `max_results` is reached. Returns the
 /// number of matches.
 pub fn run(q: &Query, cancelled: &dyn Fn() -> bool, emit: &mut dyn FnMut(Vec<Entry>)) -> usize {
-    let needle = q.text.trim().to_lowercase();
-    if needle.is_empty() {
+    run_with(q, &Criteria::default(), cancelled, emit)
+}
+
+/// Runs the search with extra size/date/type/case/regex criteria.
+pub fn run_with(
+    q: &Query,
+    c: &Criteria,
+    cancelled: &dyn Fn() -> bool,
+    emit: &mut dyn FnMut(Vec<Entry>),
+) -> usize {
+    let raw = q.text.trim();
+    let needle = raw.to_lowercase();
+    if raw.is_empty() {
         return 0;
     }
+    // An invalid pattern simply matches nothing instead of aborting the search.
+    let regex = if c.regex {
+        PosixRegex::new(raw, !c.case_sensitive)
+    } else {
+        None
+    };
     let excluded = excluded_devices();
     let mut batch: Vec<Entry> = Vec::new();
     let mut total = 0usize;
@@ -114,18 +209,35 @@ pub fn run(q: &Query, cancelled: &dyn Fn() -> bool, emit: &mut dyn FnMut(Vec<Ent
                 break;
             }
             let name = e.file_name().to_string_lossy().to_string();
-            if !q.show_hidden && name.starts_with('.') && !needle.starts_with('.') {
+            if !q.show_hidden && name.starts_with('.') && !raw.starts_with('.') {
                 continue;
             }
             let Ok(ft) = e.file_type() else { continue };
             let path = e.path();
-            let name_hit = name.to_lowercase().contains(&needle);
-            if ft.is_dir() && !ft.is_symlink() {
+            let is_dir = ft.is_dir() && !ft.is_symlink();
+            if c.kind == "files" && !ft.is_file() {
+                continue;
+            }
+            if c.kind == "folders" && !is_dir {
+                continue;
+            }
+            let meta = e.metadata().ok();
+            if let Some(m) = &meta {
+                if c.min_size.is_some_and(|v| m.len() < v)
+                    || c.max_size.is_some_and(|v| m.len() > v)
+                    || c.modified_after.is_some_and(|v| m.mtime() < v)
+                    || c.modified_before.is_some_and(|v| m.mtime() > v)
+                {
+                    continue;
+                }
+            }
+            let name_hit = text_matches(&name, raw, &needle, c, regex.as_ref());
+            if is_dir {
                 if NOISE.contains(&name.as_str()) || depth >= 24 {
                     // still allow a direct name hit on the folder itself
-                } else if let Ok(meta) = e.metadata() {
-                    let dev = meta.dev();
-                    if !excluded.contains(&dev) && visited_dirs.insert((dev, meta.ino())) {
+                } else if let Some(m) = &meta {
+                    let dev = m.dev();
+                    if !excluded.contains(&dev) && visited_dirs.insert((dev, m.ino())) {
                         queue.push_back((path.clone(), depth + 1));
                     }
                 }
@@ -133,8 +245,9 @@ pub fn run(q: &Query, cancelled: &dyn Fn() -> bool, emit: &mut dyn FnMut(Vec<Ent
             let content_hit = !name_hit
                 && q.contents
                 && ft.is_file()
-                && e.metadata()
-                    .map(|m| file_contains(&path, &needle, m.len()))
+                && meta
+                    .as_ref()
+                    .map(|m| file_contains(&path, raw, &needle, m.len(), c, regex.as_ref()))
                     .unwrap_or(false);
             if name_hit || content_hit {
                 if let Some(mut entry) = listing::entry_for(&path, &name, &empty) {
@@ -210,6 +323,90 @@ mod tests {
         let mut n = 0;
         run(&q, &|| true, &mut |b| n += b.len());
         assert_eq!(n, 0, "cancelled search emits nothing");
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn criteria_filter_size_type_case_and_regex() {
+        let d = std::env::temp_dir().join(format!("loaf-search-criteria-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(d.join("subdir")).unwrap();
+        fs::write(d.join("small.log"), b"abc").unwrap();
+        fs::write(d.join("large.log"), vec![b'x'; 2048]).unwrap();
+        fs::write(d.join("MiXeD.log"), b"x").unwrap();
+
+        let base = Query {
+            text: "log".into(),
+            root: d.clone(),
+            show_hidden: false,
+            contents: false,
+            max_results: 100,
+        };
+        let mut found = Vec::new();
+        run_with(
+            &base,
+            &Criteria {
+                min_size: Some(1024),
+                kind: "files".into(),
+                ..Default::default()
+            },
+            &|| false,
+            &mut |b| found.extend(b.into_iter().map(|e| e.name)),
+        );
+        assert_eq!(
+            found,
+            vec!["large.log".to_string()],
+            "min size + files only"
+        );
+
+        let folders = Query {
+            text: "sub".into(),
+            ..base.clone()
+        };
+        let mut found = Vec::new();
+        run_with(
+            &folders,
+            &Criteria {
+                kind: "folders".into(),
+                ..Default::default()
+            },
+            &|| false,
+            &mut |b| found.extend(b.into_iter().map(|e| e.name)),
+        );
+        assert_eq!(found, vec!["subdir".to_string()], "folders only");
+
+        let mixed = Query {
+            text: "mixed".into(),
+            ..base.clone()
+        };
+        let mut found = Vec::new();
+        run_with(
+            &mixed,
+            &Criteria {
+                case_sensitive: true,
+                ..Default::default()
+            },
+            &|| false,
+            &mut |b| found.extend(b.into_iter().map(|e| e.name)),
+        );
+        assert!(found.is_empty(), "case sensitive rejects MiXeD.log");
+
+        let mut found = Vec::new();
+        run_with(
+            &mixed,
+            &Criteria {
+                regex: true,
+                ..Default::default()
+            },
+            &|| false,
+            &mut |b| found.extend(b.into_iter().map(|e| e.name)),
+        );
+        assert_eq!(
+            found,
+            vec!["MiXeD.log".to_string()],
+            "regex is case-insensitive by default"
+        );
+
         fs::remove_dir_all(&d).unwrap();
     }
 }
