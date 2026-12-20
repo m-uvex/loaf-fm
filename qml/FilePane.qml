@@ -733,6 +733,37 @@ Item {
         return out;
     }
 
+    // A band selection has no anchor of its own. Give it one when the drag
+    // ends, so a following Shift+click or Shift+arrow extends the band
+    // instead of collapsing the selection to the first row.
+    function anchorBand(base, forward) {
+        var lo = -1, hi = -1;
+        for (var p in selection) {
+            if (base[p])
+                continue;
+            var r = paneEngine.row_of(p);
+            if (r < 0)
+                continue;
+            if (lo < 0 || r < lo)
+                lo = r;
+            if (r > hi)
+                hi = r;
+        }
+        if (lo < 0)
+            return;
+        anchorPath = paneEngine.path_at(forward ? lo : hi);
+        cursorPath = paneEngine.path_at(forward ? hi : lo);
+    }
+
+    // Whether a band drag ran forward in reading order, judged by the axis
+    // it moved along most. A box drawn across a single grid row moves mostly
+    // sideways, so the vertical sign alone picks the wrong end.
+    function bandForward(sx, sy, ex, ey) {
+        if (Math.abs(ey - sy) > Math.abs(ex - sx))
+            return ey > sy;
+        return ex >= sx;
+    }
+
     function selectRow(row, ctrl, shift) {
         var p = paneEngine.path_at(row);
         if (!p)
@@ -1963,10 +1994,11 @@ Item {
                         if (active)
                             updateBand(mouse.x, mouse.y);
                     }
-                    onReleased: {
+                    onReleased: function(mouse) {
                         if (active) {
                             active = false;
                             band.visible = false;
+                            pane.anchorBand(base, pane.bandForward(sx, sy, mouse.x, mouse.y));
                             justDragged = true;
                             resetDragged.restart();
                         }
@@ -2184,10 +2216,11 @@ Item {
                         if (active)
                             updateBand(mouse.x, mouse.y);
                     }
-                    onReleased: {
+                    onReleased: function(mouse) {
                         if (active) {
                             active = false;
                             groupedBand.visible = false;
+                            pane.anchorBand(base, pane.bandForward(sx, sy, mouse.x, mouse.y));
                             justDragged = true;
                             groupedResetDragged.restart();
                         }
@@ -2635,10 +2668,11 @@ Item {
                         if (active)
                             updateBand(mouse.x, mouse.y);
                     }
-                    onReleased: {
+                    onReleased: function(mouse) {
                         if (active) {
                             active = false;
                             listBand.visible = false;
+                            pane.anchorBand(base, pane.bandForward(sx, sy, mouse.x, mouse.y));
                             justDragged = true;
                             resetListDragged.restart();
                         }
