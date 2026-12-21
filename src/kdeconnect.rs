@@ -261,7 +261,11 @@ pub fn offline_reason(dir: &Path) -> Option<String> {
         .into_iter()
         .find(|(pid, _, _)| *pid == id)
         .map(|(_, _, reachable)| reachable)?;
-    (!reachable).then(|| Message::key(MessageKey::PhoneOffline).text(name).to_string())
+    (!reachable).then(|| {
+        Message::key(MessageKey::PhoneOffline)
+            .text(name)
+            .to_string()
+    })
 }
 
 pub fn list_reachable() -> Vec<ConnectedDevice> {

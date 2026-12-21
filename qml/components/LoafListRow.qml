@@ -19,6 +19,8 @@ Item {
     property int hoveredShape: MaterialShape.Cookie12Sided
     property color shapeColor: theme.primaryContainer
     property color iconColor: theme.primaryContainerFg
+    // Working on this row: the shape morphs and turns, like LoafShapeLoader.
+    property bool busy: false
 
     // Below this width the middle slot is hidden.
     readonly property bool compact: root.width < 460
@@ -57,12 +59,33 @@ Item {
             Layout.preferredHeight: 40
 
             MaterialShape {
+                id: rowShape
                 anchors.fill: parent
-                shape: rowMouse.containsMouse ? root.hoveredShape : root.restingShape
+                readonly property var busySequence: [MaterialShape.SoftBurst, MaterialShape.Cookie9Sided,
+                    MaterialShape.Pentagon, MaterialShape.Sunny, MaterialShape.Cookie4Sided]
+                property int busyStep: 0
+                shape: root.busy ? busySequence[busyStep]
+                       : (rowMouse.containsMouse ? root.hoveredShape : root.restingShape)
                 color: !root.active ? theme.surfaceContainerHighest
-                       : (root.danger ? theme.dangerContainer : root.shapeColor)
-                animationDuration: theme.animate ? 350 : 0
+                       : root.danger ? theme.dangerContainer
+                       : root.busy ? theme.primary : root.shapeColor
+                animationDuration: theme.animate ? (root.busy ? 500 : 350) : 0
+                scale: root.busy ? 1.12 : 1
                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+                Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutBack } }
+                Timer {
+                    interval: 500; repeat: true; triggeredOnStart: true
+                    running: root.busy && theme.animate
+                    onTriggered: rowShape.busyStep = (rowShape.busyStep + 1) % rowShape.busySequence.length
+                }
+                RotationAnimator on rotation {
+                    running: root.busy && theme.animate
+                    from: 0; to: 360; duration: 2500; loops: Animation.Infinite
+                }
+                Connections {
+                    target: root
+                    function onBusyChanged() { if (!root.busy) rowShape.rotation = 0; }
+                }
             }
 
             LoafIcon {
@@ -70,7 +93,8 @@ Item {
                 name: root.icon
                 size: 20
                 color: !root.active ? theme.textMuted
-                       : (root.danger ? theme.danger : root.iconColor)
+                       : root.danger ? theme.danger
+                       : root.busy ? theme.primaryFg : root.iconColor
             }
         }
 

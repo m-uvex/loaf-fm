@@ -4415,6 +4415,13 @@ ApplicationWindow {
         sourceComponent: LocalSendDialog {}
         Connections { target: localSendDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { localSendUnload.restart(); } }
         Timer { id: localSendUnload; interval: 1500; onTriggered: if (localSendDialogLoader.item && !localSendDialogLoader.item.visible) localSendDialogLoader.active = false }
+        // A receiver asked for a PIN after the dialog closed: bring it back.
+        Connections {
+            target: core
+            function onLocalsend_pin_needed(deviceId, name, pathsJson, wrong) {
+                window.openLazy(localSendDialogLoader, "askPin", [deviceId, name, pathsJson, wrong]);
+            }
+        }
     }
     Loader {
         id: syncthingDialogLoader

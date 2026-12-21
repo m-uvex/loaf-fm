@@ -1266,8 +1266,7 @@ impl qobject::LoafEngine {
                         std::io::ErrorKind::NotFound => {
                             Message::key(MessageKey::PaneErrorNotfound).to_string()
                         }
-                        _ => crate::kdeconnect::offline_reason(p)
-                            .unwrap_or_else(|| e.to_string()),
+                        _ => crate::kdeconnect::offline_reason(p).unwrap_or_else(|| e.to_string()),
                     }),
                 Loc::Trash => Ok(trash::list()
                     .into_iter()

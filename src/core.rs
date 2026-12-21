@@ -61,6 +61,20 @@ pub mod qobject {
         /// LocalSend devices found on the network, as `[{id, name, type}]`.
         #[qsignal]
         fn localsend_devices_ready(self: Pin<&mut LoafCore>, json: QString);
+        /// The LocalSend device typed in by number answered (`json` is
+        /// `{id, name, type}`), or `error` says why it didn't.
+        #[qsignal]
+        fn localsend_device_found(self: Pin<&mut LoafCore>, json: QString, error: QString);
+        /// A LocalSend receiver wants a PIN before taking the files; `wrong`
+        /// when the one given was refused.
+        #[qsignal]
+        fn localsend_pin_needed(
+            self: Pin<&mut LoafCore>,
+            device_id: QString,
+            name: QString,
+            paths_json: QString,
+            wrong: bool,
+        );
         /// Git state for the folder `path` (`{}` outside a repository).
         #[qsignal]
         fn git_status_ready(self: Pin<&mut LoafCore>, path: QString, json: QString);
@@ -498,6 +512,19 @@ pub mod qobject {
         fn share_to_kdeconnect(self: Pin<&mut LoafCore>, device_id: &QString, paths_json: &QString);
         #[qinvokable]
         fn localsend_discover(self: Pin<&mut LoafCore>);
+        /// Looks up the LocalSend device with this number (`#62`) or address.
+        #[qinvokable]
+        fn localsend_find(self: Pin<&mut LoafCore>, input: &QString);
+        /// Sends files to a LocalSend device as a tracked operation; `pin`
+        /// is empty unless the receiver asked for one.
+        #[qinvokable]
+        fn localsend_send(
+            self: Pin<&mut LoafCore>,
+            device_id: &QString,
+            name: &QString,
+            paths_json: &QString,
+            pin: &QString,
+        );
         /// Opens `rclone config` in a terminal to add a cloud account.
         #[qinvokable]
         fn add_cloud_account(self: Pin<&mut LoafCore>);
@@ -4416,6 +4443,67 @@ impl qobject::LoafCore {
         });
     }
 
+    pub fn localsend_find(self: Pin<&mut Self>, input: &QString) {
+        let input = input.to_string();
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let (json, error) = match crate::localsend::find_device(&input) {
+                Ok(device) => {
+                    let list = crate::localsend::devices_json(std::slice::from_ref(&device));
+                    let one = serde_json::from_str::<serde_json::Value>(&list)
+                        .ok()
+                        .and_then(|v| v.get(0).cloned())
+                        .unwrap_or_default();
+                    (one.to_string(), String::new())
+                }
+                Err(e) => (String::new(), e),
+            };
+            let _ = thread
+                .queue(move |mut core| core.as_mut().localsend_device_found(q(&json), q(&error)));
+        });
+    }
+
+    pub fn localsend_send(
+        self: Pin<&mut Self>,
+        device_id: &QString,
+        name: &QString,
+        paths_json: &QString,
+        pin: &QString,
+    ) {
+        use crate::localsend::SendError;
+        let id = device_id.to_string();
+        let name = name.to_string();
+        let paths_json = paths_json.to_string();
+        let pin = pin.to_string();
+        let paths: Vec<String> = serde_json::from_str::<Vec<String>>(&paths_json)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect();
+        let title = format!("Sending to {name}");
+        self.spawn_op("send", title, move |op| {
+            op.total
+                .store(crate::localsend::total_bytes(&paths), Ordering::Relaxed);
+            *util::lock(&op.current) = format!("Waiting for {name} to accept");
+            op.publish_soon();
+            let pin_arg = (!pin.is_empty()).then_some(pin.as_str());
+            match crate::localsend::send_files(&id, &paths, pin_arg, op) {
+                Ok(1) => Outcome::ok(format!("Sent 1 file to {name}")),
+                Ok(n) => Outcome::ok(format!("Sent {n} files to {name}")),
+                Err(e @ (SendError::PinNeeded | SendError::PinWrong)) => {
+                    let wrong = e == SendError::PinWrong;
+                    let _ = op.thread.queue(move |mut core| {
+                        core.as_mut()
+                            .localsend_pin_needed(q(&id), q(&name), q(&paths_json), wrong)
+                    });
+                    Outcome::ok("")
+                }
+                Err(SendError::Cancelled) => Outcome::ok(""),
+                Err(e) => Outcome::err(e.to_string()),
+            }
+        });
+    }
+
     pub fn add_cloud_account(mut self: Pin<&mut Self>) {
         if let Err(e) = crate::rclone::open_config() {
             let msg = if e == "rclone isn't installed" {
@@ -4703,7 +4791,8 @@ fn send_via(provider: &str, id: &str, paths: &[String]) -> Result<usize, String>
     match provider {
         "kdeconnect" => crate::kdeconnect::share_files(id, paths).map(|_| paths.len()),
         "nectarlink" => crate::nectarlink::send_files(id, paths).map(|_| paths.len()),
-        "localsend" => crate::localsend::send_files(id, paths),
+        "localsend" => crate::localsend::send_files(id, paths, None, &crate::fsops::Silent)
+            .map_err(|e| e.to_string()),
         "adb" => crate::adb::send_files(id, paths).map(|_| paths.len()),
         _ => Err(format!("Unknown device provider: {provider}")),
     }

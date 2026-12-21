@@ -152,9 +152,9 @@ Each format is its own viewer component so 0.6 can reuse it.
 - [~] **Phones & Nearby Devices (0.6)**: Built in this order: NectarLink (browse the app's phone mount) → KDE Connect at the same level as NectarLink → Syncthing → LocalSend → RQuickShare → git → GitHub → cloud accounts → SFTP and similar.
   - [x] USB phones over ADB, one entry per phone.
   - [~] NectarLink: sidebar, send, storage browsing and drag to send built; needs a live test.
-  - [ ] KDE Connect parity with NectarLink.
-  - [~] Syncthing: Sync page in Settings and a Syncthing dialog; folder status in the file view still missing.
-  - [~] LocalSend: native sender and discovery (`src/localsend.rs`); receiving not built.
+  - [x] KDE Connect parity with NectarLink.
+  - [x] Syncthing: Sync page in Settings, a Syncthing dialog, and sync status in synced folders.
+  - [x] LocalSend: on-demand sending from the Share menu, with PIN, a device number for ones that don't show up, and progress in the operations panel. Receiving stays LocalSend's job.
   - [ ] RQuickShare: the app accepts no files from other apps, so the approach is still open.
 - [x] **Keyring Integration**: Secure password storage in system keyring for SMB and encrypted volumes.
 

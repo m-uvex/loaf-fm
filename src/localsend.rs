@@ -2,6 +2,7 @@
 //! send files to them over the LocalSend protocol (v2). Loaf only sends; it
 //! announces itself while looking and never listens for incoming files.
 
+use crate::fsops::Monitor;
 use crate::util;
 use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 use std::path::{Path, PathBuf};
@@ -29,9 +30,71 @@ fn hostname() -> String {
         .unwrap_or_else(|| "Linux".into())
 }
 
-/// A per-run fingerprint, so Loaf can tell its own announcement apart.
+/// The certificate Loaf shows LocalSend receivers. LocalSend apps ask the
+/// sender for one during the TLS handshake and silently stall without it;
+/// its SHA-256 is the fingerprint Loaf announces. Made once with `openssl`
+/// and kept, so receivers that remember senders recognise Loaf next time.
+struct Identity {
+    cert: PathBuf,
+    key: PathBuf,
+    fingerprint: String,
+}
+
+fn identity() -> Option<&'static Identity> {
+    static ID: std::sync::OnceLock<Option<Identity>> = std::sync::OnceLock::new();
+    ID.get_or_init(load_identity).as_ref()
+}
+
+fn load_identity() -> Option<Identity> {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = util::data_home().join("loaf/localsend");
+    let cert = dir.join("cert.pem");
+    let key = dir.join("key.pem");
+    let openssl = util::which("openssl")?;
+    if !(cert.is_file() && key.is_file()) {
+        std::fs::create_dir_all(&dir).ok()?;
+        let mut cmd = Command::new(&openssl);
+        cmd.args([
+            "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "3650",
+        ])
+        .args(["-subj", "/CN=Loaf", "-keyout"])
+        .arg(&key)
+        .arg("-out")
+        .arg(&cert);
+        if !util::run_capture(cmd, None).0 {
+            return None;
+        }
+        let _ = std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o600));
+    }
+    let mut cmd = Command::new(&openssl);
+    cmd.args(["x509", "-noout", "-fingerprint", "-sha256", "-in"])
+        .arg(&cert);
+    let (ok, out, _) = util::run_capture(cmd, None);
+    if !ok {
+        return None;
+    }
+    let fingerprint: String = out
+        .split_once('=')?
+        .1
+        .trim()
+        .chars()
+        .filter(|c| *c != ':')
+        .collect::<String>()
+        .to_uppercase();
+    (fingerprint.len() == 64).then_some(Identity {
+        cert,
+        key,
+        fingerprint,
+    })
+}
+
+/// The certificate's fingerprint, or a per-run random one when `openssl`
+/// is missing, so Loaf can still tell its own announcement apart.
 fn own_fingerprint() -> &'static str {
     static FP: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    if let Some(id) = identity() {
+        return &id.fingerprint;
+    }
     FP.get_or_init(|| {
         let mut bytes = [0u8; 16];
         if let Ok(mut f) = std::fs::File::open("/dev/urandom") {
@@ -403,83 +466,179 @@ fn prepare_body(files: &[(PathBuf, String)]) -> serde_json::Value {
     serde_json::json!({ "info": info, "files": map })
 }
 
-/// Runs curl and splits its output into body and HTTP status.
-fn curl(args: &[&str], stdin: Option<&[u8]>) -> Result<(String, u16), String> {
+/// What a send ended with, when it didn't go through.
+#[derive(Debug, PartialEq)]
+pub enum SendError {
+    /// The receiver wants a PIN and none was given.
+    PinNeeded,
+    /// The PIN given was not the right one.
+    PinWrong,
+    Cancelled,
+    Other(String),
+}
+
+impl std::fmt::Display for SendError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SendError::PinNeeded => write!(f, "The device asks for a PIN"),
+            SendError::PinWrong => write!(f, "That PIN is not right"),
+            SendError::Cancelled => write!(f, "Sending was cancelled"),
+            SendError::Other(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+impl From<String> for SendError {
+    fn from(e: String) -> Self {
+        SendError::Other(e)
+    }
+}
+
+/// What curl reads as the request body.
+enum Body<'a> {
+    None,
+    Bytes(&'a [u8]),
+    /// Streamed in chunks, counted towards the transfer's progress.
+    File(&'a Path),
+}
+
+/// A curl command with Loaf's certificate, for LocalSend's TLS.
+fn curl_command() -> Result<Command, String> {
     let curl = util::which("curl").ok_or("curl is needed to send with LocalSend")?;
     let mut cmd = Command::new(curl);
-    cmd.args(["-sk", "-w", "\n%{http_code}"]).args(args);
-    let (_, out, err) = util::run_capture(cmd, stdin);
-    let (body, code) = out.rsplit_once('\n').unwrap_or(("", out.as_str()));
+    cmd.args(["-sk", "-w", "\n%{http_code}"]);
+    if let Some(id) = identity() {
+        cmd.arg("--cert").arg(&id.cert).arg("--key").arg(&id.key);
+    }
+    Ok(cmd)
+}
+
+/// Runs curl and splits its output into body and HTTP status, killing it
+/// when `mon` cancels (a receiver can take minutes to accept).
+fn curl_run(args: &[&str], body: Body, mon: &dyn Monitor) -> Result<(String, u16), SendError> {
+    use std::io::{Read, Write};
+    use std::process::Stdio;
+    let mut cmd = curl_command()?;
+    cmd.args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .stdin(match body {
+            Body::None => Stdio::null(),
+            _ => Stdio::piped(),
+        });
+    let mut child = cmd.spawn().map_err(|e| SendError::Other(e.to_string()))?;
+    let stop = |child: &mut std::process::Child| {
+        let _ = child.kill();
+        let _ = child.wait();
+        SendError::Cancelled
+    };
+    if let Some(mut stdin) = child.stdin.take() {
+        match body {
+            Body::Bytes(data) => {
+                let _ = stdin.write_all(data);
+            }
+            Body::File(path) => {
+                let mut file = std::fs::File::open(path)
+                    .map_err(|e| SendError::Other(format!("{}: {e}", path.display())))?;
+                let mut buf = vec![0u8; 256 * 1024];
+                loop {
+                    if mon.cancelled() {
+                        drop(stdin);
+                        return Err(stop(&mut child));
+                    }
+                    let n = match file.read(&mut buf) {
+                        Ok(0) => break,
+                        Ok(n) => n,
+                        Err(e) => {
+                            let _ = child.kill();
+                            return Err(SendError::Other(format!("{}: {e}", path.display())));
+                        }
+                    };
+                    if stdin.write_all(&buf[..n]).is_err() {
+                        break;
+                    }
+                    mon.advance(n as u64, path);
+                }
+            }
+            Body::None => {}
+        }
+    }
+    loop {
+        if mon.cancelled() {
+            return Err(stop(&mut child));
+        }
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) => std::thread::sleep(Duration::from_millis(100)),
+            Err(e) => return Err(SendError::Other(e.to_string())),
+        }
+    }
+    let mut out = String::new();
+    let mut err = String::new();
+    if let Some(mut o) = child.stdout.take() {
+        let _ = o.read_to_string(&mut out);
+    }
+    if let Some(mut e) = child.stderr.take() {
+        let _ = e.read_to_string(&mut err);
+    }
+    let (resp, code) = out.rsplit_once('\n').unwrap_or(("", out.as_str()));
     match code.trim().parse::<u16>() {
-        Ok(0) | Err(_) => Err(if err.trim().is_empty() {
+        Ok(0) | Err(_) => Err(SendError::Other(if err.trim().is_empty() {
             "The device didn't answer".to_string()
         } else {
             err.trim().to_string()
-        }),
-        Ok(code) => Ok((body.to_string(), code)),
+        })),
+        Ok(code) => Ok((resp.to_string(), code)),
     }
 }
 
-/// Streams one file as a POST body. The file goes in through stdin, not
-/// `-T <name>`, because curl reads `[` and `{` in that name as a pattern.
-fn curl_upload(path: &Path, url: &str) -> Result<u16, String> {
-    let curl = util::which("curl").ok_or("curl is needed to send with LocalSend")?;
-    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let size = file.metadata().map(|m| m.len()).unwrap_or(0);
-    let out = Command::new(curl)
-        .args([
-            "-sk",
-            "--connect-timeout",
-            "10",
-            "-o",
-            "/dev/null",
-            "-w",
-            "%{http_code}",
-        ])
-        .args(["-X", "POST", "-H", "Content-Type: application/octet-stream"])
-        .arg(format!("-HContent-Length: {size}"))
-        // `-T -` streams stdin; `--data-binary @-` would load it all first.
-        .args(["-T", "-", url])
-        .stdin(file)
-        .stderr(std::process::Stdio::piped())
-        .output()
-        .map_err(|e| e.to_string())?;
-    match String::from_utf8_lossy(&out.stdout).trim().parse::<u16>() {
-        Ok(0) | Err(_) => {
-            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-            Err(if err.is_empty() {
-                "The device stopped answering".into()
-            } else {
-                err
-            })
-        }
-        Ok(code) => Ok(code),
-    }
+/// Short requests that need no progress or cancelling.
+fn curl(args: &[&str], stdin: Option<&[u8]>) -> Result<(String, u16), String> {
+    let body = stdin.map_or(Body::None, Body::Bytes);
+    curl_run(args, body, &crate::fsops::Silent).map_err(|e| e.to_string())
 }
 
-fn status_error(code: u16) -> String {
+fn status_error(code: u16, pin: Option<&str>) -> SendError {
     match code {
-        401 => "The device asks for a PIN, which Loaf can't send yet".into(),
-        403 => "The device declined the files".into(),
-        409 => "The device is busy with another transfer".into(),
-        429 => "The device is getting too many requests; try again shortly".into(),
-        _ => format!("The device answered with error {code}"),
+        401 if pin.is_some() => SendError::PinWrong,
+        401 => SendError::PinNeeded,
+        403 => SendError::Other("The device declined the files".into()),
+        409 => SendError::Other("The device is busy with another transfer".into()),
+        429 => SendError::Other("Too many tries; wait a moment and try again".into()),
+        _ => SendError::Other(format!("The device answered with error {code}")),
     }
 }
 
-/// Sends files to a device found by `discover`. Waits while the person on
-/// the other end accepts, then uploads each file in turn.
-pub fn send_files(base_url: &str, paths: &[String]) -> Result<usize, String> {
+/// How many bytes sending `paths` will move, folders counted inside.
+pub fn total_bytes(paths: &[String]) -> u64 {
+    collect_files(paths)
+        .iter()
+        .map(|(p, _)| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0))
+        .sum()
+}
+
+/// Sends files to a device found by `discover` or `find_device`. Waits while
+/// the person on the other end accepts, then uploads each file in turn,
+/// reporting bytes to `mon` and stopping when it cancels.
+pub fn send_files(
+    base_url: &str,
+    paths: &[String],
+    pin: Option<&str>,
+    mon: &dyn Monitor,
+) -> Result<usize, SendError> {
     if !(base_url.starts_with("http://") || base_url.starts_with("https://")) {
-        return Err("Unknown LocalSend device".into());
+        return Err(SendError::Other("Unknown LocalSend device".into()));
     }
     let files = collect_files(paths);
     if files.is_empty() {
-        return Err("No files to share".into());
+        return Err(SendError::Other("No files to share".into()));
     }
     let body = prepare_body(&files).to_string();
-    let url = format!("{base_url}{API}/prepare-upload");
-    let (resp, code) = curl(
+    let mut url = format!("{base_url}{API}/prepare-upload");
+    if let Some(pin) = pin {
+        url.push_str(&format!("?pin={}", encode(pin)));
+    }
+    let (resp, code) = curl_run(
         &[
             "--max-time",
             "300",
@@ -489,29 +648,37 @@ pub fn send_files(base_url: &str, paths: &[String]) -> Result<usize, String> {
             "@-",
             &url,
         ],
-        Some(body.as_bytes()),
+        Body::Bytes(body.as_bytes()),
+        mon,
     )?;
     if code == 204 {
         return Ok(files.len());
     }
     if code != 200 {
-        return Err(status_error(code));
+        return Err(status_error(code, pin));
     }
-    let resp: serde_json::Value = serde_json::from_str(&resp).map_err(|e| e.to_string())?;
+    let resp: serde_json::Value =
+        serde_json::from_str(&resp).map_err(|e| SendError::Other(e.to_string()))?;
     let session = resp
         .get("sessionId")
         .and_then(|s| s.as_str())
-        .ok_or("The device sent no session")?
+        .ok_or_else(|| SendError::Other("The device sent no session".into()))?
         .to_string();
     let tokens = resp
         .get("files")
         .and_then(|f| f.as_object())
         .cloned()
         .unwrap_or_default();
+    let cancel = || {
+        let url = format!("{base_url}{API}/cancel?sessionId={}", encode(&session));
+        let _ = curl(&["--max-time", "5", "-X", "POST", &url], None);
+    };
     for (i, (path, _)) in files.iter().enumerate() {
         let id = i.to_string();
         // The receiver leaves out files it already has or doesn't want.
         let Some(token) = tokens.get(&id).and_then(|t| t.as_str()) else {
+            let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+            mon.advance(size, path);
             continue;
         };
         let url = format!(
@@ -519,14 +686,68 @@ pub fn send_files(base_url: &str, paths: &[String]) -> Result<usize, String> {
             encode(&session),
             encode(token)
         );
-        let code = curl_upload(path, &url)?;
-        if code != 200 {
-            let cancel = format!("{base_url}{API}/cancel?sessionId={}", encode(&session));
-            let _ = curl(&["--max-time", "5", "-X", "POST", &cancel], None);
-            return Err(status_error(code));
+        let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+        let length = format!("Content-Length: {size}");
+        // `-T -` streams stdin; `--data-binary @-` would load it all first.
+        let result = curl_run(
+            &[
+                "--connect-timeout",
+                "10",
+                "-X",
+                "POST",
+                "-H",
+                "Content-Type: application/octet-stream",
+                "-H",
+                &length,
+                "-T",
+                "-",
+                &url,
+            ],
+            Body::File(path),
+            mon,
+        );
+        match result {
+            Ok((_, 200)) => {}
+            Ok((_, code)) => {
+                cancel();
+                return Err(status_error(code, pin));
+            }
+            Err(e) => {
+                cancel();
+                return Err(e);
+            }
         }
     }
     Ok(files.len())
+}
+
+/// The device a person typed in: the number LocalSend shows under its name
+/// (`#62`, the last part of its address on this network) or a full address.
+pub fn find_device(input: &str) -> Result<Device, String> {
+    let text = input.trim().trim_start_matches('#').trim();
+    let candidates: Vec<Ipv4Addr> = if let Ok(ip) = text.parse::<Ipv4Addr>() {
+        vec![ip]
+    } else if let Ok(n) = text.parse::<u8>() {
+        if n == 0 || n == 255 {
+            return Err("Device numbers go from 1 to 254".into());
+        }
+        own_addresses()
+            .into_iter()
+            .filter(|ip| ip.is_private())
+            .map(|ip| {
+                let o = ip.octets();
+                Ipv4Addr::new(o[0], o[1], o[2], n)
+            })
+            .collect()
+    } else {
+        return Err("Type the number LocalSend shows, like 62, or an address".into());
+    };
+    let own = own_addresses();
+    candidates
+        .into_iter()
+        .filter(|ip| !own.contains(ip))
+        .find_map(probe)
+        .ok_or_else(|| format!("No LocalSend device answered at #{text}"))
 }
 
 fn encode(s: &str) -> String {
@@ -677,6 +898,8 @@ mod tests {
                 root.join("Trip").to_string_lossy().into_owned(),
                 root.join("two.bin").to_string_lossy().into_owned(),
             ],
+            None,
+            &crate::fsops::Silent,
         );
         let got = receiver.join().unwrap();
         std::fs::remove_dir_all(root).unwrap();
@@ -693,6 +916,37 @@ mod tests {
 
     #[test]
     fn refuses_unknown_targets_before_any_io() {
-        assert!(send_files("file:///etc", &["/etc/hosts".into()]).is_err());
+        assert!(send_files(
+            "file:///etc",
+            &["/etc/hosts".into()],
+            None,
+            &crate::fsops::Silent
+        )
+        .is_err());
+    }
+
+    /// Sends to a real LocalSend receiver at `LOCALSEND_URL` that has
+    /// quick save on and PIN `LOCALSEND_PIN`: no PIN, a wrong one, the
+    /// right one.
+    #[test]
+    #[ignore]
+    fn live_send_with_pin() {
+        let url = std::env::var("LOCALSEND_URL").expect("LOCALSEND_URL");
+        let pin = std::env::var("LOCALSEND_PIN").expect("LOCALSEND_PIN");
+        let dir = std::env::temp_dir().join("loaf-localsend-live");
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("hello.txt");
+        std::fs::write(&file, b"hello from loaf").unwrap();
+        let paths = vec![file.to_string_lossy().into_owned()];
+        let silent = &crate::fsops::Silent;
+        assert_eq!(
+            send_files(&url, &paths, None, silent),
+            Err(SendError::PinNeeded)
+        );
+        assert_eq!(
+            send_files(&url, &paths, Some("nope"), silent),
+            Err(SendError::PinWrong)
+        );
+        assert_eq!(send_files(&url, &paths, Some(&pin), silent), Ok(1));
     }
 }
