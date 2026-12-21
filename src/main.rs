@@ -1,3 +1,4 @@
+pub mod accounts;
 pub mod adb;
 pub mod apps;
 pub mod archive;

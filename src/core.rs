@@ -61,6 +61,18 @@ pub mod qobject {
         /// LocalSend devices found on the network, as `[{id, name, type}]`.
         #[qsignal]
         fn localsend_devices_ready(self: Pin<&mut LoafCore>, json: QString);
+        /// Cloud accounts for the accounts dialog (see `accounts::accounts_json`).
+        #[qsignal]
+        fn cloud_accounts_ready(self: Pin<&mut LoafCore>, json: QString);
+        /// The page to sign in on, for a browser sign-in that just started.
+        #[qsignal]
+        fn cloud_sign_in_url(self: Pin<&mut LoafCore>, url: QString);
+        /// Adding an account finished: its name, or `error`.
+        #[qsignal]
+        fn cloud_add_done(self: Pin<&mut LoafCore>, name: QString, error: QString);
+        /// A GNOME account's files are mounted at `path`, or `error` says why not.
+        #[qsignal]
+        fn cloud_opened(self: Pin<&mut LoafCore>, path: QString, error: QString);
         /// The LocalSend device typed in by number answered (`json` is
         /// `{id, name, type}`), or `error` says why it didn't.
         #[qsignal]
@@ -531,9 +543,30 @@ pub mod qobject {
             paths_json: &QString,
             pin: &QString,
         );
-        /// Opens `rclone config` in a terminal to add a cloud account.
+        /// The services cloud accounts can be added for, as JSON.
         #[qinvokable]
-        fn add_cloud_account(self: Pin<&mut LoafCore>);
+        fn cloud_providers_json(self: &LoafCore) -> QString;
+        /// Lists rclone and GNOME accounts; answers with `cloud_accounts_ready`.
+        #[qinvokable]
+        fn cloud_accounts(self: Pin<&mut LoafCore>);
+        /// Adds an account: browser sign-in for OAuth services, else the
+        /// typed `fields_json`. Ends with `cloud_add_done`.
+        #[qinvokable]
+        fn cloud_add(self: Pin<&mut LoafCore>, provider: &QString, fields_json: &QString);
+        /// Runs rclone's own setup in a terminal: `{name}` it saves under, or `{error}`.
+        #[qinvokable]
+        fn cloud_add_in_terminal(self: Pin<&mut LoafCore>, provider: &QString) -> QString;
+        #[qinvokable]
+        fn cloud_cancel_add(self: Pin<&mut LoafCore>);
+        /// Removes an rclone remote (`source` "rclone") or a GNOME account.
+        #[qinvokable]
+        fn cloud_remove(self: Pin<&mut LoafCore>, source: &QString, id: &QString);
+        /// Opens GNOME Settings at Online Accounts.
+        #[qinvokable]
+        fn cloud_open_gnome_settings(self: Pin<&mut LoafCore>);
+        /// Mounts a GNOME account's files; answers with `cloud_opened`.
+        #[qinvokable]
+        fn cloud_open_gnome(self: Pin<&mut LoafCore>, uri: &QString);
         #[qinvokable]
         fn git_status(self: Pin<&mut LoafCore>, path: &QString);
         #[qinvokable]
@@ -4608,15 +4641,107 @@ impl qobject::LoafCore {
         });
     }
 
-    pub fn add_cloud_account(mut self: Pin<&mut Self>) {
-        if let Err(e) = crate::rclone::open_config() {
-            let msg = if e == "rclone isn't installed" {
-                "Install rclone to add cloud accounts".to_string()
+    pub fn cloud_providers_json(&self) -> QString {
+        q(&crate::accounts::providers_json())
+    }
+
+    pub fn cloud_accounts(self: Pin<&mut Self>) {
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let json = crate::accounts::accounts_json();
+            let _ = thread.queue(move |mut core| core.as_mut().cloud_accounts_ready(q(&json)));
+        });
+    }
+
+    pub fn cloud_add(self: Pin<&mut Self>, provider: &QString, fields_json: &QString) {
+        let provider = provider.to_string();
+        let fields: serde_json::Value =
+            serde_json::from_str(&fields_json.to_string()).unwrap_or_default();
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let oauth = crate::accounts::provider(&provider).is_some_and(|p| p.oauth);
+            let client = crate::accounts::client_from(&fields);
+            let token = fields
+                .get("token")
+                .and_then(|t| t.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            let result = if oauth && !token.is_empty() {
+                crate::accounts::add_with_token(&provider, &token, client)
+            } else if oauth {
+                let url_thread = thread.clone();
+                crate::accounts::add_oauth(&provider, client, move |url| {
+                    let _ =
+                        url_thread.queue(move |mut core| core.as_mut().cloud_sign_in_url(q(&url)));
+                })
             } else {
-                e
+                crate::accounts::add_with_fields(&provider, &fields)
             };
-            self.as_mut().notify(q("error"), q(&msg));
+            let json = crate::accounts::accounts_json();
+            let _ = thread.queue(move |mut core| {
+                let (name, error) = match result {
+                    Ok(name) => (name, String::new()),
+                    Err(e) => (String::new(), e),
+                };
+                core.as_mut().cloud_add_done(q(&name), q(&error));
+                core.as_mut().cloud_accounts_ready(q(&json));
+                core.as_mut().load_drives();
+            });
+        });
+    }
+
+    pub fn cloud_add_in_terminal(self: Pin<&mut Self>, provider: &QString) -> QString {
+        crate::accounts::cancel_sign_in();
+        let result = crate::accounts::add_in_terminal(&provider.to_string());
+        q(&serde_json::json!(match result {
+            Ok(name) => serde_json::json!({ "name": name }),
+            Err(e) => serde_json::json!({ "error": e }),
+        })
+        .to_string())
+    }
+
+    pub fn cloud_cancel_add(self: Pin<&mut Self>) {
+        crate::accounts::cancel_sign_in();
+    }
+
+    pub fn cloud_remove(self: Pin<&mut Self>, source: &QString, id: &QString) {
+        let source = source.to_string();
+        let id = id.to_string();
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let result = match source.as_str() {
+                "rclone" => crate::accounts::delete(&id),
+                "gnome" => crate::accounts::remove_gnome_account(&id),
+                _ => Err("Unknown account".to_string()),
+            };
+            let json = crate::accounts::accounts_json();
+            let _ = thread.queue(move |mut core| {
+                if let Err(e) = result {
+                    core.as_mut().notify(q("error"), q(&e));
+                }
+                core.as_mut().cloud_accounts_ready(q(&json));
+                core.as_mut().load_drives();
+            });
+        });
+    }
+
+    pub fn cloud_open_gnome_settings(mut self: Pin<&mut Self>) {
+        if let Err(e) = crate::accounts::open_gnome_settings() {
+            self.as_mut().notify(q("error"), q(&e));
         }
+    }
+
+    pub fn cloud_open_gnome(self: Pin<&mut Self>, uri: &QString) {
+        let uri = uri.to_string();
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let (path, error) = match crate::accounts::mount_gnome_files(&uri) {
+                Ok(p) => (p, String::new()),
+                Err(e) => (String::new(), e),
+            };
+            let _ = thread.queue(move |mut core| core.as_mut().cloud_opened(q(&path), q(&error)));
+        });
     }
 
     pub fn git_status(self: Pin<&mut Self>, path: &QString) {

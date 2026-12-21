@@ -756,21 +756,6 @@ pub fn cloud_mount_for_path(path: &Path) -> Option<(PathBuf, String)> {
         .max_by_key(|(root, _)| root.as_os_str().len())
 }
 
-/// Opens a terminal running `rclone config`, where accounts are added.
-pub fn open_config() -> Result<(), String> {
-    let bin = util::which("rclone").ok_or("rclone isn't installed")?;
-    let (term, prefix) = crate::apps::preferred_terminal_command().ok_or_else(|| {
-        crate::message::Message::key(crate::message::MessageKey::NotifyNoTerminal).to_string()
-    })?;
-    Command::new(term)
-        .args(prefix)
-        .arg(bin)
-        .arg("config")
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
-}
-
 #[cfg(test)]
 mod cloud_tests {
     use super::*;

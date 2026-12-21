@@ -157,6 +157,7 @@ fn main() {
             .qml_file("qml/BtrfsDialog.qml")
             .qml_file("qml/ConflictDialog.qml")
             .qml_file("qml/ShareLinkDialog.qml")
+            .qml_file("qml/CloudAccountsDialog.qml")
             .qml_file("qml/LocalSendDialog.qml")
             .qml_file("qml/SyncthingDialog.qml")
             .qml_file("qml/UpdateNotesDialog.qml")

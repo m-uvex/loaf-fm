@@ -4130,7 +4130,7 @@ ApplicationWindow {
                 {
                     text: qsTr("Add Cloud Account…"),
                     icon: "cloud",
-                    action: function() { core.add_cloud_account(); }
+                    action: function() { window.openLazy(cloudAccountsLoader, "openFor", []); }
                 },
                 {
                     text: qsTr("Scan for Network Shares"),
@@ -4560,7 +4560,7 @@ ApplicationWindow {
                 m.push({ text: qsTr("Move Up"), icon: "arrow-up", separatorBefore: true, enabled: idx > 0, action: function() { core.move_place(place.id, idx - 1); } });
                 m.push({ text: qsTr("Move Down"), icon: "arrow-down", enabled: idx >= 0 && idx < all.length - 1, action: function() { core.move_place(place.id, idx + 1); } });
                 m.push({ text: qsTr("Add Network Share…"), icon: "plus", separatorBefore: true, action: function() { window.openNetworkEditor({}); } });
-                m.push({ text: qsTr("Add Cloud Account…"), icon: "cloud", action: function() { core.add_cloud_account(); } });
+                m.push({ text: qsTr("Add Cloud Account…"), icon: "cloud", action: function() { window.openLazy(cloudAccountsLoader, "openFor", []); } });
                 model = m;
                 openAt(x, y);
                 return;
@@ -4786,6 +4786,26 @@ ApplicationWindow {
         sourceComponent: BatchRenameDialog {}
         Connections { target: batchRenameLoader.item; ignoreUnknownSignals: true; function onClosed() { batchUnload.restart(); } }
         Timer { id: batchUnload; interval: 1500; onTriggered: if (batchRenameLoader.item && !batchRenameLoader.item.visible) batchRenameLoader.active = false }
+    }
+    Loader {
+        id: cloudAccountsLoader
+        active: false
+        sourceComponent: CloudAccountsDialog {}
+        Connections { target: cloudAccountsLoader.item; ignoreUnknownSignals: true; function onClosed() { cloudAccountsUnload.restart(); } }
+        Timer { id: cloudAccountsUnload; interval: 1500; onTriggered: if (cloudAccountsLoader.item && !cloudAccountsLoader.item.visible) cloudAccountsLoader.active = false }
+        Connections {
+            target: cloudAccountsLoader.item
+            ignoreUnknownSignals: true
+            function onAdded(name) { window.toast("info", qsTr("%1 added").arg(name)); }
+        }
+        Connections {
+            target: core
+            function onCloud_opened(path, error) {
+                if (error.length > 0) { window.toast("error", error); return; }
+                window.showFiles();
+                engine.set_path(path);
+            }
+        }
     }
     Loader {
         id: localSendDialogLoader

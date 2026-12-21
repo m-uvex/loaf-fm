@@ -148,14 +148,18 @@ Each format is its own viewer component so 0.6 can reuse it.
 - [x] **Automatic SMB Discovery**: Detect SMB/CIFS servers and shares on the local network without manual host entry, using mDNS/Avahi, WS-Discovery, and NetBIOS name resolution, and surface discovered hosts in the sidebar and "This PC" network section.
   - [x] **Discovery Toggle & Refresh**: Setting to enable/disable LAN scanning, plus manual refresh and an ignore list for unwanted hosts.
   - [x] **One-Click Add from Discovery**: Turn a discovered server/share into a saved SMB profile with prompted credentials, then mount it directly.
-- [~] **Remote Protocols & Cloud Services**: WebDAV cloud storage mounted natively; rclone remotes shown as drives with copy/move-to-remote actions; SFTP, FTP, NFS, and signing in to Google Drive / OneDrive from Loaf planned.
+- [~] **Remote Protocols & Cloud Services**: WebDAV cloud storage mounted natively; rclone remotes shown as drives with copy/move-to-remote actions; signing in to Google Drive, OneDrive and more from Loaf; SFTP, FTP and NFS planned.
 - [~] **Phones & Nearby Devices (0.6)**: Built in this order: NectarLink (browse the app's phone mount) → KDE Connect at the same level as NectarLink → Syncthing → LocalSend → RQuickShare → git → GitHub → cloud accounts → SFTP and similar.
   - [x] USB phones over ADB, one entry per phone.
   - [~] NectarLink: sidebar, send, storage browsing and drag to send built; needs a live test.
   - [x] KDE Connect parity with NectarLink.
   - [x] Syncthing: Sync page in Settings, a Syncthing dialog, and sync status in synced folders.
   - [x] LocalSend: on-demand sending from the Share menu, with PIN, a device number for ones that don't show up, and progress in the operations panel. Receiving stays LocalSend's job.
-  - [ ] RQuickShare: the app accepts no files from other apps, so the approach is still open.
+  - [-] RQuickShare: skipped. The app accepts no files from other apps, and LocalSend already covers sending to phones.
+  - [x] git: Publish Branch for branches that were never pushed.
+  - [x] GitHub: open and copy web links, clone repositories.
+  - [x] Cloud accounts: Settings → Network lists rclone and GNOME accounts together to open, connect or remove; an Add Account dialog adds them. Google Drive, Google Photos, OneDrive, Dropbox, Box, pCloud and Yandex sign in through the browser, through rclone's setup in a terminal, or with your own client ID or a token; Nextcloud takes a few fields. GNOME accounts are added through GNOME Settings from the same dialog.
+  - [ ] SFTP and similar protocols.
 - [x] **Keyring Integration**: Secure password storage in system keyring for SMB and encrypted volumes.
 
 - [x] **QR Code for P2P Share Links**: Show a scannable QR next to the generated local share link so phones can open it without typing. (From Sigma File Manager.)
