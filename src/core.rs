@@ -4560,6 +4560,7 @@ impl qobject::LoafCore {
                         let done = match action.as_str() {
                             "fetch" => "Fetched",
                             "pull" => "Pulled",
+                            "publish" => "Branch published",
                             _ => "Pushed",
                         };
                         core.as_mut().notify(q("info"), q(done));

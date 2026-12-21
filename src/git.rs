@@ -185,8 +185,8 @@ fn host_name(web: &str) -> &'static str {
     }
 }
 
-/// The web page of the repository's `origin` remote (or its only remote).
-fn remote_web(root: &Path) -> Option<String> {
+/// The repository's `origin` remote, or its first one.
+fn remote_name(root: &Path) -> Option<String> {
     let mut cmd = git(root)?;
     cmd.args(["remote"]);
     let (ok, out, _) = util::run_capture(cmd, None);
@@ -198,11 +198,15 @@ fn remote_web(root: &Path) -> Option<String> {
         .map(str::trim)
         .filter(|l| !l.is_empty())
         .collect();
-    let name = if remotes.contains(&"origin") {
-        "origin"
+    if remotes.contains(&"origin") {
+        Some("origin".into())
     } else {
-        remotes.first()?
-    };
+        remotes.first().map(|r| r.to_string())
+    }
+}
+
+/// The web page of that remote.
+fn remote_web(root: &Path, name: &str) -> Option<String> {
     let mut cmd = git(root)?;
     cmd.args(["remote", "get-url", name]);
     let (ok, out, _) = util::run_capture(cmd, None);
@@ -275,7 +279,8 @@ pub fn status_json(dir: &str) -> serde_json::Value {
         .map(|p| format!("{p}/"))
         .unwrap_or_default();
     let s = parse_status(&out, &prefix);
-    let web = remote_web(&root).unwrap_or_default();
+    let remote = remote_name(&root).unwrap_or_default();
+    let web = remote_web(&root, &remote).unwrap_or_default();
     let files: serde_json::Map<String, serde_json::Value> = s
         .files
         .into_iter()
@@ -288,6 +293,7 @@ pub fn status_json(dir: &str) -> serde_json::Value {
         "ahead": s.ahead,
         "behind": s.behind,
         "changed": s.changed,
+        "remote": remote,
         "web": web,
         "host": host_name(&web),
         "files": files,
@@ -295,15 +301,21 @@ pub fn status_json(dir: &str) -> serde_json::Value {
 }
 
 /// Runs `git fetch`, `git pull --ff-only` or `git push` in the repository
-/// holding `dir`. Returns git's own message on failure.
+/// holding `dir`, or publishes a branch that has no upstream yet. Returns
+/// git's own message on failure.
 pub fn sync(dir: &str, action: &str) -> Result<String, String> {
-    let args: &[&str] = match action {
-        "fetch" => &["fetch", "--quiet"],
-        "pull" => &["pull", "--ff-only", "--quiet"],
-        "push" => &["push", "--quiet"],
+    let root = repo_root(Path::new(dir)).ok_or("Not in a git repository")?;
+    let remote;
+    let args: Vec<&str> = match action {
+        "fetch" => vec!["fetch", "--quiet"],
+        "pull" => vec!["pull", "--ff-only", "--quiet"],
+        "push" => vec!["push", "--quiet"],
+        "publish" => {
+            remote = remote_name(&root).ok_or("This repository has no remote")?;
+            vec!["push", "--quiet", "--set-upstream", &remote, "HEAD"]
+        }
         _ => return Err(format!("Unknown git action: {action}")),
     };
-    let root = repo_root(Path::new(dir)).ok_or("Not in a git repository")?;
     let mut cmd = git(&root).ok_or("git not found")?;
     cmd.args(args);
     let (ok, out, err) = util::run_capture(cmd, None);
@@ -421,5 +433,35 @@ mod tests {
         assert_eq!(v["files"]["kept.txt"], "M");
         assert_eq!(v["files"]["fresh.txt"], "A");
         assert_eq!(v["files"]["build"], "I");
+    }
+
+    #[test]
+    fn publishes_a_branch_without_upstream() {
+        let base = std::env::temp_dir().join(format!("loaf-git-publish-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (remote, work) = (base.join("remote.git"), base.join("work"));
+        let run = |dir: &Path, args: &[&str]| {
+            let mut cmd = git(dir).unwrap();
+            cmd.args(args)
+                .env("GIT_AUTHOR_NAME", "t")
+                .env("GIT_AUTHOR_EMAIL", "t@t")
+                .env("GIT_COMMITTER_NAME", "t")
+                .env("GIT_COMMITTER_EMAIL", "t@t");
+            assert!(util::run_capture(cmd, None).0, "git {args:?}");
+        };
+        std::fs::create_dir_all(&work).unwrap();
+        run(&base, &["init", "--quiet", "--bare", "remote.git"]);
+        run(&work, &["init", "--quiet", "-b", "main"]);
+        run(
+            &work,
+            &["remote", "add", "origin", remote.to_str().unwrap()],
+        );
+        run(&work, &["commit", "--quiet", "--allow-empty", "-m", "one"]);
+        let dir = work.to_str().unwrap();
+        assert_eq!(status_json(dir)["upstream"], false);
+        assert_eq!(status_json(dir)["remote"], "origin");
+        sync(dir, "publish").unwrap();
+        assert_eq!(status_json(dir)["upstream"], true);
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

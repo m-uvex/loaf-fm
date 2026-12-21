@@ -104,6 +104,8 @@ Item {
             m.push({ text: qsTr("Pull"), icon: "arrow-down", action: function() { window.toast("info", qsTr("Pulling…")); core.git_sync(path, "pull"); } });
             m.push({ text: qsTr("Push"), icon: "arrow-up", action: function() { window.toast("info", qsTr("Pushing…")); core.git_sync(path, "push"); } });
             m.push({ text: qsTr("Fetch"), icon: "arrows-clockwise", action: function() { core.git_sync(path, "fetch"); } });
+        } else if (g.remote && g.branch !== "Detached") {
+            m.push({ text: qsTr("Publish Branch"), icon: "arrow-up", action: function() { window.toast("info", qsTr("Publishing %1…").arg(g.branch)); core.git_sync(path, "publish"); } });
         }
         var here = pane.gitWebLink(path, true);
         if (here.length > 0)
