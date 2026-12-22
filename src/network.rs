@@ -66,6 +66,18 @@ pub struct NetworkProfile {
     pub ssl: bool, // WebDAV https (davs://) vs http (dav://)
     #[serde(default)]
     pub remember: bool,
+    /// SFTP: "key" signs in with SSH keys (the agent, ~/.ssh/config, or
+    /// `key_file`); anything else asks for a password when needed.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub auth: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub key_file: String,
+}
+
+impl NetworkProfile {
+    pub fn uses_ssh_key(&self) -> bool {
+        self.protocol == Protocol::Sftp && self.auth == "key"
+    }
 }
 
 fn default_ssl() -> bool {
@@ -83,6 +95,8 @@ pub struct NetworkProfileState {
     pub domain: String,
     pub port: Option<u16>,
     pub ssl: bool,
+    pub auth: String,
+    pub key_file: String,
     pub connected: bool,
     pub path: String,
     pub label: String,
@@ -171,6 +185,7 @@ pub fn profiles() -> Vec<NetworkProfile> {
                     port: None,
                     ssl: false,
                     remember: p.remember,
+                    ..NetworkProfile::default()
                 })
                 .collect();
             if !migrated.is_empty() {
@@ -949,6 +964,8 @@ fn build_state(profile: &NetworkProfile, with_usage: bool) -> NetworkProfileStat
         domain: profile.domain.clone(),
         port: profile.port,
         ssl: profile.ssl,
+        auth: profile.auth.clone(),
+        key_file: profile.key_file.clone(),
         connected: path.is_some(),
         path: path_str,
         label: profile.label(),
@@ -1034,6 +1051,7 @@ mod tests {
             port: None,
             ssl: false,
             remember: false,
+            ..NetworkProfile::default()
         };
         assert_eq!(uri(&p), "smb://WORKGROUP;alice@nas.local/media/movies");
 
@@ -1060,6 +1078,7 @@ mod tests {
             port: None,
             ssl: true,
             remember: false,
+            ..NetworkProfile::default()
         };
         assert_eq!(
             uri(&p),
@@ -1089,6 +1108,7 @@ mod tests {
             port: Some(2222),
             ssl: true,
             remember: false,
+            ..NetworkProfile::default()
         };
         assert_eq!(uri(&p), "sftp://alice@box.lan:2222/");
         let ftp = NetworkProfile {

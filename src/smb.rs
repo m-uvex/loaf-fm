@@ -593,6 +593,7 @@ mod tests {
             port: None,
             ssl: false,
             remember: false,
+            ..Profile::default()
         }
     }
 

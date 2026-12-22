@@ -4978,7 +4978,7 @@ ApplicationWindow {
         dialogWidth: 400
         property var request: ({})
         property bool submitting: false
-        title: request.kind === "luks" ? qsTr("Unlock Drive") : (request.kind === "compress" ? qsTr("Encrypted Archive") : ((request.kind === "network" || request.kind === "smb") ? qsTr("Connect to Network Drive") : qsTr("Password Required")))
+        title: request.passphrase ? qsTr("Unlock SSH Key") : request.kind === "luks" ? qsTr("Unlock Drive") : (request.kind === "compress" ? qsTr("Encrypted Archive") : ((request.kind === "network" || request.kind === "smb") ? qsTr("Connect to Network Drive") : qsTr("Password Required")))
 
         function openFor(req) {
             submitting = false;
@@ -5018,10 +5018,13 @@ ApplicationWindow {
 
         function promptText() {
             var r = request;
-            if (r.error)
+            if (r.error && !r.passphrase)
                 return qsTr("Wrong password, try again.");
             if (r.kind === "luks")
                 return qsTr("Enter the passphrase for %1").arg(r.device || "");
+            if (r.passphrase)
+                return r.error ? qsTr("That passphrase didn't unlock %1. Try again.").arg(r.key || qsTr("the key"))
+                    : qsTr("Enter the passphrase for your SSH key %1. It stays unlocked in your SSH agent until you log out.").arg(r.key || "");
             if (r.kind === "network" || r.kind === "smb") {
                 var user = r.username ? r.username + "@" : "";
                 return qsTr("Enter the password for %1").arg(user + (r.server || ""));
@@ -5042,7 +5045,7 @@ ApplicationWindow {
             id: pwField
             Layout.fillWidth: true
             echoMode: TextInput.Password
-            placeholderText: qsTr("Password")
+            placeholderText: passwordModal.request.passphrase ? qsTr("Passphrase") : qsTr("Password")
             color: theme.textMain
             onAccepted: passwordModal.needsRepeat ? pwRepeat.forceActiveFocus() : passwordModal.accept()
         }
@@ -5063,7 +5066,7 @@ ApplicationWindow {
         }
         LoafCheckBox {
             id: rememberBox
-            visible: passwordModal.request.kind === "luks" || passwordModal.request.kind === "smb" || passwordModal.request.kind === "network"
+            visible: !passwordModal.request.passphrase && (passwordModal.request.kind === "luks" || passwordModal.request.kind === "smb" || passwordModal.request.kind === "network")
             text: qsTr("Remember in the keyring")
         }
         RowLayout {
@@ -5086,7 +5089,30 @@ ApplicationWindow {
         dialogWidth: 460
         property string editingId: ""
         property string editingProtocol: "smb"
+        // SFTP sign-in: "password" or "key", and the key file ("" = automatic).
+        property string sshAuth: "password"
+        property string sshKey: ""
+        property var sshInfo: ({ hosts: [], keys: [], agent: false })
+        readonly property var sshKeyOptions: {
+            var list = [{ value: "", label: qsTr("Automatic (SSH agent and ~/.ssh/config)") }];
+            var keys = networkDialog.sshInfo.keys || [];
+            for (var i = 0; i < keys.length; i++) list.push({ value: keys[i].path, label: keys[i].label });
+            if (networkDialog.sshKey.length > 0 && !keys.some(function(k) { return k.path === networkDialog.sshKey; }))
+                list.push({ value: networkDialog.sshKey, label: networkDialog.sshKey });
+            return list;
+        }
         title: editingId.length > 0 ? qsTr("Edit Network Drive") : qsTr("Add Network Drive")
+
+        // Fills the form from a ~/.ssh/config host. The alias stays as the
+        // server so ssh applies the rest of that host's settings itself.
+        function useSshHost(h) {
+            networkNameField.text = h.alias;
+            networkServerField.text = h.alias;
+            networkUserField.text = h.user || "";
+            networkPortField.text = "";
+            sshAuth = "key";
+            sshKey = "";
+        }
 
         function openFor(profile) {
             var p = profile || {};
@@ -5100,6 +5126,10 @@ ApplicationWindow {
             networkDomainField.text = p.domain || "";
             networkPortField.text = (p.port && p.port > 0) ? p.port.toString() : "";
             networkSslSwitch.checked = (p.ssl !== undefined) ? p.ssl : true;
+            try { sshInfo = JSON.parse(core.ssh_info_json()); } catch (e) { sshInfo = { hosts: [], keys: [], agent: false }; }
+            // New SFTP drives try keys first: most SSH servers use them.
+            sshAuth = p.auth === "key" || (!p.id && !p.profile_id) ? "key" : "password";
+            sshKey = p.key_file || "";
             open();
         }
 
@@ -5133,6 +5163,29 @@ ApplicationWindow {
                     : networkDialog.editingProtocol === "ftp"
                         ? qsTr("Connect to an FTP server. Turn on TLS when the server supports FTPS.")
                         : qsTr("Connect to a Windows, Samba or NAS share with your username and password.")
+        }
+
+        ColumnLayout {
+            visible: networkDialog.editingProtocol === "sftp" && networkDialog.editingId.length === 0
+                && (networkDialog.sshInfo.hosts || []).length > 0
+            Layout.fillWidth: true
+            spacing: 6
+            Text { text: qsTr("From your SSH config"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+                Repeater {
+                    model: networkDialog.sshInfo.hosts || []
+                    delegate: LoafButton {
+                        required property var modelData
+                        text: modelData.alias
+                        icon: "terminal-window"
+                        variant: networkServerField.text === modelData.alias ? "filled" : "tonal"
+                        tooltipText: (modelData.user ? modelData.user + "@" : "") + (modelData.hostname || modelData.alias)
+                        onClicked: networkDialog.useSshHost(modelData)
+                    }
+                }
+            }
         }
 
         Text { text: qsTr("Display name"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
@@ -5201,6 +5254,42 @@ ApplicationWindow {
             }
         }
 
+        ColumnLayout {
+            visible: networkDialog.editingProtocol === "sftp"
+            Layout.fillWidth: true
+            spacing: 6
+            Text { text: qsTr("Sign in with"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
+            LoafSegmented {
+                Layout.fillWidth: true
+                options: [
+                    { value: "key", label: qsTr("SSH key") },
+                    { value: "password", label: qsTr("Password") }
+                ]
+                value: networkDialog.sshAuth
+                onSelected: function(v) { networkDialog.sshAuth = v; }
+            }
+            LoafSelect {
+                visible: networkDialog.sshAuth === "key"
+                Layout.fillWidth: true
+                options: networkDialog.sshKeyOptions
+                value: networkDialog.sshKey
+                accessibleName: qsTr("SSH key")
+                onSelected: function(v) { networkDialog.sshKey = v; }
+            }
+            Text {
+                visible: networkDialog.sshAuth === "key"
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: theme.textMuted
+                font.pixelSize: theme.fs(12)
+                text: networkDialog.sshKey.length === 0
+                    ? qsTr("Uses the keys in your SSH agent and ~/.ssh/config, like ssh does.")
+                    : networkDialog.sshInfo.agent
+                        ? qsTr("Loaf adds this key to your SSH agent when connecting, and asks for its passphrase if it has one.")
+                        : qsTr("No SSH agent is running, so a chosen key can't be used. Pick Automatic and set the key in ~/.ssh/config instead.")
+            }
+        }
+
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
@@ -5228,6 +5317,7 @@ ApplicationWindow {
                         window.toast("error", qsTr("Server address is required"));
                         return;
                     }
+                    core.set_network_ssh(id, proto === "sftp" ? networkDialog.sshAuth : "password", networkDialog.sshKey);
                     networkDialog.editingId = id;
                     networkDialog.close();
                     window.toast("info", qsTr("Network drive saved"));

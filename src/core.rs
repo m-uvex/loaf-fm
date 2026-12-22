@@ -274,6 +274,18 @@ pub mod qobject {
         );
         #[qinvokable]
         fn disconnect_network(self: Pin<&mut LoafCore>, id: &QString);
+        /// Hosts from ~/.ssh/config and keys in ~/.ssh, as JSON.
+        #[qinvokable]
+        fn ssh_info_json(self: &LoafCore) -> QString;
+        /// How an SFTP drive signs in: `auth` "key" or "password", and the
+        /// key file ("" for the agent and ~/.ssh/config).
+        #[qinvokable]
+        fn set_network_ssh(
+            self: Pin<&mut LoafCore>,
+            id: &QString,
+            auth: &QString,
+            key_file: &QString,
+        );
         #[qinvokable]
         fn load_smb_profiles(self: Pin<&mut LoafCore>);
         #[qinvokable]
@@ -2392,6 +2404,14 @@ impl qobject::LoafCore {
             port: port_u16,
             ssl,
             remember: previous.as_ref().map(|p| p.remember).unwrap_or(false),
+            auth: previous
+                .as_ref()
+                .map(|p| p.auth.clone())
+                .unwrap_or_default(),
+            key_file: previous
+                .as_ref()
+                .map(|p| p.key_file.clone())
+                .unwrap_or_default(),
         };
 
         let identity_changed = previous
@@ -2504,6 +2524,10 @@ impl qobject::LoafCore {
         if pass.is_empty() {
             pass = network::saved_password(&profile);
         }
+        if profile.uses_ssh_key() {
+            self.connect_with_key(profile, typed_for_key(&pass, entered));
+            return;
+        }
         if pass.is_empty() && !profile.username.trim().is_empty() {
             let request = serde_json::json!({
                 "kind": "network",
@@ -2576,6 +2600,97 @@ impl qobject::LoafCore {
                 }
             },
         );
+    }
+
+    /// SFTP with SSH keys: puts the chosen key in the agent (asking for its
+    /// passphrase when it's locked), then mounts. The passphrase is never
+    /// stored; the agent keeps the unlocked key for the session.
+    fn connect_with_key(
+        self: Pin<&mut Self>,
+        profile: network::NetworkProfile,
+        passphrase: Option<String>,
+    ) {
+        let label = profile.label();
+        let thread = self.qt_thread();
+        self.spawn_op(
+            "network",
+            Message::key(MessageKey::OpSmbConnecting)
+                .text(label.clone())
+                .to_string(),
+            move |_op| {
+                let key = profile.key_file.trim();
+                if !key.is_empty() {
+                    let key_path = std::path::PathBuf::from(key);
+                    match crate::ssh::ensure_in_agent(&key_path, passphrase.as_deref(), None) {
+                        Ok(()) => {}
+                        Err(e @ (crate::ssh::KeyError::NeedsPassphrase
+                        | crate::ssh::KeyError::WrongPassphrase)) => {
+                            let request = serde_json::json!({
+                                "kind": "network",
+                                "protocol": profile.protocol.as_str(),
+                                "id": profile.id,
+                                "name": profile.label(),
+                                "server": profile.server,
+                                "username": profile.username,
+                                "passphrase": true,
+                                "key": key_path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                                "error": e == crate::ssh::KeyError::WrongPassphrase,
+                            });
+                            let _ = thread.queue(move |mut core| {
+                                core.as_mut().password_required(q(&request.to_string()));
+                            });
+                            return Outcome::err(e.to_string());
+                        }
+                        Err(e) => return Outcome::err(e.to_string()),
+                    }
+                }
+                match network::mount(&profile) {
+                    Ok(path) => {
+                        let id = profile.id.clone();
+                        let _ = thread.queue(move |mut core| {
+                            core.as_mut().refresh_network();
+                            core.as_mut().network_mounted(q(&id), q(&path.clone()));
+                            core.as_mut().smb_mounted(q(&id), q(&path));
+                        });
+                        Outcome::ok(
+                            Message::key(MessageKey::OutcomeSmbConnected)
+                                .text(profile.label())
+                                .to_string(),
+                        )
+                    }
+                    Err(e) if e.needs_password => Outcome::err(
+                        "The server didn't accept your SSH key. Check the username, or pick another key in the drive's settings.".to_string(),
+                    ),
+                    Err(e) => Outcome::err(e.message),
+                }
+            },
+        );
+    }
+
+    pub fn ssh_info_json(&self) -> QString {
+        q(&crate::ssh::info_json())
+    }
+
+    pub fn set_network_ssh(
+        mut self: Pin<&mut Self>,
+        id: &QString,
+        auth: &QString,
+        key_file: &QString,
+    ) {
+        let id = id.to_string();
+        let mut list = network::profiles();
+        let Some(profile) = list.iter_mut().find(|p| p.id == id) else {
+            return;
+        };
+        let auth = auth.to_string();
+        profile.auth = if auth == "key" { auth } else { String::new() };
+        profile.key_file = if profile.auth == "key" {
+            key_file.to_string().trim().to_string()
+        } else {
+            String::new()
+        };
+        network::save(&list);
+        self.as_mut().refresh_network();
     }
 
     pub fn disconnect_network(self: Pin<&mut Self>, id: &QString) {
@@ -5997,4 +6112,9 @@ mod tests {
         assert!(classify_pkexec_exit(Some(1)).is_some());
         assert!(classify_pkexec_exit(None).is_some());
     }
+}
+
+/// What a key profile got from the password prompt: its passphrase.
+fn typed_for_key(pass: &str, entered: bool) -> Option<String> {
+    (entered && !pass.is_empty()).then(|| pass.to_string())
 }
