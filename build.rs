@@ -145,6 +145,7 @@ fn main() {
             .qml_file("qml/LoafIcon.qml")
             .qml_file("qml/SettingsView.qml")
             .qml_file("qml/PCView.qml")
+            .qml_file("qml/PaneTools.qml")
             .qml_file("qml/FilePane.qml")
             .qml_file("qml/Sidebar.qml")
             .qml_file("qml/PickerWindow.qml")

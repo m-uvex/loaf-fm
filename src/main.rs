@@ -28,6 +28,7 @@ pub mod nectarlink;
 pub mod netaddr;
 pub mod network;
 pub mod pane;
+mod pane_tools;
 pub mod portal;
 pub mod portal_bridge;
 pub mod qr;
