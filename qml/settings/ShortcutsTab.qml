@@ -111,7 +111,7 @@ ColumnLayout {
                 { id: "toggleSidebar", label: qsTr("Toggle sidebar"), desc: qsTr("Expand or collapse the navigation rail") },
                 { id: "viewGrid", label: qsTr("Grid view"), desc: qsTr("Switch to icon grid layout") },
                 { id: "viewList", label: qsTr("List view"), desc: qsTr("Switch to details list layout") },
-                { id: "viewBookshelf", label: qsTr("Bookshelf view"), desc: qsTr("Switch to bookshelf layout for games and media libraries") },
+                { id: "viewBookshelf", label: qsTr("Bookshelf view"), desc: qsTr("Switch to bookshelf layout in games, ROM and library folders") },
                 { id: "zoomIn", label: qsTr("Zoom in"), desc: qsTr("Increase icon size") },
                 { id: "zoomInAlt", label: qsTr("Zoom in (alternate)"), desc: qsTr("Secondary shortcut for zooming in") },
                 { id: "zoomInStd", label: qsTr("Zoom in (standard)"), desc: qsTr("Platform-standard shortcut for zooming in") },

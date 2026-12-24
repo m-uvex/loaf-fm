@@ -238,15 +238,12 @@ pub mod qobject {
         /// Refresh SGDB metadata in background; emits bookshelf_changed when done.
         #[qinvokable]
         fn refresh_bookshelf_metadata(self: Pin<&mut LoafEngine>);
-        /// Whether current path is a Games-like directory.
+        /// Whether the bookshelf view can be used in the current folder.
         #[qinvokable]
-        fn is_games_location(self: &LoafEngine) -> bool;
-        /// Whether the current dir is itself a single game.
+        fn offers_bookshelf(self: &LoafEngine) -> bool;
+        /// Whether the current folder is the user's own games folder.
         #[qinvokable]
-        fn is_game_location(self: &LoafEngine) -> bool;
-        /// Whether current path is on a network or FUSE-backed filesystem.
-        #[qinvokable]
-        fn is_remote_location(self: &LoafEngine) -> bool;
+        fn is_home_games(self: &LoafEngine) -> bool;
         /// Game title, cover and launchable executables for the current dir.
         #[qinvokable]
         fn game_info_json(self: &LoafEngine) -> QString;
@@ -2223,25 +2220,23 @@ impl qobject::LoafEngine {
         });
     }
 
-    pub fn is_game_location(&self) -> bool {
-        let p = std::path::PathBuf::from(self.current_path().to_string());
-        crate::games::is_game_location(&p)
-    }
-
-    pub fn is_remote_location(&self) -> bool {
-        let p = std::path::PathBuf::from(self.current_path().to_string());
-        crate::network::is_remote_path(&p)
-    }
-
     pub fn game_info_json(&self) -> QString {
         QString::from(&*crate::games::game_info_json(
             &self.current_path().to_string(),
         ))
     }
 
-    pub fn is_games_location(&self) -> bool {
-        let p = std::path::PathBuf::from(self.current_path().to_string());
-        crate::games::is_games_dir(&p)
+    pub fn offers_bookshelf(&self) -> bool {
+        matches!(self.loc, Loc::Dir(_))
+            && crate::games::offers_bookshelf(Path::new(&self.current_path().to_string()))
+    }
+
+    pub fn is_home_games(&self) -> bool {
+        matches!(self.loc, Loc::Dir(_))
+            && crate::games::is_home_games(
+                Path::new(&self.current_path().to_string()),
+                &util::home(),
+            )
     }
 }
 

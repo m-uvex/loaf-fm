@@ -147,11 +147,12 @@ ApplicationWindow {
                 return;
             var p = scopeFor(eng.current_path, eng);
             if (!p) return;
-            if (eng.location_kind === "dir" && p.view === "bookshelf"
-                    && (eng.is_remote_location() || eng.is_game_location())) {
-                p = Object.assign({}, p, { view: "grid", transient: true });
-            } else if (eng.location_kind === "dir" && !resolveEntry(eng.current_path) && eng.is_games_location()) {
-                p = Object.assign({}, p, { view: "bookshelf" });
+            if (p.view === "bookshelf" && !eng.offers_bookshelf()) {
+                // Inherited from a games folder, or saved before the view was limited to them.
+                var other = universal && universal.view !== "bookshelf" ? universal.view : "grid";
+                p = Object.assign({}, p, { view: other, transient: true });
+            } else if (!dirs[eng.current_path] && eng.is_home_games()) {
+                p = Object.assign({}, p, { view: "bookshelf", transient: true });
             }
             applyTo(eng, p, eng === window.engine);
             if (eng === window.engine)
@@ -190,6 +191,9 @@ ApplicationWindow {
             var eng = window.engine;
             if (!eng)
                 return;
+            var shelf = key === "view" && value === "bookshelf";
+            if (shelf && !eng.offers_bookshelf())
+                return;
             var path = eng.current_path;
             // Route by this folder's own entry, not the effective mode: an
             // inherited dir scope belongs to an ancestor.
@@ -197,7 +201,7 @@ ApplicationWindow {
             if (selfEntry && selfEntry.mode === "dir") {
                 selfEntry.prefs[key] = value;
                 saveDirs();
-            } else if (selfEntry && selfEntry.mode === "universal") {
+            } else if (selfEntry && selfEntry.mode === "universal" && !shelf) {
                 universal[key] = value;
                 saveUniversal();
             } else if (eng.location_kind === "dir") {
@@ -239,7 +243,8 @@ ApplicationWindow {
         function zoom(dir) { setZoom(theme.zoomIndex + dir); }
         function toggleView() {
             var cur = window.engine.view_mode;
-            var next = cur === "grid" ? "list" : (cur === "list" ? "bookshelf" : "grid");
+            var next = cur === "grid" ? "list"
+                : (cur === "list" && window.engine.offers_bookshelf() ? "bookshelf" : "grid");
             set("view", next);
         }
         function setHidden(v) { set("hidden", v); }
@@ -2904,8 +2909,9 @@ ApplicationWindow {
                 Layout.minimumWidth: 42 + 1 + viewTextRow.implicitWidth + 20
                 radius: theme.pillRadius(width, height)
                 color: theme.backdropSurface(theme.surfaceContainer)
-                border.width: viewIconBtn.activeFocus || viewTextView.activeFocus ? 2 : 1
-                border.color: viewIconBtn.activeFocus || viewTextView.activeFocus
+                readonly property bool ringed: nativeBridge.keyboardNav && (viewIconBtn.activeFocus || viewTextView.activeFocus)
+                border.width: ringed ? 2 : 1
+                border.color: ringed
                     ? theme.primary
                     : theme.outlineAlpha(theme.outlineVariant)
                 clip: true
@@ -2933,19 +2939,10 @@ ApplicationWindow {
                             viewPrefs.toggleView();
                         }
 
-                        Rectangle {
-                            x: 0; y: 0
-                            width: viewIconBtn.height; height: viewIconBtn.height
-                            radius: theme.pillRadius(width, height)
-                            color: viewIconArea.containsMouse || viewIconArea.pressed
-                                ? theme.secondaryContainer
-                                : "transparent"
-                        }
-                        Rectangle {
-                            x: viewIconBtn.height / 2; y: 0
-                            width: viewIconBtn.width - viewIconBtn.height / 2
-                            height: viewIconBtn.height
-                            radius: theme.radiusS
+                        SideRoundedRect {
+                            anchors.fill: parent
+                            leftRadius: theme.pillRadius(width, height)
+                            rightRadius: Math.min(height / 2, theme.radiusS)
                             color: viewIconArea.containsMouse || viewIconArea.pressed
                                 ? theme.secondaryContainer
                                 : "transparent"
@@ -3001,19 +2998,10 @@ ApplicationWindow {
                                 window.openLazy(viewMenuLoader, "openViewMenu", []);
                         }
 
-                        Rectangle {
-                            x: viewTextView.width - viewTextView.height; y: 0
-                            width: viewTextView.height; height: viewTextView.height
-                            radius: theme.pillRadius(width, height)
-                            color: viewTextArea.containsMouse || viewTextArea.pressed || viewTextView.viewMenuOpen
-                                ? theme.secondaryContainer
-                                : "transparent"
-                        }
-                        Rectangle {
-                            x: 0; y: 0
-                            width: viewTextView.width - viewTextView.height / 2
-                            height: viewTextView.height
-                            radius: theme.radiusS
+                        SideRoundedRect {
+                            anchors.fill: parent
+                            leftRadius: Math.min(height / 2, theme.radiusS)
+                            rightRadius: theme.pillRadius(width, height)
                             color: viewTextArea.containsMouse || viewTextArea.pressed || viewTextView.viewMenuOpen
                                 ? theme.secondaryContainer
                                 : "transparent"
@@ -5004,7 +4992,8 @@ ApplicationWindow {
             var m = [];
             m.push({ text: qsTr("Grid"), icon: "squares-four", checkable: true, checked: engine.view_mode === "grid", action: function() { viewPrefs.setView("grid"); } });
             m.push({ text: qsTr("List"), icon: "list", checkable: true, checked: engine.view_mode === "list", action: function() { viewPrefs.setView("list"); } });
-            m.push({ text: qsTr("Bookshelf"), icon: "books", checkable: true, checked: engine.view_mode === "bookshelf", action: function() { viewPrefs.setView("bookshelf"); } });
+            if (engine.offers_bookshelf())
+                m.push({ text: qsTr("Bookshelf"), icon: "books", checkable: true, checked: engine.view_mode === "bookshelf", action: function() { viewPrefs.setView("bookshelf"); } });
             m.push({ text: qsTr("Icon Size"), icon: "magnifying-glass", separatorBefore: true, submenu: theme.zoomLevels.map(function(z, i) {
                 return { text: Math.round(z * 100) + "%", checkable: true, checked: theme.zoomIndex === i, action: function() { viewPrefs.setZoom(i); } };
             }) });

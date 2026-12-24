@@ -494,6 +494,11 @@ Item {
     FontLoader { id: wLight; source: theme.allIconWeights ? "qrc:/loaf/fonts/Phosphor-Light.ttf" : "" }
     FontLoader { id: wThin; source: theme.allIconWeights ? "qrc:/loaf/fonts/Phosphor-Thin.ttf" : "" }
 
+    // The weight iconFontFor really gives: the other fonts load on demand.
+    function iconWeightFor(weight) {
+        var l = ({ regular: wRegular, bold: wBold, fill: wFill, duotone: wDuotone, light: wLight, thin: wThin })[weight];
+        return l && l.status === FontLoader.Ready ? weight : phosphorWeight;
+    }
     function iconFontFor(weight) {
         if (!weight || weight === phosphorWeight)
             return getFontFamily();
@@ -2479,7 +2484,30 @@ Item {
     readonly property color primary: highContrast
         ? (isDark ? Qt.lighter(rawPrimary, 1.25) : Qt.darker(rawPrimary, 1.35))
         : rawPrimary
-    readonly property color primaryFg: isDark ? activePalette.darkFg : activePalette.lightFg
+    // Accents taken from a wallpaper can be too dark or too light for the
+    // palette's own text colour, so fall back to whichever end stays readable.
+    readonly property color primaryFg: {
+        var own = isDark ? activePalette.darkFg : activePalette.lightFg;
+        if (contrast(own, primary) >= 4) return own;
+        return contrast("#ffffff", primary) >= contrast("#101014", primary) ? "#ffffff" : "#101014";
+    }
+    // The accent as text or thin marks on a surface.
+    readonly property color accentText: readable(primary)
+    // c moved towards the text end until it reads on a surface.
+    function readable(c) {
+        for (var i = 0; i < 12 && contrast(c, surfaceContainerHigh) < 4.5; ++i)
+            c = Qt.tint(c, isDark ? "#26ffffff" : "#26000000");
+        return c;
+    }
+    function contrast(a, b) {
+        function lum(c) {
+            function lin(v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+            c = Qt.lighter(c, 1.0);
+            return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+        }
+        var x = lum(a), y = lum(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
     readonly property color primaryContainer: isDark ? activePalette.darkContainer : activePalette.lightContainer
     readonly property color primaryContainerFg: highContrast
         ? (isDark ? "#ffffff" : "#000000")
@@ -2514,9 +2542,9 @@ Item {
     readonly property color scrim: isDark ? Qt.rgba(0.0, 0.0, 0.0, 0.60) : Qt.rgba(0.0, 0.0, 0.0, 0.35)
     readonly property color shadow: isDark ? Qt.rgba(0.0, 0.0, 0.0, 0.45) : Qt.rgba(0.0, 0.0, 0.0, 0.14)
     readonly property color selectionBox: Qt.rgba(primary.r, primary.g, primary.b, isDark ? 0.24 : 0.16)
-    readonly property color syntaxString: isDark ? tertiaryContainer : primary
+    readonly property color syntaxString: readable(isDark ? tertiaryContainer : primary)
     readonly property color syntaxNumber: isDark ? secondaryContainerFg : primary
-    readonly property color syntaxKeyword: primary
+    readonly property color syntaxKeyword: accentText
     readonly property color danger: isDark ? "#e8a191" : "#a33d2a"
     readonly property color dangerContainer: isDark ? "#4d211a" : "#f5ded6"
     readonly property color dangerFg: isDark ? "#690005" : "#ffffff"

@@ -5907,6 +5907,11 @@ fn classify_pkexec_exit(code: Option<i32>) -> Option<&'static str> {
     }
 }
 
+/// What a key profile got from the password prompt: its passphrase.
+fn typed_for_key(pass: &str, entered: bool) -> Option<String> {
+    (entered && !pass.is_empty()).then(|| pass.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -6174,9 +6179,4 @@ mod tests {
         assert!(classify_pkexec_exit(Some(1)).is_some());
         assert!(classify_pkexec_exit(None).is_some());
     }
-}
-
-/// What a key profile got from the password prompt: its passphrase.
-fn typed_for_key(pass: &str, entered: bool) -> Option<String> {
-    (entered && !pass.is_empty()).then(|| pass.to_string())
 }

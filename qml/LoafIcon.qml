@@ -15,7 +15,7 @@ Item {
     // Each icon is a single PUA glyph; duotone renders base (codepoint) + overlay (codepoint+1).
 
     readonly property string primaryGlyph: (typeof theme !== "undefined" && theme.glyphs[name]) || "\ue230"
-    readonly property bool isDuotone: (typeof theme !== "undefined" && (weight || theme.phosphorWeight) === "duotone")
+    readonly property bool isDuotone: (typeof theme !== "undefined" && theme.iconWeightFor(weight) === "duotone")
     readonly property string fontFamily: (typeof theme !== "undefined" && theme.iconFontFor) ? theme.iconFontFor(weight) : "Phosphor"
 
     Text {

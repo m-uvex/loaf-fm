@@ -3257,9 +3257,8 @@ Item {
 
                     property var shelfItems: modelData.items || []
                     readonly property bool overflows: shelfStrip.contentWidth > shelfStrip.width + 4
-                    readonly property bool hasDirs: shelfItems.some(function (i) { return i.is_dir; })
                     readonly property string shelfTitle: (modelData.name || "").length > 0 ? modelData.name
-                        : (hasDirs ? qsTr("Library") : qsTr("Other files"))
+                        : qsTr("Library")
 
                     function scrollBy(dir) {
                         var target = shelfStrip.contentX + dir * shelfStrip.width * 0.8;
@@ -3318,7 +3317,7 @@ Item {
 
                             LoafIcon {
                                 anchors.centerIn: parent
-                                name: shelfRow.hasDirs || (modelData.name || "").length > 0 ? "game-controller" : "file"
+                                name: "game-controller"
                                 size: 20
                                 color: theme.secondaryContainerFg
                             }

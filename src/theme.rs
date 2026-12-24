@@ -246,6 +246,30 @@ fn ensure_contrast(text_hex: &str, bg_hex: &str, min_contrast: f32, prefer_light
     to_hex(hsl_to_rgb((h, s * 0.5, fallback_l)))
 }
 
+/// Keep a container on its own side of the theme. Some palettes (Material's
+/// expressive and content schemes) give a pale container in dark mode or a deep
+/// one in light mode, but Loaf puts the normal text colour on containers.
+fn tame_container(container_hex: &str, text_hex: &str, dark: bool) -> String {
+    const MIN_CONTRAST: f32 = 6.0;
+    let (Some(rgb), Some(text)) = (parse_hex(container_hex), parse_hex(text_hex)) else {
+        return container_hex.to_string();
+    };
+    if contrast_ratio(rgb, text) >= MIN_CONTRAST {
+        return container_hex.to_string();
+    }
+    // A pale colour's saturation turns garish once it is darkened.
+    let (h, s, l) = rgb_to_hsl(rgb);
+    let s = s.min(if dark { 0.32 } else { 0.6 });
+    let mut l = l;
+    loop {
+        l += if dark { -0.01 } else { 0.01 };
+        let candidate = hsl_to_rgb((h, s, l));
+        if contrast_ratio(candidate, text) >= MIN_CONTRAST || !(0.05..=0.97).contains(&l) {
+            return to_hex(candidate);
+        }
+    }
+}
+
 fn str_from<'a>(obj: &'a serde_json::Map<String, serde_json::Value>, key: &str) -> Option<&'a str> {
     obj.get(key).and_then(|v| v.as_str())
 }
@@ -550,6 +574,12 @@ pub fn normalize_wallpaper_colors(content: &str) -> String {
 
     let dark_text = ensure_contrast(raw_dark_text, &dark_surf, 9.0, true);
     let dark_muted = ensure_contrast(&raw_dark_muted, &dark_surf, 4.5, true);
+    let dark_container = tame_container(&dark_container, &dark_text, true);
+    let dark_sec_container = tame_container(&dark_sec_container, &dark_text, true);
+    let dark_tertiary_container = tame_container(&dark_tertiary_container, &dark_text, true);
+    let dark_on_container = ensure_contrast(&dark_on_container, &dark_container, 4.5, true);
+    let dark_on_sec_container =
+        ensure_contrast(&dark_on_sec_container, &dark_sec_container, 4.5, true);
 
     let dark_outline = if source_is_light {
         to_hex(hsl_to_rgb((tint_h, 0.10, 0.56)))
@@ -807,6 +837,12 @@ pub fn normalize_wallpaper_colors(content: &str) -> String {
 
     let light_text = ensure_contrast(&raw_light_text, &light_surf, 9.0, false);
     let light_muted = ensure_contrast(&raw_light_muted, &light_surf, 4.5, false);
+    let light_container = tame_container(&light_container, &light_text, false);
+    let light_sec_container = tame_container(&light_sec_container, &light_text, false);
+    let light_tertiary_container = tame_container(&light_tertiary_container, &light_text, false);
+    let light_on_container = ensure_contrast(&light_on_container, &light_container, 4.5, false);
+    let light_on_sec_container =
+        ensure_contrast(&light_on_sec_container, &light_sec_container, 4.5, false);
 
     let light_outline = if source_is_light {
         val.get("outline")
@@ -1719,6 +1755,53 @@ mod tests {
             "surface hue {h:.0} should follow accent hue {primary_h:.0}: {surface}"
         );
         assert!(s >= 0.10, "surface should carry accent chroma: {surface}");
+    }
+
+    #[test]
+    fn containers_stay_readable_in_every_palette() {
+        let check = |json: &str| {
+            let out: serde_json::Value =
+                serde_json::from_str(&normalize_wallpaper_colors(json)).unwrap();
+            for mode in ["dark", "light"] {
+                let get = |k: &str| parse_hex(out[mode][k].as_str().unwrap()).unwrap();
+                for c in [
+                    "primary_container",
+                    "secondary_container",
+                    "tertiary_container",
+                ] {
+                    let ratio = contrast_ratio(get(c), get("on_surface"));
+                    assert!(ratio >= 4.5, "{mode} {c} {ratio} from {json}");
+                }
+                for c in ["primary_container", "secondary_container"] {
+                    let ratio = contrast_ratio(get(c), get(&format!("on_{c}")));
+                    assert!(ratio >= 4.4, "{mode} on_{c} {ratio} from {json}");
+                }
+            }
+            out
+        };
+        // An expressive scheme: pale tertiary container in dark mode.
+        let out = check(
+            r##"{"background":"#0e0e12","surface_container":"#19191f","primary":"#c5c2ee",
+            "primary_container":"#504e74","on_primary_container":"#e4e0ff",
+            "secondary_container":"#3b394d","on_secondary_container":"#c0bcd5",
+            "tertiary_container":"#fbcffa","on_surface":"#e7e4f0"}"##,
+        );
+        assert_eq!(out["dark"]["primary_container"], "#504e74");
+        assert_ne!(out["dark"]["tertiary_container"], "#fbcffa");
+
+        for hue in (0..360).step_by(15) {
+            for l in [0.1, 0.35, 0.5, 0.65, 0.9] {
+                for (bg, text) in [("#101014", "#e6e2ea"), ("#fbf8ff", "#1c1b20")] {
+                    let c = to_hex(hsl_to_rgb((hue as f32, 0.9, l)));
+                    check(&format!(
+                        r##"{{"background":"{bg}","primary":"{c}","primary_container":"{c}",
+                        "on_primary_container":"{c}","secondary_container":"{c}",
+                        "on_secondary_container":"{c}","tertiary_container":"{c}",
+                        "on_surface":"{text}"}}"##
+                    ));
+                }
+            }
+        }
     }
 
     #[test]

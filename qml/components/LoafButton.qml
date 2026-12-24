@@ -120,9 +120,9 @@ Item {
         anchors.fill: parent
         radius: root.cornerRadius
         color: "transparent"
-        border.width: root.activeFocus ? 2 : 0
+        border.width: 2
         border.color: theme.primary
-        visible: root.activeFocus
+        visible: nativeBridge.keyboardNav && root.activeFocus
     }
 
     RowLayout {

@@ -282,7 +282,7 @@ Item {
                             height: 44
                             radius: theme.scaledRadius(tabMouse.pressed ? 14 : 22)
                             Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                            color: tabMouse.pressed ? theme.secondaryContainer
+                            color: tabMouse.pressed && !tabItem.isCurrent ? theme.secondaryContainer
                                 : ((tabItem.isHovered && !tabItem.isCurrent) ? theme.hoverOverlay : "transparent")
                             // Fade in only; drop instantly so it never overlaps the travelling highlight.
                             Behavior on color { enabled: theme.animate && tabItem.isHovered && !tabItem.isCurrent; ColorAnimation { duration: theme.durationFast } }

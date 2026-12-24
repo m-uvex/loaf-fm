@@ -758,11 +758,13 @@ Rectangle {
             radius: theme.scaledRadius(mouse.pressed ? 14 : 22)
             Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
             color: btn.dropHover ? theme.primaryContainer
+                : (btn.selected ? "transparent"
                 : (mouse.pressed ? theme.secondaryContainer
-                : (mouse.containsMouse && !btn.selected ? theme.hoverOverlay : "transparent"))
-            border.width: btn.dropHover || btn.activeFocus ? 2 : 0
+                : (mouse.containsMouse ? theme.hoverOverlay : "transparent")))
+            border.width: btn.dropHover || (nativeBridge.keyboardNav && btn.activeFocus) ? 2 : 0
             border.color: theme.primary
-            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+            // The travelling highlight takes over a selected row, so its own fill drops at once.
+            Behavior on color { enabled: theme.animate && !btn.selected; ColorAnimation { duration: theme.durationFast } }
             Behavior on width { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         }
 
