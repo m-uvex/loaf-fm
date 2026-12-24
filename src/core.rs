@@ -376,6 +376,8 @@ pub mod qobject {
             paths_json: &QString,
         );
         #[qinvokable]
+        fn embedded_shell(self: &LoafCore) -> QString;
+        #[qinvokable]
         fn open_terminal(self: Pin<&mut LoafCore>, dir: &QString);
         #[qinvokable]
         fn open_as_admin(
@@ -3340,6 +3342,12 @@ impl qobject::LoafCore {
                     .to_string()),
             );
         }
+    }
+
+    pub fn embedded_shell(&self) -> QString {
+        util::which("fish")
+            .map(|path| q(&path.to_string_lossy()))
+            .unwrap_or_default()
     }
 
     pub fn open_terminal(mut self: Pin<&mut Self>, dir: &QString) {

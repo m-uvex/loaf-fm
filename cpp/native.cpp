@@ -28,6 +28,8 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
+#include <QTemporaryDir>
 #include <QGuiApplication>
 #include <QImage>
 #include <QImageReader>
@@ -349,6 +351,21 @@ bool LoafNative::fileExists(const QString &path) const
 QString LoafNative::canonicalPath(const QString &path) const
 {
     return QFileInfo(path).canonicalFilePath();
+}
+
+// Only the generated filename enters the fish binding. Folder names are data.
+QString LoafNative::terminalTarget(const QString &path) const
+{
+    if (isAdmin() || !path.startsWith('/') || !isDirectory(path))
+        return {};
+    static QTemporaryDir dir(QStringLiteral("/tmp/loaf-terminal-XXXXXX"));
+    if (!dir.isValid())
+        return {};
+    QSaveFile file(dir.filePath(QStringLiteral("cwd")));
+    const auto data = path.toUtf8() + '\0';
+    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit())
+        return {};
+    return file.fileName();
 }
 
 bool LoafNative::isDirectory(const QString &path) const
