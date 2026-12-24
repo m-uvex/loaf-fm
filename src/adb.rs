@@ -5,6 +5,7 @@
 //! the MTP views and operations. Only the transport differs: the calls in
 //! `native` that would go to KDE's MTP daemon come here for these devices.
 
+use crate::device_page::{Battery, State, Storage};
 use crate::util;
 use std::path::Path;
 use std::process::Command;
@@ -146,6 +147,87 @@ pub fn devices() -> Vec<Device> {
         }
     }
     list
+}
+
+/// The device root of a phone, as a location.
+pub fn root(serial: &str) -> Option<crate::mtp::Location> {
+    let hex: String = udi(serial).bytes().map(|b| format!("{b:02x}")).collect();
+    crate::mtp::Location::parse(&format!("mtp://loaf/{hex}/"))
+}
+
+pub fn state(serial: &str) -> State {
+    if adb().is_none() || !(server_running() || usb_debug_device_present()) {
+        return State::Unplugged;
+    }
+    let mut cmd = Command::new(adb().unwrap_or_default());
+    cmd.args(["devices", "-l"]);
+    let (_, out, _) = util::run_capture(cmd, None);
+    match parse_devices(&out)
+        .iter()
+        .find(|(s, _)| s == serial)
+        .map(|(_, state)| state.as_str())
+    {
+        Some("device") => State::Online,
+        Some("unauthorized") => State::Unauthorized,
+        Some("connecting" | "authorizing") => State::Connecting,
+        Some(_) => State::Offline,
+        None => State::Unplugged,
+    }
+}
+
+pub fn battery(serial: &str) -> Option<Battery> {
+    parse_battery(&shell(serial, "dumpsys battery").ok()?)
+}
+
+/// `dumpsys battery`: status 2 is charging, 5 is full on the charger.
+fn parse_battery(out: &str) -> Option<Battery> {
+    let value = |key: &str| {
+        out.lines().find_map(|l| {
+            let (k, v) = l.trim().split_once(':')?;
+            (k == key).then(|| v.trim())
+        })
+    };
+    Some(Battery {
+        level: value("level")?.parse::<u8>().ok()?.min(100),
+        charging: matches!(value("status"), Some("2" | "5")),
+    })
+}
+
+/// Size of the phone's own storage and any memory cards.
+pub fn storages(serial: &str) -> Vec<Storage> {
+    let out = shell(serial, "df -k /sdcard /storage/* 2>/dev/null; true").unwrap_or_default();
+    parse_df(&out)
+}
+
+/// `df -k` lines: filesystem, 1K blocks, used, available, use%, mount point.
+fn parse_df(out: &str) -> Vec<Storage> {
+    let mut found: Vec<Storage> = Vec::new();
+    for line in out.lines() {
+        let f: Vec<&str> = line.split_whitespace().collect();
+        let [_, total, _, free, _, mount] = f[..] else {
+            continue;
+        };
+        let (Ok(total), Ok(free)) = (total.parse::<u64>(), free.parse::<u64>()) else {
+            continue;
+        };
+        let name = if mount == "/sdcard" || mount.starts_with("/storage/emulated") {
+            INTERNAL
+        } else if let Some(card) = mount.strip_prefix("/storage/").filter(|c| *c != "self") {
+            card
+        } else {
+            continue;
+        };
+        if total == 0 || found.iter().any(|s| s.name == name) {
+            continue;
+        }
+        found.push(Storage {
+            name: name.to_string(),
+            total: total * 1024,
+            // Blocks Android keeps for itself count as used: they aren't free.
+            used: total.saturating_sub(free) * 1024,
+        });
+    }
+    found
 }
 
 /// Where a location points on the phone, or None at the device root.
@@ -331,6 +413,33 @@ mod tests {
                 ("ZY22".to_string(), "unauthorized".to_string())
             ]
         );
+    }
+
+    #[test]
+    fn reads_battery() {
+        let out = "Current Battery Service state:\n  AC powered: false\n  USB powered: true\n  status: 2\n  level: 73\n  scale: 100\n";
+        assert_eq!(
+            parse_battery(out),
+            Some(Battery {
+                level: 73,
+                charging: true
+            })
+        );
+        assert_eq!(parse_battery(""), None);
+    }
+
+    #[test]
+    fn reads_storage_sizes() {
+        let out = "Filesystem 1K-blocks Used Available Use% Mounted on\n\
+/dev/fuse 1000 300 600 34% /storage/emulated\n\
+/dev/fuse 1000 300 600 34% /storage/emulated\n\
+/dev/fuse 500 100 400 20% /storage/1A2B-3C4D\n\
+tmpfs 90 0 90 0% /storage/self\n";
+        let found = parse_df(out);
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].name, INTERNAL);
+        assert_eq!((found[0].total, found[0].used), (1000 * 1024, 400 * 1024));
+        assert_eq!(found[1].name, "1A2B-3C4D");
     }
 
     #[test]

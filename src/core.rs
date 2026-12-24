@@ -57,6 +57,12 @@ pub mod qobject {
         );
         #[qsignal]
         fn mtp_preview_ready(self: Pin<&mut LoafCore>, path: QString);
+        /// A device page's connections and battery, for the `device` it asked about.
+        #[qsignal]
+        fn device_status_ready(self: Pin<&mut LoafCore>, device: QString, json: QString);
+        /// A device page's storage, folders and newest files.
+        #[qsignal]
+        fn device_content_ready(self: Pin<&mut LoafCore>, device: QString, json: QString);
         /// Syncthing state for the folder holding `path` (`{}` when not synced).
         /// LocalSend devices found on the network, as `[{id, name, type}]`.
         #[qsignal]
@@ -205,6 +211,8 @@ pub mod qobject {
         fn complete_path(self: &LoafCore, text: &QString, show_hidden: bool) -> QString;
         #[qinvokable]
         fn load_drives(self: Pin<&mut LoafCore>);
+        #[qinvokable]
+        fn load_device_page(self: Pin<&mut LoafCore>, drive_json: &QString, with_content: bool);
         #[qinvokable]
         fn mount_drive(self: Pin<&mut LoafCore>, device: &QString);
         #[qinvokable]
@@ -1781,6 +1789,33 @@ impl qobject::LoafCore {
                     core.as_mut().set_flash_targets_json(q(&flash_targets_json));
                 }
             });
+        });
+    }
+
+    /// Reads what a device's page shows, given its sidebar entry: always the
+    /// connections, and the slower part (folders, newest files) on request.
+    pub fn load_device_page(self: Pin<&mut Self>, drive_json: &QString, with_content: bool) {
+        let Ok(device) =
+            serde_json::from_str::<crate::device_page::DeviceRef>(&drive_json.to_string())
+        else {
+            return;
+        };
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let key = device.device.clone();
+            let Some(status) = crate::device_page::status(&device) else {
+                return;
+            };
+            let json = serde_json::to_string(&status).unwrap_or_else(|_| "{}".into());
+            let shown = key.clone();
+            let _ = thread
+                .queue(move |mut core| core.as_mut().device_status_ready(q(&shown), q(&json)));
+            if with_content {
+                let content = crate::device_page::content(&device, &status);
+                let json = serde_json::to_string(&content).unwrap_or_else(|_| "{}".into());
+                let _ = thread
+                    .queue(move |mut core| core.as_mut().device_content_ready(q(&key), q(&json)));
+            }
         });
     }
 

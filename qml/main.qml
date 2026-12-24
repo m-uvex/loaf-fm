@@ -14,6 +14,7 @@ ApplicationWindow {
     title: (nativeBridge.isAdmin ? qsTr("[Administrator] ") : "") + "Loaf - " + (activeView === "settings"
         ? qsTr("Settings")
         : activeView === "pc" ? (core.pc_name || core.hostname || qsTr("This PC"))
+        : activeView === "device" ? deviceTitle
         : (engine.is_searching_everywhere ? qsTr("Search") : engine.current_dir_name))
     color: theme.windowBackground
     font.family: theme.defaultFontFamily
@@ -26,11 +27,16 @@ ApplicationWindow {
     // Mirror the whole layout for right-to-left languages.
     LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
-    property string activeView: "files" // "files", "settings", "pc"
+    property string activeView: "files" // "files", "settings", "pc", "device"
     // Settings and This PC are created the first time they're shown.
     property bool settingsOpened: false
     property bool pcOpened: false
     readonly property var pcView: pcLoader.item
+    property bool deviceOpened: false
+    // Sidebar entry of the phone on the device page, kept after it goes away
+    // so the page can still say which one it was.
+    property var pageDevice: ({})
+    readonly property string deviceTitle: theme.resolveRustMessage(pageDevice.name || "") || qsTr("Device")
     property int settingsTab: 0
     property bool isEditingPath: false
     property bool keyboardNavActive: false
@@ -375,6 +381,7 @@ ApplicationWindow {
         if (activeView === "settings") { settingsUnloadTimer.stop(); settingsOpened = true; }
         else if (settingsOpened) settingsUnloadTimer.restart();
         if (activeView === "pc") pcOpened = true;
+        else if (activeView === "device") deviceOpened = true;
         else if (activeView === "files") searchRow.syncSearchBox();
         if (pendingMountDevice.length > 0 && activeView !== pendingMountView)
             cancelDriveOpen();
@@ -551,7 +558,7 @@ ApplicationWindow {
     function openBatchRename(items) { batchRenameLoader.active = true; batchRenameLoader.item.showFor(items); }
     function openConflictDialog(conflicts, paths, dest, mode, fromCut) { conflictDialogLoader.active = true; conflictDialogLoader.item.showFor(conflicts, paths, dest, mode, fromCut); }
 
-    readonly property bool isAuxView: activeView === "settings" || activeView === "pc"
+    readonly property bool isAuxView: activeView === "settings" || activeView === "pc" || activeView === "device"
     readonly property bool anyModalOpen: !!(inputModalLoader.item && inputModalLoader.item.visible)
         || !!(propsDialog && propsDialog.visible) || !!(conflictDialog && conflictDialog.visible)
         || !!(passwordModalLoader.item && passwordModalLoader.item.visible)
@@ -680,6 +687,11 @@ ApplicationWindow {
             core.load_drives();
             core.refresh_frequent_dirs();
             core.refresh_smb_discovery();
+            return;
+        }
+        if (window.activeView === "device") {
+            if (deviceLoader.item)
+                deviceLoader.item.refresh();
             return;
         }
         if (window.activeView !== "files") {
@@ -1021,7 +1033,10 @@ ApplicationWindow {
             t.title = qsTr("Settings");
         else if (window.activeView === "pc")
             t.title = core.pc_name || core.hostname || qsTr("This PC");
-        else
+        else if (window.activeView === "device") {
+            t.title = window.deviceTitle;
+            t.device = window.pageDevice;
+        } else
             t.title = engine.current_dir_name;
     }
 
@@ -1051,7 +1066,10 @@ ApplicationWindow {
             window.activeView = "settings";
         else if (t.view === "pc")
             window.activeView = "pc";
-        else
+        else if (t.view === "device" && t.device) {
+            window.pageDevice = window.liveDevice(t.device) || t.device;
+            window.activeView = "device";
+        } else
             showFiles();
     }
 
@@ -1107,7 +1125,7 @@ ApplicationWindow {
         if (tabIndex < 0 || tabIndex >= tabs.length)
             return "";
         if (tabIndex === currentTab) {
-            if (activeView === "settings" || activeView === "pc")
+            if (window.isAuxView)
                 return "";
             if (splitRight && splitView && pane1Loader.item) {
                 var rEngine = pane1Loader.item.engine;
@@ -1123,7 +1141,7 @@ ApplicationWindow {
             return (lk === "dir" || lk === "mtp") ? lEngine.current_path : "";
         }
         var t = tabs[tabIndex];
-        if (!t || t.view === "settings" || t.view === "pc")
+        if (!t || t.view === "settings" || t.view === "pc" || t.view === "device")
             return "";
         var paneIdx = (splitRight && t.split) ? 1 : 0;
         var stateStr = (t.states && t.states.length > paneIdx) ? t.states[paneIdx] : "";
@@ -1215,6 +1233,50 @@ ApplicationWindow {
         }
         activeView = "pc";
         markCurrentTab("pc", core.pc_name || core.hostname || qsTr("This PC"));
+    }
+
+    function isDeviceDrive(d) {
+        return !!d && (d.provider === "mtp" || d.provider === "kdeconnect" || d.provider === "nectarlink");
+    }
+
+    // The current sidebar entry of a device seen before. The entry's address
+    // changes with the way the phone is connected (cable in, Wi-Fi off), so
+    // any connection both have in common counts.
+    function liveDevice(device) {
+        var drives = [];
+        try { drives = JSON.parse(core.drives_json || "[]"); } catch (e) {}
+        var routes = (device.routes || []).map(String);
+        var shared = null;
+        for (var i = 0; i < drives.length; ++i) {
+            if (!isDeviceDrive(drives[i]))
+                continue;
+            if (drives[i].device === device.device)
+                return drives[i];
+            if (!shared && (drives[i].routes || []).some(function(r) { return routes.indexOf(String(r)) >= 0; }))
+                shared = drives[i];
+        }
+        return shared;
+    }
+
+    function openDevicePage(d, inNewTab) {
+        window.cancelDriveOpen();
+        if (activeView === "device" && pageDevice.device === d.device && !inNewTab)
+            return;
+        if (inNewTab) {
+            newTab("");
+        } else {
+            for (var p = 0; p < tabs.length; ++p) {
+                if (p !== currentTab && tabs[p] && tabs[p].view === "device"
+                        && tabs[p].device && tabs[p].device.device === d.device) {
+                    switchTab(p);
+                    return;
+                }
+            }
+        }
+        pageDevice = d;
+        activeView = "device";
+        tabs[currentTab].device = d;
+        markCurrentTab("device", deviceTitle);
     }
 
     function openSettings() {
@@ -1695,6 +1757,8 @@ ApplicationWindow {
     LoafCore {
         id: core
         onDrives_jsonChanged: {
+            if (window.activeView === "device")
+                window.pageDevice = window.liveDevice(window.pageDevice) || window.pageDevice;
             if (window.pendingMountDevice.length > 0) {
                 var drives = JSON.parse(core.drives_json || "[]");
                 var present = drives.some(function(d) {
@@ -1862,6 +1926,7 @@ ApplicationWindow {
 
     function startEditingPath() {
         pathInput.text = window.activeView === "pc" ? "pc://"
+            : window.activeView === "device" ? ""
             : (window.activeView === "settings" ? window.settingsUrl()
             : ((engine.location_kind === "dir" || engine.location_kind === "mtp" || engine.location_kind === "archive")
                 ? engine.current_path : ""));
@@ -1937,7 +2002,7 @@ ApplicationWindow {
                 readonly property bool showBack: theme.toolbarOperations !== "hidden"
                 readonly property bool showForward: theme.toolbarOperations === "always"
                     || (theme.toolbarOperations === "auto" && canForward)
-                readonly property bool showRefresh: window.activeView === "files" || window.activeView === "pc"
+                readonly property bool showRefresh: window.activeView !== "settings"
                 readonly property int actionCount: (showBack ? 1 : 0) + (showForward ? 1 : 0) + (showRefresh ? 1 : 0)
                 visible: actionCount > 0
                 Layout.preferredWidth: actionCount === 1 ? 44 : (36 * actionCount + 10)
@@ -2074,6 +2139,7 @@ ApplicationWindow {
                     LoafIcon {
                         name: window.activeView === "pc"
                             ? (core.device_type === "laptop" ? "laptop" : "desktop")
+                            : window.activeView === "device" ? (window.pageDevice.icon || "device-mobile")
                             : (window.activeView === "settings"
                                 ? "gear"
                                 : (engine.location_kind === "search" ? "magnifying-glass" : "folder"))
@@ -2121,6 +2187,7 @@ ApplicationWindow {
                         Layout.fillHeight: true
                         text: window.activeView === "pc"
                             ? "pc://"
+                            : window.activeView === "device" ? window.deviceTitle
                             : (window.activeView === "settings"
                                 ? window.settingsUrl()
                                 : ((engine.location_kind === "dir" || engine.location_kind === "archive" || engine.location_kind === "mtp")
@@ -2307,14 +2374,16 @@ ApplicationWindow {
                             anchors.centerIn: parent
                             spacing: 6
                             LoafIcon {
-                                visible: window.activeView === "pc"
-                                name: core.device_type === "laptop" ? "laptop" : "desktop"
+                                visible: window.activeView === "pc" || window.activeView === "device"
+                                name: window.activeView === "device" ? (window.pageDevice.icon || "device-mobile")
+                                    : core.device_type === "laptop" ? "laptop" : "desktop"
                                 size: 15
                                 color: theme.secondaryContainerFg
                             }
                             Text {
                                 text: window.activeView === "pc"
                                     ? (core.pc_name || core.hostname || qsTr("This PC"))
+                                    : window.activeView === "device" ? window.deviceTitle
                                     : window.settingsTabName()
                                 color: theme.secondaryContainerFg
                                 font.pixelSize: theme.fs(12)
@@ -2379,7 +2448,7 @@ ApplicationWindow {
                         }
 
                         onTextChanged: {
-                            if (window.activeView === "pc")
+                            if (window.activeView === "pc" || (window.activeView === "device" && text.length > 0))
                                 window.showFiles();
                             if (window.activeView !== "files")
                                 return;
@@ -2698,6 +2767,8 @@ ApplicationWindow {
                         return "settings";
                     if (window.activeView === "pc")
                         return "pc";
+                    if (window.activeView === "device")
+                        return "device:" + window.pageDevice.device;
                     var kind = engine.location_kind;
                     if (kind === "trash" || kind === "recent" || kind === "starred")
                         return kind;
@@ -2773,7 +2844,10 @@ ApplicationWindow {
                         engine.set_path(place.path);
                 }
                 onDriveClicked: function(drive, inNewTab) {
-                    window.openDrive(drive, inNewTab);
+                    if (window.isDeviceDrive(drive))
+                        window.openDevicePage(drive, inNewTab);
+                    else
+                        window.openDrive(drive, inNewTab);
                 }
                 onDriveMenuRequested: function(drive, x, y) {
                     window.openDriveContextMenu(drive, x, y);
@@ -2939,7 +3013,7 @@ ApplicationWindow {
                             : !!(window.tabs[index] && window.tabs[index].split)
 
                         readonly property string leftName: current
-                            ? (window.activeView === "settings" ? qsTr("Settings") : (window.activeView === "pc" ? (core.pc_name || core.hostname || qsTr("This PC")) : pane0.engine.current_dir_name))
+                            ? (window.activeView === "settings" ? qsTr("Settings") : (window.activeView === "pc" ? (core.pc_name || core.hostname || qsTr("This PC")) : window.activeView === "device" ? window.deviceTitle : pane0.engine.current_dir_name))
                             : (window.tabs[index] && window.tabs[index].view === "pc"
                                 ? (core.pc_name || core.hostname || qsTr("This PC"))
                                 : (window.tabs[index] ? (window.tabs[index].title || qsTr("Tab")) : ""))
@@ -3044,9 +3118,10 @@ ApplicationWindow {
 
                             LoafIcon {
                                 name: tabDelegate.current
-                                    ? (window.activeView === "settings" ? "gear" : (window.activeView === "pc" ? "desktop" : (tabDelegate.isSplit ? "columns" : "folder")))
+                                    ? (window.activeView === "settings" ? "gear" : (window.activeView === "pc" ? "desktop" : window.activeView === "device" ? (window.pageDevice.icon || "device-mobile") : (tabDelegate.isSplit ? "columns" : "folder")))
                                     : (window.tabs[tabDelegate.index] && window.tabs[tabDelegate.index].view === "settings" ? "gear"
                                         : (window.tabs[tabDelegate.index] && window.tabs[tabDelegate.index].view === "pc" ? "desktop"
+                                            : window.tabs[tabDelegate.index] && window.tabs[tabDelegate.index].view === "device" ? "device-mobile"
                                             : (tabDelegate.isSplit ? "columns" : "folder")))
                                 size: 14
                                 color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMuted
@@ -3250,6 +3325,26 @@ ApplicationWindow {
                             active: window.pcOpened
                             sourceComponent: PCView {
                                 id: pcView
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: theme.radiusXl
+                        color: theme.backdropSurface(theme.surfaceContainerLow)
+                        clip: true
+                        visible: opacity > 0.01
+                        opacity: window.activeView === "device" ? 1.0 : 0.0
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+                        Loader {
+                            id: deviceLoader
+                            anchors.fill: parent
+                            anchors.margins: 22
+                            active: window.deviceOpened
+                            sourceComponent: DeviceView {
+                                drive: window.pageDevice
                             }
                         }
                     }

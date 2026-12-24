@@ -9,6 +9,7 @@ pub mod btrfs;
 #[allow(clippy::too_many_arguments)]
 pub mod core;
 pub mod custom_icons;
+pub mod device_page;
 pub mod disk_usage;
 pub mod drives;
 pub mod fsops;

@@ -1,5 +1,6 @@
 //! KDE Connect integration: list paired devices, mount SFTP, share files.
 
+use crate::device_page::{Battery, State};
 use crate::drives::Drive;
 use crate::message::{Message, MessageKey};
 use crate::util;
@@ -103,7 +104,7 @@ fn device_type(id: &str) -> String {
     dbus_get_string(id, "type").unwrap_or_else(|| "phone".to_string())
 }
 
-fn mount_point(id: &str) -> Option<String> {
+pub fn mount_point(id: &str) -> Option<String> {
     let out = run_kdeconnect(&["-d", id, "--get-mount-point"]).ok()?;
     let p = out.lines().map(str::trim).find(|l| !l.is_empty())?;
     let path = Path::new(p);
@@ -178,6 +179,53 @@ fn paired_from_daemon() -> Option<Vec<(String, String, bool)>> {
         out.push((id, name, online));
     }
     Some(out)
+}
+
+/// Where a device stands with the daemon.
+pub fn state(id: &str) -> State {
+    match paired_from_daemon() {
+        Some(paired) => match paired.into_iter().find(|(pid, _, _)| pid == id) {
+            Some((_, _, true)) => State::Online,
+            Some(_) => State::Offline,
+            None => State::Unpaired,
+        },
+        // `list_paired` falls back to the command line tool the same way.
+        None if list_reachable().iter().any(|d| d.id == id) => State::Online,
+        None => State::Closed,
+    }
+}
+
+/// Battery as the phone last reported it; None until it has.
+pub fn battery(id: &str) -> Option<Battery> {
+    if !is_device_id(id) {
+        return None;
+    }
+    let mut cmd = Command::new(util::which("gdbus")?);
+    cmd.args([
+        "call",
+        "--session",
+        "--dest",
+        "org.kde.kdeconnect",
+        "--object-path",
+        &format!("/modules/kdeconnect/devices/{id}/battery"),
+        "--method",
+        "org.freedesktop.DBus.Properties.GetAll",
+        "org.kde.kdeconnect.device.battery",
+    ]);
+    let (ok, out, _) = util::run_capture(cmd, None);
+    ok.then(|| parse_battery(&out)).flatten()
+}
+
+/// `({'charge': <84>, 'isCharging': <true>},)`; the charge is -1 while unknown.
+fn parse_battery(out: &str) -> Option<Battery> {
+    let value = |key: &str| {
+        let rest = out.split_once(&format!("'{key}': <"))?.1;
+        Some(rest.split_once('>')?.0.trim())
+    };
+    Some(Battery {
+        level: value("charge")?.parse::<u8>().ok()?.min(100),
+        charging: value("isCharging") == Some("true"),
+    })
 }
 
 static NAMES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
@@ -430,6 +478,22 @@ mod tests {
             vec!["a1", "Pixel 9", "b2", "Bob's tab"]
         );
         assert!(quoted_strings("(@as [],)").is_empty());
+    }
+
+    #[test]
+    fn reads_battery_properties() {
+        assert_eq!(
+            parse_battery("({'charge': <84>, 'isCharging': <true>},)"),
+            Some(Battery {
+                level: 84,
+                charging: true
+            })
+        );
+        assert_eq!(
+            parse_battery("({'charge': <-1>, 'isCharging': <false>},)"),
+            None
+        );
+        assert_eq!(parse_battery("(@a{sv} {},)"), None);
     }
 
     #[test]
