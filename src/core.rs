@@ -4352,6 +4352,7 @@ impl qobject::LoafCore {
                 );
             }
             let built = archive::compress(&staging.join(&name), &items, &fmt, &pass, &|| {
+                op.wait_if_paused();
                 op.cancelled()
             })
             .and_then(|()| {
@@ -4410,7 +4411,11 @@ impl qobject::LoafCore {
             .text(file_name(&arch))
             .to_string();
         self.spawn_op("extract", title, move |op| {
-            match extract_safely(&arch, &parent, into_subfolder, &pass, op.id, &|| op.cancelled()) {
+            let stop = || {
+                op.wait_if_paused();
+                op.cancelled()
+            };
+            match extract_safely(&arch, &parent, into_subfolder, &pass, op.id, &stop) {
                 Ok((created, failed)) => {
                     let mut o = match failed {
                         None => Outcome::ok(Message::key(MessageKey::OutcomeExtracted).text(file_name(&arch)).to_string()),

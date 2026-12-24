@@ -48,6 +48,7 @@ pub mod trash;
 pub mod util;
 pub mod watcher;
 pub mod xdg;
+mod zipfile;
 
 use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QUrl};
 use std::os::unix::net::UnixStream;

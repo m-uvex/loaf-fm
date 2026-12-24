@@ -16,6 +16,7 @@ serde_json = "1.0"
 libc = "0.2"
 strum = { version = "0.26", features = ["derive"] }
 qrcode = { version = "0.15.0", default-features = false }
+zip = { version = "9.10.1", default-features = false, features = ["deflate", "aes-crypto"] }
 
 [build-dependencies]
 cxx-qt-build = "0.10.0"
