@@ -71,6 +71,7 @@ public:
     Q_INVOKABLE void respondPicker(const QString &handle, uint code, const QString &resultsJson);
     Q_INVOKABLE void cancelPicker(const QString &handle);
     Q_INVOKABLE bool fileExists(const QString &path) const;
+    Q_INVOKABLE QString canonicalPath(const QString &path) const;
     Q_INVOKABLE bool isDirectory(const QString &path) const;
     Q_INVOKABLE bool isWritable(const QString &path) const;
     // Makes a picker window transient for the caller's window on X11

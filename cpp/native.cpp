@@ -346,6 +346,11 @@ bool LoafNative::fileExists(const QString &path) const
 {
     return QFileInfo::exists(path);
 }
+QString LoafNative::canonicalPath(const QString &path) const
+{
+    return QFileInfo(path).canonicalFilePath();
+}
+
 bool LoafNative::isDirectory(const QString &path) const
 {
     return QFileInfo(path).isDir();
