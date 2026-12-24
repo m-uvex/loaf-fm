@@ -30,6 +30,8 @@ Item {
     property var value
     property string label: ""
     property bool iconOnly: false
+    // Selects nothing, instead of the first segment, when no value matches.
+    property bool allowNone: false
 
     signal selected(var value)
 
@@ -84,7 +86,7 @@ Item {
             if (opts[i] && opts[i].value === root.value)
                 return i;
         }
-        return 0;
+        return allowNone ? -1 : 0;
     }
 
     RowLayout {

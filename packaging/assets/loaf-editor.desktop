@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Loaf Editor
+Comment=View and edit files in Loaf
+GenericName=File Viewer and Editor
+Exec=loaf --edit %F
+Icon=loaf
+Terminal=false
+Type=Application
+StartupNotify=true
+Categories=Utility;TextEditor;Viewer;
+MimeType=text/plain;text/markdown;text/html;text/css;text/csv;text/xml;text/x-c;text/x-c++;text/x-csrc;text/x-c++src;text/x-chdr;text/x-c++hdr;text/x-java;text/x-python;text/x-script.python;text/rust;text/x-go;text/x-lua;text/x-makefile;text/x-cmake;text/x-log;text/x-patch;text/x-qml;text/x-readme;text/x-tex;text/javascript;application/javascript;application/json;application/toml;application/x-yaml;application/yaml;application/xml;application/x-shellscript;application/x-php;application/x-ruby;application/x-perl;application/x-desktop;application/pdf;application/epub+zip;image/png;image/jpeg;image/gif;image/bmp;image/webp;image/avif;image/svg+xml;image/vnd.microsoft.icon;video/mp4;video/webm;video/x-matroska;video/quicktime;video/x-msvideo;video/mpeg;audio/mpeg;audio/flac;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/mp4;audio/aac;audio/x-wav;audio/vnd.wave;font/ttf;font/otf;font/woff;font/woff2;font/collection;
+Keywords=text;editor;code;markdown;pdf;image;video;audio;viewer;annotate;crop;

@@ -1,6 +1,8 @@
 #include "loaf/native.h"
 #include "loaf/portal.h"
 #include "loaf/thumbnails.h"
+#include "loaf/highlighter.h"
+#include "loaf/annotations.h"
 #include "m3shapes/material_shape.h"
 #include "m3shapes/morph.h"
 #include "m3shapes/shapes.h"
@@ -952,6 +954,8 @@ private:
 void setup_engine(QQmlApplicationEngine &engine, const rust::Vec<rust::String> &paths, rust::Str mode)
 {
     qmlRegisterType<m3shapes::MaterialShape>("M3Shapes", 1, 0, "MaterialShape");
+    qmlRegisterType<LoafSyntaxHighlighter>("LoafEditor", 1, 0, "SyntaxHighlighter");
+    qmlRegisterType<AnnotationCanvas>("LoafEditor", 1, 0, "AnnotationCanvas");
     engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
     for (const char *p : {"/usr/lib/x86_64-linux-gnu/qt6/qml", "/usr/lib/qt6/qml", "/usr/lib64/qt6/qml"}) {
         if (QDir(QString::fromLatin1(p)).exists()) {
@@ -1085,6 +1089,11 @@ rust::String mime_comment_for(rust::Str mime)
 {
     static QMimeDatabase db;
     return toRust(db.mimeTypeForName(toQString(mime)).comment());
+}
+
+QString LoafNative::saveImage(const QString &src, const QString &dest, const QString &spec) const
+{
+    return saveEditedImage(src, dest, spec);
 }
 
 rust::String image_dimensions(rust::Str path)

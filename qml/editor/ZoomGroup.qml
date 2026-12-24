@@ -1,0 +1,23 @@
+import QtQuick
+import QtQuick.Layouts
+import app.loaf
+
+// Zoom out / percentage (click to reset) / zoom in, in one pill.
+ToolGroup {
+    id: root
+    property real zoom: 1
+    signal zoomOut()
+    signal zoomIn()
+    signal reset()
+    TopIconButton { iconName: "minus"; accessibleName: qsTr("Zoom Out"); onClicked: root.zoomOut() }
+    Text {
+        Layout.minimumWidth: 44
+        horizontalAlignment: Text.AlignHCenter
+        text: Math.round(root.zoom * 100) + "%"
+        color: theme.textMain
+        font.pixelSize: theme.fs(12)
+        font.weight: Font.Medium
+        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.reset() }
+    }
+    TopIconButton { iconName: "plus"; accessibleName: qsTr("Zoom In"); onClicked: root.zoomIn() }
+}

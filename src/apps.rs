@@ -181,6 +181,14 @@ pub fn invalidate() {
     *lock(&APPS) = None;
 }
 
+/// Loaf's own desktop entries (file manager and editor, any package).
+pub fn is_loaf(id: &str) -> bool {
+    matches!(
+        id.trim_end_matches(".desktop"),
+        "loaf" | "loaf-editor" | "io.github.m_uvex.loaf" | "io.github.m_uvex.loaf.editor"
+    )
+}
+
 pub fn find(id: &str) -> Option<DesktopApp> {
     let id = id.strip_suffix(".desktop").unwrap_or(id);
     all().into_iter().find(|a| a.id == id)

@@ -425,6 +425,96 @@ pub mod qobject {
         fn request_quick_look(self: Pin<&mut LoafCore>, path: &QString);
         #[qinvokable]
         fn document_page(self: &LoafCore, path: &QString, page: i32, width: i32) -> QString;
+        /// Editor tabs: whole file + metadata as JSON (see editor::OpenedFile).
+        #[qinvokable]
+        fn editor_open(self: &LoafCore, path: &QString) -> QString;
+        /// Editor tabs: saves text; `expected_mtime` is the string from
+        /// editor_open / the last save. Returns editor::SaveResult JSON.
+        #[qinvokable]
+        fn editor_save(
+            self: &LoafCore,
+            path: &QString,
+            text: &QString,
+            line_ending: &QString,
+            expected_mtime: &QString,
+            force: bool,
+        ) -> QString;
+        /// Editor tabs: current modification time as a string ("0" if gone).
+        #[qinvokable]
+        fn editor_mtime(self: &LoafCore, path: &QString) -> QString;
+        /// What a file opens as inside Loaf ("text", "pdf", "video", ...),
+        /// or "" when Loaf can't show it.
+        #[qinvokable]
+        fn editor_kind(self: &LoafCore, path: &QString) -> QString;
+
+        /// Icon details of a file as JSON, the same ones the file list uses.
+        #[qinvokable]
+        fn file_icon(self: &LoafCore, path: &QString) -> QString;
+        /// Opens a file in a new Loaf window, as an editor or viewer.
+        #[qinvokable]
+        fn open_file_window(self: &LoafCore, path: &QString);
+        /// EPUB reader: the book's chapters as JSON (unpacks into the cache).
+        #[qinvokable]
+        fn epub_open(self: &LoafCore, path: &QString) -> QString;
+        /// One EPUB chapter's body as rich text.
+        #[qinvokable]
+        fn epub_chapter(self: &LoafCore, path: &QString) -> QString;
+        /// Copies a font into ~/.local/share/fonts; "" or an error.
+        #[qinvokable]
+        fn install_font(self: &LoafCore, path: &QString) -> QString;
+        /// PDF tab: writes `src` with its edits (see pdfedit::PageEdit) to
+        /// `dest`. Returns an error message, empty on success.
+        #[qinvokable]
+        fn save_pdf(
+            self: &LoafCore,
+            src: &QString,
+            dest: &QString,
+            edits_json: &QString,
+        ) -> QString;
+        /// PDF tab: what a page has that can be edited, as JSON. "" until
+        /// it is read.
+        #[qinvokable]
+        fn pdf_page_info(self: &LoafCore, path: &QString, page: i32) -> QString;
+        /// PDF tab: a picture of a page with its elements edited, like
+        /// document_page. "" until it is drawn.
+        #[qinvokable]
+        fn pdf_preview(
+            self: &LoafCore,
+            path: &QString,
+            page: i32,
+            elements_json: &QString,
+            width: i32,
+        ) -> QString;
+        /// A free "<name> (edited).<ext>" path next to `path`.
+        #[qinvokable]
+        fn edited_name(self: &LoafCore, path: &QString, ext: &QString) -> QString;
+        /// Audio editing: the waveform picture's path (drawn in background).
+        #[qinvokable]
+        fn audio_waveform(self: &LoafCore, path: &QString, color: &QString) -> QString;
+        /// Opens a file in its default app, or the next best one when that
+        /// is Loaf itself.
+        #[qinvokable]
+        fn open_outside(self: Pin<&mut LoafCore>, path: &QString);
+        /// Markdown as a JSON list of blocks for MarkdownView.
+        #[qinvokable]
+        fn markdown_blocks(self: &LoafCore, text: &QString, options_json: &QString) -> QString;
+        /// Video tab: length, size and whether it has sound, as JSON.
+        #[qinvokable]
+        fn video_probe(self: &LoafCore, path: &QString) -> QString;
+        /// Starts making timeline frames; returns their folder.
+        #[qinvokable]
+        fn video_thumbs(self: &LoafCore, path: &QString, count: i32, duration_ms: f64) -> QString;
+        /// Where an export of this video goes by default.
+        #[qinvokable]
+        fn video_export_name(self: &LoafCore, path: &QString) -> QString;
+        /// Exports the edited timeline (clips JSON) to `dest` as an operation.
+        #[qinvokable]
+        fn export_video(
+            self: Pin<&mut LoafCore>,
+            path: &QString,
+            clips_json: &QString,
+            dest: &QString,
+        );
         #[qinvokable]
         fn preview_mtp(self: Pin<&mut LoafCore>, path: &QString);
         #[qinvokable]
@@ -1238,7 +1328,8 @@ impl qobject::LoafCore {
                 } else {
                     -1.0
                 };
-                let is_byte_op = total > 0 && op.kind != "delete" && op.kind != "trash";
+                let is_byte_op =
+                    total > 0 && op.kind != "delete" && op.kind != "trash" && op.kind != "video";
                 let (speed_text, eta_text) = if is_byte_op {
                     let now_ms = op.started.elapsed().as_millis() as u64;
                     let mut st = util::lock(&op.speed);
@@ -1262,10 +1353,18 @@ impl qobject::LoafCore {
                         0
                     };
                     (format_speed(bps), format_eta(eta_secs))
+                } else if op.kind == "video" && done > 0 && total > done {
+                    // Video export: done/total are milliseconds of output.
+                    let elapsed = op.started.elapsed().as_secs_f64();
+                    let eta = (elapsed * (total - done) as f64 / done as f64).ceil() as u64;
+                    (String::new(), format_eta(eta))
                 } else {
                     (String::new(), String::new())
                 };
-                let detail = if is_byte_op {
+                let clock = |ms: u64| format!("{}:{:02}", ms / 60_000, (ms / 1000) % 60);
+                let detail = if op.kind == "video" && total > 0 {
+                    format!("{} / {}", clock(done), clock(total))
+                } else if is_byte_op {
                     Message::key(MessageKey::OpDetailProgress)
                         .text(util::format_size(done))
                         .text(util::format_size(total))
@@ -3618,6 +3717,208 @@ impl qobject::LoafCore {
             width.max(320) as u32,
         );
         q(&p)
+    }
+
+    pub fn editor_open(&self, path: &QString) -> QString {
+        let o = crate::editor::open(Path::new(&path.to_string()));
+        // mtime travels as a string: QML numbers are doubles.
+        let mut v = serde_json::to_value(&o).unwrap_or_default();
+        v["mtime_ns"] = serde_json::Value::String(o.mtime_ns.to_string());
+        q(&v.to_string())
+    }
+
+    pub fn editor_save(
+        &self,
+        path: &QString,
+        text: &QString,
+        line_ending: &QString,
+        expected_mtime: &QString,
+        force: bool,
+    ) -> QString {
+        let r = crate::editor::save(
+            Path::new(&path.to_string()),
+            &text.to_string(),
+            &line_ending.to_string(),
+            expected_mtime.to_string().parse().unwrap_or(0),
+            force,
+        );
+        let mut v = serde_json::to_value(&r).unwrap_or_default();
+        v["mtime_ns"] = serde_json::Value::String(r.mtime_ns.to_string());
+        q(&v.to_string())
+    }
+
+    pub fn editor_mtime(&self, path: &QString) -> QString {
+        q(&crate::editor::stat_mtime(Path::new(&path.to_string())).to_string())
+    }
+
+    pub fn editor_kind(&self, path: &QString) -> QString {
+        q(crate::editor::openable_kind(Path::new(&path.to_string())))
+    }
+
+    pub fn file_icon(&self, path: &QString) -> QString {
+        q(&crate::pane::file_icon_json(Path::new(&path.to_string())))
+    }
+
+    pub fn epub_open(&self, path: &QString) -> QString {
+        q(
+            &serde_json::to_string(&crate::epub::open(Path::new(&path.to_string())))
+                .unwrap_or_else(|_| "{}".into()),
+        )
+    }
+
+    pub fn video_probe(&self, path: &QString) -> QString {
+        q(
+            &serde_json::to_string(&crate::video::probe(Path::new(&path.to_string())))
+                .unwrap_or_else(|_| "{}".into()),
+        )
+    }
+
+    pub fn video_thumbs(&self, path: &QString, count: i32, duration_ms: f64) -> QString {
+        let dir = crate::video::thumbs(
+            Path::new(&path.to_string()),
+            count.clamp(1, 200) as u32,
+            duration_ms,
+        );
+        q(&dir.to_string_lossy())
+    }
+
+    pub fn video_export_name(&self, path: &QString) -> QString {
+        q(&crate::video::export_name(Path::new(&path.to_string())).to_string_lossy())
+    }
+
+    pub fn export_video(
+        self: Pin<&mut Self>,
+        path: &QString,
+        clips_json: &QString,
+        dest: &QString,
+    ) {
+        let src = PathBuf::from(path.to_string());
+        let dest = PathBuf::from(dest.to_string());
+        let clips: Vec<crate::video::Clip> =
+            serde_json::from_str(&clips_json.to_string()).unwrap_or_default();
+        let title = format!("Exporting {}", file_name(&dest));
+        self.spawn_op("video", title, move |op| {
+            let total = crate::video::total_ms(&clips).max(1.0);
+            op.total.store(total as u64, Ordering::Relaxed);
+            *util::lock(&op.current) = file_name(&dest);
+            let res = crate::video::export(
+                &src,
+                &clips,
+                &dest,
+                &|done| {
+                    op.done
+                        .store(done.clamp(0.0, total) as u64, Ordering::Relaxed);
+                    op.publish_soon();
+                },
+                &|| op.cancelled(),
+            );
+            match res {
+                Ok(()) => {
+                    let mut o = Outcome::ok(format!("Saved {}", file_name(&dest)));
+                    o.result = serde_json::json!({ "path": dest.to_string_lossy() });
+                    o
+                }
+                Err(e) => Outcome::err(e),
+            }
+        });
+    }
+
+    pub fn markdown_blocks(&self, text: &QString, options_json: &QString) -> QString {
+        let options: crate::markdown::Options =
+            serde_json::from_str(&options_json.to_string()).unwrap_or_default();
+        let blocks = crate::markdown::blocks(&text.to_string(), &options);
+        q(&serde_json::to_string(&blocks).unwrap_or_else(|_| "[]".into()))
+    }
+
+    pub fn save_pdf(&self, src: &QString, dest: &QString, edits_json: &QString) -> QString {
+        let res = crate::pdfedit::save(
+            Path::new(&src.to_string()),
+            Path::new(&dest.to_string()),
+            &edits_json.to_string(),
+        );
+        q(&res.err().unwrap_or_default())
+    }
+
+    pub fn pdf_page_info(&self, path: &QString, page: i32) -> QString {
+        q(&crate::pdfedit::page_info(
+            Path::new(&path.to_string()),
+            page.max(1) as u32,
+        ))
+    }
+
+    pub fn pdf_preview(
+        &self,
+        path: &QString,
+        page: i32,
+        elements_json: &QString,
+        width: i32,
+    ) -> QString {
+        let (path, page) = (path.to_string(), page.max(1) as u32);
+        let width = width.max(320) as u32;
+        match crate::pdfedit::preview(Path::new(&path), page, &elements_json.to_string()).as_str() {
+            "" => QString::default(),
+            "!" => q(&info::document_page(Path::new(&path), page, width)),
+            copy => q(&info::document_page(Path::new(copy), 1, width)),
+        }
+    }
+
+    pub fn edited_name(&self, path: &QString, ext: &QString) -> QString {
+        q(
+            &crate::editor::edited_name(Path::new(&path.to_string()), &ext.to_string())
+                .to_string_lossy(),
+        )
+    }
+
+    pub fn audio_waveform(&self, path: &QString, color: &QString) -> QString {
+        q(
+            &crate::video::waveform(Path::new(&path.to_string()), &color.to_string())
+                .to_string_lossy(),
+        )
+    }
+
+    pub fn open_outside(self: Pin<&mut Self>, path: &QString) {
+        let p = PathBuf::from(path.to_string());
+        let mime = native::mime_type(&p, true);
+        let app = apps::default_for(&mime)
+            .into_iter()
+            .chain(apps::for_mime(&mime))
+            .find(|a| !apps::is_loaf(&a.id));
+        match app {
+            Some(app) => self.open_with_app(&q(&serde_json::json!([p]).to_string()), &q(&app.id)),
+            None => self.notify(
+                q("info"),
+                q("No other app is installed for this kind of file."),
+            ),
+        }
+    }
+
+    pub fn install_font(&self, path: &QString) -> QString {
+        let src = PathBuf::from(path.to_string());
+        let dir = util::data_home().join("fonts");
+        let res = std::fs::create_dir_all(&dir)
+            .and_then(|_| std::fs::copy(&src, dir.join(src.file_name().unwrap_or_default())));
+        match res {
+            Ok(_) => {
+                if let Some(fc) = util::which("fc-cache") {
+                    let mut c = std::process::Command::new(fc);
+                    c.arg("-f").arg(&dir);
+                    let _ = util::spawn_detached(c);
+                }
+                q("")
+            }
+            Err(e) => q(&e.to_string()),
+        }
+    }
+
+    pub fn epub_chapter(&self, path: &QString) -> QString {
+        q(&crate::epub::chapter_html(Path::new(&path.to_string())))
+    }
+
+    pub fn open_file_window(&self, path: &QString) {
+        let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("loaf"));
+        let mut cmd = std::process::Command::new(exe);
+        cmd.args(["--new-window", "--edit"]).arg(path.to_string());
+        let _ = util::spawn_detached(cmd);
     }
 
     pub fn get_item_info(&self, path: &QString) -> QString {

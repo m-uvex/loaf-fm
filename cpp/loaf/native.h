@@ -103,6 +103,8 @@ public:
     Q_INVOKABLE QStringList systemFontFamilies() const;
     Q_INVOKABLE QStringList monospaceFontFamilies() const;
     Q_INVOKABLE void computeChecksums(const QString &path);
+    // Image tab: applies markup, crop and rotation. Returns an error or "".
+    Q_INVOKABLE QString saveImage(const QString &src, const QString &dest, const QString &spec) const;
 
 Q_SIGNALS:
     void scrollStrengthChanged();

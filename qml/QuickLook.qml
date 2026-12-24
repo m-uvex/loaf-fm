@@ -113,6 +113,9 @@ LoafPopup {
     property real resizeStartHeight: 0
     // Rendered once per open so scrolling never re-runs the highlighter.
     property string previewHtml: ""
+    // Line numbers, apart from the code so copying leaves them out.
+    property string previewGutter: ""
+    property string previewMarkdown: ""
     property var previewProperties: []
 
     readonly property bool fixedMode: theme.quickLookMode === "fixed"
@@ -130,6 +133,31 @@ LoafPopup {
     readonly property bool isPlayableMedia: isVideo || isGif || isAudio
     readonly property bool isFolder: info.kind === "folder"
     readonly property bool isDocument: info.kind === "document"
+    // Zoom for images, documents and text; 1 fits the window.
+    property real zoom: 1
+    readonly property bool zoomable: info.kind === "image" || hasThumb || isDocument || info.kind === "text"
+    readonly property bool pointerInside: zoomHover.hovered
+    readonly property Flickable zoomView: isDocument ? docList : (info.kind === "text" ? null : imageFlick)
+    function zoomBy(factor, mx, my) {
+        var old = zoom;
+        var next = Math.max(info.kind === "text" ? 0.5 : 1, Math.min(8, old * factor));
+        if (Math.abs(next - 1) < 0.04) next = 1;
+        if (next === old) return;
+        var v = zoomView;
+        if (!v) { zoom = next; return; }
+        if (mx === undefined) { mx = v.width / 2; my = v.height / 2; }
+        // Pages scale but the gaps between them don't.
+        var row = isDocument ? Math.max(0, docList.indexAt(1, v.contentY + my)) : 0;
+        var gap = row * (isDocument ? docList.spacing : 0);
+        var x = (v.contentX + mx) * next / old - mx;
+        var y = (v.contentY - v.originY + my - gap) * next / old + gap - my;
+        zoom = next;
+        if (isDocument) docList.forceLayout();
+        v.contentX = Math.max(0, Math.min(v.contentWidth - v.width, x));
+        v.contentY = v.originY + Math.max(0, Math.min(v.contentHeight - v.height, y));
+    }
+    function resetZoom() { zoomBy(1 / zoom); }
+    onSourcePathChanged: zoom = 1
     property int documentPageMode: 1
     property int docTick: 0
     property real docPageAspect: 0.707
@@ -437,6 +465,8 @@ LoafPopup {
         stopMedia();
         imageFailed = false;
         previewHtml = "";
+        previewGutter = "";
+        previewMarkdown = "";
         previewProperties = [];
         info = ({});
         mediaAspect = 16 / 9;
@@ -899,76 +929,6 @@ LoafPopup {
         return out;
     }
 
-    function escapeForMd(text) {
-        var s = String(text);
-        s = s.replace(/&(?!(?:amp|lt|gt|quot|nbsp|#\d+|#x[0-9a-fA-F]+);)/g, "&amp;");
-        // Allow HTML tags through, but escape stray angle brackets.
-        s = s.replace(/<(?!\/?[A-Za-z][A-Za-z0-9-]*(?:\s[^>]*)?\/?>)/g, "&lt;");
-        return s;
-    }
-
-    function mdInline(text) {
-        var out = escapeForMd(text);
-        out = out.replace(/!\[\[([^\]|#]+)(#[^\]|]+)?(?:\|([^\]]+))?\]\]/g, function(_, target, anchor, alias) {
-            var name = alias || (target + (anchor || ""));
-            return "<font color=\"" + theme.primary + "\">" + escapeHtml(name) + "</font>";
-        });
-        out = out.replace(/\[\[([^\]|#]+)(#[^\]|]+)?(?:\|([^\]]+))?\]\]/g, function(_, target, anchor, alias) {
-            var name = alias || (target + (anchor || ""));
-            var href = "obsidian://" + encodeURIComponent(String(target)) + (anchor ? encodeURIComponent(String(anchor)) : "");
-            return "<a href=\"" + href + "\" style=\"color:" + theme.primary + "; text-decoration:underline;\">" + escapeHtml(name) + "</a>";
-        });
-        out = out.replace(/`([^`\n]+)`/g, function(_, code) {
-            return "<font face=\"" + theme.monoFont + "\" color=\"" + theme.primary + "\">" + escapeHtml(code) + "</font>";
-        });
-        out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function(_, alt) {
-            return "<font color=\"" + theme.textMuted + "\">[" + escapeHtml(alt || "image") + "]</font>";
-        });
-        out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function(_, label, url) {
-            var safeUrl = escapeHtml(url);
-            return "<a href=\"" + safeUrl + "\" style=\"color:" + theme.primary + "; text-decoration:underline;\">" + escapeForMd(label) + "</a>";
-        });
-        out = out.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
-        out = out.replace(/__([^_\n]+)__/g, "<b>$1</b>");
-        out = out.replace(/~~([^~\n]+)~~/g, "<s>$1</s>");
-        out = out.replace(/==([^=\n]+)==/g, "<font color=\"" + theme.primary + "\"><u>$1</u></font>");
-        out = out.replace(/(^|[^\*])\*([^*\n]+)\*(?!\*)/g, "$1<i>$2</i>");
-        out = out.replace(/(^|[^_])_([^_\n]+)_(?!_)/g, "$1<i>$2</i>");
-        out = out.replace(/(^|[\s(])#([A-Za-z0-9_\-\/]+)/g, "$1<font color=\"" + theme.secondary + "\">#$2</font>");
-        return out;
-    }
-
-    function mdHeadingSize(level) {
-        var sizes = [24, 20, 17, 15, 14, 13];
-        var idx = Math.max(1, Math.min(6, level)) - 1;
-        return theme.fs(sizes[idx]);
-    }
-
-    function mdTableRow(line) {
-        var cells = String(line).trim();
-        if (cells.charAt(0) === "|") cells = cells.substring(1);
-        if (cells.charAt(cells.length - 1) === "|") cells = cells.substring(0, cells.length - 1);
-        return cells.split("|").map(function(c) { return c.trim(); });
-    }
-
-    function mdIsTableSep(line) {
-        var trimmed = String(line).trim();
-        if (trimmed.indexOf("|") === -1 || trimmed.indexOf("-") === -1) return false;
-        var cells = mdTableRow(trimmed);
-        if (cells.length === 0) return false;
-        var ok = 0;
-        for (var i = 0; i < cells.length; i++) {
-            if (/^:?-+:?$/.test(cells[i]))
-                ok++;
-        }
-        return ok > 0 && ok === cells.length;
-    }
-
-    function mdIsTableLine(line) {
-        var t = String(line).trim();
-        return t.indexOf("|") !== -1;
-    }
-
     function parseFrontmatterLines(lines, from, to) {
         var props = [];
         var current = null;
@@ -1038,221 +998,6 @@ LoafPopup {
         };
     }
 
-    function renderMarkdown(src) {
-        var text = String(src).replace(/\r\n/g, "\n");
-        // Strip Obsidian comments.
-        text = text.replace(/%%[\s\S]*?%%/g, "");
-        var lines = text.split("\n");
-        var start = 0;
-        var html = "";
-        var inCode = false;
-        var codeLang = "";
-        var codeLines = [];
-        var inList = false;
-        var listType = "";
-
-        function closeList() {
-            if (!inList) return;
-            html += listType === "ol" ? "</ol>" : "</ul>";
-            inList = false;
-            listType = "";
-        }
-
-        function openList(type) {
-            if (inList && listType === type) return;
-            closeList();
-            listType = type;
-            inList = true;
-            html += type === "ol" ? "<ol style=\"margin-top:4px; margin-bottom:4px;\">" : "<ul style=\"margin-top:4px; margin-bottom:4px;\">";
-        }
-
-        function flushCode() {
-            var rendered = [];
-            for (var ci = 0; ci < codeLines.length; ci++) {
-                var cl = escapeHtml(codeLines[ci]);
-                var lead = cl.match(/^ */);
-                if (lead && lead[0].length > 0)
-                    cl = "&nbsp;".repeat(lead[0].length) + cl.substring(lead[0].length);
-                rendered.push(cl);
-            }
-            var langLabel = codeLang ? ("<tr><td bgcolor=\"" + theme.surfaceContainerHigh + "\" cellpadding=\"6\">"
-                + "<font color=\"" + theme.textMuted + "\" size=\"" + theme.fs(10) + "\" face=\"" + theme.monoFont + "\">"
-                + escapeHtml(codeLang) + "</font></td></tr>") : "";
-            html += "<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-top:6px; margin-bottom:8px;\">"
-                + langLabel
-                + "<tr><td bgcolor=\"" + theme.surfaceContainer + "\">"
-                + "<table width=\"100%\" cellpadding=\"10\" cellspacing=\"0\"><tr><td>"
-                + "<font face=\"" + theme.monoFont + "\" color=\"" + theme.textMain + "\" size=\"" + theme.fs(12) + "\">"
-                + rendered.join("<br>") + "</font></td></tr></table>"
-                + "</td></tr></table>";
-            codeLines = [];
-            codeLang = "";
-        }
-
-        for (var i = start; i < lines.length; ++i) {
-            var line = lines[i];
-            var trimmed = line.trim();
-
-            if (/^(```|~~~)/.test(trimmed)) {
-                if (inCode) {
-                    inCode = false;
-                    flushCode();
-                } else {
-                    closeList();
-                    inCode = true;
-                    codeLang = trimmed.replace(/^(```|~~~)\s*/, "");
-                    codeLines = [];
-                }
-                continue;
-            }
-            if (inCode) {
-                codeLines.push(line);
-                continue;
-            }
-
-            // Table
-            if (mdIsTableLine(trimmed) && i + 1 < lines.length && mdIsTableSep(lines[i + 1])) {
-                closeList();
-                var headers = mdTableRow(line);
-                i += 2; // skip header + separator
-                html += "<table cellpadding=\"5\" cellspacing=\"0\" border=\"1\" style=\"margin-top:6px; margin-bottom:6px;\">";
-                html += "<tr>";
-                for (var h = 0; h < headers.length; h++)
-                    html += "<th align=\"left\"><font color=\"" + theme.textMuted + "\"><b>" + mdInline(headers[h]) + "</b></font></th>";
-                html += "</tr>";
-                while (i < lines.length && mdIsTableLine(lines[i]) && !mdIsTableSep(lines[i])) {
-                    var row = mdTableRow(lines[i]);
-                    html += "<tr>";
-                    for (var c = 0; c < headers.length; c++) {
-                        var cell = c < row.length ? row[c] : "";
-                        html += "<td valign=\"top\"><font color=\"" + theme.textMain + "\">" + mdInline(cell) + "</font></td>";
-                    }
-                    html += "</tr>";
-                    i++;
-                }
-                i--;
-                html += "</table>";
-                continue;
-            }
-
-            if (trimmed.length === 0) {
-                closeList();
-                html += "<div style=\"margin-top:6px;\"></div>";
-                continue;
-            }
-
-            var heading = /^(#{1,6})\s+(.*)$/.exec(trimmed);
-            if (heading) {
-                closeList();
-                var level = heading[1].length;
-                var headingText = heading[2].replace(/\s+#+\s*$/, "");
-                html += "<div style=\"margin-top:" + (level <= 2 ? 10 : 6) + "px; margin-bottom:4px;\">"
-                    + "<font color=\"" + theme.primary + "\" size=\"" + mdHeadingSize(level) + "\"><b>"
-                    + mdInline(headingText) + "</b></font></div>";
-                continue;
-            }
-
-            if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
-                closeList();
-                html += "<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-top:10px; margin-bottom:10px;\">"
-                    + "<tr><td bgcolor=\"" + theme.outlineAlpha(theme.separator) + "\" height=\"1\">"
-                    + "<font size=\"1\">&nbsp;</font></td></tr></table>";
-                continue;
-            }
-
-            // Obsidian callout / blockquote
-            var quote = /^>\s?(.*)$/.exec(line);
-            if (quote) {
-                closeList();
-                var qtext = quote[1];
-                var callout = /^\[!([A-Za-z]+)\]([+-]?)\s*(.*)$/.exec(qtext.trim());
-                if (callout) {
-                    var kind = callout[1].toLowerCase();
-                    var title = callout[3] || (kind.charAt(0).toUpperCase() + kind.slice(1));
-                    var cColor = theme.primary;
-                    if (kind === "warning" || kind === "caution" || kind === "attention") cColor = theme.warning;
-                    if (kind === "danger" || kind === "error" || kind === "bug" || kind === "failure") cColor = theme.danger;
-                    if (kind === "success" || kind === "tip" || kind === "done" || kind === "check") cColor = theme.success;
-                    if (kind === "note" || kind === "info" || kind === "abstract" || kind === "summary" || kind === "tldr") cColor = theme.primary;
-                    if (kind === "example" || kind === "question" || kind === "quote") cColor = theme.secondary;
-                    html += "<table width=\"100%\" cellpadding=\"8\" cellspacing=\"0\" style=\"margin-top:6px; margin-bottom:6px;\"><tr>"
-                        + "<td width=\"4\" bgcolor=\"" + cColor + "\"></td>"
-                        + "<td bgcolor=\"" + theme.surfaceContainer + "\"><font color=\"" + cColor + "\"><b>" + escapeHtml(title) + "</b></font>";
-                    // consume following quote lines
-                    while (i + 1 < lines.length && /^>\s?/.test(lines[i + 1])) {
-                        i++;
-                        var nextQ = lines[i].replace(/^>\s?/, "");
-                        if (nextQ.trim().length === 0)
-                            html += "<div style=\"margin-top:4px;\"></div>";
-                        else
-                            html += "<div><font color=\"" + theme.textMain + "\">" + mdInline(nextQ) + "</font></div>";
-                    }
-                    html += "</td></tr></table>";
-                    continue;
-                }
-                var quoteLines = [mdInline(qtext)];
-                while (i + 1 < lines.length && /^>\s?/.test(lines[i + 1])) {
-                    i++;
-                    var nq = lines[i].replace(/^>\s?/, "");
-                    if (nq.trim().length === 0)
-                        quoteLines.push("");
-                    else
-                        quoteLines.push(mdInline(nq));
-                }
-                var quoteBody = "";
-                for (var qi = 0; qi < quoteLines.length; qi++) {
-                    if (quoteLines[qi].length === 0)
-                        quoteBody += "<div style=\"margin-top:4px;\"></div>";
-                    else
-                        quoteBody += "<div><font color=\"" + theme.textMuted + "\">" + quoteLines[qi] + "</font></div>";
-                }
-                html += "<table width=\"100%\" cellpadding=\"6\" cellspacing=\"0\" style=\"margin-top:4px; margin-bottom:4px;\"><tr>"
-                    + "<td width=\"3\" bgcolor=\"" + theme.outline + "\"></td>"
-                    + "<td>" + quoteBody + "</td></tr></table>";
-                continue;
-            }
-
-            // Task list
-            var task = /^(\s*)[-*+]\s+\[([ xX])\]\s+(.*)$/.exec(line);
-            if (task) {
-                openList("ul");
-                var checked = task[2].toLowerCase() === "x";
-                var box = checked ? "☑" : "☐";
-                var taskText = mdInline(task[3]);
-                if (checked)
-                    taskText = "<s><font color=\"" + theme.textMuted + "\">" + taskText + "</font></s>";
-                html += "<li><font color=\"" + (checked ? theme.success : theme.textMuted) + "\">" + box + "</font> " + taskText + "</li>";
-                continue;
-            }
-
-            // Unordered list
-            var bullet = /^(\s*)[-*+]\s+(.*)$/.exec(line);
-            if (bullet) {
-                openList("ul");
-                var indent = Math.floor(bullet[1].length / 2);
-                var pad = indent > 0 ? " style=\"margin-left:" + (indent * 14) + "px;\"" : "";
-                html += "<li" + pad + ">" + mdInline(bullet[2]) + "</li>";
-                continue;
-            }
-
-            // Ordered list
-            var ordered = /^(\s*)\d+[.)]\s+(.*)$/.exec(line);
-            if (ordered) {
-                openList("ol");
-                html += "<li>" + mdInline(ordered[2]) + "</li>";
-                continue;
-            }
-
-            closeList();
-            html += "<p style=\"margin-top:2px; margin-bottom:6px;\">" + mdInline(line) + "</p>";
-        }
-
-        closeList();
-        if (inCode)
-            flushCode();
-        return html;
-    }
-
     function splitHighlightedLines(html) {
         var parts = String(html).split("\n");
         var openTag = "";
@@ -1313,20 +1058,14 @@ LoafPopup {
             code.push("<font color=\"" + theme.textMuted + "\">preview truncated</font>");
         }
 
-        if (!showLineNumbers)
-            return "<pre style=\"margin:0; font-family:'" + theme.monoFont + "';\">"
-                + code.join("<br>") + "</pre>";
-
-        return "<table cellpadding=\"0\" cellspacing=\"0\">"
-            + "<tr>"
-            + "<td valign=\"top\" align=\"right\" style=\"padding-right:12px;\">"
-            + "<font color=\"" + theme.textMuted + "\" face=\"" + theme.monoFont + "\">" + gutter.join("<br>") + "</font></td>"
-            + "<td valign=\"top\">"
-            + "<font color=\"" + theme.textMain + "\" face=\"" + theme.monoFont + "\">" + code.join("<br>") + "</font></td>"
-            + "</tr></table>";
+        if (showLineNumbers)
+            previewGutter = "<div style=\"line-height:120%;\">" + gutter.join("<br>") + "</div>";
+        return "<div style=\"line-height:120%;\">" + code.join("<br>") + "</div>";
     }
 
     function buildPreviewHtml() {
+        previewGutter = "";
+        previewMarkdown = "";
         if (!info || (info.kind !== "text" && info.kind !== "archive")) {
             previewProperties = [];
             return "";
@@ -1335,7 +1074,8 @@ LoafPopup {
         if (info.language === "markdown") {
             var parsed = parseFrontmatter(text);
             previewProperties = parsed.properties || [];
-            return renderMarkdown(parsed.body);
+            previewMarkdown = parsed.body;
+            return "";
         }
         previewProperties = [];
         if (info.kind === "archive")
@@ -1403,6 +1143,23 @@ LoafPopup {
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onPressedChanged: if (pressed) quickLook.raiseToFront()
         }
+        HoverHandler { id: zoomHover }
+        PinchHandler {
+            target: null
+            enabled: quickLook.zoomable
+            property real last: 1
+            onActiveChanged: last = 1
+            onActiveScaleChanged: if (active) { quickLook.zoomBy(activeScale / last); last = activeScale; }
+        }
+        Connections {
+            target: typeof nativeBridge !== "undefined" ? nativeBridge : null
+            enabled: quickLook.visible && quickLook.zoomable && zoomHover.hovered
+            function onCtrlScroll(delta) {
+                var v = quickLook.zoomView;
+                var p = v ? contentColumn.mapToItem(v, zoomHover.point.position) : Qt.point(0, 0);
+                quickLook.zoomBy(delta > 0 ? 1.15 : 1 / 1.15, p.x, p.y);
+            }
+        }
 
         RowLayout {
             Layout.fillWidth: true
@@ -1455,6 +1212,15 @@ LoafPopup {
                 HoverHandler { cursorShape: quickLook.fixedMode ? Qt.ArrowCursor : Qt.SizeAllCursor }
             }
 
+            ZoomGroup {
+                visible: quickLook.zoomable
+                implicitHeight: 38
+                zoom: quickLook.zoom
+                onZoomOut: quickLook.zoomBy(0.8)
+                onZoomIn: quickLook.zoomBy(1.25)
+                onReset: quickLook.resetZoom()
+            }
+
             LoafSegmented {
                 visible: quickLook.isDocument
                 Layout.alignment: Qt.AlignVCenter
@@ -1504,20 +1270,34 @@ LoafPopup {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            Image {
-                id: quickLookImage
+            Flickable {
+                id: imageFlick
                 anchors.fill: parent
                 anchors.margins: 4
+                clip: true
+                contentWidth: width * quickLook.zoom
+                contentHeight: height * quickLook.zoom
+                interactive: quickLook.zoom > 1
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { policy: quickLook.zoom > 1 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
+                ScrollBar.horizontal: ScrollBar { policy: quickLook.zoom > 1 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
+
+            Image {
+                id: quickLookImage
+                width: imageFlick.contentWidth
+                height: imageFlick.contentHeight
                 source: quickLook.info.kind === "image"
                     ? ((quickLook.imageFailed && quickLook.info.thumb_id) ? ("image://thumb/" + quickLook.info.thumb_id) : (quickLook.info.image_url || ""))
                     : ((quickLook.info.kind === "thumbnail" || quickLook.info.kind === "media") && quickLook.info.thumb_id ? ("image://thumb/" + quickLook.info.thumb_id) : "")
-                sourceSize.width: 1024
-                sourceSize.height: 1024
+                sourceSize.width: 2560
+                sourceSize.height: 2560
+                mipmap: true
                 onStatusChanged: if (status === Image.Error && quickLook.info.kind === "image") quickLook.imageFailed = true
                 fillMode: Image.PreserveAspectFit
                 smooth: true
                 asynchronous: true
                 cache: true
+            }
             }
 
             Text {
@@ -1539,12 +1319,15 @@ LoafPopup {
             spacing: 12
             boundsBehavior: Flickable.StopAtBounds
             model: quickLook.isDocument ? Math.ceil((quickLook.info.page_count || 0) / quickLook.documentPageMode) : 0
+            contentWidth: width * quickLook.zoom
+            flickableDirection: Flickable.AutoFlickIfNeeded
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+            ScrollBar.horizontal: ScrollBar { policy: quickLook.zoom > 1 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
 
             delegate: Item {
                 required property int index
-                width: docList.width
-                height: docList.height
+                width: docList.width * quickLook.zoom
+                height: docList.height * quickLook.zoom
 
                 property int leftPage: index * quickLook.documentPageMode + 1
                 property int rightPage: leftPage + 1
@@ -1577,12 +1360,15 @@ LoafPopup {
                                 smooth: true
                                 asynchronous: true
                                 cache: true
-                                property int renderWidth: quickLook.documentPageMode === 2 ? 900 : 1200
+                                property int renderWidth: (quickLook.documentPageMode === 2 ? 900 : 1200) * Math.min(3, Math.ceil(quickLook.zoom))
                                 property string renderPath: {
                                     quickLook.docTick;
                                     return quickLook.isDocument ? core.document_page(quickLook.sourcePath, leftPage, renderWidth) : "";
                                 }
-                                source: renderPath.length > 0 ? ("file://" + renderPath) : ""
+                                property string lastPath: ""
+                                onRenderPathChanged: if (renderPath.length > 0) lastPath = renderPath
+                                Component.onCompleted: lastPath = renderPath
+                                source: lastPath.length > 0 ? ("file://" + lastPath) : ""
                                 onStatusChanged: {
                                     if (status === Image.Ready && implicitWidth > 0 && implicitHeight > 0 && !quickLook.docAspectLocked) {
                                         quickLook.docPageAspect = implicitWidth / implicitHeight;
@@ -1626,13 +1412,16 @@ LoafPopup {
                                 smooth: true
                                 asynchronous: true
                                 cache: true
-                                property int renderWidth: 900
+                                property int renderWidth: 900 * Math.min(3, Math.ceil(quickLook.zoom))
                                 property string renderPath: {
                                     quickLook.docTick;
                                     return (quickLook.isDocument && quickLook.documentPageMode === 2 && rightPage <= (quickLook.info.page_count || 0))
                                         ? core.document_page(quickLook.sourcePath, rightPage, renderWidth) : "";
                                 }
-                                source: renderPath.length > 0 ? ("file://" + renderPath) : ""
+                                property string lastPath: ""
+                                onRenderPathChanged: if (renderPath.length > 0) lastPath = renderPath
+                                Component.onCompleted: lastPath = renderPath
+                                source: lastPath.length > 0 ? ("file://" + lastPath) : ""
                             }
 
                             Rectangle {
@@ -1719,7 +1508,8 @@ LoafPopup {
                                 width: audioShape.width * 0.86
                                 height: width
                                 rotation: audioShape.rotation
-                                visible: quickLook.info.thumb_id !== undefined && quickLook.info.thumb_id !== ""
+                                // Tracks without a cover give a blank 1x1 picture.
+                                visible: audioCover.status === Image.Ready && audioCover.implicitWidth > 1
                                 layer.enabled: true
                                 layer.effect: OpacityMask {
                                     maskSource: MaterialShape {
@@ -1731,6 +1521,7 @@ LoafPopup {
                                 }
 
                                 Image {
+                                    id: audioCover
                                     anchors.fill: parent
                                     source: quickLook.info.thumb_id ? ("image://thumb/" + quickLook.info.thumb_id) : ""
                                     fillMode: Image.PreserveAspectCrop
@@ -2269,7 +2060,7 @@ LoafPopup {
                 id: contentCol
                 x: 12
                 y: 12
-                width: previewFlick.codeLike ? Math.max(previewFlick.width - 24, previewText.implicitWidth) : (previewFlick.width - 24)
+                width: previewFlick.codeLike ? Math.max(previewFlick.width - 24, previewText.implicitWidth + (gutterText.visible ? gutterText.implicitWidth + 12 : 0)) : (previewFlick.width - 24)
                 spacing: 10
 
                 Rectangle {
@@ -2424,22 +2215,54 @@ LoafPopup {
                     }
                 }
 
-                Text {
-                    id: previewText
-                    width: previewFlick.codeLike ? Math.max(parent.width, implicitWidth) : parent.width
-                    visible: quickLook.previewHtml.length > 0
-                    text: quickLook.previewHtml
-                    textFormat: Text.RichText
-                    color: theme.textMain
-                    font.pixelSize: theme.fs(13)
-                    font.family: previewFlick.codeLike ? theme.monoFont : theme.fontFamily
-                    wrapMode: previewFlick.codeLike ? Text.NoWrap : Text.Wrap
-                    lineHeight: quickLook.isMarkdown ? 1.35 : 1.2
-                    onLinkActivated: function(link) { quickLook.openLink(link) }
+                MarkdownView {
+                    id: markdownPreview
+                    visible: quickLook.isMarkdown
+                    width: parent.width
+                    text: visible ? quickLook.previewMarkdown : ""
+                    basePath: quickLook.sourcePath
+                    zoom: quickLook.zoom
+                    flick: previewFlick
+                    onLinkActivated: function(link) { quickLook.openLink(link); }
+                }
 
-                    HoverHandler {
-                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                        cursorShape: previewText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                // Text and code: selectable for copying, never editable.
+                Row {
+                    visible: quickLook.previewHtml.length > 0
+                    spacing: 12
+
+                    Text {
+                        id: gutterText
+                        visible: text.length > 0
+                        text: quickLook.previewGutter
+                        textFormat: Text.RichText
+                        horizontalAlignment: Text.AlignRight
+                        color: theme.textMuted
+                        font: previewText.font
+                    }
+
+                    TextEdit {
+                        id: previewText
+                        width: previewFlick.codeLike ? implicitWidth : contentCol.width
+                        text: quickLook.previewHtml
+                        readOnly: true
+                        selectByMouse: true
+                        textFormat: TextEdit.RichText
+                        color: theme.textMain
+                        selectionColor: theme.primaryContainer
+                        selectedTextColor: theme.primaryContainerFg
+                        font.pixelSize: Math.round(theme.fs(13) * quickLook.zoom)
+                        font.family: previewFlick.codeLike ? theme.monoFont : theme.fontFamily
+                        wrapMode: previewFlick.codeLike ? TextEdit.NoWrap : TextEdit.Wrap
+                        // Copies plain text: the colours belong to this theme.
+                        Keys.onShortcutOverride: function(e) { e.accepted = (e.matches(StandardKey.Copy) && selectedText.length > 0) || e.matches(StandardKey.SelectAll); }
+                        Keys.onPressed: function(e) {
+                            if (!e.matches(StandardKey.Copy) || selectedText.length === 0)
+                                return;
+                            nativeBridge.setClipboardText(getText(selectionStart, selectionEnd)
+                                .replace(/[\u2028\u2029]/g, "\n").replace(/\u00a0/g, " "));
+                            e.accepted = true;
+                        }
                     }
                 }
             }

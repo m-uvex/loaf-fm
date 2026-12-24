@@ -15,6 +15,7 @@ ApplicationWindow {
         ? qsTr("Settings")
         : activeView === "pc" ? (core.pc_name || core.hostname || qsTr("This PC"))
         : activeView === "device" ? deviceTitle
+        : activeView === "file" ? currentFileTitle()
         : (engine.is_searching_everywhere ? qsTr("Search") : engine.current_dir_name))
     color: theme.windowBackground
     font.family: theme.defaultFontFamily
@@ -27,7 +28,7 @@ ApplicationWindow {
     // Mirror the whole layout for right-to-left languages.
     LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
-    property string activeView: "files" // "files", "settings", "pc", "device"
+    property string activeView: "files" // "files", "settings", "pc", "device", "file"
     // Settings and This PC are created the first time they're shown.
     property bool settingsOpened: false
     property bool pcOpened: false
@@ -332,7 +333,7 @@ ApplicationWindow {
     property bool emptyingSearch: false
     readonly property bool searchMenuOpen: lazyVisible(searchSettingsMenuLoader)
     function searchTyped() {
-        if (activeView === "settings")
+        if (activeView === "settings" || activeView === "file")
             return;
         if (activeView === "pc" || activeView === "device") {
             // These pages have no files of their own to filter.
@@ -665,7 +666,7 @@ ApplicationWindow {
     function openBatchRename(items) { batchRenameLoader.active = true; batchRenameLoader.item.showFor(items); }
     function openConflictDialog(conflicts, paths, dest, mode, fromCut) { conflictDialogLoader.active = true; conflictDialogLoader.item.showFor(conflicts, paths, dest, mode, fromCut); }
 
-    readonly property bool isAuxView: activeView === "settings" || activeView === "pc" || activeView === "device"
+    readonly property bool isAuxView: activeView === "settings" || activeView === "pc" || activeView === "device" || activeView === "file"
     readonly property bool anyModalOpen: !!(inputModalLoader.item && inputModalLoader.item.visible)
         || !!(propsDialog && propsDialog.visible) || !!(conflictDialog && conflictDialog.visible)
         || !!(passwordModalLoader.item && passwordModalLoader.item.visible)
@@ -760,6 +761,8 @@ ApplicationWindow {
     function showFiles() {
         if (activeView === "files")
             return;
+        if (activeView === "file" && !leaveFileTab())
+            return;
         activeView = "files";
         // The tab has to forget it was a PC / Settings tab, otherwise the
         // sidebar keeps finding "the tab that shows This PC" and switching to
@@ -840,7 +843,7 @@ ApplicationWindow {
         function onPickerRequested(handle, spec) { window.openPicker(handle, spec); }
         function onPickerDismissed(handle) { window.closePicker(handle); }
         function onCtrlScroll(delta) {
-            if (window.activeView === "files")
+            if (window.activeView === "files" && !(quickLook && quickLook.visible && quickLook.pointerInside))
                 viewPrefs.zoom(delta);
         }
         function onSpacePressed() {
@@ -899,6 +902,33 @@ ApplicationWindow {
     }
 
 
+    // Whether Loaf is what opens this file: it can show it, and neither the
+    // setting nor the type's own default says otherwise.
+    function opensInLoaf(path) {
+        if (theme.openFilesMode !== "loaf" || core.editor_kind(path) === "")
+            return false;
+        return outsideTypes().indexOf(nativeBridge.mimeType(path)) < 0;
+    }
+    function outsideTypes() {
+        try {
+            return JSON.parse(theme.openFilesOutside) || [];
+        } catch (e) {
+            return [];
+        }
+    }
+    function setOpensInLoaf(path, on) {
+        var mime = nativeBridge.mimeType(path);
+        var types = outsideTypes().filter(function(t) { return t !== mime; });
+        if (on) {
+            theme.openFilesMode = "loaf";
+            toast("info", qsTr("Files like this now open in Loaf"));
+        } else {
+            types.push(mime);
+        }
+        theme.openFilesOutside = JSON.stringify(types);
+    }
+    function isLoafApp(app) { return /^(loaf|loaf-editor|io\.github\.m_uvex\.loaf(\.editor)?)(\.desktop)?$/.test(app.id); }
+
     // Opens an item from a view: folders navigate, archives open as
     // folders when browsing is enabled, files launch their app.
     function openItem(pane, item) {
@@ -928,6 +958,8 @@ ApplicationWindow {
             core.extract(item.path, true, "");
         } else if (theme.browseArchives && theme.archiveOpenAction === "browse" && core.is_archive_file(item.path)) {
             pane.engine.set_path("archive://" + item.path + "#");
+        } else if (pane.engine.location_kind !== "archive" && opensInLoaf(item.path)) {
+            window.openFileInTab(item.path);
         } else {
             core.open_item(item.path);
         }
@@ -1136,6 +1168,8 @@ ApplicationWindow {
         t.states = [pane0.engine.get_state(), splitView && pane1Loader.item ? pane1Loader.item.engine.get_state() : (t.states[1] || "")];
         t.split = splitView;
         t.active = activePane === pane0 ? 0 : 1;
+        if (window.activeView === "file")
+            return; // keeps its file name as the title
         if (window.activeView === "settings")
             t.title = qsTr("Settings");
         else if (window.activeView === "pc")
@@ -1173,6 +1207,8 @@ ApplicationWindow {
             window.activeView = "settings";
         else if (t.view === "pc")
             window.activeView = "pc";
+        else if (t.view === "file")
+            window.activeView = "file";
         else if (t.view === "device" && t.device) {
             window.pageDevice = window.liveDevice(t.device) || t.device;
             window.activeView = "device";
@@ -1248,7 +1284,7 @@ ApplicationWindow {
             return (lk === "dir" || lk === "mtp") ? lEngine.current_path : "";
         }
         var t = tabs[tabIndex];
-        if (!t || t.view === "settings" || t.view === "pc" || t.view === "device")
+        if (!t || t.view === "settings" || t.view === "pc" || t.view === "device" || t.view === "file")
             return "";
         var paneIdx = (splitRight && t.split) ? 1 : 0;
         var stateStr = (t.states && t.states.length > paneIdx) ? t.states[paneIdx] : "";
@@ -1415,7 +1451,178 @@ ApplicationWindow {
         newTab(path);
     }
 
+    // ---- File tabs (v0.6): files open in a Loaf tab as editors/viewers ----
+    // A file tab is a tab with view "file", a filePath and a fileId. Its pane
+    // state points at the file's folder, so leaving the file (Back) lands
+    // there. Each open file has one FileTabView in fileTabsRepeater, kept
+    // alive while the tab exists so undo history survives tab switches.
+    property int nextFileId: 1
+    // One row per tab, keyed so the strip can animate tabs opening, closing
+    // and moving. A plain count would rebuild every tab on each change.
+    property int nextTabUid: 1
+    ListModel { id: tabKeys }
+    onTabsChanged: syncTabKeys()
+    function syncTabKeys() {
+        var want = tabs.map(function(t) {
+            if (!t.uid)
+                t.uid = window.nextTabUid++;
+            return t.uid;
+        });
+        for (var i = tabKeys.count - 1; i >= 0; --i) {
+            if (want.indexOf(tabKeys.get(i).uid) < 0)
+                tabKeys.remove(i);
+        }
+        for (var j = 0; j < want.length; ++j) {
+            var at = -1;
+            for (var k = j; k < tabKeys.count && at < 0; ++k) {
+                if (tabKeys.get(k).uid === want[j])
+                    at = k;
+            }
+            if (at < 0)
+                tabKeys.insert(j, { uid: want[j] });
+            else if (at !== j)
+                tabKeys.move(at, j, 1);
+        }
+    }
+    function tabByUid(uid) {
+        for (var i = 0; i < tabs.length; ++i) {
+            if (tabs[i] && tabs[i].uid === uid)
+                return tabs[i];
+        }
+        return null;
+    }
+    property int fileDirtyRev: 0
+    property bool quitDiscardOk: false
+    ListModel { id: openFilesModel }
+
+    function parentDirOf(path) {
+        var i = path.lastIndexOf("/");
+        return i > 0 ? path.substring(0, i) : "/";
+    }
+
+    function makeFileTab(path, folderState) {
+        var fid = nextFileId++;
+        openFilesModel.append({ fid: fid, path: path });
+        return {
+            states: [folderState || JSON.stringify({ location: parentDirOf(path), back: [], forward: [] }), ""],
+            split: false,
+            active: 0,
+            title: path.split("/").pop(),
+            view: "file",
+            filePath: path,
+            fileId: fid
+        };
+    }
+
+    function openFileInTab(path) {
+        for (var i = 0; i < tabs.length; ++i) {
+            if (tabs[i] && tabs[i].view === "file" && tabs[i].filePath === path) {
+                switchTab(i);
+                return;
+            }
+        }
+        saveCurrentTab();
+        var list = tabs.slice();
+        list.splice(currentTab + 1, 0, makeFileTab(path, ""));
+        tabs = list;
+        restoreTab(currentTab + 1);
+    }
+
+    function fileViewFor(fid) {
+        for (var i = 0; i < fileTabsRepeater.count; ++i) {
+            var it = fileTabsRepeater.itemAt(i);
+            if (it && it.fileId === fid)
+                return it;
+        }
+        return null;
+    }
+
+    function dropFileView(fid) {
+        for (var i = 0; i < openFilesModel.count; ++i) {
+            if (openFilesModel.get(i).fid === fid) {
+                openFilesModel.remove(i);
+                return;
+            }
+        }
+    }
+
+    function currentFileTitle() {
+        var t = tabs[currentTab];
+        return t && t.view === "file" ? (t.title || "") : "";
+    }
+
+    function isFileTabDirty(i) {
+        var _ = fileDirtyRev;
+        var t = tabs[i];
+        if (!t || t.view !== "file")
+            return false;
+        var v = fileViewFor(t.fileId);
+        return !!(v && v.dirty);
+    }
+
+    function dirtyFileViews() {
+        var out = [];
+        for (var i = 0; i < fileTabsRepeater.count; ++i) {
+            var it = fileTabsRepeater.itemAt(i);
+            if (it && it.dirty)
+                out.push(it);
+        }
+        return out;
+    }
+
+    // Back from a file tab: the tab turns into its folder with the file
+    // selected. Returns false (and asks) when there are unsaved changes.
+    function leaveFileTab() {
+        var t = tabs[currentTab];
+        if (!t || t.view !== "file")
+            return true;
+        var v = fileViewFor(t.fileId);
+        if (v && v.dirty) {
+            askUnsaved([v], function(ok) {
+                if (!ok) return;
+                v.discardChanges();
+                window.showFiles();
+            });
+            return false;
+        }
+        var path = t.filePath;
+        var fid = t.fileId;
+        t.view = "files";
+        delete t.filePath;
+        delete t.fileId;
+        t.title = pane0.engine.current_dir_name;
+        Qt.callLater(window.dropFileView, fid);
+        pane0.pendingSelect = [path];
+        tabsChanged();
+        return true;
+    }
+
+    // Save / Don't Save / Cancel for one or more editors. done(true) means
+    // go ahead (saved or discarded), done(false) means stay.
+    function askUnsaved(views, done) {
+        unsavedDialogLoader.active = true;
+        unsavedDialogLoader.item.ask(views, done);
+    }
+
     function closeTab(i) {
+        var ft = tabs[i];
+        if (ft && ft.view === "file" && !ft.discardOk) {
+            var fv = fileViewFor(ft.fileId);
+            if (fv && fv.dirty) {
+                if (i !== currentTab)
+                    switchTab(i);
+                askUnsaved([fv], function(ok) {
+                    if (!ok) return;
+                    var j = window.tabs.indexOf(ft);
+                    if (j < 0) return;
+                    ft.discardOk = true;
+                    window.closeTab(j);
+                });
+                return;
+            }
+        }
+        if (ft && ft.view === "file")
+            Qt.callLater(window.dropFileView, ft.fileId);
         if (tabs.length <= 1) {
             window.close();
             return;
@@ -1484,7 +1691,9 @@ ApplicationWindow {
             return JSON.stringify(s);
         }
         var session = {
-            tabs: tabs.map(function(t) { return { states: t.states.map(withoutSearch), split: t.split, active: t.active }; }),
+            tabs: tabs.map(function(t) { return t.view === "file"
+                ? { states: t.states.map(withoutSearch), split: false, active: 0, file: t.filePath }
+                : { states: t.states.map(withoutSearch), split: t.split, active: t.active }; }),
             current: currentTab,
             width: window.width,
             height: window.height,
@@ -1512,7 +1721,11 @@ ApplicationWindow {
                 window.showMaximized();
             sidebar.expanded = s.sidebar === true;
             if (!geometryOnly && s.tabs && s.tabs.length > 0) {
-                tabs = s.tabs.map(function(t) { return { states: t.states || ["", ""], split: !!t.split, active: t.active || 0, title: window.titleFromState(t.states ? t.states[0] : "") }; });
+                tabs = s.tabs.map(function(t) {
+                    if (t.file && nativeBridge.fileExists(t.file))
+                        return window.makeFileTab(t.file, t.states ? t.states[0] : "");
+                    return { states: t.states || ["", ""], split: !!t.split, active: t.active || 0, title: window.titleFromState(t.states ? t.states[0] : "") };
+                });
                 restoreTab(Math.max(0, Math.min(s.current || 0, tabs.length - 1)));
                 return true;
             }
@@ -1575,6 +1788,7 @@ ApplicationWindow {
         var dirs = [];
         var picks = {};
         var props = [];
+        var edits = [];
         for (var i = 0; i < paths.length; ++i) {
             var p = paths[i];
             if (p.indexOf("mtp://") === 0) {
@@ -1591,6 +1805,10 @@ ApplicationWindow {
                 props.push(p);
                 continue;
             }
+            if (mode === "edit" && !info.is_dir) {
+                edits.push(p);
+                continue;
+            }
             var dir = (info.is_dir && mode !== "select") ? p : (info.parent || "/");
             if (!picks[dir]) {
                 picks[dir] = [];
@@ -1605,6 +1823,15 @@ ApplicationWindow {
             var d = dirs[j];
             openOrFocusDir(d, picks[d], replaceInitial);
             replaceInitial = false;
+        }
+        for (var k = 0; k < edits.length; ++k) {
+            if (replaceInitial) {
+                tabs = [makeFileTab(edits[k], "")];
+                restoreTab(0);
+                replaceInitial = false;
+            } else {
+                openFileInTab(edits[k]);
+            }
         }
     }
 
@@ -1636,7 +1863,19 @@ ApplicationWindow {
         window.requestActivate();
     }
 
-    onClosing: if (!skipSessionSave) saveSession()
+    onClosing: function(close) {
+        var dirty = window.dirtyFileViews();
+        if (dirty.length > 0 && !window.quitDiscardOk) {
+            close.accepted = false;
+            askUnsaved(dirty, function(ok) {
+                if (!ok) return;
+                window.quitDiscardOk = true;
+                window.close();
+            });
+            return;
+        }
+        if (!skipSessionSave) saveSession();
+    }
 
     Connections {
         target: pane0.engine
@@ -1659,11 +1898,11 @@ ApplicationWindow {
             viewPrefs.setZoom(1);
         }
         if (pending.length > 0)
-            applyOpenPaths(pending, "", !restored);
+            applyOpenPaths(pending, nativeBridge.startupMode === "edit" ? "edit" : "", !restored);
         globalKeyHandler.forceActiveFocus();
     }
-    Shortcut { sequence: theme.shortcutFor("undo"); enabled: core.can_undo && !window.anyModalOpen && !searchInput.activeFocus; onActivated: core.undo() }
-    Shortcut { sequences: [theme.shortcutFor("redo"), "Ctrl+Y"]; enabled: core.can_redo && !window.anyModalOpen && !searchInput.activeFocus; onActivated: core.redo() }
+    Shortcut { sequence: theme.shortcutFor("undo"); enabled: core.can_undo && !window.anyModalOpen && !searchInput.activeFocus && window.activeView !== "file"; onActivated: core.undo() }
+    Shortcut { sequences: [theme.shortcutFor("redo"), "Ctrl+Y"]; enabled: core.can_redo && !window.anyModalOpen && !searchInput.activeFocus && window.activeView !== "file"; onActivated: core.redo() }
     Shortcut { sequence: theme.shortcutFor("copy"); enabled: window.gridKeyboardReady; onActivated: window.copySelection(false) }
     Shortcut { sequence: theme.shortcutFor("cut"); enabled: window.gridKeyboardReady; onActivated: window.copySelection(true) }
     Shortcut { sequence: theme.shortcutFor("paste"); enabled: window.gridKeyboardReady && (engine.location_kind === "dir" || (engine.location_kind === "mtp" && !engine.read_only)); onActivated: window.pasteInto(engine.current_path) }
@@ -1675,8 +1914,8 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("openTerminal"); enabled: engine.location_kind === "dir" && window.gridKeyboardReady; onActivated: core.open_terminal(engine.current_path) }
     Shortcut { sequence: theme.shortcutFor("propertiesAlt"); enabled: window.activeView === "files" && !window.anyModalOpen && !searchInput.activeFocus; onActivated: window.showProperties(window.selectedPaths().length > 0 ? window.selectedPaths() : [engine.current_path]) }
     Shortcut { sequences: [theme.shortcutFor("editPath"), "Alt+D"]; onActivated: window.startEditingPath() }
-    Shortcut { sequence: theme.shortcutFor("search"); onActivated: window.focusSearch() }
-    Shortcut { sequence: theme.shortcutFor("searchEverywhere"); onActivated: { window.showFiles(); window.setSearchScope("home"); searchInput.selectAll(); } }
+    Shortcut { sequence: theme.shortcutFor("search"); enabled: window.activeView !== "file"; onActivated: window.focusSearch() }
+    Shortcut { sequence: theme.shortcutFor("searchEverywhere"); enabled: window.activeView !== "file"; onActivated: { window.showFiles(); window.setSearchScope("home"); searchInput.selectAll(); } }
     Shortcut {
         sequence: theme.shortcutFor("rename")
         enabled: window.gridKeyboardReady && (engine.location_kind !== "mtp" || (!engine.read_only && window.selectedPaths().length === 1))
@@ -1740,9 +1979,9 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("newFolder"); enabled: !window.anyModalOpen; onActivated: window.startNewFolder() }
     Shortcut { sequence: theme.shortcutFor("toggleSplit"); onActivated: window.toggleSplit() }
     Shortcut { sequence: theme.shortcutFor("toggleSidebar"); onActivated: sidebar.expanded = !sidebar.expanded }
-    Shortcut { sequences: [theme.shortcutFor("zoomIn"), "Ctrl++", StandardKey.ZoomIn]; onActivated: viewPrefs.zoom(1) }
-    Shortcut { sequences: [theme.shortcutFor("zoomOut"), StandardKey.ZoomOut]; onActivated: viewPrefs.zoom(-1) }
-    Shortcut { sequence: theme.shortcutFor("zoomReset"); onActivated: viewPrefs.setZoom(2) }
+    Shortcut { sequences: [theme.shortcutFor("zoomIn"), "Ctrl++", StandardKey.ZoomIn]; enabled: window.activeView !== "file"; onActivated: quickLook && quickLook.visible && quickLook.zoomable ? quickLook.zoomBy(1.25) : viewPrefs.zoom(1) }
+    Shortcut { sequences: [theme.shortcutFor("zoomOut"), StandardKey.ZoomOut]; enabled: window.activeView !== "file"; onActivated: quickLook && quickLook.visible && quickLook.zoomable ? quickLook.zoomBy(0.8) : viewPrefs.zoom(-1) }
+    Shortcut { sequence: theme.shortcutFor("zoomReset"); enabled: window.activeView !== "file"; onActivated: quickLook && quickLook.visible && quickLook.zoomable ? quickLook.resetZoom() : viewPrefs.setZoom(2) }
     Shortcut { sequence: theme.shortcutFor("viewGrid"); onActivated: viewPrefs.setView("grid") }
     Shortcut { sequence: theme.shortcutFor("viewList"); onActivated: viewPrefs.setView("list") }
     Shortcut { sequence: theme.shortcutFor("viewBookshelf"); onActivated: viewPrefs.setView("bookshelf") }
@@ -2694,12 +2933,19 @@ ApplicationWindow {
                                 size: 15
                                 color: theme.secondaryContainerFg
                             }
+                            FileIcon {
+                                visible: window.activeView === "file"
+                                path: visible && window.tabs[window.currentTab] ? (window.tabs[window.currentTab].filePath || "") : ""
+                                size: 16
+                                color: theme.secondaryContainerFg
+                            }
                             Text {
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                                 text: window.activeView === "pc"
                                     ? (core.pc_name || core.hostname || qsTr("This PC"))
                                     : window.activeView === "device" ? window.deviceTitle
+                                    : window.activeView === "file" ? window.currentFileTitle()
                                     : window.settingsTabName()
                                 color: theme.secondaryContainerFg
                                 font.pixelSize: theme.fs(12)
@@ -2715,6 +2961,7 @@ ApplicationWindow {
             // this folder or the whole home folder in the background.
             Rectangle {
                 id: searchBar
+                visible: window.activeView !== "file"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 42
                 Layout.preferredWidth: (searchInput.activeFocus || engine.is_searching_everywhere)
@@ -3215,13 +3462,18 @@ ApplicationWindow {
                 // Tab strip sits to the right of the sidebar, moving only mainStage down!
                 ListView {
                     id: tabStrip
-                    visible: window.tabs.length > 1
+                    readonly property bool wanted: window.tabs.length > 1
+                    visible: wanted || Layout.preferredHeight > 0.5
+                    opacity: wanted ? 1 : 0
+                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180 } }
                     Layout.fillWidth: true
-                    Layout.preferredHeight: visible ? 36 : 0
+                    Layout.preferredHeight: wanted ? 36 : 0
+                    Behavior on Layout.preferredHeight { enabled: theme.animate; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                     orientation: ListView.Horizontal
                     spacing: 8
                     clip: true
-                    model: window.tabs.length
+                    model: tabKeys
+                    Component.onCompleted: window.syncTabKeys()
                     Accessible.role: Accessible.PageTabList
                     // The native wheel filter scrolls this strip; pointer drags reorder tabs.
                     interactive: false
@@ -3284,11 +3536,18 @@ ApplicationWindow {
                         return 0;
                     }
                     function finishReorder() {
+                        var to = -1;
                         if (reordering && pointerY >= -12 && pointerY <= height + 12) {
-                            var to = insertionIndex > pressedTab ? insertionIndex - 1 : insertionIndex;
+                            to = insertionIndex > pressedTab ? insertionIndex - 1 : insertionIndex;
                             window.moveTab(pressedTab, to);
                         }
                         cancelReorder();
+                        // The strip follows the tabs around the moved one, which
+                        // can leave the dropped tab itself out of view.
+                        if (to >= 0) {
+                            forceLayout();
+                            positionViewAtIndex(to, ListView.Contain);
+                        }
                     }
                     // Keep itemAtIndex lookups in JS; Qt 6.4 qmlcachegen miscompiles QQuickItem* QVariant bindings.
                     function insertionEdge() {
@@ -3330,42 +3589,83 @@ ApplicationWindow {
                         x: visible ? Math.max(0, Math.min(tabStrip.width - width, tabStrip.insertionEdge() - tabStrip.contentX)) : 0
                     }
 
+                    // One highlight that travels to the open tab, stretching to
+                    // its width, instead of each tab lighting up on its own.
+                    property Item currentDelegate: null
+                    Rectangle {
+                        id: tabHighlight
+                        parent: tabStrip.contentItem
+                        readonly property Item target: tabStrip.currentDelegate
+                        property bool settled: false
+                        visible: target !== null
+                        z: -1
+                        x: target ? target.x + target.shift : 0
+                        width: target ? target.width : 0
+                        height: 34
+                        radius: theme.pillRadius(width, height)
+                        color: theme.backdropSurface(theme.secondaryContainer)
+                        border.width: 1
+                        border.color: theme.primary
+                        onTargetChanged: if (target && !settled) Qt.callLater(function() { tabHighlight.settled = true; })
+                        Behavior on x { enabled: theme.animate && tabHighlight.settled && !tabStrip.reordering; SpringAnimation { spring: theme.springFast; damping: 0.36; epsilon: 0.25 } }
+                        Behavior on width { enabled: theme.animate && tabHighlight.settled && !tabStrip.reordering; SpringAnimation { spring: theme.springFast; damping: 0.4; epsilon: 0.25 } }
+                    }
+
                     add: Transition {
                         enabled: theme.animate
-                        ParallelAnimation {
-                            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 200 }
-                            NumberAnimation { property: "scale"; from: 0.7; to: 1.0; duration: 220; easing.type: Easing.OutBack }
-                        }
+                        NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 200 }
+                        NumberAnimation { property: "scale"; from: 0.6; to: 1.0; duration: 320; easing.type: Easing.OutBack }
                     }
+                    remove: Transition {
+                        enabled: theme.animate
+                        NumberAnimation { property: "opacity"; to: 0.0; duration: 140 }
+                        NumberAnimation { property: "scale"; to: 0.6; duration: 180; easing.type: Easing.InCubic }
+                    }
+                    // Also settles tabs that were still opening when they got moved.
                     displaced: Transition {
                         enabled: theme.animate
-                        NumberAnimation { properties: "x,y"; duration: 200; easing.type: Easing.OutCubic }
+                        NumberAnimation { properties: "x,y"; duration: 320; easing.type: Easing.OutQuint }
+                        NumberAnimation { properties: "opacity,scale"; to: 1.0; duration: 160 }
                     }
 
                     delegate: Rectangle {
                         id: tabDelegate
                         required property int index
+                        required property int uid
+                        // Kept while the tab fades out, after it left the list.
+                        property var tab: null
+                        Binding on tab { value: window.tabByUid(tabDelegate.uid); when: window.tabByUid(tabDelegate.uid) !== null; restoreMode: Binding.RestoreNone }
+                        readonly property bool closing: window.tabByUid(uid) === null
+                        readonly property real shift: slide.x
+                        onCurrentChanged: if (current) tabStrip.currentDelegate = tabDelegate
+                        Component.onCompleted: if (current) tabStrip.currentDelegate = tabDelegate
+                        Component.onDestruction: if (tabStrip.currentDelegate === tabDelegate) tabStrip.currentDelegate = null
                         readonly property bool visualDragSource: tabStrip.visualReorder && tabStrip.pressedTab === index
                         opacity: tabStrip.reordering && !tabStrip.visualReorder && tabStrip.pressedTab === index ? 0.55 : 1
                         z: visualDragSource ? 2 : 0
                         transform: Translate {
+                            id: slide
                             x: tabStrip.dragOffset(tabDelegate.index, tabDelegate.x, tabDelegate.width)
                             Behavior on x {
                                 enabled: theme.animate && tabStrip.visualReorder && !tabDelegate.visualDragSource
                                 NumberAnimation { duration: theme.durationFast; easing.type: Easing.OutCubic }
                             }
                         }
-                        readonly property bool current: index === window.currentTab
+                        readonly property bool current: !closing && index === window.currentTab
                         readonly property bool isSplit: current ? window.splitView
-                            : !!(window.tabs[index] && window.tabs[index].split)
+                            : !!(tab && tab.split)
 
+                        readonly property string view: current ? window.activeView : (tab ? tab.view || "files" : "files")
                         readonly property string leftName: current
-                            ? (window.activeView === "settings" ? qsTr("Settings") : (window.activeView === "pc" ? (core.pc_name || core.hostname || qsTr("This PC")) : window.activeView === "device" ? window.deviceTitle : pane0.engine.current_dir_name))
-                            : (window.tabs[index] && window.tabs[index].view === "pc"
+                            ? (window.activeView === "settings" ? qsTr("Settings") : (window.activeView === "pc" ? (core.pc_name || core.hostname || qsTr("This PC"))
+                                : window.activeView === "device" ? window.deviceTitle : (window.activeView === "file" ? window.currentFileTitle() + (window.isFileTabDirty(index) ? " •" : "") : pane0.engine.current_dir_name)))
+                            : (tab && tab.view === "file")
+                                ? (tab.title + (!closing && window.isFileTabDirty(index) ? " •" : ""))
+                            : (tab && tab.view === "pc"
                                 ? (core.pc_name || core.hostname || qsTr("This PC"))
-                                : (window.tabs[index] ? (window.tabs[index].title || qsTr("Tab")) : ""))
-                        readonly property string rightName: current ? (pane1Loader.item ? pane1Loader.item.engine.current_dir_name : (window.tabs[index] ? window.tabs[index].rightTitle || qsTr("Split") : qsTr("Split")))
-                            : (window.tabs[index] ? (window.tabs[index].rightTitle || qsTr("Split")) : qsTr("Split"))
+                                : (tab ? (tab.title || qsTr("Tab")) : ""))
+                        readonly property string rightName: current ? (pane1Loader.item ? pane1Loader.item.engine.current_dir_name : (tab ? tab.rightTitle || qsTr("Split") : qsTr("Split")))
+                            : (tab ? (tab.rightTitle || qsTr("Split")) : qsTr("Split"))
 
                         TextMetrics {
                             id: tabLeftMetrics
@@ -3382,11 +3682,11 @@ ApplicationWindow {
                             : Math.min(240, Math.max(120, tabLeftMetrics.advanceWidth + 84))
                         height: 34
                         radius: theme.pillRadius(width, height)
-                        border.width: 1
-                        border.color: (current || visualDragSource) ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
+                        border.width: current ? 0 : 1
+                        border.color: visualDragSource ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
                         Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
                         color: visualDragSource ? (current ? theme.secondaryContainer : theme.surfaceContainerHigh)
-                            : (current ? theme.backdropSurface(theme.secondaryContainer) : (tabMouse.containsMouse ? theme.hoverOverlay : theme.backdropSurface(theme.surfaceContainer)))
+                            : (current ? "transparent" : (tabMouse.containsMouse ? theme.hoverOverlay : theme.backdropSurface(theme.surfaceContainer)))
                         Behavior on width { enabled: theme.animate && !tabStrip.reordering; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                         Behavior on color { enabled: theme.animate && !tabStrip.reordering; ColorAnimation { duration: theme.durationFast } }
 
@@ -3463,13 +3763,17 @@ ApplicationWindow {
                             anchors.rightMargin: 6
                             spacing: 6
 
+                            FileIcon {
+                                visible: tabDelegate.view === "file"
+                                path: visible && tabDelegate.tab ? (tabDelegate.tab.filePath || "") : ""
+                                size: 16
+                                color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMuted
+                            }
                             LoafIcon {
-                                name: tabDelegate.current
-                                    ? (window.activeView === "settings" ? "gear" : (window.activeView === "pc" ? "desktop" : window.activeView === "device" ? (window.pageDevice.icon || "device-mobile") : (tabDelegate.isSplit ? "columns" : "folder")))
-                                    : (window.tabs[tabDelegate.index] && window.tabs[tabDelegate.index].view === "settings" ? "gear"
-                                        : (window.tabs[tabDelegate.index] && window.tabs[tabDelegate.index].view === "pc" ? "desktop"
-                                            : window.tabs[tabDelegate.index] && window.tabs[tabDelegate.index].view === "device" ? "device-mobile"
-                                            : (tabDelegate.isSplit ? "columns" : "folder")))
+                                visible: tabDelegate.view !== "file"
+                                name: tabDelegate.view === "settings" ? "gear" : (tabDelegate.view === "pc" ? "desktop"
+                                    : tabDelegate.view === "device" ? (tabDelegate.current && window.pageDevice.icon || "device-mobile")
+                                    : (tabDelegate.isSplit ? "columns" : "folder"))
                                 size: 14
                                 color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMuted
                             }
@@ -3692,6 +3996,35 @@ ApplicationWindow {
                             active: window.deviceOpened
                             sourceComponent: DeviceView {
                                 drive: window.pageDevice
+                            }
+                        }
+                    }
+
+                    // File tabs (v0.6): one editor/viewer per open file.
+                    Rectangle {
+                        id: fileContainer
+                        anchors.fill: parent
+                        radius: theme.radiusXl
+                        color: theme.backdropSurface(theme.surfaceContainerLow)
+                        clip: true
+                        visible: opacity > 0.01
+                        opacity: window.activeView === "file" ? 1.0 : 0.0
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+                        Repeater {
+                            id: fileTabsRepeater
+                            model: openFilesModel
+                            delegate: FileTabView {
+                                required property int fid
+                                required property string path
+                                readonly property int fileId: fid
+                                anchors.fill: parent
+                                anchors.margins: 22
+                                filePath: path
+                                active: window.activeView === "file" && !!window.tabs[window.currentTab]
+                                    && window.tabs[window.currentTab].fileId === fid
+                                visible: active
+                                onDirtyChanged: window.fileDirtyRev++
                             }
                         }
                     }
@@ -3979,11 +4312,23 @@ ApplicationWindow {
     }
 
     function openWithMenu(paths, data) {
-        var recommended = data.recommended || [];
-        var recent = data.recent || [];
-        var defaultId = data.defaultId || "";
+        // Loaf's own rows come first, so its desktop entries are left out.
+        var viewable = paths.filter(function(p) { return core.editor_kind(p) !== ""; });
+        var inLoaf = viewable.length > 0 && opensInLoaf(paths[0]);
+        var notLoaf = function(app) { return viewable.length === 0 || !isLoafApp(app); };
+        var recommended = (data.recommended || []).filter(notLoaf);
+        var recent = (data.recent || []).filter(notLoaf);
+        var defaultId = inLoaf ? "" : (data.defaultId || "");
         var used = {};
         var sub = [];
+        if (viewable.length > 0) {
+            sub.push({ text: qsTr("Loaf"), icon: "tabs", checkable: inLoaf, checked: inLoaf, action: function() {
+                viewable.forEach(function(p) { window.openFileInTab(p); });
+            } });
+            sub.push({ text: qsTr("Loaf in a New Window"), icon: "app-window", action: function() {
+                viewable.forEach(function(p) { core.open_file_window(p); });
+            } });
+        }
         for (var r = 0; r < recent.length; ++r) {
             used[recent[r].id] = true;
             sub.push(appRow(recent[r], paths, defaultId, "clock-counter-clockwise"));
@@ -4023,16 +4368,24 @@ ApplicationWindow {
             iconUrl: icon ? "" : (app.icon || ""),
             checkable: true,
             checked: app.id === defaultId,
-            action: function() { core.set_default_app(paths[0], app.id); }
+            action: function() {
+                core.set_default_app(paths[0], app.id);
+                if (core.editor_kind(paths[0]) !== "") window.setOpensInLoaf(paths[0], false);
+            }
         };
     }
 
     function setDefaultMenu(paths, data) {
-        var recommended = data.recommended || [];
-        var recent = data.recent || [];
-        var defaultId = data.defaultId || "";
+        var viewable = core.editor_kind(paths[0]) !== "";
+        var inLoaf = viewable && opensInLoaf(paths[0]);
+        var notLoaf = function(app) { return !viewable || !isLoafApp(app); };
+        var recommended = (data.recommended || []).filter(notLoaf);
+        var recent = (data.recent || []).filter(notLoaf);
+        var defaultId = inLoaf ? "" : (data.defaultId || "");
         var used = {};
         var sub = [];
+        if (viewable)
+            sub.push({ text: qsTr("Loaf"), icon: "tabs", checkable: true, checked: inLoaf, action: function() { window.setOpensInLoaf(paths[0], true); } });
         for (var r = 0; r < recent.length; ++r) {
             used[recent[r].id] = true;
             sub.push(defaultAppRow(recent[r], paths, defaultId, "clock-counter-clockwise"));
@@ -6460,6 +6813,12 @@ ApplicationWindow {
         Connections { target: addPlacePromptLoader.item; ignoreUnknownSignals: true; function onClosed() { addPlacePromptUnload.restart(); } }
         Timer { id: addPlacePromptUnload; interval: 1500; onTriggered: if (addPlacePromptLoader.item && !addPlacePromptLoader.item.visible) addPlacePromptLoader.active = false }
     }
+    Loader {
+        id: unsavedDialogLoader
+        active: false
+        sourceComponent: UnsavedChangesDialog {}
+    }
+
     Loader {
         id: customizeContextMenuDialogLoader
         active: false

@@ -559,6 +559,21 @@ pub fn hex_path(p: &str) -> String {
     s
 }
 
+/// Icon details of one file, as the file list would show it.
+pub fn file_icon_json(path: &std::path::Path) -> String {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    match listing::entry_for(path, &name, &Default::default()) {
+        Some(e) => {
+            let ctx = listing::DateGroupContext::default();
+            entry_json(&e, false, &ctx, "none").to_string()
+        }
+        None => "{}".into(),
+    }
+}
+
 fn entry_json(
     e: &Entry,
     starred: bool,

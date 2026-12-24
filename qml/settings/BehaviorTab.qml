@@ -20,7 +20,7 @@ ColumnLayout {
         return true;
     }
 
-    readonly property bool matchOpenDirs: matches("open folders directories navigation split view new tab current view")
+    readonly property bool matchOpenDirs: matches("open folders directories navigation split view new tab current view files editor viewer")
     readonly property bool matchClickToOpen: matches("click to open single click double click behavior folder file")
     readonly property bool matchArchives: matches("open archives zip tar 7z enter extract browse default app")
     readonly property bool matchQuickLook: matches("quick look preview space floating fixed window single popup position")
@@ -59,6 +59,25 @@ ColumnLayout {
                 ]
                 value: theme.openFolderMode
                 onSelected: function(v) { theme.openFolderMode = v; }
+            }
+        }
+
+        SettingDivider { visible: root.matchOpenDirs }
+
+        SettingRow {
+            visible: root.matchOpenDirs
+            icon: "file-text"
+            title: qsTr("Open files in")
+            subtitle: qsTr("For text, code, PDFs, images, video, audio, fonts and ebooks. Set Default Application changes a single type")
+
+            LoafSegmented {
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
+                options: [
+                    { value: "app", label: qsTr("Their App"), shortLabel: qsTr("App"), icon: "app-window" },
+                    { value: "loaf", label: qsTr("Loaf"), shortLabel: qsTr("Loaf"), icon: "tabs" }
+                ]
+                value: theme.openFilesMode
+                onSelected: function(v) { theme.openFilesMode = v; }
             }
         }
 

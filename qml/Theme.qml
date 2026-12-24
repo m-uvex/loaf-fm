@@ -80,6 +80,9 @@ Item {
     property bool showNewWindowButton: true
     property string pathBarMode: "chips" // "chips", "text"
     property string openFolderMode: "current" // "current", "split", "tab"
+    property string openFilesMode: "loaf" // "app": default app, "loaf": inside Loaf when it can
+    // MIME types set to open in their own app even so (JSON list).
+    property string openFilesOutside: "[]"
     property string archiveOpenAction: "browse" // "browse", "extract", "open"
     property string quickLookMode: "floating" // "floating", "fixed"
     property string clickToOpen: "double" // "double", "single"
@@ -2720,6 +2723,10 @@ Item {
         if (value.length > 0) pathBarMode = value;
         value = readSetting("openFolderMode");
         if (value.length > 0) openFolderMode = value;
+        value = readSetting("openFilesOutside");
+        if (value.length > 0) openFilesOutside = value;
+        value = readSetting("openFilesMode");
+        if (value.length > 0) openFilesMode = value;
         value = readSetting("archiveOpenAction");
         if (value === "browse" || value === "extract" || value === "open") archiveOpenAction = value;
         value = readSetting("quickLookMode");
@@ -2992,6 +2999,8 @@ Item {
     onShowNewWindowButtonChanged: writeSetting("showNewWindowButton", showNewWindowButton ? "true" : "false")
     onPathBarModeChanged: writeSetting("pathBarMode", pathBarMode)
     onOpenFolderModeChanged: writeSetting("openFolderMode", openFolderMode)
+    onOpenFilesOutsideChanged: writeSetting("openFilesOutside", openFilesOutside)
+    onOpenFilesModeChanged: writeSetting("openFilesMode", openFilesMode)
     onArchiveOpenActionChanged: writeSetting("archiveOpenAction", archiveOpenAction)
     onQuickLookModeChanged: writeSetting("quickLookMode", quickLookMode)
     onKeybindingsChanged: writeSetting("keybindings", JSON.stringify(keybindings))

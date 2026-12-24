@@ -269,7 +269,10 @@ pub fn document_page(path: &Path, page: u32, width: u32) -> String {
     );
     let dir = std::env::temp_dir().join("loaf-doc-preview");
     let _ = fs::create_dir_all(&dir);
-    let mtime = fs::metadata(path).ok().map(|m| m.mtime()).unwrap_or(0);
+    // Nanoseconds: a file saved twice in one second still gets fresh pages.
+    let mtime = fs::metadata(path)
+        .map(|m| m.mtime() * 1_000_000_000 + m.mtime_nsec())
+        .unwrap_or(0);
     let base = format!(
         "{}-{}-{}",
         crate::pane::hex_path(&path.to_string_lossy()),
@@ -282,7 +285,11 @@ pub fn document_page(path: &Path, page: u32, width: u32) -> String {
     }
 
     let lock = dir.join(format!("{}-{}.lock", base, page));
-    if lock.exists() {
+    // A lock left behind by a crash stops counting after half a minute.
+    let busy = fs::metadata(&lock)
+        .and_then(|m| m.modified())
+        .is_ok_and(|t| t.elapsed().is_ok_and(|e| e.as_secs() < 30));
+    if busy {
         return String::new();
     }
     let _ = fs::write(&lock, b"1");
@@ -298,6 +305,7 @@ pub fn document_page(path: &Path, page: u32, width: u32) -> String {
             let _ = std::process::Command::new("pdftoppm")
                 .args([
                     "-png",
+                    "-cropbox",
                     "-f",
                     &page_s,
                     "-l",
@@ -329,6 +337,14 @@ pub fn document_page(path: &Path, page: u32, width: u32) -> String {
         let _ = fs::remove_file(&lock);
     });
     String::new()
+}
+
+/// Size of every PDF page as shown, in points.
+pub fn document_page_sizes(path: &Path) -> Vec<[f64; 2]> {
+    let mut cmd = std::process::Command::new("pdfinfo");
+    cmd.args(["-f", "1", "-l", "1000000"]).arg(path);
+    let (_, out, _) = crate::util::run_capture(cmd, None);
+    crate::pdfedit::parse_page_sizes(&out)
 }
 
 pub fn document_page_count(path: &Path) -> u32 {
