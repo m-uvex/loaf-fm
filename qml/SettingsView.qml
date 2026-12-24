@@ -7,6 +7,8 @@ Item {
     id: settingsView
 
     property int activeTab: 0
+    // Follows the search box. Clear it with searchCleared(): assigning it here
+    // would break the binding and later searches would do nothing.
     property string searchQuery: ""
     signal searchCleared()
     signal openNetworkEditorRequested(var profile)
@@ -93,9 +95,18 @@ Item {
 
     readonly property int totalMatches: countOf(tabAppearance) + countOf(tabText)
         + countOf(tabFiles) + countOf(tabBehavior) + countOf(tabApps)
-        + countOf(tabAccessibility) + countOf(tabNetwork)
+        + countOf(tabAccessibility) + countOf(tabNetwork) + countOf(tabSync)
         + (theme.shareViaLinkEnabled ? countOf(tabShare) : 0)
         + countOf(tabShortcuts) + countOf(tabExperimental) + countOf(tabAbout)
+
+    // Pages still being built have not been counted yet.
+    readonly property bool allCounted: {
+        for (var id in tabLoaders) {
+            if (tabLoaders[id].active && tabLoaders[id].status !== Loader.Ready)
+                return false;
+        }
+        return true;
+    }
 
     function getTabMatchCount(tabId) {
         var l = tabLoaders[tabId];
@@ -355,7 +366,6 @@ Item {
                             onClicked: {
                                 if (settingsView.searchQuery.length > 0) {
                                     settingsView.searchCleared();
-                                    settingsView.searchQuery = "";
                                 }
                                 settingsView.activeTab = modelData.index;
                             }
@@ -449,7 +459,6 @@ Item {
                         onClicked: {
                             if (settingsView.searchQuery.length > 0) {
                                 settingsView.searchCleared();
-                                settingsView.searchQuery = "";
                             }
                             settingsView.activeTab = settingsView.aboutIndex;
                         }
@@ -533,41 +542,6 @@ Item {
                             font.pixelSize: theme.fs(12)
                             wrapMode: Text.Wrap
                             Layout.fillWidth: true
-                        }
-                    }
-
-                    // No search results.
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.topMargin: 40
-                        Layout.bottomMargin: 40
-                        visible: settingsView.searchQuery.length > 0 && settingsView.totalMatches === 0
-                        spacing: 14
-
-                        LoafIcon {
-                            Layout.alignment: Qt.AlignHCenter
-                            name: "magnifying-glass"
-                            size: 48
-                            color: theme.textMuted
-                        }
-
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: qsTr("No settings found matching \"") + settingsView.searchQuery + "\""
-                            color: theme.textMuted
-                            font.pixelSize: theme.fs(14)
-                            font.bold: true
-                        }
-
-                        LoafButton {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: qsTr("Clear search")
-                            icon: "x"
-                            variant: "tonal"
-                            onClicked: {
-                                settingsView.searchCleared();
-                                settingsView.searchQuery = "";
-                            }
                         }
                     }
 
@@ -708,6 +682,45 @@ Item {
                         opacity: settingsView.tabRevealed(settingsView.aboutIndex) ? 1.0 : 0.0
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
+                }
+            }
+
+            // No search results. Outside the scrolled column, which is only as
+            // tall as what it holds, so this can sit in the middle of the page.
+            ColumnLayout {
+                id: noResults
+                objectName: "settingsNoResults"
+                anchors.centerIn: parent
+                width: Math.min(parent.width - 2 * contentScroll.anchors.margins, 420)
+                spacing: 10
+                visible: settingsView.searchQuery.length > 0 && settingsView.allCounted
+                    && settingsView.totalMatches === 0
+
+                LoafIcon {
+                    Layout.alignment: Qt.AlignHCenter
+                    name: "magnifying-glass"
+                    size: 44
+                    color: theme.textMuted
+                }
+                Text {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    text: qsTr("No settings found matching \"") + settingsView.searchQuery + "\""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                    color: theme.textMuted
+                    font.pixelSize: theme.fs(14)
+                    font.family: theme.headerFontFamily
+                    font.weight: theme.hfw()
+                }
+                LoafButton {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: qsTr("Clear search")
+                    icon: "x"
+                    variant: "tonal"
+                    onClicked: settingsView.searchCleared()
                 }
             }
         }

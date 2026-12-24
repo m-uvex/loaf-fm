@@ -193,6 +193,7 @@ fn main() {
             .qml_file("qml/components/LoafListRow.qml")
             .qml_file("qml/components/DriveCard.qml")
             .qml_file("qml/components/RemoteCard.qml")
+            .qml_file("qml/components/PathCompletions.qml")
             .qml_file("qml/components/TopIconButton.qml")
             .qml_file("qml/components/LoafTooltip.qml")
             .qml_file("qml/settings/SettingDivider.qml")

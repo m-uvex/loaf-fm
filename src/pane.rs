@@ -50,6 +50,7 @@ pub mod qobject {
         #[qproperty(bool, is_searching_everywhere)]
         #[qproperty(QString, search_query)]
         #[qproperty(bool, searching)]
+        #[qproperty(bool, search_shallow)]
         #[qproperty(bool, read_only)]
         #[qproperty(bool, dir_only)]
         #[qproperty(QString, portal_filter_json)]
@@ -156,6 +157,13 @@ pub mod qobject {
         );
         #[qinvokable]
         fn clear_search(self: Pin<&mut LoafEngine>);
+        /// The running search as JSON (`text`, `everywhere`, `criteria`), for
+        /// the search box to show; empty when not searching.
+        #[qinvokable]
+        fn search_spec(self: &LoafEngine) -> QString;
+        /// The absolute path of the file `text` names, or "" if it is not one.
+        #[qinvokable]
+        fn typed_file(self: &LoafEngine, text: &QString) -> QString;
         #[qinvokable]
         fn set_filter(self: Pin<&mut LoafEngine>, text: &QString);
         /// Picker rules for the portal file chooser: the selected filter as
@@ -269,6 +277,8 @@ enum Loc {
     Starred,
     Search {
         root: PathBuf,
+        /// Searching the whole home folder, not one the user was in.
+        everywhere: bool,
         query: String,
         contents: bool,
         /// JSON criteria string so refreshes keep the advanced filters.
@@ -315,6 +325,28 @@ impl std::fmt::Display for Loc {
             }
         }
     }
+}
+
+/// Marks a history entry that is a search (see `history_key`).
+const SEARCH_KEY: &str = "search:";
+
+fn parse_search_key(key: &str) -> Option<(Loc, Loc)> {
+    let v: serde_json::Value = serde_json::from_str(key.strip_prefix(SEARCH_KEY)?).ok()?;
+    let text = |k: &str| v.get(k).and_then(|x| x.as_str());
+    let flag = |k: &str| v.get(k).and_then(|x| x.as_bool()).unwrap_or(false);
+    let from = Loc::parse(text("from")?)?;
+    let search = Loc::Search {
+        root: PathBuf::from(text("root")?),
+        everywhere: flag("everywhere"),
+        query: text("query")?.to_string(),
+        contents: flag("contents"),
+        criteria: text("criteria").unwrap_or_default().to_string(),
+    };
+    Some((search, from))
+}
+
+fn parse_criteria(json: &str) -> crate::search::Criteria {
+    serde_json::from_str(json).unwrap_or_default()
 }
 
 impl Loc {
@@ -395,6 +427,11 @@ pub struct PaneRust {
     is_searching_everywhere: bool,
     search_query: QString,
     searching: bool,
+    /// The search did not look into subfolders (see `search::is_shallow`).
+    search_shallow: bool,
+    /// The user picked a sort order for these results, so they are no longer
+    /// listed best match first.
+    results_sorted: bool,
     read_only: bool,
     dir_only: bool,
     portal_filter_json: QString,
@@ -454,6 +491,8 @@ impl Default for PaneRust {
             is_searching_everywhere: false,
             search_query: QString::default(),
             searching: false,
+            search_shallow: false,
+            results_sorted: false,
             read_only: false,
             dir_only: false,
             portal_filter_json: QString::default(),
@@ -1197,11 +1236,10 @@ impl qobject::LoafEngine {
     }
 
     fn go_to(mut self: Pin<&mut Self>, loc: Loc, push_history: bool) {
-        if push_history && loc != self.loc {
-            let current = match (&self.loc, &self.before_search) {
-                (Loc::Search { .. }, Some(prev)) => prev.to_string(),
-                _ => self.loc.to_string(),
-            };
+        // Going to the folder a search was started from only closes the search.
+        let closes_search = self.before_search.as_ref() == Some(&loc);
+        if push_history && loc != self.loc && !closes_search {
+            let current = self.history_key();
             let back = &mut self.as_mut().rust_mut().back;
             if back.last() != Some(&current) {
                 back.push(current);
@@ -1229,6 +1267,38 @@ impl qobject::LoafEngine {
         }
         self.as_mut().update_location_props();
         self.start_scan(true);
+    }
+
+    /// The current location as kept in the history and saved tabs. A search
+    /// is kept whole, so going back from a result returns to the results.
+    fn history_key(&self) -> String {
+        let Loc::Search {
+            root,
+            everywhere,
+            query,
+            contents,
+            criteria,
+        } = &self.loc
+        else {
+            return self.loc.to_string();
+        };
+        let from = self.before_search.as_ref().map(|l| l.to_string());
+        let v = serde_json::json!({
+            "root": root, "everywhere": everywhere, "query": query,
+            "contents": contents, "criteria": criteria, "from": from,
+        });
+        format!("{SEARCH_KEY}{v}")
+    }
+
+    /// Runs the search `history_key` saved. False if `key` is not one or the
+    /// folder it was started from is gone.
+    fn reopen_search(mut self: Pin<&mut Self>, key: &str) -> bool {
+        let Some((loc, from)) = parse_search_key(key) else {
+            return false;
+        };
+        self.as_mut().rust_mut().before_search = Some(from);
+        self.start_search(loc);
+        true
     }
 
     /// Lists the current location on a worker thread.
@@ -1373,7 +1443,7 @@ impl qobject::LoafEngine {
             return false;
         }
         let loc = Loc::parse(&p_str).or_else(|| {
-            if let Loc::Dir(cur) = &self.loc {
+            if let Some(cur) = self.base_folder() {
                 let joined = cur.join(p_str.trim());
                 if let Ok(canon) = joined.canonicalize() {
                     Loc::parse(&canon.to_string_lossy())
@@ -1393,6 +1463,43 @@ impl qobject::LoafEngine {
         }
         self.go_to(loc, true);
         true
+    }
+
+    /// The real folder this pane is in, also while its search results show.
+    fn base_folder(&self) -> Option<&PathBuf> {
+        let loc = match &self.loc {
+            Loc::Search { .. } => self.before_search.as_ref()?,
+            loc => loc,
+        };
+        match loc {
+            Loc::Dir(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    pub fn typed_file(&self, text: &QString) -> QString {
+        let text = text.to_string();
+        let text = text.trim();
+        let path = if let Some(rest) = text.strip_prefix("file://") {
+            trash::decode_path(rest)
+        } else if let Some(rest) = text.strip_prefix("~/") {
+            util::home().join(rest)
+        } else {
+            match self.base_folder() {
+                Some(cur) => cur.join(text),
+                None => PathBuf::from(text),
+            }
+        };
+        if !path.is_absolute() || !path.exists() || path.is_dir() {
+            return QString::default();
+        }
+        // Resolves "..", but not the file itself: a link should be shown
+        // where it is, not where it points.
+        let folder = path.parent().and_then(|p| p.canonicalize().ok());
+        match (folder, path.file_name()) {
+            (Some(folder), Some(name)) => QString::from(&*folder.join(name).to_string_lossy()),
+            _ => QString::default(),
+        }
     }
 
     pub fn navigate_up(self: Pin<&mut Self>) {
@@ -1426,19 +1533,22 @@ impl qobject::LoafEngine {
             };
             let Some(next) = next else { break };
             // Skip entries that no longer exist (deleted folders).
-            let Some(loc) = Loc::parse(&next) else {
+            let loc = Loc::parse(&next);
+            if loc.is_none() && parse_search_key(&next).is_none() {
                 continue;
-            };
-            let current = match (&self.loc, &self.before_search) {
-                (Loc::Search { .. }, Some(prev)) => prev.to_string(),
-                _ => self.loc.to_string(),
-            };
+            }
+            let current = self.history_key();
             if forward {
                 self.as_mut().rust_mut().back.push(current);
             } else {
                 self.as_mut().rust_mut().forward.push(current);
             }
-            self.go_to(loc, false);
+            match loc {
+                Some(loc) => self.go_to(loc, false),
+                None => {
+                    self.reopen_search(&next);
+                }
+            }
             return;
         }
         self.update_location_props();
@@ -1462,14 +1572,7 @@ impl qobject::LoafEngine {
 
     fn refresh_impl(self: Pin<&mut Self>, reset: bool) {
         match self.loc.clone() {
-            Loc::Search {
-                root,
-                query,
-                contents,
-                criteria,
-            } => {
-                self.run_search(root, query, contents, criteria);
-            }
+            Loc::Search { .. } => self.run_search(),
             Loc::Dir(p) if !p.is_dir() => {
                 // The folder vanished: go to the nearest existing parent.
                 let mut up = p.clone();
@@ -1519,56 +1622,116 @@ impl qobject::LoafEngine {
         contents: bool,
         criteria_json: &QString,
     ) {
-        if matches!(self.loc, Loc::Mtp(_)) && scope.to_string() != "home" {
-            self.as_mut().set_filter_text(query.clone());
-            self.refilter(true);
-            return;
-        }
+        let everywhere = scope.to_string() == "home";
+        let root = match self.base_folder() {
+            _ if everywhere => util::home(),
+            Some(folder) => folder.clone(),
+            // Phones, archives, the trash and other lists have no folder tree
+            // to walk, so only what they list can be matched.
+            None => {
+                self.as_mut().clear_search();
+                self.as_mut().set_filter_text(query.clone());
+                self.refilter(true);
+                return;
+            }
+        };
         let q = query.to_string();
-        if q.trim().is_empty() {
+        let criteria = criteria_json.to_string();
+        if q.trim().is_empty() && !parse_criteria(&criteria).narrows() {
             return self.clear_search();
         }
-        let root = match (scope.to_string().as_str(), &self.loc, &self.before_search) {
-            ("home", _, _) => util::home(),
-            (_, Loc::Search { root, .. }, _) => root.clone(),
-            (_, Loc::Dir(p), _) => p.clone(),
-            _ => util::home(),
-        };
         if !matches!(self.loc, Loc::Search { .. }) {
             let prev = self.loc.clone();
             self.as_mut().rust_mut().before_search = Some(prev);
         }
-        let criteria = criteria_json.to_string();
-        self.as_mut().rust_mut().loc = Loc::Search {
-            root: root.clone(),
-            query: q.clone(),
+        self.start_search(Loc::Search {
+            root,
+            everywhere,
+            query: q,
             contents,
-            criteria: criteria.clone(),
-        };
-        self.as_mut().set_search_query(QString::from(&*q));
-        self.as_mut().update_location_props();
-        self.run_search(root, q, contents, criteria);
+            criteria,
+        });
     }
 
-    fn run_search(
-        mut self: Pin<&mut Self>,
-        root: PathBuf,
-        query: String,
-        contents: bool,
-        criteria_json: String,
-    ) {
-        let criteria: crate::search::Criteria =
-            serde_json::from_str(&criteria_json).unwrap_or_default();
+    fn start_search(mut self: Pin<&mut Self>, loc: Loc) {
+        let Loc::Search { query, .. } = &loc else {
+            return;
+        };
+        let query = QString::from(&**query);
+        let entering = !matches!(self.loc, Loc::Search { .. });
+        self.as_mut().rust_mut().loc = loc;
+        self.as_mut().set_search_query(query);
+        self.as_mut().update_location_props();
+        // After the location is known to be a search: the search box follows
+        // the filter only while there is none.
+        if !self.filter_text().is_empty() {
+            self.as_mut().set_filter_text(QString::default());
+        }
+        // Views apply their own sort order when the location changes, which
+        // is not the user sorting these results.
+        if entering {
+            self.as_mut().rust_mut().results_sorted = false;
+        }
+        self.run_search();
+    }
+
+    /// Best match first, unless the user asked for another order.
+    fn order_results(&self, all: &mut [Arc<Entry>]) {
+        let spec = self.sort_spec();
+        if spec.group_by != "none" || self.results_sorted {
+            listing::sort_with_ctx(all, &spec, &self.date_ctx);
+        } else if let Loc::Search {
+            root,
+            everywhere,
+            query,
+            ..
+        } = &self.loc
+        {
+            let near = (!everywhere).then_some(root.as_path());
+            crate::search::rank(all, near, query);
+        }
+    }
+
+    pub fn search_spec(&self) -> QString {
+        let Loc::Search {
+            query,
+            everywhere,
+            criteria,
+            ..
+        } = &self.loc
+        else {
+            return QString::default();
+        };
+        let v = serde_json::json!({
+            "text": query, "everywhere": everywhere, "criteria": criteria,
+        });
+        QString::from(&*v.to_string())
+    }
+
+    fn run_search(mut self: Pin<&mut Self>) {
+        let Loc::Search {
+            root,
+            query,
+            contents,
+            criteria,
+            ..
+        } = self.loc.clone()
+        else {
+            return;
+        };
+        let criteria = parse_criteria(&criteria);
         let gen = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
         let gen_ref = self.generation.clone();
         let show_hidden = *self.show_hidden();
         let thread = self.qt_thread();
-        self.as_mut().rust_mut().all.clear();
-        self.as_mut().apply_rows(Vec::new(), true);
+        // The rows on screen stay until the first batch replaces them, so
+        // results don't blink away with every letter typed.
         self.as_mut().set_searching(true);
         self.as_mut().set_loading(true);
         std::thread::spawn(move || {
             let cancelled = || gen_ref.load(Ordering::SeqCst) != gen;
+            let shallow = crate::search::is_shallow(&root);
+            let mut first = true;
             let q = crate::search::Query {
                 text: query,
                 root,
@@ -1578,21 +1741,23 @@ impl qobject::LoafEngine {
             };
             let t = thread.clone();
             crate::search::run_with(&q, &criteria, &cancelled, &mut |mut batch: Vec<Entry>| {
+                let replace = std::mem::take(&mut first);
                 let _ = t.queue(move |mut pane| {
                     if pane.generation.load(Ordering::SeqCst) != gen {
                         return;
                     }
                     let mut all = std::mem::take(&mut pane.as_mut().rust_mut().all);
+                    if replace {
+                        all.clear();
+                        pane.as_mut().set_search_shallow(shallow);
+                    }
                     all.extend(batch.drain(..).map(Arc::new));
                     if state::get_bool("disambiguate_duplicates", true) {
                         listing::disambiguate_shared(&mut all);
                     }
-                    let spec = pane.sort_spec();
-                    if spec.group_by != "none" {
-                        listing::sort_with_ctx(&mut all, &spec, &pane.date_ctx);
-                    }
+                    pane.order_results(&mut all);
                     pane.as_mut().rust_mut().all = all;
-                    pane.as_mut().refilter(false);
+                    pane.as_mut().refilter(replace);
                 });
             });
             let _ = thread.queue(move |mut pane| {
@@ -1639,7 +1804,12 @@ impl qobject::LoafEngine {
         let v = !*self.show_hidden();
         self.as_mut().set_show_hidden(v);
         state::set_bool("show_hidden", v);
-        self.refilter(true);
+        if matches!(self.loc, Loc::Search { .. }) {
+            // Hidden files were skipped by the search, not just not shown.
+            self.run_search();
+        } else {
+            self.refilter(true);
+        }
     }
 
     pub fn toggle_show_backup(mut self: Pin<&mut Self>) {
@@ -1698,6 +1868,8 @@ impl qobject::LoafEngine {
                 let ord = if asc { ord } else { ord.reverse() };
                 ord.then_with(|| a.name_lower.cmp(&b.name_lower))
             });
+        } else if matches!(self.loc, Loc::Search { .. }) {
+            self.order_results(&mut all);
         } else {
             listing::sort_with_ctx(&mut all, &spec, &date_ctx);
         }
@@ -1792,6 +1964,7 @@ impl qobject::LoafEngine {
         self.as_mut().set_sort_ascending(ascending);
         state::set("sort_by", &key.to_string());
         state::set_bool("sort_ascending", ascending);
+        self.as_mut().rust_mut().results_sorted = true;
         self.resort();
     }
 
@@ -1799,6 +1972,7 @@ impl qobject::LoafEngine {
         let v = !*self.sort_ascending();
         self.as_mut().set_sort_ascending(v);
         state::set_bool("sort_ascending", v);
+        self.as_mut().rust_mut().results_sorted = true;
         self.resort();
     }
 
@@ -1848,7 +2022,13 @@ impl qobject::LoafEngine {
             (Loc::Search { .. }, Some(prev)) => prev.to_string(),
             _ => self.loc.to_string(),
         };
-        let v = serde_json::json!({ "location": loc, "back": self.back, "forward": self.forward });
+        let mut v =
+            serde_json::json!({ "location": loc, "back": self.back, "forward": self.forward });
+        if matches!(self.loc, Loc::Search { .. }) {
+            v["search"] = self.history_key().into();
+        } else if !self.filter_text().is_empty() {
+            v["filter"] = self.filter_text().to_string().into();
+        }
         QString::from(&*v.to_string())
     }
 
@@ -1873,7 +2053,16 @@ impl qobject::LoafEngine {
             .and_then(|l| l.as_str())
             .and_then(Loc::parse)
             .unwrap_or_else(|| Loc::Dir(util::home()));
-        self.go_to(loc, false);
+        let text = |k: &str| v.get(k).and_then(|x| x.as_str());
+        if let Some(key) = text("search") {
+            if self.as_mut().reopen_search(key) {
+                return;
+            }
+        }
+        self.as_mut().go_to(loc, false);
+        if let Some(filter) = text("filter") {
+            self.set_filter(&QString::from(filter));
+        }
     }
     pub fn path_at(&self, row: i32) -> QString {
         self.rows

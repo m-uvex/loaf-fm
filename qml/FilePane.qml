@@ -195,11 +195,11 @@ Item {
         }
         // Filtering and hidden-file toggles hide rows without a reload:
         // hidden items must not stay selected (Delete would hit them).
-        onFilter_textChanged: { Qt.callLater(pane.trimSelection); Qt.callLater(pane.rebuildBookshelfOthers); }
+        onFilter_textChanged: { Qt.callLater(pane.trimSelection); Qt.callLater(pane.selectBestMatch); Qt.callLater(pane.rebuildBookshelfOthers); }
         onShow_hiddenChanged: Qt.callLater(pane.trimSelection)
         onShow_backupChanged: Qt.callLater(pane.trimSelection)
         onSort_byChanged: pane.updateVisualRows()
-        onItem_countChanged: { pane.updateVisualRows(); Qt.callLater(pane.rebuildBookshelfOthers); }
+        onItem_countChanged: { pane.updateVisualRows(); Qt.callLater(pane.selectBestMatch); Qt.callLater(pane.rebuildBookshelfOthers); }
         onModelReset: pane.updateVisualRows()
         onLayoutChanged: pane.updateVisualRows()
         onView_modeChanged: { pane.updateVisualRows(); if (paneEngine.view_mode === "bookshelf") { pane.reloadBookshelf(); paneEngine.refresh_bookshelf_metadata(); } }
@@ -576,6 +576,23 @@ Item {
             // Drop paths that vanished (deleted / renamed elsewhere).
             trimSelection();
         }
+        selectBestMatch();
+    }
+
+    // The result selected by itself while searching: what Enter opens.
+    property string autoSelected: ""
+    readonly property bool selectionIsAutomatic: selectedCount === 1 && selection[autoSelected] === true
+
+    // Keeps the first match selected until something is picked by hand.
+    function selectBestMatch() {
+        if (pickerMode || !(paneEngine.is_searching_everywhere || paneEngine.filter_text.length > 0))
+            return;
+        if (paneEngine.item_count === 0 || (selectedCount > 0 && !selectionIsAutomatic))
+            return;
+        var first = paneEngine.path_at(0);
+        if (first !== autoSelected || selectedCount === 0)
+            selectRow(0, false, false);
+        autoSelected = first;
     }
 
     function selectedPaths() {
@@ -1836,6 +1853,34 @@ Item {
                     font.pixelSize: theme.hfs(14)
                     font.family: theme.headerFontFamily
                     font.weight: theme.hfw()
+                }
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: searchFurther.visible && paneEngine.is_searching_everywhere && paneEngine.search_shallow
+                    text: qsTr("Subfolders on network drives are not searched.")
+                    color: theme.textMuted
+                    font.pixelSize: theme.fs(12)
+                }
+                RowLayout {
+                    id: searchFurther
+                    Layout.alignment: Qt.AlignHCenter
+                    spacing: 8
+                    visible: !pane.pickerMode && paneEngine.error_text.length === 0
+                        && (paneEngine.filter_text.length > 0
+                            || (paneEngine.is_searching_everywhere && window.searchScope !== "home"))
+                    LoafButton {
+                        visible: paneEngine.location_kind === "dir"
+                        text: qsTr("Search Subfolders")
+                        icon: "tree-structure"
+                        variant: "tonal"
+                        onClicked: { window.setActivePane(pane); window.searchFurther("folder"); }
+                    }
+                    LoafButton {
+                        text: qsTr("Search Everywhere")
+                        icon: "globe"
+                        variant: "tonal"
+                        onClicked: { window.setActivePane(pane); window.searchFurther("home"); }
+                    }
                 }
             }
             LoafIcon {

@@ -93,6 +93,9 @@ pub mod qobject {
             paths_json: QString,
             wrong: bool,
         );
+        /// What `text` could become, as JSON (see `complete::Completions`).
+        #[qsignal]
+        fn path_completions_ready(self: Pin<&mut LoafCore>, text: QString, json: QString);
         /// Git state for the folder `path` (`{}` outside a repository).
         #[qsignal]
         fn git_status_ready(self: Pin<&mut LoafCore>, path: QString, json: QString);
@@ -209,6 +212,15 @@ pub mod qobject {
         /// to the longest common prefix of matching folders.
         #[qinvokable]
         fn complete_path(self: &LoafCore, text: &QString, show_hidden: bool) -> QString;
+        /// Looks up what the path being typed could become, answered by
+        /// `path_completions_ready`. Relative text is looked up in `base`.
+        #[qinvokable]
+        fn request_path_completions(
+            self: Pin<&mut LoafCore>,
+            text: &QString,
+            base: &QString,
+            show_hidden: bool,
+        );
         #[qinvokable]
         fn load_drives(self: Pin<&mut LoafCore>);
         #[qinvokable]
@@ -1766,6 +1778,21 @@ impl qobject::LoafCore {
 
     pub fn complete_path(&self, text: &QString, show_hidden: bool) -> QString {
         q(&complete_path(&text.to_string(), show_hidden))
+    }
+
+    pub fn request_path_completions(
+        self: Pin<&mut Self>,
+        text: &QString,
+        base: &QString,
+        show_hidden: bool,
+    ) {
+        let (text, base) = (text.to_string(), PathBuf::from(base.to_string()));
+        let thread = self.qt_thread();
+        crate::complete::submit(Box::new(move || {
+            let found = crate::complete::complete(&text, &base, show_hidden);
+            let json = serde_json::to_string(&found).unwrap_or_default();
+            let _ = thread.queue(move |core| core.path_completions_ready(q(&text), q(&json)));
+        }));
     }
     pub fn load_drives(self: Pin<&mut Self>) {
         let thread = self.qt_thread();

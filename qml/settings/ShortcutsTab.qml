@@ -82,6 +82,7 @@ ColumnLayout {
                 { id: "editPath", label: qsTr("Edit path bar"), desc: qsTr("Focus and edit the location bar") },
                 { id: "editPathAlt", label: qsTr("Edit path bar (alternate)"), desc: qsTr("Secondary shortcut for the location bar") },
                 { id: "search", label: qsTr("Search"), desc: qsTr("Filter or search files") },
+                { id: "searchEverywhere", label: qsTr("Search everywhere"), desc: qsTr("Search your whole Home folder") },
                 { id: "refresh", label: qsTr("Reload"), desc: qsTr("Refresh the current directory") },
                 { id: "refreshAlt", label: qsTr("Reload (alternate)"), desc: qsTr("Secondary shortcut for refreshing") },
                 { id: "openTerminal", label: qsTr("Open in Terminal"), desc: qsTr("Open a terminal in the current folder") },

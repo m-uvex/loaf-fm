@@ -113,6 +113,7 @@ Item {
         "editPath": "Ctrl+L",
         "editPathAlt": "Alt+D",
         "search": "Ctrl+F",
+        "searchEverywhere": "Ctrl+Shift+F",
         "rename": "F2",
         "quickLook": "Space",
         "cloneQuickLook": "Ctrl+Shift+Space",
@@ -473,6 +474,8 @@ Item {
     // Single click on a selected item's name starts renaming.
     property bool clickToRename: false
     property bool searchContents: false
+    // Typing searches subfolders too instead of only filtering the folder.
+    property bool searchSubfolders: false
 
     // Only the weight in use is loaded (each file is ~0.5 MB; there are six).
     readonly property string iconFontFile: ({ bold: "Phosphor-Bold", fill: "Phosphor-Fill", duotone: "Phosphor-Duotone",
@@ -2663,6 +2666,8 @@ Item {
         if (value.length > 0) clickToRename = (value === "true");
         value = readSetting("searchContents");
         if (value.length > 0) searchContents = (value === "true");
+        value = readSetting("searchSubfolders");
+        if (value.length > 0) searchSubfolders = (value === "true");
         value = readSetting("contextMenuMode");
         if (value.length > 0) contextMenuMode = value;
         value = readSetting("disabledMenuItems");
@@ -2950,6 +2955,7 @@ Item {
     onFontScaleSettingChanged: writeSetting("fontScale", fontScaleSetting)
     onClickToRenameChanged: writeSetting("clickToRename", clickToRename)
     onSearchContentsChanged: writeSetting("searchContents", searchContents)
+    onSearchSubfoldersChanged: writeSetting("searchSubfolders", searchSubfolders)
     onContextMenuModeChanged: writeSetting("contextMenuMode", contextMenuMode)
     onDisabledMenuItemsChanged: writeSetting("disabledMenuItems", JSON.stringify(disabledMenuItems))
     onHideTrashWhenEmptyChanged: writeSetting("hideTrashWhenEmpty", hideTrashWhenEmpty)
