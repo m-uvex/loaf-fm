@@ -6073,8 +6073,8 @@
     <name>TerminalPanel</name>
     <message>
         <location filename="../qml/TerminalPanel.qml" line="43"/>
-        <source>Terminal requires fish and a writable temporary folder.</source>
-        <translation>Terminal requires fish and a writable temporary folder.</translation>
+        <source>Terminal requires a shell and a writable temporary folder.</source>
+        <translation>Terminal requires a shell and a writable temporary folder.</translation>
     </message>
     <message>
         <location filename="../qml/TerminalPanel.qml" line="73"/>

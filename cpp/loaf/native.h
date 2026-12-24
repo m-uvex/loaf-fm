@@ -73,6 +73,7 @@ public:
     Q_INVOKABLE bool fileExists(const QString &path) const;
     Q_INVOKABLE QString canonicalPath(const QString &path) const;
     Q_INVOKABLE QString terminalTarget(const QString &path) const;
+    Q_INVOKABLE QVariantMap terminalLaunch(const QString &shellPath, const QString &targetFile) const;
     Q_INVOKABLE bool isDirectory(const QString &path) const;
     Q_INVOKABLE bool isWritable(const QString &path) const;
     // Makes a picker window transient for the caller's window on X11

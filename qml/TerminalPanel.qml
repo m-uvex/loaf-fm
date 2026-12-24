@@ -12,6 +12,8 @@ Rectangle {
     readonly property string folder: window.engine.location_kind === "dir" ? window.engine.current_path : ""
     property string pending: ""
     property string cwd: ""
+    property string shellName: ""
+    property bool canFollow: false
     property int waiting: 0
     property bool started: false
     readonly property alias session: shell
@@ -37,17 +39,25 @@ Rectangle {
     Component.onCompleted: {
         applyColors();
         follow();
+        const shellPath = core.embedded_shell();
         const start = pending || core.user_dir("HOME");
         const file = nativeBridge.terminalTarget(start);
-        if (!file || !shell.shellProgram) {
-            window.toast("error", qsTr("Terminal requires fish and a writable temporary folder."));
+        if (!file || !shellPath) {
+            window.toast("error", qsTr("Terminal requires a shell and a writable temporary folder."));
             Qt.callLater(window.closeTerminal);
             return;
         }
+        const launch = nativeBridge.terminalLaunch(shellPath, file);
+        if (!launch.program) {
+            window.toast("error", qsTr("Terminal requires a shell and a writable temporary folder."));
+            Qt.callLater(window.closeTerminal);
+            return;
+        }
+        panel.shellName = launch.shellName;
+        panel.canFollow = launch.canFollow;
         shell.initialWorkingDirectory = start;
-        // A fish binding leaves the command line intact, including unfinished commands.
-        shell.shellProgramArgs = ["--init-command",
-            "bind \\cg\\cg 'builtin cd -- (string split0 < " + file + "); commandline -f repaint'"];
+        shell.shellProgram = launch.program;
+        shell.shellProgramArgs = launch.args;
         shell.startShellProgram();
         started = true;
     }
@@ -57,14 +67,16 @@ Rectangle {
         running: panel.visible && panel.started && !!panel.folder
         repeat: true
         onTriggered: {
-            if (shell.hasActiveProcess || shell.foregroundProcessName !== "fish") return;
+            if (shell.hasActiveProcess || (panel.shellName && shell.foregroundProcessName !== panel.shellName)) return;
             const dir = shell.currentDir;
             if (!dir || !dir.startsWith("/")) return;
             // A user cd can complete between sending the binding and the next poll.
             if (panel.pending && panel.waiting && dir !== panel.cwd && dir !== panel.pending)
                 panel.pending = "";
             if (panel.pending) {
-                if (dir !== panel.pending) {
+                if (!panel.canFollow) {
+                    panel.pending = "";
+                } else if (dir !== panel.pending) {
                     if (!panel.waiting && nativeBridge.terminalTarget(panel.pending)) {
                         panel.cwd = dir;
                         shell.sendText("\u0007\u0007");
@@ -129,7 +141,6 @@ Rectangle {
             colorScheme: theme.isDark ? "BreezeModified" : "BlackOnWhite"
             session: QMLTermSession {
                 id: shell
-                shellProgram: core.embedded_shell()
                 onFinished: if (panel.started) Qt.callLater(window.closeTerminal)
             }
             Keys.onShortcutOverride: event => {

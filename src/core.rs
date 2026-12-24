@@ -3345,7 +3345,9 @@ impl qobject::LoafCore {
     }
 
     pub fn embedded_shell(&self) -> QString {
-        util::which("fish")
+        let env_shell = std::env::var("SHELL").ok();
+        let passwd_shell = login_shell();
+        resolve_embedded_shell(env_shell.as_deref(), passwd_shell.as_deref())
             .map(|path| q(&path.to_string_lossy()))
             .unwrap_or_default()
     }
@@ -5858,6 +5860,60 @@ fn typed_for_key(pass: &str, entered: bool) -> Option<String> {
     (entered && !pass.is_empty()).then(|| pass.to_string())
 }
 
+fn login_shell() -> Option<String> {
+    let uid = unsafe { libc::geteuid() };
+    let mut pwd = std::mem::MaybeUninit::<libc::passwd>::uninit();
+    let mut buf = vec![0u8; 1024];
+    let mut res: *mut libc::passwd = std::ptr::null_mut();
+    loop {
+        let rc = unsafe {
+            libc::getpwuid_r(
+                uid,
+                pwd.as_mut_ptr(),
+                buf.as_mut_ptr().cast(),
+                buf.len(),
+                &mut res,
+            )
+        };
+        if rc == libc::ERANGE && buf.len() < 16384 {
+            buf.resize(buf.len() * 2, 0);
+            continue;
+        }
+        if rc != 0 || res.is_null() {
+            return None;
+        }
+        let pw_shell = unsafe { (*res).pw_shell };
+        if pw_shell.is_null() {
+            return None;
+        }
+        return unsafe { std::ffi::CStr::from_ptr(pw_shell) }
+            .to_str()
+            .ok()
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned);
+    }
+}
+
+fn resolve_shell_candidate(raw: &str) -> Option<PathBuf> {
+    let s = raw.trim();
+    if s.is_empty() {
+        return None;
+    }
+    let p = Path::new(s);
+    if p.is_absolute() {
+        util::is_executable(p).then(|| p.to_path_buf())
+    } else {
+        util::which(s)
+    }
+}
+
+fn resolve_embedded_shell(env_shell: Option<&str>, passwd_shell: Option<&str>) -> Option<PathBuf> {
+    env_shell
+        .and_then(resolve_shell_candidate)
+        .or_else(|| passwd_shell.and_then(resolve_shell_candidate))
+        .or_else(|| util::which("sh"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -6124,5 +6180,23 @@ mod tests {
         assert!(classify_pkexec_exit(Some(127)).is_some());
         assert!(classify_pkexec_exit(Some(1)).is_some());
         assert!(classify_pkexec_exit(None).is_some());
+    }
+
+    #[test]
+    fn embedded_shell_prefers_env_then_passwd_then_sh() {
+        let sh = util::which("sh").expect("sh should exist");
+        let sh_str = sh.to_string_lossy();
+        assert_eq!(
+            resolve_embedded_shell(Some(&sh_str), Some("/nonexistent/shell")),
+            Some(sh.clone())
+        );
+        assert_eq!(
+            resolve_embedded_shell(Some("/nonexistent/shell"), Some(&sh_str)),
+            Some(sh.clone())
+        );
+        assert_eq!(
+            resolve_embedded_shell(Some("  "), Some("/nonexistent/shell")),
+            Some(sh)
+        );
     }
 }

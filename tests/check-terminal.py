@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Run after cargo build. Requires QtTest, QMLTermWidget 2.0 and fish 4."""
+"""Run after cargo build. Requires QtTest and QMLTermWidget 2.0."""
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
@@ -35,10 +36,17 @@ Timer { interval: 350; running: true; onTriggered: {
         check(panel.typing && !window.isEditingPath, "path shortcut intercepted");
         shell.sendText("echo preserved");
         pane0.engine.set_path(weird);
-        until(() => shell.currentDir === weird, "special folder name");
-        shell.sendText(" > result.txt\r");
-        until(() => nativeBridge.fileExists(weird + "/result.txt"), "unfinished command");
-        shell.sendText("cd ../sub\r");
+        if (panel.canFollow) {
+            until(() => shell.currentDir === weird, "special folder name");
+            shell.sendText(" > result.txt\r");
+            until(() => nativeBridge.fileExists(weird + "/result.txt"), "unfinished command");
+        } else {
+            test.wait(450);
+            check(shell.currentDir === left, "unsupported shell changed unexpectedly");
+            shell.sendText(" > result.txt\r");
+            until(() => nativeBridge.fileExists(left + "/result.txt"), "fallback unfinished command");
+        }
+        shell.sendText("cd " + left + "/sub\r");
         until(() => pane0.engine.current_path === left + "/sub", "terminal to pane");
         window.toast("info", "Test notification");
         snap("terminal");
@@ -49,7 +57,10 @@ Timer { interval: 350; running: true; onTriggered: {
         window.setActivePane(other);
         test.wait(450);
         check(shell.currentDir === left + "/sub", "changed folder during command");
-        until(() => panel.cwd === right, "follow active pane after command");
+        if (panel.canFollow)
+            until(() => panel.cwd === right, "follow active pane after command");
+        else
+            until(() => !shell.hasActiveProcess, "command finished");
         test.keyClick(Qt.Key_F4);
         check(!terminalLoader.visible && !panel.typing, "hide");
         test.keyClick(Qt.Key_F4);
@@ -63,29 +74,42 @@ Timer { interval: 350; running: true; onTriggered: {
 '''
 
 root = Path(__file__).resolve().parents[1]
-with tempfile.TemporaryDirectory() as tmp:
-    sandbox = Path(tmp)
-    left, right = sandbox / "left", sandbox / "right"
-    for folder in (left, right):
-        (folder / "sub").mkdir(parents=True)
-    weird = left / "A '$; (echo nope)"
-    weird.mkdir()
-    for item in (root / "qml").iterdir():
-        if item.name != "main.qml":
-            (sandbox / item.name).symlink_to(item)
-    source = (root / "qml/main.qml").read_text().replace("import app.loaf", "import app.loaf\nimport QtTest", 1)
-    source = source.replace('source: "TerminalPanel.qml"', 'source: "qrc:/qt/qml/app/loaf/qml/TerminalPanel.qml"')
-    harness = QML.replace("ROOT", json.dumps(tmp)).replace("ARTIFACTS", json.dumps(os.getenv("LOAF_TEST_IMAGES", "")))
-    (sandbox / "main.qml").write_text(source.rsplit("}", 1)[0] + harness + "}\n")
-    env = dict(os.environ, LOAF_QML=str(sandbox / "main.qml"), QT_QPA_PLATFORM="offscreen",
-               QT_QUICK_BACKEND="software", QT_FORCE_STDERR_LOGGING="1")
-    for key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
-        (sandbox / key).mkdir()
-        env[key] = str(sandbox / key)
-    result = subprocess.run([str(root / "target/debug/loaf"), "--new-window", str(left)],
-                            env=env, capture_output=True, text=True, timeout=30)
-    output = result.stdout + result.stderr
-    print(output)
-    assert result.returncode == 0 and "TERMINAL_PASS" in output
-    assert not any(msg in output for msg in ("Binding loop", "ReferenceError:", "TypeError:", "Unable to assign"))
-    assert (weird / "result.txt").read_text() == "preserved\n"
+shells = []
+default_shell = os.environ.get("SHELL")
+if default_shell and Path(default_shell).is_file():
+    shells.append(default_shell)
+for name in ("fish", "bash", "zsh", "sh"):
+    found = shutil.which(name)
+    if found and found not in shells:
+        shells.append(found)
+for shell_path in shells:
+    with tempfile.TemporaryDirectory() as tmp:
+        sandbox = Path(tmp)
+        home = sandbox / "home"
+        home.mkdir()
+        left, right = sandbox / "left", sandbox / "right"
+        for folder in (left, right):
+            (folder / "sub").mkdir(parents=True)
+        weird = left / "A '$; (echo nope)"
+        weird.mkdir()
+        for item in (root / "qml").iterdir():
+            if item.name != "main.qml":
+                (sandbox / item.name).symlink_to(item)
+        source = (root / "qml/main.qml").read_text().replace("import app.loaf", "import app.loaf\nimport QtTest", 1)
+        source = source.replace('source: "TerminalPanel.qml"', 'source: "qrc:/qt/qml/app/loaf/qml/TerminalPanel.qml"')
+        harness = QML.replace("ROOT", json.dumps(tmp)).replace("ARTIFACTS", json.dumps(os.getenv("LOAF_TEST_IMAGES", "")))
+        (sandbox / "main.qml").write_text(source.rsplit("}", 1)[0] + harness + "}\n")
+        env = dict(os.environ, HOME=str(home), SHELL=shell_path, LOAF_QML=str(sandbox / "main.qml"),
+                   QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", QT_FORCE_STDERR_LOGGING="1")
+        env.pop("ZDOTDIR", None)
+        for key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
+            (sandbox / key).mkdir()
+            env[key] = str(sandbox / key)
+        result = subprocess.run([str(root / "target/debug/loaf"), "--new-window", str(left)],
+                                env=env, capture_output=True, text=True, timeout=30)
+        output = result.stdout + result.stderr
+        print(f"=== {shell_path} ===\n{output}")
+        assert result.returncode == 0 and "TERMINAL_PASS" in output
+        assert not any(msg in output for msg in ("Binding loop", "ReferenceError:", "TypeError:", "Unable to assign"))
+        expected_dir = weird if Path(shell_path).name in ("fish", "bash", "zsh") else left
+        assert (expected_dir / "result.txt").read_text() == "preserved\n"
