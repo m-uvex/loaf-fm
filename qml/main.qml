@@ -1483,7 +1483,7 @@ ApplicationWindow {
         } else {
             terminalLoader.shown = true;
             terminalLoader.active = true;
-            terminalLoader.forceActiveFocus();
+            if (terminalLoader.item) terminalLoader.forceActiveFocus();
         }
     }
 
