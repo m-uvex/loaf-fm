@@ -6,6 +6,14 @@ import app.loaf
 Rectangle {
     id: root
     default property alias buttons: row.data
+    // Its buttons show their tooltips even when tooltips are turned off.
+    property bool alwaysTips: false
+    Component.onCompleted: {
+        for (var i = 0; alwaysTips && i < row.children.length; ++i) {
+            if (row.children[i].alwaysTip !== undefined)
+                row.children[i].alwaysTip = true;
+        }
+    }
     implicitWidth: row.implicitWidth + 8
     implicitHeight: 44
     radius: height / 2

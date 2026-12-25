@@ -111,8 +111,39 @@ pub fn is_video_ext(ext: &str) -> bool {
             | "mpeg"
             | "ogv"
             | "3gp"
-            | "ts"
+            | "m2ts"
     )
+}
+
+/// TypeScript and MPEG transport streams share ".ts" and ".mts". The name
+/// says code; this looks inside for the sync byte every stream packet starts
+/// with (188 bytes apart, or 192 on Blu-ray and AVCHD).
+pub fn is_transport_stream(path: &Path) -> bool {
+    use std::io::Read;
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    if !matches!(extension(name).as_str(), "ts" | "mts") {
+        return false;
+    }
+    // Opening a pipe would block, and a stream is never this small.
+    if !fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() >= 3 * 192) {
+        return false;
+    }
+    let mut head = [0u8; 3 * 192];
+    if fs::File::open(path)
+        .and_then(|mut f| f.read_exact(&mut head))
+        .is_err()
+    {
+        return false;
+    }
+    [(0, 188), (4, 192)]
+        .iter()
+        .any(|&(from, step)| (0..3).all(|i| head[from + i * step] == 0x47))
+}
+
+/// Whether a file is a video, by name and, for ".ts", by content.
+pub fn is_video_file(path: &Path) -> bool {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    is_video_ext(&extension(name)) || is_transport_stream(path)
 }
 
 pub fn is_audio_ext(ext: &str) -> bool {
@@ -144,10 +175,10 @@ pub fn icon_type_key(name: &str, is_dir: bool) -> &'static str {
         "xls" | "xlsx" | "ods" | "csv" | "tsv" | "numbers" => "spreadsheet",
         "ppt" | "pptx" | "odp" | "key" => "presentation",
         "html" | "htm" | "xhtml" | "css" | "scss" | "sass" | "less" | "rs" | "nix" | "js"
-        | "mjs" | "cjs" | "ts" | "jsx" | "tsx" | "py" | "c" | "cc" | "cpp" | "h" | "hpp"
-        | "lua" | "go" | "java" | "kt" | "rb" | "php" | "swift" | "zig" | "qml" | "cs" | "dart"
-        | "hs" | "vue" | "svelte" | "sql" | "r" | "m" | "mm" | "pl" | "ex" | "exs" | "sh"
-        | "bash" | "zsh" | "fish" => "code",
+        | "mjs" | "cjs" | "ts" | "mts" | "cts" | "jsx" | "tsx" | "py" | "c" | "cc" | "cpp"
+        | "h" | "hpp" | "lua" | "go" | "java" | "kt" | "rb" | "php" | "swift" | "zig" | "qml"
+        | "cs" | "dart" | "hs" | "vue" | "svelte" | "sql" | "r" | "m" | "mm" | "pl" | "ex"
+        | "exs" | "sh" | "bash" | "zsh" | "fish" => "code",
         "zip" | "jar" | "apk" | "tar" | "gz" | "xz" | "zst" | "bz2" | "7z" | "rar" | "tgz"
         | "txz" | "tbz2" | "cab" | "arj" | "lha" | "lzh" | "cpio" | "iso" | "deb" | "rpm"
         | "AppImage" => "archive",
@@ -159,6 +190,8 @@ pub fn icon_type_key(name: &str, is_dir: bool) -> &'static str {
     }
 }
 
+const VIDEO_CLASS: (&str, &str, &str, bool) = ("file-video", "video-x-generic", "video", true);
+
 /// (phosphor icon, freedesktop icon, category, thumbnail candidate)
 pub fn classify(name: &str, is_dir: bool) -> (&'static str, &'static str, &'static str, bool) {
     if is_dir {
@@ -169,7 +202,7 @@ pub fn classify(name: &str, is_dir: bool) -> (&'static str, &'static str, &'stat
         return ("file-image", "image-x-generic", "image", true);
     }
     if is_video_ext(&ext) {
-        return ("file-video", "video-x-generic", "video", true);
+        return VIDEO_CLASS;
     }
     if is_audio_ext(&ext) {
         return ("file-audio", "audio-x-generic", "audio", false);
@@ -177,9 +210,9 @@ pub fn classify(name: &str, is_dir: bool) -> (&'static str, &'static str, &'stat
     match ext.as_str() {
         "html" | "htm" | "xhtml" => ("file-html", "text-html", "code", false),
         "css" | "scss" | "sass" | "less" => ("file-css", "text-css", "code", false),
-        "rs" | "nix" | "js" | "mjs" | "ts" | "jsx" | "tsx" | "py" | "c" | "cc" | "cpp" | "h"
-        | "hpp" | "lua" | "go" | "java" | "kt" | "rb" | "php" | "swift" | "zig" | "qml" | "cs"
-        | "dart" | "hs" => ("file-code", "text-x-script", "code", false),
+        "rs" | "nix" | "js" | "mjs" | "cjs" | "ts" | "mts" | "cts" | "jsx" | "tsx" | "py" | "c"
+        | "cc" | "cpp" | "h" | "hpp" | "lua" | "go" | "java" | "kt" | "rb" | "php" | "swift"
+        | "zig" | "qml" | "cs" | "dart" | "hs" => ("file-code", "text-x-script", "code", false),
         "sh" | "bash" | "zsh" | "fish" => ("code", "text-x-script", "code", false),
         "zip" | "jar" | "apk" => ("file-zip", "package-x-generic", "archive", false),
         "tar" | "gz" | "xz" | "zst" | "bz2" | "7z" | "rar" | "tgz" | "txz" | "tbz2" | "cab"
@@ -224,7 +257,11 @@ pub fn entry_for(path: &Path, name: &str, hidden_names: &HashSet<String>) -> Opt
         lmeta
     };
     let is_dir = meta.is_dir();
-    let (icon, system_icon, category, thumbable) = classify(name, is_dir);
+    let (icon, system_icon, category, thumbable) = if !is_dir && is_transport_stream(path) {
+        VIDEO_CLASS
+    } else {
+        classify(name, is_dir)
+    };
     Some(Entry {
         name: name.to_string(),
         name_lower: name.to_lowercase(),
@@ -1205,6 +1242,44 @@ mod tests {
             detail: String::new(),
             display_name: name.into(),
         }
+    }
+
+    #[test]
+    fn ts_is_told_apart_by_content() {
+        let dir = std::env::temp_dir().join(format!("loaf-ts-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let stream = |from: usize, step: usize| {
+            let mut d = vec![0u8; from + step * 5];
+            (0..5).for_each(|i| d[from + i * step] = 0x47);
+            d
+        };
+        let code = "export const G: number = 1;\n".repeat(60).into_bytes();
+        for (name, data, video) in [
+            ("movie.ts", stream(0, 188), true),
+            ("camera.mts", stream(4, 192), true),
+            ("code.ts", code.clone(), false),
+            ("module.mts", code, false),
+            ("tiny.ts", b"G".to_vec(), false),
+            ("empty.ts", Vec::new(), false),
+        ] {
+            let path = dir.join(name);
+            fs::write(&path, data).unwrap();
+            assert_eq!(is_video_file(&path), video, "{name}");
+            let listed = entry_for(&path, name, &HashSet::new()).unwrap();
+            assert_eq!(
+                listed.category == "video",
+                video,
+                "{name}: {}",
+                listed.category
+            );
+            let kind = crate::editor::kind_for(&path);
+            assert_eq!(kind == "video", video, "{name}: {kind}");
+            if name != "empty.ts" {
+                let look = crate::info::quick_look(&path).kind;
+                assert_eq!(look == "video", video, "{name}: {look}");
+            }
+        }
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

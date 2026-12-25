@@ -32,6 +32,7 @@ pub mod native;
 pub mod nectarlink;
 pub mod netaddr;
 pub mod network;
+pub mod office;
 pub mod pane;
 pub mod pdfcontent;
 pub mod pdfedit;
@@ -54,6 +55,7 @@ pub mod util;
 pub mod video;
 pub mod watcher;
 pub mod xdg;
+pub mod zip;
 
 use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QUrl};
 use std::os::unix::net::UnixStream;

@@ -456,6 +456,10 @@ pub mod qobject {
         /// EPUB reader: the book's chapters as JSON (unpacks into the cache).
         #[qinvokable]
         fn epub_open(self: &LoafCore, path: &QString) -> QString;
+        /// Office file as JSON (see office::Office); "" while it is being
+        /// read in the background, ask again.
+        #[qinvokable]
+        fn office_open(self: &LoafCore, path: &QString) -> QString;
         /// One EPUB chapter's body as rich text.
         #[qinvokable]
         fn epub_chapter(self: &LoafCore, path: &QString) -> QString;
@@ -3764,6 +3768,10 @@ impl qobject::LoafCore {
             &serde_json::to_string(&crate::epub::open(Path::new(&path.to_string())))
                 .unwrap_or_else(|_| "{}".into()),
         )
+    }
+
+    pub fn office_open(&self, path: &QString) -> QString {
+        q(&crate::office::open_json(Path::new(&path.to_string())))
     }
 
     pub fn video_probe(&self, path: &QString) -> QString {

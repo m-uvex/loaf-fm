@@ -146,15 +146,128 @@ Rectangle {
             editor.seekTimeline(editor.tpos);
     }
 
+    // Zooming keeps the time under one point of the view where it is: the
+    // pointer, or the playhead when the buttons are used.
+    property real heldTime: 0
+    property real heldX: 0
+    readonly property real fitPx: (strip.width - inset * 2) / Math.max(1, editor ? editor.total : 1)
     function zoomTo(value, viewX) {
         var at = viewX === undefined ? playhead.x - strip.contentX : viewX;
         if (at < 0 || at > strip.width)
             at = strip.width / 2;
-        var t = timeAt(at + strip.contentX);
-        var fit = (strip.width - inset * 2) / Math.max(1, editor.total);
-        editor.pxPerMs = Math.max(Math.min(fit, 0.02), Math.min(1.5, value));
-        strip.contentX = Math.max(0, Math.min(strip.contentWidth - strip.width, inset + t * editor.pxPerMs - at));
+        heldTime = timeAt(at + strip.contentX);
+        heldX = at;
+        glideTo(Math.max(Math.min(fitPx, 0.02), Math.min(1.5, value)));
     }
+    // Steps add up when they come faster than the animation.
+    function zoomBy(factor, viewX) { zoomTo((zoomAnim.running ? zoomAnim.to : px) * factor, viewX); }
+    function zoomFit() {
+        heldTime = 0;
+        heldX = inset;
+        glideTo(Math.max(0.002, fitPx));
+    }
+    function glideTo(value) {
+        zoomAnim.stop();
+        settling = false;
+        if (!theme.animate) {
+            editor.pxPerMs = value;
+            hold();
+            return;
+        }
+        zoomAnim.to = value;
+        zoomAnim.start();
+    }
+    function hold() {
+        var end = Math.max(strip.width, inset * 2 + editor.total * px);
+        strip.contentX = Math.max(0, Math.min(end - strip.width, inset + heldTime * px - heldX));
+    }
+    onPxChanged: if (zoomAnim.running) hold()
+    NumberAnimation { id: zoomAnim; target: root.editor; property: "pxPerMs"; duration: 240; easing.type: Easing.OutCubic; onFinished: root.hold() }
+
+    // Holds on to every frame, so clips that show another one while zooming
+    // or trimming get it at once instead of blinking.
+    property var frames: []
+    Repeater {
+        id: store
+        model: root.editor && root.editor.thumbDir ? root.editor.thumbCount : 0
+        delegate: Image {
+            id: kept
+            required property int index
+            property int rev: 0
+            visible: false
+            asynchronous: true
+            source: "file://" + root.editor.thumbDir + "/" + index + ".jpg?" + rev
+            onStatusChanged: if (status === Image.Ready) Qt.callLater(root.collectFrames)
+            Connections {
+                target: root.editor
+                enabled: kept.status !== Image.Ready
+                function onThumbRevChanged() { kept.rev = root.editor.thumbRev; }
+            }
+        }
+    }
+    function collectFrames() {
+        // Frames that aren't made yet borrow the one before them.
+        var out = [], last = "";
+        for (var i = 0; i < store.count; ++i) {
+            var f = store.itemAt(i);
+            if (f && f.status === Image.Ready) last = String(f.source);
+            out.push(last);
+        }
+        frames = out;
+    }
+
+    // ---- edits, animated ----
+    // Where every clip was before the edit, by id.
+    property var before: ({})
+    // Clips this edit added, which pop in.
+    property var added: []
+    // The two halves of a fresh cut spring apart for a moment.
+    property int cutLeft: -1
+    property int cutRight: -1
+    property real cutX: 0
+    property real cutGap: 0
+    function remember() {
+        var was = {};
+        for (var i = 0; i < clips.length; ++i) {
+            var c = clips[i];
+            was[c.id] = { x: slotX(i), from: c.start, to: c.end, volume: c.volume };
+        }
+        before = was;
+    }
+    function showEdit() {
+        var ids = clips.map(function(c) { return c.id; });
+        var any = Object.keys(before).length > 0;
+        added = any ? ids.filter(function(id) { return !before[id] && id !== cutRight; }) : [];
+        for (var id in before) {
+            if (theme.animate && ids.indexOf(Number(id)) < 0)
+                leaving.append(before[id]);
+        }
+        before = {};
+    }
+    function snip(leftId, rightId, time) {
+        cutLeft = leftId;
+        cutRight = rightId;
+        cutX = inset + time * px;
+        if (theme.animate)
+            cutAnim.restart();
+    }
+    SequentialAnimation {
+        id: cutAnim
+        PropertyAction { target: scissors; property: "opacity"; value: 1 }
+        ParallelAnimation {
+            NumberAnimation { target: root; property: "cutGap"; from: 0; to: 9; duration: 110; easing.type: Easing.OutCubic }
+            NumberAnimation { target: scissors; property: "scale"; from: 0.3; to: 1; duration: 180; easing.type: Easing.OutBack }
+        }
+        ParallelAnimation {
+            NumberAnimation { target: root; property: "cutGap"; to: 0; duration: 380; easing.type: Easing.OutBack; easing.overshoot: 2.2 }
+            SequentialAnimation {
+                PauseAnimation { duration: 140 }
+                NumberAnimation { target: scissors; property: "opacity"; to: 0; duration: 200 }
+            }
+        }
+    }
+    ListModel { id: leaving }
+
     function showPlayhead() {
         var x = playhead.x - strip.contentX;
         if (x < 0 || x > strip.width - 24)
@@ -163,15 +276,62 @@ Rectangle {
     Connections {
         target: root.editor
         function onTposChanged() { if (!root.busy && !scrubArea.pressed) root.showPlayhead(); }
-        function onEdited() { root.settle(); }
-        function onClipsChanged() { root.syncKeys(); }
+        function onEdited() { root.remember(); root.settle(); }
+        function onSnipped(leftId, rightId, time) { root.snip(leftId, rightId, time); }
+        function onClipsChanged() { root.showEdit(); root.syncKeys(); }
+    }
+
+    // Ghosts of one edit end together.
+    function dropGhosts() { leaving.clear(); }
+
+    // ---- right-click menus ----
+    function openMenu(items, area, m) {
+        var p = area.mapToItem(null, m.x, m.y);
+        tooltip.hide();
+        window.openContextMenu(items, p.x, p.y);
+    }
+    function clipMenu(i, time) {
+        var e = editor, c = clips[i], under = e.clipAt(e.tpos).index === i;
+        var volume = function(v) {
+            return { text: Math.round(v * 100) + "%", checkable: true, checked: c.volume === v, action: function() { e.setClipVolume(i, v); } };
+        };
+        var items = [
+            { text: qsTr("Split Here"), icon: "scissors", enabled: e.canSplit(time), action: function() { e.split(time); } },
+            { text: qsTr("Split at Playhead"), icon: "scissors", shortcut: "Ctrl+B", enabled: under && e.canSplit(e.tpos), action: function() { e.split(); } },
+            { text: qsTr("Delete Left of Playhead"), icon: "arrow-line-left", shortcut: "Q", enabled: under && e.canCut(true), action: function() { e.cutToPlayhead(true); } },
+            { text: qsTr("Delete Right of Playhead"), icon: "arrow-line-right", shortcut: "W", enabled: under && e.canCut(false), action: function() { e.cutToPlayhead(false); } },
+            { text: qsTr("Duplicate"), icon: "copy", shortcut: "Ctrl+D", separatorBefore: true, action: function() { e.duplicateClip(i); } },
+            { text: qsTr("Move Left"), icon: "arrow-left", enabled: i > 0, action: function() { e.moveClip(i, i - 1); } },
+            { text: qsTr("Move Right"), icon: "arrow-right", enabled: i < clips.length - 1, action: function() { e.moveClip(i, i + 1); } }
+        ];
+        if (e.probe.has_audio !== false) {
+            items.push({ text: c.volume === 0 ? qsTr("Unmute") : qsTr("Mute"), icon: c.volume === 0 ? "speaker-high" : "speaker-x", separatorBefore: true,
+                action: function() { e.setClipVolume(i, c.volume === 0 ? 1 : 0); } });
+            items.push({ text: qsTr("Volume"), icon: "speaker-high", submenu: [0.25, 0.5, 0.75, 1, 1.5, 2].map(volume) });
+        }
+        items.push({ text: qsTr("Delete Clip"), icon: "trash", shortcut: "Del", danger: true, separatorBefore: true, action: function() { e.removeClip(i); } });
+        return items;
+    }
+    function timelineMenu() {
+        var e = editor;
+        return [
+            { text: e.userPlaying ? qsTr("Pause") : qsTr("Play"), icon: e.userPlaying ? "pause" : "play", shortcut: "Space", enabled: clips.length > 0, action: function() { e.togglePlay(); } },
+            { text: qsTr("Split at Playhead"), icon: "scissors", shortcut: "Ctrl+B", enabled: e.canSplit(e.tpos), action: function() { e.split(); } },
+            { text: qsTr("Undo"), icon: "arrow-counter-clockwise", shortcut: "Ctrl+Z", separatorBefore: true, enabled: e.undoStack.length > 0, action: function() { e.undo(); } },
+            { text: qsTr("Redo"), icon: "arrow-clockwise", shortcut: "Ctrl+Shift+Z", enabled: e.redoStack.length > 0, action: function() { e.redo(); } },
+            { text: qsTr("Snapping"), icon: "magnet", shortcut: "N", separatorBefore: true, checkable: true, checked: snapping, action: function() { root.snapping = !root.snapping; } },
+            { text: qsTr("Zoom In"), icon: "magnifying-glass-plus", action: function() { root.zoomBy(1.5); } },
+            { text: qsTr("Zoom Out"), icon: "magnifying-glass-minus", action: function() { root.zoomBy(1 / 1.5); } },
+            { text: qsTr("Fit the Whole Video"), icon: "arrows-out-line-horizontal", action: function() { root.zoomFit(); } },
+            { text: qsTr("Reset All Edits…"), icon: "arrow-u-up-left", danger: true, separatorBefore: true, enabled: e.dirty, action: function() { e.askReset(); } }
+        ];
     }
 
     HoverHandler { id: hover }
     Connections {
         target: nativeBridge
         enabled: root.editor && root.editor.active && hover.hovered
-        function onCtrlScroll(delta) { root.zoomTo(root.px * (delta > 0 ? 1.25 : 0.8), hover.point.position.x); }
+        function onCtrlScroll(delta) { root.zoomBy(delta > 0 ? 1.25 : 0.8, hover.point.position.x); }
     }
 
     // One row per clip, keyed, so an edit keeps every other clip's frames.
@@ -244,7 +404,10 @@ Rectangle {
             width: strip.contentWidth
             height: strip.height
             preventStealing: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
             onPressed: function(m) {
+                if (m.button === Qt.RightButton)
+                    return;
                 root.editor.pause();
                 if (m.y > root.trackY)
                     root.editor.selected = -1;
@@ -252,8 +415,18 @@ Rectangle {
                 root.pointerX = m.x - strip.contentX;
                 root.scrub(root.pointerX);
             }
-            onPositionChanged: function(m) { root.pointerX = m.x - strip.contentX; root.scrub(root.pointerX); }
-            onReleased: { root.follow = null; root.snapX = -1; }
+            onPositionChanged: function(m) {
+                if (!(pressedButtons & Qt.LeftButton))
+                    return;
+                root.pointerX = m.x - strip.contentX;
+                root.scrub(root.pointerX);
+            }
+            onReleased: function(m) {
+                root.follow = null;
+                root.snapX = -1;
+                if (m.button === Qt.RightButton)
+                    root.openMenu(root.timelineMenu(), scrubArea, m);
+            }
             onCanceled: { root.follow = null; root.snapX = -1; }
         }
 
@@ -267,93 +440,42 @@ Rectangle {
                 readonly property bool sel: root.editor.selected === index
                 readonly property bool dragged: root.dragIndex === index
                 readonly property bool trimming: root.trimIndex === index
-                readonly property real from: trimming ? root.liveStart : clip.start
-                readonly property real to: trimming ? root.liveEnd : clip.end
+                property real from: trimming ? root.liveStart : clip.start
+                property real to: trimming ? root.liveEnd : clip.end
+                Behavior on from { enabled: theme.animate && root.settling && !clipItem.trimming; NumberAnimation { duration: 260; easing.type: Easing.OutQuint } }
+                Behavior on to { enabled: theme.animate && root.settling && !clipItem.trimming; NumberAnimation { duration: 260; easing.type: Easing.OutQuint } }
 
                 // While the left edge is trimmed the right one stays still;
                 // the gap closes on release.
-                x: dragged ? root.dragX : root.slotX(index) + (from - clip.start) * root.px
+                x: dragged ? root.dragX : root.slotX(index) + (trimming ? (from - clip.start) * root.px : 0)
                 y: root.trackY
                 z: dragged ? 10 : (sel || trimming ? 2 : 1)
                 width: Math.max(4, (to - from) * root.px - 2)
                 height: root.trackHeight
                 scale: dragged ? 1.04 : 1
                 opacity: dragged ? 0.92 : 1
+                transform: Translate { x: clipItem.cid === root.cutLeft ? -root.cutGap : (clipItem.cid === root.cutRight ? root.cutGap : 0) }
+                Component.onCompleted: if (theme.animate && root.added.indexOf(cid) >= 0) popIn.start()
+                ParallelAnimation {
+                    id: popIn
+                    NumberAnimation { target: clipItem; property: "opacity"; from: 0; to: 1; duration: 160 }
+                    NumberAnimation { target: clipItem; property: "scale"; from: 0.7; to: 1; duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.6 }
+                }
                 Behavior on x { enabled: theme.animate && !clipItem.dragged && root.trimIndex < 0 && (root.settling || root.dragIndex >= 0); NumberAnimation { duration: 260; easing.type: Easing.OutQuint } }
                 Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
-                Rectangle {
+                TimelineClip {
                     id: body
                     anchors.fill: parent
-                    radius: Math.min(12, width / 2)
-                    color: theme.primaryContainer
-                    clip: true
-
-                    // Frames sit at fixed points of the source, so trimming
-                    // uncovers them instead of sliding them. Only the ones on
-                    // screen exist.
-                    readonly property real tile: 72
-                    readonly property real sourceX: clipItem.from * root.px
-                    readonly property int firstTile: Math.floor((sourceX + Math.max(0, strip.contentX - clipItem.x)) / tile)
-                    readonly property real frameHeight: root.editor.waveform ? height - 24 : height
-                    Repeater {
-                        model: Math.min(Math.ceil(body.width / body.tile) + 1, Math.ceil(strip.width / body.tile) + 2)
-                        delegate: Image {
-                            id: frame
-                            required property int index
-                            readonly property int slot: body.firstTile + index
-                            readonly property int k: Math.max(0, Math.min(root.editor.thumbCount - 1,
-                                Math.floor((slot + 0.5) * body.tile / root.px / Math.max(1, root.editor.duration) * root.editor.thumbCount)))
-                            property int rev: 0
-                            x: slot * body.tile - body.sourceX
-                            width: body.tile
-                            height: body.frameHeight
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            source: root.editor.thumbDir ? "file://" + root.editor.thumbDir + "/" + k + ".jpg?" + rev : ""
-                            Connections {
-                                target: root.editor
-                                enabled: frame.status !== Image.Ready
-                                function onThumbRevChanged() { frame.rev = root.editor.thumbRev; }
-                            }
-                        }
-                    }
-                    Image {
-                        id: wave
-                        property int rev: 0
-                        visible: status === Image.Ready
-                        x: -body.sourceX
-                        y: body.frameHeight
-                        width: root.editor.duration * root.px
-                        height: parent.height - y
-                        asynchronous: true
-                        opacity: clipItem.clip.volume === 0 ? 0.2 : Math.min(1, 0.4 + clipItem.clip.volume * 0.6)
-                        source: root.editor.waveform ? "file://" + root.editor.waveform + "?" + rev : ""
-                        Connections {
-                            target: root.editor
-                            enabled: wave.status !== Image.Ready
-                            function onThumbRevChanged() { wave.rev = root.editor.thumbRev; }
-                        }
-                    }
-                    Rectangle {
-                        visible: clipItem.width > 70 && (clipItem.clip.volume !== 1 || clipItem.trimming)
-                        x: 18
-                        y: 6
-                        width: tag.implicitWidth + 14
-                        height: 20
-                        radius: 10
-                        color: theme.surfaceContainerHighest
-                        Text {
-                            id: tag
-                            anchors.centerIn: parent
-                            text: clipItem.trimming ? root.editor.fmt(clipItem.to - clipItem.from)
-                                : (clipItem.clip.volume === 0 ? qsTr("Muted") : Math.round(clipItem.clip.volume * 100) + "%")
-                            color: theme.textMain
-                            font.family: theme.fontFamily
-                            font.pixelSize: theme.fs(10)
-                            font.weight: Font.DemiBold
-                        }
-                    }
+                    editor: root.editor
+                    frames: root.frames
+                    px: root.px
+                    from: clipItem.from
+                    to: clipItem.to
+                    volume: clipItem.clip.volume
+                    trimming: clipItem.trimming
+                    hiddenLeft: Math.max(0, strip.contentX - clipItem.x)
+                    viewWidth: strip.width
                 }
                 Rectangle {
                     anchors.fill: parent
@@ -374,6 +496,7 @@ Rectangle {
                     function viewX(m) { return mapToItem(strip, m.x, 0).x; }
                     onPressed: function(m) {
                         pressX = viewX(m);
+                        popIn.complete();
                         root.editor.selected = clipItem.index;
                     }
                     onPositionChanged: function(m) {
@@ -394,7 +517,9 @@ Rectangle {
                         root.follow = null;
                         if (clipItem.dragged)
                             root.endDrag();
-                        else if (m.button === Qt.LeftButton)
+                        else if (m.button === Qt.RightButton)
+                            root.openMenu(root.clipMenu(clipItem.index, root.timeAt(viewX(m) + strip.contentX)), bodyArea, m);
+                        else
                             root.editor.seekTimeline(root.timeAt(viewX(m) + strip.contentX));
                     }
                     onCanceled: { root.follow = null; if (clipItem.dragged) { root.dropIndex = clipItem.index; root.endDrag(); } }
@@ -444,6 +569,48 @@ Rectangle {
                     }
                 }
             }
+        }
+
+        // Clips that were just removed, shrinking away.
+        Repeater {
+            model: leaving
+            delegate: TimelineClip {
+                id: ghost
+                required property var model
+                required property int index
+                editor: root.editor
+                frames: root.frames
+                px: root.px
+                from: model.from
+                to: model.to
+                volume: model.volume
+                x: model.x
+                y: root.trackY
+                z: 5
+                width: Math.max(4, (to - from) * root.px - 2)
+                height: root.trackHeight
+                hiddenLeft: Math.max(0, strip.contentX - x)
+                viewWidth: strip.width
+                ParallelAnimation {
+                    running: true
+                    NumberAnimation { target: ghost; property: "scale"; to: 0.6; duration: 220; easing.type: Easing.InCubic }
+                    NumberAnimation { target: ghost; property: "opacity"; to: 0; duration: 220; easing.type: Easing.InQuad }
+                    onFinished: Qt.callLater(root.dropGhosts)
+                }
+            }
+        }
+        Rectangle {
+            id: scissors
+            x: root.cutX - width / 2
+            y: root.trackY + (root.trackHeight - height) / 2
+            z: 21
+            width: 34
+            height: 34
+            radius: 17
+            opacity: 0
+            visible: opacity > 0
+            color: theme.primary
+            LoafIcon { anchors.centerIn: parent; name: "scissors"; size: 18; color: theme.primaryFg }
         }
 
         Rectangle {

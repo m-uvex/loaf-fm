@@ -18,6 +18,8 @@ Item {
     property int nextId: 1
     // Sent right before the clips change, so the timeline can animate it.
     signal edited()
+    // A clip is about to be cut in two, at this time on the timeline.
+    signal snipped(int leftId, int rightId, real time)
     readonly property string path: file.path || ""
     property var probe: ({ ok: false })
     readonly property real duration: probe.duration_ms || player.duration || 0
@@ -150,13 +152,19 @@ Item {
         if (selected >= clips.length) selected = clips.length - 1;
         seekTimeline(Math.min(tpos, total));
     }
-    function split() {
-        var c = clipAt(tpos);
-        if (c.index < 0) return;
+    function canSplit(time) {
+        var c = clipAt(time), clip = clips[c.index];
+        return !!clip && c.offset >= minClip && clip.end - clip.start - c.offset >= minClip;
+    }
+    // At the playhead, unless a time is given.
+    function split(time) {
+        if (time === undefined) time = tpos;
+        if (!canSplit(time)) return;
+        var c = clipAt(time);
         var clip = clips[c.index];
         var at = clip.start + c.offset;
-        if (at - clip.start < minClip || clip.end - at < minClip) return;
         var next = clips.slice();
+        snipped(clip.id, nextId, time);
         next.splice(c.index, 1,
             { id: clip.id, start: clip.start, end: Math.round(at), volume: clip.volume },
             { id: nextId++, start: Math.round(at), end: clip.end, volume: clip.volume });
@@ -184,10 +192,14 @@ Item {
         seekTimeline(left ? offsetOf(i) : offsetOf(i + 1) - frameMs);
     }
     // Cuts away everything in the clip before or after the playhead.
-    function cutToPlayhead(left) {
+    function canCut(left) {
         var at = clipAt(tpos), c = clips[at.index];
-        if (!c || (left ? at.offset : c.end - c.start - at.offset) < 1 || (left ? c.end - c.start - at.offset : at.offset) < minClip)
-            return;
+        return !!c && (left ? at.offset : c.end - c.start - at.offset) >= 1
+            && (left ? c.end - c.start - at.offset : at.offset) >= minClip;
+    }
+    function cutToPlayhead(left) {
+        if (!canCut(left)) return;
+        var at = clipAt(tpos), c = clips[at.index];
         trimClip(at.index, left ? c.start + at.offset : c.start, left ? c.end : c.start + at.offset, left);
     }
     function duplicateClip(i) {
@@ -218,6 +230,43 @@ Item {
         else commit(next, i);
         lastVolume = { i: i, t: now };
         applyVolume();
+    }
+
+    // One step of its own, unlike a drag of the slider.
+    function setClipVolume(i, v) {
+        lastVolume = { i: -1, t: 0 };
+        setVolume(i, v);
+        lastVolume = { i: -1, t: 0 };
+    }
+    function askReset() { resetDialog.open(); }
+
+    LoafDialog {
+        id: resetDialog
+        title: qsTr("Reset all edits?")
+        dialogWidth: 400
+        Text {
+            Layout.fillWidth: true
+            text: qsTr("Every cut, move and volume change goes away and the video is whole again.")
+            color: theme.textMuted
+            wrapMode: Text.Wrap
+            font.family: theme.fontFamily
+            font.pixelSize: theme.fs(14)
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: 8
+            spacing: 8
+            Item { Layout.fillWidth: true }
+            LoafButton { text: qsTr("Cancel"); variant: "text"; onClicked: resetDialog.close() }
+            LoafButton {
+                text: qsTr("Reset")
+                variant: "filled"
+                onClicked: {
+                    resetDialog.close();
+                    root.commit(JSON.parse(root.original), -1);
+                }
+            }
+        }
     }
 
     onActiveChanged: if (!active && player.playbackState === MediaPlayer.PlayingState) player.pause()
@@ -321,20 +370,24 @@ Item {
                 : (root.probe.error || "")
 
             ToolGroup {
-                TopIconButton { iconName: "arrow-counter-clockwise"; accessibleName: qsTr("Undo"); enabled: root.undoStack.length > 0; onClicked: root.undo() }
-                TopIconButton { iconName: "arrow-clockwise"; accessibleName: qsTr("Redo"); enabled: root.redoStack.length > 0; onClicked: root.redo() }
+                alwaysTips: true
+                TopIconButton { iconName: "arrow-counter-clockwise"; accessibleName: qsTr("Undo (Ctrl+Z)"); enabled: root.undoStack.length > 0; onClicked: root.undo() }
+                TopIconButton { iconName: "arrow-clockwise"; accessibleName: qsTr("Redo (Ctrl+Shift+Z)"); enabled: root.redoStack.length > 0; onClicked: root.redo() }
             }
             LoafButton {
                 visible: root.dirty
                 text: qsTr("Reset")
                 variant: "text"
-                onClicked: { root.commit(JSON.parse(root.original), -1); }
+                tooltipText: qsTr("Remove All Edits")
+                alwaysTip: true
+                onClicked: root.askReset()
             }
             LoafButton {
                 text: qsTr("Export")
                 icon: "export"
                 variant: root.dirty ? "filled" : "tonal"
                 enabled: root.dirty && !!root.probe.can_export && root.clips.length > 0
+                alwaysTip: true
                 tooltipText: root.probe.can_export ? qsTr("Save the edit as a new file next to this one")
                     : qsTr("Install ffmpeg to export edits")
                 onClicked: root.exportTo(core.video_export_name(root.path))
@@ -372,6 +425,7 @@ Item {
             spacing: 10
 
             Rectangle {
+                id: playButton
                 implicitWidth: 56
                 implicitHeight: 44
                 radius: player.playbackState === MediaPlayer.PlayingState ? 14 : 22
@@ -380,7 +434,14 @@ Item {
                 Accessible.role: Accessible.Button
                 Accessible.name: player.playbackState === MediaPlayer.PlayingState ? qsTr("Pause") : qsTr("Play")
                 LoafIcon { anchors.centerIn: parent; name: player.playbackState === MediaPlayer.PlayingState ? "pause" : "play"; size: 22; color: theme.primaryFg }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.togglePlay() }
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onEntered: tooltip.show(playButton, playButton.Accessible.name + " (Space)", true)
+                    onExited: tooltip.hide(playButton)
+                    onClicked: root.togglePlay()
+                }
             }
             Text {
                 text: root.fmt(root.tpos) + "  /  " + root.fmt(root.total)
@@ -391,13 +452,15 @@ Item {
             Item { Layout.fillWidth: true }
 
             ToolGroup {
+                alwaysTips: true
                 TopIconButton { iconName: "scissors"; accessibleName: qsTr("Split at Playhead (Ctrl+B)"); enabled: root.clips.length > 0; onClicked: root.split() }
                 TopIconButton { iconName: "arrow-line-left"; accessibleName: qsTr("Delete Left of Playhead (Q)"); enabled: root.clips.length > 0; onClicked: root.cutToPlayhead(true) }
                 TopIconButton { iconName: "arrow-line-right"; accessibleName: qsTr("Delete Right of Playhead (W)"); enabled: root.clips.length > 0; onClicked: root.cutToPlayhead(false) }
                 TopIconButton { iconName: "copy"; accessibleName: qsTr("Duplicate Clip (Ctrl+D)"); enabled: root.target >= 0; onClicked: root.duplicateClip(root.target) }
-                TopIconButton { iconName: "trash"; accessibleName: qsTr("Delete Clip"); enabled: root.target >= 0; onClicked: root.removeClip(root.target) }
+                TopIconButton { iconName: "trash"; accessibleName: qsTr("Delete Clip (Del)"); enabled: root.target >= 0; onClicked: root.removeClip(root.target) }
             }
             ToolGroup {
+                alwaysTips: true
                 TopIconButton {
                     iconName: "magnet"
                     opacity: timeline.snapping ? 1 : 0.45
@@ -408,6 +471,7 @@ Item {
 
             // Selected clip's volume (up to 200%; the preview plays up to 100%).
             ToolGroup {
+                alwaysTips: true
                 visible: root.probe.has_audio !== false
                 opacity: root.target >= 0 ? 1 : 0.45
                 enabled: root.target >= 0
@@ -415,7 +479,7 @@ Item {
                     readonly property real v: root.target >= 0 && root.clips[root.target] ? root.clips[root.target].volume : 1
                     iconName: v === 0 ? "speaker-x" : "speaker-high"
                     accessibleName: v === 0 ? qsTr("Unmute Clip") : qsTr("Mute Clip")
-                    onClicked: { root.lastVolume = { i: -1, t: 0 }; root.setVolume(root.target, v === 0 ? 1 : 0); }
+                    onClicked: root.setClipVolume(root.target, v === 0 ? 1 : 0)
                 }
                 LoafSlider {
                     id: volumeSlider
@@ -441,10 +505,11 @@ Item {
             }
 
             ZoomGroup {
+                alwaysTips: true
                 zoom: root.total > 0 ? root.pxPerMs / Math.max(0.0001, (timeline.viewWidth - timeline.inset * 2) / root.total) : 1
-                onZoomOut: timeline.zoomTo(root.pxPerMs / 1.5)
-                onZoomIn: timeline.zoomTo(root.pxPerMs * 1.5)
-                onReset: root.fitTimeline()
+                onZoomOut: timeline.zoomBy(1 / 1.5)
+                onZoomIn: timeline.zoomBy(1.5)
+                onReset: timeline.zoomFit()
             }
         }
 

@@ -10,9 +10,10 @@ use std::io::Write;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
-/// Files larger than this open read-only with a note instead of freezing
-/// the UI inside a TextArea.
+/// Larger files only show their start and can't be edited: the text area
+/// lays out the whole text at once, which would freeze the window.
 pub const MAX_EDIT_BYTES: u64 = 8 * 1024 * 1024;
+const LARGE_START: u64 = 1024 * 1024;
 
 #[derive(Serialize, Default, Debug)]
 pub struct OpenedFile {
@@ -20,7 +21,7 @@ pub struct OpenedFile {
     pub error: String,
     pub path: String,
     pub name: String,
-    /// text | pdf | image | other
+    /// text | pdf | image | office | ...; see `kind_for`
     pub kind: String,
     /// Highlighting language ("rust", "markdown", "text", ...).
     pub language: String,
@@ -70,7 +71,10 @@ pub fn kind_for(path: &Path) -> &'static str {
         "ttf" | "otf" | "woff" | "woff2" | "ttc" => return "font",
         _ => {}
     }
-    if crate::listing::is_video_ext(&ext) {
+    if crate::office::supported(path) {
+        return "office";
+    }
+    if crate::listing::is_video_file(path) {
         return "video";
     }
     if crate::listing::is_audio_ext(&ext) {
@@ -115,6 +119,20 @@ pub fn stat_mtime(path: &Path) -> i64 {
     fs::metadata(path).map(|m| mtime_ns(&m)).unwrap_or(0)
 }
 
+/// The file, or its first `max` bytes up to the last whole line.
+fn read_start(path: &Path, max: u64) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    fs::File::open(path)?
+        .take(max + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > max {
+        let end = bytes.iter().rposition(|&b| b == b'\n');
+        bytes.truncate(end.unwrap_or(max as usize));
+    }
+    Ok(bytes)
+}
+
 pub fn open(path: &Path) -> OpenedFile {
     let mut out = OpenedFile {
         path: path.to_string_lossy().to_string(),
@@ -154,11 +172,15 @@ pub fn open(path: &Path) -> OpenedFile {
     }
     if meta.len() > MAX_EDIT_BYTES {
         out.too_large = true;
+        // A shortened text must never be saved over the whole file.
         out.read_only = true;
-        out.ok = true;
-        return out;
     }
-    let bytes = match fs::read(path) {
+    let shown = if out.too_large {
+        LARGE_START
+    } else {
+        MAX_EDIT_BYTES
+    };
+    let bytes = match read_start(path, shown) {
         Ok(b) => b,
         Err(e) => {
             out.error = e.to_string();
@@ -310,6 +332,21 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn large_files_show_their_start_read_only() {
+        let d = tmpdir("large");
+        let p = d.join("big.log");
+        let line = "a line of a very long log file\n";
+        let count = MAX_EDIT_BYTES as usize / line.len() + 1000;
+        fs::write(&p, line.repeat(count)).unwrap();
+        let f = open(&p);
+        assert!(f.ok && f.too_large && f.read_only && !f.binary);
+        assert!(f.text.len() as u64 > LARGE_START - 100);
+        assert!(f.text.len() as u64 <= LARGE_START);
+        assert!(f.text.ends_with("log file"), "cut at a whole line");
+        fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

@@ -34,7 +34,7 @@ Item {
         anchors.fill: parent
         active: !!root.file.ok
         sourceComponent: ({ pdf: pdfView, image: imageView, video: videoView, audio: audioView,
-                            font: fontView, epub: epubView })[root.kind] || textView
+                            font: fontView, epub: epubView, office: officeView })[root.kind] || textView
         onLoaded: {
             item.load(root.file);
             if (root.active)
@@ -50,6 +50,7 @@ Item {
     Component { id: audioView; AudioPlayerView {} }
     Component { id: fontView; FontView {} }
     Component { id: epubView; EpubReaderView {} }
+    Component { id: officeView; OfficeFileView {} }
 
     // Could not open (deleted, no permission, ...).
     ColumnLayout {

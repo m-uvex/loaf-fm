@@ -133,12 +133,20 @@ LoafPopup {
     readonly property bool isPlayableMedia: isVideo || isGif || isAudio
     readonly property bool isFolder: info.kind === "folder"
     readonly property bool isDocument: info.kind === "document"
+    readonly property bool isOffice: info.kind === "office"
     // Zoom for images, documents and text; 1 fits the window.
     property real zoom: 1
-    readonly property bool zoomable: info.kind === "image" || hasThumb || isDocument || info.kind === "text"
+    readonly property bool zoomable: info.kind === "image" || hasThumb || isDocument || isOffice || info.kind === "text"
     readonly property bool pointerInside: zoomHover.hovered
-    readonly property Flickable zoomView: isDocument ? docList : (info.kind === "text" ? null : imageFlick)
+    readonly property Flickable zoomView: isDocument ? docList : (info.kind === "text" || isOffice ? null : imageFlick)
     function zoomBy(factor, mx, my) {
+        if (isOffice) {
+            if (officeLoader.item) {
+                officeLoader.item.zoomBy(factor, mx, my);
+                zoom = officeLoader.item.zoom;
+            }
+            return;
+        }
         var old = zoom;
         var next = Math.max(info.kind === "text" ? 0.5 : 1, Math.min(8, old * factor));
         if (Math.abs(next - 1) < 0.04) next = 1;
@@ -566,10 +574,13 @@ LoafPopup {
             if (["mp4", "webm", "mkv", "mov", "avi", "flv", "wmv", "m4v"].includes(ext)) return "video";
             if (["gif"].includes(ext)) return "gif";
             if (["pdf"].includes(ext)) return "document";
+            if (["pptx", "pptm", "ppsx", "potx", "odp", "otp"].includes(ext)) return "slides";
+            if (["xlsx", "xlsm", "xltx", "ods", "ots"].includes(ext)) return "sheet";
+            if (["docx", "docm", "dotx", "odt", "ott", "rtf"].includes(ext)) return "document";
             return "unknown";
         }
         var kind = guessKind(path);
-        var needsSizeCalc = (kind === "audio" || kind === "document" || kind === "video" || kind === "gif");
+        var needsSizeCalc = (kind === "audio" || kind === "document" || kind === "video" || kind === "gif" || kind === "slides" || kind === "sheet");
         if (needsSizeCalc) {
             if (kind === "audio") {
                 var aspectA = 1;
@@ -585,6 +596,9 @@ LoafPopup {
                     contentWA = (h - chromeHA) * aspectA;
                     w = Math.round(contentWA + paddingA);
                 }
+            } else if (kind === "slides" || kind === "sheet") {
+                w = Math.min(winW - 120, 980);
+                h = Math.min(winH - 140, kind === "slides" ? Math.round((w - 20) * 9 / 16 + 80) : 640);
             } else if (kind === "document") {
                 var maxWD = Math.min(winW - 160, 1200);
                 var maxHD = Math.min(winH - 140, 860);
@@ -1155,7 +1169,7 @@ LoafPopup {
             target: typeof nativeBridge !== "undefined" ? nativeBridge : null
             enabled: quickLook.visible && quickLook.zoomable && zoomHover.hovered
             function onCtrlScroll(delta) {
-                var v = quickLook.zoomView;
+                var v = quickLook.isOffice ? officeLoader : quickLook.zoomView;
                 var p = v ? contentColumn.mapToItem(v, zoomHover.point.position) : Qt.point(0, 0);
                 quickLook.zoomBy(delta > 0 ? 1.15 : 1 / 1.15, p.x, p.y);
             }
@@ -1307,6 +1321,28 @@ LoafPopup {
                 text: qsTr("Could not render this image")
                 color: theme.textMuted
                 font.pixelSize: theme.fs(13)
+            }
+        }
+
+        Loader {
+            id: officeLoader
+            visible: active
+            active: quickLook.isOffice
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            sourceComponent: Rectangle {
+                property alias zoom: officeView.zoom
+                function zoomBy(f, x, y) { officeView.zoomBy(f, x, y); }
+                radius: theme.radiusM
+                color: theme.surfaceContainerLow
+                clip: true
+                OfficeView {
+                    id: officeView
+                    anchors.fill: parent
+                    path: quickLook.info.path || ""
+                    compact: true
+                    active: quickLook.visible
+                }
             }
         }
 
@@ -2370,7 +2406,7 @@ LoafPopup {
 
         ColumnLayout {
             visible: quickLook.info.kind !== "image" && quickLook.info.kind !== "text" && quickLook.info.kind !== "archive"
-                && !quickLook.hasThumb && !quickLook.isPlayableMedia && !quickLook.isFolder && !quickLook.isDocument
+                && !quickLook.hasThumb && !quickLook.isPlayableMedia && !quickLook.isFolder && !quickLook.isDocument && !quickLook.isOffice
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 8

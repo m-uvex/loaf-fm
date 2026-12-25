@@ -26,7 +26,7 @@ Each format is its own viewer component so 0.6 can reuse it.
 - [ ] **`.excalidraw`**: render the drawing.
 - [ ] **`.git` folders / repos**: branch, remotes, status, and a commit history graph.
 - [~] **EPUB**: render ebook pages. (Reads in a Loaf tab; Quick Look still shows it as a document only.)
-- [ ] More formats as they come up (fonts, 3D models, ebooks, office documents, ...).
+- [ ] More formats as they come up (fonts, 3D models, ebooks, ...).
 
 ### 0.6 — Open files inside Loaf
 - [x] Loaf opens files itself by default, in a tab: Open, double-click and Enter all use it. "Open With" lists Loaf and "Loaf in a New Window" first, and "Set Default Application" can hand a file type back to another app. Archives keep browsing as folders.
@@ -38,6 +38,9 @@ Each format is its own viewer component so 0.6 can reuse it.
 - [x] Audio: player in the style of Quick Look (turning cover, wavy seek bar, volume).
 - [x] Viewers for fonts (sample sizes, install) and EPUB books (chapters, text size).
 - [x] Zoom in file tabs and Quick Look for images, PDFs and text (Ctrl+scroll, pinch, buttons).
+- [x] Office files in tabs and Quick Look: Word, Excel, PowerPoint, OpenDocument and RTF, read by Loaf itself. View only. The old binary doc, xls and ppt need LibreOffice.
+- [ ] Charts and SmartArt in office files (shown as a placeholder).
+- [ ] Edit office files.
 - [ ] Edit text inside PDF form objects (some exporters wrap whole pages in one).
 - [ ] Fill in PDF forms.
 

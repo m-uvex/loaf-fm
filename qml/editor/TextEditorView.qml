@@ -144,7 +144,7 @@ Item {
             title: root.file.name || ""
             dirty: root.dirty
             badge: root.readOnly ? (root.file.binary ? qsTr("Binary, read only")
-                : (root.file.too_large ? qsTr("Too large, read only") : qsTr("Read only"))) : ""
+                : (root.file.too_large ? qsTr("Too large, showing the first 1 MB") : qsTr("Read only"))) : ""
             subtitle: root.path
 
             LoafSegmented {

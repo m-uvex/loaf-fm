@@ -574,6 +574,14 @@ pub fn file_icon_json(path: &std::path::Path) -> String {
     }
 }
 
+/// Icon override key of an entry. The scan already looked inside ".ts" files.
+fn type_key(e: &Entry) -> &'static str {
+    if e.category == "video" {
+        return "video";
+    }
+    listing::icon_type_key(&e.name, e.is_dir)
+}
+
 fn entry_json(
     e: &Entry,
     starred: bool,
@@ -583,7 +591,7 @@ fn entry_json(
     let date_group = listing::date_group_label(e.modified, date_ctx);
     let group_label = listing::group_label(e, group_by, date_ctx);
     let per_icon = crate::custom_icons::spec(&e.path).unwrap_or_default();
-    let type_key = listing::icon_type_key(&e.name, e.is_dir);
+    let type_key = type_key(e);
     let type_setting = crate::custom_icons::type_icon(type_key)
         .or_else(|| crate::custom_icons::type_icon(e.category));
     let type_spec = type_setting
@@ -812,7 +820,7 @@ impl qobject::LoafEngine {
             10 => s(e.category),
             11 => {
                 let per = crate::custom_icons::spec(&e.path);
-                let type_key = listing::icon_type_key(&e.name, e.is_dir);
+                let type_key = type_key(e);
                 let type_setting = crate::custom_icons::type_icon(type_key)
                     .or_else(|| crate::custom_icons::type_icon(e.category));
                 let thumb_wanted = match type_setting.as_deref() {
@@ -832,7 +840,7 @@ impl qobject::LoafEngine {
                     s(&format!("{}-0", hex_path(&icon)))
                 } else {
                     let per = crate::custom_icons::spec(&e.path);
-                    let type_key = listing::icon_type_key(&e.name, e.is_dir);
+                    let type_key = type_key(e);
                     let type_setting = crate::custom_icons::type_icon(type_key)
                         .or_else(|| crate::custom_icons::type_icon(e.category));
                     let thumb_wanted = match type_setting.as_deref() {

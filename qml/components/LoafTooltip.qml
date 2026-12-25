@@ -42,11 +42,15 @@ Item {
     width: implicitWidth
     height: implicitHeight
 
-    function show(item, text) {
+    // `always` shows it even with tooltips turned off, for tools whose icons
+    // alone don't explain them.
+    property bool always: false
+    function show(item, text, always) {
         if (!item || !text || String(text).length === 0)
             return;
-        if (!tip.tipsOn)
+        if (!tip.tipsOn && !always)
             return;
+        tip.always = !!always;
         delay.stop();
         tip.target = item;
         tip.tipText = String(text);
@@ -91,7 +95,7 @@ Item {
         id: delay
         interval: 1000
         onTriggered: {
-            if (!tip.target || !tip.tipsOn)
+            if (!tip.target || !(tip.tipsOn || tip.always))
                 return;
             tip.place();
             tip.shown = true;

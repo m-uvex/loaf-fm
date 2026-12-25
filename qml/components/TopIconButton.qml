@@ -9,6 +9,8 @@ Item {
     property string systemIcon: ""
     property string accessibleName: ""
     property bool small: false
+    // Shows its tooltip even when tooltips are turned off.
+    property bool alwaysTip: false
 
     signal clicked()
 
@@ -57,7 +59,7 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onEntered: if (button.accessibleName.length > 0 && typeof tooltip !== "undefined")
-            tooltip.show(button, button.accessibleName)
+            tooltip.show(button, button.accessibleName, button.alwaysTip)
         onExited: if (typeof tooltip !== "undefined") tooltip.hide(button)
         onClicked: button.clicked()
     }

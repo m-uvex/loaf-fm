@@ -14,6 +14,7 @@ Item {
     property string accessibleName: ""
     // Hover label shown after the shared tooltip delay; empty keeps it silent.
     property string tooltipText: ""
+    property bool alwaysTip: false
     Accessible.name: accessibleName.length > 0 ? accessibleName : (text.length > 0 ? text : icon)
     Accessible.role: Accessible.Button
     Accessible.onPressAction: root.clicked()
@@ -157,7 +158,7 @@ Item {
         onEntered: {
             root.hoverEntered();
             if (root.tooltipText.length > 0 && typeof tooltip !== "undefined")
-                tooltip.show(root, root.tooltipText)
+                tooltip.show(root, root.tooltipText, root.alwaysTip)
         }
         onExited: {
             root.hoverExited();

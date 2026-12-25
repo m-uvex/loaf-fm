@@ -25,7 +25,7 @@ pub struct QuickLookEntry {
 pub struct QuickLook {
     pub name: String,
     pub path: String,
-    /// image | gif | video | audio | text | media | thumbnail | archive | folder | none
+    /// image | gif | video | audio | text | office | media | thumbnail | archive | folder | none
     pub kind: String,
     pub language: String,
     pub text: String,
@@ -66,7 +66,7 @@ pub fn preview_language(ext: &str) -> &'static str {
         "md" | "markdown" | "mdown" | "mkd" | "mkdn" | "mdwn" | "mdx" | "rmd" | "qmd" => "markdown",
         "rs" => "rust",
         "py" | "pyw" => "python",
-        "js" | "mjs" | "cjs" | "ts" | "jsx" | "tsx" => "javascript",
+        "js" | "mjs" | "cjs" | "ts" | "mts" | "cts" | "jsx" | "tsx" => "javascript",
         "c" | "h" => "c",
         "cpp" | "cc" | "cxx" | "hpp" | "hh" | "hxx" => "cpp",
         "java" | "kt" | "kts" | "scala" | "groovy" | "gradle" => "java",
@@ -494,7 +494,14 @@ pub fn quick_look(path: &Path) -> QuickLook {
         q.note.clear();
         return q;
     }
-    let is_video = listing::is_video_ext(&ext) || q.mime.starts_with("video/");
+    if crate::office::supported(path) {
+        q.kind = "office".into();
+        q.note.clear();
+        return q;
+    }
+    // MIME detection goes by the name, so it calls TypeScript a video.
+    let is_video = listing::is_video_file(path)
+        || (q.mime.starts_with("video/") && !matches!(ext.as_str(), "ts" | "mts"));
     if is_video {
         q.kind = "video".into();
         q.media_url = format!("file://{}", crate::trash::encode_path(path));

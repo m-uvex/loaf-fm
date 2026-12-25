@@ -47,8 +47,10 @@ fn unpack(book: &Path, dest: &Path) -> Result<(), String> {
     }
     let _ = fs::remove_dir_all(dest);
     fs::create_dir_all(dest).map_err(|e| e.to_string())?;
-    let data = fs::read(book).map_err(|e| e.to_string())?;
-    if let Err(e) = unzip(&data, dest) {
+    let zip = crate::zip::Zip::open(book)
+        .map_err(|e| e.to_string())?
+        .ok_or("This doesn't look like an EPUB book.")?;
+    if let Err(e) = unzip(&zip, dest) {
         let _ = fs::remove_dir_all(dest);
         return Err(e);
     }
@@ -59,53 +61,17 @@ fn unpack(book: &Path, dest: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn u16_at(d: &[u8], i: usize) -> Option<usize> {
-    Some(u16::from_le_bytes(d.get(i..i + 2)?.try_into().ok()?) as usize)
-}
-
-fn u32_at(d: &[u8], i: usize) -> Option<usize> {
-    Some(u32::from_le_bytes(d.get(i..i + 4)?.try_into().ok()?) as usize)
-}
-
-/// Extracts a zip (stored and deflated entries, which is all an EPUB uses)
-/// into `dest`. Entry names that would leave `dest` are skipped.
-fn unzip(d: &[u8], dest: &Path) -> Result<(), String> {
-    let bad = || "This doesn't look like an EPUB book.".to_string();
-    let from = d.len().saturating_sub(65_557);
-    let eocd = (from..d.len().saturating_sub(21))
-        .rev()
-        .find(|&i| d[i..i + 4] == [0x50, 0x4b, 0x05, 0x06])
-        .ok_or_else(bad)?;
-    let count = u16_at(d, eocd + 10).ok_or_else(bad)?;
-    let mut p = u32_at(d, eocd + 16).ok_or_else(bad)?;
-    for _ in 0..count {
-        if d.get(p..p + 4) != Some(&[0x50, 0x4b, 0x01, 0x02]) {
-            return Err(bad());
-        }
-        let method = u16_at(d, p + 10).ok_or_else(bad)?;
-        let csize = u32_at(d, p + 20).ok_or_else(bad)?;
-        let name_len = u16_at(d, p + 28).ok_or_else(bad)?;
-        let extra_len = u16_at(d, p + 30).ok_or_else(bad)?;
-        let comment_len = u16_at(d, p + 32).ok_or_else(bad)?;
-        let local = u32_at(d, p + 42).ok_or_else(bad)?;
-        let name =
-            String::from_utf8_lossy(d.get(p + 46..p + 46 + name_len).ok_or_else(bad)?).to_string();
-        p += 46 + name_len + extra_len + comment_len;
-
+/// Extracts the book into `dest`. Entry names that would leave it are skipped.
+fn unzip(zip: &crate::zip::Zip, dest: &Path) -> Result<(), String> {
+    for name in zip.names() {
         let safe = !name.starts_with('/') && !name.split(['/', '\\']).any(|c| c == "..");
         if !safe || name.ends_with('/') {
             continue;
         }
-        let lname = u16_at(d, local + 26).ok_or_else(bad)?;
-        let lextra = u16_at(d, local + 28).ok_or_else(bad)?;
-        let start = local + 30 + lname + lextra;
-        let raw = d.get(start..start + csize).ok_or_else(bad)?;
-        let bytes = match method {
-            0 => raw.to_vec(),
-            8 => miniz_oxide::inflate::decompress_to_vec(raw).map_err(|_| bad())?,
-            _ => continue,
+        let Some(bytes) = zip.read(name) else {
+            continue;
         };
-        let target = dest.join(&name);
+        let target = dest.join(name);
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
