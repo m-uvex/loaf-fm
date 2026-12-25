@@ -27,6 +27,13 @@ function mtpClickPhone(uri, button) {
     mtpEvents.wait(30);
     mtpEvents.mouseClick(row.button, row.button.width / 2, 22, button || Qt.LeftButton);
 }
+// A phone lands on its page first; its folders are one step further.
+function mtpOpenPhone(uri, button) {
+    mtpClickPhone(uri, button);
+    mtpWait(function() { return window.activeView === "device" && window.pageDevice.device === uri; }, "Phone page did not open");
+    mtpCheck(sidebar.activeId === "device:" + uri, "Phone highlight missing on its page");
+    window.openDrive(window.pageDevice, false);
+}
 function mtpLoaded(path) {
     mtpWait(function() { return engine.current_path === path && !engine.loading; }, "Location did not load: " + path + " (current " + engine.current_path + "; " + engine.error_text + ")");
     mtpCheck(engine.error_text === "", "MTP error: " + engine.error_text);
@@ -211,7 +218,7 @@ Timer {
             mtpCheck(!sidebar.entries.some(function(e) { return e.id === "device:" + root; }), "Picker mode included phone");
             mtpCheck(sidebar.entries.some(function(e) { return e.id === "device:/dev/loaf-test-usb"; }), "Picker mode excluded block drive");
             sidebar.pickerMode = false;
-            mtpClickPhone(root); mtpLoaded(root);
+            mtpOpenPhone(root); mtpLoaded(root);
             mtpCheck(engine.read_only && engine.location_kind === "mtp", "MTP is not a read-only virtual location");
             mtpCheck(sidebar.activeId === "device:" + root, "Phone highlight missing");
             var storage = mtpOpenFolder("Internal storage");
@@ -233,22 +240,22 @@ Timer {
             engine.set_path(slow.path); engine.set_path(stay); mtpLoaded(stay);
             mtpEvents.wait(700); mtpCheck(engine.current_path === stay, "Stale listing changed current location");
             var count = window.tabs.length;
-            mtpClickPhone(second, Qt.MiddleButton); mtpLoaded(second);
+            mtpOpenPhone(second, Qt.MiddleButton); mtpLoaded(second);
             mtpCheck(window.tabs.length === count + 1, "Phone middle-click did not open a new tab");
             mtpOpenFolder("Internal storage");
             mtpItem("Second phone only.txt");
             mtpCheck(sidebar.activeId === "device:" + second, "Second phone highlight wrong");
             console.log("MTP_CASE locked");
-            mtpClickPhone("mtp://loaf/2f746573742f6c6f636b6564/");
+            mtpOpenPhone("mtp://loaf/2f746573742f6c6f636b6564/");
             mtpWait(function() { return !engine.loading && engine.error_text.length > 0; }, "Locked phone error missing");
             mtpCheck(engine.item_count === 0, "Locked phone retained old rows");
-            mtpClickPhone(root); mtpLoaded(root);
+            mtpOpenPhone(root); mtpLoaded(root);
             console.log("MTP_CASE unplug");
             core.set_setting("mtpTestPresence", "absent");
             mtpWait(function() { return sidebar.drives.length === 1 && !engine.loading && engine.error_text.length > 0; }, "Unplug did not refresh sidebar and view");
             core.set_setting("mtpTestPresence", "present");
             mtpWait(function() { return sidebar.drives.length === 4; }, "Reconnect not discovered");
-            mtpClickPhone(root); mtpLoaded(root);
+            mtpOpenPhone(root); mtpLoaded(root);
             console.log("MTP_UI_TEST_ALL_PASS");
         } catch (error) { console.error("MTP_UI_TEST_FAIL", error.message); }
         Qt.quit();

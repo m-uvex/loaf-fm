@@ -45,6 +45,10 @@ Rectangle {
     property var cachedEntries: []
     property string entriesFingerprint: ""
 
+    function isDevice(d) {
+        return d.provider === "mtp" || d.provider === "kdeconnect" || d.provider === "nectarlink";
+    }
+
     function rebuildEntries() {
         var list = [];
         var standardPlaces = [];
@@ -63,6 +67,35 @@ Rectangle {
                 standardPlaces.push(p);
             }
         }
+
+        var driveEntries = drives.filter(function(d) {
+            if (rail.pickerMode && rail.isDevice(d))
+                return false;
+            if (!theme.sidebarShowInternalDrives && !d.is_external && d.provider !== "mtp")
+                return false;
+            var driveId = (d && (d.device || d.name)) || "";
+            return !theme.isDriveHiddenInSidebar(driveId);
+        }).map(function(d) {
+            var device = rail.isDevice(d);
+            return {
+                id: "device:" + d.device,
+                kind: "device",
+                name: d.name,
+                icon: d.icon || (device ? "device-mobile" : (d.is_external ? "usb" : "hard-drive")),
+                system_icon: device ? "phone-symbolic" : (d.is_external ? "drive-removable-media" : "drive-harddisk"),
+                path: d.mount_point,
+                drive: d
+            };
+        });
+        var availableDrives = driveEntries.filter(function(e) { return !rail.isDevice(e.drive); });
+
+        // Phones and other devices have a page like This PC, so they sit
+        // right below it.
+        var pcIndex = standardPlaces.findIndex(function(p) { return p.kind === "pc"; });
+        var devices = driveEntries.filter(function(e) { return rail.isDevice(e.drive); });
+        if (devices.length > 0)
+            devices.push({ id: "divider:devices", kind: "section", sectionKey: "", name: "", plain: true });
+        standardPlaces.splice.apply(standardPlaces, [pcIndex + 1, 0].concat(devices));
 
         // Places
         if (!rail.pickerMode) {
@@ -114,30 +147,6 @@ Rectangle {
         }
 
         // Drives
-        var availableDrives = drives.filter(function(d) {
-            if (rail.pickerMode && (d.provider === "mtp" || d.provider === "kdeconnect" || d.provider === "nectarlink"))
-                return false;
-            if (!theme.sidebarShowInternalDrives && !d.is_external && d.provider !== "mtp")
-                return false;
-            var driveId = (d && (d.device || d.name)) || "";
-            if (theme.isDriveHiddenInSidebar(driveId))
-                return false;
-            return true;
-        }).map(function(d) {
-            var iconName = d.icon || ((d.provider === "mtp" || d.provider === "kdeconnect" || d.provider === "nectarlink") ? "device-mobile" : (d.is_external ? "usb" : "hard-drive"));
-            var sysIcon = (d.provider === "mtp" || d.provider === "kdeconnect" || d.provider === "nectarlink") ? "phone-symbolic"
-                : (d.is_external ? "drive-removable-media" : "drive-harddisk");
-            return {
-                id: "device:" + d.device,
-                kind: "device",
-                name: d.name,
-                icon: iconName,
-                system_icon: sysIcon,
-                path: d.mount_point,
-                drive: d
-            };
-        });
-
         if (availableDrives.length > 0) {
             if (!rail.pickerMode) {
                 list.push({
@@ -495,7 +504,9 @@ Rectangle {
                     visible: entry.isSection
                     anchors.fill: parent
 
-                    readonly property bool isCollapsed: theme.isSectionCollapsed(entry.modelData.sectionKey)
+                    // Only a line: nothing to collapse.
+                    readonly property bool plain: entry.modelData.plain === true
+                    readonly property bool isCollapsed: !plain && theme.isSectionCollapsed(entry.modelData.sectionKey)
 
                     // Section header: a subtle divider in both rail modes. The
                     // caret shows on hover, and stays while the section is
@@ -549,6 +560,7 @@ Rectangle {
                     MouseArea {
                         id: secMouse
                         anchors.fill: parent
+                        enabled: !sectionHeader.plain
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: theme.toggleSectionCollapsed(entry.modelData.sectionKey)
@@ -746,11 +758,13 @@ Rectangle {
             radius: theme.scaledRadius(mouse.pressed ? 14 : 22)
             Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
             color: btn.dropHover ? theme.primaryContainer
+                : (btn.selected ? "transparent"
                 : (mouse.pressed ? theme.secondaryContainer
-                : (mouse.containsMouse && !btn.selected ? theme.hoverOverlay : "transparent"))
-            border.width: btn.dropHover || btn.activeFocus ? 2 : 0
+                : (mouse.containsMouse ? theme.hoverOverlay : "transparent")))
+            border.width: btn.dropHover || (nativeBridge.keyboardNav && btn.activeFocus) ? 2 : 0
             border.color: theme.primary
-            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+            // The travelling highlight takes over a selected row, so its own fill drops at once.
+            Behavior on color { enabled: theme.animate && !btn.selected; ColorAnimation { duration: theme.durationFast } }
             Behavior on width { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         }
 

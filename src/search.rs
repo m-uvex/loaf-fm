@@ -10,6 +10,7 @@ use std::fs;
 use std::io::Read;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 #[derive(Clone)]
@@ -36,6 +37,38 @@ pub struct Criteria {
     pub kind: String,
     pub case_sensitive: bool,
     pub regex: bool,
+}
+
+impl Criteria {
+    /// Whether these alone narrow the results, so a search without any text
+    /// is meaningful ("every video over 1 GB").
+    pub fn narrows(&self) -> bool {
+        self.sizes()
+            || self.modified_after.is_some()
+            || self.modified_before.is_some()
+            || matches!(self.kind.as_str(), "files" | "folders")
+    }
+
+    fn sizes(&self) -> bool {
+        self.min_size.is_some() || self.max_size.is_some()
+    }
+
+    fn accepts(&self, ft: &fs::FileType, is_dir: bool, meta: Option<&fs::Metadata>) -> bool {
+        match self.kind.as_str() {
+            "files" if !ft.is_file() => return false,
+            "folders" if !is_dir => return false,
+            _ => {}
+        }
+        // A folder's own inode size says nothing about what it holds.
+        if self.sizes() && is_dir {
+            return false;
+        }
+        let Some(m) = meta else { return true };
+        self.min_size.is_none_or(|v| m.len() >= v)
+            && self.max_size.is_none_or(|v| m.len() <= v)
+            && self.modified_after.is_none_or(|v| m.mtime() >= v)
+            && self.modified_before.is_none_or(|v| m.mtime() <= v)
+    }
 }
 
 /// POSIX extended regular expression via libc (no new Cargo dependency).
@@ -128,6 +161,92 @@ fn excluded_devices() -> HashSet<u64> {
     out
 }
 
+/// Whether subfolders of `root` are skipped because it is on a network drive.
+pub fn is_shallow(root: &Path) -> bool {
+    fs::metadata(root).is_ok_and(|m| excluded_devices().contains(&m.dev()))
+}
+
+/// How well a result fits, higher first: near the folder searched, then how
+/// early and how completely the name matches, then how recently it changed.
+/// The weights are the ones GNOME Files uses. `root` is `None` when searching
+/// everywhere, where no place is nearer than another.
+pub fn relevance(root: Option<&Path>, query_lower: &str, e: &Entry, now: i64) -> i64 {
+    let depth = root
+        .and_then(|r| Path::new(&e.path).strip_prefix(r).ok())
+        .map(|rel| rel.components().count().saturating_sub(1) as i64);
+    let near = match depth {
+        Some(d) if d < 10 => 10_000 - 1_000 * d,
+        _ => 0,
+    };
+    // Inside the folder itself the name alone decides.
+    let recent = if depth == Some(0) {
+        0
+    } else {
+        match (now - e.modified) / 86_400 {
+            91.. => 0,
+            31..=90 => 10,
+            15..=30 => 30,
+            8..=14 => 50,
+            2..=7 => 70,
+            _ => 100,
+        }
+    };
+    let name = listing::fold_accents(&e.name_lower);
+    let mut at = 0;
+    let mut extra = 0;
+    let mut hit = !query_lower.is_empty();
+    for word in query_lower.split_whitespace() {
+        match name.find(word) {
+            Some(i) => {
+                at = i;
+                extra += name.len() - i - word.len();
+            }
+            None => hit = false,
+        }
+    }
+    let name_fit = if hit {
+        (500 - 10 * at as i64 - extra as i64 / 10).max(100)
+    } else {
+        0
+    };
+    near + recent + name_fit
+}
+
+/// Best match first; equal ones by name so the order never jumps around.
+pub fn rank(entries: &mut [Arc<Entry>], root: Option<&Path>, text: &str) {
+    let query = listing::lower_filter(text);
+    let now = crate::util::now_secs();
+    entries.sort_by_cached_key(|e| {
+        (
+            std::cmp::Reverse(relevance(root, &query, e, now)),
+            e.name_lower.clone(),
+            e.path.clone(),
+        )
+    });
+}
+
+fn name_matches(
+    name: &str,
+    size: u64,
+    is_dir: bool,
+    raw: &str,
+    query_lower: &str,
+    c: &Criteria,
+    regex: Option<&PosixRegex>,
+) -> bool {
+    if c.regex {
+        return raw.is_empty() || regex.is_some_and(|re| re.is_match(name));
+    }
+    if c.case_sensitive {
+        return if listing::is_glob(raw) {
+            listing::glob_match(raw, name)
+        } else {
+            raw.split_whitespace().all(|word| name.contains(word))
+        };
+    }
+    listing::matches_query(query_lower, &name.to_lowercase(), size, is_dir)
+}
+
 fn text_matches(
     text: &str,
     raw: &str,
@@ -173,7 +292,9 @@ pub fn run(q: &Query, cancelled: &dyn Fn() -> bool, emit: &mut dyn FnMut(Vec<Ent
     run_with(q, &Criteria::default(), cancelled, emit)
 }
 
-/// Runs the search with extra size/date/type/case/regex criteria.
+/// Runs the search with extra size/date/type/case/regex criteria. The first
+/// batch comes even when it is empty, so the caller knows when to replace the
+/// previous results.
 pub fn run_with(
     q: &Query,
     c: &Criteria,
@@ -182,7 +303,8 @@ pub fn run_with(
 ) -> usize {
     let raw = q.text.trim();
     let needle = raw.to_lowercase();
-    if raw.is_empty() {
+    let query_lower = listing::lower_filter(raw);
+    if raw.is_empty() && !c.narrows() {
         return 0;
     }
     // An invalid pattern matches nothing instead of aborting the search.
@@ -195,6 +317,7 @@ pub fn run_with(
     let mut batch: Vec<Entry> = Vec::new();
     let mut total = 0usize;
     let mut last_emit = Instant::now();
+    let mut emitted = false;
     // Breadth-first so shallow (likely more relevant) hits come first.
     let mut queue = std::collections::VecDeque::from([(q.root.clone(), 0usize)]);
     let mut visited_dirs = HashSet::new();
@@ -215,23 +338,9 @@ pub fn run_with(
             let Ok(ft) = e.file_type() else { continue };
             let path = e.path();
             let is_dir = ft.is_dir() && !ft.is_symlink();
-            if c.kind == "files" && !ft.is_file() {
-                continue;
-            }
-            if c.kind == "folders" && !is_dir {
-                continue;
-            }
             let meta = e.metadata().ok();
-            if let Some(m) = &meta {
-                if c.min_size.is_some_and(|v| m.len() < v)
-                    || c.max_size.is_some_and(|v| m.len() > v)
-                    || c.modified_after.is_some_and(|v| m.mtime() < v)
-                    || c.modified_before.is_some_and(|v| m.mtime() > v)
-                {
-                    continue;
-                }
-            }
-            let name_hit = text_matches(&name, raw, &needle, c, regex.as_ref());
+            // Before any criteria: a folder that is not a result itself can
+            // still hold some.
             if is_dir {
                 if NOISE.contains(&name.as_str()) || depth >= 24 {
                     // still allow a direct name hit on the folder itself
@@ -242,7 +351,12 @@ pub fn run_with(
                     }
                 }
             }
-            let content_hit = !name_hit
+            let accepted = c.accepts(&ft, is_dir, meta.as_ref());
+            let size = meta.as_ref().map_or(0, |m| m.len());
+            let name_hit =
+                accepted && name_matches(&name, size, is_dir, raw, &query_lower, c, regex.as_ref());
+            let content_hit = accepted
+                && !name_hit
                 && q.contents
                 && ft.is_file()
                 && meta
@@ -256,13 +370,15 @@ pub fn run_with(
                     total += 1;
                 }
             }
-            if !batch.is_empty() && last_emit.elapsed() >= Duration::from_millis(150) {
+            if (!batch.is_empty() || !emitted) && last_emit.elapsed() >= Duration::from_millis(150)
+            {
                 emit(std::mem::take(&mut batch));
+                emitted = true;
                 last_emit = Instant::now();
             }
         }
     }
-    if !batch.is_empty() && !cancelled() {
+    if (!batch.is_empty() || !emitted) && !cancelled() {
         emit(batch);
     }
     total
@@ -324,6 +440,80 @@ mod tests {
         run(&q, &|| true, &mut |b| n += b.len());
         assert_eq!(n, 0, "cancelled search emits nothing");
         fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn criteria_reach_subfolders_and_work_without_text() {
+        let d = std::env::temp_dir().join(format!("loaf-search-deep-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(d.join("a/b")).unwrap();
+        fs::write(d.join("a/b/big.bin"), vec![b'x'; 9000]).unwrap();
+        fs::write(d.join("a/notes.txt"), b"x").unwrap();
+        let find = |text: &str, c: Criteria| {
+            let mut found = Vec::new();
+            let q = Query {
+                text: text.into(),
+                root: d.clone(),
+                show_hidden: false,
+                contents: false,
+                max_results: 100,
+            };
+            run_with(&q, &c, &|| false, &mut |b| {
+                found.extend(b.into_iter().map(|e| e.name))
+            });
+            found
+        };
+        let files = Criteria {
+            kind: "files".into(),
+            ..Default::default()
+        };
+        assert_eq!(find("notes", files.clone()), ["notes.txt"]);
+        assert_eq!(find("", files), ["notes.txt", "big.bin"]);
+        let big = Criteria {
+            min_size: Some(4000),
+            ..Default::default()
+        };
+        assert_eq!(find("", big), ["big.bin"], "folders have no size");
+        assert_eq!(find("*.TXT", Criteria::default()), ["notes.txt"]);
+        assert_eq!(find(">4kb", Criteria::default()), ["big.bin"]);
+        assert!(find("", Criteria::default()).is_empty());
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn best_matches_come_first() {
+        let entry = |path: &str, modified: i64| {
+            let name = Path::new(path).file_name().unwrap().to_string_lossy();
+            Arc::new(Entry {
+                name: name.to_string(),
+                name_lower: name.to_lowercase(),
+                path: path.into(),
+                modified,
+                ..Default::default()
+            })
+        };
+        let now = crate::util::now_secs();
+        let mut v = vec![
+            entry("/r/x/y/report.txt", now),
+            entry("/r/my report.txt", 0),
+            entry("/r/x/old report.txt", 0),
+            entry("/r/report.txt", 0),
+            entry("/r/x/new report.txt", now),
+        ];
+        rank(&mut v, Some(Path::new("/r")), "report");
+        let order: Vec<_> = v.iter().map(|e| e.path.as_str()).collect();
+        assert_eq!(
+            order,
+            [
+                "/r/report.txt",
+                "/r/my report.txt",
+                "/r/x/new report.txt",
+                "/r/x/old report.txt",
+                "/r/x/y/report.txt",
+            ]
+        );
+        rank(&mut v, None, "report");
+        assert_eq!(v[0].path, "/r/x/y/report.txt", "recent beats near");
     }
 
     #[test]

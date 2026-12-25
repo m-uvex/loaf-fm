@@ -8,7 +8,9 @@ import app.loaf
 //
 // model entry shape:
 //   { text, icon, shortcut, enabled, checkable, checked, danger,
-//     separatorBefore, submenu: [ ...same shape... ], action: function() {} }
+//     separatorBefore, submenu: [ ...same shape... ], action: function() {},
+//     stayOpen, field: { value: function() {}, placeholder, edited: function(text) {} } }
+// `enabled` and `checked` may be functions, for rows that change while open.
 LoafPopup {
     id: menu
 
@@ -23,6 +25,16 @@ LoafPopup {
     property var parentMenu: null
     property var currentSubmenu: null
     property var pendingAction: null
+
+    // Menus that are filled in rather than picked from: Tab moves too, the
+    // header bar and text fields are part of the way, and Space picks.
+    property bool formKeys: false
+    property bool headerActive: false
+    readonly property real fieldWidth: 116
+    // Set while a submenu closes by keyboard, so its row stays the current one.
+    property bool keepHighlight: false
+
+    function valueOf(v) { return typeof v === "function" ? v() : v; }
 
     function rootMenu() {
         var m = menu;
@@ -64,6 +76,7 @@ LoafPopup {
     onOpened: {
         menu.reposition();
         menu.highlightIndex = -1;
+        menu.headerActive = false;
         rowsView.positionViewAtBeginning();
         keyHandler.forceActiveFocus();
     }
@@ -109,6 +122,8 @@ LoafPopup {
                 }
                 if (it.submenu && it.submenu.length > 0)
                     w += 18;
+                if (it.field)
+                    w += menu.fieldWidth + 8;
                 maxW = Math.max(maxW, w);
             }
         }
@@ -210,8 +225,17 @@ LoafPopup {
         if (!opts || index < 0 || index >= opts.length)
             return;
         var it = opts[index];
-        if (!it || it.enabled === false)
+        if (!it || menu.valueOf(it.enabled) === false)
             return;
+        if (it.field) {
+            menu.focusSlot(index + 1);
+            return;
+        }
+        if (it.stayOpen) {
+            if (typeof it.action === "function")
+                it.action();
+            return;
+        }
         var sub = menu.resolveSubmenu(it);
         if (sub && sub.length > 0) {
             menu.openSubmenuAt(index);
@@ -269,10 +293,15 @@ LoafPopup {
         obj.menuMaxWidth = menu.menuMaxWidth;
         obj.maxMenuHeight = menu.maxMenuHeight;
         obj.parentMenu = menu;
+        obj.formKeys = menu.formKeys;
         if (parentItem)
             obj.parent = parentItem;
         obj.closed.connect(function() {
-            if (!menu.contentHovered)
+            if (menu.keepHighlight) {
+                menu.keepHighlight = false;
+                // The closed submenu hands the focus to the window, not to us.
+                menu.focusSlot(menu.highlightIndex + 1);
+            } else if (!menu.contentHovered)
                 menu.highlightIndex = -1;
         });
         menu.currentSubmenu = obj;
@@ -327,7 +356,48 @@ LoafPopup {
         return menu.parentMenu !== null && menu.parentMenu !== undefined;
     }
 
+    // Keyboard position in a formKeys menu: 0 is the header bar, 1 the first row.
+    function focusSlot(slot) {
+        menu.headerActive = slot === 0;
+        menu.highlightIndex = slot - 1;
+        var wrap = slot > 0 ? menu.rowWrapperFor(slot - 1) : null;
+        if (wrap && wrap.fieldItem) {
+            wrap.fieldItem.forceActiveFocus();
+            wrap.fieldItem.selectAll();
+        } else {
+            keyHandler.forceActiveFocus();
+        }
+    }
+
+    function moveSlot(dir) {
+        var opts = menu.model || [];
+        var slots = opts.length + 1;
+        var at = menu.headerActive ? 0 : (menu.highlightIndex >= 0 ? menu.highlightIndex + 1 : (dir > 0 ? -1 : 0));
+        for (var step = 0; step < slots; step++) {
+            at = (at + dir + slots) % slots;
+            var usable = at === 0 ? !!(menu.headerBar && menu.headerBar.visible)
+                : menu.valueOf(opts[at - 1].enabled) !== false;
+            if (usable) {
+                menu.focusSlot(at);
+                return;
+            }
+        }
+    }
+
+    function stepHeader(dir) {
+        var bar = menu.headerBar;
+        var next = bar.currentIndex + dir;
+        if (next < 0 || next >= bar.options.length)
+            return;
+        bar.value = bar.options[next].value;
+        bar.selected(bar.value);
+    }
+
     function moveHighlight(dir) {
+        if (menu.formKeys) {
+            menu.moveSlot(dir);
+            return;
+        }
         var opts = menu.model || [];
         if (opts.length === 0)
             return;
@@ -348,6 +418,8 @@ LoafPopup {
             menu.activate(menu.highlightIndex);
             return;
         }
+        if (menu.formKeys)
+            return;
         if (menu.model && menu.model.length > 0)
             menu.activate(0);
     }
@@ -391,6 +463,17 @@ LoafPopup {
             menu.headerBar.anchors.right = headerHost.right;
             menu.headerBar.anchors.verticalCenter = headerHost.verticalCenter;
         }
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: parent.width + 6
+            height: menu.headerBar ? menu.headerBar.height + 6 : 0
+            visible: menu.headerActive
+            radius: theme.pillRadius(width, height)
+            color: "transparent"
+            border.width: 2
+            border.color: theme.primary
+        }
     }
 
     // Rows live in a ListView: only visible rows are created (an app list
@@ -416,6 +499,7 @@ LoafPopup {
             property var entry: modelData
             property int rowIndex: index
             property var rowItem: row
+            readonly property Item fieldItem: fieldLoader.item
 
             function playPop(delayMs) { sep.popIn(delayMs); row.popIn(delayMs); }
             function playOut(delayMs) { sep.popOut(delayMs); row.popOut(delayMs); }
@@ -459,9 +543,10 @@ LoafPopup {
                 shortcut: rowWrap.entry && rowWrap.entry.shortcut ? rowWrap.entry.shortcut : ""
                 reason: rowWrap.entry && rowWrap.entry.reason ? rowWrap.entry.reason : ""
                 danger: rowWrap.entry ? rowWrap.entry.danger === true : false
-                enabled: rowWrap.entry ? rowWrap.entry.enabled !== false : true
+                enabled: rowWrap.entry ? menu.valueOf(rowWrap.entry.enabled) !== false : true
                 checkable: rowWrap.entry ? rowWrap.entry.checkable === true : false
-                checked: rowWrap.entry ? rowWrap.entry.checked === true : false
+                checked: rowWrap.entry ? menu.valueOf(rowWrap.entry.checked) === true : false
+                trailingSpace: fieldLoader.active ? menu.fieldWidth : 0
                 hasSubmenu: {
                     if (!rowWrap.entry || !rowWrap.entry.submenu)
                         return false;
@@ -486,6 +571,45 @@ LoafPopup {
                         }
                     }
                 }
+
+                Loader {
+                    id: fieldLoader
+                    active: !!(rowWrap.entry && rowWrap.entry.field)
+                    anchors.right: parent.right
+                    anchors.rightMargin: 6
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: menu.fieldWidth
+                    sourceComponent: LoafTextField {
+                        height: 28
+                        topPadding: 0
+                        bottomPadding: 0
+                        leftPadding: 10
+                        rightPadding: 10
+                        verticalAlignment: TextInput.AlignVCenter
+                        text: rowWrap.entry.field.value()
+                        placeholderText: rowWrap.entry.field.placeholder
+                        Accessible.name: rowWrap.entry.text
+                        onTextEdited: rowWrap.entry.field.edited(text)
+                        onActiveFocusChanged: if (activeFocus) {
+                            menu.headerActive = false;
+                            menu.highlightIndex = rowWrap.rowIndex;
+                        }
+
+                        function leave(dir, event) {
+                            // The pointer may have moved the highlight meanwhile.
+                            menu.highlightIndex = rowWrap.rowIndex;
+                            menu.moveSlot(dir);
+                            event.accepted = true;
+                        }
+                        Keys.onDownPressed: function(event) { leave(1, event); }
+                        Keys.onUpPressed: function(event) { leave(-1, event); }
+                        Keys.onTabPressed: function(event) { leave(1, event); }
+                        Keys.onBacktabPressed: function(event) { leave(-1, event); }
+                        Keys.onReturnPressed: function(event) { menu.closeChain(); event.accepted = true; }
+                        Keys.onEnterPressed: function(event) { menu.closeChain(); event.accepted = true; }
+                        Keys.onEscapePressed: function(event) { menu.handleEscape(); event.accepted = true; }
+                    }
+                }
             }
         }
     }
@@ -502,10 +626,24 @@ LoafPopup {
         Keys.onUpPressed: function(event) { menu.moveHighlight(-1); event.accepted = true; }
         Keys.onReturnPressed: function(event) { menu.activateHighlight(); event.accepted = true; }
         Keys.onEnterPressed: function(event) { menu.activateHighlight(); event.accepted = true; }
-        Keys.onRightPressed: function(event) { menu.openHighlightSubmenu(); event.accepted = true; }
+        Keys.onTabPressed: function(event) { event.accepted = menu.formKeys; if (menu.formKeys) menu.moveSlot(1); }
+        Keys.onBacktabPressed: function(event) { event.accepted = menu.formKeys; if (menu.formKeys) menu.moveSlot(-1); }
+        Keys.onSpacePressed: function(event) { event.accepted = menu.formKeys; if (menu.formKeys) menu.activateHighlight(); }
+        Keys.onRightPressed: function(event) {
+            if (menu.headerActive)
+                menu.stepHeader(1);
+            else
+                menu.openHighlightSubmenu();
+            event.accepted = true;
+        }
         Keys.onLeftPressed: function(event) {
-            if (menu.isNestedMenu())
+            var up = menu.parentMenu;
+            if (menu.headerActive) {
+                menu.stepHeader(-1);
+            } else if (menu.isNestedMenu()) {
+                up.keepHighlight = up.formKeys;
                 menu.close();
+            }
             event.accepted = true;
         }
         Keys.onEscapePressed: function(event) { menu.handleEscape(); event.accepted = true; }

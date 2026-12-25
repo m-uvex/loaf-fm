@@ -1,6 +1,7 @@
 //! Directory scanning, sorting, filtering and incremental diffing for the
 //! file view model. Pure Rust; runs on worker threads.
 
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::fs;
@@ -8,7 +9,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Entry {
     pub name: String,
     /// Lowercase copy of `name`. The as-you-type filter compares against
@@ -875,14 +876,92 @@ impl EntryLike for std::sync::Arc<Entry> {
     }
 }
 
-/// Filter text as compared against names: trimmed and lowercased once, so
-/// listing thousands of entries does not re-lowercase per entry.
+/// Filter text as compared against names: trimmed and folded once, so
+/// listing thousands of entries does not redo it per entry.
 pub fn lower_filter(filter: &str) -> String {
-    filter.trim().to_lowercase()
+    fold_accents(&filter.trim().to_lowercase()).into_owned()
+}
+
+/// Lowercase Latin letters with an accent, next to the plain letter they are
+/// matched as. Dotless i is here because it has no Unicode decomposition.
+const ACCENTS: [(&str, char); 21] = [
+    ("àáâãäåāăąǎ", 'a'),
+    ("çćĉċč", 'c'),
+    ("ďđ", 'd'),
+    ("èéêëēĕėęě", 'e'),
+    ("ĝğġģ", 'g'),
+    ("ĥħ", 'h'),
+    ("ìíîïĩīĭįı", 'i'),
+    ("ĵ", 'j'),
+    ("ķ", 'k'),
+    ("ĺļľŀł", 'l'),
+    ("ñńņň", 'n'),
+    ("òóôõöøōŏőơ", 'o'),
+    ("ŕŗř", 'r'),
+    ("śŝşšș", 's'),
+    ("ţťŧț", 't'),
+    ("ùúûüũūŭůűųư", 'u'),
+    ("ŵ", 'w'),
+    ("ýÿŷ", 'y'),
+    ("źżž", 'z'),
+    ("ḥ", 'h'),
+    ("ṣ", 's'),
+];
+
+/// Drops accents from lowercase text, so "odev" finds "Ödev" and "istanbul"
+/// finds "İstanbul" (which lowercases to an i plus a combining dot).
+pub fn fold_accents(lower: &str) -> Cow<'_, str> {
+    if lower.is_ascii() {
+        return Cow::Borrowed(lower);
+    }
+    Cow::Owned(
+        lower
+            .chars()
+            .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
+            .map(|c| {
+                if c.is_ascii() {
+                    return c;
+                }
+                ACCENTS
+                    .iter()
+                    .find(|(accented, _)| accented.contains(c))
+                    .map_or(c, |(_, plain)| *plain)
+            })
+            .collect(),
+    )
+}
+
+/// Whether a name passes a query from `lower_filter`: every word anywhere in
+/// the name, a `*`/`?` glob (`*.rs`), or a file size (`>10mb`). The folder
+/// filter and the recursive search share this, so both take the same text.
+pub fn matches_query(filter_lower: &str, name_lower: &str, size: u64, is_dir: bool) -> bool {
+    if let Some((op, threshold)) = parse_size_filter(filter_lower) {
+        if is_dir {
+            return false;
+        }
+        return match op {
+            0 => size >= threshold,
+            1 => size <= threshold,
+            2 => size > threshold,
+            3 => size < threshold,
+            _ => false,
+        };
+    }
+    let name = fold_accents(name_lower);
+    if is_glob(filter_lower) {
+        return glob_match(filter_lower, &name);
+    }
+    filter_lower
+        .split_whitespace()
+        .all(|word| name.contains(word))
+}
+
+pub fn is_glob(filter: &str) -> bool {
+    filter.contains('*') || filter.contains('?')
 }
 
 /// Iterative glob matching supporting `*` and `?` on lowercase ASCII/UTF-8 chars.
-fn glob_match(pattern: &str, text: &str) -> bool {
+pub fn glob_match(pattern: &str, text: &str) -> bool {
     let p: Vec<char> = pattern.chars().collect();
     let t: Vec<char> = text.chars().collect();
     let (mut pi, mut ti) = (0usize, 0usize);
@@ -939,8 +1018,7 @@ fn parse_size_filter(filter_lower: &str) -> Option<(u8, u64)> {
 
 /// Which entries are shown: hidden files and editor backups only when asked,
 /// unless the filter starts with a dot (so ".bashrc" can be found).
-/// `filter_lower` comes from `lower_filter`.
-/// Supports plain substring, `*`/`?` globs (`*.rs`), and size predicates (`>10mb`).
+/// `filter_lower` comes from `lower_filter`; see `matches_query` for its syntax.
 pub fn visible(e: &Entry, show_hidden: bool, show_backup: bool, filter_lower: &str) -> bool {
     if e.is_hidden && !show_hidden && !filter_lower.starts_with('.') {
         return false;
@@ -951,22 +1029,7 @@ pub fn visible(e: &Entry, show_hidden: bool, show_backup: bool, filter_lower: &s
     if filter_lower.is_empty() {
         return true;
     }
-    if let Some((op, threshold)) = parse_size_filter(filter_lower) {
-        if e.is_dir {
-            return false;
-        }
-        return match op {
-            0 => e.size >= threshold,
-            1 => e.size <= threshold,
-            2 => e.size > threshold,
-            3 => e.size < threshold,
-            _ => false,
-        };
-    }
-    if filter_lower.contains('*') || filter_lower.contains('?') {
-        return glob_match(filter_lower, &e.name_lower);
-    }
-    e.name_lower.contains(filter_lower)
+    matches_query(filter_lower, &e.name_lower, e.size, e.is_dir)
 }
 
 /// One step that turns the old list into the new one.
@@ -1142,6 +1205,23 @@ mod tests {
             detail: String::new(),
             display_name: name.into(),
         }
+    }
+
+    #[test]
+    fn query_words_accents_and_globs() {
+        let hit = |filter: &str, name: &str| {
+            matches_query(&lower_filter(filter), &name.to_lowercase(), 10, false)
+        };
+        assert!(hit("report 2024", "2024 final report.pdf"), "any order");
+        assert!(!hit("report 2023", "2024 final report.pdf"), "every word");
+        assert!(hit("odev", "Fizik Ödevi.docx"));
+        assert!(hit("ÖDEV", "fizik odevi.docx"));
+        assert!(hit("istanbul", "İstanbul.jpg"));
+        assert!(hit("isik", "Işık.png"));
+        assert!(hit("*.pdf", "A.PDF"));
+        assert!(!hit("*.pdf", "a.pdf.txt"));
+        assert!(hit("<1kb", "anything"));
+        assert!(!matches_query("<1kb", "folder", 10, true));
     }
 
     #[test]

@@ -26,6 +26,8 @@ Item {
     property bool checked: false
     property bool hasSubmenu: false
     property bool highlighted: false
+    // Room kept free on the right for a control placed over the row.
+    property real trailingSpace: 0
 
     signal triggered()
     signal submenuHovered()
@@ -150,7 +152,7 @@ Item {
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 12
-        anchors.rightMargin: 12
+        anchors.rightMargin: 12 + root.trailingSpace
         spacing: 10
         opacity: root.enabled ? 1.0 : 0.45
 
