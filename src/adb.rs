@@ -109,44 +109,57 @@ fn parse_devices(out: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+// Bound discovery only. File transfers and user operations can take much longer.
+fn probe(bin: &Path, args: &[&str]) -> Option<String> {
+    let mut cmd = if let Some(timeout) = util::which("timeout") {
+        let mut cmd = Command::new(timeout);
+        cmd.args(["--kill-after=1", "4"]).arg(bin);
+        cmd
+    } else {
+        Command::new(bin)
+    };
+    cmd.args(args);
+    let (ok, out, _) = util::run_capture(cmd, None);
+    ok.then_some(out)
+}
+
 /// Phones ready to use. Ones still waiting for the "Allow USB debugging"
 /// prompt are left out until it's accepted.
 pub fn devices() -> Vec<Device> {
-    if adb().is_none() || !(server_running() || usb_debug_device_present()) {
+    let Some(bin) = adb() else {
+        return vec![];
+    };
+    if !(server_running() || usb_debug_device_present()) {
         return vec![];
     }
-    let mut cmd = Command::new(adb().unwrap_or_default());
-    cmd.args(["devices", "-l"]);
-    let (_, out, _) = util::run_capture(cmd, None);
-    let list: Vec<Device> = parse_devices(&out)
+    let Some(out) = probe(&bin, &["devices", "-l"]) else {
+        return vec![];
+    };
+    parse_devices(&out)
         .into_iter()
         .filter(|(_, state)| state == "device")
         .map(|(serial, _)| {
-            let name = known_name(&serial).unwrap_or_else(|| {
-                shell(
-                    &serial,
-                    "settings get global device_name; getprop ro.product.model",
-                )
-                .ok()
-                .and_then(|o| {
-                    o.lines()
-                        .map(str::trim)
-                        .find(|l| !l.is_empty() && *l != "null")
-                        .map(str::to_string)
-                })
-                .unwrap_or_else(|| "Android phone".into())
+            let name = known_name(&serial).or_else(|| {
+                let script = "settings get global device_name; getprop ro.product.model";
+                let out = probe(&bin, &["-s", &serial, "shell", script])?;
+                let name = out
+                    .lines()
+                    .map(str::trim)
+                    .find(|l| !l.is_empty() && *l != "null")?
+                    .to_string();
+                if let Ok(mut names) = NAMES.lock() {
+                    if !names.iter().any(|(s, _)| *s == serial) {
+                        names.push((serial.clone(), name.clone()));
+                    }
+                }
+                Some(name)
             });
-            Device { serial, name }
-        })
-        .collect();
-    if let Ok(mut names) = NAMES.lock() {
-        for d in &list {
-            if !names.iter().any(|(s, _)| *s == d.serial) {
-                names.push((d.serial.clone(), d.name.clone()));
+            Device {
+                serial,
+                name: name.unwrap_or_else(|| "Android phone".into()),
             }
-        }
-    }
-    list
+        })
+        .collect()
 }
 
 /// The device root of a phone, as a location.
