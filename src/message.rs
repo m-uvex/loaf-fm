@@ -344,6 +344,12 @@ pub enum MessageKey {
     #[serde(rename = "outcome.exists-again")]
     #[strum(serialize = "outcome.exists-again")]
     OutcomeExistsAgain,
+    #[serde(rename = "notify.reset")]
+    #[strum(serialize = "notify.reset")]
+    NotifyReset,
+    #[serde(rename = "notify.reset-failed")]
+    #[strum(serialize = "notify.reset-failed")]
+    NotifyResetFailed,
     #[serde(rename = "notify.undoing")]
     #[strum(serialize = "notify.undoing")]
     NotifyUndoing,

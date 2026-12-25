@@ -25,8 +25,10 @@ ColumnLayout {
     readonly property bool matchSearch: matches("search file contents text inside")
     readonly property bool matchDots: matches("status dots circles git changed new sync badges indicators")
 
+    readonly property bool matchSgdb: matches("bookshelf games covers steamgriddb steam grid db api key artwork")
+
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchDensity ? 1 : 0) + (matchThumbShape ? 1 : 0) + (matchSearch ? 1 : 0) + (matchDots ? 1 : 0))
+        ? ((matchDensity ? 1 : 0) + (matchThumbShape ? 1 : 0) + (matchSearch ? 1 : 0) + (matchDots ? 1 : 0) + (matchSgdb ? 1 : 0))
         : 0
 
     Layout.fillWidth: true
@@ -110,5 +112,66 @@ ColumnLayout {
             }
         }
 
+    }
+
+    SettingCard {
+        visible: root.matchSgdb
+        title: qsTr("Bookshelf")
+        subtitle: qsTr("Game covers from SteamGridDB")
+        icon: "game-controller"
+
+        SettingRow {
+            icon: "key"
+            title: qsTr("SteamGridDB API key")
+            subtitle: {
+                switch (core.sgdb_status) {
+                case "ok": return qsTr("The key works. Covers can be turned on in Bookshelf view.");
+                case "bad": return qsTr("SteamGridDB doesn't accept this key. Copy it again from your account page.");
+                case "offline": return qsTr("Couldn't reach SteamGridDB to check the key.");
+                case "checking": return qsTr("Checking the key…");
+                }
+                return qsTr("Free with a SteamGridDB account. Without it, games show as shapes.");
+            }
+
+            RowLayout {
+                spacing: 8
+                LoafButton {
+                    text: qsTr("Get a Key")
+                    icon: "arrow-square-out"
+                    variant: "text"
+                    visible: core.sgdb_status !== "ok"
+                    onClicked: Qt.openUrlExternally("https://www.steamgriddb.com/profile/preferences/api")
+                }
+                LoafTextField {
+                    id: keyField
+                    Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 160 : 260
+                    placeholderText: qsTr("Paste API key")
+                    text: core.get_setting("sgdbApiKey")
+                    echoMode: TextInput.Password
+                    function store() {
+                        checkSoon.stop();
+                        if (text.trim() === core.get_setting("sgdbApiKey"))
+                            return;
+                        core.set_setting("sgdbApiKey", text.trim());
+                        core.check_sgdb_key(true);
+                    }
+                    onTextEdited: checkSoon.restart()
+                    onEditingFinished: store()
+                    Timer { id: checkSoon; interval: 600; onTriggered: keyField.store() }
+                }
+                LoafIcon {
+                    visible: core.sgdb_status === "ok" || core.sgdb_status === "bad"
+                    name: core.sgdb_status === "ok" ? "check-circle" : "warning-circle"
+                    size: 20
+                    color: core.sgdb_status === "ok" ? theme.accentText : theme.danger
+                }
+                LoafButton {
+                    visible: core.sgdb_status === "offline"
+                    text: qsTr("Check Again")
+                    variant: "tonal"
+                    onClicked: core.check_sgdb_key(true)
+                }
+            }
+        }
     }
 }

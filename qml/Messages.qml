@@ -117,6 +117,8 @@ QtObject {
         case "outcome.rename-no-parent": return qsTr("Can't rename this item");
         case "outcome.rename-invalid-list": return qsTr("Invalid rename list");
         case "outcome.exists-again": return qsTr("“%1” exists again at its old place");
+        case "notify.reset": return qsTr("Everything is back as it was");
+        case "notify.reset-failed": return qsTr("Couldn't put everything back: %1");
         case "notify.undoing": return qsTr("Undoing %1");
         case "notify.redoing": return qsTr("Redoing %1");
         case "notify.undone": return qsTr("Undid %1");

@@ -49,6 +49,15 @@ Rectangle {
                 }
             }
             LoafButton {
+                visible: !!card.op.can_reset
+                icon: "arrow-counter-clockwise"
+                variant: "text"
+                accessibleName: qsTr("Reset")
+                tooltipText: qsTr("Stop and Put Everything Back")
+                onClicked: core.reset_operation(card.op.id)
+            }
+            LoafButton {
+                visible: !card.op.resetting
                 icon: card.op.paused ? "play" : "pause"
                 variant: "tonal"
                 checked: card.op.paused
@@ -57,10 +66,11 @@ Rectangle {
                 onClicked: card.op.paused ? core.resume_operation(card.op.id) : core.pause_operation(card.op.id)
             }
             LoafButton {
+                visible: !card.op.resetting
                 icon: "x"
                 variant: "text"
                 accessibleName: qsTr("Cancel")
-                tooltipText: accessibleName
+                tooltipText: card.op.can_reset ? qsTr("Cancel and Keep What's Done") : accessibleName
                 onClicked: core.cancel_operation(card.op.id)
             }
         }
@@ -68,7 +78,7 @@ Rectangle {
         UsageBar {
             Layout.fillWidth: true
             value: card.op.progress
-            indeterminate: card.op.progress < 0
+            indeterminate: card.op.progress < 0 || !!card.op.resetting
             calm: card.op.paused
             barColor: card.op.paused ? theme.outline : theme.primary
             trackColor: theme.outlineVariant
@@ -80,14 +90,14 @@ Rectangle {
             spacing: 12
             Text {
                 Layout.fillWidth: true
-                text: card.op.paused ? qsTr("Paused") : theme.resolveRustMessage(card.op.detail)
+                text: card.op.resetting ? qsTr("Putting everything back") : card.op.paused ? qsTr("Paused") : theme.resolveRustMessage(card.op.detail)
                 color: theme.textMuted
                 font.family: theme.fontFamily
                 font.pixelSize: theme.fs(11)
                 elide: Text.ElideRight
             }
             Text {
-                visible: text.length > 0 && !card.op.paused
+                visible: text.length > 0 && !card.op.paused && !card.op.resetting
                 text: [card.op.speed, card.op.eta].filter(function(s) { return s && s.length > 0; }).join("  ·  ")
                 color: theme.textMuted
                 font.family: theme.fontFamily
@@ -95,7 +105,7 @@ Rectangle {
             }
             Text {
                 visible: text.length > 0
-                text: card.op.progress < 0 ? "" : Math.floor(Math.min(1, card.op.progress) * 100) + "%"
+                text: card.op.progress < 0 || card.op.resetting ? "" : Math.floor(Math.min(1, card.op.progress) * 100) + "%"
                 color: theme.accentText
                 font.family: theme.fontFamily
                 font.pixelSize: theme.fs(12)

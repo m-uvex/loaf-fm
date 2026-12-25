@@ -39,6 +39,8 @@ pub mod qobject {
         #[qproperty(QString, redo_text)]
         #[qproperty(bool, trash_empty)]
         #[qproperty(bool, cloudflared_ready)]
+        /// SteamGridDB key: "" (none) | "ok" | "bad" | "offline" | "checking"
+        #[qproperty(QString, sgdb_status)]
         /// Little RAM or few CPU cores: low-power mode's "Auto" turns on.
         #[qproperty(bool, low_end_hardware)]
         type LoafCore = super::CoreRust;
@@ -419,6 +421,10 @@ pub mod qobject {
         /// Recently played games (Steam, Heroic, Loaf launches), newest first.
         #[qinvokable]
         fn recent_games_json(self: &LoafCore, limit: i32) -> QString;
+        /// Asks SteamGridDB whether the saved key works; `sgdb_status` follows.
+        /// Once per session, unless the key has `changed`.
+        #[qinvokable]
+        fn check_sgdb_key(self: Pin<&mut LoafCore>, changed: bool);
         #[qinvokable]
         fn quick_look(self: &LoafCore, path: &QString) -> QString;
         #[qinvokable]
@@ -536,6 +542,9 @@ pub mod qobject {
         fn batch_rename(self: Pin<&mut LoafCore>, renames_json: &QString) -> QString;
         #[qinvokable]
         fn cancel_operation(self: Pin<&mut LoafCore>, id: i32);
+        /// Stops an operation and puts back everything it changed.
+        #[qinvokable]
+        fn reset_operation(self: Pin<&mut LoafCore>, id: i32);
         #[qinvokable]
         fn pause_operation(self: Pin<&mut LoafCore>, id: i32);
         #[qinvokable]
@@ -655,7 +664,7 @@ use cxx_qt::{CxxQtThread, CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 #[derive(Default)]
@@ -712,6 +721,8 @@ struct Op {
     done: AtomicU64,
     cancel: AtomicBool,
     pause: AtomicBool,
+    /// One of the RESET_ constants.
+    reset: AtomicU8,
     current: Mutex<String>,
     last_publish: AtomicU64,
     speed: Mutex<SpeedTracker>,
@@ -719,7 +730,34 @@ struct Op {
     thread: CxxQtThread<qobject::LoafCore>,
 }
 
+/// Reset is possible until the operation starts wrapping up.
+const RESET_OPEN: u8 = 0;
+const RESET_ASKED: u8 = 1;
+const RESET_CLOSED: u8 = 2;
+
+/// Operations that can put everything back.
+const RESETTABLE: &[&str] = &["copy", "move", "link", "trash", "compress", "extract"];
+
+/// Progress of putting things back, which cancelling must not stop.
+struct Resetting<'a>(&'a Op);
+
+impl Monitor for Resetting<'_> {
+    fn cancelled(&self) -> bool {
+        false
+    }
+    fn advance(&self, _bytes: u64, _current: &Path) {
+        self.0.publish_soon();
+    }
+}
+
 impl Op {
+    /// Ends the time in which a reset can be asked for. True when one was.
+    fn close_reset(&self) -> bool {
+        self.reset
+            .compare_exchange(RESET_OPEN, RESET_CLOSED, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err_and(|state| state == RESET_ASKED)
+    }
+
     fn publish_soon(&self) {
         let now = self.started.elapsed().as_millis() as u64;
         let last = self.last_publish.load(Ordering::Relaxed);
@@ -780,6 +818,8 @@ struct Outcome {
     is_redo: bool,
     /// Unfinished part of an undo/redo: goes back onto the stack it came from.
     requeue: Option<UndoEntry>,
+    /// The operation was reset: nothing it did is left.
+    is_reset: bool,
 }
 
 impl Outcome {
@@ -792,6 +832,7 @@ impl Outcome {
             is_undo: false,
             is_redo: false,
             requeue: None,
+            is_reset: false,
         }
     }
     fn err(message: impl Into<String>) -> Self {
@@ -826,6 +867,7 @@ pub struct CoreRust {
     redo_text: QString,
     trash_empty: bool,
     cloudflared_ready: bool,
+    sgdb_status: QString,
     low_end_hardware: bool,
 
     ops: Vec<Arc<Op>>,
@@ -900,6 +942,7 @@ impl Default for CoreRust {
             redo_text: QString::default(),
             trash_empty: true,
             cloudflared_ready: share::is_cloudflared_installed(),
+            sgdb_status: q(crate::games::saved_key_status()),
             low_end_hardware: is_low_end_hardware(),
             ops: Vec::new(),
             next_op: 1,
@@ -1289,6 +1332,9 @@ impl qobject::LoafCore {
                     "current": util::lock(&op.current).clone(),
                     "seconds": op.started.elapsed().as_secs(),
                     "paused": op.pause.load(Ordering::Relaxed),
+                    "can_reset": RESETTABLE.contains(&op.kind.as_str())
+                        && op.reset.load(Ordering::Relaxed) == RESET_OPEN,
+                    "resetting": op.reset.load(Ordering::Relaxed) == RESET_ASKED,
                 })
             })
             .collect();
@@ -1315,6 +1361,7 @@ impl qobject::LoafCore {
             done: AtomicU64::new(0),
             cancel: AtomicBool::new(false),
             pause: AtomicBool::new(false),
+            reset: AtomicU8::new(RESET_OPEN),
             current: Mutex::new(String::new()),
             last_publish: AtomicU64::new(0),
             speed: Mutex::new(SpeedTracker::default()),
@@ -1330,7 +1377,14 @@ impl qobject::LoafCore {
         let id = op.id;
         let kind = op.kind.clone();
         std::thread::spawn(move || {
-            let outcome = work(&op);
+            let mut outcome = work(&op);
+            if op.close_reset() && !outcome.is_reset {
+                let left = match &outcome.undo {
+                    Some(entry) => take_back(&entry.action, &Resetting(&op)),
+                    None => Vec::new(),
+                };
+                outcome = reset_outcome(left);
+            }
             let cancelled = op.cancel.load(Ordering::Relaxed);
             let _ = op
                 .thread
@@ -1377,7 +1431,7 @@ impl qobject::LoafCore {
         }
         // Failures are always reported, even when part of the work succeeded
         // and can be undone.
-        if cancelled && outcome.undo.is_none() {
+        if cancelled && outcome.undo.is_none() && !outcome.is_reset {
             self.as_mut().notify(
                 q("info"),
                 q(&Message::key(MessageKey::NotifyCancelled).to_string()),
@@ -1444,6 +1498,22 @@ impl qobject::LoafCore {
             if op.id == id as u64 {
                 // Cancel wins over pause: clear the pause flag so the worker
                 // wakes from its 50 ms wait loop and can unwind immediately.
+                op.pause.store(false, Ordering::Relaxed);
+                op.cancel.store(true, Ordering::Relaxed);
+            }
+        }
+        self.as_mut().publish_ops();
+    }
+
+    pub fn reset_operation(mut self: Pin<&mut Self>, id: i32) {
+        for op in &self.ops {
+            if op.id == id as u64
+                && RESETTABLE.contains(&op.kind.as_str())
+                && op
+                    .reset
+                    .compare_exchange(RESET_OPEN, RESET_ASKED, Ordering::SeqCst, Ordering::SeqCst)
+                    .is_ok()
+            {
                 op.pause.store(false, Ordering::Relaxed);
                 op.cancel.store(true, Ordering::Relaxed);
             }
@@ -3516,6 +3586,39 @@ impl qobject::LoafCore {
         }
     }
 
+    pub fn check_sgdb_key(mut self: Pin<&mut Self>, changed: bool) {
+        static CHECKED: AtomicBool = AtomicBool::new(false);
+        if CHECKED.swap(true, Ordering::Relaxed) && !changed {
+            return;
+        }
+        let key = crate::games::sgdb_api_key();
+        if changed {
+            crate::games::save_key_status("");
+        }
+        if key.is_empty() {
+            crate::games::save_key_status("");
+            self.as_mut().set_sgdb_status(q(""));
+            return;
+        }
+        // A key that worked last time counts until SteamGridDB says otherwise.
+        if crate::games::saved_key_status() != "ok" {
+            self.as_mut().set_sgdb_status(q("checking"));
+        }
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let status = crate::games::check_key(&key);
+            let _ = thread.queue(move |mut core| {
+                // A newer key is being checked: its own answer counts.
+                if crate::games::sgdb_api_key() != key {
+                    return;
+                }
+                crate::games::save_key_status(status);
+                core.as_mut()
+                    .set_sgdb_status(q(crate::games::saved_key_status()));
+            });
+        });
+    }
+
     pub fn recent_games_json(&self, limit: i32) -> QString {
         q(&crate::games::recent_games_json(limit.max(1) as usize))
     }
@@ -5400,6 +5503,108 @@ fn transfer_undo(mode: &str, pairs: Vec<(PathBuf, PathBuf)>) -> Option<UndoEntry
     Some(UndoEntry { label, action })
 }
 
+/// One item a transfer put in place, and the item it replaced, set aside.
+struct Placed {
+    from: PathBuf,
+    to: PathBuf,
+    old: Option<PathBuf>,
+}
+
+fn drop_replaced(placed: &mut [Placed]) {
+    for p in placed {
+        if let Some(old) = p.old.take() {
+            fsops::drop_old(&p.to, &old);
+        }
+    }
+}
+
+/// Whether what is left to write still fits next to the items set aside.
+fn room_for_rest(op: &Op, dest: &Path) -> bool {
+    let left = op
+        .total
+        .load(Ordering::Relaxed)
+        .saturating_sub(op.done.load(Ordering::Relaxed));
+    match crate::drives::statvfs(&dest.to_string_lossy()) {
+        Some((_, free)) => free > left + left / 20 + 64 * 1024 * 1024,
+        None => false,
+    }
+}
+
+fn not_put_back(path: &Path, e: std::io::Error) -> Message {
+    Message::key(MessageKey::OutcomeItemFailed)
+        .text(file_name(path))
+        .text(e.to_string())
+}
+
+/// Puts back what a transfer did, last item first. Returns what went wrong.
+fn take_back_transfer(placed: &[Placed], mode: &str, mon: &dyn Monitor) -> Vec<Message> {
+    let mut errors = Vec::new();
+    for p in placed.iter().rev() {
+        let gone = if mode == "move" {
+            fsops::move_path(&p.to, &p.from, mon)
+        } else {
+            fsops::remove_tree(&p.to)
+        };
+        let back = gone.and_then(|()| match &p.old {
+            Some(old) => fsops::rename_noreplace(old, &p.to),
+            None => Ok(()),
+        });
+        if let Err(e) = back {
+            errors.push(not_put_back(&p.to, e));
+        }
+    }
+    errors
+}
+
+/// Puts back what a finished or stopped operation did. Unlike `invert`, new
+/// items are removed for good: they only hold what the operation just wrote.
+fn take_back(action: &UndoAction, mon: &dyn Monitor) -> Vec<Message> {
+    let mut errors = Vec::new();
+    let mut note = |path: &Path, result: std::io::Result<()>| {
+        if let Err(e) = result {
+            errors.push(not_put_back(path, e));
+        }
+    };
+    match action {
+        UndoAction::Create(paths) => {
+            for p in paths {
+                note(p, fsops::remove_tree(p));
+            }
+        }
+        UndoAction::Copy(pairs) => {
+            for (_, to) in pairs {
+                note(to, fsops::remove_tree(to));
+            }
+        }
+        UndoAction::Move(pairs) | UndoAction::Rename(pairs) => {
+            for (from, to) in pairs.iter().rev() {
+                note(to, fsops::move_path(to, from, mon));
+            }
+        }
+        UndoAction::Trash(items) => {
+            for item in items {
+                note(&item.original, trash::restore(item).map(|_| ()));
+            }
+        }
+    }
+    errors
+}
+
+fn reset_outcome(errors: Vec<Message>) -> Outcome {
+    let mut o = if errors.is_empty() {
+        Outcome::ok(Message::key(MessageKey::NotifyReset).to_string())
+    } else {
+        Outcome::err(
+            Message::key(MessageKey::NotifyResetFailed)
+                .nested(Message::list(errors))
+                .to_string(),
+        )
+    };
+    o.is_reset = true;
+    o.result = serde_json::json!({"created": []});
+    o
+}
+
 fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: &str) -> Outcome {
     let (bytes, _) = if mode == "link" {
         (0, 0)
@@ -5410,6 +5615,7 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
     let mut pairs: Vec<(PathBuf, PathBuf)> = Vec::new();
     let mut errors: Vec<Message> = Vec::new();
     let mut skipped = 0;
+    let mut placed: Vec<Placed> = Vec::new();
     for src in &sources {
         if op.cancelled() {
             break;
@@ -5451,15 +5657,28 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
             (plain, false)
         };
         let result = match (mode, overwrite) {
-            ("link", true) => fsops::replace_with_link(src, &target),
-            ("link", false) => std::os::unix::fs::symlink(src, &target),
-            ("move", false) => fsops::move_path(src, &target, op),
-            ("move", true) => fsops::replace(src, &target, true, op),
-            (_, false) => fsops::copy_tree(src, &target, op),
-            (_, true) => fsops::replace(src, &target, false, op),
+            ("link", true) => fsops::replace_with_link(src, &target).map(Some),
+            ("link", false) => std::os::unix::fs::symlink(src, &target).map(|()| None),
+            ("move", false) => fsops::move_path(src, &target, op).map(|()| None),
+            ("move", true) => fsops::replace_keeping(src, &target, true, op),
+            (_, false) => fsops::copy_tree(src, &target, op).map(|()| None),
+            (_, true) => fsops::replace_keeping(src, &target, false, op),
         };
         match result {
-            Ok(()) => {
+            Ok(old) => {
+                if !overwrite || old.is_some() {
+                    placed.push(Placed {
+                        from: src.clone(),
+                        to: target.clone(),
+                        old,
+                    });
+                }
+                // Replaced items take up space until the end. When the rest
+                // needs it, they go and the operation can't be reset anymore.
+                let kept = placed.iter().any(|p| p.old.is_some());
+                if kept && !room_for_rest(op, &dest) && !op.close_reset() {
+                    drop_replaced(&mut placed);
+                }
                 if undoable_pair(mode, overwrite) {
                     pairs.push((src.clone(), target));
                 }
@@ -5472,6 +5691,7 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
             ),
         }
     }
+    // Written out first: until then a reset can still be asked for.
     if mode != "link" && !pairs.is_empty() && needs_sync(&dest) {
         *util::lock(&op.current) = Message::key(MessageKey::OpWritingDrive).to_string();
         op.publish_soon();
@@ -5483,6 +5703,10 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
             );
         }
     }
+    if op.close_reset() {
+        return reset_outcome(take_back_transfer(&placed, mode, &Resetting(op)));
+    }
+    drop_replaced(&mut placed);
     let created: Vec<String> = pairs
         .iter()
         .map(|(_, t)| t.to_string_lossy().to_string())
@@ -6119,6 +6343,50 @@ mod tests {
             transfer_undo("move", vec![]).is_none(),
             "nothing done: nothing to undo"
         );
+    }
+
+    #[test]
+    fn a_reset_transfer_leaves_no_trace() {
+        for mode in ["copy", "move"] {
+            let d = std::env::temp_dir().join(format!("loaf-reset-{mode}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&d);
+            let (from, to) = (d.join("from"), d.join("to"));
+            std::fs::create_dir_all(from.join("folder")).unwrap();
+            std::fs::create_dir_all(&to).unwrap();
+            std::fs::write(from.join("folder/x"), b"x").unwrap();
+            std::fs::write(from.join("same"), b"new").unwrap();
+            std::fs::write(to.join("same"), b"old").unwrap();
+
+            let mut placed = Vec::new();
+            for name in ["folder", "same"] {
+                let (src, dst) = (from.join(name), to.join(name));
+                let old = match (mode, name) {
+                    (_, "same") => {
+                        fsops::replace_keeping(&src, &dst, mode == "move", &fsops::Silent).unwrap()
+                    }
+                    ("move", _) => {
+                        fsops::move_path(&src, &dst, &fsops::Silent).unwrap();
+                        None
+                    }
+                    _ => {
+                        fsops::copy_tree(&src, &dst, &fsops::Silent).unwrap();
+                        None
+                    }
+                };
+                placed.push(Placed {
+                    from: src,
+                    to: dst,
+                    old,
+                });
+            }
+            assert_eq!(std::fs::read(to.join("same")).unwrap(), b"new");
+            assert!(take_back_transfer(&placed, mode, &fsops::Silent).is_empty());
+            assert_eq!(std::fs::read(to.join("same")).unwrap(), b"old");
+            assert_eq!(std::fs::read_dir(&to).unwrap().count(), 1);
+            assert_eq!(std::fs::read(from.join("same")).unwrap(), b"new");
+            assert_eq!(std::fs::read(from.join("folder/x")).unwrap(), b"x");
+            std::fs::remove_dir_all(&d).unwrap();
+        }
     }
 
     #[test]
