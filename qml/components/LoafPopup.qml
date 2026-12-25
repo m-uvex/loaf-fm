@@ -47,6 +47,8 @@ Popup {
 
     background: Item {
         id: bgItem
+        HoverHandler { id: surfaceHoverHandler }
+
         Rectangle {
             anchors.fill: parent
             anchors.topMargin: 3
@@ -79,6 +81,8 @@ Popup {
 
     // True while the pointer is over the popup content (used for submenu lifetime).
     property alias contentHovered: contentHoverHandler.hovered
+    // The same, counting the padding around the content.
+    readonly property bool surfaceHovered: contentHovered || surfaceHoverHandler.hovered
 
     function winWidth() {
         if (Overlay.overlay && Overlay.overlay.width > 0) return Overlay.overlay.width;

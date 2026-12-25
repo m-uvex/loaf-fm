@@ -759,8 +759,7 @@ Rectangle {
             Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
             color: btn.dropHover ? theme.primaryContainer
                 : (btn.selected ? "transparent"
-                : (mouse.pressed ? theme.secondaryContainer
-                : (mouse.containsMouse ? theme.hoverOverlay : "transparent")))
+                : (mouse.containsMouse ? theme.hoverOverlay : "transparent"))
             border.width: btn.dropHover || (nativeBridge.keyboardNav && btn.activeFocus) ? 2 : 0
             border.color: theme.primary
             // The travelling highlight takes over a selected row, so its own fill drops at once.

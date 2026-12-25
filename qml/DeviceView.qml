@@ -335,7 +335,7 @@ Item {
         color: tileMouse.containsMouse ? theme.surfaceContainerHigh : theme.surfaceContainer
         scale: tile.pill ? (tileMouse.pressed ? 0.95 : 1.0)
             : (tileMouse.containsMouse && !tileMouse.pressed ? 1.02 : 1.0)
-        border.width: tile.activeFocus ? 2 : 0
+        border.width: nativeBridge.keyboardNav && tile.activeFocus ? 2 : 0
         border.color: theme.primary
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
@@ -404,7 +404,7 @@ Item {
                 anchors.fill: parent
                 radius: theme.radiusM
                 color: infoMouse.containsMouse ? theme.menuItemHover : "transparent"
-                border.width: infoMouse.activeFocus ? 2 : 0
+                border.width: nativeBridge.keyboardNav && infoMouse.activeFocus ? 2 : 0
                 border.color: theme.primary
                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
             }

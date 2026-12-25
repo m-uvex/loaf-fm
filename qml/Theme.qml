@@ -2756,7 +2756,8 @@ Item {
             iconColorMode = value;
         value = readSetting("iconColor");
         if (value === "primary" || value === "secondary" || value === "tertiary"
-            || value === "danger" || value === "textMain" || value === "textMuted")
+            || value === "danger" || value === "textMain" || value === "textMuted"
+            || /^#[0-9a-fA-F]{6,8}$/.test(value))
             iconColor = value;
         value = readSetting("showOutlines");
         if (value.length > 0) showOutlines = (value !== "false");
