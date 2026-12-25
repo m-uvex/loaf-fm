@@ -26,7 +26,7 @@ Item {
         radius: mouseArea.pressed ? theme.scaledRadius(Math.min(width, height) * 0.3) : theme.pillRadius(width, height)
         color: mouseArea.pressed ? theme.secondaryContainer
              : (mouseArea.containsMouse ? theme.hoverOverlay : "transparent")
-        border.width: button.activeFocus ? 2 : 0
+        border.width: nativeBridge.keyboardNav && button.activeFocus ? 2 : 0
         border.color: theme.primary
 
         Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }

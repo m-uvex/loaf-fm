@@ -350,11 +350,7 @@ fn adb_drives() -> Vec<Drive> {
     crate::adb::devices()
         .into_iter()
         .filter_map(|d| {
-            let hex: String = crate::adb::udi(&d.serial)
-                .bytes()
-                .map(|b| format!("{b:02x}"))
-                .collect();
-            let root = crate::mtp::Location::parse(&format!("mtp://loaf/{hex}/"))?;
+            let root = crate::adb::root(&d.serial)?;
             Some(Drive {
                 name: Message::raw(d.name).to_string(),
                 device: root.url(),

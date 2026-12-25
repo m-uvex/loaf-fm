@@ -2,6 +2,7 @@
 //! app: phones come from its Local API, sending uses the API too, and a
 //! phone's files are the folder the app mounts at `~/Nectarlink/<Phone name>`.
 
+use crate::device_page::Battery;
 use crate::drives::Drive;
 use crate::message::{Message, MessageKey};
 
@@ -11,6 +12,9 @@ pub struct ConnectedDevice {
     pub name: String,
     pub device_type: String,
     pub is_online: bool,
+    /// How the app reaches it: "lan", "usb", "relay", "connecting" or "offline".
+    pub link: String,
+    pub battery: Option<Battery>,
 }
 
 pub fn device_uri(id: &str) -> String {
@@ -111,20 +115,44 @@ fn api_device(v: &serde_json::Value) -> Option<ConnectedDevice> {
     }
     .to_string();
     let is_online = v.get("online").and_then(|o| o.as_bool()).unwrap_or(false);
+    let link = v
+        .get("link")
+        .and_then(|l| l.as_str())
+        .unwrap_or("")
+        .to_string();
+    let battery = v.get("battery").and_then(|b| {
+        Some(Battery {
+            level: b.get("level")?.as_u64()?.min(100) as u8,
+            charging: b.get("charging").and_then(|c| c.as_bool()).unwrap_or(false),
+        })
+    });
     Some(ConnectedDevice {
         id,
         name,
         device_type,
         is_online,
+        link,
+        battery,
     })
 }
 
-pub fn list_paired() -> Vec<ConnectedDevice> {
-    api_get_json("/v1/devices")
-        .ok()
-        .and_then(|v| v.get("devices").and_then(|d| d.as_array()).cloned())
+fn paired() -> Result<Vec<ConnectedDevice>, String> {
+    let reply = api_get_json("/v1/devices")?;
+    Ok(reply
+        .get("devices")
+        .and_then(|d| d.as_array())
         .map(|arr| arr.iter().filter_map(api_device).collect())
-        .unwrap_or_default()
+        .unwrap_or_default())
+}
+
+pub fn list_paired() -> Vec<ConnectedDevice> {
+    paired().unwrap_or_default()
+}
+
+/// One paired device. `Err` when the app can't be asked, `Ok(None)` when it
+/// doesn't know the device.
+pub fn find(id: &str) -> Result<Option<ConnectedDevice>, String> {
+    Ok(paired()?.into_iter().find(|d| d.id == id))
 }
 
 pub fn icon_for(device_type: &str) -> &'static str {
@@ -346,6 +374,23 @@ mod tests {
         assert_eq!(d.name, "Nothing Phone (3a) Pro");
         assert_eq!(d.device_type, "phone");
         assert!(d.is_online);
+        assert_eq!(d.link, "usb");
+        assert_eq!(d.battery, None);
+    }
+
+    #[test]
+    fn api_device_reads_battery() {
+        let v = serde_json::json!({
+            "id": "a", "name": "Pixel", "platform": "android", "online": true,
+            "link": "lan", "battery": { "level": 84, "charging": true }
+        });
+        assert_eq!(
+            api_device(&v).and_then(|d| d.battery),
+            Some(Battery {
+                level: 84,
+                charging: true
+            })
+        );
     }
 
     #[test]

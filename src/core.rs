@@ -57,6 +57,12 @@ pub mod qobject {
         );
         #[qsignal]
         fn mtp_preview_ready(self: Pin<&mut LoafCore>, path: QString);
+        /// A device page's connections and battery, for the `device` it asked about.
+        #[qsignal]
+        fn device_status_ready(self: Pin<&mut LoafCore>, device: QString, json: QString);
+        /// A device page's storage, folders and newest files.
+        #[qsignal]
+        fn device_content_ready(self: Pin<&mut LoafCore>, device: QString, json: QString);
         /// Syncthing state for the folder holding `path` (`{}` when not synced).
         /// LocalSend devices found on the network, as `[{id, name, type}]`.
         #[qsignal]
@@ -87,6 +93,9 @@ pub mod qobject {
             paths_json: QString,
             wrong: bool,
         );
+        /// What `text` could become, as JSON (see `complete::Completions`).
+        #[qsignal]
+        fn path_completions_ready(self: Pin<&mut LoafCore>, text: QString, json: QString);
         /// Git state for the folder `path` (`{}` outside a repository).
         #[qsignal]
         fn git_status_ready(self: Pin<&mut LoafCore>, path: QString, json: QString);
@@ -205,8 +214,19 @@ pub mod qobject {
         /// to the longest common prefix of matching folders.
         #[qinvokable]
         fn complete_path(self: &LoafCore, text: &QString, show_hidden: bool) -> QString;
+        /// Looks up what the path being typed could become, answered by
+        /// `path_completions_ready`. Relative text is looked up in `base`.
+        #[qinvokable]
+        fn request_path_completions(
+            self: Pin<&mut LoafCore>,
+            text: &QString,
+            base: &QString,
+            show_hidden: bool,
+        );
         #[qinvokable]
         fn load_drives(self: Pin<&mut LoafCore>);
+        #[qinvokable]
+        fn load_device_page(self: Pin<&mut LoafCore>, drive_json: &QString, with_content: bool);
         #[qinvokable]
         fn mount_drive(self: Pin<&mut LoafCore>, device: &QString);
         #[qinvokable]
@@ -1772,6 +1792,21 @@ impl qobject::LoafCore {
     pub fn complete_path(&self, text: &QString, show_hidden: bool) -> QString {
         q(&complete_path(&text.to_string(), show_hidden))
     }
+
+    pub fn request_path_completions(
+        self: Pin<&mut Self>,
+        text: &QString,
+        base: &QString,
+        show_hidden: bool,
+    ) {
+        let (text, base) = (text.to_string(), PathBuf::from(base.to_string()));
+        let thread = self.qt_thread();
+        crate::complete::submit(Box::new(move || {
+            let found = crate::complete::complete(&text, &base, show_hidden);
+            let json = serde_json::to_string(&found).unwrap_or_default();
+            let _ = thread.queue(move |core| core.path_completions_ready(q(&text), q(&json)));
+        }));
+    }
     pub fn load_drives(self: Pin<&mut Self>) {
         let thread = self.qt_thread();
         let generation = self.drive_generation.clone();
@@ -1794,6 +1829,33 @@ impl qobject::LoafCore {
                     core.as_mut().set_flash_targets_json(q(&flash_targets_json));
                 }
             });
+        });
+    }
+
+    /// Reads what a device's page shows, given its sidebar entry: always the
+    /// connections, and the slower part (folders, newest files) on request.
+    pub fn load_device_page(self: Pin<&mut Self>, drive_json: &QString, with_content: bool) {
+        let Ok(device) =
+            serde_json::from_str::<crate::device_page::DeviceRef>(&drive_json.to_string())
+        else {
+            return;
+        };
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let key = device.device.clone();
+            let Some(status) = crate::device_page::status(&device) else {
+                return;
+            };
+            let json = serde_json::to_string(&status).unwrap_or_else(|_| "{}".into());
+            let shown = key.clone();
+            let _ = thread
+                .queue(move |mut core| core.as_mut().device_status_ready(q(&shown), q(&json)));
+            if with_content {
+                let content = crate::device_page::content(&device, &status);
+                let json = serde_json::to_string(&content).unwrap_or_else(|_| "{}".into());
+                let _ = thread
+                    .queue(move |mut core| core.as_mut().device_content_ready(q(&key), q(&json)));
+            }
         });
     }
 

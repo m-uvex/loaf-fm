@@ -153,7 +153,7 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     anchors.margins: -2
-                    visible: slot.activeFocus
+                    visible: nativeBridge.keyboardNav && slot.activeFocus
                     color: "transparent"
                     border.width: 2
                     border.color: theme.primary

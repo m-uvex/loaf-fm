@@ -158,11 +158,37 @@ static void captureInitialAppFont()
     g_initialAppFontCaptured = true;
 }
 
+void LoafNative::setKeyboardNav(bool on)
+{
+    if (m_keyboardNav == on)
+        return;
+    m_keyboardNav = on;
+    Q_EMIT keyboardNavChanged();
+}
+
 bool LoafNative::eventFilter(QObject *watched, QEvent *event)
 {
     if (!qobject_cast<QQuickWindow *>(watched))
         return false;
     switch (event->type()) {
+    case QEvent::KeyPress:
+        switch (static_cast<QKeyEvent *>(event)->key()) {
+        case Qt::Key_Tab:
+        case Qt::Key_Backtab:
+        case Qt::Key_Up:
+        case Qt::Key_Down:
+        case Qt::Key_Left:
+        case Qt::Key_Right:
+            setKeyboardNav(true);
+            break;
+        default:
+            break;
+        }
+        break;
+    case QEvent::MouseButtonPress:
+    case QEvent::TouchBegin:
+        setKeyboardNav(false);
+        break;
     case QEvent::DragEnter:
     case QEvent::DragMove:
     case QEvent::Drop: {

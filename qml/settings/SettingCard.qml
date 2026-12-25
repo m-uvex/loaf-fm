@@ -138,7 +138,9 @@ Rectangle {
             Layout.preferredHeight: root.collapsed ? 0 : innerCol.implicitHeight
             implicitHeight: Layout.preferredHeight
             clip: animating
-            visible: Layout.preferredHeight > 0.5
+            // Not just the height: hidden rows have none, so a body emptied by a
+            // search and hidden for it could never grow back.
+            visible: !root.collapsed || Layout.preferredHeight > 0.5
             property bool animating: false
 
             Behavior on Layout.preferredHeight {

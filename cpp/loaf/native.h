@@ -49,6 +49,9 @@ class LoafNative : public QObject
     Q_PROPERTY(int scrollStrength READ scrollStrength WRITE setScrollStrength NOTIFY scrollStrengthChanged)
     // Motion animation flag synced with Theme.animate.
     Q_PROPERTY(bool animate READ animate WRITE setAnimate NOTIFY animateChanged)
+    // True while the keyboard is moving focus. Focus rings only show then, so
+    // a clicked or hovered button never carries a second outline.
+    Q_PROPERTY(bool keyboardNav READ keyboardNav NOTIFY keyboardNavChanged)
 public:
     explicit LoafNative(QObject *parent = nullptr);
 
@@ -93,6 +96,7 @@ public:
     void setAnimate(bool value);
     Q_INVOKABLE void cancelScrollAnimation();
     Q_INVOKABLE int systemScrollLines() const;
+    bool keyboardNav() const { return m_keyboardNav; }
     Q_INVOKABLE int dropButtons() const { return m_dropButtons; }
     Q_INVOKABLE int dropModifiers() const { return m_dropModifiers; }
     Q_INVOKABLE QString systemFontFamily() const;
@@ -103,6 +107,7 @@ public:
 
 Q_SIGNALS:
     void scrollStrengthChanged();
+    void keyboardNavChanged();
     void animateChanged();
     void cancelScrollRequested();
     void checksumsReady(const QString &path, const QString &md5, const QString &sha256, const QString &error);
@@ -136,6 +141,8 @@ private:
     bool m_animate = true;
     QVariantMap m_clipboard;
     class PortalService *m_portal = nullptr;
+    void setKeyboardNav(bool on);
+    bool m_keyboardNav = false;
     int m_dropButtons = 0;
     int m_dropModifiers = 0;
 };

@@ -75,40 +75,260 @@ fn now_secs() -> u64 {
         .as_secs()
 }
 
-pub fn is_games_dir(path: &Path) -> bool {
+/// "Games" as people name the folder, in the languages Loaf users have.
+const GAME_WORDS: &[&str] = &[
+    "game",
+    "games",
+    "gaming",
+    "videogame",
+    "videogames",
+    "spiele",
+    "jeux",
+    "juegos",
+    "jogos",
+    "игры",
+    "giochi",
+    "oyun",
+    "oyunlar",
+    "oyunlarım",
+    "spel",
+    "gry",
+    "pelit",
+    "spill",
+    "jocuri",
+    "hry",
+];
+
+/// Say "games" wherever they stand in a name: "ROMs (USA)", "Steam Library".
+const GAME_WORDS_ANYWHERE: &[&str] = &[
+    "games",
+    "roms",
+    "emulation",
+    "emulator",
+    "emulators",
+    "steam",
+    "steamapps",
+    "steamlibrary",
+];
+
+/// Libraries and launchers. These say "games" only as the whole name,
+/// compared without spaces and dashes, and so do the ROM folders below.
+const LIBRARY_FOLDERS: &[&str] = &[
+    "library",
+    "libraries",
+    "lutris",
+    "heroic",
+    "gog",
+    "goggalaxy",
+    "epicgames",
+    "epicgamesstore",
+    "itch",
+    "itchio",
+    "playnite",
+    "battlenet",
+    "ubisoft",
+    "ubisoftconnect",
+];
+
+/// Emulators and consoles, whose folders hold ROMs.
+const ROM_FOLDERS: &[&str] = &[
+    "rom",
+    "emu",
+    "isos",
+    "emudeck",
+    "retrodeck",
+    "retroarch",
+    "retropie",
+    "batocera",
+    "recalbox",
+    "pcsx2",
+    "rpcs3",
+    "duckstation",
+    "ppsspp",
+    "yuzu",
+    "ryujinx",
+    "citra",
+    "cemu",
+    "mame",
+    "scummvm",
+    "dosbox",
+    "arcade",
+    "nintendo",
+    "nes",
+    "famicom",
+    "snes",
+    "superfamicom",
+    "supernintendo",
+    "n64",
+    "nintendo64",
+    "gamecube",
+    "wii",
+    "wiiu",
+    "nintendoswitch",
+    "gameboy",
+    "gameboycolor",
+    "gameboyadvance",
+    "gbc",
+    "gba",
+    "nds",
+    "nintendods",
+    "3ds",
+    "nintendo3ds",
+    "playstation",
+    "playstation2",
+    "playstation3",
+    "psx",
+    "ps1",
+    "ps2",
+    "ps3",
+    "ps4",
+    "psp",
+    "psvita",
+    "xbox",
+    "xbox360",
+    "sega",
+    "megadrive",
+    "segagenesis",
+    "segasaturn",
+    "mastersystem",
+    "gamegear",
+    "dreamcast",
+    "atari",
+    "atari2600",
+    "amiga",
+    "commodore64",
+];
+
+/// ROM files whose extension means nothing else.
+const ROM_EXTS: &[&str] = &[
+    "nes", "fds", "unf", "sfc", "smc", "gb", "gbc", "gba", "nds", "dsi", "3ds", "cia", "cci",
+    "cxi", "3dsx", "n64", "z64", "v64", "gcm", "gcz", "rvz", "wbfs", "wia", "wux", "wua", "nsp",
+    "xci", "nsz", "xcz", "smd", "sms", "gg", "32x", "gdi", "cdi", "chd", "cso", "pbp", "pce",
+    "ngp", "ngc", "wsc", "lnx", "a26", "a52", "a78",
+];
+
+/// Also ROMs, but only inside a ROM folder: they are ordinary files elsewhere.
+const ROM_EXTS_IN_ROM_FOLDERS: &[&str] = &["iso", "cue", "zip", "7z", "gen", "wad", "ws"];
+
+fn folder_name(path: &Path) -> String {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_lowercase()
+}
+
+fn name_words(name: &str) -> Vec<&str> {
+    name.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect()
+}
+
+/// Named "Games", or ending in it ("PC Games", "old-games"), but not
+/// "Game of Thrones".
+fn is_games_name(name: &str) -> bool {
+    name_words(name)
+        .last()
+        .is_some_and(|w| GAME_WORDS.contains(w))
+}
+
+fn is_gaming_name(name: &str) -> bool {
+    let words = name_words(name);
+    is_games_name(name)
+        || words.iter().any(|w| GAME_WORDS_ANYWHERE.contains(w))
+        || LIBRARY_FOLDERS.contains(&words.concat().as_str())
+        || ROM_FOLDERS.contains(&words.concat().as_str())
+}
+
+/// Whether this folder holds ROMs: "roms" or "emulation" is in its path, or
+/// it is named after a console.
+fn in_rom_folder(dir: &Path) -> bool {
+    dir.ancestors().take(4).any(|a| {
+        name_words(&folder_name(a))
+            .iter()
+            .any(|w| matches!(*w, "rom" | "roms" | "isos" | "emulation"))
+    }) || ROM_FOLDERS.contains(&name_words(&folder_name(dir)).concat().as_str())
+}
+
+/// Whether the bookshelf view is offered here: any folder named after games,
+/// ROMs, emulators, consoles or launchers, a folder of ROMs per console, and
+/// Steam libraries whatever they are called.
+pub fn offers_bookshelf(path: &Path) -> bool {
     if crate::network::is_remote_path(path) {
         return false;
     }
-    if steam_common(path).is_some() {
-        return true;
-    }
-    let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+    // What sits in Steam's "common" is a single game, whatever its name.
+    if path
+        .parent()
+        .is_some_and(|p| p.ends_with("steamapps/common"))
+    {
         return false;
-    };
-    let n = name.to_lowercase();
-    matches!(
-        n.as_str(),
-        "games"
-            | "game"
-            | "gaming"
-            | "spiele"
-            | "jeux"
-            | "juegos"
-            | "jogos"
-            | "игры"
-            | "giochi"
-            | "oyunlar"
-            | "spel"
-            | "gry"
-            | "pelit"
-            | "spill"
-            | "jocuri"
-            | "hry"
-            | "oyunlarım"
-            | "roms"
-            | "emulation"
-            | "library"
-    )
+    }
+    is_gaming_name(&folder_name(path))
+        || path
+            .parent()
+            .is_some_and(|p| name_words(&folder_name(p)).contains(&"roms"))
+        || steam_common(path).is_some()
+}
+
+/// The games folder directly in `home`, which opens as a bookshelf.
+pub fn is_home_games(path: &Path, home: &Path) -> bool {
+    path.parent() == Some(home) && offers_bookshelf(path) && is_games_name(&folder_name(path))
+}
+
+fn is_rom(path: &Path, rom_folder: bool) -> bool {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    (ROM_EXTS.contains(&ext.as_str())
+        || rom_folder && ROM_EXTS_IN_ROM_FOLDERS.contains(&ext.as_str()))
+        && path.is_file()
+}
+
+/// A ROM's title: no extension and no "(USA)" or "[!]" tags.
+fn rom_title(file_name: &str) -> String {
+    let stem = file_name.rsplit_once('.').map_or(file_name, |(s, _)| s);
+    let mut depth = 0i32;
+    let mut out = String::new();
+    for c in stem.chars() {
+        match c {
+            '(' | '[' => depth += 1,
+            ')' | ']' => depth = (depth - 1).max(0),
+            _ if depth == 0 => out.push(if c == '_' { ' ' } else { c }),
+            _ => {}
+        }
+    }
+    let title = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    if title.is_empty() {
+        stem.to_string()
+    } else {
+        title
+    }
+}
+
+fn rom_disc(path: &Path) -> DiscItem {
+    let mut d = make_disc(path, false);
+    if d.display_name == d.name {
+        d.display_name = rom_title(&d.name);
+    }
+    d.subtitle = "ROM".into();
+    // Opens in whatever emulator the system uses for it.
+    d.launch = Some(LaunchAction {
+        kind: "file".into(),
+        target: d.path.clone(),
+        label: "Play".into(),
+    });
+    d
+}
+
+fn roms_in(dir: &Path) -> Vec<DiscItem> {
+    let rom_folder = in_rom_folder(dir);
+    sorted_children(dir)
+        .iter()
+        .filter(|p| is_rom(p, rom_folder))
+        .map(|p| rom_disc(p))
+        .collect()
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -651,6 +871,8 @@ pub fn refresh_bookshelf_metadata(dir: &Path) {
         return;
     }
     let data = build_bookshelf_paths(dir);
+    // A ROM set can hold thousands: fetch some each visit, not all at once.
+    let mut fetches = 0;
     for (path, is_dir, base_name) in data {
         let steam = if is_dir {
             find_steam_install(&path)
@@ -674,11 +896,21 @@ pub fn refresh_bookshelf_metadata(dir: &Path) {
         if !needs {
             continue;
         }
+        fetches += 1;
+        if fetches > 200 {
+            break;
+        }
         let display = steam
             .as_ref()
             .map(|s| s.name.clone())
             .or_else(|| heroic.as_ref().map(|h| h.0.clone()))
-            .unwrap_or_else(|| base_name.clone());
+            .unwrap_or_else(|| {
+                if is_dir {
+                    base_name.clone()
+                } else {
+                    rom_title(&base_name)
+                }
+            });
         let query = clean_name(&display);
         let _ = fetch_sgdb_cover(&query, appid);
     }
@@ -976,8 +1208,7 @@ pub fn is_game_location(dir: &Path) -> bool {
         return true;
     }
     let under_games = dir.ancestors().skip(1).take(4).any(|a| {
-        is_games_dir(a)
-            || steam_common(a).is_some()
+        offers_bookshelf(a)
             || a.file_name()
                 .and_then(|n| n.to_str())
                 .map(|n| n.eq_ignore_ascii_case("common"))
@@ -1151,6 +1382,11 @@ pub fn build_bookshelf(dir: &Path) -> BookshelfData {
         }
     }
 
+    for rom in roms_in(dir) {
+        shelved.push(rom.path.clone());
+        library.push(rom);
+    }
+
     for p in sorted_children(dir) {
         if !p.is_dir() {
             continue;
@@ -1169,7 +1405,30 @@ pub fn build_bookshelf(dir: &Path) -> BookshelfData {
             shelved.push(key);
             continue;
         }
-        let games: Vec<DiscItem> = match steam_common(&p) {
+        // "Emulation/roms" keeps a folder per console, so each gets a shelf.
+        if name_words(&folder_name(&p)).contains(&"roms") {
+            let before = shelves.len();
+            for console in sorted_children(&p).into_iter().filter(|c| c.is_dir()) {
+                let items = roms_in(&console);
+                if !items.is_empty() {
+                    shelves.push(Shelf {
+                        name: console
+                            .file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .to_string(),
+                        path: console.to_string_lossy().to_string(),
+                        items,
+                    });
+                }
+            }
+            let loose = roms_in(&p);
+            if loose.is_empty() && shelves.len() > before {
+                shelved.push(key);
+                continue;
+            }
+        }
+        let mut games: Vec<DiscItem> = match steam_common(&p) {
             Some(common) => steam_games_in(&common),
             None => sorted_children(&p)
                 .into_iter()
@@ -1177,6 +1436,7 @@ pub fn build_bookshelf(dir: &Path) -> BookshelfData {
                 .map(|c| make_disc(&c, true))
                 .collect(),
         };
+        games.extend(roms_in(&p));
         if !games.is_empty() {
             shelves.push(Shelf {
                 name,
@@ -1430,4 +1690,97 @@ pub fn recent_games(limit: usize) -> Vec<RecentGame> {
 
 pub fn recent_games_json(limit: usize) -> String {
     serde_json::to_string(&recent_games(limit)).unwrap_or_else(|_| "[]".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roms_go_on_shelves_per_console() {
+        let base = std::env::temp_dir().join(format!("loaf-shelves-{}", std::process::id()));
+        let snes = base.join("Emulation/roms/snes");
+        let ps1 = base.join("Emulation/roms/ps1");
+        for d in [&snes, &ps1, &base.join("Backups")] {
+            fs::create_dir_all(d).unwrap();
+        }
+        for f in [
+            snes.join("Super_Game (USA) [!].sfc"),
+            snes.join("notes.txt"),
+            ps1.join("Racer.cue"),
+            ps1.join("Racer.bin"),
+            base.join("Backups/linux.iso"),
+            base.join("Backups/pocket.gba"),
+        ] {
+            fs::write(f, "x").unwrap();
+        }
+
+        let shelves = build_bookshelf(&base.join("Emulation")).shelves;
+        let names: Vec<_> = shelves.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["ps1", "snes"]);
+        assert_eq!(shelves[0].items.len(), 1);
+        assert_eq!(shelves[1].items.len(), 1);
+        assert_eq!(shelves[1].items[0].display_name, "Super Game");
+        assert_eq!(shelves[1].items[0].launch.as_ref().unwrap().kind, "file");
+
+        // Inside a console folder its ROMs are the library itself.
+        assert_eq!(build_bookshelf(&snes).shelves[0].items.len(), 1);
+        // A disc image only counts as a game inside a ROM folder.
+        assert_eq!(
+            build_bookshelf(&base.join("Backups")).shelves[0]
+                .items
+                .len(),
+            1
+        );
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn bookshelf_only_in_game_folders() {
+        for yes in [
+            "/home/u/Games",
+            "/home/u/game",
+            "/mnt/ssd/GAMES",
+            "/home/u/PC Games",
+            "/home/u/old-games",
+            "/home/u/Oyunlar",
+            "/home/u/VideoGames",
+            "/home/u/Library",
+            "/home/u/Steam Library",
+            "/home/u/.local/share/Steam",
+            "/home/u/ROMs (USA)",
+            "/home/u/roms/switch",
+            "/home/u/Emulation",
+            "/home/u/RetroArch",
+            "/home/u/Nintendo 64",
+            "/home/u/PS2",
+        ] {
+            assert!(offers_bookshelf(Path::new(yes)), "{yes}");
+        }
+        for no in [
+            "/",
+            "/home/u",
+            "/home/u/Pictures",
+            "/home/u/Games/Celeste",
+            "/home/u/Game of Thrones",
+            "/home/u/Endgame",
+            "/home/u/Photo Library",
+            "/home/u/CD-ROM",
+            "/home/u/switch",
+            "/mnt/ssd/steamapps/common/Steam World",
+        ] {
+            assert!(!offers_bookshelf(Path::new(no)), "{no}");
+        }
+    }
+
+    #[test]
+    fn bookshelf_is_the_default_only_in_the_home_games_folder() {
+        let home = Path::new("/home/u");
+        assert!(is_home_games(Path::new("/home/u/Games"), home));
+        assert!(is_home_games(Path::new("/home/u/game"), home));
+        assert!(!is_home_games(Path::new("/mnt/ssd/Games"), home));
+        assert!(!is_home_games(Path::new("/home/u/Documents/Games"), home));
+        assert!(!is_home_games(Path::new("/home/u/Library"), home));
+        assert!(!is_home_games(home, home));
+    }
 }
