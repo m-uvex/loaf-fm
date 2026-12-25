@@ -31,7 +31,7 @@ Item {
     // Animates the wave phase.
     // Stops in low-power mode and with reduced motion.
     NumberAnimation on phase {
-        running: theme.animate
+        running: theme.animate && root.visible && root.wavy && root.shown > 0.001
         from: 0; to: 2 * Math.PI; duration: 2400; loops: Animation.Infinite
         easing.type: Easing.Linear
     }
