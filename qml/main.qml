@@ -700,21 +700,23 @@ ApplicationWindow {
 
     // Persistent record of errors and undo offers. Toasts are transient; a
     // long copy can produce several failures that would otherwise vanish.
-    property var notifications: []
+    ListModel { id: notificationLog }
+    // How many arrived since the list was last open.
+    property int unseenNotifications: 0
 
     function toast(kind, text) {
         toastItem.show(kind, text);
         if (kind !== "error" && kind !== "undo")
             return;
-        var entries = window.notifications.slice();
-        entries.unshift({
+        notificationLog.insert(0, {
             kind: kind,
             text: theme.resolveRustMessage(text),
             when: new Date().toLocaleTimeString(Qt.locale(), "hh:mm")
         });
-        if (entries.length > 40)
-            entries.length = 40;
-        window.notifications = entries;
+        if (notificationLog.count > 40)
+            notificationLog.remove(40, notificationLog.count - 40);
+        if (!notificationPopup.visible)
+            window.unseenNotifications++;
     }
 
     function openNetworkEditor(profile) {
@@ -2185,7 +2187,7 @@ ApplicationWindow {
                 readonly property bool showBack: theme.toolbarOperations !== "hidden"
                 readonly property bool showForward: theme.toolbarOperations === "always"
                     || (theme.toolbarOperations === "auto" && canForward)
-                readonly property bool showRefresh: window.activeView !== "settings"
+                readonly property bool showRefresh: theme.showRefreshButton && window.activeView !== "settings"
                 readonly property int actionCount: (showBack ? 1 : 0) + (showForward ? 1 : 0) + (showRefresh ? 1 : 0)
                 visible: actionCount > 0
                 Layout.preferredWidth: actionCount === 1 ? 44 : (36 * actionCount + 10)
@@ -3043,12 +3045,49 @@ ApplicationWindow {
                     }
                 }
             }
-            TopIconButton {
-                id: notificationsButton
-                iconName: "bell"
-                accessibleName: qsTr("Notifications")
-                visible: window.notifications.length > 0
-                onClicked: notificationPopup.open()
+            Rectangle {
+                id: notificationsChip
+                visible: notificationLog.count > 0
+                Layout.preferredHeight: 42
+                Layout.preferredWidth: 44
+                Layout.minimumWidth: 44
+                radius: theme.pillRadius(width, height)
+                color: theme.backdropSurface(theme.surfaceContainer)
+                border.width: 1
+                border.color: theme.outlineAlpha(theme.outlineVariant)
+
+                TopIconButton {
+                    id: notificationsButton
+                    anchors.centerIn: parent
+                    iconName: "bell"
+                    systemIcon: "preferences-system-notifications-symbolic"
+                    accessibleName: qsTr("Notifications")
+                    activeFocusOnTab: true
+                    Keys.onSpacePressed: clicked()
+                    Keys.onReturnPressed: clicked()
+                    Keys.onEnterPressed: clicked()
+                    onClicked: notificationPopup.toggle(notificationsChip)
+                }
+                Rectangle {
+                    x: parent.width / 2 + 3
+                    y: 6
+                    width: Math.max(16, unseenCount.implicitWidth + 8)
+                    height: 16
+                    radius: 8
+                    color: theme.danger
+                    scale: window.unseenNotifications > 0 ? 1 : 0
+                    visible: scale > 0
+                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Text {
+                        id: unseenCount
+                        anchors.centerIn: parent
+                        text: Math.max(1, window.unseenNotifications)
+                        color: theme.surface
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fs(10)
+                        font.weight: Font.Bold
+                    }
+                }
             }
             Rectangle {
                 id: mainEmptyTrashChip
@@ -3717,82 +3756,10 @@ ApplicationWindow {
         anchors.bottomMargin: 34
     }
 
-    Popup {
+    NotificationsPopup {
         id: notificationPopup
-        width: Math.min(420, window.width - 40)
-        height: Math.min(360, window.height - 80)
-        anchors.centerIn: Overlay.overlay
-        padding: 12
-        modal: false
-        background: Rectangle {
-            radius: theme.radiusL
-            color: theme.surfaceContainerHigh
-            border.width: 1
-            border.color: theme.outlineAlpha(theme.outlineVariant)
-        }
-        contentItem: ColumnLayout {
-            spacing: 8
-            RowLayout {
-                Layout.fillWidth: true
-                Text {
-                    text: qsTr("Notifications")
-                    color: theme.textMain
-                    font.pixelSize: theme.fs(14)
-                    font.bold: true
-                    Layout.fillWidth: true
-                }
-                LoafButton {
-                    text: qsTr("Clear all")
-                    variant: "text"
-                    enabled: window.notifications.length > 0
-                    onClicked: window.notifications = []
-                }
-            }
-            ListView {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                model: window.notifications
-                delegate: Item {
-                    width: ListView.view.width
-                    height: row.implicitHeight + 12
-                    RowLayout {
-                        id: row
-                        anchors.fill: parent
-                        anchors.margins: 6
-                        spacing: 8
-                        LoafIcon {
-                            name: modelData.kind === "error" ? "warning-circle" : "info"
-                            size: 18
-                            color: modelData.kind === "error" ? theme.danger : theme.primary
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            Text {
-                                Layout.fillWidth: true
-                                text: modelData.text
-                                color: theme.textMain
-                                font.pixelSize: theme.fs(12)
-                                wrapMode: Text.Wrap
-                            }
-                            Text {
-                                text: modelData.when
-                                color: theme.textMuted
-                                font.pixelSize: theme.fs(10)
-                            }
-                        }
-                    }
-                }
-                Text {
-                    anchors.centerIn: parent
-                    visible: window.notifications.length === 0
-                    text: qsTr("No notifications")
-                    color: theme.textMuted
-                    font.pixelSize: theme.fs(12)
-                }
-            }
-        }
+        entries: notificationLog
+        onAboutToShow: window.unseenNotifications = 0
     }
     QtObject {
         id: dragManager
@@ -4072,6 +4039,9 @@ ApplicationWindow {
         } catch (e) {}
         if (savedOrder.length === 0)
             return items;
+        // Orders saved before Refresh could be moved keep it on top.
+        if (savedOrder.indexOf("refresh") < 0)
+            savedOrder = ["refresh"].concat(savedOrder);
         var copy = items.slice();
         copy.sort(function(a, b) {
             var ia = a.itemKey ? savedOrder.indexOf(a.itemKey) : -1;
@@ -4424,9 +4394,9 @@ ApplicationWindow {
                 m.push({ text: qsTr("Empty Trash"), icon: "trash", danger: true, itemKey: "empty_trash", action: function() { core.empty_trash(); } });
                 m.push({ text: qsTr("Select All"), icon: "selection-all", shortcut: "Ctrl+A", itemKey: "select_all", separatorBefore: true, action: function() { pane.selectAll(); } });
             }
-            if (m.length === 0)
-                return;
-            window.openContextMenu(m, mx, my);
+            m = sortMenuItems(m.filter(shouldIncludeEmpty));
+            if (m.length > 0)
+                window.openContextMenu(m, mx, my);
             return;
         }
         if (kind === "dir" || (kind === "mtp" && !e.read_only)) {
@@ -6470,6 +6440,7 @@ ApplicationWindow {
         dialogWidth: 440
 
         readonly property var baseActions: [
+            { id: "refresh", name: qsTr("Refresh"), icon: "arrow-clockwise", shortcut: "Ctrl+R" },
             { id: "open", name: qsTr("Open"), icon: "arrow-square-out", shortcut: "Enter" },
             { id: "new_tab", name: qsTr("Open in New Tab"), icon: "tabs", shortcut: "" },
             { id: "open_with", name: qsTr("Open With"), icon: "app-window", shortcut: "" },
@@ -6512,6 +6483,8 @@ ApplicationWindow {
 
             var list = baseActions.slice();
             if (savedOrder.length > 0) {
+                if (savedOrder.indexOf("refresh") < 0)
+                    savedOrder = ["refresh"].concat(savedOrder);
                 list.sort(function(a, b) {
                     var ia = savedOrder.indexOf(a.id);
                     var ib = savedOrder.indexOf(b.id);

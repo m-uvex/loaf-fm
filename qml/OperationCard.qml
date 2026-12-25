@@ -1,0 +1,106 @@
+import QtQuick
+import QtQuick.Layouts
+import app.loaf
+
+// One running operation in the operations panel.
+Rectangle {
+    id: card
+
+    property var op: ({ id: "", title: "", detail: "", current: "", progress: -1, speed: "", eta: "", paused: false })
+    property string iconName: "files"
+
+    implicitHeight: body.implicitHeight + 24
+    height: implicitHeight
+    color: theme.surfaceContainerHighest
+    radius: theme.radiusM
+
+    ColumnLayout {
+        id: body
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: 12
+        spacing: 8
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            LoafIcon { name: card.iconName; size: 18; color: theme.primary }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 1
+                Text {
+                    Layout.fillWidth: true
+                    text: theme.resolveRustMessage(card.op.title)
+                    color: theme.textMain
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fs(13)
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideMiddle
+                }
+                Text {
+                    Layout.fillWidth: true
+                    visible: text.length > 0
+                    text: theme.resolveRustMessage(card.op.current)
+                    color: theme.textMuted
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fs(11)
+                    elide: Text.ElideMiddle
+                }
+            }
+            LoafButton {
+                icon: card.op.paused ? "play" : "pause"
+                variant: "tonal"
+                checked: card.op.paused
+                accessibleName: card.op.paused ? qsTr("Resume") : qsTr("Pause")
+                tooltipText: accessibleName
+                onClicked: card.op.paused ? core.resume_operation(card.op.id) : core.pause_operation(card.op.id)
+            }
+            LoafButton {
+                icon: "x"
+                variant: "text"
+                accessibleName: qsTr("Cancel")
+                tooltipText: accessibleName
+                onClicked: core.cancel_operation(card.op.id)
+            }
+        }
+
+        UsageBar {
+            Layout.fillWidth: true
+            value: card.op.progress
+            indeterminate: card.op.progress < 0
+            calm: card.op.paused
+            barColor: card.op.paused ? theme.outline : theme.primary
+            trackColor: theme.outlineVariant
+            thickness: 5
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 12
+            Text {
+                Layout.fillWidth: true
+                text: card.op.paused ? qsTr("Paused") : theme.resolveRustMessage(card.op.detail)
+                color: theme.textMuted
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fs(11)
+                elide: Text.ElideRight
+            }
+            Text {
+                visible: text.length > 0 && !card.op.paused
+                text: [card.op.speed, card.op.eta].filter(function(s) { return s && s.length > 0; }).join("  ·  ")
+                color: theme.textMuted
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fs(11)
+            }
+            Text {
+                visible: text.length > 0
+                text: card.op.progress < 0 ? "" : Math.floor(Math.min(1, card.op.progress) * 100) + "%"
+                color: theme.accentText
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fs(12)
+                font.weight: Font.Bold
+            }
+        }
+    }
+}

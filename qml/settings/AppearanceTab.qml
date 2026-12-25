@@ -30,7 +30,7 @@ ColumnLayout {
     readonly property bool matchIconStyle: matches(qsTr("icon style vector phosphor system adwaita desktop theme custom installed papirus breeze"))
     readonly property bool matchIconWeight: matches(qsTr("phosphor weight variant thin light regular bold fill duotone stroke thickness"))
     readonly property bool matchIconColor: matches(qsTr("icon color colour tint colorize colorise accent monochrome folders files all none hue saturation"))
-    readonly property bool matchTopBar: matches(qsTr("top bar toolbar operations undo redo new tab new window path bar chips text breadcrumb"))
+    readonly property bool matchTopBar: matches(qsTr("top bar toolbar operations undo redo new tab new window path bar chips text breadcrumb")) || matches(qsTr("refresh reload button"))
     readonly property bool matchMenus: matches(qsTr("menus context menu right click sidebar customize places navigation layout minimal"))
 
     readonly property var paletteOptions: [
@@ -696,6 +696,18 @@ ColumnLayout {
                 ]
                 value: theme.toolbarOperations
                 onSelected: function(v) { theme.toolbarOperations = v; }
+            }
+        }
+
+        SettingDivider {}
+
+        SettingRow {
+            icon: "arrow-clockwise"
+            title: qsTr("Refresh button")
+
+            LoafSwitch {
+                checked: theme.showRefreshButton
+                onToggled: function(c) { theme.showRefreshButton = c; }
             }
         }
 

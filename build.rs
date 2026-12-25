@@ -163,6 +163,8 @@ fn main() {
             .qml_file("qml/SyncthingDialog.qml")
             .qml_file("qml/UpdateNotesDialog.qml")
             .qml_file("qml/OperationsPanel.qml")
+            .qml_file("qml/OperationCard.qml")
+            .qml_file("qml/NotificationsPopup.qml")
             .qml_file("qml/Toast.qml")
             .qml_file("qml/components/FileGridCard.qml")
             .qml_file("qml/components/DiscCard.qml")
