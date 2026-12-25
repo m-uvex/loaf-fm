@@ -17,13 +17,13 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 const LARGE_FILE: u64 = 0xF000_0000;
 const CHUNK: usize = 128 * 1024;
 
-type Reader = ZipArchive<BufReader<File>>;
+pub(crate) type Reader = ZipArchive<BufReader<File>>;
 
-fn failed(e: impl std::fmt::Display) -> ArchiveError {
+pub(crate) fn failed(e: impl std::fmt::Display) -> ArchiveError {
     ArchiveError::Failed(e.to_string())
 }
 
-fn open(archive: &Path) -> Result<Reader, ArchiveError> {
+pub(crate) fn open(archive: &Path) -> Result<Reader, ArchiveError> {
     let file = File::open(archive).map_err(failed)?;
     ZipArchive::new(BufReader::new(file)).map_err(failed)
 }
@@ -31,11 +31,11 @@ fn open(archive: &Path) -> Result<Reader, ArchiveError> {
 /// Whether every entry can be decoded here. False for split archives, files
 /// that are not really zips, and methods such as deflate64 or lzma.
 pub fn can_read(archive: &Path) -> bool {
-    let Ok(mut zip) = open(archive) else {
+    let Ok(zip) = open(archive) else {
         return false;
     };
     (0..zip.len()).all(|i| {
-        zip.by_index_raw(i).is_ok_and(|e| {
+        zip.by_index_data(i).is_ok_and(|e| {
             matches!(
                 e.compression(),
                 CompressionMethod::Stored | CompressionMethod::Deflated
@@ -45,7 +45,7 @@ pub fn can_read(archive: &Path) -> bool {
 }
 
 /// Copies in chunks so a long file can be cancelled or paused midway.
-fn copy(
+pub(crate) fn copy(
     from: &mut dyn Read,
     to: &mut dyn Write,
     cancelled: &dyn Fn() -> bool,
@@ -127,19 +127,8 @@ fn add<W: Write + Seek>(
     password: &str,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(), ArchiveError> {
-    if cancelled() {
-        return Err(ArchiveError::Cancelled);
-    }
-    let meta = fs::symlink_metadata(path).map_err(failed)?;
-    let kind = meta.file_type();
-    if kind.is_symlink() {
-        let target = fs::read_link(path).map_err(failed)?;
-        let target = target.to_str().ok_or_else(|| not_unicode(path))?;
-        zip.add_symlink(name, target, options(&meta, "")?)
-            .map_err(failed)?;
-    } else if kind.is_dir() {
-        zip.add_directory(name, options(&meta, "")?)
-            .map_err(failed)?;
+    add_one(zip, path, name, password, cancelled)?;
+    if fs::symlink_metadata(path).map_err(failed)?.is_dir() {
         let mut children: Vec<_> = fs::read_dir(path)
             .map_err(failed)?
             .collect::<io::Result<_>>()
@@ -157,6 +146,31 @@ fn add<W: Write + Seek>(
                 cancelled,
             )?;
         }
+    }
+    Ok(())
+}
+
+/// Adds one path: a folder goes in without its contents.
+pub(crate) fn add_one<W: Write + Seek>(
+    zip: &mut ZipWriter<W>,
+    path: &Path,
+    name: &str,
+    password: &str,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(), ArchiveError> {
+    if cancelled() {
+        return Err(ArchiveError::Cancelled);
+    }
+    let meta = fs::symlink_metadata(path).map_err(failed)?;
+    let kind = meta.file_type();
+    if kind.is_symlink() {
+        let target = fs::read_link(path).map_err(failed)?;
+        let target = target.to_str().ok_or_else(|| not_unicode(path))?;
+        zip.add_symlink(name, target, options(&meta, "")?)
+            .map_err(failed)?;
+    } else if kind.is_dir() {
+        zip.add_directory(name, options(&meta, "")?)
+            .map_err(failed)?;
     } else if kind.is_file() {
         // Sockets and pipes are skipped: reading a pipe would never end.
         let mut file = File::open(path).map_err(failed)?;
@@ -167,7 +181,7 @@ fn add<W: Write + Seek>(
     Ok(())
 }
 
-fn not_unicode(path: &Path) -> ArchiveError {
+pub(crate) fn not_unicode(path: &Path) -> ArchiveError {
     failed(format!(
         "{}: name is not valid UTF-8",
         path.to_string_lossy()
@@ -207,28 +221,25 @@ pub fn compress(
     result
 }
 
-struct Info {
-    index: usize,
-    member: String,
-    is_dir: bool,
-    is_symlink: bool,
-    encrypted: bool,
-    size: u64,
-    mode: Option<u32>,
-    modified: Option<SystemTime>,
+pub(crate) struct Info {
+    pub(crate) index: usize,
+    pub(crate) member: String,
+    pub(crate) is_dir: bool,
+    pub(crate) is_symlink: bool,
+    pub(crate) encrypted: bool,
+    pub(crate) size: u64,
+    pub(crate) mode: Option<u32>,
+    /// To two seconds; files get the exact time when they are opened.
+    pub(crate) modified: Option<SystemTime>,
     dos: Option<DateTime>,
 }
 
 /// Reads the central directory; no password is needed for this.
-fn infos(zip: &mut Reader) -> Result<Vec<Info>, ArchiveError> {
+pub(crate) fn infos(zip: &mut Reader) -> Result<Vec<Info>, ArchiveError> {
     (0..zip.len())
         .map(|index| {
-            let e = zip.by_index_raw(index).map_err(failed)?;
+            let e = zip.by_index_data(index).map_err(failed)?;
             let dos = e.last_modified();
-            let unix = e.extra_data_fields().find_map(|f| match f {
-                ExtraField::ExtendedTimestamp(t) => t.mod_time(),
-                _ => None,
-            });
             Ok(Info {
                 index,
                 member: clean_member(&e.name().map_err(failed)?),
@@ -237,9 +248,7 @@ fn infos(zip: &mut Reader) -> Result<Vec<Info>, ArchiveError> {
                 encrypted: e.encrypted(),
                 size: e.size(),
                 mode: e.unix_mode(),
-                modified: unix
-                    .map(|t| UNIX_EPOCH + Duration::from_secs(t.into()))
-                    .or_else(|| dos.and_then(from_dos_time)),
+                modified: dos.and_then(from_dos_time),
                 dos,
             })
         })
@@ -272,7 +281,7 @@ pub fn list(archive: &Path) -> Result<Vec<Entry>, ArchiveError> {
 
 /// The path below the target for `member`, or an error if it would land
 /// outside it.
-fn safe_relative(member: &str) -> Result<PathBuf, ArchiveError> {
+pub(crate) fn safe_relative(member: &str) -> Result<PathBuf, ArchiveError> {
     let mut out = PathBuf::new();
     for part in Path::new(member).components() {
         match part {
@@ -285,7 +294,7 @@ fn safe_relative(member: &str) -> Result<PathBuf, ArchiveError> {
 }
 
 /// Creates the folders leading to `rel`, refusing to pass through a link.
-fn make_parents(target: &Path, rel: &Path) -> Result<PathBuf, ArchiveError> {
+pub(crate) fn make_parents(target: &Path, rel: &Path) -> Result<PathBuf, ArchiveError> {
     let mut at = target.to_path_buf();
     let mut parts = rel.components().peekable();
     while let Some(part) = parts.next() {
@@ -358,49 +367,93 @@ pub fn extract(
         let rel = safe_relative(&info.member)?;
         let out = make_parents(target, &rel)?;
         if info.is_dir {
-            if !fs::symlink_metadata(&out).is_ok_and(|m| m.is_dir()) {
-                fs::create_dir(&out).map_err(failed)?;
-            }
+            make_folder(&out)?;
             folders.push((out, info.mode, info.modified));
-            continue;
-        }
-        let mut entry = if info.encrypted {
-            zip.by_index_decrypt(info.index, password.as_bytes())
+        } else if info.is_symlink {
+            links.push((rel, link_target(&mut zip, &info, password)?));
         } else {
-            zip.by_index(info.index)
-        }
-        .map_err(read_error)?;
-        // A wrong password can pass the first check and only show up as
-        // corrupt data.
-        let bad_data = |e: ArchiveError| match e {
-            ArchiveError::Failed(_) if info.encrypted => ArchiveError::NeedPassword,
-            other => other,
-        };
-        if info.is_symlink {
-            let mut to = String::new();
-            entry
-                .read_to_string(&mut to)
-                .map_err(failed)
-                .map_err(bad_data)?;
-            links.push((rel, to));
-            continue;
-        }
-        if fs::symlink_metadata(&out).is_ok() {
-            fs::remove_file(&out).map_err(failed)?;
-        }
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(info.mode.map_or(0o666, |m| m & 0o777 | 0o200))
-            .open(&out)
-            .map_err(failed)?;
-        copy(&mut entry, &mut file, cancelled).map_err(bad_data)?;
-        if let Some(t) = info.modified {
-            let _ = file.set_modified(t);
+            write_file(&mut zip, &info, &out, password, cancelled)?;
         }
     }
-    // Links come last so no file is ever written through one. Links leading
-    // out of the extracted tree are left out.
+    make_links(target, links)?;
+    finish_folders(folders);
+    Ok(())
+}
+
+pub(crate) fn make_folder(out: &Path) -> Result<(), ArchiveError> {
+    if fs::symlink_metadata(out).is_ok_and(|m| m.is_dir()) {
+        return Ok(());
+    }
+    fs::create_dir(out).map_err(failed)
+}
+
+fn entry<'a>(
+    zip: &'a mut Reader,
+    info: &Info,
+    password: &str,
+) -> Result<::zip::read::ZipFile<'a, BufReader<File>>, ArchiveError> {
+    if info.encrypted {
+        zip.by_index_decrypt(info.index, password.as_bytes())
+    } else {
+        zip.by_index(info.index)
+    }
+    .map_err(read_error)
+}
+
+/// A wrong password can pass the first check and only show up as corrupt data.
+fn bad_data(info: &Info, e: ArchiveError) -> ArchiveError {
+    match e {
+        ArchiveError::Failed(_) if info.encrypted => ArchiveError::NeedPassword,
+        other => other,
+    }
+}
+
+pub(crate) fn link_target(
+    zip: &mut Reader,
+    info: &Info,
+    password: &str,
+) -> Result<String, ArchiveError> {
+    let mut to = String::new();
+    entry(zip, info, password)?
+        .read_to_string(&mut to)
+        .map_err(failed)
+        .map_err(|e| bad_data(info, e))?;
+    Ok(to)
+}
+
+/// Writes one file entry to `out`, replacing what is there.
+pub(crate) fn write_file(
+    zip: &mut Reader,
+    info: &Info,
+    out: &Path,
+    password: &str,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(), ArchiveError> {
+    let mut entry = entry(zip, info, password)?;
+    let exact = entry.extra_data_fields().find_map(|f| match f {
+        ExtraField::ExtendedTimestamp(t) => t.mod_time(),
+        _ => None,
+    });
+    if fs::symlink_metadata(out).is_ok() {
+        fs::remove_file(out).map_err(failed)?;
+    }
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(info.mode.map_or(0o666, |m| m & 0o777 | 0o200))
+        .open(out)
+        .map_err(failed)?;
+    copy(&mut entry, &mut file, cancelled).map_err(|e| bad_data(info, e))?;
+    let exact = exact.map(|t| UNIX_EPOCH + Duration::from_secs(t.into()));
+    if let Some(t) = exact.or(info.modified) {
+        let _ = file.set_modified(t);
+    }
+    Ok(())
+}
+
+/// Links come last so no file is ever written through one. Links leading out
+/// of the extracted tree are left out.
+pub(crate) fn make_links(target: &Path, links: Vec<(PathBuf, String)>) -> Result<(), ArchiveError> {
     for (rel, to) in links {
         if !link_stays_inside(&rel, Path::new(&to)) {
             continue;
@@ -411,7 +464,11 @@ pub fn extract(
         }
         std::os::unix::fs::symlink(&to, &out).map_err(failed)?;
     }
-    // Deepest first, after their contents stopped changing them.
+    Ok(())
+}
+
+/// Deepest first, after their contents stopped changing them.
+pub(crate) fn finish_folders(mut folders: Vec<(PathBuf, Option<u32>, Option<SystemTime>)>) {
     folders.sort_by_key(|(p, ..)| std::cmp::Reverse(p.components().count()));
     for (path, mode, modified) in folders {
         if let (Some(t), Ok(dir)) = (modified, File::open(&path)) {
@@ -421,7 +478,6 @@ pub fn extract(
             let _ = fs::set_permissions(&path, fs::Permissions::from_mode(m & 0o777 | 0o700));
         }
     }
-    Ok(())
 }
 
 #[cfg(test)]

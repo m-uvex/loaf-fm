@@ -1651,6 +1651,7 @@ ApplicationWindow {
 
     Component.onCompleted: {
         viewPrefs.load();
+        Qt.callLater(core.resume_jobs);
         refreshCutSet();
         var pending = nativeBridge.takePendingOpen();
         // Explicit new-window launches with target paths stay single-tab without overwriting the main session.

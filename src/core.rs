@@ -518,6 +518,8 @@ pub mod qobject {
             password: &QString,
         );
         #[qinvokable]
+        fn resume_jobs(self: Pin<&mut LoafCore>);
+        #[qinvokable]
         fn extract(
             self: Pin<&mut LoafCore>,
             archive: &QString,
@@ -653,6 +655,7 @@ pub mod qobject {
 
 use crate::archive::{self, ArchiveError};
 use crate::fsops::{self, Monitor};
+use crate::inplace;
 use crate::message::{Message, MessageKey};
 use crate::share;
 use crate::{
@@ -4333,12 +4336,25 @@ impl qobject::LoafCore {
         let title = Message::key(MessageKey::OpCompressing)
             .text(file_name(&target))
             .to_string();
+        let moving =
+            fmt == "zip" && pass.is_empty() && crate::state::get_bool("deleteAsYouGo", false);
         self.spawn_op("compress", title, move |op| {
             // Items from other folders can't share relative names: skip them.
             let items: Vec<PathBuf> = items
                 .into_iter()
                 .filter(|p| p.parent() == Some(parent.as_path()))
                 .collect();
+            if moving {
+                let stop = || {
+                    op.wait_if_paused();
+                    op.cancelled()
+                };
+                let dir = inplace::jobs_dir();
+                return moved_outcome(
+                    &target,
+                    inplace::compress(&dir, &target, &parent, &items, &stop),
+                );
+            }
             // Build inside a private staging folder so a cancelled or failed
             // run never leaves a broken archive, and two runs never write
             // into the same file. Then move it to a free name.
@@ -4391,6 +4407,41 @@ impl qobject::LoafCore {
         });
     }
 
+    /// Continues delete-as-you-go jobs that a crash or shutdown cut off.
+    pub fn resume_jobs(mut self: Pin<&mut Self>) {
+        for job in inplace::interrupted(&inplace::jobs_dir()) {
+            // Waits for a missing drive until a later launch.
+            if !job.still_matches() {
+                continue;
+            }
+            match job.task().clone() {
+                inplace::Task::Extract {
+                    archive,
+                    into_subfolder,
+                    ..
+                } => {
+                    // The job's lock has to be free for the new run.
+                    drop(job);
+                    let archive = q(&archive.to_string_lossy());
+                    self.as_mut()
+                        .extract(&archive, into_subfolder, &QString::default());
+                }
+                inplace::Task::Compress { archive, .. } => {
+                    let title = Message::key(MessageKey::OpCompressing)
+                        .text(file_name(&archive))
+                        .to_string();
+                    self.as_mut().spawn_op("compress", title, move |op| {
+                        let stop = || {
+                            op.wait_if_paused();
+                            op.cancelled()
+                        };
+                        moved_outcome(&archive, inplace::resume_compress(job, &stop))
+                    });
+                }
+            }
+        }
+    }
+
     pub fn extract(
         self: Pin<&mut Self>,
         archive_path: &QString,
@@ -4410,19 +4461,31 @@ impl qobject::LoafCore {
         let title = Message::key(MessageKey::OpExtracting)
             .text(file_name(&arch))
             .to_string();
+        let in_place = crate::state::get_bool("deleteAsYouGo", false);
         self.spawn_op("extract", title, move |op| {
             let stop = || {
                 op.wait_if_paused();
                 op.cancelled()
             };
-            match extract_safely(&arch, &parent, into_subfolder, &pass, op.id, &stop) {
+            // Other formats and drives that can't free parts of a file keep
+            // the archive.
+            let moving = inplace::has_job(&inplace::jobs_dir(), &arch)
+                || (in_place && inplace::can_extract(&arch));
+            let result = if moving {
+                inplace::extract(&inplace::jobs_dir(), &arch, into_subfolder, &pass, &stop)
+                    .map(|created| (created, None))
+            } else {
+                extract_safely(&arch, &parent, into_subfolder, &pass, op.id, &stop)
+            };
+            match result {
                 Ok((created, failed)) => {
                     let mut o = match failed {
                         None => Outcome::ok(Message::key(MessageKey::OutcomeExtracted).text(file_name(&arch)).to_string()),
                         Some(e) => Outcome::err(Message::key(MessageKey::OutcomeExtractedPartly).text(file_name(&arch)).text(e).to_string()),
                     };
                     o.result = serde_json::json!({"created": created.iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>()});
-                    if !created.is_empty() {
+                    // With the archive gone, undoing would delete the only copy.
+                    if !moving && !created.is_empty() {
                         o.undo = Some(UndoEntry { label: Message::key(MessageKey::UndoExtract).to_string(), action: UndoAction::Create(created) });
                     }
                     o
@@ -5362,6 +5425,26 @@ pub fn complete_path(text: &str, show_hidden: bool) -> String {
                 .collect();
             format!("{}{}", dir, common)
         }
+    }
+}
+
+fn moved_outcome(target: &Path, result: Result<(), ArchiveError>) -> Outcome {
+    match result {
+        Ok(()) => {
+            let mut o = Outcome::ok(
+                Message::key(MessageKey::OutcomeCreatedArchive)
+                    .text(file_name(target))
+                    .to_string(),
+            );
+            o.result = serde_json::json!({"created": [target.to_string_lossy()]});
+            o
+        }
+        Err(ArchiveError::Cancelled) => Outcome::ok(""),
+        Err(e) => Outcome::err(
+            Message::key(MessageKey::OutcomeArchiveCreateErr)
+                .text(e.to_string())
+                .to_string(),
+        ),
     }
 }
 

@@ -18,6 +18,7 @@ pub mod games;
 pub mod git;
 pub mod icons;
 pub mod info;
+mod inplace;
 pub mod kdeconnect;
 pub mod listing;
 pub mod localsend;
