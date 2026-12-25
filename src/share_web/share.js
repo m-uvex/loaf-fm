@@ -199,7 +199,7 @@ async function boot() {
   try {
     state.info = await api("api/info");
   } catch (e) {
-    el.shareMeta.textContent = "This share is no longer available";
+    el.shareMeta.textContent = e.message.startsWith("Too many") ? e.message : "This share is no longer available";
     return;
   }
   const info = state.info;
@@ -925,6 +925,7 @@ function bindEvents() {
       el.lockError.hidden = true;
       showContent();
     } catch (e) {
+      el.lockError.textContent = e.message.startsWith("Too many") ? e.message : "That password didn't work.";
       el.lockError.hidden = false;
       el.lockCard.classList.remove("shake");
       void el.lockCard.offsetWidth;

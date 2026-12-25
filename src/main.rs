@@ -43,6 +43,7 @@ pub mod rclone;
 pub mod search;
 pub mod selfupdate;
 pub mod share;
+pub mod share_relay;
 pub mod share_server;
 pub mod size_totals;
 pub mod smb;

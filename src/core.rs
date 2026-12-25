@@ -645,6 +645,8 @@ pub mod qobject {
         #[qinvokable]
         fn start_share(self: Pin<&mut LoafCore>, paths_json: &QString);
         #[qinvokable]
+        fn set_share_colors(self: &LoafCore, json: &QString);
+        #[qinvokable]
         fn list_shares_json(self: &LoafCore) -> QString;
         #[qinvokable]
         fn share_links_json(self: &LoafCore, share_id: &QString) -> QString;
@@ -5026,6 +5028,10 @@ impl qobject::LoafCore {
                 }
             });
         });
+    }
+
+    pub fn set_share_colors(&self, json: &QString) {
+        crate::share_server::set_theme(&json.to_string());
     }
 
     pub fn list_shares_json(&self) -> QString {
