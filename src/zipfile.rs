@@ -387,7 +387,7 @@ pub(crate) fn make_folder(out: &Path) -> Result<(), ArchiveError> {
     fs::create_dir(out).map_err(failed)
 }
 
-fn entry<'a>(
+pub(crate) fn entry<'a>(
     zip: &'a mut Reader,
     info: &Info,
     password: &str,

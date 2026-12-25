@@ -40,6 +40,17 @@ pub enum Task {
         inode: u64,
         parent: PathBuf,
         items: Vec<PathBuf>,
+        /// Exact files and their names in the zip, used instead of `items`
+        /// when an extraction is undone.
+        #[serde(default)]
+        entries: Vec<(PathBuf, String)>,
+        #[serde(default)]
+        encrypted: bool,
+    },
+    Transfer {
+        moving: bool,
+        dest: PathBuf,
+        items: Vec<crate::transfer::Item>,
     },
 }
 
@@ -50,6 +61,22 @@ struct Saved {
     stopped: bool,
 }
 
+/// What goes into a zip.
+pub enum Sources<'a> {
+    /// Items inside `parent`, with everything below them.
+    Items(&'a [PathBuf]),
+    /// Exactly these paths under these names.
+    Entries(&'a [(PathBuf, String)]),
+}
+
+/// What an extraction made: the top level paths, and every path with the name
+/// it had in the zip, so it can be packed again.
+#[derive(Debug, PartialEq)]
+pub struct Extracted {
+    pub paths: Vec<PathBuf>,
+    pub entries: Vec<(PathBuf, String)>,
+}
+
 /// A job file, locked so two windows never run the same job.
 pub struct Job {
     path: PathBuf,
@@ -58,6 +85,10 @@ pub struct Job {
 }
 
 pub fn jobs_dir() -> PathBuf {
+    // Tests run the real operations: keep them out of the user's jobs.
+    if cfg!(test) {
+        return std::env::temp_dir().join(format!("loaf-test-jobs-{}", std::process::id()));
+    }
     std::env::var_os("XDG_STATE_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
@@ -88,7 +119,7 @@ fn write_atomic(path: &Path, data: &[u8]) -> io::Result<()> {
 }
 
 impl Job {
-    fn create(dir: &Path, task: Task) -> Result<Job, ArchiveError> {
+    pub(crate) fn create(dir: &Path, task: Task) -> Result<Job, ArchiveError> {
         fs::create_dir_all(dir).map_err(failed)?;
         let stamp = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_nanos());
         let path = dir.join(format!("{}-{}.json", stamp, std::process::id()));
@@ -120,10 +151,25 @@ impl Job {
         write_atomic(&self.path, &data).map_err(failed)
     }
 
-    fn remove(self) {
+    pub(crate) fn remove(self) {
         for ext in ["json", "tail", "tmp", "lock"] {
             let _ = fs::remove_file(self.path.with_extension(ext));
         }
+    }
+
+    pub(crate) fn set_items(&mut self, new: &[crate::transfer::Item]) -> Result<(), ArchiveError> {
+        if let Task::Transfer { items, .. } = &mut self.saved.task {
+            *items = new.to_vec();
+        }
+        self.save()
+    }
+
+    /// A name unique to this job, for its temporary files.
+    pub(crate) fn id(&self) -> String {
+        self.path
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default()
     }
 
     pub fn task(&self) -> &Task {
@@ -142,6 +188,14 @@ impl Job {
             } => fs::metadata(archive).is_ok_and(|m| m.ino() == *inode && m.len() == *size),
             Task::Compress { archive, inode, .. } => {
                 fs::metadata(archive).is_ok_and(|m| m.ino() == *inode)
+            }
+            // Both ends have to be there: a source's drive may be unplugged.
+            Task::Transfer { dest, items, .. } => {
+                dest.is_dir()
+                    && items
+                        .iter()
+                        .filter(|i| !i.done)
+                        .all(|i| i.from.parent().is_some_and(Path::is_dir))
             }
         }
     }
@@ -285,7 +339,7 @@ pub fn extract(
     into_subfolder: bool,
     password: &str,
     cancelled: &dyn Fn() -> bool,
-) -> Result<Vec<PathBuf>, ArchiveError> {
+) -> Result<Extracted, ArchiveError> {
     let meta = fs::metadata(archive).map_err(failed)?;
     let mut zip = zipfile::open(archive)?;
     let infos = zipfile::infos(&mut zip)?;
@@ -325,9 +379,19 @@ pub fn extract(
     let result = extract_job(&mut job, &mut zip, &infos, password, cancelled);
     match result {
         Ok(paths) => {
+            let mut entries = BTreeMap::new();
+            if let Task::Extract { dest, names, .. } = job.task() {
+                for info in infos.iter().filter(|i| !i.member.is_empty()) {
+                    let rel = zipfile::safe_relative(&renamed(&info.member, names))?;
+                    entries.insert(dest.join(rel), info.member.clone());
+                }
+            }
             fs::remove_file(archive).map_err(failed)?;
             job.remove();
-            Ok(paths)
+            Ok(Extracted {
+                paths,
+                entries: entries.into_iter().collect(),
+            })
         }
         Err(e) => {
             let untouched = matches!(job.task(), Task::Extract { done, .. } if done.is_empty());
@@ -493,13 +557,14 @@ fn restore_tail(job: &Job, archive: &Path) -> Result<(), ArchiveError> {
     file.sync_all().map_err(failed)
 }
 
-/// Zips `items` (all inside `parent`) into `archive`, deleting each batch of
-/// sources once it is safely inside.
+/// Zips `sources` into `archive`, deleting each batch of them once it is
+/// safely inside.
 pub fn compress(
     dir: &Path,
     archive: &Path,
     parent: &Path,
-    items: &[PathBuf],
+    sources: Sources,
+    password: &str,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(), ArchiveError> {
     // Claim the name so no other run picks it.
@@ -515,18 +580,32 @@ pub fn compress(
             archive: archive.to_path_buf(),
             inode: claimed.ino(),
             parent: parent.to_path_buf(),
-            items: items.to_vec(),
+            items: match sources {
+                Sources::Items(items) => items.to_vec(),
+                Sources::Entries(_) => Vec::new(),
+            },
+            entries: match sources {
+                Sources::Items(_) => Vec::new(),
+                Sources::Entries(entries) => entries.to_vec(),
+            },
+            encrypted: !password.is_empty(),
         },
     )?;
-    resume_compress(job, cancelled)
+    resume_compress(job, password, cancelled)
 }
 
 /// Runs a compression job from its last committed state.
-pub fn resume_compress(job: Job, cancelled: &dyn Fn() -> bool) -> Result<(), ArchiveError> {
+pub fn resume_compress(
+    job: Job,
+    password: &str,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(), ArchiveError> {
     let Task::Compress {
         archive,
         parent,
         items,
+        entries,
+        encrypted,
         ..
     } = job.saved.task.clone()
     else {
@@ -537,8 +616,17 @@ pub fn resume_compress(job: Job, cancelled: &dyn Fn() -> bool) -> Result<(), Arc
     if !job.still_matches() {
         return Err(failed(Message::key(MessageKey::ArchiveErrorNotFound)));
     }
+    // Kept for later: nothing is added unencrypted by mistake.
+    if encrypted && password.is_empty() {
+        return Err(ArchiveError::NeedPassword);
+    }
     restore_tail(&job, &archive)?;
-    let result = compress_job(&job, &archive, &parent, &items, cancelled);
+    let sources = if entries.is_empty() {
+        Sources::Items(&items)
+    } else {
+        Sources::Entries(&entries)
+    };
+    let result = compress_job(&job, &archive, &parent, sources, password, cancelled);
     // A stopped or failed run leaves a complete zip of what was committed,
     // and the rest where it was.
     if result.is_err() {
@@ -552,17 +640,26 @@ fn compress_job(
     job: &Job,
     archive: &Path,
     parent: &Path,
-    items: &[PathBuf],
+    sources: Sources,
+    password: &str,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(), ArchiveError> {
+    let present = |p: &Path| fs::symlink_metadata(p).is_ok();
     let mut all = Vec::new();
-    for item in items.iter().filter(|i| fs::symlink_metadata(i).is_ok()) {
-        let name = item
-            .strip_prefix(parent)
-            .ok()
-            .and_then(Path::to_str)
-            .ok_or_else(|| zipfile::not_unicode(item))?;
-        walk(item, name.to_string(), &mut all)?;
+    match sources {
+        Sources::Items(items) => {
+            for item in items.iter().filter(|i| present(i)) {
+                let name = item
+                    .strip_prefix(parent)
+                    .ok()
+                    .and_then(Path::to_str)
+                    .ok_or_else(|| zipfile::not_unicode(item))?;
+                walk(item, name.to_string(), &mut all)?;
+            }
+        }
+        Sources::Entries(entries) => {
+            all.extend(entries.iter().filter(|e| present(&e.0)).cloned());
+        }
     }
     let mut rest = all.iter().peekable();
     while rest.peek().is_some() {
@@ -599,7 +696,7 @@ fn compress_job(
                 Some(size) if meta.is_file() && *size != meta.len() => continue,
                 Some(_) => {}
                 None => {
-                    zipfile::add_one(&mut zip, path, name, "", cancelled)?;
+                    zipfile::add_one(&mut zip, path, name, password, cancelled)?;
                     added.push(name.clone());
                 }
             }
@@ -607,7 +704,7 @@ fn compress_job(
             batch.push((path.clone(), meta));
         }
         zip.finish().map_err(failed)?;
-        verify(archive, &added, cancelled)?;
+        verify(archive, &added, password, cancelled)?;
         save_tail(job, archive)?;
         for (path, before) in batch.iter().filter(|b| !b.1.is_dir()) {
             let unchanged = fs::symlink_metadata(path)
@@ -617,10 +714,17 @@ fn compress_job(
             }
         }
     }
-    // Only folders that ended up empty go.
-    for (path, _) in all.iter().rev() {
-        if fs::symlink_metadata(path).is_ok_and(|m| m.is_dir()) {
-            let _ = fs::remove_dir(path);
+    // Only folders that ended up empty go, also ones the zip never listed.
+    let mut folders = BTreeSet::new();
+    for (path, _) in &all {
+        folders.extend(
+            path.ancestors()
+                .take_while(|p| *p != parent && p.starts_with(parent)),
+        );
+    }
+    for folder in folders.into_iter().rev() {
+        if fs::symlink_metadata(folder).is_ok_and(|m| m.is_dir()) {
+            let _ = fs::remove_dir(folder);
         }
     }
     Ok(())
@@ -630,6 +734,7 @@ fn compress_job(
 fn verify(
     archive: &Path,
     names: &[String],
+    password: &str,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(), ArchiveError> {
     let added: BTreeSet<&str> = names.iter().map(String::as_str).collect();
@@ -638,7 +743,7 @@ fn verify(
         if info.is_dir || !added.contains(info.member.as_str()) {
             continue;
         }
-        let mut entry = zip.by_index(info.index).map_err(failed)?;
+        let mut entry = zipfile::entry(&mut zip, &info, password)?;
         zipfile::copy(&mut entry, &mut io::sink(), cancelled)?;
     }
     Ok(())
@@ -692,7 +797,7 @@ mod tests {
         assert!(interrupted(&jobs).is_empty(), "cancelled jobs stay put");
 
         let paths = extract(&jobs, &arch, false, "", &|| false).unwrap();
-        assert_eq!(paths, [d.join("demo")]);
+        assert_eq!(paths.paths, [d.join("demo")]);
         assert!(!arch.exists());
         for n in 0..6 {
             let name = format!("demo/f{n:04}");
@@ -718,7 +823,8 @@ mod tests {
             &jobs,
             &arch,
             &d.join("src"),
-            std::slice::from_ref(&src),
+            Sources::Items(std::slice::from_ref(&src)),
+            "",
             &|| !gone.exists(),
         );
         assert_eq!(first, Err(ArchiveError::Cancelled));
@@ -733,7 +839,8 @@ mod tests {
             &jobs,
             &rest,
             &d.join("src"),
-            std::slice::from_ref(&src),
+            Sources::Items(std::slice::from_ref(&src)),
+            "",
             &|| false,
         )
         .unwrap();
@@ -757,6 +864,8 @@ mod tests {
                 inode,
                 parent: d.join("src"),
                 items: vec![src.clone()],
+                entries: Vec::new(),
+                encrypted: false,
             },
         )
         .unwrap();
@@ -766,9 +875,48 @@ mod tests {
         drop(job);
         let mut left = interrupted(&jobs);
         assert_eq!(left.len(), 1);
-        resume_compress(left.remove(0), &|| false).unwrap();
+        resume_compress(left.remove(0), "", &|| false).unwrap();
         assert_eq!(zipfile::list(&arch).unwrap().len(), 4);
         assert!(!src.exists());
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn an_extraction_packs_back_under_the_old_names() {
+        let d = sandbox("repack");
+        fill(&d.join("src/demo/inner"), 2);
+        let arch = d.join("a.zip");
+        zipfile::compress(&arch, &d.join("src"), &[d.join("src/demo")], "pw", &|| {
+            false
+        })
+        .unwrap();
+        if !can_extract(&arch) {
+            return;
+        }
+        // The name is taken, so the folder comes out renamed.
+        fs::create_dir(d.join("demo")).unwrap();
+        let jobs = d.join("jobs");
+        let out = extract(&jobs, &arch, false, "pw", &|| false).unwrap();
+        assert_eq!(out.paths, [d.join("demo (2)")]);
+        fs::write(d.join("demo (2)/added later"), b"mine").unwrap();
+        compress(
+            &jobs,
+            &arch,
+            &d,
+            Sources::Entries(&out.entries),
+            "pw",
+            &|| false,
+        )
+        .unwrap();
+        let names: Vec<String> = zipfile::list(&arch)
+            .unwrap()
+            .into_iter()
+            .map(|e| e.path)
+            .collect();
+        assert!(names.iter().all(|n| n.starts_with("demo")), "{names:?}");
+        assert!(names.iter().any(|n| n == "demo/inner/f0001"));
+        assert!(!d.join("demo (2)/inner").exists());
+        assert!(d.join("demo (2)/added later").exists());
         fs::remove_dir_all(&d).unwrap();
     }
 }

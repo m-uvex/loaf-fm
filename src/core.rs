@@ -658,6 +658,7 @@ use crate::fsops::{self, Monitor};
 use crate::inplace;
 use crate::message::{Message, MessageKey};
 use crate::share;
+use crate::transfer;
 use crate::{
     apps, disk_usage, drives, games, icons, info, native, network, smb, state, theme, trash, util,
     watcher, xdg,
@@ -802,6 +803,22 @@ enum UndoAction {
     /// (source, created copy) pairs.
     Copy(Vec<(PathBuf, PathBuf)>),
     Trash(Vec<trash::TrashedItem>),
+    /// `items` were moved into `archive` (delete-as-you-go).
+    Zipped {
+        archive: PathBuf,
+        /// Inode and length, so a different file under the name is left alone.
+        stamp: (u64, u64),
+        items: Vec<PathBuf>,
+        password: String,
+    },
+    /// `archive` was turned into files (delete-as-you-go).
+    Unzipped {
+        archive: PathBuf,
+        stamp: (u64, u64),
+        into_subfolder: bool,
+        entries: Vec<(PathBuf, String)>,
+        password: String,
+    },
 }
 
 #[derive(Clone)]
@@ -4345,15 +4362,16 @@ impl qobject::LoafCore {
                 .filter(|p| p.parent() == Some(parent.as_path()))
                 .collect();
             if moving {
+                // Freed as it goes: there is nothing to reset to.
+                op.close_reset();
                 let stop = || {
                     op.wait_if_paused();
                     op.cancelled()
                 };
                 let dir = inplace::jobs_dir();
-                return moved_outcome(
-                    &target,
-                    inplace::compress(&dir, &target, &parent, &items, &stop),
-                );
+                let sources = inplace::Sources::Items(&items);
+                let result = inplace::compress(&dir, &target, &parent, sources, "", &stop);
+                return moved_outcome(&target, items, result);
             }
             // Build inside a private staging folder so a cancelled or failed
             // run never leaves a broken archive, and two runs never write
@@ -4426,16 +4444,45 @@ impl qobject::LoafCore {
                     self.as_mut()
                         .extract(&archive, into_subfolder, &QString::default());
                 }
-                inplace::Task::Compress { archive, .. } => {
+                inplace::Task::Transfer { moving, dest, .. } => {
+                    let (mode, key) = if moving {
+                        ("move", MessageKey::OpMoving)
+                    } else {
+                        ("copy", MessageKey::OpCopying)
+                    };
+                    let count = match job.task() {
+                        inplace::Task::Transfer { items, .. } => items.len(),
+                        _ => 0,
+                    };
+                    let title = Message::key(key)
+                        .count(count)
+                        .text(file_name(&dest))
+                        .to_string();
+                    self.as_mut()
+                        .spawn_op(mode, title, move |op| resume_transfer(op, job, &dest, mode));
+                }
+                inplace::Task::Compress {
+                    archive,
+                    items,
+                    encrypted,
+                    ..
+                } => {
+                    let pass = secret_get(&format!("archive:{}", archive.to_string_lossy()));
+                    // Waits until the password is stored.
+                    if encrypted && pass.is_empty() {
+                        continue;
+                    }
                     let title = Message::key(MessageKey::OpCompressing)
                         .text(file_name(&archive))
                         .to_string();
                     self.as_mut().spawn_op("compress", title, move |op| {
+                        op.close_reset();
                         let stop = || {
                             op.wait_if_paused();
                             op.cancelled()
                         };
-                        moved_outcome(&archive, inplace::resume_compress(job, &stop))
+                        let result = inplace::resume_compress(job, &pass, &stop);
+                        moved_outcome(&archive, items, result)
                     });
                 }
             }
@@ -4471,9 +4518,21 @@ impl qobject::LoafCore {
             // the archive.
             let moving = inplace::has_job(&inplace::jobs_dir(), &arch)
                 || (in_place && inplace::can_extract(&arch));
+            let mut repack = None;
+            let before = stamp(&arch).unwrap_or_default();
             let result = if moving {
-                inplace::extract(&inplace::jobs_dir(), &arch, into_subfolder, &pass, &stop)
-                    .map(|created| (created, None))
+                op.close_reset();
+                let dir = inplace::jobs_dir();
+                inplace::extract(&dir, &arch, into_subfolder, &pass, &stop).map(|out| {
+                    repack = Some(UndoAction::Unzipped {
+                        archive: arch.clone(),
+                        stamp: before,
+                        into_subfolder,
+                        entries: out.entries,
+                        password: pass.clone(),
+                    });
+                    (out.paths, None)
+                })
             } else {
                 extract_safely(&arch, &parent, into_subfolder, &pass, op.id, &stop)
             };
@@ -4484,10 +4543,8 @@ impl qobject::LoafCore {
                         Some(e) => Outcome::err(Message::key(MessageKey::OutcomeExtractedPartly).text(file_name(&arch)).text(e).to_string()),
                     };
                     o.result = serde_json::json!({"created": created.iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>()});
-                    // With the archive gone, undoing would delete the only copy.
-                    if !moving && !created.is_empty() {
-                        o.undo = Some(UndoEntry { label: Message::key(MessageKey::UndoExtract).to_string(), action: UndoAction::Create(created) });
-                    }
+                    let action = repack.or_else(|| (!created.is_empty()).then_some(UndoAction::Create(created)));
+                    o.undo = action.map(|action| UndoEntry { label: Message::key(MessageKey::UndoExtract).to_string(), action });
                     o
                 }
                 Err(ArchiveError::NeedPassword) => {
@@ -5428,7 +5485,13 @@ pub fn complete_path(text: &str, show_hidden: bool) -> String {
     }
 }
 
-fn moved_outcome(target: &Path, result: Result<(), ArchiveError>) -> Outcome {
+/// Inode and length of a file.
+fn stamp(path: &Path) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(path).ok().map(|m| (m.ino(), m.len()))
+}
+
+fn moved_outcome(target: &Path, items: Vec<PathBuf>, result: Result<(), ArchiveError>) -> Outcome {
     match result {
         Ok(()) => {
             let mut o = Outcome::ok(
@@ -5437,6 +5500,18 @@ fn moved_outcome(target: &Path, result: Result<(), ArchiveError>) -> Outcome {
                     .to_string(),
             );
             o.result = serde_json::json!({"created": [target.to_string_lossy()]});
+            // A resumed undo has no items of its own to undo.
+            o.undo = stamp(target)
+                .filter(|_| !items.is_empty())
+                .map(|stamp| UndoEntry {
+                    label: Message::key(MessageKey::UndoCompress).to_string(),
+                    action: UndoAction::Zipped {
+                        archive: target.to_path_buf(),
+                        stamp,
+                        items,
+                        password: String::new(),
+                    },
+                });
             o
         }
         Err(ArchiveError::Cancelled) => Outcome::ok(""),
@@ -5674,6 +5749,21 @@ fn take_back(action: &UndoAction, mon: &dyn Monitor) -> Vec<Message> {
                 note(&item.original, trash::restore(item).map(|_| ()));
             }
         }
+        UndoAction::Zipped {
+            archive, password, ..
+        } => {
+            let back = unzip(archive, false, password, u64::MAX, mon);
+            note(archive, back.map(|_| ()).map_err(std::io::Error::other));
+        }
+        UndoAction::Unzipped {
+            archive,
+            entries,
+            password,
+            ..
+        } => {
+            let back = pack(archive, inplace::Sources::Entries(entries), password, mon);
+            note(archive, back.map(|_| ()).map_err(std::io::Error::other));
+        }
     }
     errors
 }
@@ -5704,6 +5794,7 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
     let mut errors: Vec<Message> = Vec::new();
     let mut skipped = 0;
     let mut placed: Vec<Placed> = Vec::new();
+    let mut planned: Vec<transfer::Item> = Vec::new();
     for src in &sources {
         if op.cancelled() {
             break;
@@ -5744,13 +5835,14 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
         } else {
             (plain, false)
         };
-        let result = match (mode, overwrite) {
-            ("link", true) => fsops::replace_with_link(src, &target).map(Some),
-            ("link", false) => std::os::unix::fs::symlink(src, &target).map(|()| None),
-            ("move", false) => fsops::move_path(src, &target, op).map(|()| None),
-            ("move", true) => fsops::replace_keeping(src, &target, true, op),
-            (_, false) => fsops::copy_tree(src, &target, op).map(|()| None),
-            (_, true) => fsops::replace_keeping(src, &target, false, op),
+        if mode != "link" {
+            planned.push(transfer::Item::new(src.clone(), target, overwrite));
+            continue;
+        }
+        let result = if overwrite {
+            fsops::replace_with_link(src, &target).map(Some)
+        } else {
+            std::os::unix::fs::symlink(src, &target).map(|()| None)
         };
         match result {
             Ok(old) => {
@@ -5761,17 +5853,10 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
                         old,
                     });
                 }
-                // Replaced items take up space until the end. When the rest
-                // needs it, they go and the operation can't be reset anymore.
-                let kept = placed.iter().any(|p| p.old.is_some());
-                if kept && !room_for_rest(op, &dest) && !op.close_reset() {
-                    drop_replaced(&mut placed);
-                }
                 if undoable_pair(mode, overwrite) {
                     pairs.push((src.clone(), target));
                 }
             }
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => break,
             Err(e) => errors.push(
                 Message::key(MessageKey::OutcomeItemFailed)
                     .text(name.clone())
@@ -5779,14 +5864,81 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
             ),
         }
     }
-    // Written out first: until then a reset can still be asked for.
-    if mode != "link" && !pairs.is_empty() && needs_sync(&dest) {
-        *util::lock(&op.current) = Message::key(MessageKey::OpWritingDrive).to_string();
-        op.publish_soon();
-        if let Err(e) = fsops::sync_filesystem(&dest) {
-            errors.push(
+    if !planned.is_empty() && !op.cancelled() {
+        let moving = mode == "move";
+        let run = transfer::start(
+            &inplace::jobs_dir(),
+            moving,
+            &dest,
+            planned,
+            op,
+            &mut |items| make_room(op, &dest, items),
+        );
+        match run {
+            Ok(run) => collect_run(mode, run, &mut placed, &mut pairs, &mut errors),
+            Err(e) => errors.push(
                 Message::key(MessageKey::OutcomeItemFailed)
                     .text(file_name(&dest))
+                    .text(e.to_string()),
+            ),
+        }
+    }
+    transfer_outcome(op, &dest, mode, placed, pairs, errors, skipped)
+}
+
+/// Replaced items take up space until the end. When the rest needs it, they
+/// go and the operation can't be reset anymore.
+fn make_room(op: &Op, dest: &Path, items: &mut [transfer::Item]) {
+    if items.iter().any(|i| i.old.is_some()) && !room_for_rest(op, dest) && !op.close_reset() {
+        transfer::drop_replaced(items);
+    }
+}
+
+fn collect_run(
+    mode: &str,
+    run: transfer::Run,
+    placed: &mut Vec<Placed>,
+    pairs: &mut Vec<(PathBuf, PathBuf)>,
+    errors: &mut Vec<Message>,
+) {
+    for i in run.items.iter().filter(|i| i.done) {
+        if !i.overwrite || i.old.is_some() {
+            placed.push(Placed {
+                from: i.from.clone(),
+                to: i.to.clone(),
+                old: i.old.clone(),
+            });
+        }
+    }
+    pairs.extend(
+        run.items
+            .into_iter()
+            .filter(|i| i.done && undoable_pair(mode, i.overwrite))
+            .map(|i| (i.from, i.to)),
+    );
+    errors.extend(run.errors.into_iter().map(|(from, e)| {
+        Message::key(MessageKey::OutcomeItemFailed)
+            .text(file_name(&from))
+            .text(e.to_string())
+    }));
+}
+
+fn transfer_outcome(
+    op: &Op,
+    dest: &Path,
+    mode: &str,
+    mut placed: Vec<Placed>,
+    pairs: Vec<(PathBuf, PathBuf)>,
+    mut errors: Vec<Message>,
+    skipped: usize,
+) -> Outcome {
+    if mode != "link" && !pairs.is_empty() && needs_sync(dest) {
+        *util::lock(&op.current) = Message::key(MessageKey::OpWritingDrive).to_string();
+        op.publish_soon();
+        if let Err(e) = fsops::sync_filesystem(dest) {
+            errors.push(
+                Message::key(MessageKey::OutcomeItemFailed)
+                    .text(file_name(dest))
                     .text(e.to_string()),
             );
         }
@@ -5824,6 +5976,29 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
     o
 }
 
+fn resume_transfer(op: &Op, job: inplace::Job, dest: &Path, mode: &str) -> Outcome {
+    let sources: Vec<PathBuf> = match job.task() {
+        inplace::Task::Transfer { items, .. } => items
+            .iter()
+            .map(|i| if i.from.exists() { &i.from } else { &i.to })
+            .cloned()
+            .collect(),
+        _ => Vec::new(),
+    };
+    let (bytes, _) = fsops::measure(&sources, op);
+    op.total.store(bytes.max(1), Ordering::Relaxed);
+    let (mut placed, mut pairs, mut errors) = (Vec::new(), Vec::new(), Vec::new());
+    match transfer::resume(job, op, &mut |items| make_room(op, dest, items)) {
+        Ok(run) => collect_run(mode, run, &mut placed, &mut pairs, &mut errors),
+        Err(e) => errors.push(
+            Message::key(MessageKey::OutcomeItemFailed)
+                .text(file_name(dest))
+                .text(e.to_string()),
+        ),
+    }
+    transfer_outcome(op, dest, mode, placed, pairs, errors, 0)
+}
+
 /// Result of undoing or redoing an action that may stop partway.
 struct Partial {
     /// Reverses what was done (goes to the opposite stack).
@@ -5858,9 +6033,149 @@ fn some_if<T>(v: Vec<T>, wrap: impl FnOnce(Vec<T>) -> UndoAction) -> Option<Undo
     }
 }
 
+/// Turns a zip back into files, freeing it on the way where the drive can.
+/// Returns the top level paths and, for an in place run, every path's name.
+fn unzip(
+    archive: &Path,
+    into_subfolder: bool,
+    password: &str,
+    tag: u64,
+    mon: &dyn Monitor,
+) -> Result<inplace::Extracted, String> {
+    let stop = || {
+        mon.wait_if_paused();
+        mon.cancelled()
+    };
+    let dir = inplace::jobs_dir();
+    let result = if inplace::has_job(&dir, archive) || inplace::can_extract(archive) {
+        inplace::extract(&dir, archive, into_subfolder, password, &stop)
+    } else {
+        let parent = archive.parent().unwrap_or(Path::new("/"));
+        extract_safely(archive, parent, into_subfolder, password, tag, &stop).and_then(
+            |(paths, failed)| match failed {
+                Some(e) => Err(ArchiveError::Failed(e)),
+                None => {
+                    std::fs::remove_file(archive)
+                        .map_err(|e| ArchiveError::Failed(e.to_string()))?;
+                    Ok(inplace::Extracted {
+                        paths,
+                        entries: Vec::new(),
+                    })
+                }
+            },
+        )
+    };
+    result.map_err(|e| history_error(archive, e.to_string()))
+}
+
+/// Moves files back into a zip. Returns its stamp.
+fn pack(
+    archive: &Path,
+    sources: inplace::Sources,
+    password: &str,
+    mon: &dyn Monitor,
+) -> Result<(u64, u64), String> {
+    let stop = || {
+        mon.wait_if_paused();
+        mon.cancelled()
+    };
+    let parent = archive.parent().unwrap_or(Path::new("/"));
+    if std::fs::symlink_metadata(archive).is_ok() {
+        return Err(Message::key(MessageKey::OutcomeExistsAgain)
+            .text(file_name(archive))
+            .to_string());
+    }
+    inplace::compress(
+        &inplace::jobs_dir(),
+        archive,
+        parent,
+        sources,
+        password,
+        &stop,
+    )
+    .map_err(|e| history_error(archive, e.to_string()))?;
+    stamp(archive).ok_or_else(|| history_error(archive, "missing".into()))
+}
+
+fn history_error(path: &Path, error: String) -> String {
+    Message::key(MessageKey::OutcomeItemFailed)
+        .text(file_name(path))
+        .text(error)
+        .to_string()
+}
+
+/// Undoes a `Zipped` or redoes an `Unzipped`, and the other way round.
+fn swap_archive(action: &UndoAction, undoing: bool, op: &Op) -> Partial {
+    let failed = |e: String| Partial::stopped(None, Some(action.clone()), e);
+    match action {
+        UndoAction::Zipped {
+            archive,
+            stamp: made,
+            items,
+            password,
+        } => {
+            if undoing {
+                if stamp(archive) != Some(*made) {
+                    return failed(history_error(archive, "changed since".into()));
+                }
+                match unzip(archive, false, password, op.id, op) {
+                    Ok(out) => Partial::done(UndoAction::Zipped {
+                        archive: archive.clone(),
+                        stamp: *made,
+                        items: out.paths,
+                        password: password.clone(),
+                    }),
+                    Err(e) => failed(e),
+                }
+            } else {
+                match pack(archive, inplace::Sources::Items(items), password, op) {
+                    Ok(made) => Partial::done(UndoAction::Zipped {
+                        archive: archive.clone(),
+                        stamp: made,
+                        items: items.clone(),
+                        password: password.clone(),
+                    }),
+                    Err(e) => failed(e),
+                }
+            }
+        }
+        UndoAction::Unzipped {
+            archive,
+            stamp: made,
+            into_subfolder,
+            entries,
+            password,
+        } => {
+            let next = |made, entries| UndoAction::Unzipped {
+                archive: archive.clone(),
+                stamp: made,
+                into_subfolder: *into_subfolder,
+                entries,
+                password: password.clone(),
+            };
+            if undoing {
+                match pack(archive, inplace::Sources::Entries(entries), password, op) {
+                    Ok(made) => Partial::done(next(made, entries.clone())),
+                    Err(e) => failed(e),
+                }
+            } else {
+                if stamp(archive) != Some(*made) {
+                    return failed(history_error(archive, "changed since".into()));
+                }
+                match unzip(archive, *into_subfolder, password, op.id, op) {
+                    Ok(out) => Partial::done(next(*made, out.entries)),
+                    Err(e) => failed(e),
+                }
+            }
+        }
+        _ => failed(String::new()),
+    }
+}
+
 /// Reverses an action.
 fn invert(action: &UndoAction, op: &Op) -> Partial {
     match action {
+        UndoAction::Zipped { .. } | UndoAction::Unzipped { .. } => swap_archive(action, true, op),
         UndoAction::Rename(pairs) => {
             let back: Vec<(PathBuf, PathBuf)> =
                 pairs.iter().map(|(f, t)| (t.clone(), f.clone())).collect();
@@ -5914,12 +6229,14 @@ fn invert(action: &UndoAction, op: &Op) -> Partial {
                             .to_string(),
                     )
                 } else {
-                    fsops::move_path(to, from, op).err().map(|e| {
-                        Message::key(MessageKey::OutcomeItemFailed)
-                            .text(file_name(to))
-                            .text(e.to_string())
-                            .to_string()
-                    })
+                    transfer::move_one(&inplace::jobs_dir(), to, from, op)
+                        .err()
+                        .map(|e| {
+                            Message::key(MessageKey::OutcomeItemFailed)
+                                .text(file_name(to))
+                                .text(e.to_string())
+                                .to_string()
+                        })
                 };
                 if let Some(e) = err {
                     return Partial::stopped(
@@ -5962,6 +6279,7 @@ fn invert(action: &UndoAction, op: &Op) -> Partial {
 /// Performs an action again.
 fn replay(action: &UndoAction, op: &Op) -> Partial {
     match action {
+        UndoAction::Zipped { .. } | UndoAction::Unzipped { .. } => swap_archive(action, false, op),
         UndoAction::Rename(pairs) => match batch_rename_pairs(pairs) {
             Ok(()) => Partial::done(action.clone()),
             Err(e) => Partial::stopped(None, Some(action.clone()), e),
@@ -6014,7 +6332,7 @@ fn replay(action: &UndoAction, op: &Op) -> Partial {
         }
         UndoAction::Move(pairs) => {
             for (i, (from, to)) in pairs.iter().enumerate() {
-                if let Err(e) = fsops::move_path(from, to, op) {
+                if let Err(e) = transfer::move_one(&inplace::jobs_dir(), from, to, op) {
                     return Partial::stopped(
                         some_if(pairs[..i].to_vec(), UndoAction::Move),
                         some_if(pairs[i..].to_vec(), UndoAction::Move),

@@ -452,6 +452,24 @@ fn copy_tree_inner(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> 
     Ok(())
 }
 
+/// Lets a folder be filled before its real mode is applied.
+pub fn keep_writable(dir: &Path) -> io::Result<()> {
+    ignore_unsupported_perm(
+        dir,
+        fs::set_permissions(dir, fs::Permissions::from_mode(0o700)),
+    )
+}
+
+/// Gives a copied folder the mode and times of its source.
+pub fn copy_folder_meta(source: &fs::Metadata, dst: &Path) -> io::Result<()> {
+    ignore_unsupported_perm(
+        dst,
+        fs::set_permissions(dst, fs::Permissions::from_mode(source.mode() & 0o7777)),
+    )?;
+    let _ = set_path_times(dst, source);
+    Ok(())
+}
+
 /// Deletes `path` without following symlinks (a link to a folder removes the
 /// link, never the folder it points at). Missing paths are not an error.
 pub fn remove_tree(path: &Path) -> io::Result<()> {

@@ -45,6 +45,7 @@ pub mod ssh;
 pub mod state;
 pub mod syncthing;
 pub mod theme;
+mod transfer;
 pub mod trash;
 pub mod util;
 pub mod watcher;
