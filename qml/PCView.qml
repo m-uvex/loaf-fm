@@ -25,6 +25,8 @@ Item {
         } catch (e) {
             pcView.recentGames = [];
         }
+        if (pcView.recentGames.length > 0)
+            core.check_sgdb_key(false);
     }
 
     function setGameArt(mode) {
@@ -916,7 +918,7 @@ Item {
                             onClicked: window.openSmbEditor({})
                         }
                         LoafSegmented {
-                            visible: sectionDelegate.secKey === "games" && !pcView.customizing
+                            visible: sectionDelegate.secKey === "games" && !pcView.customizing && core.sgdb_status === "ok"
                             Layout.fillWidth: false
                             Layout.preferredWidth: 96
                             iconOnly: true
@@ -953,7 +955,7 @@ Item {
                                 itemSubtitle: game.last_played ? theme.relativeTime(game.last_played) : ""
                                 itemSource: game.source || ""
                                 itemLaunch: game.launch || null
-                                artMode: pcView.gameArt
+                                artMode: core.sgdb_status === "ok" ? pcView.gameArt : "icon"
                                 onClicked: function(mouse) {
                                     if (mouse.button === Qt.RightButton) {
                                         var pt = mapToItem(window.contentItem, mouse.x, mouse.y);

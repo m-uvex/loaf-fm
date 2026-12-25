@@ -188,6 +188,7 @@ pub const ADMIN_SETTINGS_ALLOWLIST: &[&str] = &[
     "hideTrashWhenEmpty",
     "pathBarMode",
     "showNewTabButton",
+    "showRefreshButton",
     "showNewTabWindowButtons",
     "showNewWindowButton",
     "toolbarOperations",

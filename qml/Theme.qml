@@ -77,6 +77,7 @@ Item {
     property var sidebarCustomTabs: []
     property string toolbarOperations: "auto" // "auto", "always", "hidden" -- back/forward buttons
     property bool showNewTabButton: true
+    property bool showRefreshButton: true
     property bool showNewWindowButton: true
     property string pathBarMode: "chips" // "chips", "text"
     property string openFolderMode: "current" // "current", "split", "tab"
@@ -2706,6 +2707,8 @@ Item {
         if (value.length > 0) hideTrashWhenEmpty = (value === "true");
         value = readSetting("toolbarOperations");
         if (value.length > 0) toolbarOperations = value;
+        value = readSetting("showRefreshButton");
+        if (value.length > 0) showRefreshButton = (value === "true");
         value = readSetting("showNewTabButton");
         if (value.length > 0) showNewTabButton = (value === "true");
         value = readSetting("showNewWindowButton");
@@ -2988,6 +2991,7 @@ Item {
     onDisabledMenuItemsChanged: writeSetting("disabledMenuItems", JSON.stringify(disabledMenuItems))
     onHideTrashWhenEmptyChanged: writeSetting("hideTrashWhenEmpty", hideTrashWhenEmpty)
     onToolbarOperationsChanged: writeSetting("toolbarOperations", toolbarOperations)
+    onShowRefreshButtonChanged: writeSetting("showRefreshButton", showRefreshButton ? "true" : "false")
     onShowNewTabButtonChanged: writeSetting("showNewTabButton", showNewTabButton ? "true" : "false")
     onShowNewWindowButtonChanged: writeSetting("showNewWindowButton", showNewWindowButton ? "true" : "false")
     onPathBarModeChanged: writeSetting("pathBarMode", pathBarMode)

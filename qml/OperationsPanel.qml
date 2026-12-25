@@ -1,11 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls.Basic as Basic
 import M3Shapes
 import app.loaf
 
-// Bottom-right progress pill for running file operations; click to expand
-// the list, each entry can be cancelled.
+// Running file operations, bottom right: one summary row that opens into a
+// card per operation.
 Item {
     id: panel
 
@@ -17,214 +16,240 @@ Item {
         }
     }
     property bool expanded: false
-    // Don't flash the pill for operations that finish in a blink.
+    // Don't flash the panel for operations that finish in a blink.
     property bool shown: false
+    // The last running operations, so the panel isn't empty while it fades.
+    property var held: []
+    property var byId: ({})
     onOpsChanged: {
-        if (ops.length > 0)
+        if (ops.length > 0) {
+            var map = {};
+            ops.forEach(function(o) { map[o.id] = o; });
+            byId = map;
+            held = ops;
+            sync();
             showDelay.start();
-        else {
+        } else {
             showDelay.stop();
             shown = false;
-            expanded = false;
         }
     }
     Timer { id: showDelay; interval: 350; onTriggered: panel.shown = panel.ops.length > 0 }
 
-    visible: shown
-    width: expanded ? Math.min(340, Math.max(240, window.width - 32)) : pill.implicitWidth + 32
-    height: expanded ? Math.min(list.implicitHeight + 24, Math.max(160, window.height - 140)) : 44
+    // Cards are kept by id: progress arrives several times a second and must
+    // not rebuild them under the pointer.
+    ListModel { id: keys }
+    function sync() {
+        for (var i = keys.count - 1; i >= 0; --i)
+            if (!byId[keys.get(i).opId]) keys.remove(i);
+        held.forEach(function(o, at) {
+            for (var k = at; k < keys.count; ++k)
+                if (keys.get(k).opId === String(o.id)) break;
+            if (k === keys.count) keys.insert(at, { opId: String(o.id) });
+            else if (k !== at) keys.move(k, at, 1);
+        });
+    }
+
+    readonly property var first: held[0] || ({ title: "", progress: -1 })
+    readonly property bool single: held.length === 1
+    readonly property bool allPaused: held.length > 0 && held.every(function(o) { return o.paused; })
+    // Average of the operations that know how far they are, or -1.
+    readonly property real progress: {
+        var known = held.filter(function(o) { return o.progress >= 0; });
+        return known.length === 0 ? -1 : known.reduce(function(sum, o) { return sum + o.progress; }, 0) / known.length;
+    }
+    function percent(p) { return p < 0 ? "" : Math.floor(Math.min(1, p) * 100) + "%"; }
+
+    readonly property real headHeight: 64
+    readonly property real roomHeight: Math.max(160, window.height - 140)
+    width: Math.min(expanded ? 400 : 320, window.width - 32)
+    height: expanded ? Math.min(headHeight + cards.implicitHeight + 12, roomHeight) : headHeight
+    Behavior on width { enabled: theme.animate && panel.shown; NumberAnimation { duration: 340; easing.type: Easing.OutQuint } }
+    Behavior on height { enabled: theme.animate && panel.shown; NumberAnimation { duration: 340; easing.type: Easing.OutQuint } }
+
+    opacity: shown ? 1 : 0
+    visible: opacity > 0
+    scale: shown ? 1 : 0.85
+    transformOrigin: Item.BottomRight
+    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+    onVisibleChanged: if (!visible) { expanded = false; keys.clear(); }
+
     Accessible.role: Accessible.ProgressBar
-    Accessible.name: ops.length > 0 ? theme.resolveRustMessage(ops[0].title) : ""
+    Accessible.name: theme.resolveRustMessage(first.title)
 
     Rectangle {
+        id: surface
         anchors.fill: parent
-        radius: panel.expanded ? theme.radiusL : theme.pillRadius(width, height)
-        color: theme.surfaceContainerHighest
+        radius: panel.expanded ? theme.radiusL : theme.pillRadius(width, panel.headHeight)
+        Behavior on radius { enabled: theme.animate; NumberAnimation { duration: 340; easing.type: Easing.OutQuint } }
+        color: theme.surfaceContainerHigh
         border.color: theme.outlineAlpha(theme.outlineVariant)
         border.width: 1
-    }
+        clip: true
 
-    // Collapsed pill.
-    RowLayout {
-        id: pill
-        visible: !panel.expanded
-        anchors.centerIn: parent
-        spacing: 12
+        // Nothing below the panel should react through it.
+        MouseArea { anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.AllButtons; onWheel: function(w) { w.accepted = true; } }
 
+        // The whole row opens and closes the panel.
         Item {
-            width: 24; height: 24
+            id: header
+            width: parent.width
+            height: panel.headHeight
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button
+            Accessible.name: panel.expanded ? qsTr("Collapse") : qsTr("Expand")
+            Accessible.onPressAction: toggle()
+            function toggle() { panel.expanded = !panel.expanded; }
+            Keys.onSpacePressed: toggle()
+            Keys.onReturnPressed: toggle()
+            Keys.onEnterPressed: toggle()
 
-            // M3 Expressive loading indicator: a small shape that keeps
-            // morphing through the official sequence and turning while work
-            // runs; the ring around it still shows real progress.
-            MaterialShape {
-                id: loadingShape
-                anchors.centerIn: parent
-                width: 12; height: 12
-                readonly property var sequence: [MaterialShape.SoftBurst, MaterialShape.Cookie9Sided,
-                    MaterialShape.Pentagon, MaterialShape.Pill, MaterialShape.Sunny,
-                    MaterialShape.Cookie4Sided, MaterialShape.Oval]
-                property int step: 0
-                shape: sequence[step]
-                color: theme.primary
-                animationDuration: theme.animate ? 650 : 0
-                Timer {
-                    interval: 650; repeat: true
-                    running: panel.visible && panel.ops.length > 0 && theme.animate
-                    onTriggered: loadingShape.step = (loadingShape.step + 1) % loadingShape.sequence.length
-                }
-                RotationAnimator on rotation {
-                    running: panel.visible && panel.ops.length > 0 && theme.animate
-                    from: 0; to: 360; duration: 4550; loops: Animation.Infinite
-                }
-            }
-
-            Canvas {
-                id: ring
+            Rectangle {
                 anchors.fill: parent
-                property real progress: panel.ops.length > 0 ? panel.ops[0].progress : 0
-                property color trackColor: theme.outlineAlpha(theme.outlineVariant)
-                property color progressColor: theme.primary
-                onProgressChanged: requestPaint()
-                onTrackColorChanged: requestPaint()
-                onProgressColorChanged: requestPaint()
-                onPaint: {
-                    var ctx = getContext("2d");
-                    ctx.reset();
-                    ctx.lineWidth = 3;
-                    ctx.strokeStyle = trackColor;
-                    ctx.beginPath();
-                    ctx.arc(12, 12, 9, 0, Math.PI * 2);
-                    ctx.stroke();
-                    ctx.strokeStyle = progressColor;
-                    ctx.beginPath();
-                    var p = progress < 0 ? 0.25 : progress;
-                    ctx.arc(12, 12, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
-                    ctx.stroke();
-                }
-                RotationAnimator on rotation {
-                    running: panel.visible && ring.progress < 0 && theme.animate
-                    from: 0; to: 360; duration: 1000; loops: Animation.Infinite
-                }
+                anchors.margins: 5
+                radius: panel.expanded ? theme.radiusM : theme.pillRadius(width, height)
+                color: headMouse.containsMouse ? theme.hoverOverlay : "transparent"
+                border.width: nativeBridge.keyboardNav && header.activeFocus ? 2 : 0
+                border.color: theme.primary
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
             }
-        }
-        Text {
-            text: panel.ops.length === 1 ? theme.resolveRustMessage(panel.ops[0].title) : qsTr("%n operation(s)", "", panel.ops.length)
-            color: theme.textMain
-            font.family: theme.fontFamily
-            font.pixelSize: theme.fs(12)
-            elide: Text.ElideRight
-            Layout.maximumWidth: 240
-        }
-        Text {
-            text: panel.ops.length === 1 ? panel.ops[0].speed || "" : ""
-            visible: text.length > 0
-            color: theme.textMuted
-            font.family: theme.fontFamily
-            font.pixelSize: theme.fs(11)
-        }
-        LoafIcon {
-            name: "caret-up"
-            size: 14
-            color: theme.textMuted
-        }
-    }
+            MouseArea {
+                id: headMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: header.toggle()
+            }
 
-    MouseArea {
-        anchors.fill: parent
-        visible: !panel.expanded
-        cursorShape: Qt.PointingHandCursor
-        onClicked: panel.expanded = true
-    }
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 14
+                anchors.rightMargin: 18
+                spacing: 12
 
-    ColumnLayout {
-        id: list
-        visible: panel.expanded
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.margins: 12
-        spacing: 10
-
-        RowLayout {
-            Layout.fillWidth: true
-            Text { text: qsTr("Operations"); color: theme.textMain; font.pixelSize: theme.fs(13); font.bold: true; Layout.fillWidth: true }
-            LoafButton { icon: "caret-down"; variant: "text"; onClicked: panel.expanded = false; Accessible.name: qsTr("Collapse") }
-        }
-
-        Repeater {
-            model: panel.ops
-            delegate: ColumnLayout {
-                required property var modelData
-                Layout.fillWidth: true
-                spacing: 4
-                RowLayout {
-                    Layout.fillWidth: true
-                    Text {
-                        text: theme.resolveRustMessage(modelData.title)
-                        color: theme.textMain
-                        font.pixelSize: theme.fs(12)
-                        elide: Text.ElideMiddle
-                        Layout.fillWidth: true
+                Item {
+                    implicitWidth: 38
+                    implicitHeight: 38
+                    // Keeps turning into the next shape while work runs.
+                    MaterialShape {
+                        id: loadingShape
+                        anchors.fill: parent
+                        readonly property bool busy: panel.visible && !panel.allPaused && theme.animate
+                        readonly property var sequence: [MaterialShape.Cookie9Sided, MaterialShape.SoftBurst,
+                            MaterialShape.Pentagon, MaterialShape.Sunny, MaterialShape.Cookie4Sided, MaterialShape.Oval]
+                        property int step: 0
+                        shape: panel.allPaused ? MaterialShape.Square : sequence[step]
+                        color: theme.primaryContainer
+                        animationDuration: theme.animate ? 650 : 0
+                        Timer {
+                            interval: 900; repeat: true
+                            running: loadingShape.busy
+                            onTriggered: loadingShape.step = (loadingShape.step + 1) % loadingShape.sequence.length
+                        }
+                        NumberAnimation on rotation { running: loadingShape.busy; from: loadingShape.rotation; to: loadingShape.rotation + 360; duration: 6000; loops: Animation.Infinite }
                     }
-                    LoafButton {
-                        icon: modelData.paused ? "play" : "pause"
-                        variant: "text"
-                        Accessible.name: modelData.paused ? qsTr("Resume") : qsTr("Pause")
-                        onClicked: {
-                            if (modelData.paused)
-                                core.resume_operation(modelData.id);
-                            else
-                                core.pause_operation(modelData.id);
+                    LoafIcon {
+                        anchors.centerIn: parent
+                        name: panel.allPaused ? "pause" : (panel.single ? panel.iconFor(panel.first) : "stack")
+                        size: 18
+                        color: theme.primaryContainerFg
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 3
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Text {
+                            Layout.fillWidth: true
+                            text: panel.expanded ? qsTr("Operations") : (panel.single ? theme.resolveRustMessage(panel.first.title) : qsTr("%n operation(s)", "", panel.held.length))
+                            color: theme.textMain
+                            font.family: theme.fontFamily
+                            font.pixelSize: theme.fs(13)
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideMiddle
+                        }
+                        Text {
+                            visible: text.length > 0 && !(panel.single && panel.expanded)
+                            text: panel.percent(panel.progress)
+                            color: theme.accentText
+                            font.family: theme.fontFamily
+                            font.pixelSize: theme.fs(12)
+                            font.weight: Font.Bold
                         }
                     }
-                    LoafButton {
-                        icon: "x"
-                        variant: "text"
-                        Accessible.name: qsTr("Cancel")
-                        onClicked: core.cancel_operation(modelData.id)
-                    }
-                }
-                Basic.ProgressBar {
-                    Layout.fillWidth: true
-                    palette.dark: theme.primary
-                    palette.midlight: theme.outlineVariant
-                    from: 0
-                    to: 1
-                    value: modelData.progress < 0 ? 0 : modelData.progress
-                    indeterminate: modelData.progress < 0
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-                    Text {
-                        text: theme.resolveRustMessage(modelData.detail)
-                        visible: text.length > 0
-                        color: theme.textMuted
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fs(10)
-                        elide: Text.ElideRight
+                    // Closed, the bar is what matters; open, every card has its own.
+                    UsageBar {
                         Layout.fillWidth: true
+                        visible: !panel.expanded
+                        value: panel.progress
+                        indeterminate: panel.progress < 0
+                        calm: panel.allPaused
+                        amplitude: 2.5
+                        wavelength: 28
                     }
                     Text {
-                        text: [modelData.speed, modelData.eta].filter(function(s) { return s && s.length > 0; }).join("  ·  ")
-                        visible: text.length > 0
+                        Layout.fillWidth: true
+                        visible: panel.expanded
+                        text: panel.allPaused ? qsTr("Paused") : qsTr("%n in progress", "", panel.held.filter(function(o) { return !o.paused; }).length)
                         color: theme.textMuted
                         font.family: theme.fontFamily
-                        font.pixelSize: theme.fs(10)
-                        Layout.alignment: Qt.AlignRight
+                        font.pixelSize: theme.fs(11)
+                        elide: Text.ElideRight
                     }
                 }
-                Text {
-                    text: theme.resolveRustMessage(modelData.current)
-                    visible: text.length > 0
+
+                LoafIcon {
+                    name: "caret-up"
+                    size: 14
                     color: theme.textMuted
-                    font.family: theme.fontFamily
-                    font.pixelSize: theme.fs(10)
-                    elide: Text.ElideMiddle
-                    Layout.fillWidth: true
+                    rotation: panel.expanded ? 180 : 0
+                    Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                 }
             }
         }
+
+        Flickable {
+            id: scroller
+            anchors.top: header.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            anchors.bottomMargin: 12
+            contentHeight: cards.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+            opacity: panel.expanded ? 1 : 0
+            visible: opacity > 0
+            enabled: panel.expanded
+            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: panel.expanded ? 260 : 120; easing.type: Easing.OutCubic } }
+
+            Column {
+                id: cards
+                // The open width, so text doesn't rewrap while the panel grows.
+                width: Math.min(400, window.width - 32) - 24
+                spacing: 8
+                move: Transition { enabled: theme.animate; NumberAnimation { property: "y"; duration: 260; easing.type: Easing.OutQuint } }
+                Repeater {
+                    model: keys
+                    delegate: OperationCard {
+                        required property string opId
+                        width: cards.width
+                        op: panel.byId[opId] || op
+                        iconName: panel.iconFor(op)
+                    }
+                }
+            }
+        }
+    }
+
+    function iconFor(op) {
+        return ({ "delete": "trash", trash: "trash", empty: "trash", restore: "arrow-counter-clockwise", copy: "copy", extract: "archive",
+                  compress: "file-archive", send: "paper-plane-tilt", network: "globe", rclone: "cloud", drive: "hard-drive" })[op.kind] || "files";
     }
 }

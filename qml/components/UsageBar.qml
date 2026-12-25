@@ -6,6 +6,7 @@ import app.loaf
 // UsageBar -- storage usage bar (value clamped to 0..1). By default the used
 // part is drawn as a Material 3 Expressive wavy line, followed by a gap, the
 // flat track and a stop dot; wavy: false gives the plain rounded bar.
+// indeterminate runs a wavy piece along the track; calm flattens the wave.
 Item {
     id: root
 
@@ -15,6 +16,8 @@ Item {
     property bool wavy: true
     property real thickness: 4
     property real amplitude: 3
+    property bool indeterminate: false
+    property bool calm: false
     property real wavelength: 40
     // Phase of the wavy line (animated).
     property real phase: 0
@@ -31,7 +34,7 @@ Item {
     // Animates the wave phase.
     // Stops in low-power mode and with reduced motion.
     NumberAnimation on phase {
-        running: theme.animate && root.visible && root.wavy && root.shown > 0.001
+        running: theme.animate && root.visible && root.wavy && !root.calm && (root.indeterminate || root.shown > 0.001)
         from: 0; to: 2 * Math.PI; duration: 2400; loops: Animation.Infinite
         easing.type: Easing.Linear
     }
@@ -63,20 +66,36 @@ Item {
         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
     }
 
+    // How much of the wave is left, 0 is a straight line.
+    property real swell: root.calm ? 0 : 1
+    Behavior on swell { enabled: theme.animate; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+
+    // Place of the running piece. Its end trails its start, so it stretches
+    // while it speeds up and closes at the far side.
+    property real sweep: 0.55
+    NumberAnimation on sweep {
+        running: theme.animate && root.visible && root.indeterminate && !root.calm
+        from: 0; to: 1; duration: 1900; loops: Animation.Infinite
+    }
+    function eased(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
+    readonly property real tail: root.indeterminate ? root.eased(root.sweep * 1.5 - 0.5) : 0
+    readonly property real head: root.indeterminate ? root.eased(root.sweep * 1.5) : root.shown
+
     readonly property real cap: root.thickness / 2
+    readonly property real activeStart: root.cap + (root.width - root.thickness) * root.tail
     readonly property real gap: root.thickness + 2
-    readonly property real activeEnd: root.cap + (root.width - root.thickness) * root.shown
+    readonly property real activeEnd: root.cap + (root.width - root.thickness) * root.head
     readonly property real trackStart: Math.min(root.width - root.cap, root.activeEnd + root.gap + root.thickness)
 
     function wave() {
         var mid = root.height / 2, pts = [];
-        var len = root.activeEnd - root.cap;
+        var len = root.activeEnd - root.activeStart;
         // Flatten the wave while the bar is shorter than one wavelength.
-        var amp = root.amplitude * Math.min(1, len / root.wavelength);
+        var amp = root.amplitude * root.swell * Math.min(1, len / root.wavelength);
         // More steps = smoother curve, especially when animated.
         var steps = Math.max(8, Math.ceil(len / 4));
         for (var i = 0; i <= steps; i++) {
-            var x = root.cap + len * i / steps;
+            var x = root.activeStart + len * i / steps;
             pts.push(Qt.point(x, mid + Math.sin((x - root.cap) / root.wavelength * Math.PI * 2 + root.phase) * amp));
         }
         return pts;
@@ -97,8 +116,21 @@ Item {
             PathLine { x: root.width - root.cap; y: root.height / 2 }
         }
 
+        // Track behind the running piece.
         ShapePath {
-            strokeColor: root.shown > 0.001 ? root.barColor : "transparent"
+            readonly property real end: root.activeStart - root.gap - root.thickness
+            strokeColor: root.indeterminate && end > root.cap ? root.trackColor : "transparent"
+            strokeWidth: root.thickness
+            capStyle: ShapePath.RoundCap
+            fillColor: "transparent"
+            startX: root.cap
+            startY: root.height / 2
+
+            PathLine { x: Math.max(root.cap, root.activeStart - root.gap - root.thickness); y: root.height / 2 }
+        }
+
+        ShapePath {
+            strokeColor: root.head - root.tail > 0.001 ? root.barColor : "transparent"
             strokeWidth: root.thickness
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
@@ -110,7 +142,7 @@ Item {
 
     // Stop indicator at the end of the track.
     Rectangle {
-        visible: root.wavy && root.shown < 0.98
+        visible: root.wavy && !root.indeterminate && root.shown < 0.98
         width: root.thickness
         height: root.thickness
         radius: theme.pillRadius(width, height)

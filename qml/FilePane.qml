@@ -221,6 +221,9 @@ Item {
     property var bookshelfData: ({ shelves: [], shelved: [] })
     property bool bookshelfLoading: false
     property var bookshelfOthers: []
+    // Covers come from SteamGridDB, so they need a key it accepts.
+    readonly property bool coversWork: core.sgdb_status === "ok"
+    onCoversWorkChanged: if (coversWork && bookshelfArt === "cover" && paneEngine.view_mode === "bookshelf") paneEngine.refresh_bookshelf_metadata()
     property string bookshelfArt: theme.readSetting("bookshelfArt") === "icon" ? "icon" : "cover"
     onBookshelfArtChanged: {
         theme.writeSetting("bookshelfArt", bookshelfArt);
@@ -234,6 +237,7 @@ Item {
         if (paneEngine.view_mode !== "bookshelf")
             return;
         bookshelfLoading = true;
+        core.check_sgdb_key(false);
         try {
             bookshelfData = JSON.parse(paneEngine.bookshelf_json());
         } catch (e) {
@@ -1172,7 +1176,7 @@ Item {
             }
 
             LoafSegmented {
-                visible: pane.isBookshelf()
+                visible: pane.isBookshelf() && pane.coversWork
                 Layout.fillWidth: false
                 Layout.preferredWidth: 96
                 iconOnly: true
@@ -3467,7 +3471,7 @@ Item {
                                 coverWidth: pane.discWidth
                                 property var modelData: discCell.modelData
                                 itemSource: modelData.source || ""
-                                artMode: pane.bookshelfArt
+                                artMode: pane.coversWork ? pane.bookshelfArt : "icon"
                                 itemName: modelData.name || ""
                                 itemPath: modelData.path || ""
                                 itemIsDir: !!modelData.is_dir

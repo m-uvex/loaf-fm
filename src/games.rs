@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+const SGDB_AGENT: &str = "loaf-fm/0.6";
 const SGDB_CACHE_FILE: &str = "sgdb-cache.json";
 const SGDB_TTL_SECS: u64 = 60 * 60 * 24 * 14; // 14 days
 const SGDB_MISS_TTL_SECS: u64 = 60 * 60 * 24; // retry misses daily
@@ -677,8 +678,71 @@ fn sgdb_key(path: &Path, steam_appid: Option<&str>) -> String {
     )
 }
 
-fn sgdb_api_key() -> String {
+pub fn sgdb_api_key() -> String {
     state::get_or("sgdbApiKey", "")
+}
+
+/// What the last check said about the key, for the start of the next session.
+pub fn saved_key_status() -> &'static str {
+    match state::get_or("sgdbKeyOk", "").as_str() {
+        _ if sgdb_api_key().is_empty() => "",
+        "true" => "ok",
+        "false" => "bad",
+        _ => "offline",
+    }
+}
+
+/// Being offline says nothing about the key, so that keeps the last answer.
+pub fn save_key_status(status: &str) {
+    match status {
+        "ok" => {
+            state::set("sgdbKeyOk", "true");
+            // Lookups that failed with an old key are tried again.
+            let mut g = sgdb_cache().lock().unwrap_or_else(|e| e.into_inner());
+            let before = g.by_key.len();
+            g.by_key.retain(|_, e| !e.miss);
+            if g.by_key.len() != before {
+                save_sgdb_cache(&g);
+            }
+        }
+        "bad" => state::set("sgdbKeyOk", "false"),
+        "" => state::set("sgdbKeyOk", ""),
+        _ => {}
+    }
+}
+
+/// "ok", "bad" or "offline" (no answer from SteamGridDB).
+pub fn check_key(key: &str) -> &'static str {
+    let mut cmd = std::process::Command::new("curl");
+    cmd.args([
+        "-sSL",
+        "--max-time",
+        "15",
+        "-A",
+        SGDB_AGENT,
+        "-H",
+        "@-",
+        "-o",
+        "/dev/null",
+        "-w",
+        "%{http_code}",
+        "https://www.steamgriddb.com/api/v2/search/autocomplete/portal",
+    ]);
+    let (_, code, _) = util::run_capture(cmd, Some(auth_header(key).as_bytes()));
+    key_status(code.trim())
+}
+
+fn key_status(http_code: &str) -> &'static str {
+    match http_code {
+        "200" => "ok",
+        "401" | "403" => "bad",
+        _ => "offline",
+    }
+}
+
+/// Read by curl from its input: arguments are visible to every process.
+fn auth_header(key: &str) -> String {
+    format!("Authorization: Bearer {key}\n")
 }
 
 fn fetch_sgdb_cover(query: &str, steam_appid: Option<&str>) -> Option<SgdbCacheEntry> {
@@ -702,10 +766,9 @@ fn fetch_sgdb_cover(query: &str, steam_appid: Option<&str>) -> Option<SgdbCacheE
     }
 
     let result = (|| -> Option<SgdbCacheEntry> {
-        let client_agent = "loaf-fm/0.4";
         let (game_id, title) = if let Some(appid) = steam_appid {
             let url = format!("https://www.steamgriddb.com/api/v2/games/steam/{appid}");
-            let body = curl_get_json(&url, &key, client_agent)?;
+            let body = curl_get_json(&url, &key)?;
             let data = body.get("data")?;
             let id = data.get("id")?.as_i64()?.to_string();
             let name = data
@@ -719,7 +782,7 @@ fn fetch_sgdb_cover(query: &str, steam_appid: Option<&str>) -> Option<SgdbCacheE
                 "https://www.steamgriddb.com/api/v2/search/autocomplete/{}",
                 url_encode(query)
             );
-            let body = curl_get_json(&url, &key, client_agent)?;
+            let body = curl_get_json(&url, &key)?;
             let arr = body.get("data")?.as_array()?;
             // Name search is only trusted on a normalized exact title match;
             // a wrong cover is worse than the icon fallback.
@@ -740,7 +803,7 @@ fn fetch_sgdb_cover(query: &str, steam_appid: Option<&str>) -> Option<SgdbCacheE
         };
 
         let grid_url = format!("https://www.steamgriddb.com/api/v2/grids/game/{game_id}?dimensions=600x900,660x930,512x512&types=static");
-        let body = curl_get_json(&grid_url, &key, client_agent)?;
+        let body = curl_get_json(&grid_url, &key)?;
         let arr = body.get("data")?.as_array()?;
         let first = arr.first()?;
         let img_url = first.get("url").and_then(|x| x.as_str())?;
@@ -765,22 +828,14 @@ fn fetch_sgdb_cover(query: &str, steam_appid: Option<&str>) -> Option<SgdbCacheE
     Some(entry)
 }
 
-fn curl_get_json(url: &str, bearer: &str, ua: &str) -> Option<serde_json::Value> {
-    let out = std::process::Command::new("curl")
-        .args([
-            "-fsSL",
-            "-A",
-            ua,
-            "-H",
-            &format!("Authorization: Bearer {bearer}"),
-            url,
-        ])
-        .output()
-        .ok()?;
-    if !out.status.success() {
+fn curl_get_json(url: &str, key: &str) -> Option<serde_json::Value> {
+    let mut cmd = std::process::Command::new("curl");
+    cmd.args(["-fsSL", "-A", SGDB_AGENT, "-H", "@-", url]);
+    let (ok, body, _) = util::run_capture(cmd, Some(auth_header(key).as_bytes()));
+    if !ok {
         return None;
     }
-    serde_json::from_slice(&out.stdout).ok()
+    serde_json::from_str(&body).ok()
 }
 
 fn download_to_cache(url: &str, key: &str) -> Option<String> {
@@ -796,7 +851,7 @@ fn download_to_cache(url: &str, key: &str) -> Option<String> {
         return Some(dest.to_string_lossy().to_string());
     }
     let status = std::process::Command::new("curl")
-        .args(["-fsSL", "-A", "loaf-fm/0.4", "-o"])
+        .args(["-fsSL", "-A", SGDB_AGENT, "-o"])
         .arg(&dest)
         .arg(url)
         .status()
@@ -1695,6 +1750,14 @@ pub fn recent_games_json(limit: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn key_answers() {
+        assert_eq!(key_status("200"), "ok");
+        assert_eq!(key_status("401"), "bad");
+        assert_eq!(key_status("000"), "offline");
+        assert_eq!(key_status("503"), "offline");
+    }
 
     #[test]
     fn roms_go_on_shelves_per_console() {
