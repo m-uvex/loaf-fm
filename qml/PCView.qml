@@ -696,8 +696,14 @@ Item {
                         MouseArea {
                             width: Math.min(parent.width, pcNameText.contentWidth)
                             height: parent.height
-                            acceptedButtons: Qt.RightButton
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            onDoubleClicked: function (mouse) {
+                                if (mouse.button === Qt.LeftButton)
+                                    pcView.requestPcRename();
+                            }
                             onClicked: function (mouse) {
+                                if (mouse.button !== Qt.RightButton)
+                                    return;
                                 var p = mapToItem(window.contentItem, mouse.x, mouse.y);
                                 pcView.openPcMenu(p.x, p.y);
                             }
@@ -752,8 +758,9 @@ Item {
                 LoafButton {
                     id: customizeBtn
                     Layout.alignment: Qt.AlignTop
-                    text: pcView.customizing ? qsTr("Done") : qsTr("Customize")
-                    icon: pcView.customizing ? "check" : "sliders-horizontal"
+                    icon: pcView.customizing ? "check" : "paint-brush"
+                    accessibleName: pcView.customizing ? qsTr("Done") : qsTr("Customize")
+                    tooltipText: accessibleName
                     variant: pcView.customizing ? "tonal" : "outlined"
                     onClicked: pcView.isCustomizing = !pcView.isCustomizing
                 }

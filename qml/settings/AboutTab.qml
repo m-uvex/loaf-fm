@@ -427,11 +427,10 @@ ColumnLayout {
 
         Text {
             Layout.fillWidth: true
+            visible: root.contributorsLoading || root.contributors.length === 0
             text: root.contributorsLoading
                 ? qsTr("Loading contributors…")
-                : (root.contributors.length > 0
-                    ? qsTr("%n contributor(s)", "", root.contributors.length)
-                    : (root.contributorsError.length > 0 ? root.contributorsError : qsTr("No contributors listed yet.")))
+                : (root.contributorsError.length > 0 ? root.contributorsError : qsTr("No contributors listed yet."))
             color: theme.textMuted
             font.pixelSize: theme.fs(12)
             wrapMode: Text.Wrap

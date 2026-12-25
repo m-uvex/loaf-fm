@@ -202,7 +202,9 @@ Item {
                 id: nameLabel
                 Text {
                     id: gridNameLabel
-                    text: (engineModel && engineModel.is_searching_everywhere) ? (card.itemDisplayName || card.itemName) : card.itemName
+                    readonly property string shownName: (engineModel && engineModel.is_searching_everywhere) ? (card.itemDisplayName || card.itemName) : card.itemName
+                    // Qt does not break at "_" or ".", so zero-width spaces give it somewhere to.
+                    text: shownName.replace(/([_.])(?=.)/g, "$1\u200b")
                     color: card.isSelected ? theme.secondaryContainerFg : theme.textMain
                     font.pixelSize: theme.fs(11)
                     font.bold: card.itemIsDir || card.isSelected
@@ -210,7 +212,7 @@ Item {
                     font.family: theme.fontFamily
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignTop
-                    wrapMode: Text.WrapAnywhere
+                    wrapMode: Text.Wrap
                     maximumLineCount: 2
                     elide: Text.ElideRight
 
@@ -218,7 +220,7 @@ Item {
                         anchors.fill: parent
                         acceptedButtons: Qt.NoButton
                         hoverEnabled: true
-                        onEntered: if (gridNameLabel.truncated && typeof tooltip !== "undefined") tooltip.show(gridNameLabel, gridNameLabel.text)
+                        onEntered: if (gridNameLabel.truncated && typeof tooltip !== "undefined") tooltip.show(gridNameLabel, gridNameLabel.shownName)
                         onExited: if (typeof tooltip !== "undefined") tooltip.hide(gridNameLabel)
                     }
                 }
