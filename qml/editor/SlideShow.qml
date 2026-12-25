@@ -1,0 +1,270 @@
+import QtQuick
+import QtQuick.Layouts
+import app.loaf
+
+// Plays a presentation over the dimmed window. The slide grows out of its
+// place in the file view and goes back there at the end. It runs by itself
+// until someone goes through it by hand.
+Item {
+    id: root
+
+    property var office: ({ slides: [] })
+    // The file view: the show fills it.
+    property Item area: null
+    // Where the slide sits in the file view: function() -> rect in the area.
+    property var home: null
+    property int index: 0
+    property bool playing: false
+    property bool auto: true
+    property bool closing: false
+    signal ended(int index)
+
+    readonly property var slides: office.slides || []
+    readonly property real ratio: (office.slide_height || 9) / (office.slide_width || 16)
+    property int front: 0
+    readonly property var page: front === 0 ? pageA : pageB
+    readonly property var lastPage: front === 0 ? pageB : pageA
+    property var way: ({ kind: "none", dir: "l", dur: 0 })
+    property real turn: 1
+    property real grow: 0
+    property rect full: Qt.rect(0, 0, 1, 1)
+    property rect small: Qt.rect(0, 0, 1, 1)
+
+    anchors.fill: parent
+    visible: playing || grow > 0
+    z: 900
+    focus: playing
+
+    function start(i) {
+        index = i;
+        closing = false;
+        auto = true;
+        turn = 1;
+        lastPage.motion.slide = { items: [] };
+        begin(page);
+        place();
+        playing = true;
+        awake.restart();
+        shrink.stop();
+        growing.restart();
+        forceActiveFocus();
+    }
+    function begin(p) {
+        p.motion.slide = slides[index];
+        p.motion.step = 0;
+        p.motion.clock = 0;
+        run(p);
+    }
+    // Plays the current step of a slide.
+    function run(p) {
+        ticker.stop();
+        dwell.stop();
+        ticker.target = p.motion;
+        ticker.from = 0;
+        ticker.to = p.motion.length;
+        ticker.duration = Math.max(1, p.motion.length);
+        ticker.restart();
+    }
+    function stop() {
+        if (!playing || closing) return;
+        closing = true;
+        ticker.stop();
+        dwell.stop();
+        root.ended(index);
+        growing.stop();
+        shrink.restart();
+    }
+    function next(byHand) {
+        if (closing) return;
+        if (byHand) auto = false;
+        var m = page.motion;
+        if (m.step < m.count - 1) {
+            m.clock = 0;
+            m.step++;
+            run(page);
+        } else if (index < slides.length - 1) {
+            go(index + 1, false);
+        } else {
+            stop();
+        }
+    }
+    // Back to how the slide ended before, as PowerPoint does.
+    function back() {
+        if (closing) return;
+        auto = false;
+        var m = page.motion;
+        if (m.step > 0) {
+            ticker.stop();
+            dwell.stop();
+            m.step--;
+            m.clock = m.length;
+        } else if (index > 0) {
+            go(index - 1, true);
+        }
+    }
+    function go(i, finished) {
+        index = i;
+        ticker.stop();
+        turning.stop();
+        front = 1 - front;
+        way = finished ? { kind: "fade", dir: "l", dur: 200 } : (slides[i].transition || { kind: "none", dir: "l", dur: 0 });
+        turn = 0;
+        if (finished) {
+            page.motion.slide = slides[i];
+            page.motion.step = page.motion.count - 1;
+            page.motion.clock = page.motion.length;
+        } else {
+            begin(page);
+        }
+        turning.duration = way.kind === "none" || !theme.animate ? 1 : way.dur;
+        turning.restart();
+    }
+    // Follows the file view, which grows while the sidebars fold away.
+    function place() {
+        if (!area) return;
+        var w = Math.min(area.width, area.height / ratio), h = w * ratio;
+        var at = area.mapToItem(root, (area.width - w) / 2, (area.height - h) / 2);
+        full = Qt.rect(at.x, at.y, w, h);
+        var s = home ? home() : null;
+        small = s ? area.mapToItem(root, s.x, s.y, s.width, s.height) : full;
+    }
+    Timer { interval: 16; repeat: true; triggeredOnStart: true; running: root.playing && (growing.running || shrink.running); onTriggered: root.place() }
+    Connections {
+        target: root.area
+        enabled: root.playing
+        function onWidthChanged() { Qt.callLater(root.place); }
+        function onHeightChanged() { Qt.callLater(root.place); }
+    }
+
+    NumberAnimation { id: growing; target: root; property: "grow"; to: 1; duration: theme.animate ? 520 : 1; easing.type: Easing.OutQuint }
+    NumberAnimation {
+        id: shrink
+        target: root
+        property: "grow"
+        to: 0
+        duration: theme.animate ? 380 : 1
+        easing.type: Easing.InOutCubic
+        onFinished: { root.playing = false; root.closing = false; }
+    }
+    NumberAnimation { id: turning; target: root; property: "turn"; from: 0; to: 1; easing.type: Easing.InOutCubic }
+    NumberAnimation {
+        id: ticker
+        property: "clock"
+        onFinished: if (root.auto) dwell.restart()
+    }
+    onAutoChanged: if (!auto) dwell.stop(); else if (playing && !ticker.running) dwell.restart()
+    // How long a finished step stays: the slide's own time, or enough to read.
+    Timer {
+        id: dwell
+        readonly property real own: root.page.motion.slide.transition ? root.page.motion.slide.transition.after : -1
+        readonly property bool last: root.page.motion.step >= root.page.motion.count - 1
+        interval: last ? (own >= 0 ? Math.max(200, own) : 4000) : (root.page.motion.step === 0 ? 900 : 1400)
+        onTriggered: root.next(false)
+    }
+
+    Keys.onPressed: function(e) {
+        if ([Qt.Key_Right, Qt.Key_Down, Qt.Key_PageDown, Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].indexOf(e.key) >= 0) next(true);
+        else if ([Qt.Key_Left, Qt.Key_Up, Qt.Key_PageUp, Qt.Key_Backspace].indexOf(e.key) >= 0) back();
+        else if (e.key === Qt.Key_P) auto = !auto;
+        else if (e.key === Qt.Key_Escape || e.key === Qt.Key_F5) stop();
+        e.accepted = true;
+    }
+    // Loaf's own shortcuts would act on the files behind the show.
+    Keys.onShortcutOverride: function(e) { e.accepted = true; }
+
+    Rectangle { anchors.fill: parent; color: "black"; opacity: 0.86 * root.grow }
+    MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        cursorShape: awake.running || controls.hovered ? Qt.ArrowCursor : Qt.BlankCursor
+        onPositionChanged: awake.restart()
+        onClicked: function(m) { if (m.button === Qt.RightButton) root.back(); else root.next(true); }
+        onWheel: function(w) { w.accepted = true; }
+    }
+    Timer { id: awake; interval: 2200 }
+
+    component Page: Item {
+        id: pageItem
+        readonly property bool isFront: root.page === pageItem
+        property SlideMotion motion: SlideMotion {
+            slideWidth: root.office.slide_width || 1280
+            slideHeight: root.office.slide_height || 720
+        }
+        readonly property string kind: root.turn < 1 ? root.way.kind : "none"
+        readonly property real t: root.turn
+        readonly property real dx: root.way.dir === "r" ? -1 : (root.way.dir === "l" ? 1 : 0)
+        readonly property real dy: root.way.dir === "d" ? -1 : (root.way.dir === "u" ? 1 : 0)
+        readonly property real off: isFront ? (kind === "push" || kind === "cover" ? 1 - t : 0) : (kind === "push" || kind === "pull" ? -t : 0)
+        readonly property bool wipes: isFront && kind === "wipe"
+        // A pulled slide uncovers the new one; any other goes below it.
+        z: isFront === (kind !== "pull") ? 1 : 0
+        visible: isFront || t < 1
+        width: wipes && dx !== 0 ? stage.width * t : stage.width
+        height: wipes && dy !== 0 ? stage.height * t : stage.height
+        x: wipes && dx > 0 ? stage.width - width : off * dx * stage.width
+        y: wipes && dy > 0 ? stage.height - height : off * dy * stage.height
+        clip: wipes
+        opacity: isFront && (kind === "fade" || kind === "zoom") ? t : 1
+        scale: isFront && kind === "zoom" ? 0.82 + 0.18 * t : 1
+        OfficeSlide {
+            x: pageItem.wipes ? -pageItem.x : 0
+            y: pageItem.wipes ? -pageItem.y : 0
+            width: stage.width
+            height: stage.height
+            slide: pageItem.motion.slide
+            motion: pageItem.motion
+            baseWidth: root.office.slide_width || 1280
+        }
+    }
+
+    Item {
+        id: stage
+        x: root.small.x + (root.full.x - root.small.x) * root.grow
+        y: root.small.y + (root.full.y - root.small.y) * root.grow
+        width: root.small.width + (root.full.width - root.small.width) * root.grow
+        height: root.small.height + (root.full.height - root.small.height) * root.grow
+        clip: true
+        Page { id: pageA }
+        Page { id: pageB }
+    }
+
+    // Controls, out of the way until the mouse moves.
+    Rectangle {
+        id: controls
+        readonly property bool hovered: controlsHover.hovered
+        readonly property bool open: root.grow > 0.9 && (awake.running || hovered)
+        anchors.horizontalCenter: stage.horizontalCenter
+        y: root.full.y + root.full.height - height - 18 + (open ? 0 : 24)
+        opacity: open ? 1 : 0
+        visible: opacity > 0
+        width: buttons.implicitWidth + 16
+        height: 52
+        radius: 26
+        color: theme.surfaceContainerHigh
+        border.width: 1
+        border.color: theme.outlineAlpha(theme.outlineVariant)
+        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180 } }
+        Behavior on y { enabled: theme.animate && root.grow === 1; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+        HoverHandler { id: controlsHover }
+        MouseArea { anchors.fill: parent }
+        RowLayout {
+            id: buttons
+            anchors.centerIn: parent
+            spacing: 2
+            TopIconButton { iconName: "caret-left"; accessibleName: qsTr("Back"); enabled: root.index > 0 || root.page.motion.step > 0; onClicked: root.back() }
+            TopIconButton { iconName: root.auto ? "pause" : "play"; accessibleName: root.auto ? qsTr("Go Through by Hand") : qsTr("Play by Itself"); onClicked: root.auto = !root.auto }
+            TopIconButton { iconName: "caret-right"; accessibleName: qsTr("Next"); onClicked: root.next(true) }
+            Text {
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
+                text: (root.index + 1) + " / " + root.slides.length
+                color: theme.textMain
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fs(13)
+                font.weight: Font.DemiBold
+            }
+            TopIconButton { iconName: "x"; accessibleName: qsTr("Stop"); onClicked: root.stop() }
+        }
+    }
+}

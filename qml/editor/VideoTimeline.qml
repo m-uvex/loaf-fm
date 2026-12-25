@@ -45,7 +45,7 @@ Rectangle {
 
     function lengthOf(i) {
         var c = clips[i];
-        return !c ? 0 : (i === trimIndex && !trimLeft ? liveEnd - liveStart : c.end - c.start);
+        return !c ? 0 : (i === trimIndex && !trimLeft ? liveEnd - liveStart : c.end - c.start) / c.speed;
     }
     // Left edge of a clip, with the clip being dragged already in its new place.
     function slotX(i) {
@@ -77,7 +77,7 @@ Rectangle {
     function cuts() {
         var t = 0, list = [0];
         for (var i = 0; i < clips.length; ++i)
-            list.push(t += clips[i].end - clips[i].start);
+            list.push(t += editor.lengthOf(clips[i]));
         return list;
     }
 
@@ -123,16 +123,16 @@ Rectangle {
         liveEnd = clips[i].end;
         trimLeft = left;
         trimIndex = i;
-        grab = viewX + strip.contentX - (left ? slotX(i) : slotX(i) + (liveEnd - liveStart) * px);
+        grab = viewX + strip.contentX - (left ? slotX(i) : slotX(i) + lengthOf(i) * px);
     }
     function moveTrim(viewX) {
         var c = clips[trimIndex], at = editor.offsetOf(trimIndex);
         var t = snapped(timeAt(viewX + strip.contentX - grab), [editor.tpos]);
         // Timeline time of the edge, turned into a time in the source.
         if (trimLeft)
-            liveStart = Math.max(0, Math.min(c.end - editor.minClip, c.start + t - at));
+            liveStart = Math.max(0, Math.min(c.end - editor.minClip, c.start + (t - at) * c.speed));
         else
-            liveEnd = Math.min(editor.duration, Math.max(c.start + editor.minClip, c.start + t - at));
+            liveEnd = Math.min(editor.duration, Math.max(c.start + editor.minClip, c.start + (t - at) * c.speed));
         editor.showFrame(trimLeft ? liveStart : liveEnd - 40);
     }
     function endTrim() {
@@ -230,7 +230,7 @@ Rectangle {
         var was = {};
         for (var i = 0; i < clips.length; ++i) {
             var c = clips[i];
-            was[c.id] = { x: slotX(i), from: c.start, to: c.end, volume: c.volume };
+            was[c.id] = { x: slotX(i), from: c.start, to: c.end, volume: c.volume, speed: c.speed, cropped: !!c.crop };
         }
         before = was;
     }
@@ -293,7 +293,10 @@ Rectangle {
     function clipMenu(i, time) {
         var e = editor, c = clips[i], under = e.clipAt(e.tpos).index === i;
         var volume = function(v) {
-            return { text: Math.round(v * 100) + "%", checkable: true, checked: c.volume === v, action: function() { e.setClipVolume(i, v); } };
+            return { text: Math.round(v * 100) + "%", checkable: true, checked: c.volume === v, action: function() { e.setVolume(i, v, true); } };
+        };
+        var speed = function(v) {
+            return { text: e.speedText(v), checkable: true, checked: c.speed === v, action: function() { e.setSpeed(i, v, true); } };
         };
         var items = [
             { text: qsTr("Split Here"), icon: "scissors", enabled: e.canSplit(time), action: function() { e.split(time); } },
@@ -306,9 +309,14 @@ Rectangle {
         ];
         if (e.probe.has_audio !== false) {
             items.push({ text: c.volume === 0 ? qsTr("Unmute") : qsTr("Mute"), icon: c.volume === 0 ? "speaker-high" : "speaker-x", separatorBefore: true,
-                action: function() { e.setClipVolume(i, c.volume === 0 ? 1 : 0); } });
+                action: function() { e.setVolume(i, c.volume === 0 ? 1 : 0, true); } });
             items.push({ text: qsTr("Volume"), icon: "speaker-high", submenu: [0.25, 0.5, 0.75, 1, 1.5, 2].map(volume) });
         }
+        items.push({ text: qsTr("Speed"), icon: "gauge", submenu: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 4].map(speed) });
+        if (e.probe.width > 0)
+            items.push({ text: qsTr("Crop…"), icon: "crop", shortcut: "C", action: function() { e.beginCrop(i); } });
+        if (e.changed(c))
+            items.push({ text: qsTr("Reset Clip"), icon: "arrow-u-up-left", action: function() { e.resetClip(i); } });
         items.push({ text: qsTr("Delete Clip"), icon: "trash", shortcut: "Del", danger: true, separatorBefore: true, action: function() { e.removeClip(i); } });
         return items;
     }
@@ -436,21 +444,25 @@ Rectangle {
                 id: clipItem
                 required property int index
                 required property int cid
-                readonly property var clip: root.clips[index] || { start: 0, end: 0, volume: 1 }
+                readonly property var clip: root.clips[index] || { start: 0, end: 0, volume: 1, speed: 1, crop: null }
                 readonly property bool sel: root.editor.selected === index
                 readonly property bool dragged: root.dragIndex === index
                 readonly property bool trimming: root.trimIndex === index
                 property real from: trimming ? root.liveStart : clip.start
                 property real to: trimming ? root.liveEnd : clip.end
+                property real speed: clip.speed
+                // Pixels per millisecond of the source.
+                readonly property real px: root.px / speed
+                Behavior on speed { enabled: theme.animate && root.settling; NumberAnimation { duration: 260; easing.type: Easing.OutQuint } }
                 Behavior on from { enabled: theme.animate && root.settling && !clipItem.trimming; NumberAnimation { duration: 260; easing.type: Easing.OutQuint } }
                 Behavior on to { enabled: theme.animate && root.settling && !clipItem.trimming; NumberAnimation { duration: 260; easing.type: Easing.OutQuint } }
 
                 // While the left edge is trimmed the right one stays still;
                 // the gap closes on release.
-                x: dragged ? root.dragX : root.slotX(index) + (trimming ? (from - clip.start) * root.px : 0)
+                x: dragged ? root.dragX : root.slotX(index) + (trimming ? (from - clip.start) * px : 0)
                 y: root.trackY
                 z: dragged ? 10 : (sel || trimming ? 2 : 1)
-                width: Math.max(4, (to - from) * root.px - 2)
+                width: Math.max(4, (to - from) * px - 2)
                 height: root.trackHeight
                 scale: dragged ? 1.04 : 1
                 opacity: dragged ? 0.92 : 1
@@ -469,10 +481,12 @@ Rectangle {
                     anchors.fill: parent
                     editor: root.editor
                     frames: root.frames
-                    px: root.px
+                    px: clipItem.px
                     from: clipItem.from
                     to: clipItem.to
                     volume: clipItem.clip.volume
+                    speed: clipItem.clip.speed
+                    cropped: !!clipItem.clip.crop
                     trimming: clipItem.trimming
                     hiddenLeft: Math.max(0, strip.contentX - clipItem.x)
                     viewWidth: strip.width
@@ -580,14 +594,16 @@ Rectangle {
                 required property int index
                 editor: root.editor
                 frames: root.frames
-                px: root.px
+                px: root.px / speed
                 from: model.from
                 to: model.to
                 volume: model.volume
+                speed: model.speed
+                cropped: model.cropped
                 x: model.x
                 y: root.trackY
                 z: 5
-                width: Math.max(4, (to - from) * root.px - 2)
+                width: Math.max(4, (to - from) * px - 2)
                 height: root.trackHeight
                 hiddenLeft: Math.max(0, strip.contentX - x)
                 viewWidth: strip.width

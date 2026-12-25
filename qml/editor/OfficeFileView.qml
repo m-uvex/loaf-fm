@@ -16,6 +16,17 @@ Item {
     function focusEditor() { view.focusView(); }
     function save() { return true; }
     function reload() { view.load(); }
+    // Loaf's sidebar and the slides on the side fold away for the show.
+    function play() {
+        if (view.kind !== "slides" || view.presenting) return;
+        var from = view.current - 1;
+        window.playSlides(view.office, from, root, function() {
+            var r = view.slideRect(), at = r ? view.mapToItem(root, r.x, r.y) : null;
+            return at ? Qt.rect(at.x, at.y, r.width, r.height) : null;
+        }, function(index) { view.presenting = false; view.jumpTo(index); }, root.focusEditor);
+        view.presenting = true;
+    }
+    readonly property bool canPlay: view.kind === "slides"
 
     Shortcut { enabled: root.active; sequences: [StandardKey.ZoomIn, "Ctrl+="]; onActivated: view.zoomBy(1.25) }
     Shortcut { enabled: root.active; sequence: StandardKey.ZoomOut; onActivated: view.zoomBy(0.8) }
@@ -44,6 +55,12 @@ Item {
                     : (view.kind === "sheet" ? qsTr("%n sheet(s)", "", view.count) : qsTr("Document"));
                 return view.office.truncated ? s + " · " + qsTr("Large file, only the first part is shown") : s;
             }
+            TopIconButton {
+                visible: view.hasSidebar
+                iconName: "sidebar-simple"
+                accessibleName: view.sidebar ? qsTr("Hide Slides") : qsTr("Show Slides")
+                onClicked: view.sidebar = !view.sidebar
+            }
             ZoomGroup {
                 zoom: view.zoom
                 onZoomOut: view.zoomBy(0.8)
@@ -51,6 +68,7 @@ Item {
                 onReset: view.zoomBy(1 / view.zoom)
             }
             LoafButton { text: qsTr("Edit in Another App"); icon: "arrow-square-out"; variant: "tonal"; onClicked: core.open_outside(root.path) }
+            LoafButton { visible: view.kind === "slides"; text: qsTr("Play"); icon: "play"; variant: "filled"; onClicked: root.play() }
         }
 
         Rectangle {

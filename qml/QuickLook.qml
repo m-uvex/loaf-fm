@@ -166,7 +166,8 @@ LoafPopup {
     }
     function resetZoom() { zoomBy(1 / zoom); }
     onSourcePathChanged: zoom = 1
-    property int documentPageMode: 1
+    property int documentPagesAcross: 1 // as chosen
+    readonly property int documentPageMode: (info.page_count || 0) > 1 ? documentPagesAcross : 1
     property int docTick: 0
     property real docPageAspect: 0.707
     property bool docAspectLocked: false
@@ -1236,7 +1237,7 @@ LoafPopup {
             }
 
             LoafSegmented {
-                visible: quickLook.isDocument
+                visible: quickLook.isDocument && (quickLook.info.page_count || 0) > 1
                 Layout.alignment: Qt.AlignVCenter
                 Layout.preferredWidth: 96
                 Layout.maximumWidth: 96
@@ -1246,7 +1247,7 @@ LoafPopup {
                 iconOnly: true
                 options: [{ value: 1, label: qsTr("Single page"), icon: "file-text" }, { value: 2, label: qsTr("Two pages"), icon: "book-open" }]
                 value: quickLook.documentPageMode
-                onSelected: function(v) { quickLook.documentPageMode = v; }
+                onSelected: function(v) { quickLook.documentPagesAcross = v; }
             }
 
             Item {

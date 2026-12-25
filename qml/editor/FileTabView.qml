@@ -24,6 +24,12 @@ Item {
     function save(force) { return view.item ? view.item.save(force) : true; }
     // Throws away unsaved edits (reloads from disk).
     function discardChanges() { if (view.item && view.item.reload) view.item.reload(); }
+    // F5. Slides start their show, as in other office apps. A file with
+    // unsaved edits is left alone.
+    function refresh() {
+        if (view.item && view.item.play && view.item.canPlay) view.item.play();
+        else if (!dirty) discardChanges();
+    }
     function focusEditor() { if (view.item) view.item.focusEditor(); }
 
     Component.onCompleted: open()

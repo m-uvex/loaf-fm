@@ -4,6 +4,7 @@ use serde::Serialize;
 use std::collections::HashMap;
 
 use super::html::{self, Look, Para};
+use super::motion::{self, Effect, Transition};
 use super::xml::Node;
 use super::{Office, Package, Rel};
 
@@ -14,11 +15,16 @@ pub struct Slide {
     pub back2: String,
     pub picture: String,
     pub items: Vec<Item>,
+    pub transition: Transition,
+    pub effects: Vec<Effect>,
 }
 
 /// One thing on a slide, in pixels from the slide's top left.
 #[derive(Serialize, Default, Debug, Clone)]
 pub struct Item {
+    /// Its shape and the groups around it, which animations refer to.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ids: Vec<i64>,
     pub x: f64,
     pub y: f64,
     pub w: f64,
@@ -479,6 +485,7 @@ impl Ctx<'_> {
             if !own && placeholder(k).is_some() {
                 continue;
             }
+            let first = out.len();
             match k.tag() {
                 "sp" | "cxnSp" => self.shape(k, rels, place, out),
                 "pic" => {
@@ -516,6 +523,14 @@ impl Ctx<'_> {
                     }
                 }
                 _ => {}
+            }
+            let id = k
+                .kids
+                .iter()
+                .find_map(|n| n.kid("cNvPr"))
+                .and_then(|n| n.num("id"));
+            if let Some(id) = id.filter(|_| own) {
+                out[first..].iter_mut().for_each(|i| i.ids.push(id as i64));
             }
         }
     }
@@ -1157,6 +1172,8 @@ pub fn read(pack: &Package) -> Result<Office, String> {
         if let Some(t) = tree(&slide.x) {
             ctx.shapes(t, &slide.rels, Place::WHOLE, true, &mut s.items);
         }
+        s.transition = motion::transition(&slide.x);
+        s.effects = motion::effects(&slide.x);
         out.slides.push(s);
     }
     if out.slides.is_empty() {

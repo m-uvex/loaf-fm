@@ -84,7 +84,7 @@ fn word_styles_lists_and_tables() {
     assert_eq!(o.pages.len(), 2);
     let p = &o.pages[0];
     assert!(
-        p.contains("font-weight:600;font-size:32px;\">Title &lt;1&gt;"),
+        p.contains("font-weight:700;font-size:32px;\">Title &lt;1&gt;"),
         "{p}"
     );
     assert!(
@@ -165,6 +165,67 @@ fn powerpoint_inherits_from_the_layout() {
 }
 
 #[test]
+fn powerpoint_animations_and_transitions() {
+    let effect = |class: &str, id: u8, sub: u8, node: &str, target: &str, inner: &str| {
+        format!(
+            r#"<p:par><p:cTn presetID="{id}" presetClass="{class}" presetSubtype="{sub}" nodeType="{node}"><p:stCondLst><p:cond delay="100"/></p:stCondLst><p:childTnLst><p:anim><p:cBhvr><p:cTn dur="500"/><p:tgtEl><p:spTgt spid="7">{target}</p:spTgt></p:tgtEl></p:cBhvr></p:anim>{inner}</p:childTnLst></p:cTn></p:par>"#
+        )
+    };
+    let slide = format!(
+        r#"<p:sld><p:cSld><p:spTree><p:grpSp><p:nvGrpSpPr><p:cNvPr id="7" name="g"/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="8" name="s"/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="952500" cy="952500"/></a:xfrm><a:prstGeom prst="rect"/><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></p:spPr></p:sp></p:grpSp></p:spTree></p:cSld>
+        <mc:AlternateContent><mc:Choice><p:transition spd="slow" p14:dur="800" advTm="3000"><p:push dir="u"/></p:transition></mc:Choice><mc:Fallback><p:transition><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>
+        <p:timing><p:tnLst><p:par><p:cTn nodeType="tmRoot"><p:childTnLst><p:seq><p:cTn nodeType="mainSeq"><p:childTnLst>{}{}{}</p:childTnLst></p:cTn></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing></p:sld>"#,
+        effect("entr", 2, 8, "clickEffect", "", ""),
+        effect(
+            "entr",
+            10,
+            0,
+            "afterEffect",
+            r#"<p:txEl><p:pRg st="1" end="2"/></p:txEl>"#,
+            ""
+        ),
+        effect(
+            "path",
+            0,
+            0,
+            "withEffect",
+            "",
+            r#"<p:animMotion path="M 0 0 L 0.25 -0.1 E"/>"#
+        ),
+    );
+    let o = read_parts(&[
+        (
+            "ppt/presentation.xml",
+            r#"<p:presentation><p:sldIdLst><p:sldId id="256" r:id="r1"/></p:sldIdLst><p:sldSz cx="9144000" cy="5143500"/></p:presentation>"#,
+        ),
+        (
+            "ppt/_rels/presentation.xml.rels",
+            r#"<R><Relationship Id="r1" Type="x/slide" Target="slides/s1.xml"/></R>"#,
+        ),
+        ("ppt/slides/s1.xml", &slide),
+    ]);
+    let s = &o.slides[0];
+    assert_eq!(s.items[0].ids, [8, 7]);
+    let t = &s.transition;
+    assert_eq!(
+        (t.kind, t.dir.as_str(), t.dur, t.after),
+        ("push", "u", 800.0, 3000.0)
+    );
+    let e = &s.effects;
+    assert_eq!(e.len(), 3);
+    assert_eq!((e[0].class, e[0].kind, e[0].start), ("in", "fly", "click"));
+    assert_eq!(
+        (e[0].shape, e[0].from, e[0].delay, e[0].dur),
+        (7, 8, 100.0, 500.0)
+    );
+    assert_eq!(
+        (e[1].kind, e[1].start, e[1].lines),
+        ("fade", "after", Some([1, 2]))
+    );
+    assert_eq!((e[2].class, e[2].to), ("move", [0.25, -0.1]));
+}
+
+#[test]
 fn opendocument_text_and_sheets() {
     let o = read_parts(&[(
         "content.xml",
@@ -172,7 +233,7 @@ fn opendocument_text_and_sheets() {
         <office:body><office:text><text:p>a<text:s text:c="2"/><text:span text:style-name="T1">b</text:span></text:p><text:list><text:list-item><text:p>item</text:p></text:list-item></text:list></office:text></office:body></office:document-content>"##,
     )]);
     assert!(
-        o.pages[0].contains("font-weight:600;color:#ff0000;\">b"),
+        o.pages[0].contains("font-weight:700;color:#ff0000;\">b"),
         "{}",
         o.pages[0]
     );

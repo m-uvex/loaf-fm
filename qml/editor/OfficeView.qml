@@ -12,6 +12,9 @@ Item {
     property bool compact: false
     // Shortcuts only work in the front tab.
     property bool active: true
+    // The slides on the side, and the show that hides them for a while.
+    property bool sidebar: true
+    property bool presenting: false
     property real zoom: 1
     property var office: ({})
     property bool loading: false
@@ -53,6 +56,11 @@ Item {
         v.contentY = v.originY + Math.max(0, Math.min(v.contentHeight - v.height, y));
     }
     function focusView() { if (view.item) view.item.forceActiveFocus(); }
+
+    readonly property bool hasSidebar: kind === "slides" && !!view.item && view.item.roomy
+    // Where the current slide is drawn, and how to bring another one there.
+    function slideRect() { return view.item && view.item.slideRect ? view.item.slideRect() : null; }
+    function jumpTo(i) { if (view.item && view.item.jump) view.item.jump(i); }
 
     Loader {
         id: view
@@ -137,16 +145,46 @@ Item {
                 return i >= 0 ? i : Math.max(0, slides.indexAt(slides.contentWidth / 2, slides.contentY + slides.height / 2 - slides.spacing - 1));
             }
             readonly property real ratio: root.office.slide_height / root.office.slide_width
-            readonly property bool strip: !root.compact && width > 820 && slides.count > 1
+            readonly property bool roomy: !root.compact && width > 820 && slides.count > 1
+            readonly property bool strip: roomy && root.sidebar && !root.presenting
+            // 0 to 1: how far the sidebar is out.
+            property real side: 0
+            // The slide that stays in view while the sidebar moves.
+            property int held: 0
+            property int goal: 0
+            onStripChanged: { held = scroll.running ? goal : current; sliding.to = strip ? 1 : 0; sliding.restart(); }
+            Component.onCompleted: if (strip) sliding.restart()
+            NumberAnimation { id: sliding; target: deck; property: "side"; to: 1; duration: theme.animate ? 380 : 1; easing.type: Easing.OutQuint }
+
             function show(i) {
-                i = Math.max(0, Math.min(slides.count - 1, i));
-                slides.positionViewAtIndex(i, ListView.Center);
+                goal = Math.max(0, Math.min(slides.count - 1, i));
+                scroll.stop();
+                var from = slides.contentY;
+                slides.positionViewAtIndex(goal, ListView.Center);
+                if (!theme.animate) return;
+                scroll.to = slides.contentY;
+                slides.contentY = from;
+                scroll.restart();
             }
-            onCurrentChanged: thumbs.positionViewAtIndex(current, ListView.Contain)
+            function jump(i) {
+                scroll.stop();
+                held = goal = Math.max(0, Math.min(slides.count - 1, i));
+                slides.positionViewAtIndex(goal, ListView.Center);
+            }
+            function step(by) { show((scroll.running ? goal : current) + by); }
+            function slideRect() {
+                var i = sliding.running ? held : current, item = slides.itemAtIndex(i);
+                if (!item) return null;
+                var w = slides.slideWidth;
+                return Qt.rect(slides.x + item.x - slides.contentX + (item.width - w) / 2, item.y - slides.contentY, w, item.height);
+            }
+            NumberAnimation { id: scroll; target: slides; property: "contentY"; duration: 380; easing.type: Easing.OutQuint }
 
             ListView {
                 id: thumbs
-                visible: deck.strip
+                visible: deck.side > 0
+                x: -184 * (1 - deck.side)
+                opacity: deck.side
                 width: 172
                 height: parent.height
                 clip: true
@@ -154,13 +192,21 @@ Item {
                 topMargin: 14
                 bottomMargin: 14
                 boundsBehavior: Flickable.StopAtBounds
-                model: deck.strip ? root.office.slides : []
+                model: deck.roomy ? root.office.slides : []
                 ScrollBar.vertical: ScrollBar {}
+                // Glides from slide to slide.
+                currentIndex: scroll.running ? deck.goal : deck.current
+                highlightMoveDuration: theme.animate ? 320 : 0
+                highlightMoveVelocity: -1
+                highlight: Item {
+                    z: 2
+                    Rectangle { x: 32; width: 140; height: parent.height; radius: 10; color: "transparent"; border.width: 3; border.color: theme.primary }
+                }
                 delegate: Item {
                     id: thumb
                     required property var modelData
                     required property int index
-                    readonly property bool here: deck.current === index
+                    readonly property bool here: ListView.isCurrentItem
                     width: thumbs.width
                     height: 136 * deck.ratio + 8
                     Text {
@@ -172,6 +218,7 @@ Item {
                         font.family: theme.fontFamily
                         font.pixelSize: theme.fs(11)
                         font.weight: thumb.here ? Font.Bold : Font.Normal
+                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: 200 } }
                     }
                     Rectangle {
                         x: 32
@@ -179,8 +226,10 @@ Item {
                         height: parent.height
                         radius: 10
                         color: "transparent"
-                        border.width: thumb.here ? 2 : (thumbMouse.containsMouse ? 1 : 0)
-                        border.color: thumb.here ? theme.primary : theme.outline
+                        border.width: !thumb.here && thumbMouse.containsMouse ? 1 : 0
+                        border.color: theme.outline
+                        scale: thumbMouse.pressed ? 0.94 : (thumbMouse.containsMouse && !thumb.here ? 1.03 : 1)
+                        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                         OfficeSlide {
                             anchors.centerIn: parent
                             width: 132
@@ -197,7 +246,10 @@ Item {
             ListView {
                 id: slides
                 anchors.fill: parent
-                anchors.leftMargin: deck.strip ? 184 : 0
+                anchors.leftMargin: 184 * deck.side
+                opacity: root.presenting ? 0 : 1
+                onSlideWidthChanged: if (sliding.running) positionViewAtIndex(deck.held, ListView.Center)
+                onMovementStarted: scroll.stop()
                 focus: true
                 clip: true
                 spacing: 16
@@ -213,8 +265,8 @@ Item {
                 ScrollBar.vertical: ScrollBar {}
                 ScrollBar.horizontal: ScrollBar { policy: slides.contentWidth > slides.width + 1 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
                 Keys.onPressed: function(e) {
-                    if ([Qt.Key_Right, Qt.Key_Down, Qt.Key_PageDown, Qt.Key_Space].indexOf(e.key) >= 0) deck.show(deck.current + 1);
-                    else if ([Qt.Key_Left, Qt.Key_Up, Qt.Key_PageUp].indexOf(e.key) >= 0) deck.show(deck.current - 1);
+                    if ([Qt.Key_Right, Qt.Key_Down, Qt.Key_PageDown, Qt.Key_Space].indexOf(e.key) >= 0) deck.step(1);
+                    else if ([Qt.Key_Left, Qt.Key_Up, Qt.Key_PageUp].indexOf(e.key) >= 0) deck.step(-1);
                     else if (e.key === Qt.Key_Home) deck.show(0);
                     else if (e.key === Qt.Key_End) deck.show(slides.count - 1);
                     else return;

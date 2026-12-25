@@ -6,6 +6,7 @@
 
 mod docx;
 mod html;
+mod motion;
 mod odf;
 mod pptx;
 mod rtf;

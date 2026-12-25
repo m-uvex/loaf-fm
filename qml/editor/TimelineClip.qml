@@ -1,18 +1,22 @@
 import QtQuick
 import app.loaf
 
-// What a clip on the timeline looks like: its frames, sound and volume.
+// What a clip on the timeline looks like: its frames, its sound and what was
+// changed about it.
 Rectangle {
     id: body
 
     property var editor: null
     // Address of every frame that is loaded already.
     property var frames: []
+    // Pixels per millisecond of the source.
     property real px: 0.05
     // Piece of the source shown, in milliseconds.
     property real from: 0
     property real to: 0
     property real volume: 1
+    property real speed: 1
+    property bool cropped: false
     property bool trimming: false
     // How far this clip starts left of the view, and how wide the view is.
     property real hiddenLeft: 0
@@ -65,7 +69,11 @@ Rectangle {
         }
     }
     Rectangle {
-        visible: body.width > 70 && (body.volume !== 1 || body.trimming)
+        readonly property string label: body.trimming ? body.editor.fmt((body.to - body.from) / body.speed)
+            : [body.volume === 0 ? qsTr("Muted") : (body.volume !== 1 ? Math.round(body.volume * 100) + "%" : ""),
+               body.speed !== 1 ? body.editor.speedText(body.speed) : "",
+               body.cropped ? qsTr("Cropped") : ""].filter(function(s) { return s.length > 0; }).join(" · ")
+        visible: label.length > 0 && body.width > tag.implicitWidth + 40
         x: 18
         y: 6
         width: tag.implicitWidth + 14
@@ -75,8 +83,7 @@ Rectangle {
         Text {
             id: tag
             anchors.centerIn: parent
-            text: body.trimming ? body.editor.fmt(body.to - body.from)
-                : (body.volume === 0 ? qsTr("Muted") : Math.round(body.volume * 100) + "%")
+            text: parent.label
             color: theme.textMain
             font.family: theme.fontFamily
             font.pixelSize: theme.fs(10)

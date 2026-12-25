@@ -1,6 +1,6 @@
 //! Light video editing for the video tab: probing, timeline thumbnails and
-//! exporting an edited cut (clips in any order, each with its own volume)
-//! through ffmpeg. The original file is never changed.
+//! exporting an edited cut (clips in any order, each with its own volume,
+//! speed and crop) through ffmpeg. The original file is never changed.
 
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -18,6 +18,8 @@ pub struct Probe {
     pub has_audio: bool,
     pub width: u32,
     pub height: u32,
+    /// Frames per second as ffmpeg writes it, like "30000/1001".
+    pub fps: String,
     /// ffmpeg is there, so the edit can be exported.
     pub can_export: bool,
 }
@@ -29,6 +31,29 @@ pub struct Clip {
     pub end: f64,
     #[serde(default = "one")]
     pub volume: f64,
+    #[serde(default = "one")]
+    pub speed: f64,
+    /// The part of the picture that is kept: x, y, width, height, as
+    /// fractions of the frame.
+    #[serde(default)]
+    pub crop: Option<[f64; 4]>,
+}
+
+impl Clip {
+    fn speed(&self) -> f64 {
+        if self.speed.is_finite() && self.speed > 0.0 {
+            self.speed.clamp(0.1, 10.0)
+        } else {
+            1.0
+        }
+    }
+
+    fn crop(&self) -> Option<[f64; 4]> {
+        let [x, y, w, h] = self.crop?;
+        let (x, y) = (x.clamp(0.0, 0.98), y.clamp(0.0, 0.98));
+        let (w, h) = (w.clamp(0.02, 1.0 - x), h.clamp(0.02, 1.0 - y));
+        (w < 0.9995 || h < 0.9995).then_some([x, y, w, h])
+    }
 }
 
 fn one() -> f64 {
@@ -49,7 +74,7 @@ pub fn probe(path: &Path) -> Probe {
         "-v",
         "error",
         "-show_entries",
-        "format=duration:stream=codec_type,width,height",
+        "format=duration:stream=codec_type,width,height,r_frame_rate:stream_side_data=rotation",
         "-of",
         "json",
     ])
@@ -71,6 +96,16 @@ pub fn probe(path: &Path) -> Probe {
             Some("video") if out.width == 0 => {
                 out.width = s["width"].as_u64().unwrap_or(0) as u32;
                 out.height = s["height"].as_u64().unwrap_or(0) as u32;
+                out.fps = s["r_frame_rate"].as_str().unwrap_or("").to_string();
+                // Phones store upright videos on their side.
+                let turned = s["side_data_list"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .find_map(|d| d["rotation"].as_f64());
+                if turned.is_some_and(|r| (r.abs() % 180.0 - 90.0).abs() < 1.0) {
+                    std::mem::swap(&mut out.width, &mut out.height);
+                }
             }
             _ => {}
         }
@@ -204,23 +239,71 @@ pub fn waveform(path: &Path, color: &str) -> PathBuf {
     target
 }
 
-/// The ffmpeg filter graph that cuts, reorders and joins the clips.
-pub fn filter_graph(clips: &[Clip], has_video: bool, has_audio: bool) -> String {
+/// What `filter_graph` needs to know about the source.
+#[derive(Default, Clone)]
+pub struct Source {
+    pub video: bool,
+    pub audio: bool,
+    pub width: u32,
+    pub height: u32,
+    pub fps: String,
+}
+
+/// The ffmpeg filter graph that cuts, crops, speeds up, reorders and joins
+/// the clips.
+pub fn filter_graph(clips: &[Clip], src: &Source) -> String {
+    let (has_video, has_audio) = (src.video, src.audio);
     let mut parts = Vec::new();
     let mut joins = String::new();
+    // Joined clips must be the same size. When all are cropped the same way
+    // the video takes that shape, otherwise they fit into the full frame.
+    let cropped = clips.iter().any(|c| c.crop().is_some());
+    let alike = clips.windows(2).all(|p| p[0].crop() == p[1].crop());
+    let even = |v: u32| (v / 2).max(1) * 2;
+    let (fw, fh) = (even(src.width), even(src.height));
+    let retimed = clips.iter().any(|c| c.speed() != 1.0);
     for (i, c) in clips.iter().enumerate() {
         let (s, e) = (c.start / 1000.0, c.end / 1000.0);
+        let speed = c.speed();
         if has_video {
-            parts.push(format!(
-                "[0:v]trim=start={s:.3}:end={e:.3},setpts=PTS-STARTPTS[v{i}]"
-            ));
+            let pts = if speed == 1.0 {
+                "PTS-STARTPTS".to_string()
+            } else {
+                format!("(PTS-STARTPTS)/{speed:.4}")
+            };
+            let mut f = format!("[0:v]trim=start={s:.3}:end={e:.3},setpts={pts}");
+            // Faster clips would carry extra frames, slower ones too few.
+            if retimed && src.fps.contains('/') && !src.fps.starts_with('0') {
+                f.push_str(&format!(",fps={}", src.fps));
+            }
+            if let Some([x, y, w, h]) = c.crop() {
+                f.push_str(&format!(
+                    ",crop=w=max(2\\,trunc(iw*{w:.5}/2)*2):h=max(2\\,trunc(ih*{h:.5}/2)*2):x=iw*{x:.5}:y=ih*{y:.5}"
+                ));
+            }
+            if cropped && !alike && src.width > 0 {
+                f.push_str(&format!(
+                    ",scale={fw}:{fh}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={fw}:{fh}:(ow-iw)/2:(oh-ih)/2"
+                ));
+            }
+            if cropped {
+                f.push_str(",setsar=1");
+            }
+            parts.push(format!("{f}[v{i}]"));
             joins.push_str(&format!("[v{i}]"));
         }
         if has_audio {
-            parts.push(format!(
-                "[0:a]atrim=start={s:.3}:end={e:.3},asetpts=PTS-STARTPTS,volume={:.3}[a{i}]",
-                c.volume.clamp(0.0, 4.0)
-            ));
+            let mut f = format!("[0:a]atrim=start={s:.3}:end={e:.3},asetpts=PTS-STARTPTS");
+            // One atempo goes down to half speed; slower ones are chained.
+            let mut left = speed;
+            while left < 0.5 {
+                f.push_str(",atempo=0.5");
+                left /= 0.5;
+            }
+            if (left - 1.0).abs() > 1e-6 {
+                f.push_str(&format!(",atempo={left:.4}"));
+            }
+            parts.push(format!("{f},volume={:.3}[a{i}]", c.volume.clamp(0.0, 4.0)));
             joins.push_str(&format!("[a{i}]"));
         }
     }
@@ -237,8 +320,12 @@ pub fn filter_graph(clips: &[Clip], has_video: bool, has_audio: bool) -> String 
     parts.join(";")
 }
 
+/// Length of the edited video.
 pub fn total_ms(clips: &[Clip]) -> f64 {
-    clips.iter().map(|c| (c.end - c.start).max(0.0)).sum()
+    clips
+        .iter()
+        .map(|c| (c.end - c.start).max(0.0) / c.speed())
+        .sum()
 }
 
 /// Runs the export. `progress(done_ms)` is called as ffmpeg goes;
@@ -262,7 +349,16 @@ pub fn export(
     cmd.args(["-v", "error", "-y", "-nostats", "-progress", "pipe:1", "-i"])
         .arg(src)
         .arg("-filter_complex")
-        .arg(filter_graph(&clips, video, info.has_audio));
+        .arg(filter_graph(
+            &clips,
+            &Source {
+                video,
+                audio: info.has_audio,
+                width: info.width,
+                height: info.height,
+                fps: info.fps.clone(),
+            },
+        ));
     if info.has_audio {
         cmd.args(["-map", "[a]"]).args(audio_codec(ext));
     }
@@ -330,29 +426,47 @@ mod tests {
 
     #[test]
     fn builds_filter_graph() {
-        let clips = vec![
-            Clip {
-                start: 5000.0,
-                end: 8000.0,
-                volume: 0.5,
-            },
-            Clip {
-                start: 0.0,
-                end: 2000.0,
-                volume: 1.0,
-            },
-        ];
-        let g = filter_graph(&clips, true, true);
+        let clips = vec![clip(5000.0, 8000.0, 0.5), clip(0.0, 2000.0, 1.0)];
+        let source = |video, audio| Source {
+            video,
+            audio,
+            width: 640,
+            height: 360,
+            fps: "30/1".into(),
+        };
+        let g = filter_graph(&clips, &source(true, true));
         assert!(g.contains("[0:v]trim=start=5.000:end=8.000,setpts=PTS-STARTPTS[v0]"));
         assert!(g.contains("volume=0.500[a0]"));
         assert!(g.ends_with("[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]"));
-        let silent = filter_graph(&clips, true, false);
+        let silent = filter_graph(&clips, &source(true, false));
         assert!(!silent.contains("atrim"));
         assert!(silent.ends_with("[v0][v1]concat=n=2:v=1:a=0[v]"));
-        let sound = filter_graph(&clips, false, true);
+        let sound = filter_graph(&clips, &source(false, true));
         assert!(!sound.contains("[0:v]"));
         assert!(sound.ends_with("[a0][a1]concat=n=2:v=0:a=1[a]"));
         assert_eq!(total_ms(&clips), 5000.0);
+
+        let mut changed = clips.clone();
+        changed[0].speed = 0.25;
+        changed[1].crop = Some([0.25, 0.0, 0.5, 1.0]);
+        let g = filter_graph(&changed, &source(true, true));
+        assert!(g.contains("setpts=(PTS-STARTPTS)/0.2500,fps=30/1"), "{g}");
+        assert!(g.contains("atempo=0.5,atempo=0.5000,volume=0.500"), "{g}");
+        assert!(g.contains("x=iw*0.25000:y=ih*0.00000,scale=640:360"), "{g}");
+        assert_eq!(total_ms(&changed), 14000.0);
+        // Everything cropped alike: the video itself gets that shape.
+        changed[0].crop = changed[1].crop;
+        assert!(!filter_graph(&changed, &source(true, true)).contains("pad="));
+    }
+
+    fn clip(start: f64, end: f64, volume: f64) -> Clip {
+        Clip {
+            start,
+            end,
+            volume,
+            speed: 1.0,
+            crop: None,
+        }
     }
 
     #[test]
@@ -390,21 +504,21 @@ mod tests {
         let p = probe(&src);
         assert!(p.ok && p.has_audio, "{p:?}");
         let dest = base.join("out.mp4");
-        let clips = vec![
-            Clip {
-                start: 2000.0,
-                end: 3000.0,
-                volume: 0.2,
-            },
-            Clip {
-                start: 0.0,
-                end: 1000.0,
-                volume: 1.0,
-            },
-        ];
+        let mut clips = vec![clip(2000.0, 3000.0, 0.2), clip(0.0, 1000.0, 1.0)];
         export(&src, &clips, &dest, &|_| {}, &|| false).unwrap();
         let out = probe(&dest);
         assert!((out.duration_ms - 2000.0).abs() < 300.0, "{out:?}");
+        clips[0].speed = 2.0;
+        clips[1].speed = 0.25;
+        clips[0].crop = Some([0.0, 0.0, 0.5, 1.0]);
+        export(&src, &clips, &dest, &|_| {}, &|| false).unwrap();
+        let out = probe(&dest);
+        assert!((out.duration_ms - 4500.0).abs() < 400.0, "{out:?}");
+        assert_eq!((out.width, out.height), (160, 120));
+        clips[1].crop = clips[0].crop;
+        export(&src, &clips, &dest, &|_| {}, &|| false).unwrap();
+        let out = probe(&dest);
+        assert_eq!((out.width, out.height), (80, 120));
         assert_eq!(export_name(&src).file_name().unwrap(), "in (edited).mp4");
         let _ = fs::remove_dir_all(&base);
     }

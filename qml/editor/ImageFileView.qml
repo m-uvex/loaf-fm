@@ -25,6 +25,52 @@ Item {
 
     EditHistory { id: history }
 
+    // ---- motion ----
+    // Every change is made at once; the picture then moves from how it looked
+    // before to how it looks now.
+    readonly property int seenTurn: edit.fh !== edit.fv ? (4 - turn) % 4 : turn
+    function rectOf(c) {
+        var v = cropping ? seen(c) : full;
+        return { x: stage.x - flick.contentX + v[0] * stage.width, y: stage.y - flick.contentY + v[1] * stage.height,
+                 w: v[2] * stage.width, h: v[3] * stage.height };
+    }
+    function animated(fn, crop) {
+        if (!theme.animate || img.status !== Image.Ready) { fn(); return; }
+        moving.stop();
+        var was = rectOf(crop || edit.crop || full), turned = seenTurn, h = !!edit.fh, v = !!edit.fv;
+        fn();
+        var now = rectOf(edit.crop || full), by = (seenTurn - turned + 5) % 4 - 1;
+        if (now.w <= 0 || now.h <= 0) return;
+        motion.size = by % 2 ? was.w / now.h : was.w / now.w;
+        motion.spin = -90 * by;
+        motion.flipX = h !== !!edit.fh ? -1 : 1;
+        motion.flipY = v !== !!edit.fv ? -1 : 1;
+        // From the middle of the stage, which everything turns and grows around.
+        var midX = stage.x - flick.contentX + stage.width / 2, midY = stage.y - flick.contentY + stage.height / 2;
+        motion.dx = was.x + was.w / 2 - midX - (now.x + now.w / 2 - midX) * motion.size;
+        motion.dy = was.y + was.h / 2 - midY - (now.y + now.h / 2 - midY) * motion.size;
+        moving.restart();
+    }
+    QtObject {
+        id: motion
+        property real left: 0 // 1 = as before, 0 = done
+        property real size: 1
+        property real spin: 0
+        property real flipX: 1
+        property real flipY: 1
+        property real dx: 0
+        property real dy: 0
+        function at(from, to) { return to + (from - to) * left; }
+    }
+    NumberAnimation { id: moving; target: motion; property: "left"; from: 1; to: 0; duration: 420; easing.type: Easing.OutQuint }
+    function undo() { layer.finishText(); animated(history.undo); }
+    function redo() { layer.finishText(); animated(history.redo); }
+    function beginCrop() {
+        layer.finishText();
+        animated(function() { zoom = 0; cropDraft = (edit.crop || full).slice(); });
+    }
+    function cancelCrop() { animated(function() { cropDraft = null; }); }
+
     function load(f) {
         file = f;
         cropDraft = null;
@@ -76,12 +122,14 @@ Item {
     function turnImage() {
         var v = history.edit();
         v.rot = (v.rot + (v.fh !== v.fv ? 3 : 1)) % 4;
-        history.push(v);
+        animated(function() { history.push(v); });
     }
     function applyCrop() {
         var c = cropDraft;
-        cropDraft = null;
-        change("crop", c.map(function(v) { return Math.round(v * 100000) / 100000; }));
+        animated(function() {
+            cropDraft = null;
+            change("crop", c.map(function(v) { return Math.round(v * 100000) / 100000; }));
+        }, c);
     }
     // The crop as seen after turning and flipping.
     function seen(c) {
@@ -109,11 +157,11 @@ Item {
     Shortcut { enabled: root.active; sequence: StandardKey.ZoomOut; onActivated: root.zoomTo(root.shownScale / 1.25) }
     Shortcut { enabled: root.active; sequence: "Ctrl+0"; onActivated: root.zoom = 0 }
     Shortcut { enabled: root.active && root.dirty; sequence: StandardKey.Save; onActivated: root.save() }
-    Shortcut { enabled: root.active && history.canUndo; sequence: StandardKey.Undo; onActivated: history.undo() }
-    Shortcut { enabled: root.active && history.canRedo; sequences: [StandardKey.Redo, "Ctrl+Shift+Z"]; onActivated: history.redo() }
+    Shortcut { enabled: root.active && history.canUndo; sequence: StandardKey.Undo; onActivated: root.undo() }
+    Shortcut { enabled: root.active && history.canRedo; sequences: [StandardKey.Redo, "Ctrl+Shift+Z"]; onActivated: root.redo() }
     Shortcut { enabled: root.active && layer.selected >= 0; sequences: [StandardKey.Delete, "Backspace"]; onActivated: layer.deleteSelected() }
     Shortcut { enabled: root.active && root.cropping; sequences: ["Return", "Enter"]; onActivated: root.applyCrop() }
-    Shortcut { enabled: root.active && root.cropping; sequence: "Escape"; onActivated: root.cropDraft = null }
+    Shortcut { enabled: root.active && root.cropping; sequence: "Escape"; onActivated: root.cancelCrop() }
     Connections {
         target: nativeBridge
         enabled: root.active
@@ -135,8 +183,8 @@ Item {
             subtitle: root.fullW > 0 ? Math.round(root.fullW * root.view[2]) + " × " + Math.round(root.fullH * root.view[3]) : ""
             ToolGroup {
                 visible: root.editing || root.dirty
-                TopIconButton { iconName: "arrow-counter-clockwise"; accessibleName: qsTr("Undo"); enabled: history.canUndo; onClicked: history.undo() }
-                TopIconButton { iconName: "arrow-clockwise"; accessibleName: qsTr("Redo"); enabled: history.canRedo; onClicked: history.redo() }
+                TopIconButton { iconName: "arrow-counter-clockwise"; accessibleName: qsTr("Undo"); enabled: history.canUndo; onClicked: root.undo() }
+                TopIconButton { iconName: "arrow-clockwise"; accessibleName: qsTr("Redo"); enabled: history.canRedo; onClicked: root.redo() }
             }
             LoafSegmented {
                 segmentWidth: 72
@@ -200,6 +248,16 @@ Item {
                     x: Math.max(0, (flick.width - width) / 2)
                     y: Math.max(0, (flick.height - height - (root.editing && root.zoom === 0 ? 72 : 0)) / 2)
                     clip: !root.cropping
+                    transform: [
+                        Scale {
+                            origin.x: stage.width / 2
+                            origin.y: stage.height / 2
+                            xScale: motion.at(motion.size, 1) * motion.at(motion.flipX, 1)
+                            yScale: motion.at(motion.size, 1) * motion.at(motion.flipY, 1)
+                        },
+                        Rotation { origin.x: stage.width / 2; origin.y: stage.height / 2; angle: motion.at(motion.spin, 0) },
+                        Translate { x: motion.at(motion.dx, 0); y: motion.at(motion.dy, 0) }
+                    ]
                     Item {
                         id: mirror
                         width: root.fullW * root.shownScale
@@ -240,129 +298,25 @@ Item {
                                 mirrorY: !!root.edit.fv
                                 onEdited: function(items) { root.change("items", items); }
                             }
-                            Item {
+                            CropFrame {
                                 id: cropBox
                                 anchors.fill: parent
-                                visible: root.cropping
-                                readonly property var c: root.cropDraft || root.full
-                                readonly property real cx: c[0] * width
-                                readonly property real cy: c[1] * height
-                                readonly property real cw: c[2] * width
-                                readonly property real ch: c[3] * height
-
-                                component Shade: Rectangle { color: "black"; opacity: 0.55 }
-                                Shade { width: parent.width; height: cropBox.cy }
-                                Shade { y: cropBox.cy + cropBox.ch; width: parent.width; height: parent.height - y }
-                                Shade { y: cropBox.cy; width: cropBox.cx; height: cropBox.ch }
-                                Shade { x: cropBox.cx + cropBox.cw; y: cropBox.cy; width: parent.width - x; height: cropBox.ch }
-
-                                Rectangle {
-                                    x: cropBox.cx
-                                    y: cropBox.cy
-                                    width: cropBox.cw
-                                    height: cropBox.ch
-                                    color: "transparent"
-                                    border.width: 2
-                                    border.color: theme.primary
-                                    // Rule of thirds
-                                    Repeater {
-                                        model: 4
-                                        delegate: Rectangle {
-                                            required property int index
-                                            readonly property bool vertical: index < 2
-                                            x: vertical ? parent.width * (index + 1) / 3 : 0
-                                            y: vertical ? 0 : parent.height * (index - 1) / 3
-                                            width: vertical ? 1 : parent.width
-                                            height: vertical ? parent.height : 1
-                                            color: "white"
-                                            opacity: 0.35
-                                        }
-                                    }
-                                }
-                                // Brackets on the corners, bars on the edges.
-                                // cropArea does the dragging.
-                                Repeater {
-                                    model: [
-                                        { h: 0, v: 0 }, { h: 1, v: 0 }, { h: 0, v: 1 }, { h: 1, v: 1 },
-                                        { h: 0, v: -1 }, { h: 1, v: -1 }, { h: -1, v: 0 }, { h: -1, v: 1 }
-                                    ]
-                                    delegate: Item {
-                                        id: grip
-                                        required property var modelData
-                                        readonly property bool held: cropArea.side.h === modelData.h && cropArea.side.v === modelData.v
-                                        readonly property real thick: held ? 8 : 6
-                                        x: cropBox.cx + cropBox.cw * (modelData.h < 0 ? 0.5 : modelData.h)
-                                        y: cropBox.cy + cropBox.ch * (modelData.v < 0 ? 0.5 : modelData.v)
-                                        component Bar: Rectangle { radius: height < width ? height / 2 : width / 2; color: "white"; border.width: 1; border.color: "#80000000" }
-                                        Bar {
-                                            visible: grip.modelData.v >= 0
-                                            width: 30
-                                            height: grip.thick
-                                            x: grip.modelData.h < 0 ? -15 : (grip.modelData.h === 0 ? -3 : -27)
-                                            y: -height / 2
-                                        }
-                                        Bar {
-                                            visible: grip.modelData.h >= 0
-                                            width: grip.thick
-                                            height: 30
-                                            x: -width / 2
-                                            y: grip.modelData.v < 0 ? -15 : (grip.modelData.v === 0 ? -3 : -27)
-                                        }
-                                    }
-                                }
+                                opacity: root.cropping ? 1 : 0
+                                visible: opacity > 0
+                                crop: root.cropDraft
+                                Behavior on opacity { enabled: theme.animate && root.cropping; NumberAnimation { duration: 220 } }
                             }
                         }
                     }
                 }
             }
-            // Covers the whole view, so a corner can be caught from outside the
-            // image too: whichever edges are near the pointer move.
-            MouseArea {
-                id: cropArea
+            CropPointer {
                 anchors.fill: parent
                 visible: root.cropping
-                hoverEnabled: true
-                preventStealing: true
-                property var side: ({ h: -1, v: -1 })
-                property bool inside: false
-                property var start: null
-                property point from
-                cursorShape: side.h >= 0 && side.v >= 0 ? (((side.h === side.v) !== (root.turn % 2 === 1)) !== (!!root.edit.fh !== !!root.edit.fv) ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor)
-                    : side.h >= 0 || side.v >= 0 ? ((side.h >= 0) === (root.turn % 2 === 0) ? Qt.SizeHorCursor : Qt.SizeVerCursor)
-                    : inside ? Qt.SizeAllCursor : Qt.ArrowCursor
-                function look(m) {
-                    var p = mapToItem(cropBox, m.x, m.y);
-                    var l = p.x - cropBox.cx, r = l - cropBox.cw, t = p.y - cropBox.cy, b = t - cropBox.ch;
-                    // Small crops keep some room in the middle for moving.
-                    var rx = Math.max(12, Math.min(32, cropBox.cw / 3)), ry = Math.max(12, Math.min(32, cropBox.ch / 3));
-                    var near = l > -32 && r < 32 && t > -32 && b < 32;
-                    var h = !near ? -1 : (Math.abs(l) < Math.abs(r) ? (l < rx ? 0 : -1) : (r > -rx ? 1 : -1));
-                    var v = !near ? -1 : (Math.abs(t) < Math.abs(b) ? (t < ry ? 0 : -1) : (b > -ry ? 1 : -1));
-                    side = { h: h, v: v };
-                    inside = near;
-                    return p;
-                }
-                onPressed: function(m) { from = look(m); start = inside ? root.cropDraft.slice() : null; }
-                onReleased: start = null
-                onCanceled: start = null
-                onPositionChanged: function(m) {
-                    if (!pressed) { look(m); return; }
-                    if (!start) return;
-                    var p = mapToItem(cropBox, m.x, m.y);
-                    var dx = (p.x - from.x) / cropBox.width, dy = (p.y - from.y) / cropBox.height;
-                    var c = start.slice(), min = 0.02;
-                    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-                    if (side.h < 0 && side.v < 0) {
-                        c[0] = clamp(start[0] + dx, 0, 1 - start[2]);
-                        c[1] = clamp(start[1] + dy, 0, 1 - start[3]);
-                    }
-                    var right = start[0] + start[2], bottom = start[1] + start[3];
-                    if (side.h === 0) { c[0] = clamp(start[0] + dx, 0, right - min); c[2] = right - c[0]; }
-                    if (side.h === 1) c[2] = clamp(right + dx, start[0] + min, 1) - start[0];
-                    if (side.v === 0) { c[1] = clamp(start[1] + dy, 0, bottom - min); c[3] = bottom - c[1]; }
-                    if (side.v === 1) c[3] = clamp(bottom + dy, start[1] + min, 1) - start[1];
-                    root.cropDraft = c;
-                }
+                box: cropBox
+                turn: root.turn
+                mirrored: !!root.edit.fh !== !!root.edit.fv
+                onMoved: function(crop) { root.cropDraft = crop; }
             }
             HoverHandler { id: hover }
             PinchHandler {
@@ -383,21 +337,21 @@ Item {
                 id: bar
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: root.editing && !root.cropping ? 16 : -80
-                visible: anchors.bottomMargin > -80
-                Behavior on anchors.bottomMargin { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                TopIconButton { iconName: "crop"; accessibleName: qsTr("Crop"); onClicked: { layer.finishText(); root.zoom = 0; root.cropDraft = root.edit.crop; } }
+                shown: root.editing && !root.cropping
+                TopIconButton { iconName: "crop"; accessibleName: qsTr("Crop"); onClicked: root.beginCrop() }
                 TopIconButton { iconName: "arrows-clockwise"; accessibleName: qsTr("Rotate"); onClicked: { layer.finishText(); root.turnImage(); } }
-                TopIconButton { iconName: "flip-horizontal"; accessibleName: qsTr("Flip Horizontally"); onClicked: { layer.finishText(); root.change("fh", !root.edit.fh); } }
-                TopIconButton { iconName: "flip-vertical"; accessibleName: qsTr("Flip Vertically"); onClicked: { layer.finishText(); root.change("fv", !root.edit.fv); } }
+                TopIconButton { iconName: "flip-horizontal"; accessibleName: qsTr("Flip Horizontally"); onClicked: { layer.finishText(); root.animated(function() { root.change("fh", !root.edit.fh); }); } }
+                TopIconButton { iconName: "flip-vertical"; accessibleName: qsTr("Flip Vertically"); onClicked: { layer.finishText(); root.animated(function() { root.change("fv", !root.edit.fv); }); } }
             }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 20
+                anchors.bottomMargin: root.cropping ? 20 : -60
                 spacing: 8
-                visible: root.cropping
-                LoafButton { text: qsTr("Cancel"); variant: "tonal"; onClicked: root.cropDraft = null }
+                visible: anchors.bottomMargin > -60
+                enabled: root.cropping
+                Behavior on anchors.bottomMargin { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                LoafButton { text: qsTr("Cancel"); variant: "tonal"; onClicked: root.cancelCrop() }
                 LoafButton { text: qsTr("Crop"); icon: "crop"; variant: "filled"; onClicked: root.applyCrop() }
             }
         }

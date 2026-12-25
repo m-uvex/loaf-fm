@@ -17,7 +17,10 @@ Item {
     readonly property string path: file.path || ""
     readonly property var sizes: file.page_sizes || []
     property bool editing: false
-    property int perRow: 1  // pages side by side
+    property int pagesAcross: 1 // as chosen
+    readonly property int perRow: sizes.length > 1 ? pagesAcross : 1 // pages side by side
+    property int leaving: 0     // page that shrinks away before it is deleted
+    property var drawn: ({})    // page -> its last picture
     property real zoom: 1.0 // 1 = the whole page fits
     property int rev: 0     // bumped when the file was written
     property var pageList: []
@@ -53,6 +56,7 @@ Item {
     function load(f) {
         file = f;
         infos = {};
+        drawn = {};
         opened = editing;
         history.reset({ items: {}, els: {}, turns: {}, gone: [] });
         updatePages();
@@ -125,10 +129,19 @@ Item {
     }
     function deletePage(n) {
         flushText();
-        if (pageList.length < 2) return;
-        var v = history.edit();
-        v.gone.push(n);
-        history.push(v);
+        if (pageList.length < 2 || leaving) return;
+        leaving = n;
+        goodbye.restart();
+    }
+    Timer {
+        id: goodbye
+        interval: theme.animate ? 240 : 1
+        onTriggered: {
+            var v = history.edit();
+            v.gone.push(root.leaving);
+            history.push(v);
+            root.leaving = 0;
+        }
     }
     // Only a different set of pages resets the list and its scroll position.
     function updatePages() {
@@ -152,9 +165,8 @@ Item {
         return (turns[n] || 0) % 2 ? 1 / a : a;
     }
     readonly property real pageGap: 12
-    function fittedWidth(n) {
-        return Math.min((pages.width - pageGap * (perRow - 1)) / perRow, pages.height * aspectOf(n));
-    }
+    function widthFor(aspect) { return Math.min((pages.width - pageGap * (perRow - 1)) / perRow, pages.height * aspect); }
+    function fittedWidth(n) { return widthFor(aspectOf(n)); }
     function showPage(n) {
         for (var i = 0; i < rows.length; ++i)
             if (rows[i].indexOf(n) >= 0) pages.positionViewAtIndex(i, ListView.Beginning);
@@ -231,13 +243,14 @@ Item {
                 TopIconButton { iconName: "arrow-clockwise"; accessibleName: qsTr("Redo"); enabled: history.canRedo; onClicked: history.redo() }
             }
             LoafSegmented {
+                visible: root.sizes.length > 1
                 Layout.preferredWidth: 96
                 Layout.maximumWidth: 96
                 segmentWidth: 47
                 iconOnly: true
                 options: [{ value: 1, label: qsTr("Single page"), icon: "file-text" }, { value: 2, label: qsTr("Two pages"), icon: "book-open" }]
                 value: root.perRow
-                onSelected: function(v) { root.perRow = v; root.fit(); }
+                onSelected: function(v) { root.pagesAcross = v; root.fit(); }
             }
             ZoomGroup {
                 zoom: root.zoom
@@ -325,14 +338,39 @@ Item {
                                 readonly property real pageW: root.fittedWidth(number) * root.zoom
                                 readonly property real pageH: pageW / root.aspectOf(number)
                                 width: pageW
-                                height: pageH
+                                height: leaving ? 0 : pageH
+                                Behavior on height { enabled: theme.animate && (turning.running || pageItem.leaving); NumberAnimation { duration: 240; easing.type: Easing.InOutCubic } }
+
+                                // Turned at once, then swung over from how it was.
+                                readonly property bool leaving: root.leaving === number
+                                property int lastTurn: 0
+                                property bool ready: false
+                                property real lag: 0
+                                property real spin: 0
+                                property real grown: 1
+                                Component.onCompleted: { lastTurn = turn; ready = true; }
+                                onTurnChanged: {
+                                    var by = (turn - lastTurn + 5) % 4 - 1;
+                                    lastTurn = turn;
+                                    if (!ready || !by || !theme.animate) return;
+                                    var aspect = root.aspectOf(number);
+                                    spin = -90 * by;
+                                    grown = by % 2 ? root.widthFor(1 / aspect) / (root.widthFor(aspect) / aspect) : 1;
+                                    lag = 1;
+                                    turning.restart();
+                                }
+                                NumberAnimation { id: turning; target: pageItem; property: "lag"; from: 1; to: 0; duration: 420; easing.type: Easing.OutQuint }
 
                                 Rectangle {
                                     id: sheet
                                     anchors.centerIn: parent
                                     width: pageItem.turn % 2 ? pageItem.pageH : pageItem.pageW
                                     height: pageItem.turn % 2 ? pageItem.pageW : pageItem.pageH
-                                    rotation: pageItem.turn * 90
+                                    rotation: pageItem.turn * 90 + pageItem.spin * pageItem.lag
+                                    scale: (pageItem.leaving ? 0.6 : 1) * (1 + (pageItem.grown - 1) * pageItem.lag)
+                                    opacity: pageItem.leaving ? 0 : 1
+                                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200 } }
+                                    Behavior on scale { enabled: theme.animate && pageItem.leaving; NumberAnimation { duration: 240; easing.type: Easing.InCubic } }
                                     color: "white"
 
                                     readonly property int renderWidth: Math.min(3600, Math.ceil(Math.max(400, width * Screen.devicePixelRatio) / 200) * 200)
@@ -350,7 +388,15 @@ Item {
                                     }
                                     function refresh() { tries = 0; settleTimer.restart(); }
                                     onRenderWidthChanged: refresh()
-                                    Component.onCompleted: poll()
+                                    Component.onCompleted: {
+                                        // Straight back in after the list changed.
+                                        if (root.drawn[pageItem.number]) {
+                                            img.asynchronous = false;
+                                            img.source = root.drawn[pageItem.number];
+                                            img.asynchronous = true;
+                                        }
+                                        poll();
+                                    }
                                     Timer { id: retry; interval: 250; onTriggered: sheet.poll() }
                                     // One render once zooming stops, not one per step.
                                     Timer { id: settleTimer; interval: 180; onTriggered: sheet.poll() }
@@ -373,7 +419,7 @@ Item {
                                         id: next
                                         visible: false
                                         asynchronous: true
-                                        onStatusChanged: if (status === Image.Ready) { img.source = source; existing.waiting = false; }
+                                        onStatusChanged: if (status === Image.Ready) { img.source = source; root.drawn[pageItem.number] = source; existing.waiting = false; }
                                     }
                                     LoafShapeLoader {
                                         anchors.centerIn: parent
@@ -436,9 +482,7 @@ Item {
                 id: bar
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: root.editing ? 16 : -80
-                visible: anchors.bottomMargin > -80
-                Behavior on anchors.bottomMargin { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                shown: root.editing
                 TopIconButton { iconName: "arrows-clockwise"; accessibleName: qsTr("Rotate Page %1").arg(root.pageList.indexOf(root.currentPage) + 1); onClicked: root.turnPage(root.currentPage) }
                 TopIconButton { iconName: "trash"; accessibleName: qsTr("Delete Page %1").arg(root.pageList.indexOf(root.currentPage) + 1); enabled: root.pageList.length > 1; onClicked: root.deletePage(root.currentPage) }
             }

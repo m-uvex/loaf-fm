@@ -113,7 +113,7 @@ pub fn span(text: &str, look: &Look, link: Option<&str>) -> String {
     let mut css = String::new();
     let on = |v: Option<bool>| v == Some(true);
     if on(look.bold) {
-        css.push_str("font-weight:600;");
+        css.push_str("font-weight:700;");
     }
     if on(look.italic) {
         css.push_str("font-style:italic;");

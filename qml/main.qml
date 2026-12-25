@@ -792,6 +792,13 @@ ApplicationWindow {
     }
 
     function refreshCurrentView() {
+        if (window.activeView === "file") {
+            for (var i = 0; i < fileTabsRepeater.count; ++i) {
+                var view = fileTabsRepeater.itemAt(i);
+                if (view && view.active) view.refresh();
+            }
+            return;
+        }
         if (window.activeView === "pc") {
             core.load_places();
             core.load_drives();
@@ -1698,7 +1705,7 @@ ApplicationWindow {
             width: window.width,
             height: window.height,
             maximized: window.visibility === Window.Maximized,
-            sidebar: sidebar.expanded
+            sidebar: slideShow.playing ? slideShow.sidebarWas : sidebar.expanded
         };
         core.set_setting("session", JSON.stringify(session));
     }
@@ -4031,6 +4038,29 @@ ApplicationWindow {
                 }
             }
         }
+    }
+
+    // `home` says where the slide sits in `area`; `ended` gets the last slide.
+    function playSlides(office, from, area, home, ended, closed) {
+        slideShow.office = office;
+        slideShow.area = area;
+        slideShow.home = home;
+        slideShow.onDone = ended;
+        slideShow.onClosed = closed;
+        slideShow.sidebarWas = sidebar.expanded;
+        slideShow.start(from);
+        sidebar.expanded = false;
+    }
+    SlideShow {
+        id: slideShow
+        property bool sidebarWas: false
+        property var onDone: null
+        property var onClosed: null
+        onEnded: function(index) {
+            sidebar.expanded = sidebarWas;
+            if (onDone) onDone(index);
+        }
+        onPlayingChanged: if (!playing && onClosed) onClosed()
     }
 
     OperationsPanel {
