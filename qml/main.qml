@@ -1707,14 +1707,12 @@ ApplicationWindow {
             maximized: window.visibility === Window.Maximized,
             sidebar: slideShow.playing ? slideShow.sidebarWas : sidebar.expanded
         };
-        core.set_setting("session", JSON.stringify(session));
+        if (window.visible) core.save_session(JSON.stringify(session));
     }
 
     // geometryOnly: started with explicit paths, so open just those.
-    function restoreSession(geometryOnly) {
-        if (core.get_setting("restoreSession") === "false" || nativeBridge.isAdmin)
-            return false;
-        var raw = core.get_setting("session");
+    function restoreSession(geometryOnly, hasPaths) {
+        var raw = core.startup_session(geometryOnly, hasPaths, portalOnly);
         if (!raw)
             return false;
         try {
@@ -1734,6 +1732,7 @@ ApplicationWindow {
                     return { states: t.states || ["", ""], split: !!t.split, active: t.active || 0, title: window.titleFromState(t.states ? t.states[0] : "") };
                 });
                 restoreTab(Math.max(0, Math.min(s.current || 0, tabs.length - 1)));
+                if (s.pc) openPc();
                 return true;
             }
         } catch (e) {
@@ -1899,7 +1898,7 @@ ApplicationWindow {
         var pending = nativeBridge.takePendingOpen();
         // Explicit new-window launches with target paths stay single-tab without overwriting the main session.
         skipSessionSave = nativeBridge.newWindowOnly && pending.length > 0;
-        var restored = restoreSession(skipSessionSave);
+        var restored = restoreSession(skipSessionSave, pending.length > 0);
         if (nativeBridge.startupMode === "mini") {
             sidebar.expanded = false;
             viewPrefs.setZoom(1);
@@ -2029,15 +2028,20 @@ ApplicationWindow {
         if ((core.get_setting("seenUpdateNotes") || "") === version)
             return;
         core.set_setting("seenUpdateNotes", version);
-        var remote = status.remote || "";
-        var url = remote.length === 0 ? "" : "https://github.com/m-uvex/loaf-fm/releases/tag/"
-            + (status.channel === "nightly" ? "nightly" : remote);
+        var url = status.notes_url || "";
         openLazy(updateNotesLoader, "showFor", [version, notes, url]);
     }
     property string lastUpdateState: ""
     Timer { interval: 15000; running: true; onTriggered: window.checkForUpdates() }
     Timer { interval: 6 * 60 * 60 * 1000; running: true; repeat: true; onTriggered: window.checkForUpdates() }
-    Timer { interval: 3000; running: true; onTriggered: window.maybeShowUpdateNotes() }
+    Timer {
+        interval: 3000; running: true; repeat: true
+        onTriggered: {
+            window.maybeShowUpdateNotes();
+            // Notes for this version may still be on their way.
+            if (JSON.parse(core.update_status_json() || "{}").notes_state !== "loading") stop();
+        }
+    }
     Timer {
         interval: 5000
         running: true
@@ -2267,23 +2271,6 @@ ApplicationWindow {
         property bool browseArchives: true
     }
 
-
-    // Decorative background blobs (skipped in low-power mode, when background is translucent, or when disabled).
-    Item {
-        anchors.fill: parent
-        visible: !theme.lowPower && theme.showBackgroundShapes && theme.effectiveBackgroundOpacity >= 0.98
-        Rectangle {
-            width: 420; height: 220; radius: theme.pillRadius(width, height); x: -40; y: -50
-            color: theme.primaryContainer
-            opacity: theme.isDark ? 0.22 : 0.35
-        }
-        Rectangle {
-            width: 380; height: 380; radius: theme.scaledRadius(190)
-            x: parent.width - 280; y: parent.height - 300
-            color: theme.secondaryContainer
-            opacity: theme.isDark ? 0.18 : 0.28
-        }
-    }
 
     // The settings tab is part of the URL: settings://behavior and friends.
     // Order matches the `index` ids in SettingsView.mainTabsModel.
@@ -2555,7 +2542,7 @@ ApplicationWindow {
 
                     LoafIcon {
                         name: window.activeView === "pc"
-                            ? (core.device_type === "laptop" ? "laptop" : "desktop")
+                            ? core.pc_icon
                             : window.activeView === "device" ? (window.pageDevice.icon || "device-mobile")
                             : (window.activeView === "settings"
                                 ? "gear"
@@ -2936,7 +2923,7 @@ ApplicationWindow {
                             LoafIcon {
                                 visible: window.activeView === "pc" || window.activeView === "device"
                                 name: window.activeView === "device" ? (window.pageDevice.icon || "device-mobile")
-                                    : core.device_type === "laptop" ? "laptop" : "desktop"
+                                    : core.pc_icon
                                 size: 15
                                 color: theme.secondaryContainerFg
                             }
@@ -3778,7 +3765,7 @@ ApplicationWindow {
                             }
                             LoafIcon {
                                 visible: tabDelegate.view !== "file"
-                                name: tabDelegate.view === "settings" ? "gear" : (tabDelegate.view === "pc" ? "desktop"
+                                name: tabDelegate.view === "settings" ? "gear" : (tabDelegate.view === "pc" ? core.pc_icon
                                     : tabDelegate.view === "device" ? (tabDelegate.current && window.pageDevice.icon || "device-mobile")
                                     : (tabDelegate.isSplit ? "columns" : "folder"))
                                 size: 14
@@ -5393,6 +5380,7 @@ ApplicationWindow {
             }) });
             m.push({ text: qsTr("Reverse Group Order"), icon: "arrows-down-up", checkable: true, enabled: engine.group_by !== "none", checked: !engine.group_ascending, action: function() { viewPrefs.set("groupAsc", !engine.group_ascending); } });
             m.push({ text: qsTr("Show Hidden Files"), icon: "eye", separatorBefore: true, checkable: true, checked: window.showHidden, shortcut: theme.shortcutFor("toggleHidden"), action: function() { viewPrefs.setHidden(!window.showHidden); } });
+            m.push({ text: qsTr("Show File Extensions"), icon: "file", checkable: true, checked: theme.showExtensions, action: function() { theme.showExtensions = !theme.showExtensions; } });
             m.push({ text: qsTr("Split View"), icon: "columns", checkable: true, checked: window.splitView, shortcut: theme.shortcutFor("toggleSplit"), action: function() { window.toggleSplit(); } });
             model = m;
             openBelowRight(viewTextView);
