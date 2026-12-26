@@ -217,6 +217,7 @@ fn main() {
             .qml_file("qml/components/LoafCard.qml")
             .qml_file("qml/components/SectionHeader.qml")
             .qml_file("qml/components/PageDecoration.qml")
+            .qml_file("qml/components/OpenWithDialog.qml")
             .qml_file("qml/components/LoafDialog.qml")
             .qml_file("qml/components/LoafTextPrompt.qml")
             .qml_file("qml/components/UsageBar.qml")
