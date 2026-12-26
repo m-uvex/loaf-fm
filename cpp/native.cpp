@@ -124,6 +124,15 @@ static void installTranslatorFor(const QLocale &locale)
         translator->deleteLater();
     }
     languageState.translators.clear();
+    // English goes in first, so "%n item(s)" reads right even where no other
+    // catalogue matches. Later translators take priority over it.
+    auto *english = new QTranslator(QCoreApplication::instance());
+    if (english->load(QStringLiteral(":/i18n/loaf_en_US.qm"))) {
+        QCoreApplication::installTranslator(english);
+        languageState.translators.append(english);
+    } else {
+        delete english;
+    }
     for (const QString &dir : {QStringLiteral(":/i18n"), downloadedTranslationsDir()}) {
         auto *candidate = new QTranslator(QCoreApplication::instance());
         if (!candidate->load(locale, QStringLiteral("loaf"), QStringLiteral("_"), dir)) {

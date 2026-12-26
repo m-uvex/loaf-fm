@@ -4,135 +4,158 @@
 <context>
     <name>AboutTab</name>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="11"/>
+        <location filename="../qml/settings/AboutTab.qml" line="12"/>
         <source>A beautiful and fast Rust-based Material 3 Expressive file manager for Linux.</source>
         <translation>A beautiful and fast Rust-based Material 3 Expressive file manager for Linux.</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="87"/>
+        <location filename="../qml/settings/AboutTab.qml" line="100"/>
         <source>Could not reach GitHub. Check your connection.</source>
         <translation>Could not reach GitHub. Check your connection.</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="134"/>
+        <location filename="../qml/settings/AboutTab.qml" line="147"/>
         <source>Contributors need an internet connection.</source>
         <translation>Contributors need an internet connection.</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="156"/>
+        <location filename="../qml/settings/AboutTab.qml" line="169"/>
         <source>Could not read the contributor list.</source>
         <translation>Could not read the contributor list.</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="294"/>
+        <location filename="../qml/settings/AboutTab.qml" line="72"/>
         <source>Version %1</source>
         <translation>Version %1</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="323"/>
+        <location filename="../qml/settings/AboutTab.qml" line="69"/>
+        <source>Debug build %1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AboutTab.qml" line="69"/>
+        <source>Debug build %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AboutTab.qml" line="71"/>
+        <source>Local build %1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AboutTab.qml" line="71"/>
+        <source>Local build %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AboutTab.qml" line="334"/>
         <source>Repository</source>
         <translation>Repository</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="324"/>
+        <location filename="../qml/settings/AboutTab.qml" line="335"/>
         <source>Website</source>
         <translation>Website</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="325"/>
+        <location filename="../qml/settings/AboutTab.qml" line="336"/>
         <source>Discord</source>
         <translation>Discord</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="326"/>
+        <location filename="../qml/settings/AboutTab.qml" line="337"/>
         <source>Report an issue</source>
         <translation>Report an issue</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="342"/>
+        <location filename="../qml/settings/AboutTab.qml" line="351"/>
+        <source>What&apos;s new</source>
+        <translation type="unfinished">What&apos;s new</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AboutTab.qml" line="361"/>
         <source>Updates</source>
         <translation>Updates</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="344"/>
+        <location filename="../qml/settings/AboutTab.qml" line="363"/>
         <source>Updated outside Loaf</source>
         <translation>Updated outside Loaf</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="345"/>
+        <location filename="../qml/settings/AboutTab.qml" line="364"/>
         <source>Loaf checks GitHub for new builds and installs them for the next launch</source>
         <translation>Loaf checks GitHub for new builds and installs them for the next launch</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="377"/>
         <source>Loaf</source>
-        <translation>Loaf</translation>
+        <translation type="vanished">Loaf</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="378"/>
+        <location filename="../qml/settings/AboutTab.qml" line="397"/>
         <source>Not checked yet</source>
         <translation>Not checked yet</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="385"/>
+        <location filename="../qml/settings/AboutTab.qml" line="404"/>
         <source>Install update</source>
         <translation>Install update</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="385"/>
+        <location filename="../qml/settings/AboutTab.qml" line="404"/>
         <source>Checking…</source>
         <translation>Checking…</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="385"/>
+        <location filename="../qml/settings/AboutTab.qml" line="404"/>
         <source>Check for updates</source>
         <translation>Check for updates</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="394"/>
+        <location filename="../qml/settings/AboutTab.qml" line="413"/>
         <source>Update automatically</source>
         <translation>Update automatically</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="395"/>
+        <location filename="../qml/settings/AboutTab.qml" line="414"/>
         <source>Download new builds in the background and use them on the next launch</source>
         <translation>Download new builds in the background and use them on the next launch</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="407"/>
+        <location filename="../qml/settings/AboutTab.qml" line="426"/>
         <source>Follow nightly builds</source>
         <translation>Follow nightly builds</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="408"/>
+        <location filename="../qml/settings/AboutTab.qml" line="427"/>
         <source>Use the rolling nightly instead of tagged releases</source>
         <translation>Use the rolling nightly instead of tagged releases</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="423"/>
+        <location filename="../qml/settings/AboutTab.qml" line="442"/>
         <source>Contributors</source>
         <translation>Contributors</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="424"/>
+        <location filename="../qml/settings/AboutTab.qml" line="443"/>
         <source>Everyone who has landed code in the repository, pulled live from GitHub</source>
         <translation>Everyone who has landed code in the repository, pulled live from GitHub</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="430"/>
+        <location filename="../qml/settings/AboutTab.qml" line="450"/>
         <source>Loading contributors…</source>
         <translation>Loading contributors…</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/settings/AboutTab.qml" line="432"/>
         <source>%n contributor(s)</source>
         <translation>
-            <numerusform>%n contributor(s)</numerusform>
-            <numerusform>%n contributor(s)</numerusform>
+            <numerusform>%n contributor</numerusform>
+            <numerusform>%n contributors</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../qml/settings/AboutTab.qml" line="433"/>
+        <location filename="../qml/settings/AboutTab.qml" line="451"/>
         <source>No contributors listed yet.</source>
         <translation>No contributors listed yet.</translation>
     </message>
@@ -156,82 +179,91 @@
         <translation type="vanished">Power savings, thumbnail rendering, and motion effects</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="39"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="38"/>
         <source>Vision</source>
         <translation>Vision</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="40"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="39"/>
         <source>Contrast and hover labels</source>
         <translation>Contrast and hover labels</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="60"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="59"/>
         <source>On icon-only buttons</source>
         <translation>On icon-only buttons</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="72"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="71"/>
         <source>Motion</source>
         <translation>Motion</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="73"/>
         <source>Animations and moving background effects</source>
-        <translation>Animations and moving background effects</translation>
+        <translation type="vanished">Animations and moving background effects</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="104"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="72"/>
+        <source>Animations and transitions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="90"/>
         <source>Performance</source>
         <translation>Performance</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="105"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="91"/>
         <source>Trade visual effects for speed on older hardware</source>
         <translation>Trade visual effects for speed on older hardware</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="111"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="97"/>
         <source>Low-power mode</source>
         <translation>Low-power mode</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="113"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="99"/>
         <source>Low-end hardware detected (software rendering or constrained resources). Auto keeps performance mode active.</source>
         <translation>Low-end hardware detected (software rendering or constrained resources). Auto keeps performance mode active.</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="114"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="101"/>
+        <source>The system is in power-saver mode, so Auto keeps low-power mode on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="102"/>
         <source>Disables background effects, blur masks, and complex transitions for older machines and battery savings</source>
         <translation>Disables background effects, blur masks, and complex transitions for older machines and battery savings</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="120"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="108"/>
         <source>Auto</source>
         <extracomment>Short label for Auto in low-power segment control. Must stay short.</extracomment>
         <translation>Auto</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="120"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="108"/>
         <source>A</source>
         <translation>A</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="122"/>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="122"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="110"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="110"/>
         <source>On</source>
         <extracomment>Short label for On in low-power segment control. Must stay short.</extracomment>
         <translation>On</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="124"/>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="124"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="112"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="112"/>
         <source>Off</source>
         <extracomment>Short label for Off in low-power segment control. Must stay short.</extracomment>
         <translation>Off</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="79"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="78"/>
         <source>Reduce motion</source>
         <translation>Reduce motion</translation>
     </message>
@@ -248,9 +280,8 @@
         <translation type="vanished">Render background thumbnail previews for images, video posters, and SVGs</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="92"/>
         <source>Background decorative shapes</source>
-        <translation>Background decorative shapes</translation>
+        <translation type="vanished">Background decorative shapes</translation>
     </message>
     <message>
         <source>Display floating ambient gradient shapes in the window background</source>
@@ -301,715 +332,979 @@
         <translation type="vanished">Orig.</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="46"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="45"/>
         <source>High contrast</source>
         <translation>High contrast</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AccessibilityTab.qml" line="59"/>
+        <location filename="../qml/settings/AccessibilityTab.qml" line="58"/>
         <source>Show tooltips</source>
         <translation>Show tooltips</translation>
     </message>
 </context>
 <context>
+    <name>AnnotationBar</name>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="33"/>
+        <source>Select and Move</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="34"/>
+        <source>Pen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="35"/>
+        <source>Highlighter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="36"/>
+        <source>Text</source>
+        <translation type="unfinished">Text</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="37"/>
+        <source>Arrow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="38"/>
+        <source>Line</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="39"/>
+        <source>Rectangle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="40"/>
+        <source>Ellipse</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="41"/>
+        <source>Eraser</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="45"/>
+        <source>Red</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="46"/>
+        <source>Orange</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="47"/>
+        <source>Yellow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="48"/>
+        <source>Green</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="49"/>
+        <source>Blue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="50"/>
+        <source>Black</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="51"/>
+        <source>White</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="211"/>
+        <source>Small</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="211"/>
+        <source>Medium</source>
+        <translation type="unfinished">Medium</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="211"/>
+        <source>Large</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>AppearanceTab</name>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="23"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="24"/>
         <source>theme appearance light dark auto mode color scheme</source>
         <translation>theme appearance light dark auto mode color scheme</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="24"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="25"/>
         <source>theme palette accent colors wallpaper catppuccin nord tokyonight gruvbox rosepine amber lavender violet ricing</source>
         <translation>theme palette accent colors wallpaper catppuccin nord tokyonight gruvbox rosepine amber lavender violet ricing</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="25"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="26"/>
         <source>background opacity panel backing transparency translucent translucency frosted blur appearance submenu submenus menus</source>
         <translation>background opacity panel backing transparency translucent translucency frosted blur appearance submenu submenus menus</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="26"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="27"/>
         <source>outline outlines border borders edge edges chrome intensity thickness stroke strength</source>
         <translation>outline outlines border borders edge edges chrome intensity thickness stroke strength</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="27"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="28"/>
         <source>corner corners radius round square sharp pixel</source>
         <translation>corner corners radius round square sharp pixel</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="28"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="29"/>
         <source>icon style vector phosphor system adwaita desktop theme custom installed papirus breeze</source>
         <translation>icon style vector phosphor system adwaita desktop theme custom installed papirus breeze</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="29"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="30"/>
         <source>phosphor weight variant thin light regular bold fill duotone stroke thickness</source>
         <translation>phosphor weight variant thin light regular bold fill duotone stroke thickness</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="30"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="31"/>
         <source>icon color colour tint colorize colorise accent monochrome folders files all none hue saturation</source>
         <translation>icon color colour tint colorize colorise accent monochrome folders files all none hue saturation</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="31"/>
         <source>top bar toolbar operations undo redo new tab new window path bar chips text breadcrumb</source>
-        <translation>top bar toolbar operations undo redo new tab new window path bar chips text breadcrumb</translation>
+        <translation type="vanished">top bar toolbar operations undo redo new tab new window path bar chips text breadcrumb</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="32"/>
         <source>menus context menu right click sidebar customize places navigation layout minimal</source>
-        <translation>menus context menu right click sidebar customize places navigation layout minimal</translation>
+        <translation type="vanished">menus context menu right click sidebar customize places navigation layout minimal</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="35"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="37"/>
         <source>Wallpaper</source>
         <translation>Wallpaper</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="36"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="38"/>
         <source>Loaf Violet</source>
         <translation>Loaf Violet</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="37"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="39"/>
         <source>Loaf Amber</source>
         <translation>Loaf Amber</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="38"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="40"/>
         <source>Catppuccin</source>
         <translation>Catppuccin</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="39"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="41"/>
         <source>Nord</source>
         <translation>Nord</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="40"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="42"/>
         <source>Tokyo Night</source>
         <translation>Tokyo Night</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="41"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="43"/>
         <source>Gruvbox</source>
         <translation>Gruvbox</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="42"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="44"/>
         <source>Rosé Pine</source>
         <translation>Rosé Pine</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="59"/>
-        <location filename="../qml/settings/AppearanceTab.qml" line="421"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="62"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="507"/>
         <source>Folders</source>
         <translation>Folders</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="59"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="62"/>
         <source>Folder icons</source>
         <translation>Folder icons</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="60"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="63"/>
         <source>Images</source>
         <translation>Images</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="60"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="63"/>
         <source>PNG, JPG, SVG, GIF and more</source>
         <translation>PNG, JPG, SVG, GIF and more</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="61"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="64"/>
         <source>Videos</source>
         <translation>Videos</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="61"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="64"/>
         <source>MP4, MKV, WebM and more</source>
         <translation>MP4, MKV, WebM and more</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="62"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="65"/>
         <source>Audio</source>
         <translation>Audio</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="62"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="65"/>
         <source>MP3, FLAC, OGG and more</source>
         <translation>MP3, FLAC, OGG and more</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="63"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="66"/>
         <source>PDFs</source>
         <translation>PDFs</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="63"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="66"/>
         <source>PDF documents</source>
         <translation>PDF documents</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="64"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="67"/>
         <source>Documents</source>
         <translation>Documents</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="64"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="67"/>
         <source>Word, ODT, RTF, Pages</source>
         <translation>Word, ODT, RTF, Pages</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="65"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="68"/>
         <source>Spreadsheets</source>
         <translation>Spreadsheets</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="65"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="68"/>
         <source>Excel, ODS, CSV</source>
         <translation>Excel, ODS, CSV</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="66"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="69"/>
         <source>Presentations</source>
         <translation>Presentations</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="66"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="69"/>
         <source>PowerPoint, ODP, Keynote</source>
         <translation>PowerPoint, ODP, Keynote</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="67"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="70"/>
         <source>Ebooks</source>
         <translation>Ebooks</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="67"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="70"/>
         <source>EPUB, DJVU, MOBI, comics</source>
         <translation>EPUB, DJVU, MOBI, comics</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="68"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="71"/>
         <source>Archives</source>
         <translation>Archives</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="68"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="71"/>
         <source>ZIP, TAR, 7z, RAR and more</source>
         <translation>ZIP, TAR, 7z, RAR and more</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="69"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="72"/>
         <source>Code</source>
         <translation>Code</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="69"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="72"/>
         <source>Source code and scripts</source>
         <translation>Source code and scripts</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="70"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="73"/>
         <source>Text files</source>
         <translation>Text files</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="70"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="73"/>
         <source>Plain text, Markdown, config files</source>
         <translation>Plain text, Markdown, config files</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="71"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="74"/>
         <source>Fonts</source>
         <translation>Fonts</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="71"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="74"/>
         <source>TTF, OTF, WOFF</source>
         <translation>TTF, OTF, WOFF</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="72"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="75"/>
         <source>Applications</source>
         <translation>Applications</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="72"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="75"/>
         <source>Executables and app bundles</source>
         <translation>Executables and app bundles</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="73"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="76"/>
         <source>Other files</source>
         <translation>Other files</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="73"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="76"/>
         <source>Everything else</source>
         <translation>Everything else</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="86"/>
-        <location filename="../qml/settings/AppearanceTab.qml" line="88"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="89"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="91"/>
         <source>Thumbnail</source>
         <translation>Thumbnail</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="87"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="90"/>
         <source>Custom icon</source>
         <translation>Custom icon</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="88"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="91"/>
         <source>Default</source>
         <translation>Default</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="97"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="106"/>
+        <source>Same submenu as Open With</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="125"/>
         <source>Theme</source>
         <translation>Theme</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="98"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="126"/>
         <source>Color scheme and accent palette</source>
         <translation>Color scheme and accent palette</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="105"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="133"/>
         <source>Color scheme</source>
         <translation>Color scheme</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="110"/>
-        <location filename="../qml/settings/AppearanceTab.qml" line="583"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="138"/>
         <source>Auto</source>
         <translation>Auto</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="111"/>
-        <location filename="../qml/settings/AppearanceTab.qml" line="394"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="139"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="480"/>
         <source>Light</source>
         <extracomment>Short label for Light icon weight. Must stay short.</extracomment>
         <translation>Light</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="112"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="140"/>
         <source>Dark</source>
         <translation>Dark</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="125"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="153"/>
         <source>Accent palette</source>
         <translation>Accent palette</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="216"/>
-        <location filename="../qml/settings/AppearanceTab.qml" line="223"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="247"/>
+        <source>Custom accent color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="248"/>
+        <source>Pick any color or enter a hex code</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="285"/>
+        <source>Custom accent hex color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="289"/>
+        <source>Pick color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="302"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="309"/>
         <source>Wallpaper palette source</source>
         <translation>Wallpaper palette source</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="217"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="303"/>
         <source>Where the wallpaper colors are read from</source>
         <translation>Where the wallpaper colors are read from</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="225"/>
-        <location filename="../qml/settings/AppearanceTab.qml" line="583"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="311"/>
         <source>Automatic</source>
-        <extracomment>Short label for Automatic toolbar buttons. Must stay short.</extracomment>
         <translation>Automatic</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="238"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="324"/>
         <source>Surfaces</source>
         <translation>Surfaces</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="239"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="325"/>
         <source>Window translucency, outline borders and corner radius</source>
         <translation>Window translucency, outline borders and corner radius</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="245"/>
-        <location filename="../qml/settings/AppearanceTab.qml" line="260"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="331"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="346"/>
         <source>Background opacity</source>
         <translation>Background opacity</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="247"/>
-        <location filename="../qml/settings/AppearanceTab.qml" line="272"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="333"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="358"/>
         <source>Disabled in low-power mode</source>
         <translation>Disabled in low-power mode</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="249"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="335"/>
         <source>Restart Loaf to apply transparency</source>
         <translation>Restart Loaf to apply transparency</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="250"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="336"/>
         <source>Lets the desktop show through</source>
         <translation>Lets the desktop show through</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="270"/>
-        <location filename="../qml/settings/AppearanceTab.qml" line="283"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="356"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="369"/>
         <source>Panel backing opacity</source>
         <translation>Panel backing opacity</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="273"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="359"/>
         <source>Also used for menus</source>
         <translation>Also used for menus</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="293"/>
-        <location filename="../qml/settings/AppearanceTab.qml" line="303"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="379"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="389"/>
         <source>Outlines</source>
         <translation>Outlines</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="294"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="380"/>
         <source>Borders around cards, pills and inputs. 0 turns them off</source>
         <translation>Borders around cards, pills and inputs. 0 turns them off</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="302"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="388"/>
         <source>Off</source>
         <translation>Off</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="316"/>
-        <location filename="../qml/settings/AppearanceTab.qml" line="326"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="402"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="412"/>
         <source>Corner radius</source>
         <translation>Corner radius</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="317"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="403"/>
         <source>Surface roundness, from square (0 px) to extra round</source>
         <translation>Surface roundness, from square (0 px) to extra round</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="335"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="421"/>
         <source>Icons</source>
         <translation>Icons</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="336"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="422"/>
         <source>Choose icon style, stroke weight, colorize scope and tint color</source>
         <translation>Choose icon style, stroke weight, colorize scope and tint color</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="342"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="428"/>
         <source>Icon set</source>
         <translation>Icon set</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="347"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="433"/>
         <source>Phosphor</source>
         <translation>Phosphor</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="348"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="434"/>
         <source>System</source>
         <translation>System</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="349"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="435"/>
         <source>Adwaita</source>
         <translation>Adwaita</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="350"/>
-        <location filename="../qml/settings/AppearanceTab.qml" line="662"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="707"/>
+        <source>Drag to reorder, or hide what you don&apos;t use</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="716"/>
+        <source>Sidebar</source>
+        <translation type="unfinished">Sidebar</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="717"/>
+        <source>Places, tabs, drives and network</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="726"/>
+        <source>Context Menus</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="727"/>
+        <source>What the right-click menus show</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="732"/>
+        <source>Preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="733"/>
+        <source>Hides what is rarely needed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="734"/>
+        <source>Hides what has a keyboard shortcut</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="735"/>
+        <source>Your own choice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="736"/>
+        <source>Every entry</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="745"/>
+        <source>Keyboard</source>
+        <extracomment>Short label for Keyboard context menu preset. Must stay short.</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="745"/>
+        <source>Keys</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="748"/>
+        <source>Own</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="759"/>
+        <source>Menu opacity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="760"/>
+        <source>Solid in low power mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="761"/>
+        <source>Right-click menus only. Follows panel backing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="762"/>
+        <source>Right-click menus only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="768"/>
+        <source>Follow panel backing opacity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="781"/>
+        <source>Context menu opacity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="805"/>
+        <source>Reset order</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="45"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="436"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="748"/>
         <source>Custom</source>
         <extracomment>Short label for Custom context menu mode. Must stay short.</extracomment>
         <translation>Custom</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="365"/>
-        <location filename="../qml/settings/AppearanceTab.qml" line="369"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="32"/>
+        <source>top bar toolbar back forward refresh new tab new window path bar chips text breadcrumb search view notifications order hide operations undo redo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="33"/>
+        <source>sidebar customize places bookmarks tabs folders drives network trash navigation order hide</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="34"/>
+        <source>context menu menus right click preset full minimal keyboard custom buttons entries submenu reorder drag hide show opacity translucent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="451"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="455"/>
         <source>Icon theme</source>
         <translation>Icon theme</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="386"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="472"/>
         <source>Icon weight</source>
         <translation>Icon weight</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="392"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="478"/>
         <source>Thin</source>
         <extracomment>Short label for Thin icon weight. Must stay short.</extracomment>
         <translation>Thin</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="392"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="478"/>
         <source>Th</source>
         <translation>Th</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="394"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="480"/>
         <source>Lt</source>
         <translation>Lt</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="396"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="482"/>
         <source>Regular</source>
         <extracomment>Short label for Regular icon weight. Must stay short.</extracomment>
         <translation>Regular</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="396"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="482"/>
         <source>Reg</source>
         <translation>Reg</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="398"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="484"/>
         <source>Bold</source>
         <extracomment>Short label for Bold icon weight. Must stay short.</extracomment>
         <translation>Bold</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="398"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="484"/>
         <source>Bd</source>
         <translation>Bd</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="400"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="486"/>
         <source>Fill</source>
         <extracomment>Short label for Fill icon weight. Must stay short.</extracomment>
         <translation>Fill</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="400"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="486"/>
         <source>Fil</source>
         <translation>Fil</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="402"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="488"/>
         <source>Duotone</source>
         <extracomment>Short label for Duotone icon weight. Must stay short.</extracomment>
         <translation>Duotone</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="402"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="488"/>
         <source>Duo</source>
         <translation>Duo</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="412"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="498"/>
         <source>Colorize icons</source>
         <translation>Colorize icons</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="413"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="499"/>
         <source>Which icons get tinted</source>
         <translation>Which icons get tinted</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="418"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="504"/>
         <source>All</source>
         <translation>All</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="419"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="505"/>
         <source>None</source>
         <translation>None</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="420"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="506"/>
         <source>Files</source>
         <translation>Files</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="434"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="520"/>
         <source>Icon color</source>
         <translation>Icon color</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="442"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="528"/>
         <source>Primary</source>
         <translation>Primary</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="443"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="529"/>
         <source>Secondary</source>
         <translation>Secondary</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="444"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="530"/>
         <source>Tertiary</source>
         <translation>Tertiary</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="445"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="531"/>
         <source>Error</source>
         <translation>Error</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="446"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="532"/>
         <source>On Surface</source>
         <translation>On Surface</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="447"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="533"/>
         <source>On Surface Variant</source>
         <translation>On Surface Variant</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="493"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="593"/>
+        <source>Custom color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="628"/>
         <source>File type icons</source>
         <translation>File type icons</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="494"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="629"/>
         <source>Pick an icon for each file type</source>
         <translation>Pick an icon for each file type</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="551"/>
-        <location filename="../qml/settings/AppearanceTab.qml" line="662"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="686"/>
         <source>Edit</source>
         <translation>Edit</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="571"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="706"/>
         <source>Top Bar</source>
         <translation>Top Bar</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="572"/>
         <source>Toolbar buttons and path display</source>
-        <translation>Toolbar buttons and path display</translation>
+        <translation type="vanished">Toolbar buttons and path display</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="577"/>
         <source>Back and forward buttons</source>
-        <translation>Back and forward buttons</translation>
+        <translation type="vanished">Back and forward buttons</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="585"/>
         <source>Always</source>
         <extracomment>Short label for Always toolbar buttons. Must stay short.</extracomment>
-        <translation>Always</translation>
+        <translation type="vanished">Always</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="585"/>
         <source>Show</source>
-        <translation>Show</translation>
+        <translation type="vanished">Show</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="587"/>
         <source>Hidden</source>
         <extracomment>Short label for Hidden toolbar buttons. Must stay short.</extracomment>
-        <translation>Hidden</translation>
+        <translation type="vanished">Hidden</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="587"/>
         <source>Hide</source>
-        <translation>Hide</translation>
+        <translation type="vanished">Hide</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="598"/>
         <source>New tab button</source>
-        <translation>New tab button</translation>
+        <translation type="vanished">New tab button</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="610"/>
         <source>New window button</source>
-        <translation>New window button</translation>
+        <translation type="vanished">New window button</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="622"/>
         <source>Path bar display</source>
-        <translation>Path bar display</translation>
+        <translation type="vanished">Path bar display</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="628"/>
         <source>Breadcrumbs</source>
         <extracomment>Short label for Breadcrumbs path bar mode. Must stay short.</extracomment>
-        <translation>Breadcrumbs</translation>
+        <translation type="vanished">Breadcrumbs</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="628"/>
         <source>Chips</source>
-        <translation>Chips</translation>
+        <translation type="vanished">Chips</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="630"/>
         <source>Text Only</source>
         <extracomment>Short label for Text Only path bar mode. Must stay short.</extracomment>
-        <translation>Text Only</translation>
+        <translation type="vanished">Text Only</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="630"/>
         <source>Text</source>
-        <translation>Text</translation>
+        <translation type="vanished">Text</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="641"/>
         <source>Sidebar &amp; Menus</source>
-        <translation>Sidebar &amp; Menus</translation>
+        <translation type="vanished">Sidebar &amp; Menus</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="642"/>
         <source>Sidebar contents and context menus</source>
-        <translation>Sidebar contents and context menus</translation>
+        <translation type="vanished">Sidebar contents and context menus</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="648"/>
         <source>Context menu layout</source>
-        <translation>Context menu layout</translation>
+        <translation type="vanished">Context menu layout</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="649"/>
         <source>Minimal hides cut, copy and delete</source>
-        <translation>Minimal hides cut, copy and delete</translation>
+        <translation type="vanished">Minimal hides cut, copy and delete</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="658"/>
-        <location filename="../qml/settings/AppearanceTab.qml" line="658"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="741"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="741"/>
         <source>Full</source>
         <translation>Full</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="660"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="743"/>
         <source>Minimal</source>
         <extracomment>Short label for Minimal context menu mode. Must stay short.</extracomment>
         <translation>Minimal</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="660"/>
+        <location filename="../qml/settings/AppearanceTab.qml" line="743"/>
         <source>Min</source>
         <translation>Min</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="675"/>
         <source>Edit…</source>
-        <translation>Edit…</translation>
+        <translation type="vanished">Edit…</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="688"/>
         <source>Navigation sidebar</source>
-        <translation>Navigation sidebar</translation>
+        <translation type="vanished">Navigation sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="691"/>
         <source>Customize Sidebar…</source>
-        <translation>Customize Sidebar…</translation>
+        <translation type="vanished">Customize Sidebar…</translation>
     </message>
     <message>
-        <location filename="../qml/settings/AppearanceTab.qml" line="703"/>
         <source>Show internal drives</source>
-        <translation>Show internal drives</translation>
+        <translation type="vanished">Show internal drives</translation>
+    </message>
+</context>
+<context>
+    <name>ArrangeList</name>
+    <message>
+        <location filename="../qml/components/ArrangeList.qml" line="215"/>
+        <source>Move %1 with the arrow keys</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/ArrangeList.qml" line="291"/>
+        <source>Hide %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/ArrangeList.qml" line="292"/>
+        <source>Show %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AudioPlayerView</name>
+    <message>
+        <location filename="../qml/editor/AudioPlayerView.qml" line="59"/>
+        <source>Open in Another App</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AudioPlayerView.qml" line="186"/>
+        <source>Back 10 Seconds</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AudioPlayerView.qml" line="199"/>
+        <source>Pause</source>
+        <translation type="unfinished">Pause</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AudioPlayerView.qml" line="199"/>
+        <source>Play</source>
+        <translation type="unfinished">Play</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/AudioPlayerView.qml" line="205"/>
+        <source>Forward 10 Seconds</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -1018,8 +1313,8 @@
         <location filename="../qml/BatchRenameDialog.qml" line="9"/>
         <source>Rename %n item(s)</source>
         <translation>
-            <numerusform>Rename %n item(s)</numerusform>
-            <numerusform>Rename %n item(s)</numerusform>
+            <numerusform>Rename %n item</numerusform>
+            <numerusform>Rename %n items</numerusform>
         </translation>
     </message>
     <message>
@@ -1119,7 +1414,7 @@
         <translation type="vanished">Folder opening mode, drag actions, and file visibility</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="49"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="55"/>
         <source>Open folders in</source>
         <translation>Open folders in</translation>
     </message>
@@ -1128,130 +1423,288 @@
         <translation type="vanished">Where newly clicked directories should navigate</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="42"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="48"/>
         <source>Opening</source>
         <translation>Opening</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="43"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="49"/>
         <source>How folders, files and archives open</source>
         <translation>How folders, files and archives open</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="54"/>
-        <location filename="../qml/settings/BehaviorTab.qml" line="54"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="60"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="60"/>
         <source>Current</source>
         <translation>Current</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="55"/>
-        <location filename="../qml/settings/BehaviorTab.qml" line="55"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="61"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="61"/>
         <source>Split</source>
         <translation>Split</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="57"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="63"/>
         <source>New Tab</source>
         <extracomment>Short label for New Tab in folder opening segment control. Must stay short.</extracomment>
         <translation>New Tab</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="57"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="63"/>
         <source>Tab</source>
         <translation>Tab</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="69"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="75"/>
+        <source>Open files in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="76"/>
+        <source>For text, code, PDFs, images, video, audio, fonts and ebooks. Set Default Application changes a single type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="81"/>
+        <source>Their App</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="81"/>
+        <source>App</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="82"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="82"/>
+        <source>Loaf</source>
+        <translation type="unfinished">Loaf</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="94"/>
         <source>Click to open</source>
         <translation>Click to open</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="127"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="131"/>
+        <source>Quick Look</source>
+        <translation type="unfinished">Quick Look</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="132"/>
+        <source>Floating windows can be moved and opened in multiples</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="137"/>
+        <source>Floating</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="137"/>
+        <source>Float</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="138"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="138"/>
+        <source>Fixed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="150"/>
+        <source>New window for each launch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="151"/>
+        <source>When Loaf is already running and you start it again, or another app opens a folder in it. Off adds a tab instead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="171"/>
         <source>Dragging on empty space</source>
         <translation>Dragging on empty space</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="146"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="190"/>
         <source>33% is the default speed</source>
         <translation>33% is the default speed</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="167"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="211"/>
         <source>F2 always renames</source>
         <translation>F2 always renames</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="179"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="223"/>
+        <source>Drives</source>
+        <translation type="unfinished">Drives</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="224"/>
+        <source>Which drives the sidebar lists</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="230"/>
+        <source>Show internal drives</source>
+        <translation type="unfinished">Show internal drives</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="231"/>
+        <source>In the sidebar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="243"/>
         <source>Startup</source>
         <translation>Startup</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="180"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="244"/>
+        <source>What the first Loaf window opens with</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="250"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="254"/>
+        <source>When Loaf starts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="256"/>
+        <source>Continue where I left off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="257"/>
+        <source>Continue with the last tab only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="258"/>
+        <source>Keep my tabs, start in a place</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="259"/>
+        <source>Start fresh in a place</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="271"/>
+        <source>Start in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="276"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="276"/>
+        <source>Home</source>
+        <translation type="unfinished">Home</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="277"/>
+        <source>This PC</source>
+        <translation type="unfinished">This PC</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="277"/>
+        <source>PC</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="278"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="278"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="291"/>
+        <source>Folder</source>
+        <translation type="unfinished">Folder</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="292"/>
+        <source>Tab completes the name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="292"/>
+        <source>No such folder, so Home opens instead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="298"/>
+        <source>Start folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/BehaviorTab.qml" line="313"/>
+        <source>Use current</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>What Loaf restores when it launches</source>
-        <translation>What Loaf restores when it launches</translation>
+        <translation type="vanished">What Loaf restores when it launches</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="187"/>
         <source>Reopen tabs and split panes on launch</source>
-        <translation>Reopen tabs and split panes on launch</translation>
+        <translation type="vanished">Reopen tabs and split panes on launch</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="74"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="99"/>
         <source>Double-click</source>
         <translation>Double-click</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="74"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="99"/>
         <source>Double</source>
         <translation>Double</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="75"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="100"/>
         <source>Single-click</source>
         <translation>Single-click</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="75"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="100"/>
         <source>Single</source>
         <translation>Single</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="87"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="112"/>
         <source>Open archives on Enter</source>
         <translation>Open archives on Enter</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="92"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="117"/>
         <source>Browse</source>
         <translation>Browse</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="93"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="118"/>
         <source>Extract</source>
         <translation>Extract</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="94"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="119"/>
         <source>Default App</source>
         <translation>Default App</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="107"/>
         <source>Otherwise opens as a tab in the running window</source>
-        <translation>Otherwise opens as a tab in the running window</translation>
+        <translation type="vanished">Otherwise opens as a tab in the running window</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="119"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="163"/>
         <source>Mouse &amp; Scrolling</source>
         <translation>Mouse &amp; Scrolling</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="120"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="164"/>
         <source>Drag, scroll and click-to-rename</source>
         <translation>Drag, scroll and click-to-rename</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="126"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="170"/>
         <source>Left-click drag action</source>
         <translation>Left-click drag action</translation>
     </message>
@@ -1260,18 +1713,18 @@
         <translation type="vanished">Choose whether dragging on empty space creates a selection box or pans the view</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="132"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="176"/>
         <source>Selection Box</source>
         <translation>Selection Box</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="133"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="177"/>
         <source>Pan View</source>
         <translation>Pan View</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="145"/>
-        <location filename="../qml/settings/BehaviorTab.qml" line="156"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="189"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="200"/>
         <source>Scroll strength</source>
         <translation>Scroll strength</translation>
     </message>
@@ -1300,7 +1753,7 @@
         <translation type="vanished">Inline rename triggers and content search</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="166"/>
+        <location filename="../qml/settings/BehaviorTab.qml" line="210"/>
         <source>Click selected item to rename</source>
         <translation>Click selected item to rename</translation>
     </message>
@@ -1325,18 +1778,255 @@
         <translation type="vanished">Window state and startup restoration</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="186"/>
         <source>Restore session on launch</source>
-        <translation>Restore session on launch</translation>
+        <translation type="vanished">Restore session on launch</translation>
     </message>
     <message>
         <source>Automatically reopen tabs, visited folders, and split panes on startup</source>
         <translation type="vanished">Automatically reopen tabs, visited folders, and split panes on startup</translation>
     </message>
     <message>
-        <location filename="../qml/settings/BehaviorTab.qml" line="106"/>
         <source>Open in new window</source>
-        <translation>Open in new window</translation>
+        <translation type="vanished">Open in new window</translation>
+    </message>
+</context>
+<context>
+    <name>BtrfsDialog</name>
+    <message>
+        <location filename="../qml/BtrfsDialog.qml" line="9"/>
+        <source>Btrfs Subvolumes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/BtrfsDialog.qml" line="22"/>
+        <source>Current subvolume (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/BtrfsDialog.qml" line="100"/>
+        <source>Refresh</source>
+        <translation type="unfinished">Refresh</translation>
+    </message>
+    <message>
+        <location filename="../qml/BtrfsDialog.qml" line="121"/>
+        <source>Reading subvolumes…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/BtrfsDialog.qml" line="167"/>
+        <source>ID %1 · generation %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/BtrfsDialog.qml" line="193"/>
+        <source>No nested subvolumes yet. Create one below, or take a snapshot of a subvolume.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/BtrfsDialog.qml" line="200"/>
+        <source>New subvolume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/BtrfsDialog.qml" line="213"/>
+        <source>Name</source>
+        <translation type="unfinished">Name</translation>
+    </message>
+    <message>
+        <location filename="../qml/BtrfsDialog.qml" line="217"/>
+        <source>Create</source>
+        <translation type="unfinished">Create</translation>
+    </message>
+    <message>
+        <location filename="../qml/BtrfsDialog.qml" line="228"/>
+        <location filename="../qml/BtrfsDialog.qml" line="253"/>
+        <source>Snapshot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/BtrfsDialog.qml" line="238"/>
+        <source>Snapshot source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/BtrfsDialog.qml" line="249"/>
+        <source>Snapshot name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/BtrfsDialog.qml" line="268"/>
+        <source>I understand that deleting “%1” is permanent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/BtrfsDialog.qml" line="269"/>
+        <source>Select a subvolume to delete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/BtrfsDialog.qml" line="277"/>
+        <source>Delete Selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/BtrfsDialog.qml" line="288"/>
+        <source>Close</source>
+        <translation type="unfinished">Close</translation>
+    </message>
+</context>
+<context>
+    <name>CloudAccountsDialog</name>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="31"/>
+        <source>Add a Cloud Account</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="32"/>
+        <location filename="../qml/CloudAccountsDialog.qml" line="325"/>
+        <source>GNOME Account</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="39"/>
+        <source>Client ID</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="39"/>
+        <source>Client secret</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="97"/>
+        <source>Fill in both the %1 and the %2, or paste a token.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="106"/>
+        <source>Couldn&apos;t open a terminal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="201"/>
+        <source>Pick a service. Most sign in through your browser, so Loaf never sees your password.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="203"/>
+        <source>Finish signing in to %1 in your browser. This picks up as soon as you allow access.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="204"/>
+        <source>Connecting to %1…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="206"/>
+        <source>Sign in with your own %1 app, which rclone&apos;s shared one can&apos;t rate limit, or paste a token from rclone authorize.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="208"/>
+        <source>Finish setting up %1 in the terminal. It shows up here as soon as rclone saves it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="209"/>
+        <source>Add the account in GNOME Settings. It shows up here as soon as it&apos;s added.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="211"/>
+        <source>Use an app password from Nextcloud&apos;s Security settings, not your main one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="314"/>
+        <source>Through rclone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="316"/>
+        <source>rclone isn&apos;t installed, so these services can&apos;t be added yet. Install rclone from your package manager, then open this again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="322"/>
+        <source>Through GNOME</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="324"/>
+        <source>GNOME Settings isn&apos;t installed, so GNOME accounts can&apos;t be added here. Accounts added elsewhere still show up in Settings → Network.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="340"/>
+        <source>%1 (optional)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="348"/>
+        <source>Name in Loaf (optional)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="375"/>
+        <source>Or paste a token (optional)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="390"/>
+        <source>Open the Page Again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="396"/>
+        <source>Use the Terminal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="403"/>
+        <source>Use Your Own %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="410"/>
+        <source>How to Make One</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="421"/>
+        <source>Open GNOME Settings Again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="429"/>
+        <source>Back</source>
+        <translation type="unfinished">Back</translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="434"/>
+        <source>Close</source>
+        <translation type="unfinished">Close</translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="439"/>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="445"/>
+        <location filename="../qml/CloudAccountsDialog.qml" line="451"/>
+        <source>Add</source>
+        <translation type="unfinished">Add</translation>
+    </message>
+    <message>
+        <location filename="../qml/CloudAccountsDialog.qml" line="451"/>
+        <source>Sign In</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -1350,8 +2040,8 @@
         <location filename="../qml/ConflictDialog.qml" line="9"/>
         <source>%n item(s) already exist</source>
         <translation>
-            <numerusform>%n item(s) already exist</numerusform>
-            <numerusform>%n item(s) already exist</numerusform>
+            <numerusform>%n item already exists</numerusform>
+            <numerusform>%n items already exist</numerusform>
         </translation>
     </message>
     <message>
@@ -1379,106 +2069,1271 @@
         <source>Incoming</source>
         <translation>Incoming</translation>
     </message>
+    <message numerus="yes">
+        <location filename="../qml/ConflictDialog.qml" line="83"/>
+        <source>Replacing permanently deletes the existing %n item(s). This cannot be undone.</source>
+        <translation>
+            <numerusform>Replacing permanently deletes the existing %n item. This cannot be undone.</numerusform>
+            <numerusform>Replacing permanently deletes the existing %n items. This cannot be undone.</numerusform>
+        </translation>
+    </message>
     <message>
-        <location filename="../qml/ConflictDialog.qml" line="81"/>
+        <location filename="../qml/ConflictDialog.qml" line="92"/>
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../qml/ConflictDialog.qml" line="83"/>
+        <location filename="../qml/ConflictDialog.qml" line="94"/>
         <source>Skip</source>
         <translation>Skip</translation>
     </message>
     <message>
-        <location filename="../qml/ConflictDialog.qml" line="84"/>
+        <location filename="../qml/ConflictDialog.qml" line="97"/>
         <source>Keep Both</source>
         <translation>Keep Both</translation>
     </message>
     <message>
-        <location filename="../qml/ConflictDialog.qml" line="85"/>
+        <location filename="../qml/ConflictDialog.qml" line="102"/>
         <source>Replace</source>
         <translation>Replace</translation>
+    </message>
+    <message>
+        <location filename="../qml/ConflictDialog.qml" line="104"/>
+        <source>Replace and permanently delete existing items</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>DefaultAppsTab</name>
     <message>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="46"/>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="72"/>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="131"/>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="151"/>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="177"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="49"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="90"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="149"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="182"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="202"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="228"/>
         <source>System default</source>
         <translation>System default</translation>
     </message>
     <message>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="84"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="102"/>
         <source>%1 (not installed)</source>
         <translation>%1 (not installed)</translation>
     </message>
     <message>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="117"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="135"/>
+        <source>Folders</source>
+        <translation type="unfinished">Folders</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="136"/>
+        <source>Which app opens folders (for example, a code editor)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="142"/>
+        <source>Open folders with</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="143"/>
+        <source>Used when opening a folder with an app</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="161"/>
+        <source>You can also right-click a folder and use Open With or Run Custom Command…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="168"/>
         <source>Terminal</source>
         <translation>Terminal</translation>
     </message>
     <message>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="118"/>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="125"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="169"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="176"/>
         <source>Used by Open in Terminal</source>
         <translation>Used by Open in Terminal</translation>
     </message>
     <message>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="124"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="175"/>
         <source>Terminal emulator</source>
         <translation>Terminal emulator</translation>
     </message>
     <message>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="140"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="191"/>
         <source>File Types</source>
         <translation>File Types</translation>
     </message>
     <message>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="142"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="193"/>
         <source>Which app opens each kind of file</source>
         <translation>Which app opens each kind of file</translation>
     </message>
     <message>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="190"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="241"/>
         <source>Less common types show up here once you open one in Loaf.</source>
         <translation>Less common types show up here once you open one in Loaf.</translation>
     </message>
     <message>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="197"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="248"/>
         <source>Integrations</source>
         <translation>Integrations</translation>
     </message>
     <message>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="198"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="249"/>
         <source>Online services Loaf can use for metadata</source>
         <translation>Online services Loaf can use for metadata</translation>
     </message>
     <message>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="204"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="255"/>
         <source>SteamGridDB API key</source>
         <translation>SteamGridDB API key</translation>
     </message>
     <message>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="205"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="256"/>
         <source>Game covers and names for Bookshelf view. Optional</source>
         <translation>Game covers and names for Bookshelf view. Optional</translation>
     </message>
     <message>
-        <location filename="../qml/settings/DefaultAppsTab.qml" line="209"/>
+        <location filename="../qml/settings/DefaultAppsTab.qml" line="260"/>
         <source>Paste API key</source>
         <translation>Paste API key</translation>
     </message>
 </context>
 <context>
+    <name>DevGallery</name>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="13"/>
+        <source>Component gallery</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="46"/>
+        <source>Buttons</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="47"/>
+        <source>All variants, plus icon-only, checked and disabled states</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="56"/>
+        <source>Filled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="60"/>
+        <source>Tonal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="64"/>
+        <source>Outlined</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="68"/>
+        <source>Elevated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="72"/>
+        <source>Danger</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="75"/>
+        <location filename="../qml/settings/DevGallery.qml" line="76"/>
+        <source>Text</source>
+        <translation type="unfinished">Text</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="79"/>
+        <location filename="../qml/settings/DevGallery.qml" line="80"/>
+        <source>Checked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="83"/>
+        <location filename="../qml/settings/DevGallery.qml" line="84"/>
+        <source>Disabled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="87"/>
+        <source>Tooltip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="88"/>
+        <source>Hover me</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="88"/>
+        <source>Tooltips use one shared style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="91"/>
+        <source>Icon only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="92"/>
+        <location filename="../qml/settings/DevGallery.qml" line="104"/>
+        <source>Settings</source>
+        <translation type="unfinished">Settings</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="101"/>
+        <source>Icon buttons</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="105"/>
+        <location filename="../qml/settings/DevGallery.qml" line="294"/>
+        <source>Delete</source>
+        <translation type="unfinished">Delete</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="106"/>
+        <source>Favorite</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="111"/>
+        <source>Button group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="115"/>
+        <source>Copy</source>
+        <translation type="unfinished">Copy</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="116"/>
+        <source>Cut</source>
+        <translation type="unfinished">Cut</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="117"/>
+        <source>Paste</source>
+        <translation type="unfinished">Paste</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="124"/>
+        <source>Switches, checkboxes and radios</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="132"/>
+        <source>Switch on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="136"/>
+        <source>Switch off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="140"/>
+        <source>Switch disabled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="144"/>
+        <source>Checkbox</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="145"/>
+        <source>Show hidden files</source>
+        <translation type="unfinished">Show hidden files</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="148"/>
+        <source>Partial</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="149"/>
+        <source>Mixed</source>
+        <translation type="unfinished">Mixed</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="152"/>
+        <source>Radio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="155"/>
+        <location filename="../qml/settings/DevGallery.qml" line="185"/>
+        <location filename="../qml/settings/DevGallery.qml" line="207"/>
+        <source>List</source>
+        <translation type="unfinished">List</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="156"/>
+        <location filename="../qml/settings/DevGallery.qml" line="186"/>
+        <location filename="../qml/settings/DevGallery.qml" line="208"/>
+        <source>Grid</source>
+        <translation type="unfinished">Grid</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="162"/>
+        <source>Inputs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="163"/>
+        <source>Slider, segmented control, text field and select</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="171"/>
+        <source>Slider</source>
+        <translation type="unfinished">Slider</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="176"/>
+        <source>Volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="181"/>
+        <source>Segmented</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="187"/>
+        <location filename="../qml/settings/DevGallery.qml" line="209"/>
+        <source>Columns</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="194"/>
+        <source>Text field</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="197"/>
+        <source>Search in folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="202"/>
+        <source>Select</source>
+        <translation type="unfinished">Select</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="205"/>
+        <source>View mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="218"/>
+        <source>Cards, lists and progress</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="226"/>
+        <source>Card</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="233"/>
+        <source>Downloads</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="239"/>
+        <source>24 items, 1.4 GB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="248"/>
+        <source>Progress</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="266"/>
+        <source>Badge</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="276"/>
+        <source>New</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="286"/>
+        <source>List rows</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="292"/>
+        <source>Project files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="293"/>
+        <source>128 items</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="298"/>
+        <source>Backup archive</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="299"/>
+        <source>4.2 GB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="306"/>
+        <source>Overlays</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="314"/>
+        <source>Dialog</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="316"/>
+        <source>Open a dialog</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="324"/>
+        <source>Spinner</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="337"/>
+        <source>Sample dialog</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="342"/>
+        <source>Dialogs are modals with a scrim, an M3E surface and a scrolling body. This one is a plain example.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="352"/>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevGallery.qml" line="353"/>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+</context>
+<context>
+    <name>DevOptionsTab</name>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="41"/>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="53"/>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="95"/>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="97"/>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="107"/>
+        <source>Unknown</source>
+        <translation type="unfinished">Unknown</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="45"/>
+        <source>Software</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="46"/>
+        <source>OpenGL</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="47"/>
+        <source>Vulkan</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="48"/>
+        <source>Metal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="49"/>
+        <source>Direct3D 11</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="50"/>
+        <source>Direct3D 12</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="51"/>
+        <source>OpenVG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="52"/>
+        <source>Null</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="59"/>
+        <source>Debug</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="60"/>
+        <source>Local build</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="61"/>
+        <source>Nightly</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="62"/>
+        <source>Release</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="93"/>
+        <source>Version</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="93"/>
+        <source>From the running binary</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="94"/>
+        <source>Build type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="95"/>
+        <source>Commit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="96"/>
+        <source>Channel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="97"/>
+        <source>Qt version</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="98"/>
+        <source>Renderer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="98"/>
+        <source>Scene graph backend in use</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="99"/>
+        <source>Device type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="100"/>
+        <source>Platform</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="155"/>
+        <source>Environment:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="160"/>
+        <source>Config folder: </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="162"/>
+        <source>Data folder: </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="164"/>
+        <source>Cache folder: </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="172"/>
+        <source>Diagnostics copied</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="182"/>
+        <source>Update notes reset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="207"/>
+        <source>Dev Options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="208"/>
+        <source>Hidden until unlocked from the About tab</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="213"/>
+        <source>Developer options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="214"/>
+        <source>Click About Loaf five times to unlock. Turn off to hide this tab and lock it again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="240"/>
+        <source>Build</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="273"/>
+        <source>Runtime</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="275"/>
+        <source>Renderer, device type and the flags Loaf sees</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="307"/>
+        <source>Active flags</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="344"/>
+        <source>Power</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="346"/>
+        <source>Force low power over the automatic choice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="350"/>
+        <source>Force low power</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="352"/>
+        <source>Low power is active, effects are off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="353"/>
+        <source>Auto follows the power-saver profile, software rendering and low-end hardware</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="373"/>
+        <source>Environment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="375"/>
+        <source>Variables that change how Loaf starts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="381"/>
+        <source>No tracked variables are set.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="382"/>
+        <source>This build has no diagnostics interface. Rebuild Loaf to see the environment list.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="402"/>
+        <source>Resets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="404"/>
+        <source>Re-run what Loaf has already shown</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="408"/>
+        <source>Reset update notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="409"/>
+        <source>Shows the What&apos;s new notes again after the next check</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="412"/>
+        <source>Reset</source>
+        <translation type="unfinished">Reset</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="422"/>
+        <source>Folders</source>
+        <translation type="unfinished">Folders</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="424"/>
+        <source>Where Loaf keeps settings, data and caches</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="428"/>
+        <source>Configuration folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="429"/>
+        <source>Path not available on this build</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="432"/>
+        <source>Open</source>
+        <translation type="unfinished">Open</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="443"/>
+        <source>Logs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="444"/>
+        <source>Loaf writes nothing to disk; run it with loaf -v from a terminal to see messages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="450"/>
+        <source>Component gallery</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="452"/>
+        <source>Every Loaf component in its states, in one window</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="456"/>
+        <source>Design components</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="457"/>
+        <source>Buttons, toggles, fields, cards, tooltips and dialogs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="460"/>
+        <source>Open gallery</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="471"/>
+        <source>Copy diagnostics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="472"/>
+        <source>Build, Qt, renderer, flags and environment as plain text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/DevOptionsTab.qml" line="475"/>
+        <source>Copy</source>
+        <translation type="unfinished">Copy</translation>
+    </message>
+</context>
+<context>
+    <name>DeviceView</name>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="28"/>
+        <source>Device</source>
+        <translation type="unfinished">Device</translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="40"/>
+        <source>Tablet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="41"/>
+        <source>Computer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="42"/>
+        <source>TV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="43"/>
+        <source>Phone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="137"/>
+        <source>USB debugging</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="138"/>
+        <source>USB file transfer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="144"/>
+        <source>USB cable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="145"/>
+        <source>Local network</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="146"/>
+        <source>Internet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="153"/>
+        <source>Connected</source>
+        <translation type="unfinished">Connected</translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="154"/>
+        <source>Connecting…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="155"/>
+        <source>Waiting for permission</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="156"/>
+        <source>Offline</source>
+        <translation type="unfinished">Offline</translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="157"/>
+        <source>App not running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="158"/>
+        <source>Unplugged</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="159"/>
+        <source>Not paired</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="160"/>
+        <source>Checking…</source>
+        <translation type="unfinished">Checking…</translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="192"/>
+        <source>Camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="193"/>
+        <source>Screenshots</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="194"/>
+        <source>Downloads</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="195"/>
+        <source>Documents</source>
+        <translation type="unfinished">Documents</translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="196"/>
+        <source>Pictures</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="197"/>
+        <source>Videos</source>
+        <translation type="unfinished">Videos</translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="198"/>
+        <source>Music</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="199"/>
+        <source>Recordings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="200"/>
+        <source>Desktop</source>
+        <translation type="unfinished">Desktop</translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="208"/>
+        <location filename="../qml/DeviceView.qml" line="720"/>
+        <source>Internal storage</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="209"/>
+        <source>Memory card</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="225"/>
+        <source>Try Again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="230"/>
+        <source>Connecting to %1</source>
+        <translation type="unfinished">Connecting to %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="231"/>
+        <source>Its folders show up here as soon as it answers.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="233"/>
+        <source>Allow USB debugging</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="234"/>
+        <source>Unlock %1 and tap Allow on the question it shows.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="236"/>
+        <source>%1 is offline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="238"/>
+        <source>It stopped answering. Unplug the cable and plug it back in.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="240"/>
+        <source>Open KDE Connect on it and check that both devices are on the same network.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="241"/>
+        <source>Open NectarLink on it and check that it has a connection.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="243"/>
+        <source>%1 isn&apos;t running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="245"/>
+        <source>Start KDE Connect on this computer to reach %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="246"/>
+        <source>Open NectarLink on this computer and keep its Local automation API turned on to reach %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="248"/>
+        <source>%1 is unplugged</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="249"/>
+        <source>Connect it with a USB cable and unlock it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="251"/>
+        <source>%1 isn&apos;t paired</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="252"/>
+        <source>Pair it again in %1 to see it here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="256"/>
+        <source>Files aren&apos;t connected yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="257"/>
+        <source>KDE Connect can open the folders on %1 right here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="258"/>
+        <source>Connect Files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="260"/>
+        <source>File access is off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="261"/>
+        <source>Turn on file access for %1 in the NectarLink app to browse it here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="263"/>
+        <source>Unlock %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="264"/>
+        <source>Then choose File transfer in the USB options on its screen.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="266"/>
+        <source>Can&apos;t read its files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="267"/>
+        <source>%1 is connected but didn&apos;t list any folders.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="270"/>
+        <source>None of the usual folders</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="271"/>
+        <source>There is no Camera, Downloads or similar folder on %1. You can still browse everything on it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="272"/>
+        <location filename="../qml/DeviceView.qml" line="617"/>
+        <location filename="../qml/DeviceView.qml" line="618"/>
+        <source>Browse Files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="306"/>
+        <location filename="../qml/DeviceView.qml" line="898"/>
+        <source>Open</source>
+        <translation type="unfinished">Open</translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="307"/>
+        <source>Quick Look</source>
+        <translation type="unfinished">Quick Look</translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="308"/>
+        <source>Open Its Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="560"/>
+        <location filename="../qml/DeviceView.qml" line="721"/>
+        <source>%1 free of %2</source>
+        <translation type="unfinished">%1 free of %2</translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="627"/>
+        <source>More options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="697"/>
+        <source>Battery</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="698"/>
+        <source>Fully charged</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="698"/>
+        <source>Charging</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="746"/>
+        <source>Drop to send</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="746"/>
+        <source>Send files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="747"/>
+        <source>They go to %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="748"/>
+        <source>Drop files on this card</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="757"/>
+        <source>Send Copied Files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="829"/>
+        <source>Looking at %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="869"/>
+        <source>Places</source>
+        <translation type="unfinished">Places</translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="899"/>
+        <source>Open in New Tab</source>
+        <translation type="unfinished">Open in New Tab</translation>
+    </message>
+    <message>
+        <location filename="../qml/DeviceView.qml" line="951"/>
+        <source>Recent Files</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>DiscCard</name>
     <message>
-        <location filename="../qml/components/DiscCard.qml" line="272"/>
+        <location filename="../qml/components/DiscCard.qml" line="274"/>
         <source>Play</source>
         <translation>Play</translation>
+    </message>
+</context>
+<context>
+    <name>DiskUsageView</name>
+    <message>
+        <location filename="../qml/components/DiskUsageView.qml" line="178"/>
+        <source>Disk Usage</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/DiskUsageView.qml" line="185"/>
+        <source>Allocated disk blocks on this filesystem (hard links counted once; differs from logical size and volume capacity).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/DiskUsageView.qml" line="196"/>
+        <source>Analyze Disk Usage</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/DiskUsageView.qml" line="205"/>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/DiskUsageView.qml" line="215"/>
+        <source>Rescan</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/DiskUsageView.qml" line="261"/>
+        <source>Scanning… %1 items · %2 allocated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/DiskUsageView.qml" line="262"/>
+        <source>Scanning folder…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/DiskUsageView.qml" line="292"/>
+        <source>Disk usage scan cancelled.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/DiskUsageView.qml" line="293"/>
+        <source>Scan finished with warnings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/DiskUsageView.qml" line="307"/>
+        <source>Allocated: %1  ·  Logical: %2  ·  Items: %3 files, %4 folders</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/DiskUsageView.qml" line="328"/>
+        <source>Back</source>
+        <translation type="unfinished">Back</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/DiskUsageView.qml" line="582"/>
+        <source>0 B allocated in this folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/DiskUsageView.qml" line="583"/>
+        <source>Click a folder ring to focus</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/DiskUsageView.qml" line="609"/>
+        <source>Folder contents by allocated size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/DiskUsageView.qml" line="707"/>
+        <source>This folder is empty</source>
+        <translation type="unfinished">This folder is empty</translation>
     </message>
 </context>
 <context>
@@ -1508,29 +3363,65 @@
     </message>
 </context>
 <context>
+    <name>EpubPages</name>
+    <message>
+        <location filename="../qml/editor/EpubPages.qml" line="150"/>
+        <source>Previous Chapter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/EpubPages.qml" line="172"/>
+        <source>Next Chapter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/EpubPages.qml" line="183"/>
+        <source>Can&apos;t read this book</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>EpubReaderView</name>
+    <message>
+        <location filename="../qml/editor/EpubReaderView.qml" line="34"/>
+        <source>Chapter %1 of %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/EpubReaderView.qml" line="40"/>
+        <source>Chapter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/EpubReaderView.qml" line="42"/>
+        <source>Chapter %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ExperimentalTab</name>
     <message>
-        <location filename="../qml/settings/ExperimentalTab.qml" line="36"/>
+        <location filename="../qml/settings/ExperimentalTab.qml" line="35"/>
         <source>Experimental Features</source>
         <translation>Experimental Features</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ExperimentalTab.qml" line="37"/>
+        <location filename="../qml/settings/ExperimentalTab.qml" line="36"/>
         <source>Cutting-edge capabilities, advanced formats, and preview tools</source>
         <translation>Cutting-edge capabilities, advanced formats, and preview tools</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ExperimentalTab.qml" line="43"/>
+        <location filename="../qml/settings/ExperimentalTab.qml" line="42"/>
         <source>Extended icon styles</source>
         <translation>Extended icon styles</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ExperimentalTab.qml" line="44"/>
+        <location filename="../qml/settings/ExperimentalTab.qml" line="43"/>
         <source>Adds the icon set picker to Appearance</source>
         <translation>Adds the icon set picker to Appearance</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ExperimentalTab.qml" line="59"/>
+        <location filename="../qml/settings/ExperimentalTab.qml" line="58"/>
         <source>.7z, .tar.xz, .tar.zst and more in Compress</source>
         <translation>.7z, .tar.xz, .tar.zst and more in Compress</translation>
     </message>
@@ -1539,7 +3430,7 @@
         <translation type="vanished">Unlock system desktop themes, Adwaita vector icons, and third-party icon packs in Interface settings</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ExperimentalTab.qml" line="58"/>
+        <location filename="../qml/settings/ExperimentalTab.qml" line="57"/>
         <source>Advanced archive formats</source>
         <translation>Advanced archive formats</translation>
     </message>
@@ -1563,23 +3454,23 @@
 <context>
     <name>FilePane</name>
     <message>
-        <location filename="../qml/FilePane.qml" line="822"/>
+        <location filename="../qml/FilePane.qml" line="1127"/>
         <source>Searching…</source>
         <translation>Searching…</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="822"/>
+        <location filename="../qml/FilePane.qml" line="1127"/>
         <source>Search results</source>
         <translation>Search results</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="868"/>
+        <location filename="../qml/FilePane.qml" line="1269"/>
         <source>Choose storage</source>
         <translation>Choose storage</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/FilePane.qml" line="855"/>
-        <location filename="../qml/FilePane.qml" line="958"/>
+        <location filename="../qml/FilePane.qml" line="1171"/>
+        <location filename="../qml/FilePane.qml" line="1371"/>
         <source>%n selected</source>
         <translation>
             <numerusform>%n selected</numerusform>
@@ -1587,253 +3478,503 @@
         </translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="40"/>
+        <location filename="../qml/FilePane.qml" line="96"/>
         <source>…</source>
         <translation>…</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="44"/>
+        <location filename="../qml/FilePane.qml" line="100"/>
         <source>%1 used</source>
         <translation>%1 used</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="46"/>
+        <location filename="../qml/FilePane.qml" line="102"/>
         <source>%1 (partial)</source>
         <translation>%1 (partial)</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="48"/>
+        <location filename="../qml/FilePane.qml" line="104"/>
         <source>unavailable</source>
         <translation>unavailable</translation>
     </message>
+    <message numerus="yes">
+        <location filename="../qml/FilePane.qml" line="125"/>
+        <source>%n changed</source>
+        <translation>
+            <numerusform>%n changed</numerusform>
+            <numerusform>%n changed</numerusform>
+        </translation>
+    </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="305"/>
+        <location filename="../qml/FilePane.qml" line="135"/>
+        <source>Changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="136"/>
+        <source>New</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="137"/>
+        <source>Deleted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="138"/>
+        <source>Conflict</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="153"/>
+        <source>Open on %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="153"/>
+        <source>Open Remote in Browser</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="160"/>
+        <source>Pull</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="160"/>
+        <source>Pulling…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="161"/>
+        <source>Push</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="161"/>
+        <source>Pushing…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="162"/>
+        <source>Fetch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="164"/>
+        <source>Publish Branch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="164"/>
+        <source>Publishing %1…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="169"/>
+        <source>Copy Branch Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="169"/>
+        <source>Branch name copied</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="171"/>
+        <source>Go to Repository Root</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="193"/>
+        <source>Sync paused</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="194"/>
+        <source>Sync errors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="195"/>
+        <source>Syncing %1%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="196"/>
+        <source>Checking for changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="197"/>
+        <source>Sync stopped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="198"/>
+        <source>Out of sync</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="199"/>
+        <source>Synced</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="205"/>
+        <source>Rescan Now</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="206"/>
+        <source>Resume Syncing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="206"/>
+        <source>Pause Syncing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="208"/>
+        <source>Open Syncthing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="480"/>
         <source>More…</source>
         <translation>More…</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="314"/>
+        <location filename="../qml/FilePane.qml" line="490"/>
         <source>Reset Default Columns</source>
         <translation>Reset Default Columns</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="880"/>
+        <location filename="../qml/FilePane.qml" line="1191"/>
+        <source>Git: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="1258"/>
+        <source>Synced by Syncthing as “%1”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="1281"/>
         <source>Covers</source>
         <translation>Covers</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="881"/>
+        <location filename="../qml/FilePane.qml" line="1282"/>
         <source>Icons</source>
         <translation>Icons</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="884"/>
+        <location filename="../qml/FilePane.qml" line="1285"/>
         <source>Shelf art</source>
         <translation>Shelf art</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="896"/>
+        <location filename="../qml/FilePane.qml" line="1303"/>
         <source>Filesystem used space includes system and reserved content and does not follow filters.</source>
         <translation>Filesystem used space includes system and reserved content and does not follow filters.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/FilePane.qml" line="910"/>
+        <location filename="../qml/FilePane.qml" line="1323"/>
         <source>%n result(s)</source>
         <translation>
-            <numerusform>%n result(s)</numerusform>
-            <numerusform>%n result(s)</numerusform>
+            <numerusform>%n result</numerusform>
+            <numerusform>%n results</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/FilePane.qml" line="911"/>
-        <location filename="../qml/FilePane.qml" line="973"/>
-        <location filename="../qml/FilePane.qml" line="2783"/>
+        <location filename="../qml/FilePane.qml" line="1324"/>
+        <location filename="../qml/FilePane.qml" line="1386"/>
+        <location filename="../qml/FilePane.qml" line="3328"/>
         <source>%n item(s)</source>
         <translation>
-            <numerusform>%n item(s)</numerusform>
-            <numerusform>%n item(s)</numerusform>
+            <numerusform>%n item</numerusform>
+            <numerusform>%n items</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="941"/>
-        <location filename="../qml/FilePane.qml" line="2767"/>
-        <location filename="../qml/FilePane.qml" line="2880"/>
+        <location filename="../qml/FilePane.qml" line="1354"/>
+        <location filename="../qml/FilePane.qml" line="3312"/>
         <source>Other files</source>
         <translation>Other files</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="1540"/>
+        <location filename="../qml/FilePane.qml" line="2011"/>
         <source>No matching files</source>
         <translation>No matching files</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="1541"/>
+        <location filename="../qml/FilePane.qml" line="2012"/>
         <source>No results</source>
         <translation>No results</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="1542"/>
+        <location filename="../qml/FilePane.qml" line="2013"/>
         <source>Trash is empty</source>
         <translation>Trash is empty</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="1543"/>
+        <location filename="../qml/FilePane.qml" line="2014"/>
         <source>No recent files</source>
         <translation>No recent files</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="1544"/>
+        <location filename="../qml/FilePane.qml" line="2015"/>
         <source>Nothing starred yet</source>
         <translation>Nothing starred yet</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="1544"/>
+        <location filename="../qml/FilePane.qml" line="2015"/>
         <source>This folder is empty</source>
         <translation>This folder is empty</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="2880"/>
+        <location filename="../qml/FilePane.qml" line="2027"/>
+        <source>Subfolders on network drives are not searched.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="2040"/>
+        <source>Search Subfolders</source>
+        <translation type="unfinished">Search Subfolders</translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="2046"/>
+        <source>Search Everywhere</source>
+        <translation type="unfinished">Search Everywhere</translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="3424"/>
         <source>Library</source>
         <translation>Library</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="2963"/>
+        <location filename="../qml/FilePane.qml" line="3507"/>
         <source>1 item</source>
         <translation>1 item</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="2963"/>
+        <location filename="../qml/FilePane.qml" line="3507"/>
         <source>%1 items</source>
         <translation>%1 items</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="2975"/>
+        <location filename="../qml/FilePane.qml" line="3519"/>
         <source>Scroll left</source>
         <translation>Scroll left</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="2984"/>
+        <location filename="../qml/FilePane.qml" line="3528"/>
         <source>Scroll right</source>
         <translation>Scroll right</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="3155"/>
+        <location filename="../qml/FilePane.qml" line="3700"/>
         <source>Choose Details</source>
         <translation>Choose Details</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="3167"/>
+        <location filename="../qml/FilePane.qml" line="3712"/>
         <source>Search attributes (e.g. ISO, Camera ID, Duration)…</source>
         <translation>Search attributes (e.g. ISO, Camera ID, Duration)…</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="3254"/>
+        <location filename="../qml/FilePane.qml" line="3799"/>
         <source>Reset Defaults</source>
         <translation>Reset Defaults</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="3260"/>
+        <location filename="../qml/FilePane.qml" line="3805"/>
         <source>Done</source>
         <translation>Done</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="218"/>
+        <location filename="../qml/FilePane.qml" line="3824"/>
+        <source>Close this pane</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FilePane.qml" line="391"/>
         <source>Name</source>
         <translation>Name</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="208"/>
+        <location filename="../qml/FilePane.qml" line="381"/>
         <source>Date Modified</source>
         <translation>Date Modified</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="209"/>
+        <location filename="../qml/FilePane.qml" line="382"/>
         <source>Type</source>
         <translation>Type</translation>
     </message>
     <message>
-        <location filename="../qml/FilePane.qml" line="210"/>
+        <location filename="../qml/FilePane.qml" line="383"/>
         <source>Size</source>
         <translation>Size</translation>
     </message>
 </context>
 <context>
+    <name>FileTabView</name>
+    <message>
+        <location filename="../qml/editor/FileTabView.qml" line="69"/>
+        <source>Can&apos;t open %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/FileTabView.qml" line="75"/>
+        <source>Try Again</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>FileViewHeader</name>
+    <message>
+        <location filename="../qml/editor/FileViewHeader.qml" line="26"/>
+        <source>Back to Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/FileViewHeader.qml" line="101"/>
+        <source>Unsaved</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>FilesTab</name>
     <message>
-        <location filename="../qml/settings/FilesTab.qml" line="37"/>
+        <location filename="../qml/settings/FilesTab.qml" line="40"/>
         <source>Layout</source>
         <translation>Layout</translation>
     </message>
     <message>
-        <location filename="../qml/settings/FilesTab.qml" line="38"/>
+        <location filename="../qml/settings/FilesTab.qml" line="41"/>
         <source>Row density and thumbnail shape</source>
         <translation>Row density and thumbnail shape</translation>
     </message>
     <message>
-        <location filename="../qml/settings/FilesTab.qml" line="44"/>
+        <location filename="../qml/settings/FilesTab.qml" line="47"/>
         <source>Layout density</source>
         <translation>Layout density</translation>
     </message>
     <message>
-        <location filename="../qml/settings/FilesTab.qml" line="49"/>
-        <location filename="../qml/settings/FilesTab.qml" line="49"/>
+        <location filename="../qml/settings/FilesTab.qml" line="52"/>
+        <location filename="../qml/settings/FilesTab.qml" line="52"/>
         <source>Compact</source>
         <translation>Compact</translation>
     </message>
     <message>
-        <location filename="../qml/settings/FilesTab.qml" line="50"/>
+        <location filename="../qml/settings/FilesTab.qml" line="53"/>
         <source>Comfortable</source>
         <translation>Comfortable</translation>
     </message>
     <message>
-        <location filename="../qml/settings/FilesTab.qml" line="50"/>
+        <location filename="../qml/settings/FilesTab.qml" line="53"/>
         <source>Normal</source>
         <translation>Normal</translation>
     </message>
     <message>
-        <location filename="../qml/settings/FilesTab.qml" line="51"/>
-        <location filename="../qml/settings/FilesTab.qml" line="51"/>
+        <location filename="../qml/settings/FilesTab.qml" line="54"/>
+        <location filename="../qml/settings/FilesTab.qml" line="54"/>
         <source>Spacious</source>
         <translation>Spacious</translation>
     </message>
     <message>
-        <location filename="../qml/settings/FilesTab.qml" line="64"/>
+        <location filename="../qml/settings/FilesTab.qml" line="67"/>
         <source>Thumbnail shape</source>
         <translation>Thumbnail shape</translation>
     </message>
     <message>
-        <location filename="../qml/settings/FilesTab.qml" line="70"/>
-        <location filename="../qml/settings/FilesTab.qml" line="70"/>
+        <location filename="../qml/settings/FilesTab.qml" line="80"/>
         <source>Square</source>
         <translation>Square</translation>
     </message>
     <message>
-        <location filename="../qml/settings/FilesTab.qml" line="71"/>
+        <location filename="../qml/settings/FilesTab.qml" line="81"/>
         <source>Original</source>
         <translation>Original</translation>
     </message>
     <message>
-        <location filename="../qml/settings/FilesTab.qml" line="71"/>
-        <source>Orig.</source>
-        <translation>Orig.</translation>
+        <location filename="../qml/settings/FilesTab.qml" line="82"/>
+        <source>Circle</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qml/settings/FilesTab.qml" line="82"/>
+        <location filename="../qml/settings/FilesTab.qml" line="83"/>
+        <source>Arch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="84"/>
+        <source>Cookie</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="85"/>
+        <source>Sunny</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="86"/>
+        <source>Clover</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="87"/>
+        <source>Random</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="163"/>
+        <source>Search and status dots</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="169"/>
+        <source>File extensions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="170"/>
+        <source>Show .txt, .jpg and the like after file names</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="183"/>
+        <source>Status dots</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="184"/>
+        <source>Dots on files that changed in a git repository</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Orig.</source>
+        <translation type="vanished">Orig.</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/FilesTab.qml" line="162"/>
         <source>Content</source>
         <translation>Content</translation>
     </message>
     <message>
-        <location filename="../qml/settings/FilesTab.qml" line="83"/>
         <source>Search</source>
-        <translation>Search</translation>
+        <translation type="vanished">Search</translation>
     </message>
     <message>
-        <location filename="../qml/settings/FilesTab.qml" line="89"/>
+        <location filename="../qml/settings/FilesTab.qml" line="197"/>
         <source>Search inside file contents</source>
         <translation>Search inside file contents</translation>
     </message>
     <message>
-        <location filename="../qml/settings/FilesTab.qml" line="90"/>
+        <location filename="../qml/settings/FilesTab.qml" line="198"/>
         <source>Searches text and code files too; slightly slower</source>
         <translation>Searches text and code files too; slightly slower</translation>
     </message>
@@ -1894,6 +4035,157 @@
         <location filename="../qml/FlashImageDialog.qml" line="242"/>
         <source>Erase and Flash</source>
         <translation>Erase and Flash</translation>
+    </message>
+</context>
+<context>
+    <name>FontView</name>
+    <message>
+        <location filename="../qml/editor/FontView.qml" line="39"/>
+        <source>Installed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/FontView.qml" line="39"/>
+        <source>Install</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/FontView.qml" line="74"/>
+        <source>The quick brown fox jumps over the lazy dog</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/FontView.qml" line="75"/>
+        <source>Type a sample</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/FontView.qml" line="124"/>
+        <source>Can&apos;t load this font</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>FormatDriveDialog</name>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="9"/>
+        <source>Format Drive</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="47"/>
+        <source>Partition (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="48"/>
+        <location filename="../qml/FormatDriveDialog.qml" line="50"/>
+        <source>Whole drive (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="135"/>
+        <source>No filesystem tools were found. Install UDisks2 and the tools for the filesystem you want to use.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="143"/>
+        <location filename="../qml/FormatDriveDialog.qml" line="154"/>
+        <source>Format target</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="164"/>
+        <location filename="../qml/FormatDriveDialog.qml" line="175"/>
+        <source>Filesystem</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="174"/>
+        <source>Choose a filesystem</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="186"/>
+        <location filename="../qml/FormatDriveDialog.qml" line="200"/>
+        <source>Partition table</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="196"/>
+        <source>GPT (recommended)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="197"/>
+        <source>MBR / DOS (legacy)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="209"/>
+        <location filename="../qml/FormatDriveDialog.qml" line="227"/>
+        <source>Partition size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="223"/>
+        <source>Use entire drive</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="224"/>
+        <source>Custom size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="238"/>
+        <source>GiB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="245"/>
+        <source>Label (optional)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="256"/>
+        <source>Up to %1 characters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="257"/>
+        <source>Drive label</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="274"/>
+        <source>The partition table on %1 will be recreated and every partition on it will be erased.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="275"/>
+        <source>Everything on %1 will be permanently erased.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="286"/>
+        <source>Overwrite the drive with zeros first (slower)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="292"/>
+        <source>I understand that all data on %1 will be erased</source>
+        <translation type="unfinished">I understand that all data on %1 will be erased</translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="298"/>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <location filename="../qml/FormatDriveDialog.qml" line="300"/>
+        <source>Format</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -1967,57 +4259,153 @@
 <context>
     <name>IconPickerDialog</name>
     <message>
-        <location filename="../qml/IconPickerDialog.qml" line="191"/>
+        <location filename="../qml/IconPickerDialog.qml" line="212"/>
         <source>Thumbnail</source>
         <translation>Thumbnail</translation>
     </message>
     <message>
-        <location filename="../qml/IconPickerDialog.qml" line="202"/>
+        <location filename="../qml/IconPickerDialog.qml" line="223"/>
         <source>Use thumbnail</source>
         <translation>Use thumbnail</translation>
     </message>
     <message>
-        <location filename="../qml/IconPickerDialog.qml" line="216"/>
+        <location filename="../qml/IconPickerDialog.qml" line="237"/>
         <source>Outline</source>
         <translation>Outline</translation>
     </message>
     <message>
-        <location filename="../qml/IconPickerDialog.qml" line="217"/>
+        <location filename="../qml/IconPickerDialog.qml" line="238"/>
         <source>Fill</source>
         <translation>Fill</translation>
     </message>
     <message>
-        <location filename="../qml/IconPickerDialog.qml" line="218"/>
+        <location filename="../qml/IconPickerDialog.qml" line="239"/>
         <source>Duo</source>
         <translation>Duo</translation>
     </message>
     <message>
-        <location filename="../qml/IconPickerDialog.qml" line="237"/>
+        <location filename="../qml/IconPickerDialog.qml" line="258"/>
         <source>Weight</source>
         <translation>Weight</translation>
     </message>
     <message>
-        <location filename="../qml/IconPickerDialog.qml" line="288"/>
+        <location filename="../qml/IconPickerDialog.qml" line="287"/>
+        <source>Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/IconPickerDialog.qml" line="301"/>
         <source>Reset</source>
         <translation>Reset</translation>
     </message>
     <message>
-        <location filename="../qml/IconPickerDialog.qml" line="299"/>
+        <location filename="../qml/IconPickerDialog.qml" line="312"/>
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../qml/IconPickerDialog.qml" line="304"/>
+        <location filename="../qml/IconPickerDialog.qml" line="317"/>
         <source>Apply</source>
         <translation>Apply</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/IconPickerDialog.qml" line="329"/>
+        <location filename="../qml/IconPickerDialog.qml" line="342"/>
         <source>Search %n icon(s)</source>
         <translation>
-            <numerusform>Search %n icon(s)</numerusform>
-            <numerusform>Search %n icon(s)</numerusform>
+            <numerusform>Search %n icon</numerusform>
+            <numerusform>Search %n icons</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>ImageFileView</name>
+    <message>
+        <location filename="../qml/editor/ImageFileView.qml" line="88"/>
+        <source>Couldn&apos;t save: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ImageFileView.qml" line="97"/>
+        <source>Another app changed this file. Save a copy instead.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ImageFileView.qml" line="111"/>
+        <source>Saved %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ImageFileView.qml" line="186"/>
+        <source>Undo</source>
+        <translation type="unfinished">Undo</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ImageFileView.qml" line="187"/>
+        <source>Redo</source>
+        <translation type="unfinished">Redo</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ImageFileView.qml" line="193"/>
+        <location filename="../qml/editor/ImageFileView.qml" line="193"/>
+        <source>Fit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ImageFileView.qml" line="205"/>
+        <source>Open in Another App</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ImageFileView.qml" line="206"/>
+        <location filename="../qml/editor/ImageFileView.qml" line="209"/>
+        <source>Save a Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ImageFileView.qml" line="209"/>
+        <source>Save</source>
+        <translation type="unfinished">Save</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ImageFileView.qml" line="217"/>
+        <source>Done</source>
+        <translation type="unfinished">Done</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ImageFileView.qml" line="217"/>
+        <source>Edit</source>
+        <translation type="unfinished">Edit</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ImageFileView.qml" line="331"/>
+        <source>Could not render this image</source>
+        <translation type="unfinished">Could not render this image</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ImageFileView.qml" line="341"/>
+        <location filename="../qml/editor/ImageFileView.qml" line="355"/>
+        <source>Crop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ImageFileView.qml" line="342"/>
+        <source>Rotate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ImageFileView.qml" line="343"/>
+        <source>Flip Horizontally</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ImageFileView.qml" line="344"/>
+        <source>Flip Vertically</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ImageFileView.qml" line="354"/>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
     </message>
 </context>
 <context>
@@ -2425,6 +4813,73 @@
     </message>
 </context>
 <context>
+    <name>LoafColorPicker</name>
+    <message>
+        <location filename="../qml/components/LoafColorPicker.qml" line="12"/>
+        <source>Choose color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LoafColorPicker.qml" line="223"/>
+        <location filename="../qml/components/LoafColorPicker.qml" line="231"/>
+        <source>Hex color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LoafColorPicker.qml" line="229"/>
+        <source>No color, uses the theme default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LoafColorPicker.qml" line="230"/>
+        <source>Enter a hex color like #8b5cf6</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LoafColorPicker.qml" line="243"/>
+        <source>Presets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LoafColorPicker.qml" line="294"/>
+        <source>Default color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LoafColorPicker.qml" line="307"/>
+        <source>Hue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LoafColorPicker.qml" line="317"/>
+        <source>Saturation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LoafColorPicker.qml" line="327"/>
+        <source>Lightness</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LoafColorPicker.qml" line="343"/>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LoafColorPicker.qml" line="349"/>
+        <source>Done</source>
+        <translation type="unfinished">Done</translation>
+    </message>
+</context>
+<context>
+    <name>LoafMenuItem</name>
+    <message>
+        <location filename="../qml/components/LoafMenuItem.qml" line="244"/>
+        <source>Shortcut: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>LoafSelect</name>
     <message>
         <location filename="../qml/components/LoafSelect.qml" line="14"/>
@@ -2443,12 +4898,12 @@
 <context>
     <name>LoafSwitch</name>
     <message>
-        <location filename="../qml/components/LoafSwitch.qml" line="134"/>
+        <location filename="../qml/components/LoafSwitch.qml" line="146"/>
         <source>On</source>
         <translation>On</translation>
     </message>
     <message>
-        <location filename="../qml/components/LoafSwitch.qml" line="134"/>
+        <location filename="../qml/components/LoafSwitch.qml" line="146"/>
         <source>Off</source>
         <translation>Off</translation>
     </message>
@@ -2464,6 +4919,804 @@
         <location filename="../qml/components/LoafTextPrompt.qml" line="89"/>
         <source>Cancel</source>
         <translation>Cancel</translation>
+    </message>
+</context>
+<context>
+    <name>LocalSendDialog</name>
+    <message>
+        <location filename="../qml/LocalSendDialog.qml" line="27"/>
+        <source>Enter PIN</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/LocalSendDialog.qml" line="27"/>
+        <source>Send with LocalSend</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/LocalSendDialog.qml" line="126"/>
+        <source>Looking for LocalSend on this network…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/LocalSendDialog.qml" line="128"/>
+        <source>No devices found. Open LocalSend on the other device, or type the number it shows under its name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../qml/LocalSendDialog.qml" line="129"/>
+        <source>Pick where to send %n item(s).</source>
+        <translation>
+            <numerusform>Pick where to send %n item.</numerusform>
+            <numerusform>Pick where to send %n items.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../qml/LocalSendDialog.qml" line="140"/>
+        <source>Starting…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/LocalSendDialog.qml" line="159"/>
+        <source>Device number, like 62</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/LocalSendDialog.qml" line="165"/>
+        <source>Connecting…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/LocalSendDialog.qml" line="165"/>
+        <source>Connect</source>
+        <translation type="unfinished">Connect</translation>
+    </message>
+    <message>
+        <location filename="../qml/LocalSendDialog.qml" line="194"/>
+        <source>That PIN didn&apos;t work. Check it in LocalSend on %1 and try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/LocalSendDialog.qml" line="195"/>
+        <source>%1 asks for a PIN. You&apos;ll find it in LocalSend&apos;s settings on that device.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/LocalSendDialog.qml" line="200"/>
+        <source>PIN</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/LocalSendDialog.qml" line="211"/>
+        <source>Search Again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/LocalSendDialog.qml" line="216"/>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <location filename="../qml/LocalSendDialog.qml" line="221"/>
+        <source>Send</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownBlock</name>
+    <message>
+        <location filename="../qml/editor/MarkdownBlock.qml" line="150"/>
+        <source>Code</source>
+        <translation type="unfinished">Code</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/MarkdownBlock.qml" line="165"/>
+        <source>Copy Code</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>MenuCatalog</name>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="27"/>
+        <source>Files and folders</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="28"/>
+        <location filename="../qml/components/MenuCatalog.qml" line="111"/>
+        <location filename="../qml/components/MenuCatalog.qml" line="159"/>
+        <source>Open</source>
+        <translation type="unfinished">Open</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="29"/>
+        <source>Play</source>
+        <translation type="unfinished">Play</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="30"/>
+        <source>Restore (Trash)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="31"/>
+        <location filename="../qml/components/MenuCatalog.qml" line="129"/>
+        <location filename="../qml/components/MenuCatalog.qml" line="151"/>
+        <location filename="../qml/components/MenuCatalog.qml" line="160"/>
+        <source>Open in New Tab</source>
+        <translation type="unfinished">Open in New Tab</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="32"/>
+        <source>Open Containing Folder</source>
+        <translation type="unfinished">Open Containing Folder</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="33"/>
+        <location filename="../qml/components/MenuCatalog.qml" line="161"/>
+        <source>Quick Look</source>
+        <translation type="unfinished">Quick Look</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="34"/>
+        <source>Open With</source>
+        <translation type="unfinished">Open With</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="35"/>
+        <source>Loaf</source>
+        <translation type="unfinished">Loaf</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="36"/>
+        <source>Other Apps…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="37"/>
+        <source>Use as Default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="39"/>
+        <source>Run</source>
+        <translation type="unfinished">Run</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="40"/>
+        <source>Open in Terminal</source>
+        <translation type="unfinished">Open in Terminal</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="41"/>
+        <source>Flash to USB…</source>
+        <translation type="unfinished">Flash to USB…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="42"/>
+        <location filename="../qml/components/MenuCatalog.qml" line="104"/>
+        <source>Open as Admin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="43"/>
+        <source>Cut</source>
+        <translation type="unfinished">Cut</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="44"/>
+        <source>Copy</source>
+        <translation type="unfinished">Copy</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="45"/>
+        <source>Copy File</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="46"/>
+        <source>Copy Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="47"/>
+        <location filename="../qml/components/MenuCatalog.qml" line="154"/>
+        <source>Copy Path</source>
+        <translation type="unfinished">Copy Path</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="48"/>
+        <source>Copy Web Link</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="50"/>
+        <location filename="../qml/components/MenuCatalog.qml" line="153"/>
+        <source>Paste Into Folder</source>
+        <translation type="unfinished">Paste Into Folder</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="51"/>
+        <source>Rename…</source>
+        <translation type="unfinished">Rename…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="52"/>
+        <location filename="../qml/components/MenuCatalog.qml" line="182"/>
+        <source>Duplicate</source>
+        <translation type="unfinished">Duplicate</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="53"/>
+        <source>Make Link</source>
+        <translation type="unfinished">Make Link</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="54"/>
+        <source>Extract</source>
+        <translation type="unfinished">Extract</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="55"/>
+        <source>Compress</source>
+        <translation type="unfinished">Compress</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="56"/>
+        <source>.zip Archive</source>
+        <translation type="unfinished">.zip Archive</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="57"/>
+        <source>Encrypted .zip…</source>
+        <translation type="unfinished">Encrypted .zip…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="58"/>
+        <source>.tar.gz Archive</source>
+        <translation type="unfinished">.tar.gz Archive</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="59"/>
+        <source>.7z Archive</source>
+        <translation type="unfinished">.7z Archive</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="60"/>
+        <source>Encrypted .7z…</source>
+        <translation type="unfinished">Encrypted .7z…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="66"/>
+        <source>Share…</source>
+        <translation type="unfinished">Share…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="67"/>
+        <source>Share via Link</source>
+        <translation type="unfinished">Share via Link</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="68"/>
+        <source>Send with LocalSend…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="69"/>
+        <source>Sync with Syncthing…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="71"/>
+        <source>Open on Git Host</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="72"/>
+        <source>rclone</source>
+        <translation type="unfinished">rclone</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="73"/>
+        <source>Copy Public Link</source>
+        <translation type="unfinished">Copy Public Link</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="74"/>
+        <source>Open Link in Browser</source>
+        <translation type="unfinished">Open Link in Browser</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="75"/>
+        <source>Copy Remote Path</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="76"/>
+        <source>Refresh Folder Cache</source>
+        <translation type="unfinished">Refresh Folder Cache</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="77"/>
+        <source>Remote Size</source>
+        <translation type="unfinished">Remote Size</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="78"/>
+        <source>Remote Quota / Info</source>
+        <translation type="unfinished">Remote Quota / Info</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="79"/>
+        <source>Copy to Remote</source>
+        <translation type="unfinished">Copy to Remote</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="80"/>
+        <source>Move to Remote</source>
+        <translation type="unfinished">Move to Remote</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="82"/>
+        <source>Star / Unstar</source>
+        <translation type="unfinished">Star / Unstar</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="83"/>
+        <location filename="../qml/components/MenuCatalog.qml" line="105"/>
+        <source>Add / Remove from Sidebar</source>
+        <translation type="unfinished">Add / Remove from Sidebar</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="84"/>
+        <location filename="../qml/components/MenuCatalog.qml" line="106"/>
+        <source>Scripts</source>
+        <translation type="unfinished">Scripts</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="85"/>
+        <location filename="../qml/components/MenuCatalog.qml" line="168"/>
+        <source>Move to Trash</source>
+        <translation type="unfinished">Move to Trash</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="86"/>
+        <source>Delete Permanently</source>
+        <translation type="unfinished">Delete Permanently</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="87"/>
+        <source>Delete Permanently (Trash)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="88"/>
+        <location filename="../qml/components/MenuCatalog.qml" line="108"/>
+        <location filename="../qml/components/MenuCatalog.qml" line="156"/>
+        <source>Properties</source>
+        <translation type="unfinished">Properties</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="90"/>
+        <source>Folder background</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="91"/>
+        <source>New…</source>
+        <translation type="unfinished">New…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="92"/>
+        <source>Folder</source>
+        <translation type="unfinished">Folder</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="93"/>
+        <source>Empty File</source>
+        <translation type="unfinished">Empty File</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="94"/>
+        <source>Symlink…</source>
+        <translation type="unfinished">Symlink…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="95"/>
+        <source>Clone Repository…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="96"/>
+        <source>From Template</source>
+        <translation type="unfinished">From Template</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="98"/>
+        <source>Paste</source>
+        <translation type="unfinished">Paste</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="99"/>
+        <source>Refresh</source>
+        <translation type="unfinished">Refresh</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="100"/>
+        <source>Select All</source>
+        <translation type="unfinished">Select All</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="101"/>
+        <source>Select by Pattern…</source>
+        <translation type="unfinished">Select by Pattern…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="102"/>
+        <source>Open Terminal Here</source>
+        <translation type="unfinished">Open Terminal Here</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="103"/>
+        <source>Open Folder With</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="107"/>
+        <location filename="../qml/components/MenuCatalog.qml" line="135"/>
+        <source>Empty Trash</source>
+        <translation type="unfinished">Empty Trash</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="110"/>
+        <source>Drives and This PC</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="112"/>
+        <source>Mount / Browse / Connect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="113"/>
+        <source>Unmount / Disconnect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="114"/>
+        <source>Eject (Safely Remove)</source>
+        <translation type="unfinished">Eject (Safely Remove)</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="115"/>
+        <source>Lock Encrypted Drive</source>
+        <translation type="unfinished">Lock Encrypted Drive</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="116"/>
+        <source>Analyze Disk Usage</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="117"/>
+        <source>Rename</source>
+        <translation type="unfinished">Rename</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="118"/>
+        <source>Format…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="119"/>
+        <source>Btrfs Subvolumes…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="120"/>
+        <source>Show / Hide in Sidebar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="121"/>
+        <source>Edit Remote…</source>
+        <translation type="unfinished">Edit Remote…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="122"/>
+        <source>Remove Remote</source>
+        <translation type="unfinished">Remove Remote</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="123"/>
+        <source>Rename This PC…</source>
+        <translation type="unfinished">Rename This PC…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="124"/>
+        <source>Change This PC Icon…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="125"/>
+        <source>Reset to Hostname</source>
+        <translation type="unfinished">Reset to Hostname</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="127"/>
+        <source>Sidebar</source>
+        <translation type="unfinished">Sidebar</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="128"/>
+        <source>Collapse / Expand Sidebar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="130"/>
+        <source>Connect</source>
+        <translation type="unfinished">Connect</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="131"/>
+        <source>Disconnect</source>
+        <translation type="unfinished">Disconnect</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="132"/>
+        <source>Connect to Share</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="133"/>
+        <source>Add Share…</source>
+        <translation type="unfinished">Add Share…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="134"/>
+        <source>Scan Again</source>
+        <translation type="unfinished">Scan Again</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="136"/>
+        <source>Rename / Change Folder…</source>
+        <translation type="unfinished">Rename / Change Folder…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="137"/>
+        <source>Edit Drive…</source>
+        <translation type="unfinished">Edit Drive…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="138"/>
+        <source>Remove Drive</source>
+        <translation type="unfinished">Remove Drive</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="139"/>
+        <source>Move Up</source>
+        <translation type="unfinished">Move Up</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="140"/>
+        <source>Move Down</source>
+        <translation type="unfinished">Move Down</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="141"/>
+        <source>Hide / Remove from Sidebar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="142"/>
+        <source>Hide Server</source>
+        <translation type="unfinished">Hide Server</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="143"/>
+        <source>Customize Sidebar…</source>
+        <translation type="unfinished">Customize Sidebar…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="144"/>
+        <source>Add Network Share…</source>
+        <translation type="unfinished">Add Network Share…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="145"/>
+        <source>Add Cloud Account…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="146"/>
+        <source>Scan for Network Shares</source>
+        <translation type="unfinished">Scan for Network Shares</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="147"/>
+        <source>New Custom Tab…</source>
+        <translation type="unfinished">New Custom Tab…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="148"/>
+        <source>Expand All Sections</source>
+        <translation type="unfinished">Expand All Sections</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="150"/>
+        <source>Path bar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="152"/>
+        <source>Open in New Window</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="155"/>
+        <source>Add to Sidebar</source>
+        <translation type="unfinished">Add to Sidebar</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="158"/>
+        <source>This PC and device page tiles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="162"/>
+        <source>Open Its Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="164"/>
+        <source>Right-button drag and drop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="165"/>
+        <source>Copy Here</source>
+        <translation type="unfinished">Copy Here</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="166"/>
+        <source>Move Here</source>
+        <translation type="unfinished">Move Here</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="167"/>
+        <source>Link Here</source>
+        <translation type="unfinished">Link Here</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="169"/>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="171"/>
+        <source>List column header</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="172"/>
+        <source>Column checkboxes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="173"/>
+        <source>More…</source>
+        <translation type="unfinished">More…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="174"/>
+        <source>Reset Default Columns</source>
+        <translation type="unfinished">Reset Default Columns</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="176"/>
+        <source>Video editor timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="177"/>
+        <source>Play / Pause</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="178"/>
+        <source>Split Here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="179"/>
+        <source>Split at Playhead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="180"/>
+        <source>Delete Left of Playhead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="181"/>
+        <source>Delete Right of Playhead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="183"/>
+        <source>Move Left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="184"/>
+        <source>Move Right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="185"/>
+        <source>Mute / Unmute</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="186"/>
+        <source>Volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="187"/>
+        <source>Speed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="188"/>
+        <source>Crop…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="189"/>
+        <source>Reset Clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="190"/>
+        <source>Delete Clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="191"/>
+        <source>Undo</source>
+        <translation type="unfinished">Undo</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="192"/>
+        <source>Redo</source>
+        <translation type="unfinished">Redo</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="193"/>
+        <source>Snapping</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="194"/>
+        <source>Zoom In</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="195"/>
+        <source>Zoom Out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="196"/>
+        <source>Fit the Whole Video</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/MenuCatalog.qml" line="197"/>
+        <source>Reset All Edits…</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -2499,107 +5752,107 @@
         <translation>Binary file · no text preview</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/Messages.qml" line="46"/>
+        <location filename="../qml/Messages.qml" line="49"/>
         <source>%n item(s) renamed</source>
         <translation>
-            <numerusform>%n item(s) renamed</numerusform>
-            <numerusform>%n item(s) renamed</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../qml/Messages.qml" line="55"/>
-        <source>Moving %n item(s) to %1</source>
-        <translation>
-            <numerusform>Moving %n item(s) to %1</numerusform>
-            <numerusform>Moving %n item(s) to %1</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../qml/Messages.qml" line="56"/>
-        <source>Copying %n item(s) to %1</source>
-        <translation>
-            <numerusform>Copying %n item(s) to %1</numerusform>
-            <numerusform>Copying %n item(s) to %1</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../qml/Messages.qml" line="57"/>
-        <source>Linking %n item(s) to %1</source>
-        <translation>
-            <numerusform>Linking %n item(s) to %1</numerusform>
-            <numerusform>Linking %n item(s) to %1</numerusform>
+            <numerusform>%n item renamed</numerusform>
+            <numerusform>%n items renamed</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="58"/>
-        <source>Moving %n item(s) to the trash</source>
+        <source>Moving %n item(s) to %1</source>
         <translation>
-            <numerusform>Moving %n item(s) to the trash</numerusform>
-            <numerusform>Moving %n item(s) to the trash</numerusform>
+            <numerusform>Moving %n item to %1</numerusform>
+            <numerusform>Moving %n items to %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../qml/Messages.qml" line="59"/>
+        <source>Copying %n item(s) to %1</source>
+        <translation>
+            <numerusform>Copying %n item to %1</numerusform>
+            <numerusform>Copying %n items to %1</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="60"/>
-        <source>Deleting %n item(s)</source>
+        <source>Linking %n item(s) to %1</source>
         <translation>
-            <numerusform>Deleting %n item(s)</numerusform>
-            <numerusform>Deleting %n item(s)</numerusform>
+            <numerusform>Linking %n item to %1</numerusform>
+            <numerusform>Linking %n items to %1</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="61"/>
+        <source>Moving %n item(s) to the trash</source>
+        <translation>
+            <numerusform>Moving %n item to the trash</numerusform>
+            <numerusform>Moving %n items to the trash</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../qml/Messages.qml" line="63"/>
+        <source>Deleting %n item(s)</source>
+        <translation>
+            <numerusform>Deleting %n item</numerusform>
+            <numerusform>Deleting %n items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../qml/Messages.qml" line="64"/>
         <source>Restoring %n item(s)</source>
         <translation>
-            <numerusform>Restoring %n item(s)</numerusform>
-            <numerusform>Restoring %n item(s)</numerusform>
+            <numerusform>Restoring %n item</numerusform>
+            <numerusform>Restoring %n items</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/Messages.qml" line="70"/>
+        <location filename="../qml/Messages.qml" line="73"/>
         <source>%n item(s) moved to the trash</source>
         <translation>
-            <numerusform>%n item(s) moved to the trash</numerusform>
-            <numerusform>%n item(s) moved to the trash</numerusform>
+            <numerusform>%n item moved to the trash</numerusform>
+            <numerusform>%n items moved to the trash</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/Messages.qml" line="72"/>
+        <location filename="../qml/Messages.qml" line="75"/>
         <source>Deleted %n item(s)</source>
         <translation>
-            <numerusform>Deleted %n item(s)</numerusform>
-            <numerusform>Deleted %n item(s)</numerusform>
+            <numerusform>Deleted %n item</numerusform>
+            <numerusform>Deleted %n items</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/Messages.qml" line="74"/>
+        <location filename="../qml/Messages.qml" line="77"/>
         <source>%n item(s) restored</source>
         <translation>
-            <numerusform>%n item(s) restored</numerusform>
-            <numerusform>%n item(s) restored</numerusform>
+            <numerusform>%n item restored</numerusform>
+            <numerusform>%n items restored</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/Messages.qml" line="84"/>
+        <location filename="../qml/Messages.qml" line="87"/>
         <source>%n item(s) moved</source>
         <translation>
-            <numerusform>%n item(s) moved</numerusform>
-            <numerusform>%n item(s) moved</numerusform>
+            <numerusform>%n item moved</numerusform>
+            <numerusform>%n items moved</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/Messages.qml" line="85"/>
+        <location filename="../qml/Messages.qml" line="88"/>
         <source>%n item(s) copied</source>
         <translation>
-            <numerusform>%n item(s) copied</numerusform>
-            <numerusform>%n item(s) copied</numerusform>
+            <numerusform>%n item copied</numerusform>
+            <numerusform>%n items copied</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/Messages.qml" line="86"/>
+        <location filename="../qml/Messages.qml" line="89"/>
         <source>%n item(s) linked</source>
         <translation>
-            <numerusform>%n item(s) linked</numerusform>
-            <numerusform>%n item(s) linked</numerusform>
+            <numerusform>%n item linked</numerusform>
+            <numerusform>%n items linked</numerusform>
         </translation>
     </message>
     <message>
@@ -2611,8 +5864,8 @@
         <location filename="../qml/Messages.qml" line="14"/>
         <source>Folder · %n item(s)</source>
         <translation>
-            <numerusform>Folder · %n item(s)</numerusform>
-            <numerusform>Folder · %n item(s)</numerusform>
+            <numerusform>Folder · %n item</numerusform>
+            <numerusform>Folder · %n items</numerusform>
         </translation>
     </message>
     <message>
@@ -2672,7 +5925,7 @@
     </message>
     <message>
         <location filename="../qml/Messages.qml" line="31"/>
-        <location filename="../qml/Messages.qml" line="92"/>
+        <location filename="../qml/Messages.qml" line="95"/>
         <source>Cancelled</source>
         <translation>Cancelled</translation>
     </message>
@@ -2738,775 +5991,790 @@
     </message>
     <message>
         <location filename="../qml/Messages.qml" line="44"/>
-        <location filename="../qml/Messages.qml" line="113"/>
+        <source>Open the NectarLink app to reach your phone.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/Messages.qml" line="45"/>
+        <source>%1 isn&apos;t connected right now.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/Messages.qml" line="46"/>
+        <source>Turn on file access for %1 in the NectarLink app to browse it here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/Messages.qml" line="47"/>
+        <location filename="../qml/Messages.qml" line="116"/>
         <source>“%1” already exists</source>
         <translation>“%1” already exists</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="45"/>
+        <location filename="../qml/Messages.qml" line="48"/>
         <source>Could not create “%1”: %2</source>
         <translation>Could not create “%1”: %2</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="47"/>
+        <location filename="../qml/Messages.qml" line="50"/>
         <source>Cloudflare Tunnel agent installed successfully</source>
         <translation>Cloudflare Tunnel agent installed successfully</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="48"/>
+        <location filename="../qml/Messages.qml" line="51"/>
         <source>Failed to install cloudflared: %1</source>
         <translation>Failed to install cloudflared: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="49"/>
+        <location filename="../qml/Messages.qml" line="52"/>
         <source>Disconnecting from %1</source>
         <translation>Disconnecting from %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="50"/>
+        <location filename="../qml/Messages.qml" line="53"/>
         <source>Connecting to %1</source>
         <translation>Connecting to %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="51"/>
+        <location filename="../qml/Messages.qml" line="54"/>
         <source>Downloading phone file</source>
         <translation>Downloading phone file</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="52"/>
+        <location filename="../qml/Messages.qml" line="55"/>
         <source>Opening %1</source>
         <translation>Opening %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="53"/>
+        <location filename="../qml/Messages.qml" line="56"/>
         <source>Downloading phone preview</source>
         <translation>Downloading phone preview</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="54"/>
+        <location filename="../qml/Messages.qml" line="57"/>
         <source>Transferring phone files</source>
         <translation>Transferring phone files</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="59"/>
+        <location filename="../qml/Messages.qml" line="62"/>
         <source>Deleting phone files</source>
         <translation>Deleting phone files</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="62"/>
+        <location filename="../qml/Messages.qml" line="65"/>
         <source>Emptying the trash</source>
         <translation>Emptying the trash</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="63"/>
+        <location filename="../qml/Messages.qml" line="66"/>
         <source>Compressing into “%1”</source>
         <translation>Compressing into “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="64"/>
+        <location filename="../qml/Messages.qml" line="67"/>
         <source>Extracting “%1”</source>
         <translation>Extracting “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="65"/>
+        <location filename="../qml/Messages.qml" line="68"/>
         <source>Creating %1 on phone</source>
         <translation>Creating %1 on phone</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="66"/>
+        <location filename="../qml/Messages.qml" line="69"/>
         <source>Renaming phone item</source>
         <translation>Renaming phone item</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="67"/>
+        <location filename="../qml/Messages.qml" line="70"/>
         <source>Connected to %1</source>
         <translation>Connected to %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="68"/>
+        <location filename="../qml/Messages.qml" line="71"/>
         <source>Opened a downloaded copy. Copy changes back to update the phone.</source>
         <translation>Opened a downloaded copy. Copy changes back to update the phone.</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="69"/>
+        <location filename="../qml/Messages.qml" line="72"/>
         <source>Phone transfer complete</source>
         <translation>Phone transfer complete</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="71"/>
+        <location filename="../qml/Messages.qml" line="74"/>
         <source>Phone files deleted</source>
         <translation>Phone files deleted</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="73"/>
+        <location filename="../qml/Messages.qml" line="76"/>
         <source>Could not delete %1 items: %2</source>
         <translation>Could not delete %1 items: %2</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="75"/>
+        <location filename="../qml/Messages.qml" line="78"/>
         <source>Trash emptied</source>
         <translation>Trash emptied</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="76"/>
+        <location filename="../qml/Messages.qml" line="79"/>
         <source>Some items could not be deleted: %1</source>
         <translation>Some items could not be deleted: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="77"/>
+        <location filename="../qml/Messages.qml" line="80"/>
         <source>Created “%1”</source>
         <translation>Created “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="78"/>
-        <location filename="../qml/Messages.qml" line="111"/>
+        <location filename="../qml/Messages.qml" line="81"/>
+        <location filename="../qml/Messages.qml" line="114"/>
         <source>Could not create the archive: %1</source>
         <translation>Could not create the archive: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="79"/>
+        <location filename="../qml/Messages.qml" line="82"/>
         <source>Extracted “%1”</source>
         <translation>Extracted “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="80"/>
+        <location filename="../qml/Messages.qml" line="83"/>
         <source>Extracted “%1” only partly: %2</source>
         <translation>Extracted “%1” only partly: %2</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="81"/>
+        <location filename="../qml/Messages.qml" line="84"/>
         <source>Could not extract “%1”: %2</source>
         <translation>Could not extract “%1”: %2</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="82"/>
+        <location filename="../qml/Messages.qml" line="85"/>
         <source>Created on phone</source>
         <translation>Created on phone</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="83"/>
+        <location filename="../qml/Messages.qml" line="86"/>
         <source>Renamed on phone</source>
         <translation>Renamed on phone</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="87"/>
+        <location filename="../qml/Messages.qml" line="90"/>
         <source>%1 %2 items; %3 failed: %4</source>
         <translation>%1 %2 items; %3 failed: %4</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="88"/>
+        <location filename="../qml/Messages.qml" line="91"/>
         <source>You don&apos;t have permission to view this folder</source>
         <translation>You don&apos;t have permission to view this folder</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="89"/>
+        <location filename="../qml/Messages.qml" line="92"/>
         <source>This folder no longer exists</source>
         <translation>This folder no longer exists</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="90"/>
+        <location filename="../qml/Messages.qml" line="93"/>
         <source>This archive needs a password</source>
         <translation>This archive needs a password</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="91"/>
+        <location filename="../qml/Messages.qml" line="94"/>
         <source>&apos;%1&apos; is not installed</source>
         <translation>&apos;%1&apos; is not installed</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="93"/>
+        <location filename="../qml/Messages.qml" line="96"/>
         <source>Nothing to compress</source>
         <translation>Nothing to compress</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="94"/>
+        <location filename="../qml/Messages.qml" line="97"/>
         <source>Not an archive</source>
         <translation>Not an archive</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="95"/>
+        <location filename="../qml/Messages.qml" line="98"/>
         <source>The file was not found in the archive</source>
         <translation>The file was not found in the archive</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="96"/>
+        <location filename="../qml/Messages.qml" line="99"/>
         <source>Neither curl, wget, nor python3 was found to download cloudflared</source>
         <translation>Neither curl, wget, nor python3 was found to download cloudflared</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="97"/>
+        <location filename="../qml/Messages.qml" line="100"/>
         <source>Download failed</source>
         <translation>Download failed</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="98"/>
+        <location filename="../qml/Messages.qml" line="101"/>
         <source>No files selected</source>
         <translation>No files selected</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="99"/>
+        <location filename="../qml/Messages.qml" line="102"/>
         <source>cloudflared is not installed</source>
         <translation>cloudflared is not installed</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="100"/>
+        <location filename="../qml/Messages.qml" line="103"/>
         <source>Tunnel did not produce a public URL</source>
         <translation>Tunnel did not produce a public URL</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="101"/>
+        <location filename="../qml/Messages.qml" line="104"/>
         <source>No network connection to share on</source>
         <translation>No network connection to share on</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="102"/>
+        <location filename="../qml/Messages.qml" line="105"/>
         <source>Timed out waiting for Cloudflare Tunnel to connect</source>
         <translation>Timed out waiting for Cloudflare Tunnel to connect</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="103"/>
+        <location filename="../qml/Messages.qml" line="106"/>
         <source>This drive has no usable trash folder</source>
         <translation>This drive has no usable trash folder</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="104"/>
+        <location filename="../qml/Messages.qml" line="107"/>
         <source>Item is already in the trash</source>
         <translation>Item is already in the trash</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="105"/>
+        <location filename="../qml/Messages.qml" line="108"/>
         <source>Unsafe trash directory</source>
         <translation>Unsafe trash directory</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="107"/>
+        <location filename="../qml/Messages.qml" line="110"/>
         <source>Restored %1 items. Failed: %2</source>
         <translation>Restored %1 items. Failed: %2</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="108"/>
+        <location filename="../qml/Messages.qml" line="111"/>
         <source>%1: no trash record</source>
         <translation>%1: no trash record</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="109"/>
-        <location filename="../qml/Messages.qml" line="110"/>
+        <location filename="../qml/Messages.qml" line="112"/>
+        <location filename="../qml/Messages.qml" line="113"/>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="112"/>
+        <location filename="../qml/Messages.qml" line="115"/>
         <source>Two items would be named “%1”</source>
         <translation>Two items would be named “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="114"/>
+        <location filename="../qml/Messages.qml" line="117"/>
         <source>Can&apos;t rename this item</source>
         <translation>Can&apos;t rename this item</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="115"/>
+        <location filename="../qml/Messages.qml" line="118"/>
         <source>Invalid rename list</source>
         <translation>Invalid rename list</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="116"/>
+        <location filename="../qml/Messages.qml" line="119"/>
         <source>“%1” exists again at its old place</source>
         <translation>“%1” exists again at its old place</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="117"/>
+        <location filename="../qml/Messages.qml" line="120"/>
         <source>Undoing %1</source>
         <translation>Undoing %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="118"/>
+        <location filename="../qml/Messages.qml" line="121"/>
         <source>Redoing %1</source>
         <translation>Redoing %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="119"/>
+        <location filename="../qml/Messages.qml" line="122"/>
         <source>Undid %1</source>
         <translation>Undid %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="120"/>
+        <location filename="../qml/Messages.qml" line="123"/>
         <source>Redid %1</source>
         <translation>Redid %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="121"/>
+        <location filename="../qml/Messages.qml" line="124"/>
         <source>Could not undo %1: %2</source>
         <translation>Could not undo %1: %2</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="122"/>
+        <location filename="../qml/Messages.qml" line="125"/>
         <source>Could not redo %1: %2</source>
         <translation>Could not redo %1: %2</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="123"/>
+        <location filename="../qml/Messages.qml" line="126"/>
         <source>Mounting %1</source>
         <translation>Mounting %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="124"/>
+        <location filename="../qml/Messages.qml" line="127"/>
         <source>Unmounting %1</source>
         <translation>Unmounting %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="125"/>
+        <location filename="../qml/Messages.qml" line="128"/>
         <source>Ejecting %1</source>
         <translation>Ejecting %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="126"/>
+        <location filename="../qml/Messages.qml" line="129"/>
         <source>Unlocking %1</source>
         <translation>Unlocking %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="127"/>
+        <location filename="../qml/Messages.qml" line="130"/>
         <source>Locking %1</source>
         <translation>Locking %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="128"/>
+        <location filename="../qml/Messages.qml" line="131"/>
         <source>Renaming %1</source>
         <translation>Renaming %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="129"/>
+        <location filename="../qml/Messages.qml" line="132"/>
         <source>Restored %1 items (%2 renamed because the name was taken)</source>
         <translation>Restored %1 items (%2 renamed because the name was taken)</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="130"/>
+        <location filename="../qml/Messages.qml" line="133"/>
         <source>Restored %1 items (%2 renamed because the name was taken). Failed: %3</source>
         <translation>Restored %1 items (%2 renamed because the name was taken). Failed: %3</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="131"/>
+        <location filename="../qml/Messages.qml" line="134"/>
         <source>%1 %2 items, %3 skipped</source>
         <translation>%1 %2 items, %3 skipped</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="132"/>
+        <location filename="../qml/Messages.qml" line="135"/>
         <source>%1 skipped</source>
         <translation>%1 skipped</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="133"/>
+        <location filename="../qml/Messages.qml" line="136"/>
         <source>Can&apos;t put “%1” inside itself</source>
         <translation>Can&apos;t put “%1” inside itself</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="134"/>
+        <location filename="../qml/Messages.qml" line="137"/>
         <source>GVfs (gio) is not installed</source>
         <translation>GVfs (gio) is not installed</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="135"/>
+        <location filename="../qml/Messages.qml" line="138"/>
         <source>The share could not be mounted</source>
         <translation>The share could not be mounted</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="136"/>
+        <location filename="../qml/Messages.qml" line="139"/>
         <source>%1 mounted, but its local folder was not found</source>
         <translation>%1 mounted, but its local folder was not found</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="137"/>
+        <location filename="../qml/Messages.qml" line="140"/>
         <source>This action is only supported for block devices</source>
         <translation>This action is only supported for block devices</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="138"/>
+        <location filename="../qml/Messages.qml" line="141"/>
         <source>udisks2 (udisksctl) is not installed</source>
         <translation>udisks2 (udisksctl) is not installed</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="139"/>
+        <location filename="../qml/Messages.qml" line="142"/>
         <source>UDisks reported an error</source>
         <translation>UDisks reported an error</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="140"/>
+        <location filename="../qml/Messages.qml" line="143"/>
         <source>Mounted device has no discoverable mount point</source>
         <translation>Mounted device has no discoverable mount point</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="141"/>
+        <location filename="../qml/Messages.qml" line="144"/>
         <source>Renaming is only supported for block devices</source>
         <translation>Renaming is only supported for block devices</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="142"/>
+        <location filename="../qml/Messages.qml" line="145"/>
         <source>gdbus (glib2) is not installed</source>
         <translation>gdbus (glib2) is not installed</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="143"/>
+        <location filename="../qml/Messages.qml" line="146"/>
         <source>Could not rename the drive</source>
         <translation>Could not rename the drive</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="144"/>
+        <location filename="../qml/Messages.qml" line="147"/>
         <source>MTP Device</source>
         <translation>MTP Device</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="145"/>
+        <location filename="../qml/Messages.qml" line="148"/>
         <source>It is now safe to remove the drive</source>
         <translation>It is now safe to remove the drive</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="146"/>
+        <location filename="../qml/Messages.qml" line="149"/>
         <source>The items are no longer in the trash</source>
         <translation>The items are no longer in the trash</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="147"/>
+        <location filename="../qml/Messages.qml" line="150"/>
         <source>Moved</source>
         <translation>Moved</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="148"/>
+        <location filename="../qml/Messages.qml" line="151"/>
         <source>Linked</source>
         <translation>Linked</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="149"/>
+        <location filename="../qml/Messages.qml" line="152"/>
         <source>Copied</source>
         <translation>Copied</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="150"/>
+        <location filename="../qml/Messages.qml" line="153"/>
         <source>%1 of %2</source>
         <translation>%1 of %2</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="151"/>
+        <location filename="../qml/Messages.qml" line="154"/>
         <source>Writing to the drive…</source>
         <translation>Writing to the drive…</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="152"/>
+        <location filename="../qml/Messages.qml" line="155"/>
         <source>Installation already in progress</source>
         <translation>Installation already in progress</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="153"/>
+        <location filename="../qml/Messages.qml" line="156"/>
         <source>Failed to create bin directory: %1</source>
         <translation>Failed to create bin directory: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="154"/>
+        <location filename="../qml/Messages.qml" line="157"/>
         <source>Unsupported architecture: %1</source>
         <translation>Unsupported architecture: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="155"/>
+        <location filename="../qml/Messages.qml" line="158"/>
         <source>Failed to move binary: %1</source>
         <translation>Failed to move binary: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="156"/>
+        <location filename="../qml/Messages.qml" line="159"/>
         <source>Compression failed: %1</source>
         <translation>Compression failed: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="157"/>
+        <location filename="../qml/Messages.qml" line="160"/>
         <source>Failed to bind local port: %1</source>
         <translation>Failed to bind local port: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="158"/>
+        <location filename="../qml/Messages.qml" line="161"/>
         <source>Failed to spawn cloudflared: %1</source>
         <translation>Failed to spawn cloudflared: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="159"/>
+        <location filename="../qml/Messages.qml" line="162"/>
         <source>Failed to capture cloudflared output</source>
         <translation>Failed to capture cloudflared output</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="160"/>
+        <location filename="../qml/Messages.qml" line="163"/>
         <source>The archive tool reported an error</source>
         <translation>The archive tool reported an error</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="161"/>
+        <location filename="../qml/Messages.qml" line="164"/>
         <source>Unsupported archive format “%1”</source>
         <translation>Unsupported archive format “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="162"/>
+        <location filename="../qml/Messages.qml" line="165"/>
         <source>No terminal emulator found</source>
         <translation>No terminal emulator found</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="163"/>
+        <location filename="../qml/Messages.qml" line="166"/>
         <source>Application has an empty Exec line</source>
         <translation>Application has an empty Exec line</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="164"/>
-        <location filename="../qml/Messages.qml" line="211"/>
+        <location filename="../qml/Messages.qml" line="167"/>
+        <location filename="../qml/Messages.qml" line="214"/>
         <source>Cannot copy a folder into itself</source>
         <translation>Cannot copy a folder into itself</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="165"/>
+        <location filename="../qml/Messages.qml" line="168"/>
         <source>Cannot move a folder into itself</source>
         <translation>Cannot move a folder into itself</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="166"/>
+        <location filename="../qml/Messages.qml" line="169"/>
         <source>Destination already exists</source>
         <translation>Destination already exists</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="167"/>
+        <location filename="../qml/Messages.qml" line="170"/>
         <source>Source and destination overlap</source>
         <translation>Source and destination overlap</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="168"/>
+        <location filename="../qml/Messages.qml" line="171"/>
         <source>Source and destination are the same item</source>
         <translation>Source and destination are the same item</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="169"/>
+        <location filename="../qml/Messages.qml" line="172"/>
         <source>Invalid file name</source>
         <translation>Invalid file name</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="170"/>
+        <location filename="../qml/Messages.qml" line="173"/>
         <source>Could not determine mount point</source>
         <translation>Could not determine mount point</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="171"/>
+        <location filename="../qml/Messages.qml" line="174"/>
         <source>Move to Trash</source>
         <translation>Move to Trash</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="172"/>
+        <location filename="../qml/Messages.qml" line="175"/>
         <source>Compress</source>
         <translation>Compress</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="173"/>
+        <location filename="../qml/Messages.qml" line="176"/>
         <source>Extract</source>
         <translation>Extract</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="174"/>
+        <location filename="../qml/Messages.qml" line="177"/>
         <source>New Folder</source>
         <translation>New Folder</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="175"/>
+        <location filename="../qml/Messages.qml" line="178"/>
         <source>New File</source>
         <translation>New File</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="176"/>
+        <location filename="../qml/Messages.qml" line="179"/>
         <source>New Document</source>
         <translation>New Document</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="177"/>
+        <location filename="../qml/Messages.qml" line="180"/>
         <source>Rename</source>
         <translation>Rename</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="178"/>
+        <location filename="../qml/Messages.qml" line="181"/>
         <source>Move</source>
         <translation>Move</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="179"/>
+        <location filename="../qml/Messages.qml" line="182"/>
         <source>Link</source>
         <translation>Link</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="180"/>
+        <location filename="../qml/Messages.qml" line="183"/>
         <source>Copy</source>
         <translation>Copy</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="181"/>
+        <location filename="../qml/Messages.qml" line="184"/>
         <source>Failed to parse phone response: %1</source>
         <translation>Failed to parse phone response: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="182"/>
+        <location filename="../qml/Messages.qml" line="185"/>
         <source>Missing entries in phone response</source>
         <translation>Missing entries in phone response</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="183"/>
+        <location filename="../qml/Messages.qml" line="186"/>
         <source>Phone returned an invalid or duplicate filename</source>
         <translation>Phone returned an invalid or duplicate filename</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="184"/>
+        <location filename="../qml/Messages.qml" line="187"/>
         <source>Invalid phone URL</source>
         <translation>Invalid phone URL</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="185"/>
+        <location filename="../qml/Messages.qml" line="188"/>
         <source>Cannot create a folder in the device root</source>
         <translation>Cannot create a folder in the device root</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="186"/>
+        <location filename="../qml/Messages.qml" line="189"/>
         <source>Invalid folder name</source>
         <translation>Invalid folder name</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="187"/>
+        <location filename="../qml/Messages.qml" line="190"/>
         <source>Failed to create folder on phone</source>
         <translation>Failed to create folder on phone</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="188"/>
+        <location filename="../qml/Messages.qml" line="191"/>
         <source>Cannot rename device or storage root</source>
         <translation>Cannot rename device or storage root</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="189"/>
+        <location filename="../qml/Messages.qml" line="192"/>
         <source>Target has no parent folder</source>
         <translation>Target has no parent folder</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="190"/>
+        <location filename="../qml/Messages.qml" line="193"/>
         <source>Invalid new name</source>
         <translation>Invalid new name</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="191"/>
+        <location filename="../qml/Messages.qml" line="194"/>
         <source>An item with that name already exists on the phone</source>
         <translation>An item with that name already exists on the phone</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="192"/>
+        <location filename="../qml/Messages.qml" line="195"/>
         <source>Failed to rename item on phone</source>
         <translation>Failed to rename item on phone</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="193"/>
+        <location filename="../qml/Messages.qml" line="196"/>
         <source>Cannot delete device or storage root</source>
         <translation>Cannot delete device or storage root</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="194"/>
+        <location filename="../qml/Messages.qml" line="197"/>
         <source>Failed to delete %1</source>
         <translation>Failed to delete %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="195"/>
+        <location filename="../qml/Messages.qml" line="198"/>
         <source>Cannot download device or storage root as a file</source>
         <translation>Cannot download device or storage root as a file</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="196"/>
+        <location filename="../qml/Messages.qml" line="199"/>
         <source>File not found on phone</source>
         <translation>File not found on phone</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="197"/>
+        <location filename="../qml/Messages.qml" line="200"/>
         <source>Cannot download a folder as a single file</source>
         <translation>Cannot download a folder as a single file</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="198"/>
+        <location filename="../qml/Messages.qml" line="201"/>
         <source>Invalid UTF-8 in file path</source>
         <translation>Invalid UTF-8 in file path</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="199"/>
+        <location filename="../qml/Messages.qml" line="202"/>
         <source>Failed to download file from phone</source>
         <translation>Failed to download file from phone</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="200"/>
+        <location filename="../qml/Messages.qml" line="203"/>
         <source>Downloaded phone file has an unexpected size</source>
         <translation>Downloaded phone file has an unexpected size</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="201"/>
+        <location filename="../qml/Messages.qml" line="204"/>
         <source>Source disappeared during move</source>
         <translation>Source disappeared during move</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="202"/>
+        <location filename="../qml/Messages.qml" line="205"/>
         <source>Cancelled; source preserved</source>
         <translation>Cancelled; source preserved</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="203"/>
+        <location filename="../qml/Messages.qml" line="206"/>
         <source>Unsupported file type for phone transfer: %1</source>
         <translation>Unsupported file type for phone transfer: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="204"/>
+        <location filename="../qml/Messages.qml" line="207"/>
         <source>Source changed during transfer; it has been preserved</source>
         <translation>Source changed during transfer; it has been preserved</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="205"/>
+        <location filename="../qml/Messages.qml" line="208"/>
         <source>Neither source nor destination is a phone path</source>
         <translation>Neither source nor destination is a phone path</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="206"/>
+        <location filename="../qml/Messages.qml" line="209"/>
         <source>Phone storage supports copy and move, not links</source>
         <translation>Phone storage supports copy and move, not links</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="207"/>
+        <location filename="../qml/Messages.qml" line="210"/>
         <source>Cannot transfer directly to or from the device root</source>
         <translation>Cannot transfer directly to or from the device root</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="208"/>
+        <location filename="../qml/Messages.qml" line="211"/>
         <source>Failed to inspect %1: %2</source>
         <translation>Failed to inspect %1: %2</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="209"/>
+        <location filename="../qml/Messages.qml" line="212"/>
         <source>Failed to clean up %1: %2</source>
         <translation>Failed to clean up %1: %2</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="210"/>
+        <location filename="../qml/Messages.qml" line="213"/>
         <source>Local destination must be an existing folder</source>
         <translation>Local destination must be an existing folder</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="212"/>
+        <location filename="../qml/Messages.qml" line="215"/>
         <source>Failed to upload file to %1</source>
         <translation>Failed to upload file to %1</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="213"/>
+        <location filename="../qml/Messages.qml" line="216"/>
         <source>Phone upload size could not be verified; source preserved</source>
         <translation>Phone upload size could not be verified; source preserved</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="214"/>
+        <location filename="../qml/Messages.qml" line="217"/>
         <source>Failed to read folder %1: %2</source>
         <translation>Failed to read folder %1: %2</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="215"/>
+        <location filename="../qml/Messages.qml" line="218"/>
         <source>Phone download was incomplete; source preserved</source>
         <translation>Phone download was incomplete; source preserved</translation>
     </message>
     <message>
-        <location filename="../qml/Messages.qml" line="216"/>
+        <location filename="../qml/Messages.qml" line="219"/>
         <source>Failed to create local folder %1: %2</source>
         <translation>Failed to create local folder %1: %2</translation>
     </message>
@@ -3514,237 +6782,237 @@
 <context>
     <name>Mtp</name>
     <message>
-        <location filename="../cpp/native.cpp" line="1221"/>
-        <location filename="../cpp/native.cpp" line="1391"/>
+        <location filename="../cpp/native.cpp" line="1443"/>
+        <location filename="../cpp/native.cpp" line="1613"/>
         <source>D-Bus application instance not available</source>
         <translation>D-Bus application instance not available</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1226"/>
-        <location filename="../cpp/native.cpp" line="1401"/>
+        <location filename="../cpp/native.cpp" line="1448"/>
+        <location filename="../cpp/native.cpp" line="1623"/>
         <source>Invalid MTP URL scheme</source>
         <translation>Invalid MTP URL scheme</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1234"/>
-        <location filename="../cpp/native.cpp" line="1410"/>
+        <location filename="../cpp/native.cpp" line="1456"/>
+        <location filename="../cpp/native.cpp" line="1632"/>
         <source>URL query and fragment are not supported</source>
         <translation>URL query and fragment are not supported</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1239"/>
-        <location filename="../cpp/native.cpp" line="1416"/>
+        <location filename="../cpp/native.cpp" line="1461"/>
+        <location filename="../cpp/native.cpp" line="1638"/>
         <source>Empty MTP device identifier</source>
         <translation>Empty MTP device identifier</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1245"/>
-        <location filename="../cpp/native.cpp" line="1423"/>
+        <location filename="../cpp/native.cpp" line="1467"/>
+        <location filename="../cpp/native.cpp" line="1645"/>
         <source>Invalid UDI hex encoding</source>
         <translation>Invalid UDI hex encoding</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1253"/>
+        <location filename="../cpp/native.cpp" line="1475"/>
         <source>KDE MTP daemon: %1</source>
         <translation>KDE MTP daemon: %1</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1266"/>
-        <location filename="../cpp/native.cpp" line="1446"/>
+        <location filename="../cpp/native.cpp" line="1488"/>
+        <location filename="../cpp/native.cpp" line="1668"/>
         <source>Device is disconnected</source>
         <translation>Device is disconnected</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1273"/>
-        <location filename="../cpp/native.cpp" line="1454"/>
+        <location filename="../cpp/native.cpp" line="1495"/>
+        <location filename="../cpp/native.cpp" line="1676"/>
         <source>No storages found. Unlock the device and enable file transfer.</source>
         <translation>No storages found. Unlock the device and enable file transfer.</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1292"/>
+        <location filename="../cpp/native.cpp" line="1514"/>
         <source>No accessible storage. Unlock the phone and enable file transfer.</source>
         <translation>No accessible storage. Unlock the phone and enable file transfer.</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1309"/>
-        <location filename="../cpp/native.cpp" line="1489"/>
+        <location filename="../cpp/native.cpp" line="1531"/>
+        <location filename="../cpp/native.cpp" line="1711"/>
         <source>Ambiguous storage: multiple storages share the exact same description</source>
         <translation>Ambiguous storage: multiple storages share the exact same description</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1312"/>
-        <location filename="../cpp/native.cpp" line="1497"/>
+        <location filename="../cpp/native.cpp" line="1534"/>
+        <location filename="../cpp/native.cpp" line="1719"/>
         <source>Storage not found on device</source>
         <translation>Storage not found on device</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1323"/>
-        <location filename="../cpp/native.cpp" line="1526"/>
+        <location filename="../cpp/native.cpp" line="1545"/>
+        <location filename="../cpp/native.cpp" line="1748"/>
         <source>Invalid path component in URL</source>
         <translation>Invalid path component in URL</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1338"/>
+        <location filename="../cpp/native.cpp" line="1560"/>
         <source>Failed to list MTP storage: %1</source>
         <translation>Failed to list MTP storage: %1</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1343"/>
+        <location filename="../cpp/native.cpp" line="1565"/>
         <source>Unexpected response from MTP service</source>
         <translation>Unexpected response from MTP service</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1348"/>
+        <location filename="../cpp/native.cpp" line="1570"/>
         <source>Path not found on MTP device</source>
         <translation>Path not found on MTP device</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1350"/>
+        <location filename="../cpp/native.cpp" line="1572"/>
         <source>Path is a file, not a directory</source>
         <translation>Path is a file, not a directory</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1352"/>
+        <location filename="../cpp/native.cpp" line="1574"/>
         <source>Error listing path on MTP device</source>
         <translation>Error listing path on MTP device</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1432"/>
+        <location filename="../cpp/native.cpp" line="1654"/>
         <source>KDE MTP daemon is not available</source>
         <translation>KDE MTP daemon is not available</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1460"/>
+        <location filename="../cpp/native.cpp" line="1682"/>
         <source>Mutations on device root are not supported</source>
         <translation>Mutations on device root are not supported</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1515"/>
+        <location filename="../cpp/native.cpp" line="1737"/>
         <source>Cannot rename or delete storage root</source>
         <translation>Cannot rename or delete storage root</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1575"/>
+        <location filename="../cpp/native.cpp" line="1797"/>
         <source>Invalid directory name</source>
         <translation>Invalid directory name</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1597"/>
+        <location filename="../cpp/native.cpp" line="1819"/>
         <source>Directory already exists</source>
         <translation>Directory already exists</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1600"/>
+        <location filename="../cpp/native.cpp" line="1822"/>
         <source>File blocks directory creation</source>
         <translation>File blocks directory creation</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1603"/>
+        <location filename="../cpp/native.cpp" line="1825"/>
         <source>Failed to create folder on MTP device</source>
         <translation>Failed to create folder on MTP device</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1608"/>
+        <location filename="../cpp/native.cpp" line="1830"/>
         <source>Cannot rename storage root</source>
         <translation>Cannot rename storage root</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1613"/>
+        <location filename="../cpp/native.cpp" line="1835"/>
         <source>Invalid new name for rename</source>
         <translation>Invalid new name for rename</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1622"/>
+        <location filename="../cpp/native.cpp" line="1844"/>
         <source>Rename target already exists or could not be checked</source>
         <translation>Rename target already exists or could not be checked</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1636"/>
+        <location filename="../cpp/native.cpp" line="1858"/>
         <source>Failed to rename object on MTP device (code %1)</source>
         <translation>Failed to rename object on MTP device (code %1)</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1641"/>
+        <location filename="../cpp/native.cpp" line="1863"/>
         <source>Cannot delete storage root</source>
         <translation>Cannot delete storage root</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1657"/>
+        <location filename="../cpp/native.cpp" line="1879"/>
         <source>Failed to delete object on MTP device (code %1)</source>
         <translation>Failed to delete object on MTP device (code %1)</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1662"/>
+        <location filename="../cpp/native.cpp" line="1884"/>
         <source>Cannot download storage root</source>
         <translation>Cannot download storage root</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1666"/>
+        <location filename="../cpp/native.cpp" line="1888"/>
         <source>Local destination must be an absolute path</source>
         <translation>Local destination must be an absolute path</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1673"/>
+        <location filename="../cpp/native.cpp" line="1895"/>
         <source>Failed to create destination file (already exists or permission denied)</source>
         <translation>Failed to create destination file (already exists or permission denied)</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1756"/>
+        <location filename="../cpp/native.cpp" line="1978"/>
         <source>Could not flush downloaded file</source>
         <translation>Could not flush downloaded file</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1760"/>
+        <location filename="../cpp/native.cpp" line="1982"/>
         <source>Download timed out (no progress for 30s)</source>
         <translation>Download timed out (no progress for 30s)</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1766"/>
+        <location filename="../cpp/native.cpp" line="1988"/>
         <source>Download failed with result %1</source>
         <translation>Download failed with result %1</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1776"/>
+        <location filename="../cpp/native.cpp" line="1998"/>
         <source>Upload target already exists or could not be checked</source>
         <translation>Upload target already exists or could not be checked</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1780"/>
+        <location filename="../cpp/native.cpp" line="2002"/>
         <source>Local source must be an absolute path</source>
         <translation>Local source must be an absolute path</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1784"/>
+        <location filename="../cpp/native.cpp" line="2006"/>
         <source>Destination path must include a filename</source>
         <translation>Destination path must include a filename</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1791"/>
+        <location filename="../cpp/native.cpp" line="2013"/>
         <source>Failed to open local source file</source>
         <translation>Failed to open local source file</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1805"/>
+        <location filename="../cpp/native.cpp" line="2027"/>
         <source>Failed to connect to storage copyFinished signal</source>
         <translation>Failed to connect to storage copyFinished signal</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1840"/>
+        <location filename="../cpp/native.cpp" line="2062"/>
         <source>Failed to start MTP upload (code %1)</source>
         <translation>Failed to start MTP upload (code %1)</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1872"/>
+        <location filename="../cpp/native.cpp" line="2094"/>
         <source>Upload timed out (no progress for 30s)</source>
         <translation>Upload timed out (no progress for 30s)</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1877"/>
+        <location filename="../cpp/native.cpp" line="2099"/>
         <source>Upload failed with result %1</source>
         <translation>Upload failed with result %1</translation>
     </message>
     <message>
-        <location filename="../cpp/native.cpp" line="1884"/>
+        <location filename="../cpp/native.cpp" line="2106"/>
         <source>Unknown action: %1</source>
         <translation>Unknown action: %1</translation>
     </message>
@@ -3772,7 +7040,7 @@
         <translation type="vanished">No shares saved yet. Add a server host and share name to connect. Mounted shares appear directly in the sidebar navigation and browse identically to local folders.</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="115"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="227"/>
         <source>Saved Drives</source>
         <translation>Saved Drives</translation>
     </message>
@@ -3781,7 +7049,7 @@
         <translation type="vanished">Network storage locations and mounted remote drives</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="125"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="237"/>
         <source>Add Drive</source>
         <translation>Add Drive</translation>
     </message>
@@ -3790,7 +7058,7 @@
         <translation type="vanished">No network drives configured yet. Add a remote drive or cloud storage to connect. Mounted drives appear directly in the sidebar navigation.</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="144"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="256"/>
         <source>Network Drive</source>
         <translation>Network Drive</translation>
     </message>
@@ -3799,7 +7067,7 @@
         <translation type="vanished">Connected</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="108"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="109"/>
         <source>Offline</source>
         <translation>Offline</translation>
     </message>
@@ -3808,116 +7076,189 @@
         <translation type="obsolete">%1 used</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="106"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="107"/>
         <source>%1 free of %2</source>
         <translation>%1 free of %2</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="172"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="207"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="284"/>
         <source>Disconnect</source>
         <translation>Disconnect</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="172"/>
-        <location filename="../qml/settings/NetworkTab.qml" line="280"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="207"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="284"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="392"/>
         <source>Connect</source>
         <translation>Connect</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="150"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="262"/>
         <source>Rename drive</source>
         <translation>Rename drive</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="116"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="228"/>
         <source>Network shares and remote storage you have added</source>
         <translation>Network shares and remote storage you have added</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="121"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="233"/>
         <source>No saved drives yet</source>
         <translation>No saved drives yet</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="121"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="233"/>
         <source>Add a drive</source>
         <translation>Add a drive</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="122"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="234"/>
         <source>SMB, SFTP, WebDAV or cloud storage</source>
         <translation>SMB, SFTP, WebDAV or cloud storage</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="151"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="263"/>
         <source>Rename</source>
         <translation>Rename</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="158"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="270"/>
         <source>Edit drive</source>
         <translation>Edit drive</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="159"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="271"/>
         <source>Edit</source>
         <translation>Edit</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="166"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="278"/>
         <source>Remove drive</source>
         <translation>Remove drive</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="167"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="215"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="279"/>
         <source>Remove</source>
         <translation>Remove</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="191"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="147"/>
+        <source>%1 · sign in again in GNOME Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/NetworkTab.qml" line="148"/>
+        <source>%1 · files are off in GNOME Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/NetworkTab.qml" line="149"/>
+        <source>%1 · through GNOME</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/NetworkTab.qml" line="151"/>
+        <source>%1 · connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/NetworkTab.qml" line="156"/>
+        <source>Cloud Accounts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/NetworkTab.qml" line="157"/>
+        <source>Google Drive, OneDrive, Dropbox, GNOME accounts and more</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/NetworkTab.qml" line="160"/>
+        <source>Add Account</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/NetworkTab.qml" line="170"/>
+        <source>No accounts yet. Adding one needs rclone or GNOME Settings, and neither is installed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/NetworkTab.qml" line="172"/>
+        <source>No accounts yet. rclone isn&apos;t installed, so only GNOME accounts can be added until it is.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/NetworkTab.qml" line="173"/>
+        <source>No accounts yet. Add one to sign in through your browser; it shows up here and in the sidebar.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/NetworkTab.qml" line="192"/>
+        <source>Click Remove again to remove it from GNOME too</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/NetworkTab.qml" line="193"/>
+        <source>Click Remove again to remove it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/NetworkTab.qml" line="199"/>
+        <source>Open</source>
+        <translation type="unfinished">Open</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/NetworkTab.qml" line="200"/>
+        <source>Open %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/NetworkTab.qml" line="303"/>
         <source>Auto Discovery</source>
         <translation>Auto Discovery</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="192"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="304"/>
         <source>Find shared drives on your local network</source>
         <translation>Find shared drives on your local network</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="197"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="309"/>
         <source>Scan the local network</source>
         <translation>Scan the local network</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="199"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="311"/>
         <source>Off. Turn on to look for NAS and shared folders on your LAN</source>
         <translation>Off. Turn on to look for NAS and shared folders on your LAN</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="200"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="312"/>
         <source>Scanning…</source>
         <translation>Scanning…</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="202"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="314"/>
         <source>Nothing found. Check that file sharing is on, then scan again</source>
         <translation>Nothing found. Check that file sharing is on, then scan again</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/settings/NetworkTab.qml" line="203"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="315"/>
         <source>%n device(s) found</source>
         <translation>
-            <numerusform>%n device(s) found</numerusform>
-            <numerusform>%n device(s) found</numerusform>
+            <numerusform>%n device found</numerusform>
+            <numerusform>%n devices found</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="212"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="324"/>
         <source>Scan again</source>
         <translation>Scan again</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="229"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="341"/>
         <source>Auto discovery</source>
         <translation>Auto discovery</translation>
     </message>
@@ -3926,7 +7267,7 @@
         <translation type="vanished">Scan and detect shared network drives across the local network</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="211"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="323"/>
         <source>Scan network now</source>
         <translation>Scan network now</translation>
     </message>
@@ -3947,47 +7288,47 @@
         <translation type="vanished">No network drives discovered yet. Make sure file sharing is active on your NAS or server, then click the retry icon above to scan again.</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="248"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="360"/>
         <source>Network Device</source>
         <translation>Network Device</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="267"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="379"/>
         <source>Show drive</source>
         <translation>Show drive</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="267"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="379"/>
         <source>Ignore drive</source>
         <translation>Ignore drive</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="268"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="380"/>
         <source>Restore</source>
         <translation>Restore</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="268"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="380"/>
         <source>Ignore</source>
         <translation>Ignore</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="293"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="405"/>
         <source>Rename Drive</source>
         <translation>Rename Drive</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="294"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="406"/>
         <source>Display name:</source>
         <translation>Display name:</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="295"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="407"/>
         <source>Save</source>
         <translation>Save</translation>
     </message>
     <message>
-        <location filename="../qml/settings/NetworkTab.qml" line="315"/>
+        <location filename="../qml/settings/NetworkTab.qml" line="427"/>
         <source>Drive renamed</source>
         <translation>Drive renamed</translation>
     </message>
@@ -4065,13 +7406,108 @@
     </message>
 </context>
 <context>
+    <name>OfficeFileView</name>
+    <message>
+        <location filename="../qml/editor/OfficeFileView.qml" line="54"/>
+        <source>Slide %1 of %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../qml/editor/OfficeFileView.qml" line="55"/>
+        <source>%n sheet(s)</source>
+        <translation>
+            <numerusform>%n sheet</numerusform>
+            <numerusform>%n sheets</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/OfficeFileView.qml" line="55"/>
+        <source>Document</source>
+        <translation type="unfinished">Document</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/OfficeFileView.qml" line="56"/>
+        <source>Large file, only the first part is shown</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/OfficeFileView.qml" line="63"/>
+        <source>Hide Slides</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/OfficeFileView.qml" line="63"/>
+        <source>Show Slides</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/OfficeFileView.qml" line="73"/>
+        <source>Edit in Another App</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/OfficeFileView.qml" line="74"/>
+        <source>Play</source>
+        <translation type="unfinished">Play</translation>
+    </message>
+</context>
+<context>
+    <name>OfficeSheet</name>
+    <message>
+        <location filename="../qml/editor/OfficeSheet.qml" line="148"/>
+        <source>Click a cell to see what is in it</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>OfficeView</name>
+    <message>
+        <location filename="../qml/editor/OfficeView.qml" line="307"/>
+        <source>Can&apos;t show this file</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>OpenWithDialog</name>
+    <message>
+        <location filename="../qml/components/OpenWithDialog.qml" line="18"/>
+        <source>Open With</source>
+        <translation type="unfinished">Open With</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/OpenWithDialog.qml" line="51"/>
+        <source>Search apps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/OpenWithDialog.qml" line="112"/>
+        <source>No app matches</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/OpenWithDialog.qml" line="118"/>
+        <source>Use as default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/components/OpenWithDialog.qml" line="126"/>
+        <source>Run Custom Command…</source>
+        <translation type="unfinished">Run Custom Command…</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/OpenWithDialog.qml" line="136"/>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+</context>
+<context>
     <name>OperationsPanel</name>
     <message numerus="yes">
         <location filename="../qml/OperationsPanel.qml" line="112"/>
         <source>%n operation(s)</source>
         <translation>
-            <numerusform>%n operation(s)</numerusform>
-            <numerusform>%n operation(s)</numerusform>
+            <numerusform>%n operation</numerusform>
+            <numerusform>%n operations</numerusform>
         </translation>
     </message>
     <message>
@@ -4081,294 +7517,338 @@
     </message>
     <message>
         <location filename="../qml/OperationsPanel.qml" line="152"/>
-        <source>Collapse</source>
-        <translation>Collapse</translation>
+        <source>Collapse operations</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../qml/OperationsPanel.qml" line="173"/>
+        <source>Resume operation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/OperationsPanel.qml" line="173"/>
+        <source>Pause operation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/OperationsPanel.qml" line="184"/>
+        <source>Cancel operation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Collapse</source>
+        <translation type="vanished">Collapse</translation>
+    </message>
+    <message>
         <source>Cancel</source>
-        <translation>Cancel</translation>
+        <translation type="vanished">Cancel</translation>
     </message>
 </context>
 <context>
     <name>PCView</name>
     <message>
-        <location filename="../qml/PCView.qml" line="220"/>
+        <location filename="../qml/PCView.qml" line="255"/>
         <source>Network Drive</source>
         <translation>Network Drive</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="250"/>
+        <location filename="../qml/PCView.qml" line="285"/>
         <source>Remote URL</source>
         <translation>Remote URL</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="403"/>
-        <location filename="../qml/PCView.qml" line="644"/>
-        <location filename="../qml/PCView.qml" line="1396"/>
-        <location filename="../qml/PCView.qml" line="1397"/>
+        <location filename="../qml/PCView.qml" line="460"/>
+        <location filename="../qml/PCView.qml" line="770"/>
+        <location filename="../qml/PCView.qml" line="1496"/>
+        <location filename="../qml/PCView.qml" line="1497"/>
         <source>This PC</source>
         <translation>This PC</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="410"/>
+        <location filename="../qml/PCView.qml" line="483"/>
         <source>Rename This PC…</source>
         <translation>Rename This PC…</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="415"/>
+        <location filename="../qml/PCView.qml" line="489"/>
+        <source>Change Icon…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/PCView.qml" line="495"/>
         <source>Reset to Hostname</source>
         <translation>Reset to Hostname</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="433"/>
-        <location filename="../qml/PCView.qml" line="520"/>
-        <location filename="../qml/PCView.qml" line="527"/>
+        <location filename="../qml/PCView.qml" line="515"/>
+        <location filename="../qml/PCView.qml" line="627"/>
+        <location filename="../qml/PCView.qml" line="635"/>
         <source>Open</source>
         <translation>Open</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="440"/>
+        <location filename="../qml/PCView.qml" line="523"/>
         <source>Browse</source>
         <translation>Browse</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="440"/>
+        <location filename="../qml/PCView.qml" line="523"/>
         <source>Mount</source>
         <translation>Mount</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="448"/>
+        <location filename="../qml/PCView.qml" line="531"/>
+        <source>Analyze Disk Usage</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/PCView.qml" line="539"/>
         <source>Unmount</source>
         <translation>Unmount</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="456"/>
+        <location filename="../qml/PCView.qml" line="547"/>
         <source>Eject (Safely Remove)</source>
         <translation>Eject (Safely Remove)</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="464"/>
+        <location filename="../qml/PCView.qml" line="555"/>
         <source>Lock Encrypted Drive</source>
         <translation>Lock Encrypted Drive</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="472"/>
-        <location filename="../qml/PCView.qml" line="1376"/>
+        <location filename="../qml/PCView.qml" line="564"/>
+        <location filename="../qml/PCView.qml" line="1449"/>
         <source>Rename</source>
         <translation>Rename</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="482"/>
+        <location filename="../qml/PCView.qml" line="570"/>
+        <source>Format…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/PCView.qml" line="578"/>
+        <source>Btrfs Subvolumes…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/PCView.qml" line="589"/>
         <source>Show in Sidebar</source>
         <translation>Show in Sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="482"/>
+        <location filename="../qml/PCView.qml" line="589"/>
         <source>Hide from Sidebar</source>
         <translation>Hide from Sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="534"/>
+        <location filename="../qml/PCView.qml" line="523"/>
+        <location filename="../qml/PCView.qml" line="643"/>
         <source>Connect</source>
         <translation>Connect</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="541"/>
+        <location filename="../qml/PCView.qml" line="539"/>
+        <location filename="../qml/PCView.qml" line="650"/>
         <source>Disconnect</source>
         <translation>Disconnect</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="548"/>
+        <location filename="../qml/PCView.qml" line="657"/>
         <source>Edit Remote…</source>
         <translation>Edit Remote…</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="554"/>
+        <location filename="../qml/PCView.qml" line="663"/>
         <source>Remove Remote</source>
         <translation>Remove Remote</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="665"/>
+        <location filename="../qml/PCView.qml" line="714"/>
+        <source>Change the icon of this computer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/PCView.qml" line="797"/>
         <source>Laptop</source>
         <translation>Laptop</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="665"/>
+        <location filename="../qml/PCView.qml" line="797"/>
         <source>Desktop</source>
         <translation>Desktop</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="668"/>
+        <location filename="../qml/PCView.qml" line="800"/>
         <source>%1 free of %2</source>
         <translation>%1 free of %2</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="712"/>
+        <location filename="../qml/PCView.qml" line="820"/>
         <source>Done</source>
         <translation>Done</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="712"/>
+        <location filename="../qml/PCView.qml" line="820"/>
         <source>Customize</source>
         <translation>Customize</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="858"/>
+        <location filename="../qml/PCView.qml" line="883"/>
         <source>%1 free</source>
         <translation>%1 free</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="882"/>
+        <location filename="../qml/PCView.qml" line="907"/>
         <source>Covers</source>
         <translation>Covers</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="883"/>
+        <location filename="../qml/PCView.qml" line="908"/>
         <source>Icons</source>
         <translation>Icons</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="886"/>
+        <location filename="../qml/PCView.qml" line="911"/>
         <source>Game art</source>
         <translation>Game art</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="124"/>
+        <location filename="../qml/PCView.qml" line="125"/>
         <source>Places</source>
         <translation>Places</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="125"/>
+        <location filename="../qml/PCView.qml" line="126"/>
         <source>Frequent</source>
         <translation>Frequent</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="126"/>
+        <location filename="../qml/PCView.qml" line="127"/>
         <source>Internal Storage</source>
         <translation>Internal Storage</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="127"/>
+        <location filename="../qml/PCView.qml" line="128"/>
         <source>External Storage</source>
         <translation>External Storage</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="129"/>
+        <location filename="../qml/PCView.qml" line="130"/>
         <source>Network Shares</source>
         <translation>Network Shares</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="128"/>
+        <location filename="../qml/PCView.qml" line="129"/>
         <source>Remotes</source>
         <translation>Remotes</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="123"/>
+        <location filename="../qml/PCView.qml" line="124"/>
         <source>Recently Played</source>
         <translation>Recently Played</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="781"/>
         <source>Nothing to show right now</source>
-        <translation>Nothing to show right now</translation>
+        <translation type="vanished">Nothing to show right now</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="797"/>
+        <location filename="../qml/PCView.qml" line="926"/>
         <source>Layout</source>
         <translation>Layout</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="804"/>
+        <location filename="../qml/PCView.qml" line="933"/>
         <source>Move up</source>
         <translation>Move up</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="812"/>
+        <location filename="../qml/PCView.qml" line="942"/>
         <source>Move down</source>
         <translation>Move down</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="818"/>
+        <location filename="../qml/PCView.qml" line="949"/>
         <source>Show section</source>
         <translation>Show section</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="848"/>
+        <location filename="../qml/PCView.qml" line="873"/>
         <source>1 game</source>
         <translation>1 game</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="848"/>
+        <location filename="../qml/PCView.qml" line="873"/>
         <source>%1 games</source>
         <translation>%1 games</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="850"/>
+        <location filename="../qml/PCView.qml" line="875"/>
         <source>1 drive connected</source>
         <translation>1 drive connected</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="850"/>
+        <location filename="../qml/PCView.qml" line="875"/>
         <source>%1 drives connected</source>
         <translation>%1 drives connected</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="853"/>
+        <location filename="../qml/PCView.qml" line="878"/>
         <source>%1 connected · %2 total</source>
         <translation>%1 connected · %2 total</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="854"/>
+        <location filename="../qml/PCView.qml" line="879"/>
         <source>1 remote saved</source>
         <translation>1 remote saved</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="854"/>
+        <location filename="../qml/PCView.qml" line="879"/>
         <source>%1 remotes saved</source>
         <translation>%1 remotes saved</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="856"/>
+        <location filename="../qml/PCView.qml" line="881"/>
         <source>1 server found</source>
         <translation>1 server found</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="856"/>
+        <location filename="../qml/PCView.qml" line="881"/>
         <source>%1 servers found</source>
         <translation>%1 servers found</translation>
     </message>
     <message numerus="yes">
         <source>%n drive(s) connected</source>
-        <translation type="vanished">
-            <numerusform>%n drive(s) connected</numerusform>
-            <numerusform>%n drive(s) connected</numerusform>
+        <translation>
+            <numerusform>%n drive connected</numerusform>
+            <numerusform>%n drives connected</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n server(s) found</source>
-        <translation type="vanished">
-            <numerusform>%n server(s) found</numerusform>
-            <numerusform>%n server(s) found</numerusform>
+        <translation>
+            <numerusform>%n server found</numerusform>
+            <numerusform>%n servers found</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="862"/>
+        <location filename="../qml/PCView.qml" line="887"/>
         <source>Scan</source>
         <translation>Scan</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="870"/>
+        <location filename="../qml/PCView.qml" line="895"/>
         <source>Add</source>
         <translation>Add</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="794"/>
+        <location filename="../qml/PCView.qml" line="923"/>
         <source>Carousel</source>
         <translation>Carousel</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="793"/>
+        <location filename="../qml/PCView.qml" line="922"/>
         <source>Grid</source>
         <translation>Grid</translation>
     </message>
@@ -4393,39 +7873,123 @@
         <translation type="vanished">%1 used of %2  ·  %3 free</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="1306"/>
+        <location filename="../qml/PCView.qml" line="1376"/>
         <source>Add Share…</source>
         <translation>Add Share…</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="1315"/>
+        <location filename="../qml/PCView.qml" line="1385"/>
         <source>Hide this server</source>
         <translation>Hide this server</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="1375"/>
+        <location filename="../qml/PCView.qml" line="1448"/>
         <source>Rename Drive</source>
         <translation>Rename Drive</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="1377"/>
+        <location filename="../qml/PCView.qml" line="1450"/>
         <source>Drive name</source>
         <translation>Drive name</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="1395"/>
+        <location filename="../qml/PCView.qml" line="1495"/>
         <source>Rename This PC</source>
         <translation>Rename This PC</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="1396"/>
+        <location filename="../qml/PCView.qml" line="1496"/>
         <source>Leave empty to use the hostname (%1)</source>
         <translation>Leave empty to use the hostname (%1)</translation>
     </message>
     <message>
-        <location filename="../qml/PCView.qml" line="1398"/>
+        <location filename="../qml/PCView.qml" line="1498"/>
         <source>Save</source>
         <translation>Save</translation>
+    </message>
+</context>
+<context>
+    <name>PdfDocumentView</name>
+    <message>
+        <location filename="../qml/editor/PdfDocumentView.qml" line="88"/>
+        <source>Another app changed this file. Save a copy instead.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/PdfDocumentView.qml" line="93"/>
+        <location filename="../qml/editor/PdfDocumentView.qml" line="104"/>
+        <source>Couldn&apos;t save: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/PdfDocumentView.qml" line="108"/>
+        <source>Saved %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/PdfDocumentView.qml" line="238"/>
+        <source>Page %1 of %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/PdfDocumentView.qml" line="239"/>
+        <source>No pages (is poppler-utils installed?)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/PdfDocumentView.qml" line="242"/>
+        <source>Undo</source>
+        <translation type="unfinished">Undo</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/PdfDocumentView.qml" line="243"/>
+        <source>Redo</source>
+        <translation type="unfinished">Redo</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/PdfDocumentView.qml" line="251"/>
+        <source>Single page</source>
+        <translation type="unfinished">Single page</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/PdfDocumentView.qml" line="251"/>
+        <source>Two pages</source>
+        <translation type="unfinished">Two pages</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/PdfDocumentView.qml" line="261"/>
+        <source>Open in Another App</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/PdfDocumentView.qml" line="262"/>
+        <source>Save a Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/PdfDocumentView.qml" line="265"/>
+        <source>Save</source>
+        <translation type="unfinished">Save</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/PdfDocumentView.qml" line="273"/>
+        <source>Done</source>
+        <translation type="unfinished">Done</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/PdfDocumentView.qml" line="273"/>
+        <source>Edit</source>
+        <translation type="unfinished">Edit</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/PdfDocumentView.qml" line="486"/>
+        <source>Rotate Page %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/PdfDocumentView.qml" line="487"/>
+        <source>Delete Page %1</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -4452,104 +8016,104 @@
     </message>
     <message>
         <location filename="../qml/PickerWindow.qml" line="110"/>
-        <location filename="../qml/PickerWindow.qml" line="434"/>
+        <location filename="../qml/PickerWindow.qml" line="431"/>
         <source>Save File</source>
         <translation>Save File</translation>
     </message>
     <message>
         <location filename="../qml/PickerWindow.qml" line="110"/>
-        <location filename="../qml/PickerWindow.qml" line="434"/>
+        <location filename="../qml/PickerWindow.qml" line="431"/>
         <source>Open File</source>
         <translation>Open File</translation>
     </message>
     <message>
-        <location filename="../qml/PickerWindow.qml" line="451"/>
+        <location filename="../qml/PickerWindow.qml" line="448"/>
         <source>Filter</source>
         <translation>Filter</translation>
     </message>
     <message>
-        <location filename="../qml/PickerWindow.qml" line="460"/>
+        <location filename="../qml/PickerWindow.qml" line="457"/>
         <source>File type filter</source>
         <translation>File type filter</translation>
     </message>
     <message>
-        <location filename="../qml/PickerWindow.qml" line="526"/>
+        <location filename="../qml/PickerWindow.qml" line="523"/>
         <source>Location</source>
         <translation>Location</translation>
     </message>
     <message>
-        <location filename="../qml/PickerWindow.qml" line="566"/>
+        <location filename="../qml/PickerWindow.qml" line="563"/>
         <source>Current location</source>
         <translation>Current location</translation>
     </message>
     <message>
-        <location filename="../qml/PickerWindow.qml" line="572"/>
+        <location filename="../qml/PickerWindow.qml" line="569"/>
         <source>Go</source>
         <translation>Go</translation>
     </message>
     <message>
-        <location filename="../qml/PickerWindow.qml" line="711"/>
+        <location filename="../qml/PickerWindow.qml" line="708"/>
         <source>Search</source>
         <translation>Search</translation>
     </message>
     <message>
-        <location filename="../qml/PickerWindow.qml" line="714"/>
+        <location filename="../qml/PickerWindow.qml" line="711"/>
         <source>Search…</source>
         <translation>Search…</translation>
     </message>
     <message>
-        <location filename="../qml/PickerWindow.qml" line="714"/>
+        <location filename="../qml/PickerWindow.qml" line="711"/>
         <source>Filter this folder…</source>
         <translation>Filter this folder…</translation>
     </message>
     <message>
-        <location filename="../qml/PickerWindow.qml" line="872"/>
+        <location filename="../qml/PickerWindow.qml" line="869"/>
         <source>Name</source>
         <translation>Name</translation>
     </message>
     <message>
-        <location filename="../qml/PickerWindow.qml" line="880"/>
-        <location filename="../qml/PickerWindow.qml" line="881"/>
+        <location filename="../qml/PickerWindow.qml" line="877"/>
+        <location filename="../qml/PickerWindow.qml" line="878"/>
         <source>File name</source>
         <translation>File name</translation>
     </message>
     <message>
-        <location filename="../qml/PickerWindow.qml" line="896"/>
-        <location filename="../qml/PickerWindow.qml" line="905"/>
+        <location filename="../qml/PickerWindow.qml" line="893"/>
+        <location filename="../qml/PickerWindow.qml" line="902"/>
         <source>File type</source>
         <translation>File type</translation>
     </message>
     <message>
-        <location filename="../qml/PickerWindow.qml" line="912"/>
-        <location filename="../qml/PickerWindow.qml" line="951"/>
+        <location filename="../qml/PickerWindow.qml" line="909"/>
+        <location filename="../qml/PickerWindow.qml" line="948"/>
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../qml/PickerWindow.qml" line="935"/>
+        <location filename="../qml/PickerWindow.qml" line="932"/>
         <source>Replace files?</source>
         <translation>Replace files?</translation>
     </message>
     <message>
-        <location filename="../qml/PickerWindow.qml" line="935"/>
+        <location filename="../qml/PickerWindow.qml" line="932"/>
         <source>Replace file?</source>
         <translation>Replace file?</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/PickerWindow.qml" line="943"/>
+        <location filename="../qml/PickerWindow.qml" line="940"/>
         <source>%n of the files already exists in this folder. Replace it?</source>
         <translation>
             <numerusform>%n of the files already exists in this folder. Replace it?</numerusform>
-            <numerusform>%n of the files already exists in this folder. Replace it?</numerusform>
+            <numerusform>%n of the files already exist in this folder. Replace them?</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../qml/PickerWindow.qml" line="944"/>
+        <location filename="../qml/PickerWindow.qml" line="941"/>
         <source>“%1” already exists. Replace it?</source>
         <translation>“%1” already exists. Replace it?</translation>
     </message>
     <message>
-        <location filename="../qml/PickerWindow.qml" line="956"/>
+        <location filename="../qml/PickerWindow.qml" line="953"/>
         <source>Replace</source>
         <translation>Replace</translation>
     </message>
@@ -4561,19 +8125,18 @@
         <translation type="vanished">Properties</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/PropertiesDialog.qml" line="477"/>
-        <location filename="../qml/PropertiesDialog.qml" line="495"/>
-        <location filename="../qml/PropertiesDialog.qml" line="1002"/>
+        <location filename="../qml/PropertiesDialog.qml" line="535"/>
+        <location filename="../qml/PropertiesDialog.qml" line="553"/>
+        <location filename="../qml/PropertiesDialog.qml" line="1061"/>
         <source>%n item(s)</source>
         <translation>
-            <numerusform>%n item(s)</numerusform>
-            <numerusform>%n item(s)</numerusform>
+            <numerusform>%n item</numerusform>
+            <numerusform>%n items</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="67"/>
-        <location filename="../qml/PropertiesDialog.qml" line="559"/>
-        <location filename="../qml/PropertiesDialog.qml" line="987"/>
+        <location filename="../qml/PropertiesDialog.qml" line="83"/>
+        <location filename="../qml/PropertiesDialog.qml" line="618"/>
         <source>Calculating…</source>
         <translation>Calculating…</translation>
     </message>
@@ -4582,27 +8145,27 @@
         <translation type="vanished">General</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="158"/>
+        <location filename="../qml/PropertiesDialog.qml" line="214"/>
         <source>Permissions</source>
         <translation>Permissions</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="160"/>
+        <location filename="../qml/PropertiesDialog.qml" line="216"/>
         <source>Open With</source>
         <translation>Open With</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="161"/>
+        <location filename="../qml/PropertiesDialog.qml" line="219"/>
         <source>Checksums</source>
         <translation>Checksums</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="573"/>
+        <location filename="../qml/PropertiesDialog.qml" line="632"/>
         <source>Type</source>
         <translation>Type</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="557"/>
+        <location filename="../qml/PropertiesDialog.qml" line="616"/>
         <source>Size</source>
         <translation>Size</translation>
     </message>
@@ -4619,7 +8182,7 @@
         <translation type="vanished">Link to</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="588"/>
+        <location filename="../qml/PropertiesDialog.qml" line="647"/>
         <source>Modified</source>
         <translation>Modified</translation>
     </message>
@@ -4628,7 +8191,7 @@
         <translation type="vanished">Accessed</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="587"/>
+        <location filename="../qml/PropertiesDialog.qml" line="646"/>
         <source>Created</source>
         <translation>Created</translation>
     </message>
@@ -4641,161 +8204,161 @@
         <translation type="vanished">Owner: %1    Group: %2</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="742"/>
+        <location filename="../qml/PropertiesDialog.qml" line="801"/>
         <source>Only the owner can change these permissions.</source>
         <translation>Only the owner can change these permissions.</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="782"/>
+        <location filename="../qml/PropertiesDialog.qml" line="841"/>
         <source>Read</source>
         <translation>Read</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="783"/>
+        <location filename="../qml/PropertiesDialog.qml" line="842"/>
         <source>Write</source>
         <translation>Write</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="784"/>
+        <location filename="../qml/PropertiesDialog.qml" line="843"/>
         <source>Open</source>
         <translation>Open</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="784"/>
+        <location filename="../qml/PropertiesDialog.qml" line="843"/>
         <source>Run</source>
         <translation>Run</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="728"/>
-        <location filename="../qml/PropertiesDialog.qml" line="754"/>
+        <location filename="../qml/PropertiesDialog.qml" line="787"/>
+        <location filename="../qml/PropertiesDialog.qml" line="813"/>
         <source>Owner</source>
         <translation>Owner</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="96"/>
+        <location filename="../qml/PropertiesDialog.qml" line="143"/>
         <source>Read and write</source>
         <translation>Read and write</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="97"/>
+        <location filename="../qml/PropertiesDialog.qml" line="144"/>
         <source>Read only</source>
         <translation>Read only</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="98"/>
+        <location filename="../qml/PropertiesDialog.qml" line="145"/>
         <source>Write only</source>
         <translation>Write only</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="99"/>
+        <location filename="../qml/PropertiesDialog.qml" line="146"/>
         <source>No access</source>
         <translation>No access</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="152"/>
+        <location filename="../qml/PropertiesDialog.qml" line="208"/>
         <source>Overview</source>
         <translation>Overview</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="154"/>
+        <location filename="../qml/PropertiesDialog.qml" line="210"/>
         <source>Storage</source>
         <translation>Storage</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="156"/>
+        <location filename="../qml/PropertiesDialog.qml" line="212"/>
         <source>Details</source>
         <translation>Details</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="423"/>
+        <location filename="../qml/PropertiesDialog.qml" line="481"/>
         <source>Change icon</source>
         <translation>Change icon</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="499"/>
+        <location filename="../qml/PropertiesDialog.qml" line="557"/>
         <source>Link</source>
         <translation>Link</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="501"/>
-        <location filename="../qml/PropertiesDialog.qml" line="1034"/>
+        <location filename="../qml/PropertiesDialog.qml" line="559"/>
+        <location filename="../qml/PropertiesDialog.qml" line="1100"/>
         <source>Hidden</source>
         <translation>Hidden</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="557"/>
+        <location filename="../qml/PropertiesDialog.qml" line="616"/>
         <source>Total size</source>
         <translation>Total size</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="563"/>
+        <location filename="../qml/PropertiesDialog.qml" line="622"/>
         <source>On disk</source>
         <translation>On disk</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="563"/>
+        <location filename="../qml/PropertiesDialog.qml" line="622"/>
         <source>Items inside</source>
         <translation>Items inside</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="589"/>
+        <location filename="../qml/PropertiesDialog.qml" line="648"/>
         <source>Opened</source>
         <translation>Opened</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="595"/>
+        <location filename="../qml/PropertiesDialog.qml" line="654"/>
         <source>Unknown</source>
         <translation>Unknown</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="648"/>
-        <location filename="../qml/PropertiesDialog.qml" line="649"/>
+        <location filename="../qml/PropertiesDialog.qml" line="707"/>
+        <location filename="../qml/PropertiesDialog.qml" line="708"/>
         <source>Show in folder</source>
         <translation>Show in folder</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="666"/>
+        <location filename="../qml/PropertiesDialog.qml" line="725"/>
         <source>Reading metadata…</source>
         <translation>Reading metadata…</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="685"/>
+        <location filename="../qml/PropertiesDialog.qml" line="744"/>
         <source>No extra metadata for this file</source>
         <translation>No extra metadata for this file</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="729"/>
-        <location filename="../qml/PropertiesDialog.qml" line="755"/>
+        <location filename="../qml/PropertiesDialog.qml" line="788"/>
+        <location filename="../qml/PropertiesDialog.qml" line="814"/>
         <source>Group</source>
         <translation>Group</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="749"/>
+        <location filename="../qml/PropertiesDialog.qml" line="808"/>
         <source>Who can do what</source>
         <translation>Who can do what</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="756"/>
+        <location filename="../qml/PropertiesDialog.qml" line="815"/>
         <source>Others</source>
         <translation>Others</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="827"/>
+        <location filename="../qml/PropertiesDialog.qml" line="886"/>
         <source>Apply</source>
         <translation>Apply</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="919"/>
+        <location filename="../qml/PropertiesDialog.qml" line="978"/>
         <source>%1 copied</source>
         <translation>%1 copied</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="924"/>
+        <location filename="../qml/PropertiesDialog.qml" line="983"/>
         <source>Verify</source>
         <translation>Verify</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="931"/>
+        <location filename="../qml/PropertiesDialog.qml" line="990"/>
         <source>Paste an expected MD5 or SHA-256</source>
         <translation>Paste an expected MD5 or SHA-256</translation>
     </message>
@@ -4804,7 +8367,7 @@
         <translation type="vanished">Mode: %1</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="821"/>
+        <location filename="../qml/PropertiesDialog.qml" line="880"/>
         <source>Apply to everything inside</source>
         <translation>Apply to everything inside</translation>
     </message>
@@ -4813,7 +8376,7 @@
         <translation type="vanished">Apply Permissions</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="836"/>
+        <location filename="../qml/PropertiesDialog.qml" line="895"/>
         <source>Permissions updated</source>
         <translation>Permissions updated</translation>
     </message>
@@ -4822,156 +8385,211 @@
         <translation type="vanished">Default application for %1</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="847"/>
+        <location filename="../qml/PropertiesDialog.qml" line="906"/>
         <source>this type</source>
         <translation>this type</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="847"/>
+        <location filename="../qml/PropertiesDialog.qml" line="906"/>
         <source>Default app for %1</source>
         <translation>Default app for %1</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="857"/>
+        <location filename="../qml/PropertiesDialog.qml" line="916"/>
         <source>Default</source>
         <translation>Default</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="878"/>
+        <location filename="../qml/PropertiesDialog.qml" line="937"/>
         <source>No installed application declares support for this file type.</source>
         <translation>No installed application declares support for this file type.</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="892"/>
+        <location filename="../qml/PropertiesDialog.qml" line="951"/>
         <source>Calculating MD5 and SHA-256…</source>
         <translation>Calculating MD5 and SHA-256…</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="917"/>
+        <location filename="../qml/PropertiesDialog.qml" line="976"/>
         <source>Copy %1</source>
         <translation>Copy %1</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="918"/>
+        <location filename="../qml/PropertiesDialog.qml" line="977"/>
         <source>Copy</source>
         <translation>Copy</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="949"/>
+        <location filename="../qml/PropertiesDialog.qml" line="1008"/>
         <source>Match</source>
         <translation>Match</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="949"/>
+        <location filename="../qml/PropertiesDialog.qml" line="1008"/>
         <source>Mismatch</source>
         <translation>Mismatch</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="994"/>
         <source>total size</source>
-        <translation>total size</translation>
+        <translation type="vanished">total size</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="994"/>
+        <location filename="../qml/PropertiesDialog.qml" line="1053"/>
         <source>size</source>
         <translation>size</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="1016"/>
+        <location filename="../qml/PropertiesDialog.qml" line="1053"/>
+        <source>logical total</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/PropertiesDialog.qml" line="1075"/>
         <source>%1 free of %2 on %3</source>
         <translation>%1 free of %2 on %3</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="1029"/>
+        <location filename="../qml/PropertiesDialog.qml" line="1095"/>
         <source>File system</source>
         <translation>File system</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="1030"/>
+        <location filename="../qml/PropertiesDialog.qml" line="1096"/>
         <source>Device</source>
         <translation>Device</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="1031"/>
+        <location filename="../qml/PropertiesDialog.qml" line="1097"/>
         <source>Your access</source>
         <translation>Your access</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="1032"/>
+        <location filename="../qml/PropertiesDialog.qml" line="1098"/>
         <source>Inode</source>
         <translation>Inode</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="1033"/>
+        <location filename="../qml/PropertiesDialog.qml" line="1099"/>
         <source>Hard links</source>
         <translation>Hard links</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="1034"/>
+        <location filename="../qml/PropertiesDialog.qml" line="1100"/>
         <source>Visibility</source>
         <translation>Visibility</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="1034"/>
+        <location filename="../qml/PropertiesDialog.qml" line="1100"/>
         <source>Visible</source>
         <translation>Visible</translation>
     </message>
     <message>
-        <location filename="../qml/PropertiesDialog.qml" line="1045"/>
+        <location filename="../qml/PropertiesDialog.qml" line="1112"/>
         <source>Close</source>
         <translation>Close</translation>
     </message>
 </context>
 <context>
+    <name>QObject</name>
+    <message>
+        <location filename="../cpp/annotations.cpp" line="195"/>
+        <source>Can&apos;t write %1 images</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../cpp/annotations.cpp" line="214"/>
+        <source>The crop is empty</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../cpp/annotations.cpp" line="266"/>
+        <source>Could not draw the markup</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>QuickLook</name>
     <message>
-        <location filename="../qml/QuickLook.qml" line="1190"/>
+        <location filename="../qml/QuickLook.qml" line="1225"/>
+        <source>Back to Archive</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/QuickLook.qml" line="1293"/>
         <source>Single page</source>
         <translation>Single page</translation>
     </message>
     <message>
-        <location filename="../qml/QuickLook.qml" line="1190"/>
+        <location filename="../qml/QuickLook.qml" line="1293"/>
         <source>Two pages</source>
         <translation>Two pages</translation>
     </message>
     <message>
-        <location filename="../qml/QuickLook.qml" line="1250"/>
+        <location filename="../qml/QuickLook.qml" line="1318"/>
+        <location filename="../qml/QuickLook.qml" line="1321"/>
+        <source>Close</source>
+        <translation type="unfinished">Close</translation>
+    </message>
+    <message>
+        <location filename="../qml/QuickLook.qml" line="1373"/>
         <source>Could not render this image</source>
         <translation>Could not render this image</translation>
     </message>
     <message>
-        <location filename="../qml/QuickLook.qml" line="1327"/>
-        <location filename="../qml/QuickLook.qml" line="1370"/>
+        <location filename="../qml/QuickLook.qml" line="1494"/>
+        <location filename="../qml/QuickLook.qml" line="1540"/>
         <source>Loading page %1</source>
         <translation>Loading page %1</translation>
     </message>
     <message>
-        <location filename="../qml/QuickLook.qml" line="1591"/>
+        <location filename="../qml/QuickLook.qml" line="1724"/>
+        <location filename="../qml/QuickLook.qml" line="1766"/>
         <source>Pause</source>
         <translation>Pause</translation>
     </message>
     <message>
-        <location filename="../qml/QuickLook.qml" line="1591"/>
+        <location filename="../qml/QuickLook.qml" line="1724"/>
+        <location filename="../qml/QuickLook.qml" line="1766"/>
         <source>Play</source>
         <translation>Play</translation>
     </message>
     <message>
-        <location filename="../qml/QuickLook.qml" line="2017"/>
+        <location filename="../qml/QuickLook.qml" line="1981"/>
+        <source>Seek</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/QuickLook.qml" line="2089"/>
+        <source>Volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/QuickLook.qml" line="2140"/>
+        <source>Unmute</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/QuickLook.qml" line="2140"/>
+        <source>Mute</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/QuickLook.qml" line="2204"/>
         <source>Properties</source>
         <translation>Properties</translation>
     </message>
     <message>
-        <location filename="../qml/QuickLook.qml" line="2082"/>
+        <location filename="../qml/QuickLook.qml" line="2269"/>
         <source>Yes</source>
         <translation>Yes</translation>
     </message>
     <message>
-        <location filename="../qml/QuickLook.qml" line="2082"/>
+        <location filename="../qml/QuickLook.qml" line="2269"/>
         <source>No</source>
         <translation>No</translation>
     </message>
     <message>
-        <location filename="../qml/QuickLook.qml" line="2302"/>
+        <location filename="../qml/QuickLook.qml" line="2553"/>
         <source>Preview truncated: showing the first part of the file</source>
         <translation>Preview truncated: showing the first part of the file</translation>
     </message>
@@ -5029,7 +8647,7 @@
         <translation type="vanished">Theme, appearance, top bar and icon styling</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="27"/>
+        <location filename="../qml/SettingsView.qml" line="55"/>
         <source>Behavior</source>
         <translation>Behavior</translation>
     </message>
@@ -5038,7 +8656,7 @@
         <translation type="vanished">Folder opening, drag behavior, and session restore</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="29"/>
+        <location filename="../qml/SettingsView.qml" line="57"/>
         <source>Accessibility</source>
         <translation>Accessibility</translation>
     </message>
@@ -5047,7 +8665,7 @@
         <translation type="vanished">Performance, motion, scaling and background effects</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="36"/>
+        <location filename="../qml/SettingsView.qml" line="63"/>
         <source>Experimental</source>
         <translation>Experimental</translation>
     </message>
@@ -5056,128 +8674,160 @@
         <translation type="vanished">Preview features, advanced archives and link sharing</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="35"/>
+        <location filename="../qml/SettingsView.qml" line="62"/>
         <source>Shortcuts</source>
         <translation>Shortcuts</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="35"/>
+        <location filename="../qml/SettingsView.qml" line="62"/>
         <source>Customize keyboard shortcuts across Loaf</source>
         <translation>Customize keyboard shortcuts across Loaf</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="33"/>
+        <location filename="../qml/SettingsView.qml" line="61"/>
         <source>Share</source>
         <translation>Share</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="24"/>
+        <location filename="../qml/SettingsView.qml" line="46"/>
+        <source>Dev Options unlocked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsView.qml" line="52"/>
         <source>Appearance</source>
         <translation>Appearance</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="24"/>
+        <location filename="../qml/SettingsView.qml" line="52"/>
         <source>Theme, surfaces, icons, top bar and sidebar</source>
         <translation>Theme, surfaces, icons, top bar and sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="25"/>
+        <location filename="../qml/SettingsView.qml" line="53"/>
         <source>Text &amp; Language</source>
         <translation>Text &amp; Language</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="25"/>
+        <location filename="../qml/SettingsView.qml" line="53"/>
         <source>Fonts, text size and interface language</source>
         <translation>Fonts, text size and interface language</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="26"/>
+        <location filename="../qml/SettingsView.qml" line="54"/>
         <source>Files &amp; Views</source>
         <translation>Files &amp; Views</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="26"/>
+        <location filename="../qml/SettingsView.qml" line="54"/>
         <source>Density, thumbnails and search</source>
         <translation>Density, thumbnails and search</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="27"/>
+        <location filename="../qml/SettingsView.qml" line="55"/>
         <source>Opening, mouse and scrolling, and startup</source>
         <translation>Opening, mouse and scrolling, and startup</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="28"/>
+        <location filename="../qml/SettingsView.qml" line="56"/>
         <source>Default Apps</source>
         <translation>Default Apps</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="28"/>
+        <location filename="../qml/SettingsView.qml" line="56"/>
         <source>Terminal, file type handlers and integrations</source>
         <translation>Terminal, file type handlers and integrations</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="29"/>
+        <location filename="../qml/SettingsView.qml" line="57"/>
         <source>Contrast, tooltips, motion and performance</source>
         <translation>Contrast, tooltips, motion and performance</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="33"/>
+        <location filename="../qml/SettingsView.qml" line="58"/>
+        <source>Cloud accounts, saved network drives and auto discovery</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsView.qml" line="59"/>
+        <source>Sync</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsView.qml" line="59"/>
+        <source>Folders Syncthing keeps the same on your devices</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsView.qml" line="61"/>
         <source>Cloudflare tunnel file hosting and active streams</source>
         <translation>Cloudflare tunnel file hosting and active streams</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="36"/>
+        <location filename="../qml/SettingsView.qml" line="63"/>
         <source>Preview features that unlock extra settings</source>
         <translation>Preview features that unlock extra settings</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="30"/>
+        <location filename="../qml/SettingsView.qml" line="65"/>
+        <location filename="../qml/SettingsView.qml" line="73"/>
+        <source>Dev Options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsView.qml" line="65"/>
+        <location filename="../qml/SettingsView.qml" line="73"/>
+        <source>Build details, diagnostics and the component gallery</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsView.qml" line="58"/>
         <source>Network</source>
         <translation>Network</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="30"/>
         <source>Saved network drives and auto discovery</source>
-        <translation>Saved network drives and auto discovery</translation>
+        <translation type="vanished">Saved network drives and auto discovery</translation>
     </message>
     <message>
         <source>SMB and Samba network share storage profiles</source>
         <translation type="vanished">SMB and Samba network share storage profiles</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="42"/>
-        <location filename="../qml/SettingsView.qml" line="433"/>
-        <location filename="../qml/SettingsView.qml" line="446"/>
+        <location filename="../qml/SettingsView.qml" line="71"/>
+        <location filename="../qml/SettingsView.qml" line="444"/>
+        <location filename="../qml/SettingsView.qml" line="499"/>
+        <location filename="../qml/SettingsView.qml" line="513"/>
         <source>About Loaf</source>
         <translation>About Loaf</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="42"/>
+        <location filename="../qml/SettingsView.qml" line="71"/>
         <source>Version info, credits, and links</source>
         <translation>Version info, credits, and links</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="224"/>
+        <location filename="../qml/SettingsView.qml" line="278"/>
         <source>Settings</source>
         <translation>Settings</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="500"/>
+        <location filename="../qml/SettingsView.qml" line="567"/>
         <source>Settings search results</source>
         <translation>Settings search results</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="520"/>
+        <location filename="../qml/SettingsView.qml" line="587"/>
         <source>%1 found</source>
         <translation>%1 found</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="555"/>
+        <location filename="../qml/SettingsView.qml" line="776"/>
         <source>No settings found matching &quot;</source>
         <translation>No settings found matching &quot;</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsView.qml" line="563"/>
+        <location filename="../qml/SettingsView.qml" line="788"/>
         <source>Clear search</source>
         <translation>Clear search</translation>
     </message>
@@ -5268,264 +8918,264 @@
 <context>
     <name>ShareTab</name>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="73"/>
+        <location filename="../qml/settings/ShareTab.qml" line="49"/>
         <source>P2P share via link</source>
         <translation>P2P share via link</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="74"/>
+        <location filename="../qml/settings/ShareTab.qml" line="50"/>
         <source>Share files from your machine over a Cloudflare tunnel</source>
         <translation>Share files from your machine over a Cloudflare tunnel</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="46"/>
+        <location filename="../qml/settings/ShareTab.qml" line="78"/>
         <source>Hosting Provider</source>
         <translation>Hosting Provider</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="47"/>
+        <location filename="../qml/settings/ShareTab.qml" line="79"/>
         <source>Choose how files are exposed when generating public links</source>
         <translation>Choose how files are exposed when generating public links</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="52"/>
+        <location filename="../qml/settings/ShareTab.qml" line="84"/>
         <source>Provider</source>
         <translation>Provider</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="53"/>
+        <location filename="../qml/settings/ShareTab.qml" line="85"/>
         <source>Host directly from your machine or use hosted cloud relay</source>
         <translation>Host directly from your machine or use hosted cloud relay</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="58"/>
+        <location filename="../qml/settings/ShareTab.qml" line="90"/>
         <source>Own Machine</source>
         <translation>Own Machine</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="59"/>
+        <location filename="../qml/settings/ShareTab.qml" line="91"/>
         <source>Loaf Cloud (Soon)</source>
         <translation>Loaf Cloud (Soon)</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="73"/>
+        <location filename="../qml/settings/ShareTab.qml" line="105"/>
         <source>Active Shares</source>
         <translation>Active Shares</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="74"/>
+        <location filename="../qml/settings/ShareTab.qml" line="106"/>
         <source>Files and directories currently being streamed from your machine</source>
         <translation>Files and directories currently being streamed from your machine</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="103"/>
+        <location filename="../qml/settings/ShareTab.qml" line="135"/>
         <source>No active shares right now.</source>
         <translation>No active shares right now.</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="111"/>
+        <location filename="../qml/settings/ShareTab.qml" line="143"/>
         <source>Refresh</source>
         <translation>Refresh</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="163"/>
+        <location filename="../qml/settings/ShareTab.qml" line="195"/>
         <source>READY</source>
         <translation>READY</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="164"/>
+        <location filename="../qml/settings/ShareTab.qml" line="196"/>
         <source>STARTING</source>
         <translation>STARTING</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="165"/>
+        <location filename="../qml/settings/ShareTab.qml" line="197"/>
         <source>ERROR</source>
         <translation>ERROR</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="166"/>
+        <location filename="../qml/settings/ShareTab.qml" line="198"/>
         <source>EXPIRED</source>
         <translation>EXPIRED</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="189"/>
+        <location filename="../qml/settings/ShareTab.qml" line="221"/>
         <source>Copy URL</source>
         <translation>Copy URL</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="194"/>
+        <location filename="../qml/settings/ShareTab.qml" line="226"/>
         <source>Stop</source>
         <translation>Stop</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="213"/>
+        <location filename="../qml/settings/ShareTab.qml" line="245"/>
         <source>Compression &amp; Archives</source>
         <translation>Compression &amp; Archives</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="214"/>
+        <location filename="../qml/settings/ShareTab.qml" line="246"/>
         <source>Per-type compression options and optional archive password protection</source>
         <translation>Per-type compression options and optional archive password protection</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="219"/>
+        <location filename="../qml/settings/ShareTab.qml" line="251"/>
         <source>Folder compression</source>
         <translation>Folder compression</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="220"/>
+        <location filename="../qml/settings/ShareTab.qml" line="252"/>
         <source>Select archive format for shared folders or stream raw files</source>
         <translation>Select archive format for shared folders or stream raw files</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="225"/>
-        <location filename="../qml/settings/ShareTab.qml" line="225"/>
-        <location filename="../qml/settings/ShareTab.qml" line="252"/>
-        <location filename="../qml/settings/ShareTab.qml" line="252"/>
+        <location filename="../qml/settings/ShareTab.qml" line="257"/>
+        <location filename="../qml/settings/ShareTab.qml" line="257"/>
+        <location filename="../qml/settings/ShareTab.qml" line="284"/>
+        <location filename="../qml/settings/ShareTab.qml" line="284"/>
         <source>Off</source>
         <translation>Off</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="246"/>
+        <location filename="../qml/settings/ShareTab.qml" line="278"/>
         <source>Single file compression</source>
         <translation>Single file compression</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="247"/>
+        <location filename="../qml/settings/ShareTab.qml" line="279"/>
         <source>Compress standalone files into an archive before uploading</source>
         <translation>Compress standalone files into an archive before uploading</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="275"/>
+        <location filename="../qml/settings/ShareTab.qml" line="307"/>
         <source>Archive password</source>
         <translation>Archive password</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="276"/>
+        <location filename="../qml/settings/ShareTab.qml" line="308"/>
         <source>Password protection for generated .zip and .7z packages</source>
         <translation>Password protection for generated .zip and .7z packages</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="281"/>
+        <location filename="../qml/settings/ShareTab.qml" line="313"/>
         <source>No password</source>
         <translation>No password</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="291"/>
+        <location filename="../qml/settings/ShareTab.qml" line="323"/>
         <source>Advanced</source>
         <translation>Advanced</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="292"/>
+        <location filename="../qml/settings/ShareTab.qml" line="324"/>
         <source>Cloudflare tunnel daemon status, link expiration, and bandwidth throttle</source>
         <translation>Cloudflare tunnel daemon status, link expiration, and bandwidth throttle</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="298"/>
+        <location filename="../qml/settings/ShareTab.qml" line="330"/>
         <source>Cloudflare tunnel agent</source>
         <translation>Cloudflare tunnel agent</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="300"/>
+        <location filename="../qml/settings/ShareTab.qml" line="332"/>
         <source>The tunnel daemon (cloudflared) is installed and active</source>
         <translation>The tunnel daemon (cloudflared) is installed and active</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="301"/>
+        <location filename="../qml/settings/ShareTab.qml" line="333"/>
         <source>Securely exposes shared files without router port forwarding</source>
         <translation>Securely exposes shared files without router port forwarding</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="325"/>
+        <location filename="../qml/settings/ShareTab.qml" line="357"/>
         <source>Ready</source>
         <translation>Ready</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="325"/>
+        <location filename="../qml/settings/ShareTab.qml" line="357"/>
         <source>Not installed</source>
         <translation>Not installed</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="334"/>
+        <location filename="../qml/settings/ShareTab.qml" line="366"/>
         <source>Reinstall</source>
         <translation>Reinstall</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="334"/>
+        <location filename="../qml/settings/ShareTab.qml" line="366"/>
         <source>Install Now</source>
         <translation>Install Now</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="346"/>
+        <location filename="../qml/settings/ShareTab.qml" line="378"/>
         <source>Link expiration period</source>
         <translation>Link expiration period</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="347"/>
+        <location filename="../qml/settings/ShareTab.qml" line="379"/>
         <source>Automatically terminate the stream and revoke the link after this period</source>
         <translation>Automatically terminate the stream and revoke the link after this period</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="353"/>
+        <location filename="../qml/settings/ShareTab.qml" line="385"/>
         <source>1 Hour</source>
         <extracomment>Short label for 1 Hour expiration. Must stay short.</extracomment>
         <translation>1 Hour</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="353"/>
+        <location filename="../qml/settings/ShareTab.qml" line="385"/>
         <source>1h</source>
         <translation>1h</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="355"/>
+        <location filename="../qml/settings/ShareTab.qml" line="387"/>
         <source>6 Hours</source>
         <extracomment>Short label for 6 Hours expiration. Must stay short.</extracomment>
         <translation>6 Hours</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="355"/>
+        <location filename="../qml/settings/ShareTab.qml" line="387"/>
         <source>6h</source>
         <translation>6h</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="357"/>
+        <location filename="../qml/settings/ShareTab.qml" line="389"/>
         <source>24 Hours</source>
         <extracomment>Short label for 24 Hours expiration. Must stay short.</extracomment>
         <translation>24 Hours</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="357"/>
+        <location filename="../qml/settings/ShareTab.qml" line="389"/>
         <source>24h</source>
         <translation>24h</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="359"/>
+        <location filename="../qml/settings/ShareTab.qml" line="391"/>
         <source>Never</source>
         <extracomment>Short label for Never expiring (infinity symbol). Must stay short.</extracomment>
         <translation>Never</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="359"/>
+        <location filename="../qml/settings/ShareTab.qml" line="391"/>
         <source>∞</source>
         <translation>∞</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="370"/>
+        <location filename="../qml/settings/ShareTab.qml" line="402"/>
         <source>Bandwidth upload throttle</source>
         <translation>Bandwidth upload throttle</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="371"/>
+        <location filename="../qml/settings/ShareTab.qml" line="403"/>
         <source>Limit upload rate to prevent saturating your local internet connection</source>
         <translation>Limit upload rate to prevent saturating your local internet connection</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="379"/>
+        <location filename="../qml/settings/ShareTab.qml" line="411"/>
         <source>Unlimited</source>
         <translation>Unlimited</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShareTab.qml" line="388"/>
+        <location filename="../qml/settings/ShareTab.qml" line="420"/>
         <source>KB/s</source>
         <extracomment>Unit label for kilobytes per second. Must stay short.</extracomment>
         <translation>KB/s</translation>
@@ -5534,472 +9184,794 @@
 <context>
     <name>ShortcutsTab</name>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="13"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="38"/>
+        <source>Already used by: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="44"/>
+        <source>That key sequence could not be assigned</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="50"/>
         <source>Selection &amp; Editing</source>
         <translation>Selection &amp; Editing</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="14"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="51"/>
         <source>Clipboard, selection, rename and delete actions</source>
         <translation>Clipboard, selection, rename and delete actions</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="17"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="54"/>
         <source>Copy</source>
         <translation>Copy</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="17"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="54"/>
         <source>Copy selected items to clipboard</source>
         <translation>Copy selected items to clipboard</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="18"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="55"/>
         <source>Cut</source>
         <translation>Cut</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="18"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="55"/>
         <source>Move selected items to clipboard</source>
         <translation>Move selected items to clipboard</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="19"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="56"/>
         <source>Paste</source>
         <translation>Paste</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="19"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="56"/>
         <source>Paste items into the current folder</source>
         <translation>Paste items into the current folder</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="20"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="57"/>
         <source>Undo</source>
         <translation>Undo</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="20"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="57"/>
         <source>Undo the last file operation</source>
         <translation>Undo the last file operation</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="21"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="58"/>
         <source>Redo</source>
         <translation>Redo</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="21"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="58"/>
         <source>Redo the last undone operation</source>
         <translation>Redo the last undone operation</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="22"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="59"/>
+        <source>Redo (alternate)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="59"/>
+        <source>Secondary shortcut for redo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="60"/>
         <source>Select all</source>
         <translation>Select all</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="22"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="60"/>
         <source>Select every item in the current view</source>
         <translation>Select every item in the current view</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="23"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="61"/>
         <source>Invert selection</source>
         <translation>Invert selection</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="23"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="61"/>
         <source>Swap selected and unselected items</source>
         <translation>Swap selected and unselected items</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="24"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="62"/>
         <source>Select by pattern</source>
         <translation>Select by pattern</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="24"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="62"/>
         <source>Select items matching a wildcard pattern</source>
         <translation>Select items matching a wildcard pattern</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="25"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="63"/>
         <source>Rename</source>
         <translation>Rename</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="25"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="63"/>
         <source>Rename selected item or batch-rename multiple</source>
         <translation>Rename selected item or batch-rename multiple</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="26"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="64"/>
         <source>Move to Trash</source>
         <translation>Move to Trash</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="26"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="64"/>
         <source>Move selected items to Trash</source>
         <translation>Move selected items to Trash</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="27"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="65"/>
         <source>Delete permanently</source>
         <translation>Delete permanently</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="27"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="65"/>
         <source>Bypass Trash and delete permanently</source>
         <translation>Bypass Trash and delete permanently</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="28"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="66"/>
         <source>Copy path</source>
         <translation>Copy path</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="28"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="66"/>
         <source>Copy full path of selected items</source>
         <translation>Copy full path of selected items</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="29"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="67"/>
         <source>Properties</source>
         <translation>Properties</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="29"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="67"/>
         <source>Inspect file or folder properties</source>
         <translation>Inspect file or folder properties</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="33"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="71"/>
         <source>Navigation &amp; Search</source>
         <translation>Navigation &amp; Search</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="34"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="72"/>
         <source>Directory traversal, path bar and filtering</source>
         <translation>Directory traversal, path bar and filtering</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="37"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="75"/>
         <source>Back</source>
         <translation>Back</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="37"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="75"/>
         <source>Go back in folder history</source>
         <translation>Go back in folder history</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="38"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="76"/>
+        <source>Back (standard)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="76"/>
+        <source>Platform-standard shortcut for going back</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="77"/>
         <source>Back (alternate)</source>
         <translation>Back (alternate)</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="38"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="77"/>
         <source>Secondary shortcut for going back</source>
         <translation>Secondary shortcut for going back</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="39"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="78"/>
         <source>Forward</source>
         <translation>Forward</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="39"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="78"/>
         <source>Go forward in folder history</source>
         <translation>Go forward in folder history</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="40"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="79"/>
+        <source>Forward (standard)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="79"/>
+        <source>Platform-standard shortcut for going forward</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="80"/>
         <source>Parent folder</source>
         <translation>Parent folder</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="40"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="80"/>
         <source>Navigate up one directory</source>
         <translation>Navigate up one directory</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="41"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="81"/>
         <source>Home folder</source>
         <translation>Home folder</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="41"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="81"/>
         <source>Jump to your Home directory</source>
         <translation>Jump to your Home directory</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="42"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="82"/>
         <source>Edit path bar</source>
         <translation>Edit path bar</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="42"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="82"/>
         <source>Focus and edit the location bar</source>
         <translation>Focus and edit the location bar</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="43"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="83"/>
+        <source>Edit path bar (alternate)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="83"/>
+        <source>Secondary shortcut for the location bar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="84"/>
         <source>Search</source>
         <translation>Search</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="43"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="84"/>
         <source>Filter or search files</source>
         <translation>Filter or search files</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="44"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="85"/>
+        <source>Search everywhere</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="85"/>
+        <source>Search your whole Home folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="86"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="308"/>
         <source>Reload</source>
         <translation>Reload</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="44"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="86"/>
         <source>Refresh the current directory</source>
         <translation>Refresh the current directory</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="45"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="87"/>
+        <source>Reload (alternate)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="87"/>
+        <source>Secondary shortcut for refreshing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="88"/>
+        <source>Open in Terminal</source>
+        <translation type="unfinished">Open in Terminal</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="88"/>
+        <source>Open a terminal in the current folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="89"/>
         <source>Bookmark folder</source>
         <translation>Bookmark folder</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="45"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="89"/>
         <source>Add current folder to sidebar</source>
         <translation>Add current folder to sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="49"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="93"/>
         <source>Tabs, View &amp; Window</source>
         <translation>Tabs, View &amp; Window</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="50"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="94"/>
         <source>Tabs, split view, zoom and layout modes</source>
         <translation>Tabs, split view, zoom and layout modes</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="53"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="97"/>
         <source>New folder</source>
         <translation>New folder</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="53"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="97"/>
         <source>Create a new folder here</source>
         <translation>Create a new folder here</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="54"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="98"/>
         <source>Quick Look</source>
         <translation>Quick Look</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="54"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="98"/>
         <source>Preview the selected file</source>
         <translation>Preview the selected file</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="55"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="99"/>
         <source>Clone Quick Look</source>
         <translation>Clone Quick Look</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="55"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="99"/>
         <source>Open another preview of the current Quick Look item</source>
         <translation>Open another preview of the current Quick Look item</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="56"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="100"/>
         <source>Close Quick Look</source>
         <translation>Close Quick Look</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="56"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="100"/>
         <source>Close the most recently opened Quick Look preview</source>
         <translation>Close the most recently opened Quick Look preview</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="57"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="101"/>
         <source>Show hidden files</source>
         <translation>Show hidden files</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="57"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="101"/>
         <source>Toggle dotfile visibility</source>
         <translation>Toggle dotfile visibility</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="58"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="102"/>
+        <source>Show backup files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="102"/>
+        <source>Toggle editor backup files ending in ~</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="103"/>
         <source>New tab</source>
         <translation>New tab</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="58"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="103"/>
         <source>Open a new tab</source>
         <translation>Open a new tab</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="59"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="104"/>
         <source>Close tab</source>
         <translation>Close tab</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="59"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="104"/>
         <source>Close the active tab</source>
         <translation>Close the active tab</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="60"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="105"/>
         <source>Next tab</source>
         <translation>Next tab</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="60"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="105"/>
         <source>Switch to the next tab</source>
         <translation>Switch to the next tab</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="61"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="106"/>
+        <source>Next tab (alternate)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="106"/>
+        <source>Secondary shortcut for the next tab</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="107"/>
         <source>Previous tab</source>
         <translation>Previous tab</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="61"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="107"/>
         <source>Switch to the previous tab</source>
         <translation>Switch to the previous tab</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="62"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="108"/>
+        <source>Previous tab (alternate)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="108"/>
+        <source>Secondary shortcut for the previous tab</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="109"/>
         <source>New window</source>
         <translation>New window</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="62"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="109"/>
         <source>Open a new Loaf window</source>
         <translation>Open a new Loaf window</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="63"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="110"/>
         <source>Toggle split view</source>
         <translation>Toggle split view</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="63"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="110"/>
         <source>Show or hide the second pane</source>
         <translation>Show or hide the second pane</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="64"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="111"/>
+        <source>Close left pane</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="111"/>
+        <source>Keep the right side of the split view</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="112"/>
+        <source>Close right pane</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="112"/>
+        <source>Keep the left side of the split view</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="113"/>
         <source>Toggle sidebar</source>
         <translation>Toggle sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="64"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="113"/>
         <source>Expand or collapse the navigation rail</source>
         <translation>Expand or collapse the navigation rail</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="65"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="114"/>
         <source>Grid view</source>
         <translation>Grid view</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="65"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="114"/>
         <source>Switch to icon grid layout</source>
         <translation>Switch to icon grid layout</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="66"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="115"/>
         <source>List view</source>
         <translation>List view</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="66"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="115"/>
         <source>Switch to details list layout</source>
         <translation>Switch to details list layout</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="67"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="116"/>
         <source>Bookshelf view</source>
         <translation>Bookshelf view</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="67"/>
-        <source>Switch to bookshelf layout for games and media libraries</source>
-        <translation>Switch to bookshelf layout for games and media libraries</translation>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="116"/>
+        <source>Switch to bookshelf layout in games, ROM and library folders</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="68"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="378"/>
+        <source>Reset shortcut</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Switch to bookshelf layout for games and media libraries</source>
+        <translation type="vanished">Switch to bookshelf layout for games and media libraries</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="117"/>
         <source>Zoom in</source>
         <translation>Zoom in</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="68"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="117"/>
         <source>Increase icon size</source>
         <translation>Increase icon size</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="69"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="118"/>
+        <source>Zoom in (alternate)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="118"/>
+        <source>Secondary shortcut for zooming in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="119"/>
+        <source>Zoom in (standard)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="119"/>
+        <source>Platform-standard shortcut for zooming in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="120"/>
         <source>Zoom out</source>
         <translation>Zoom out</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="69"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="120"/>
         <source>Decrease icon size</source>
         <translation>Decrease icon size</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="70"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="121"/>
+        <source>Zoom out (alternate)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="121"/>
+        <source>Secondary shortcut for zooming out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="122"/>
         <source>Reset zoom</source>
         <translation>Reset zoom</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="70"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="122"/>
         <source>Restore default icon size</source>
         <translation>Restore default icon size</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="71"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="123"/>
+        <source>Extend selection up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="123"/>
+        <source>Extend the selection to the row above</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="124"/>
+        <source>Extend selection down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="124"/>
+        <source>Extend the selection to the row below</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="125"/>
+        <source>Extend selection left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="125"/>
+        <source>Extend the selection to the previous column</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="126"/>
+        <source>Extend selection right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="126"/>
+        <source>Extend the selection to the next column</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="127"/>
+        <source>Extend selection to start</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="127"/>
+        <source>Extend the selection to the first item</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="128"/>
+        <source>Extend selection to end</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="128"/>
+        <source>Extend the selection to the last item</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="129"/>
+        <source>Clear selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="129"/>
+        <source>Deselect every selected item</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="130"/>
         <source>Quit Loaf</source>
         <translation>Quit Loaf</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="71"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="130"/>
         <source>Close the application</source>
         <translation>Close the application</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="135"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="208"/>
         <source>Keyboard Shortcuts</source>
         <translation>Keyboard Shortcuts</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="136"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="209"/>
         <source>Click any shortcut to record a new key combination (Esc to cancel, Backspace to reset)</source>
         <translation>Click any shortcut to record a new key combination (Esc to cancel, Backspace to reset)</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="141"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="214"/>
+        <source>Export shortcuts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="215"/>
+        <source>Copy your keybinding overrides to the clipboard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="218"/>
+        <source>Export</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="227"/>
+        <source>Import shortcuts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="228"/>
+        <source>Apply keybinding overrides copied to the clipboard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="231"/>
+        <source>Import</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="239"/>
+        <source>Clipboard does not contain valid shortcut JSON</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="253"/>
         <source>Reset all shortcuts</source>
         <translation>Reset all shortcuts</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="142"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="254"/>
         <source>Restore every keyboard shortcut back to Loaf defaults</source>
         <translation>Restore every keyboard shortcut back to Loaf defaults</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="145"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="257"/>
         <source>Reset Defaults</source>
         <translation>Reset Defaults</translation>
     </message>
     <message>
-        <location filename="../qml/settings/ShortcutsTab.qml" line="187"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="281"/>
+        <source>Trackpad Gestures</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="282"/>
+        <source>Two-finger gestures on a touchpad</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="287"/>
+        <source>Swipe left or right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="291"/>
+        <source>History</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="292"/>
+        <source>Switch tabs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="293"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="309"/>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="325"/>
+        <source>Off</source>
+        <translation type="unfinished">Off</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="304"/>
+        <source>Draw a circle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="320"/>
+        <source>Pinch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="324"/>
+        <source>Icon size</source>
+        <translation type="unfinished">Icon size</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShortcutsTab.qml" line="364"/>
         <source>Press keys…</source>
         <translation>Press keys…</translation>
     </message>
@@ -6007,186 +9979,1040 @@
 <context>
     <name>Sidebar</name>
     <message>
-        <location filename="../qml/Sidebar.qml" line="73"/>
-        <location filename="../qml/Sidebar.qml" line="74"/>
+        <location filename="../qml/Sidebar.qml" line="112"/>
+        <location filename="../qml/Sidebar.qml" line="113"/>
         <source>Places</source>
         <translation>Places</translation>
     </message>
     <message>
-        <location filename="../qml/Sidebar.qml" line="147"/>
-        <location filename="../qml/Sidebar.qml" line="148"/>
+        <location filename="../qml/Sidebar.qml" line="159"/>
+        <location filename="../qml/Sidebar.qml" line="160"/>
         <source>Drives</source>
         <translation>Drives</translation>
     </message>
     <message>
-        <location filename="../qml/Sidebar.qml" line="166"/>
-        <location filename="../qml/Sidebar.qml" line="167"/>
+        <location filename="../qml/Sidebar.qml" line="177"/>
+        <location filename="../qml/Sidebar.qml" line="178"/>
         <source>Network</source>
         <translation>Network</translation>
     </message>
     <message>
-        <location filename="../qml/Sidebar.qml" line="231"/>
-        <location filename="../qml/Sidebar.qml" line="653"/>
-        <location filename="../qml/Sidebar.qml" line="656"/>
+        <location filename="../qml/Sidebar.qml" line="258"/>
+        <location filename="../qml/Sidebar.qml" line="737"/>
+        <location filename="../qml/Sidebar.qml" line="740"/>
         <source>Trash</source>
         <translation>Trash</translation>
     </message>
     <message>
-        <location filename="../qml/Sidebar.qml" line="246"/>
+        <location filename="../qml/Sidebar.qml" line="273"/>
         <source>Sidebar</source>
         <translation>Sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/Sidebar.qml" line="437"/>
+        <location filename="../qml/Sidebar.qml" line="420"/>
+        <source>Collapse sidebar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/Sidebar.qml" line="420"/>
+        <source>Expand sidebar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/Sidebar.qml" line="491"/>
         <source>Collapse</source>
         <translation>Collapse</translation>
     </message>
     <message>
-        <location filename="../qml/Sidebar.qml" line="556"/>
+        <location filename="../qml/Sidebar.qml" line="628"/>
         <source>collapsed</source>
         <translation>collapsed</translation>
     </message>
     <message>
-        <location filename="../qml/Sidebar.qml" line="577"/>
+        <location filename="../qml/Sidebar.qml" line="657"/>
         <source>unmounted</source>
         <translation>unmounted</translation>
     </message>
     <message>
-        <location filename="../qml/Sidebar.qml" line="627"/>
+        <location filename="../qml/Sidebar.qml" line="711"/>
         <source>Add to sidebar</source>
         <translation>Add to sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/Sidebar.qml" line="680"/>
-        <location filename="../qml/Sidebar.qml" line="683"/>
+        <location filename="../qml/Sidebar.qml" line="764"/>
+        <location filename="../qml/Sidebar.qml" line="767"/>
         <source>Settings</source>
         <translation>Settings</translation>
     </message>
     <message>
-        <location filename="../qml/Sidebar.qml" line="856"/>
-        <location filename="../qml/Sidebar.qml" line="864"/>
+        <location filename="../qml/Sidebar.qml" line="988"/>
+        <location filename="../qml/Sidebar.qml" line="1020"/>
+        <location filename="../qml/Sidebar.qml" line="1024"/>
         <source>Empty Trash</source>
         <translation>Empty Trash</translation>
+    </message>
+    <message>
+        <location filename="../qml/Sidebar.qml" line="988"/>
+        <source>Confirm emptying the trash</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/Sidebar.qml" line="1007"/>
+        <source>Empty?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/Sidebar.qml" line="1020"/>
+        <location filename="../qml/Sidebar.qml" line="1024"/>
+        <source>Press again to delete everything for good</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SidebarEditor</name>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="79"/>
+        <source>Rename or change folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="82"/>
+        <source>Remove bookmark</source>
+        <translation type="unfinished">Remove bookmark</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="91"/>
+        <source>Edit drive</source>
+        <translation type="unfinished">Edit drive</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="94"/>
+        <source>Remove network share</source>
+        <translation type="unfinished">Remove network share</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="105"/>
+        <source>Discovered</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="115"/>
+        <source>Internal drives are off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="122"/>
+        <source>Add folder to tab</source>
+        <translation type="unfinished">Add folder to tab</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="124"/>
+        <source>Rename tab</source>
+        <translation type="unfinished">Rename tab</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="126"/>
+        <source>Delete tab</source>
+        <translation type="unfinished">Delete tab</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="134"/>
+        <source>Remove folder</source>
+        <translation type="unfinished">Remove folder</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="143"/>
+        <source>Places</source>
+        <translation type="unfinished">Places</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="144"/>
+        <source>Add place</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="150"/>
+        <source>Your tabs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="151"/>
+        <source>New tab</source>
+        <translation type="unfinished">New tab</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="158"/>
+        <source>Drives and devices</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="161"/>
+        <source>Network</source>
+        <translation type="unfinished">Network</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="162"/>
+        <source>Add share</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="223"/>
+        <source>Hide Trash when empty (shows when dragging)</source>
+        <translation type="unfinished">Hide Trash when empty (shows when dragging)</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="242"/>
+        <location filename="../qml/settings/SidebarEditor.qml" line="267"/>
+        <source>Empty Trash</source>
+        <translation type="unfinished">Empty Trash</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="252"/>
+        <source>Click again to permanently delete everything in Trash</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="253"/>
+        <source>Trash is already empty</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="254"/>
+        <source>Permanently delete everything in Trash</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="267"/>
+        <source>Confirm empty trash</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SidebarEditor.qml" line="279"/>
+        <source>Reset places and hidden items</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SlideShow</name>
+    <message>
+        <location filename="../qml/editor/SlideShow.qml" line="289"/>
+        <source>Back</source>
+        <translation type="unfinished">Back</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/SlideShow.qml" line="290"/>
+        <source>Go Through by Hand</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/SlideShow.qml" line="290"/>
+        <source>Play by Itself</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/SlideShow.qml" line="291"/>
+        <source>Next</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/SlideShow.qml" line="303"/>
+        <source>Leave Full Screen (F)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/SlideShow.qml" line="303"/>
+        <source>Full Screen (F)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/SlideShow.qml" line="306"/>
+        <source>Stop</source>
+        <translation type="unfinished">Stop</translation>
+    </message>
+</context>
+<context>
+    <name>SyncTab</name>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="59"/>
+        <location filename="../qml/settings/SyncTab.qml" line="687"/>
+        <source>Paused</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../qml/settings/SyncTab.qml" line="60"/>
+        <source>%n error(s)</source>
+        <translation>
+            <numerusform>%n error</numerusform>
+            <numerusform>%n errors</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="61"/>
+        <source>Syncing %1%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="62"/>
+        <source>Checking for changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="63"/>
+        <source>Stopped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="64"/>
+        <location filename="../qml/settings/SyncTab.qml" line="468"/>
+        <source>Up to date</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="67"/>
+        <location filename="../qml/settings/SyncTab.qml" line="432"/>
+        <source>Only on this computer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="69"/>
+        <source>Shared with %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="119"/>
+        <source>Syncthing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="121"/>
+        <source>Syncthing isn&apos;t running right now.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="122"/>
+        <source>Syncthing keeps folders the same on all your devices. Install it to use it here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="137"/>
+        <source>Start Syncthing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="143"/>
+        <source>Check Again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="154"/>
+        <source>Waiting for You</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="155"/>
+        <source>Other devices asking to sync with this computer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="167"/>
+        <source>Wants to connect to this computer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="169"/>
+        <location filename="../qml/settings/SyncTab.qml" line="193"/>
+        <source>Ignore</source>
+        <translation type="unfinished">Ignore</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="174"/>
+        <location filename="../qml/settings/SyncTab.qml" line="590"/>
+        <location filename="../qml/settings/SyncTab.qml" line="663"/>
+        <source>Add Device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="191"/>
+        <source>%1 wants to share this folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="198"/>
+        <source>Accept…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="211"/>
+        <source>Synced Folders</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="212"/>
+        <source>Folders Syncthing keeps the same on your devices</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="215"/>
+        <source>Add Folder</source>
+        <translation type="unfinished">Add Folder</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="229"/>
+        <source>Where should this folder go on this computer?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="229"/>
+        <source>Pick a folder to keep in sync</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="237"/>
+        <source>Folder, like ~/Documents/Notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="242"/>
+        <source>Name (optional)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="246"/>
+        <source>Share with</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="266"/>
+        <source>Add a device below to share this folder with it. It will still be watched on this computer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="275"/>
+        <location filename="../qml/settings/SyncTab.qml" line="658"/>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="280"/>
+        <source>Accept</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="280"/>
+        <source>Start Syncing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="299"/>
+        <source>Nothing is synced yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="384"/>
+        <source>This computer · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="467"/>
+        <location filename="../qml/settings/SyncTab.qml" line="687"/>
+        <source>Not connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="469"/>
+        <source>%1% there</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="485"/>
+        <source>Open</source>
+        <translation type="unfinished">Open</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="486"/>
+        <source>Open folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="493"/>
+        <source>Choose Devices</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="494"/>
+        <source>Choose devices</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="500"/>
+        <source>Rescan Now</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="507"/>
+        <source>Resume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="507"/>
+        <source>Pause</source>
+        <translation type="unfinished">Pause</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="514"/>
+        <location filename="../qml/settings/SyncTab.qml" line="519"/>
+        <source>Stop Syncing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="515"/>
+        <source>Stop syncing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="517"/>
+        <source>Stop syncing “%1”?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="518"/>
+        <source>The files stay in %1. Other devices keep their copy too.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="586"/>
+        <source>Devices</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="587"/>
+        <source>Phones and computers this one syncs with</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="599"/>
+        <source>This computer: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="600"/>
+        <source>Give this ID to another device to connect them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="602"/>
+        <source>Hide ID</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="602"/>
+        <source>Show ID</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="610"/>
+        <source>Copy ID</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="611"/>
+        <source>Copy device ID</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="614"/>
+        <source>Device ID copied</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="647"/>
+        <source>The other device&apos;s ID</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="652"/>
+        <source>Name, like My Phone (optional)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="687"/>
+        <source>Connected</source>
+        <translation type="unfinished">Connected</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="691"/>
+        <location filename="../qml/settings/SyncTab.qml" line="696"/>
+        <source>Remove</source>
+        <translation type="unfinished">Remove</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="692"/>
+        <source>Remove device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="694"/>
+        <source>Remove “%1”?</source>
+        <translation type="unfinished">Remove “%1”?</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="695"/>
+        <source>It stops syncing with this computer. No files are deleted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SyncTab.qml" line="709"/>
+        <source>Open Syncthing&apos;s Web Page</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SyncthingDialog</name>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="23"/>
+        <source>Checking Syncthing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="24"/>
+        <source>Syncthing is off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="25"/>
+        <source>Already syncing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="26"/>
+        <source>Adding folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="27"/>
+        <source>Syncing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="28"/>
+        <source>Couldn&apos;t add folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="29"/>
+        <source>Sync with Syncthing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="117"/>
+        <source>Starting Syncthing…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="119"/>
+        <source>Adding “%1” to Syncthing…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="120"/>
+        <source>Looking for Syncthing and your devices…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="188"/>
+        <source>Name shown on other devices</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="192"/>
+        <source>Share with</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="192"/>
+        <source>No other devices yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="201"/>
+        <source>The folder will be watched on this computer. Add a device in Settings › Sync to share it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="266"/>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="271"/>
+        <source>Start Syncing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="293"/>
+        <source>It goes to the other devices once they accept it there.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="294"/>
+        <source>It&apos;s watched on this computer. Share it from Settings › Sync.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="296"/>
+        <source>This folder is already synced as “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="298"/>
+        <source>Syncthing isn&apos;t running.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="298"/>
+        <source>Syncthing isn&apos;t installed on this computer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="307"/>
+        <source>Open Sync Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="314"/>
+        <source>Start Syncthing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/SyncthingDialog.qml" line="321"/>
+        <source>Done</source>
+        <translation type="unfinished">Done</translation>
+    </message>
+</context>
+<context>
+    <name>TextEditorView</name>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="77"/>
+        <source>The file changed on disk since you opened it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="81"/>
+        <source>Could not save: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="95"/>
+        <source>Could not open: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="146"/>
+        <source>Binary, read only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="147"/>
+        <source>Too large, showing the first 1 MB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="147"/>
+        <source>Read only</source>
+        <translation type="unfinished">Read only</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="154"/>
+        <location filename="../qml/editor/TextEditorView.qml" line="154"/>
+        <source>Edit</source>
+        <translation type="unfinished">Edit</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="155"/>
+        <location filename="../qml/editor/TextEditorView.qml" line="155"/>
+        <source>Split</source>
+        <translation type="unfinished">Split</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="156"/>
+        <source>Preview</source>
+        <translation type="unfinished">Preview</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="156"/>
+        <source>View</source>
+        <translation type="unfinished">View</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="164"/>
+        <source>Don&apos;t Wrap Lines</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="164"/>
+        <source>Wrap Lines</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="170"/>
+        <source>Find</source>
+        <translation type="unfinished">Find</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="175"/>
+        <source>Undo</source>
+        <translation type="unfinished">Undo</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="181"/>
+        <source>Redo</source>
+        <translation type="unfinished">Redo</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="188"/>
+        <source>Save</source>
+        <translation type="unfinished">Save</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="211"/>
+        <source>This file was changed by another app.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="218"/>
+        <source>Reload</source>
+        <translation type="unfinished">Reload</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="224"/>
+        <source>Keep Mine</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="230"/>
+        <source>Dismiss</source>
+        <translation type="unfinished">Dismiss</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="258"/>
+        <source>No matches</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="266"/>
+        <source>Find in file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="277"/>
+        <source>Previous</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="278"/>
+        <source>Next</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="279"/>
+        <source>Close</source>
+        <translation type="unfinished">Close</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TextEditorView.qml" line="437"/>
+        <source>Ln %1, Col %2</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>TextTab</name>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="23"/>
         <source>font chooser typography typeface opendyslexic dyslexic google flex sans system custom family monospace weight accessibility</source>
-        <translation>font chooser typography typeface opendyslexic dyslexic google flex sans system custom family monospace weight accessibility</translation>
+        <translation type="vanished">font chooser typography typeface opendyslexic dyslexic google flex sans system custom family monospace weight accessibility</translation>
+    </message>
+    <message>
+        <source>language locale translation bahasa indonesia</source>
+        <translation type="vanished">language locale translation bahasa indonesia</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="23"/>
+        <source>font chooser typography typeface opendyslexic dyslexic google flex sans system custom family monospace weight accessibility header heading title</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="25"/>
-        <source>language locale translation bahasa indonesia</source>
-        <translation>language locale translation bahasa indonesia</translation>
+        <source>language locale translation</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="30"/>
+        <location filename="../qml/settings/TextTab.qml" line="32"/>
         <source>System default</source>
         <translation>System default</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="38"/>
+        <location filename="../qml/settings/TextTab.qml" line="48"/>
         <source>Fonts</source>
         <translation>Fonts</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="39"/>
+        <location filename="../qml/settings/TextTab.qml" line="49"/>
         <source>Interface typeface, monospace font, weight and size</source>
         <translation>Interface typeface, monospace font, weight and size</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="45"/>
+        <location filename="../qml/settings/TextTab.qml" line="55"/>
         <source>Font chooser</source>
         <translation>Font chooser</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="50"/>
-        <location filename="../qml/settings/TextTab.qml" line="50"/>
+        <location filename="../qml/settings/TextTab.qml" line="60"/>
+        <location filename="../qml/settings/TextTab.qml" line="60"/>
+        <location filename="../qml/settings/TextTab.qml" line="159"/>
+        <location filename="../qml/settings/TextTab.qml" line="159"/>
         <source>System</source>
         <translation>System</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="51"/>
+        <location filename="../qml/settings/TextTab.qml" line="61"/>
+        <location filename="../qml/settings/TextTab.qml" line="160"/>
         <source>Google Flex Sans</source>
         <translation>Google Flex Sans</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="51"/>
+        <location filename="../qml/settings/TextTab.qml" line="61"/>
+        <location filename="../qml/settings/TextTab.qml" line="160"/>
         <source>Flex</source>
         <translation>Flex</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="52"/>
+        <location filename="../qml/settings/TextTab.qml" line="62"/>
+        <location filename="../qml/settings/TextTab.qml" line="161"/>
         <source>OpenDyslexic</source>
         <translation>OpenDyslexic</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="52"/>
+        <location filename="../qml/settings/TextTab.qml" line="62"/>
+        <location filename="../qml/settings/TextTab.qml" line="161"/>
         <source>Dyslexic</source>
         <translation>Dyslexic</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="53"/>
-        <location filename="../qml/settings/TextTab.qml" line="53"/>
+        <location filename="../qml/settings/TextTab.qml" line="63"/>
+        <location filename="../qml/settings/TextTab.qml" line="63"/>
+        <location filename="../qml/settings/TextTab.qml" line="162"/>
+        <location filename="../qml/settings/TextTab.qml" line="162"/>
         <source>Custom</source>
         <translation>Custom</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="63"/>
-        <location filename="../qml/settings/TextTab.qml" line="67"/>
+        <location filename="../qml/settings/TextTab.qml" line="73"/>
+        <location filename="../qml/settings/TextTab.qml" line="77"/>
         <source>Custom font family</source>
         <translation>Custom font family</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="69"/>
-        <location filename="../qml/settings/TextTab.qml" line="72"/>
+        <location filename="../qml/settings/TextTab.qml" line="79"/>
+        <location filename="../qml/settings/TextTab.qml" line="82"/>
+        <location filename="../qml/settings/TextTab.qml" line="179"/>
+        <location filename="../qml/settings/TextTab.qml" line="182"/>
         <source>System Default</source>
         <translation>System Default</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="83"/>
-        <location filename="../qml/settings/TextTab.qml" line="88"/>
+        <location filename="../qml/settings/TextTab.qml" line="93"/>
+        <location filename="../qml/settings/TextTab.qml" line="98"/>
         <source>Monospace font</source>
         <translation>Monospace font</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="84"/>
+        <location filename="../qml/settings/TextTab.qml" line="94"/>
         <source>Used for paths, checksums and commands</source>
         <translation>Used for paths, checksums and commands</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="90"/>
-        <location filename="../qml/settings/TextTab.qml" line="93"/>
+        <location filename="../qml/settings/TextTab.qml" line="100"/>
+        <location filename="../qml/settings/TextTab.qml" line="103"/>
         <source>System Monospace</source>
         <translation>System Monospace</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="104"/>
-        <location filename="../qml/settings/TextTab.qml" line="113"/>
+        <location filename="../qml/settings/TextTab.qml" line="114"/>
+        <location filename="../qml/settings/TextTab.qml" line="123"/>
         <source>Font weight</source>
         <translation>Font weight</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="123"/>
-        <location filename="../qml/settings/TextTab.qml" line="132"/>
+        <location filename="../qml/settings/TextTab.qml" line="133"/>
+        <location filename="../qml/settings/TextTab.qml" line="142"/>
         <source>Text scaling</source>
         <translation>Text scaling</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="140"/>
-        <location filename="../qml/settings/TextTab.qml" line="151"/>
+        <location filename="../qml/settings/TextTab.qml" line="152"/>
+        <source>Header font</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="153"/>
+        <source>Typeface for pane titles, section headings and dialog titles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="158"/>
+        <source>Same as body</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="158"/>
+        <source>Same</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="172"/>
+        <location filename="../qml/settings/TextTab.qml" line="177"/>
+        <source>Custom header font family</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="173"/>
+        <source>Pick any installed system font for headings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="193"/>
+        <location filename="../qml/settings/TextTab.qml" line="203"/>
+        <source>Header text scaling</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="194"/>
+        <source>Size of headings, independently of the main text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="213"/>
+        <location filename="../qml/settings/TextTab.qml" line="223"/>
+        <source>Header font weight</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="214"/>
+        <source>Boldness of pane titles and section headings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TextTab.qml" line="231"/>
+        <location filename="../qml/settings/TextTab.qml" line="242"/>
         <source>Language</source>
         <translation>Language</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="146"/>
+        <location filename="../qml/settings/TextTab.qml" line="237"/>
         <source>Interface language</source>
         <translation>Interface language</translation>
     </message>
     <message>
-        <location filename="../qml/settings/TextTab.qml" line="147"/>
+        <location filename="../qml/settings/TextTab.qml" line="238"/>
         <source>Set by the LOAF_LANG environment variable</source>
         <translation>Set by the LOAF_LANG environment variable</translation>
     </message>
@@ -6194,155 +11020,738 @@
 <context>
     <name>Theme</name>
     <message>
-        <location filename="../qml/Theme.qml" line="300"/>
+        <location filename="../qml/Theme.qml" line="554"/>
         <source>Just now</source>
         <translation>Just now</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="301"/>
+        <location filename="../qml/Theme.qml" line="555"/>
         <source>%1m ago</source>
         <translation>%1m ago</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="302"/>
+        <location filename="../qml/Theme.qml" line="556"/>
         <source>%1h ago</source>
         <translation>%1h ago</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="303"/>
+        <location filename="../qml/Theme.qml" line="557"/>
         <source>%1d ago</source>
         <translation>%1d ago</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="331"/>
+        <location filename="../qml/Theme.qml" line="585"/>
         <source>Folder</source>
         <translation>Folder</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="332"/>
+        <location filename="../qml/Theme.qml" line="586"/>
         <source>Image</source>
         <translation>Image</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="333"/>
+        <location filename="../qml/Theme.qml" line="587"/>
         <source>Video</source>
         <translation>Video</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="334"/>
+        <location filename="../qml/Theme.qml" line="588"/>
         <source>Audio</source>
         <translation>Audio</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="335"/>
+        <location filename="../qml/Theme.qml" line="589"/>
         <source>Code</source>
         <translation>Code</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="336"/>
+        <location filename="../qml/Theme.qml" line="590"/>
         <source>Archive</source>
         <translation>Archive</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="337"/>
+        <location filename="../qml/Theme.qml" line="591"/>
         <source>Document</source>
         <translation>Document</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="338"/>
+        <location filename="../qml/Theme.qml" line="592"/>
         <source>Text</source>
         <translation>Text</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="339"/>
+        <location filename="../qml/Theme.qml" line="593"/>
         <source>Font</source>
         <translation>Font</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="340"/>
+        <location filename="../qml/Theme.qml" line="594"/>
         <source>Application</source>
         <translation>Application</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="341"/>
+        <location filename="../qml/Theme.qml" line="595"/>
         <source>File</source>
         <translation>File</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="409"/>
+        <location filename="../qml/Theme.qml" line="689"/>
         <source>Thin</source>
         <translation>Thin</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="410"/>
+        <location filename="../qml/Theme.qml" line="690"/>
         <source>Light</source>
         <translation>Light</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="411"/>
+        <location filename="../qml/Theme.qml" line="691"/>
         <source>Regular</source>
         <translation>Regular</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="412"/>
+        <location filename="../qml/Theme.qml" line="692"/>
         <source>Medium</source>
         <translation>Medium</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="413"/>
+        <location filename="../qml/Theme.qml" line="693"/>
         <source>SemiBold</source>
         <translation>SemiBold</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="414"/>
+        <location filename="../qml/Theme.qml" line="694"/>
         <source>Bold</source>
         <translation>Bold</translation>
     </message>
     <message>
-        <location filename="../qml/Theme.qml" line="415"/>
+        <location filename="../qml/Theme.qml" line="695"/>
         <source>Heavy</source>
         <translation>Heavy</translation>
     </message>
 </context>
 <context>
+    <name>TimelineClip</name>
+    <message>
+        <location filename="../qml/editor/TimelineClip.qml" line="73"/>
+        <source>Muted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/TimelineClip.qml" line="75"/>
+        <source>Cropped</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>Toast</name>
     <message>
-        <location filename="../qml/Toast.qml" line="70"/>
+        <location filename="../qml/Toast.qml" line="95"/>
         <source>Undo</source>
         <translation>Undo</translation>
     </message>
     <message>
-        <location filename="../qml/Toast.qml" line="80"/>
+        <location filename="../qml/Toast.qml" line="105"/>
         <source>Dismiss</source>
         <translation>Dismiss</translation>
     </message>
 </context>
 <context>
+    <name>TopBarEditor</name>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="17"/>
+        <source>Back and forward</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="18"/>
+        <location filename="../qml/settings/TopBarEditor.qml" line="36"/>
+        <location filename="../qml/settings/TopBarEditor.qml" line="76"/>
+        <location filename="../qml/settings/TopBarEditor.qml" line="114"/>
+        <source>Automatic</source>
+        <extracomment>Short label for Automatic toolbar buttons. Must stay short.</extracomment>
+        <translation type="unfinished">Automatic</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="19"/>
+        <location filename="../qml/settings/TopBarEditor.qml" line="37"/>
+        <location filename="../qml/settings/TopBarEditor.qml" line="78"/>
+        <location filename="../qml/settings/TopBarEditor.qml" line="115"/>
+        <source>Always</source>
+        <extracomment>Short label for Always toolbar buttons. Must stay short.</extracomment>
+        <translation type="unfinished">Always</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="21"/>
+        <source>Refresh</source>
+        <translation type="unfinished">Refresh</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="23"/>
+        <source>New tab</source>
+        <translation type="unfinished">New tab</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="25"/>
+        <source>New window</source>
+        <translation type="unfinished">New window</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="27"/>
+        <source>Path bar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="28"/>
+        <location filename="../qml/settings/TopBarEditor.qml" line="31"/>
+        <source>%1 still opens it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="30"/>
+        <source>Search bar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="33"/>
+        <source>View options</source>
+        <translation type="unfinished">View options</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="35"/>
+        <source>Notifications</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="69"/>
+        <source>Back and forward buttons</source>
+        <translation type="unfinished">Back and forward buttons</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="70"/>
+        <source>Automatic shows forward only when there is somewhere to go</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="76"/>
+        <location filename="../qml/settings/TopBarEditor.qml" line="114"/>
+        <source>Auto</source>
+        <translation type="unfinished">Auto</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="78"/>
+        <location filename="../qml/settings/TopBarEditor.qml" line="115"/>
+        <source>Show</source>
+        <translation type="unfinished">Show</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="80"/>
+        <source>Hidden</source>
+        <extracomment>Short label for Hidden toolbar buttons. Must stay short.</extracomment>
+        <translation type="unfinished">Hidden</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="80"/>
+        <source>Hide</source>
+        <translation type="unfinished">Hide</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="90"/>
+        <source>Path bar display</source>
+        <translation type="unfinished">Path bar display</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="96"/>
+        <source>Breadcrumbs</source>
+        <extracomment>Short label for Breadcrumbs path bar mode. Must stay short.</extracomment>
+        <translation type="unfinished">Breadcrumbs</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="96"/>
+        <source>Chips</source>
+        <translation type="unfinished">Chips</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="98"/>
+        <source>Text Only</source>
+        <extracomment>Short label for Text Only path bar mode. Must stay short.</extracomment>
+        <translation type="unfinished">Text Only</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="98"/>
+        <source>Text</source>
+        <translation type="unfinished">Text</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="108"/>
+        <source>Notifications button</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="109"/>
+        <source>Automatic shows it only when there is something to read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="116"/>
+        <location filename="../qml/settings/TopBarEditor.qml" line="116"/>
+        <source>Off</source>
+        <translation type="unfinished">Off</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/TopBarEditor.qml" line="127"/>
+        <source>Reset order</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>UnsavedChangesDialog</name>
+    <message>
+        <location filename="../qml/editor/UnsavedChangesDialog.qml" line="18"/>
+        <source>Save changes to “%1”?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../qml/editor/UnsavedChangesDialog.qml" line="19"/>
+        <source>Save changes to %n files?</source>
+        <translation>
+            <numerusform>Save changes to %n file?</numerusform>
+            <numerusform>Save changes to %n files?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/UnsavedChangesDialog.qml" line="33"/>
+        <source>Your changes will be lost if you don&apos;t save them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/UnsavedChangesDialog.qml" line="43"/>
+        <source>Don&apos;t Save</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/UnsavedChangesDialog.qml" line="45"/>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/UnsavedChangesDialog.qml" line="47"/>
+        <source>Save</source>
+        <translation type="unfinished">Save</translation>
+    </message>
+</context>
+<context>
     <name>UpdateNotesDialog</name>
     <message>
-        <location filename="../qml/UpdateNotesDialog.qml" line="14"/>
+        <location filename="../qml/UpdateNotesDialog.qml" line="18"/>
         <source>What&apos;s new</source>
         <translation>What&apos;s new</translation>
     </message>
     <message>
-        <location filename="../qml/UpdateNotesDialog.qml" line="57"/>
+        <location filename="../qml/UpdateNotesDialog.qml" line="94"/>
         <source>Loaf %1</source>
         <translation>Loaf %1</translation>
     </message>
     <message>
-        <location filename="../qml/UpdateNotesDialog.qml" line="67"/>
+        <location filename="../qml/UpdateNotesDialog.qml" line="105"/>
+        <source>What changed in the version you are running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/UpdateNotesDialog.qml" line="106"/>
         <source>The update is installed. Here is what changed.</source>
         <translation>The update is installed. Here is what changed.</translation>
     </message>
     <message>
-        <location filename="../qml/UpdateNotesDialog.qml" line="110"/>
+        <location filename="../qml/UpdateNotesDialog.qml" line="125"/>
+        <source>No notes were published for this version.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/UpdateNotesDialog.qml" line="169"/>
         <source>View on GitHub</source>
         <translation>View on GitHub</translation>
     </message>
     <message>
-        <location filename="../qml/UpdateNotesDialog.qml" line="117"/>
+        <location filename="../qml/UpdateNotesDialog.qml" line="176"/>
         <source>Got it</source>
         <translation>Got it</translation>
+    </message>
+</context>
+<context>
+    <name>VideoEditorView</name>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="89"/>
+        <source>Exporting to %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="301"/>
+        <source>Reset all edits?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="305"/>
+        <source>Every cut, move, crop, speed and volume change goes away and the video is whole again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="316"/>
+        <location filename="../qml/editor/VideoEditorView.qml" line="761"/>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="318"/>
+        <location filename="../qml/editor/VideoEditorView.qml" line="434"/>
+        <location filename="../qml/editor/VideoEditorView.qml" line="664"/>
+        <source>Reset</source>
+        <translation type="unfinished">Reset</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="428"/>
+        <source>%1 → %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="429"/>
+        <source>No sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="436"/>
+        <source>Remove All Edits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="440"/>
+        <source>Export</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="444"/>
+        <source>Save the edit as a new file next to this one</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="445"/>
+        <source>Install ffmpeg to export edits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="552"/>
+        <source>Previous Cut (Up)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="564"/>
+        <source>Pause</source>
+        <translation type="unfinished">Pause</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="564"/>
+        <source>Play</source>
+        <translation type="unfinished">Play</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="578"/>
+        <source>Next Cut (Down)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="649"/>
+        <location filename="../qml/editor/VideoEditorView.qml" line="738"/>
+        <location filename="../qml/editor/VideoEditorView.qml" line="759"/>
+        <source>Crop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="649"/>
+        <location filename="../qml/editor/VideoEditorView.qml" line="657"/>
+        <source>Clip %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="666"/>
+        <source>Back to Normal Volume, Speed and Size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="678"/>
+        <source>Volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="679"/>
+        <source>Muted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="688"/>
+        <source>Clip Volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="697"/>
+        <source>Unmute Clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="697"/>
+        <source>Mute Clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="706"/>
+        <source>Speed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="714"/>
+        <source>Clip Speed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="735"/>
+        <source>Picture</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="735"/>
+        <source>Cropped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="735"/>
+        <source>Whole</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="738"/>
+        <source>Change Crop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="740"/>
+        <source>Crop Clip (C)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="747"/>
+        <source>Shape</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="750"/>
+        <source>Free</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="760"/>
+        <source>Crop All Clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="784"/>
+        <source>Undo (Ctrl+Z)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="785"/>
+        <source>Redo (Ctrl+Shift+Z)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="789"/>
+        <source>Split</source>
+        <translation type="unfinished">Split</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="792"/>
+        <source>Split at Playhead (Ctrl+B)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="796"/>
+        <source>Delete Left of Playhead (Q)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="797"/>
+        <source>Delete Right of Playhead (W)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="798"/>
+        <source>Duplicate Clip (Ctrl+D)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="799"/>
+        <source>Delete Clip (Del)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="806"/>
+        <source>Turn Snapping Off (N)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="806"/>
+        <source>Turn Snapping On (N)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="812"/>
+        <source>Hide Clip Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoEditorView.qml" line="812"/>
+        <source>Show Clip Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>VideoTimeline</name>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="302"/>
+        <source>Split Here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="303"/>
+        <location filename="../qml/editor/VideoTimeline.qml" line="327"/>
+        <source>Split at Playhead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="304"/>
+        <source>Delete Left of Playhead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="305"/>
+        <source>Delete Right of Playhead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="306"/>
+        <source>Duplicate</source>
+        <translation type="unfinished">Duplicate</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="307"/>
+        <source>Move Left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="308"/>
+        <source>Move Right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="311"/>
+        <source>Unmute</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="311"/>
+        <source>Mute</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="313"/>
+        <source>Volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="315"/>
+        <source>Speed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="317"/>
+        <source>Crop…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="319"/>
+        <source>Reset Clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="320"/>
+        <source>Delete Clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="326"/>
+        <source>Pause</source>
+        <translation type="unfinished">Pause</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="326"/>
+        <source>Play</source>
+        <translation type="unfinished">Play</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="328"/>
+        <source>Undo</source>
+        <translation type="unfinished">Undo</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="329"/>
+        <source>Redo</source>
+        <translation type="unfinished">Redo</translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="330"/>
+        <source>Snapping</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="331"/>
+        <source>Zoom In</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="332"/>
+        <source>Zoom Out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="333"/>
+        <source>Fit the Whole Video</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="334"/>
+        <source>Reset All Edits…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/VideoTimeline.qml" line="678"/>
+        <source>The timeline is empty. Undo to bring clips back.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ZoomGroup</name>
+    <message>
+        <location filename="../qml/editor/ZoomGroup.qml" line="12"/>
+        <source>Zoom Out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ZoomGroup.qml" line="25"/>
+        <source>Reset Zoom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/editor/ZoomGroup.qml" line="30"/>
+        <source>Zoom In</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -6354,35 +11763,35 @@
     </message>
     <message>
         <location filename="../qml/main.qml" line="15"/>
-        <location filename="../qml/main.qml" line="861"/>
-        <location filename="../qml/main.qml" line="1019"/>
-        <location filename="../qml/main.qml" line="1072"/>
-        <location filename="../qml/main.qml" line="1680"/>
-        <location filename="../qml/main.qml" line="2083"/>
-        <location filename="../qml/main.qml" line="2729"/>
+        <location filename="../qml/main.qml" line="1261"/>
+        <location filename="../qml/main.qml" line="1427"/>
+        <location filename="../qml/main.qml" line="1534"/>
+        <location filename="../qml/main.qml" line="2500"/>
+        <location filename="../qml/main.qml" line="3050"/>
+        <location filename="../qml/main.qml" line="3728"/>
         <source>Settings</source>
         <translation>Settings</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="16"/>
-        <location filename="../qml/main.qml" line="863"/>
-        <location filename="../qml/main.qml" line="1019"/>
-        <location filename="../qml/main.qml" line="1057"/>
-        <location filename="../qml/main.qml" line="1677"/>
-        <location filename="../qml/main.qml" line="2112"/>
-        <location filename="../qml/main.qml" line="2729"/>
-        <location filename="../qml/main.qml" line="2731"/>
+        <location filename="../qml/main.qml" line="1263"/>
+        <location filename="../qml/main.qml" line="1427"/>
+        <location filename="../qml/main.qml" line="1475"/>
+        <location filename="../qml/main.qml" line="2497"/>
+        <location filename="../qml/main.qml" line="3094"/>
+        <location filename="../qml/main.qml" line="3728"/>
+        <location filename="../qml/main.qml" line="3733"/>
         <source>This PC</source>
         <translation>This PC</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="17"/>
-        <location filename="../qml/main.qml" line="2165"/>
+        <location filename="../qml/main.qml" line="19"/>
+        <location filename="../qml/main.qml" line="3152"/>
         <source>Search</source>
         <translation>Search</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="486"/>
+        <location filename="../qml/main.qml" line="807"/>
         <source>Remove “%1”?</source>
         <translation>Remove “%1”?</translation>
     </message>
@@ -6391,68 +11800,68 @@
         <translation type="vanished">this share</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="487"/>
+        <location filename="../qml/main.qml" line="808"/>
         <source>Any password Loaf saved will also be removed from the keyring.</source>
         <translation>Any password Loaf saved will also be removed from the keyring.</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="488"/>
+        <location filename="../qml/main.qml" line="809"/>
         <source>Remove</source>
         <translation>Remove</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="702"/>
-        <location filename="../qml/main.qml" line="3757"/>
+        <location filename="../qml/main.qml" line="1083"/>
+        <location filename="../qml/main.qml" line="4547"/>
+        <location filename="../qml/main.qml" line="4968"/>
         <source>Path copied</source>
         <translation>Path copied</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="815"/>
+        <location filename="../qml/main.qml" line="1196"/>
         <source>Permanently delete “%1”?</source>
         <translation>Permanently delete “%1”?</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="817"/>
+        <location filename="../qml/main.qml" line="1198"/>
         <source>Deleted items can&apos;t be restored.</source>
         <translation>Deleted items can&apos;t be restored.</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="818"/>
-        <location filename="../qml/main.qml" line="5020"/>
+        <location filename="../qml/main.qml" line="507"/>
+        <location filename="../qml/main.qml" line="1199"/>
         <source>Delete</source>
         <translation>Delete</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="928"/>
+        <location filename="../qml/main.qml" line="1336"/>
         <source>Trash</source>
         <translation>Trash</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="930"/>
+        <location filename="../qml/main.qml" line="1338"/>
         <source>Recent</source>
         <translation>Recent</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="932"/>
+        <location filename="../qml/main.qml" line="1340"/>
         <source>Starred</source>
         <translation>Starred</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="934"/>
+        <location filename="../qml/main.qml" line="1342"/>
         <source>Home</source>
         <translation>Home</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1516"/>
+        <location filename="../qml/main.qml" line="2331"/>
         <source>Can&apos;t move to the trash</source>
         <translation>Can&apos;t move to the trash</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1518"/>
-        <location filename="../qml/main.qml" line="3391"/>
-        <location filename="../qml/main.qml" line="3400"/>
-        <location filename="../qml/main.qml" line="3635"/>
-        <location filename="../qml/main.qml" line="5515"/>
+        <location filename="../qml/main.qml" line="2333"/>
+        <location filename="../qml/main.qml" line="4588"/>
+        <location filename="../qml/main.qml" line="4596"/>
+        <location filename="../qml/main.qml" line="4850"/>
         <source>Delete Permanently</source>
         <translation>Delete Permanently</translation>
     </message>
@@ -6469,342 +11878,326 @@
         <translation type="vanished">Interface</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1652"/>
+        <location filename="../qml/main.qml" line="2458"/>
         <source>Behavior</source>
         <translation>Behavior</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1653"/>
+        <location filename="../qml/main.qml" line="2459"/>
         <source>Accessibility</source>
         <translation>Accessibility</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1654"/>
+        <location filename="../qml/main.qml" line="2460"/>
         <source>Experimental</source>
         <translation>Experimental</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1654"/>
+        <location filename="../qml/main.qml" line="2460"/>
         <source>About Loaf</source>
         <translation>About Loaf</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1653"/>
+        <location filename="../qml/main.qml" line="2459"/>
         <source>Share</source>
         <translation>Share</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1653"/>
-        <location filename="../qml/main.qml" line="4759"/>
-        <location filename="../qml/main.qml" line="4759"/>
+        <location filename="../qml/main.qml" line="2459"/>
         <source>Network</source>
         <translation>Network</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1689"/>
+        <location filename="../qml/main.qml" line="2518"/>
         <source>Cannot navigate to “%1”</source>
         <translation>Cannot navigate to “%1”</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1717"/>
+        <location filename="../qml/main.qml" line="2573"/>
         <source>Admin</source>
         <translation>Admin</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1750"/>
+        <location filename="../qml/main.qml" line="2620"/>
         <source>Back</source>
         <translation>Back</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1767"/>
+        <location filename="../qml/main.qml" line="2633"/>
         <source>Forward</source>
         <translation>Forward</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1775"/>
-        <location filename="../qml/main.qml" line="3659"/>
+        <location filename="../qml/main.qml" line="2620"/>
+        <location filename="../qml/main.qml" line="4863"/>
         <source>Refresh</source>
         <translation>Refresh</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1805"/>
+        <location filename="../qml/main.qml" line="2620"/>
         <source>New tab (Ctrl+T)</source>
         <translation>New tab (Ctrl+T)</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1817"/>
+        <location filename="../qml/main.qml" line="2620"/>
         <source>New window (Ctrl+N)</source>
         <translation>New window (Ctrl+N)</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1890"/>
+        <location filename="../qml/main.qml" line="2713"/>
         <source>Location</source>
         <translation>Location</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1929"/>
+        <location filename="../qml/main.qml" line="2802"/>
         <source>Current location</source>
         <translation>Current location</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1934"/>
+        <location filename="../qml/main.qml" line="2807"/>
         <source>Go</source>
         <translation>Go</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="2168"/>
+        <location filename="../qml/main.qml" line="3156"/>
         <source>Search settings…</source>
         <translation>Search settings…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="2169"/>
         <source>Search…</source>
-        <translation>Search…</translation>
+        <translation type="vanished">Search…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="2169"/>
+        <location filename="../qml/main.qml" line="3159"/>
         <source>Filter this folder…</source>
         <translation>Filter this folder…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="2242"/>
+        <location filename="../qml/main.qml" line="3265"/>
         <source>Search settings</source>
         <translation>Search settings</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="2253"/>
+        <location filename="../qml/main.qml" line="3288"/>
         <source>Clear search</source>
         <translation>Clear search</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="2356"/>
+        <location filename="../qml/main.qml" line="3335"/>
         <source>View options</source>
         <translation>View options</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="2395"/>
+        <location filename="../qml/main.qml" line="3332"/>
         <source>View</source>
         <translation>View</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="2454"/>
-        <location filename="../qml/main.qml" line="3207"/>
-        <location filename="../qml/main.qml" line="3667"/>
-        <location filename="../qml/main.qml" line="4088"/>
+        <location filename="../qml/main.qml" line="3386"/>
+        <location filename="../qml/main.qml" line="3400"/>
+        <location filename="../qml/main.qml" line="3403"/>
+        <location filename="../qml/main.qml" line="4414"/>
+        <location filename="../qml/main.qml" line="4871"/>
+        <location filename="../qml/main.qml" line="5322"/>
         <source>Empty Trash</source>
         <translation>Empty Trash</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="2454"/>
-        <location filename="../qml/main.qml" line="3187"/>
+        <location filename="../qml/main.qml" line="3386"/>
+        <location filename="../qml/main.qml" line="3400"/>
+        <location filename="../qml/main.qml" line="3403"/>
+        <location filename="../qml/main.qml" line="4394"/>
         <source>Click again to confirm</source>
         <translation>Click again to confirm</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="2559"/>
+        <location filename="../qml/main.qml" line="3499"/>
         <source>“%1” no longer exists</source>
         <translation>“%1” no longer exists</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="2732"/>
+        <location filename="../qml/main.qml" line="3734"/>
         <source>Tab</source>
         <translation>Tab</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="2733"/>
-        <location filename="../qml/main.qml" line="2733"/>
-        <location filename="../qml/main.qml" line="2734"/>
-        <location filename="../qml/main.qml" line="2734"/>
+        <location filename="../qml/main.qml" line="3735"/>
+        <location filename="../qml/main.qml" line="3735"/>
+        <location filename="../qml/main.qml" line="3736"/>
+        <location filename="../qml/main.qml" line="3736"/>
         <source>Split</source>
         <translation>Split</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="2885"/>
+        <location filename="../qml/main.qml" line="3873"/>
+        <location filename="../qml/main.qml" line="3933"/>
         <source>Close tab</source>
         <translation>Close tab</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="2897"/>
+        <location filename="../qml/main.qml" line="3946"/>
         <source>New tab</source>
         <translation>New tab</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3206"/>
+        <location filename="../qml/main.qml" line="4413"/>
         <source>Empty the trash?</source>
         <translation>Empty the trash?</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3206"/>
+        <location filename="../qml/main.qml" line="4413"/>
         <source>All items in the trash will be permanently deleted.</source>
         <translation>All items in the trash will be permanently deleted.</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3267"/>
         <source>Suggested for this file</source>
-        <translation>Suggested for this file</translation>
+        <translation type="vanished">Suggested for this file</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3272"/>
         <source>Other Applications…</source>
-        <translation>Other Applications…</translation>
+        <translation type="vanished">Other Applications…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3282"/>
         <source>Run Custom Command…</source>
-        <translation>Run Custom Command…</translation>
+        <translation type="vanished">Run Custom Command…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3319"/>
+        <location filename="../qml/main.qml" line="4518"/>
         <source>.zip Archive</source>
         <translation>.zip Archive</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3320"/>
+        <location filename="../qml/main.qml" line="4519"/>
         <source>Encrypted .zip…</source>
         <translation>Encrypted .zip…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3321"/>
+        <location filename="../qml/main.qml" line="4520"/>
         <source>.tar.gz Archive</source>
         <translation>.tar.gz Archive</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3322"/>
+        <location filename="../qml/main.qml" line="4521"/>
         <source>.7z Archive</source>
         <translation>.7z Archive</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3323"/>
+        <location filename="../qml/main.qml" line="4522"/>
         <source>Encrypted .7z…</source>
         <translation>Encrypted .7z…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3358"/>
-        <location filename="../qml/main.qml" line="3382"/>
-        <location filename="../qml/main.qml" line="3415"/>
-        <location filename="../qml/main.qml" line="5492"/>
+        <location filename="../qml/main.qml" line="4556"/>
+        <location filename="../qml/main.qml" line="4579"/>
+        <location filename="../qml/main.qml" line="4609"/>
         <source>Open</source>
         <translation>Open</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3363"/>
-        <location filename="../qml/main.qml" line="3383"/>
-        <location filename="../qml/main.qml" line="3417"/>
-        <location filename="../qml/main.qml" line="3755"/>
-        <location filename="../qml/main.qml" line="4031"/>
-        <location filename="../qml/main.qml" line="4081"/>
-        <location filename="../qml/main.qml" line="5493"/>
+        <location filename="../qml/main.qml" line="4561"/>
+        <location filename="../qml/main.qml" line="4580"/>
+        <location filename="../qml/main.qml" line="4611"/>
+        <location filename="../qml/main.qml" line="4956"/>
+        <location filename="../qml/main.qml" line="5261"/>
+        <location filename="../qml/main.qml" line="5315"/>
         <source>Open in New Tab</source>
         <translation>Open in New Tab</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3386"/>
-        <location filename="../qml/main.qml" line="3461"/>
-        <location filename="../qml/main.qml" line="5496"/>
+        <location filename="../qml/main.qml" line="4583"/>
+        <location filename="../qml/main.qml" line="4645"/>
         <source>Quick Look</source>
         <translation>Quick Look</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3387"/>
-        <location filename="../qml/main.qml" line="3469"/>
-        <location filename="../qml/main.qml" line="5500"/>
+        <location filename="../qml/main.qml" line="4563"/>
+        <location filename="../qml/main.qml" line="4584"/>
+        <location filename="../qml/main.qml" line="4653"/>
         <source>Copy</source>
         <translation>Copy</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3389"/>
-        <location filename="../qml/main.qml" line="3468"/>
-        <location filename="../qml/main.qml" line="5499"/>
+        <location filename="../qml/main.qml" line="4586"/>
+        <location filename="../qml/main.qml" line="4652"/>
         <source>Cut</source>
         <translation>Cut</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3390"/>
-        <location filename="../qml/main.qml" line="3474"/>
+        <location filename="../qml/main.qml" line="4587"/>
+        <location filename="../qml/main.qml" line="4657"/>
         <source>Rename…</source>
         <translation>Rename…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3365"/>
-        <location filename="../qml/main.qml" line="3393"/>
         <source>Copy Location</source>
-        <translation>Copy Location</translation>
+        <translation type="vanished">Copy Location</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3398"/>
+        <location filename="../qml/main.qml" line="4594"/>
         <source>Restore</source>
         <translation>Restore</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3399"/>
+        <location filename="../qml/main.qml" line="4595"/>
         <source>Preview</source>
         <translation>Preview</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3366"/>
-        <location filename="../qml/main.qml" line="3401"/>
-        <location filename="../qml/main.qml" line="3637"/>
-        <location filename="../qml/main.qml" line="3714"/>
-        <location filename="../qml/main.qml" line="3759"/>
-        <location filename="../qml/main.qml" line="5516"/>
+        <location filename="../qml/main.qml" line="4564"/>
+        <location filename="../qml/main.qml" line="4597"/>
+        <location filename="../qml/main.qml" line="4852"/>
+        <location filename="../qml/main.qml" line="4927"/>
+        <location filename="../qml/main.qml" line="4970"/>
         <source>Properties</source>
         <translation>Properties</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3419"/>
-        <location filename="../qml/main.qml" line="5495"/>
+        <location filename="../qml/main.qml" line="4613"/>
         <source>Open Containing Folder</source>
         <translation>Open Containing Folder</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3438"/>
-        <location filename="../qml/main.qml" line="5494"/>
+        <location filename="../qml/main.qml" line="4632"/>
+        <location filename="../qml/main.qml" line="4908"/>
         <source>Open With</source>
         <translation>Open With</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3447"/>
         <source>Set Default Application</source>
-        <translation>Set Default Application</translation>
+        <translation type="vanished">Set Default Application</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3456"/>
-        <location filename="../qml/main.qml" line="5509"/>
         <source>Browse Archive</source>
-        <translation>Browse Archive</translation>
+        <translation type="vanished">Browse Archive</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3457"/>
+        <location filename="../qml/main.qml" line="4641"/>
         <source>Extract Here</source>
         <translation>Extract Here</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3458"/>
+        <location filename="../qml/main.qml" line="4642"/>
         <source>Extract to Folder</source>
         <translation>Extract to Folder</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3464"/>
-        <location filename="../qml/main.qml" line="5497"/>
+        <location filename="../qml/main.qml" line="4648"/>
         <source>Open in Terminal</source>
         <translation>Open in Terminal</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3466"/>
-        <location filename="../qml/main.qml" line="5498"/>
         <source>Run Executable</source>
-        <translation>Run Executable</translation>
+        <translation type="vanished">Run Executable</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3471"/>
-        <location filename="../qml/main.qml" line="3756"/>
+        <location filename="../qml/main.qml" line="4655"/>
+        <location filename="../qml/main.qml" line="4967"/>
         <source>Paste Into Folder</source>
         <translation>Paste Into Folder</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3472"/>
-        <location filename="../qml/main.qml" line="3757"/>
-        <location filename="../qml/main.qml" line="5501"/>
+        <location filename="../qml/main.qml" line="4545"/>
+        <location filename="../qml/main.qml" line="4968"/>
         <source>Copy Path</source>
         <translation>Copy Path</translation>
     </message>
@@ -6813,110 +12206,139 @@
         <translation type="vanished">GROUP BY</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4197"/>
+        <location filename="../qml/main.qml" line="5435"/>
         <source>None</source>
         <translation>None</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4608"/>
+        <location filename="../qml/main.qml" line="5866"/>
+        <source>SMB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5987"/>
+        <source>Sign in with</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5991"/>
+        <location filename="../qml/main.qml" line="6002"/>
+        <source>SSH key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="6012"/>
+        <source>Uses the keys in your SSH agent and ~/.ssh/config, like ssh does.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="6014"/>
+        <source>Loaf adds this key to your SSH agent when connecting, and asks for its passphrase if it has one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="6015"/>
+        <source>No SSH agent is running, so a chosen key can&apos;t be used. Pick Automatic and set the key in ~/.ssh/config instead.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="6043"/>
         <source>Server address is required</source>
         <translation>Server address is required</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4613"/>
+        <location filename="../qml/main.qml" line="6049"/>
         <source>Network drive saved</source>
         <translation>Network drive saved</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/main.qml" line="690"/>
+        <location filename="../qml/main.qml" line="1071"/>
         <source>%n phone item(s) copied to Loaf&apos;s clipboard</source>
         <translation>
-            <numerusform>%n phone item(s) copied to Loaf&apos;s clipboard</numerusform>
-            <numerusform>%n phone item(s) copied to Loaf&apos;s clipboard</numerusform>
+            <numerusform>%n phone item copied to Loaf&apos;s clipboard</numerusform>
+            <numerusform>%n phone items copied to Loaf&apos;s clipboard</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="486"/>
+        <location filename="../qml/main.qml" line="807"/>
         <source>this drive</source>
         <translation>this drive</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/main.qml" line="694"/>
+        <location filename="../qml/main.qml" line="1075"/>
         <source>%n item(s) cut</source>
         <translation>
-            <numerusform>%n item(s) cut</numerusform>
-            <numerusform>%n item(s) cut</numerusform>
+            <numerusform>%n item cut</numerusform>
+            <numerusform>%n items cut</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/main.qml" line="694"/>
+        <location filename="../qml/main.qml" line="1075"/>
         <source>%n item(s) copied</source>
         <translation>
-            <numerusform>%n item(s) copied</numerusform>
-            <numerusform>%n item(s) copied</numerusform>
+            <numerusform>%n item copied</numerusform>
+            <numerusform>%n items copied</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/main.qml" line="816"/>
+        <location filename="../qml/main.qml" line="1197"/>
         <source>Permanently delete %n item(s)?</source>
         <translation>
-            <numerusform>Permanently delete %n item(s)?</numerusform>
-            <numerusform>Permanently delete %n item(s)?</numerusform>
+            <numerusform>Permanently delete %n item?</numerusform>
+            <numerusform>Permanently delete %n items?</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/main.qml" line="1517"/>
+        <location filename="../qml/main.qml" line="2332"/>
         <source>%n item(s) can&apos;t be put in the trash on this drive. Delete it permanently instead?</source>
         <translation>
-            <numerusform>%n item(s) can&apos;t be put in the trash on this drive. Delete it permanently instead?</numerusform>
-            <numerusform>%n item(s) can&apos;t be put in the trash on this drive. Delete it permanently instead?</numerusform>
+            <numerusform>%n item can&apos;t be put in the trash on this drive. Delete it permanently instead?</numerusform>
+            <numerusform>%n items can&apos;t be put in the trash on this drive. Delete them permanently instead?</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1588"/>
+        <location filename="../qml/main.qml" line="2404"/>
         <source>Could not share via link: %1</source>
         <translation>Could not share via link: %1</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1592"/>
+        <location filename="../qml/main.qml" line="2408"/>
         <source>rclone link copied to clipboard</source>
         <translation>rclone link copied to clipboard</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/main.qml" line="3155"/>
+        <location filename="../qml/main.qml" line="4362"/>
         <source>%n file(s)</source>
         <translation>
-            <numerusform>%n file(s)</numerusform>
-            <numerusform>%n file(s)</numerusform>
+            <numerusform>%n file</numerusform>
+            <numerusform>%n files</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/main.qml" line="3476"/>
+        <location filename="../qml/main.qml" line="4659"/>
         <source>Rename %n item(s)…</source>
         <translation>
-            <numerusform>Rename %n item(s)…</numerusform>
-            <numerusform>Rename %n item(s)…</numerusform>
+            <numerusform>Rename %n item…</numerusform>
+            <numerusform>Rename %n items…</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3478"/>
-        <location filename="../qml/main.qml" line="5504"/>
+        <location filename="../qml/main.qml" line="4661"/>
         <source>Duplicate</source>
         <translation>Duplicate</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3479"/>
-        <location filename="../qml/main.qml" line="5505"/>
+        <location filename="../qml/main.qml" line="4662"/>
         <source>Make Link</source>
         <translation>Make Link</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3493"/>
+        <location filename="../qml/main.qml" line="4678"/>
         <source>Share via Link</source>
         <translation>Share via Link</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3497"/>
+        <location filename="../qml/main.qml" line="4682"/>
         <source>Installing Cloudflare Tunnel agent...</source>
         <translation>Installing Cloudflare Tunnel agent...</translation>
     </message>
@@ -6925,201 +12347,189 @@
         <translation type="vanished">Preparing link share...</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3511"/>
         <source>Share to %1</source>
-        <translation>Share to %1</translation>
+        <translation type="vanished">Share to %1</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3519"/>
-        <location filename="../qml/main.qml" line="5506"/>
+        <location filename="../qml/main.qml" line="4717"/>
         <source>Share…</source>
         <translation>Share…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3521"/>
-        <location filename="../qml/main.qml" line="5507"/>
+        <location filename="../qml/main.qml" line="4719"/>
         <source>Compress</source>
         <translation>Compress</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3530"/>
+        <location filename="../qml/main.qml" line="4739"/>
         <source>Copy Public Link</source>
         <translation>Copy Public Link</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3533"/>
+        <location filename="../qml/main.qml" line="4742"/>
         <source>Fetching rclone public link…</source>
         <translation>Fetching rclone public link…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3538"/>
+        <location filename="../qml/main.qml" line="4748"/>
         <source>Open Link in Browser</source>
         <translation>Open Link in Browser</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3541"/>
+        <location filename="../qml/main.qml" line="4751"/>
         <source>Opening rclone link…</source>
         <translation>Opening rclone link…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3546"/>
+        <location filename="../qml/main.qml" line="4757"/>
         <source>Copy Remote Path (%1)</source>
         <translation>Copy Remote Path (%1)</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3550"/>
+        <location filename="../qml/main.qml" line="4761"/>
         <source>Remote path copied</source>
         <translation>Remote path copied</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3555"/>
+        <location filename="../qml/main.qml" line="4767"/>
         <source>Refresh Folder Cache</source>
         <translation>Refresh Folder Cache</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3564"/>
+        <location filename="../qml/main.qml" line="4776"/>
         <source>Remote Size</source>
         <translation>Remote Size</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3568"/>
+        <location filename="../qml/main.qml" line="4780"/>
         <source>Checking remote size…</source>
         <translation>Checking remote size…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3573"/>
+        <location filename="../qml/main.qml" line="4786"/>
         <source>Remote Quota / Info</source>
         <translation>Remote Quota / Info</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3576"/>
+        <location filename="../qml/main.qml" line="4789"/>
         <source>Checking remote quota…</source>
         <translation>Checking remote quota…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3599"/>
+        <location filename="../qml/main.qml" line="4813"/>
         <source>Copy to Remote</source>
         <translation>Copy to Remote</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3605"/>
+        <location filename="../qml/main.qml" line="4820"/>
         <source>Move to Remote</source>
         <translation>Move to Remote</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3611"/>
+        <location filename="../qml/main.qml" line="4826"/>
         <source>rclone</source>
         <translation>rclone</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3616"/>
+        <location filename="../qml/main.qml" line="4831"/>
         <source>Unstar</source>
         <translation>Unstar</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3616"/>
+        <location filename="../qml/main.qml" line="4831"/>
         <source>Star</source>
         <translation>Star</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3619"/>
-        <location filename="../qml/main.qml" line="3703"/>
-        <location filename="../qml/main.qml" line="4098"/>
+        <location filename="../qml/main.qml" line="4834"/>
+        <location filename="../qml/main.qml" line="4916"/>
+        <location filename="../qml/main.qml" line="5332"/>
         <source>Remove from Sidebar</source>
         <translation>Remove from Sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3619"/>
-        <location filename="../qml/main.qml" line="3703"/>
-        <location filename="../qml/main.qml" line="3758"/>
+        <location filename="../qml/main.qml" line="4834"/>
+        <location filename="../qml/main.qml" line="4916"/>
+        <location filename="../qml/main.qml" line="4969"/>
         <source>Add to Sidebar</source>
         <translation>Add to Sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3628"/>
-        <location filename="../qml/main.qml" line="3711"/>
-        <location filename="../qml/main.qml" line="5512"/>
+        <location filename="../qml/main.qml" line="4843"/>
+        <location filename="../qml/main.qml" line="4924"/>
         <source>Scripts</source>
         <translation>Scripts</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3632"/>
-        <location filename="../qml/main.qml" line="3713"/>
-        <location filename="../qml/main.qml" line="5513"/>
         <source>Open as Administrator</source>
-        <translation>Open as Administrator</translation>
+        <translation type="vanished">Open as Administrator</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3634"/>
-        <location filename="../qml/main.qml" line="4140"/>
-        <location filename="../qml/main.qml" line="5514"/>
+        <location filename="../qml/main.qml" line="4849"/>
+        <location filename="../qml/main.qml" line="5376"/>
         <source>Move to Trash</source>
         <translation>Move to Trash</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3668"/>
-        <location filename="../qml/main.qml" line="3697"/>
-        <location filename="../qml/main.qml" line="5518"/>
+        <location filename="../qml/main.qml" line="4872"/>
+        <location filename="../qml/main.qml" line="4901"/>
         <source>Select All</source>
         <translation>Select All</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3677"/>
-        <location filename="../qml/main.qml" line="4698"/>
+        <location filename="../qml/main.qml" line="4879"/>
+        <location filename="../qml/main.qml" line="6134"/>
         <source>Folder</source>
         <translation>Folder</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3678"/>
+        <location filename="../qml/main.qml" line="4880"/>
         <source>Empty File</source>
         <translation>Empty File</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3679"/>
+        <location filename="../qml/main.qml" line="4881"/>
         <source>Symlink…</source>
         <translation>Symlink…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3684"/>
+        <location filename="../qml/main.qml" line="4888"/>
         <source>From Template</source>
         <translation>From Template</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3692"/>
-        <location filename="../qml/main.qml" line="5517"/>
+        <location filename="../qml/main.qml" line="4896"/>
         <source>New…</source>
         <translation>New…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3694"/>
-        <location filename="../qml/main.qml" line="5502"/>
+        <location filename="../qml/main.qml" line="4898"/>
         <source>Paste</source>
         <translation>Paste</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3698"/>
-        <location filename="../qml/main.qml" line="5519"/>
+        <location filename="../qml/main.qml" line="4902"/>
         <source>Select by Pattern…</source>
         <translation>Select by Pattern…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3701"/>
+        <location filename="../qml/main.qml" line="4905"/>
         <source>Open Terminal Here</source>
         <translation>Open Terminal Here</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3779"/>
+        <location filename="../qml/main.qml" line="4994"/>
         <source>Collapse Sidebar</source>
         <translation>Collapse Sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3779"/>
+        <location filename="../qml/main.qml" line="4994"/>
         <source>Expand Sidebar</source>
         <translation>Expand Sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3784"/>
-        <location filename="../qml/main.qml" line="4101"/>
+        <location filename="../qml/main.qml" line="5000"/>
+        <location filename="../qml/main.qml" line="5335"/>
         <source>Customize Sidebar…</source>
         <translation>Customize Sidebar…</translation>
     </message>
@@ -7128,94 +12538,90 @@
         <translation type="vanished">Add SMB Share…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3795"/>
+        <location filename="../qml/main.qml" line="5018"/>
         <source>Scan for Network Shares</source>
         <translation>Scan for Network Shares</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3833"/>
         <source>SEARCH SCOPE</source>
-        <translation>SEARCH SCOPE</translation>
+        <translation type="vanished">SEARCH SCOPE</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3841"/>
         <source>Filter This Folder</source>
-        <translation>Filter This Folder</translation>
+        <translation type="vanished">Filter This Folder</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3855"/>
         <source>Search Subfolders</source>
-        <translation>Search Subfolders</translation>
+        <translation type="vanished">Search Subfolders</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3878"/>
         <source>Search Everywhere</source>
-        <translation>Search Everywhere</translation>
+        <translation type="vanished">Search Everywhere</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3904"/>
         <source>SEARCH OPTIONS</source>
-        <translation>SEARCH OPTIONS</translation>
+        <translation type="vanished">SEARCH OPTIONS</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3912"/>
+        <location filename="../qml/main.qml" line="5087"/>
         <source>Search File Contents</source>
         <translation>Search File Contents</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3932"/>
+        <location filename="../qml/main.qml" line="5161"/>
         <source>Create Symlink</source>
         <translation>Create Symlink</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3949"/>
+        <location filename="../qml/main.qml" line="5178"/>
         <source>Target file or folder path:</source>
         <translation>Target file or folder path:</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3970"/>
+        <location filename="../qml/main.qml" line="5199"/>
         <source>Symlink name in %1:</source>
         <translation>Symlink name in %1:</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3980"/>
+        <location filename="../qml/main.qml" line="5209"/>
         <source>Link name</source>
         <translation>Link name</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3989"/>
-        <location filename="../qml/main.qml" line="4141"/>
-        <location filename="../qml/main.qml" line="4155"/>
-        <location filename="../qml/main.qml" line="4470"/>
-        <location filename="../qml/main.qml" line="4587"/>
-        <location filename="../qml/main.qml" line="4663"/>
-        <location filename="../qml/main.qml" line="4709"/>
+        <location filename="../qml/main.qml" line="5140"/>
+        <location filename="../qml/main.qml" line="5218"/>
+        <location filename="../qml/main.qml" line="5377"/>
+        <location filename="../qml/main.qml" line="5391"/>
+        <location filename="../qml/main.qml" line="5801"/>
+        <location filename="../qml/main.qml" line="6022"/>
+        <location filename="../qml/main.qml" line="6099"/>
+        <location filename="../qml/main.qml" line="6145"/>
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3994"/>
+        <location filename="../qml/main.qml" line="5223"/>
         <source>Create Link</source>
         <translation>Create Link</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4005"/>
+        <location filename="../qml/main.qml" line="5234"/>
         <source>Symlink created</source>
         <translation>Symlink created</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4007"/>
+        <location filename="../qml/main.qml" line="5236"/>
         <source>Could not create symlink</source>
         <translation>Could not create symlink</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4033"/>
-        <location filename="../qml/main.qml" line="4471"/>
+        <location filename="../qml/main.qml" line="5263"/>
+        <location filename="../qml/main.qml" line="5802"/>
         <source>Connect</source>
         <translation>Connect</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4035"/>
+        <location filename="../qml/main.qml" line="5265"/>
         <source>Disconnect</source>
         <translation>Disconnect</translation>
     </message>
@@ -7228,64 +12634,64 @@
         <translation type="vanished">Remove Share</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4038"/>
-        <location filename="../qml/main.qml" line="4091"/>
+        <location filename="../qml/main.qml" line="5268"/>
+        <location filename="../qml/main.qml" line="5325"/>
         <source>Move Up</source>
         <translation>Move Up</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4039"/>
-        <location filename="../qml/main.qml" line="4092"/>
+        <location filename="../qml/main.qml" line="5269"/>
+        <location filename="../qml/main.qml" line="5326"/>
         <source>Move Down</source>
         <translation>Move Down</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4052"/>
+        <location filename="../qml/main.qml" line="5285"/>
         <source>Connect to %1</source>
         <translation>Connect to %1</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4059"/>
+        <location filename="../qml/main.qml" line="5292"/>
         <source>Add Share…</source>
         <translation>Add Share…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4065"/>
+        <location filename="../qml/main.qml" line="5298"/>
         <source>Scan Again</source>
         <translation>Scan Again</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4070"/>
+        <location filename="../qml/main.qml" line="5304"/>
         <source>Hide Server</source>
         <translation>Hide Server</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4083"/>
+        <location filename="../qml/main.qml" line="5317"/>
         <source>Rename This PC…</source>
         <translation>Rename This PC…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4090"/>
+        <location filename="../qml/main.qml" line="5324"/>
         <source>Rename / Change Folder…</source>
         <translation>Rename / Change Folder…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4100"/>
+        <location filename="../qml/main.qml" line="5334"/>
         <source>Hide from Sidebar</source>
         <translation>Hide from Sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4147"/>
+        <location filename="../qml/main.qml" line="5383"/>
         <source>Copy Here</source>
         <translation>Copy Here</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4150"/>
+        <location filename="../qml/main.qml" line="5386"/>
         <source>Move Here</source>
         <translation>Move Here</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4153"/>
+        <location filename="../qml/main.qml" line="5389"/>
         <source>Link Here</source>
         <translation>Link Here</translation>
     </message>
@@ -7294,12 +12700,12 @@
         <translation type="vanished">VIEW MODE</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4200"/>
+        <location filename="../qml/main.qml" line="5438"/>
         <source>Grid</source>
         <translation>Grid</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4201"/>
+        <location filename="../qml/main.qml" line="5439"/>
         <source>List</source>
         <translation>List</translation>
     </message>
@@ -7312,27 +12718,28 @@
         <translation type="vanished">SORT BY</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4195"/>
-        <location filename="../qml/main.qml" line="4197"/>
-        <location filename="../qml/main.qml" line="4696"/>
+        <location filename="../qml/main.qml" line="5433"/>
+        <location filename="../qml/main.qml" line="5435"/>
+        <location filename="../qml/main.qml" line="6132"/>
         <source>Name</source>
         <translation>Name</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4195"/>
-        <location filename="../qml/main.qml" line="4197"/>
+        <location filename="../qml/main.qml" line="5433"/>
+        <location filename="../qml/main.qml" line="5435"/>
         <source>Date Modified</source>
         <translation>Date Modified</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4195"/>
-        <location filename="../qml/main.qml" line="4197"/>
+        <location filename="../qml/main.qml" line="5433"/>
+        <location filename="../qml/main.qml" line="5435"/>
         <source>Size</source>
         <translation>Size</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4195"/>
-        <location filename="../qml/main.qml" line="4197"/>
+        <location filename="../qml/main.qml" line="5089"/>
+        <location filename="../qml/main.qml" line="5433"/>
+        <location filename="../qml/main.qml" line="5435"/>
         <source>Type</source>
         <translation>Type</translation>
     </message>
@@ -7357,12 +12764,12 @@
         <translation type="vanished">Last</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4207"/>
+        <location filename="../qml/main.qml" line="5446"/>
         <source>Mixed</source>
         <translation>Mixed</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4218"/>
+        <location filename="../qml/main.qml" line="5457"/>
         <source>Show Hidden Files</source>
         <translation>Show Hidden Files</translation>
     </message>
@@ -7371,85 +12778,86 @@
         <translation type="vanished">Split View (F3)</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4284"/>
-        <location filename="../qml/main.qml" line="4287"/>
+        <location filename="../qml/main.qml" line="5578"/>
+        <location filename="../qml/main.qml" line="5581"/>
         <source>New Folder</source>
         <translation>New Folder</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4285"/>
+        <location filename="../qml/main.qml" line="5579"/>
         <source>Enter a name for the new folder</source>
         <translation>Enter a name for the new folder</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4286"/>
+        <location filename="../qml/main.qml" line="5580"/>
         <source>Folder name</source>
         <translation>Folder name</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4288"/>
-        <location filename="../qml/main.qml" line="4299"/>
-        <location filename="../qml/main.qml" line="4471"/>
+        <location filename="../qml/main.qml" line="5582"/>
+        <location filename="../qml/main.qml" line="5593"/>
+        <location filename="../qml/main.qml" line="5802"/>
         <source>Create</source>
         <translation>Create</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4295"/>
+        <location filename="../qml/main.qml" line="5589"/>
         <source>New File</source>
         <translation>New File</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4296"/>
+        <location filename="../qml/main.qml" line="5590"/>
         <source>Enter a name for the new file</source>
         <translation>Enter a name for the new file</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4297"/>
+        <location filename="../qml/main.qml" line="5591"/>
         <source>File name</source>
         <translation>File name</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4298"/>
+        <location filename="../qml/main.qml" line="5592"/>
         <source>Untitled.txt</source>
         <translation>Untitled.txt</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4329"/>
+        <location filename="../qml/main.qml" line="5632"/>
         <source>Run Custom Command</source>
         <translation>Run Custom Command</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4330"/>
+        <location filename="../qml/main.qml" line="5633"/>
         <source>Command to open “%1”. Use %f where the file should go (it is appended if omitted).</source>
         <translation>Command to open “%1”. Use %f where the file should go (it is appended if omitted).</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4333"/>
+        <location filename="../qml/main.qml" line="4650"/>
+        <location filename="../qml/main.qml" line="5636"/>
         <source>Run</source>
         <translation>Run</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4356"/>
+        <location filename="../qml/main.qml" line="5684"/>
         <source>Select by Pattern</source>
         <translation>Select by Pattern</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4357"/>
+        <location filename="../qml/main.qml" line="5685"/>
         <source>Wildcards: * matches anything, ? one character (e.g. *.jpg)</source>
         <translation>Wildcards: * matches anything, ? one character (e.g. *.jpg)</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4359"/>
+        <location filename="../qml/main.qml" line="5687"/>
         <source>Select</source>
         <translation>Select</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4379"/>
+        <location filename="../qml/main.qml" line="5707"/>
         <source>Unlock Drive</source>
         <translation>Unlock Drive</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4379"/>
+        <location filename="../qml/main.qml" line="5707"/>
         <source>Encrypted Archive</source>
         <translation>Encrypted Archive</translation>
     </message>
@@ -7458,62 +12866,63 @@
         <translation type="vanished">Connect to SMB Share</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4379"/>
+        <location filename="../qml/main.qml" line="5707"/>
         <source>Password Required</source>
         <translation>Password Required</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4379"/>
+        <location filename="../qml/main.qml" line="5707"/>
         <source>Connect to Network Drive</source>
         <translation>Connect to Network Drive</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4420"/>
+        <location filename="../qml/main.qml" line="5748"/>
         <source>Wrong password, try again.</source>
         <translation>Wrong password, try again.</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4422"/>
+        <location filename="../qml/main.qml" line="5750"/>
         <source>Enter the passphrase for %1</source>
         <translation>Enter the passphrase for %1</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4425"/>
+        <location filename="../qml/main.qml" line="5756"/>
         <source>Enter the password for %1</source>
         <translation>Enter the password for %1</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4428"/>
+        <location filename="../qml/main.qml" line="5759"/>
         <source>Set a password to protect the archive</source>
         <translation>Set a password to protect the archive</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4429"/>
+        <location filename="../qml/main.qml" line="5760"/>
         <source>“%1” is encrypted</source>
         <translation>“%1” is encrypted</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4443"/>
+        <location filename="../qml/main.qml" line="5774"/>
+        <location filename="../qml/main.qml" line="5992"/>
         <source>Password</source>
         <translation>Password</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4452"/>
+        <location filename="../qml/main.qml" line="5783"/>
         <source>Repeat password</source>
         <translation>Repeat password</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4458"/>
+        <location filename="../qml/main.qml" line="5789"/>
         <source>The passwords don&apos;t match</source>
         <translation>The passwords don&apos;t match</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4465"/>
+        <location filename="../qml/main.qml" line="5796"/>
         <source>Remember in the keyring</source>
         <translation>Remember in the keyring</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4471"/>
+        <location filename="../qml/main.qml" line="5802"/>
         <source>Unlock</source>
         <translation>Unlock</translation>
     </message>
@@ -7526,12 +12935,12 @@
         <translation type="vanished">Add SMB Share</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4524"/>
+        <location filename="../qml/main.qml" line="5891"/>
         <source>Connect to a Windows, Samba or NAS share with your username and password.</source>
         <translation>Connect to a Windows, Samba or NAS share with your username and password.</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4527"/>
+        <location filename="../qml/main.qml" line="5917"/>
         <source>Display name</source>
         <translation>Display name</translation>
     </message>
@@ -7540,227 +12949,567 @@
         <translation type="vanished">Server</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4547"/>
+        <location filename="../qml/main.qml" line="5941"/>
         <source>Share name</source>
         <translation>Share name</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3790"/>
-        <location filename="../qml/main.qml" line="4040"/>
-        <location filename="../qml/main.qml" line="5367"/>
+        <location filename="../qml/main.qml" line="5006"/>
+        <location filename="../qml/main.qml" line="5270"/>
         <source>Add Network Share…</source>
         <translation>Add Network Share…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1652"/>
+        <location filename="../qml/main.qml" line="40"/>
+        <source>Device</source>
+        <translation type="unfinished">Device</translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="511"/>
+        <source>Saved search removed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="515"/>
+        <source>No saved searches yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="1008"/>
+        <source>Files like this now open in Loaf</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="2458"/>
         <source>Appearance</source>
         <translation>Appearance</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1652"/>
+        <location filename="../qml/main.qml" line="2458"/>
         <source>Text &amp; Language</source>
         <translation>Text &amp; Language</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1652"/>
+        <location filename="../qml/main.qml" line="2458"/>
         <source>Files &amp; Views</source>
         <translation>Files &amp; Views</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1653"/>
+        <location filename="../qml/main.qml" line="2459"/>
         <source>Default Apps</source>
         <translation>Default Apps</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="1654"/>
+        <location filename="../qml/main.qml" line="2460"/>
         <source>Shortcuts</source>
         <translation>Shortcuts</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="2293"/>
+        <location filename="../qml/main.qml" line="2460"/>
+        <source>Sync</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="2461"/>
+        <source>Dev Options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="3157"/>
+        <source>Search everywhere…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="3158"/>
+        <source>Search subfolders…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="3322"/>
         <source>Toggle view mode</source>
         <translation>Toggle view mode</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3360"/>
+        <location filename="../qml/main.qml" line="3348"/>
+        <location filename="../qml/main.qml" line="4212"/>
+        <source>Notifications</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4219"/>
+        <source>Clear all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4264"/>
+        <source>No notifications</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4483"/>
+        <location filename="../qml/main.qml" line="4500"/>
+        <source>Loaf</source>
+        <translation type="unfinished">Loaf</translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4488"/>
+        <source>Other Apps…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4490"/>
+        <source>Use as Default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4501"/>
+        <source>Loaf in a New Window</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4538"/>
+        <source>Copy File</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4539"/>
+        <source>Copy Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4543"/>
+        <source>Name copied</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4558"/>
         <source>Play</source>
         <translation>Play</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3428"/>
+        <location filename="../qml/main.qml" line="4622"/>
         <source>Flash to USB…</source>
         <translation>Flash to USB…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3801"/>
+        <location filename="../qml/main.qml" line="4693"/>
+        <source>Send with LocalSend…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4699"/>
+        <source>Sync with Syncthing…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4706"/>
+        <source>Send to %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4725"/>
+        <source>Copy %1 Link</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4725"/>
+        <source>Web</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4727"/>
+        <source>Link copied</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4847"/>
+        <location filename="../qml/main.qml" line="4926"/>
+        <source>Open as Admin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4884"/>
+        <source>Clone Repository…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4966"/>
+        <source>Open in New Window</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5012"/>
+        <location filename="../qml/main.qml" line="5271"/>
+        <source>Add Cloud Account…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5025"/>
         <source>New Custom Tab…</source>
         <translation>New Custom Tab…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="3807"/>
+        <location filename="../qml/main.qml" line="5031"/>
         <source>Expand All Sections</source>
         <translation>Expand All Sections</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4036"/>
+        <location filename="../qml/main.qml" line="5062"/>
+        <source>Search scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5065"/>
+        <source>Subfolders</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5066"/>
+        <source>Everywhere</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5090"/>
+        <source>Any</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5090"/>
+        <source>Files</source>
+        <translation type="unfinished">Files</translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5094"/>
+        <source>Min Size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5094"/>
+        <source>e.g. 1M</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5095"/>
+        <source>Max Size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5095"/>
+        <source>e.g. 20M</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5096"/>
+        <source>Modified After</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5097"/>
+        <source>Modified Before</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5098"/>
+        <source>Case Sensitive</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5100"/>
+        <source>Regular Expression</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5102"/>
+        <source>Save Search…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5105"/>
+        <source>Saved Searches</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5120"/>
+        <source>Save Search</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5127"/>
+        <source>Name this search:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5134"/>
+        <source>e.g. Big PDFs from 2024</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5147"/>
+        <source>Search saved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5266"/>
         <source>Edit Drive…</source>
         <translation>Edit Drive…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4037"/>
+        <location filename="../qml/main.qml" line="5267"/>
         <source>Remove Drive</source>
         <translation>Remove Drive</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4094"/>
+        <location filename="../qml/main.qml" line="5328"/>
         <source>Remove from Tab</source>
         <translation>Remove from Tab</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4180"/>
+        <location filename="../qml/main.qml" line="5418"/>
         <source>View options scope</source>
         <translation>View options scope</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4182"/>
+        <location filename="../qml/main.qml" line="5420"/>
         <source>Universal</source>
         <translation>Universal</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4183"/>
+        <location filename="../qml/main.qml" line="5064"/>
+        <location filename="../qml/main.qml" line="5421"/>
         <source>This folder</source>
         <translation>This folder</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4184"/>
+        <location filename="../qml/main.qml" line="5422"/>
         <source>Parent</source>
         <translation>Parent</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4202"/>
+        <location filename="../qml/main.qml" line="5441"/>
         <source>Bookshelf</source>
         <translation>Bookshelf</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4203"/>
+        <location filename="../qml/main.qml" line="5442"/>
         <source>Icon Size</source>
         <translation>Icon Size</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4206"/>
+        <location filename="../qml/main.qml" line="5090"/>
+        <location filename="../qml/main.qml" line="5445"/>
         <source>Folders</source>
         <translation>Folders</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4207"/>
+        <location filename="../qml/main.qml" line="5446"/>
         <source>Folders First</source>
         <translation>Folders First</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4207"/>
+        <location filename="../qml/main.qml" line="5446"/>
         <source>Folders Last</source>
         <translation>Folders Last</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4210"/>
+        <location filename="../qml/main.qml" line="5449"/>
         <source>Sort By</source>
         <translation>Sort By</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4213"/>
+        <location filename="../qml/main.qml" line="5452"/>
         <source>Reverse Order</source>
         <translation>Reverse Order</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4214"/>
+        <location filename="../qml/main.qml" line="5453"/>
         <source>Group By</source>
         <translation>Group By</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4217"/>
+        <location filename="../qml/main.qml" line="5456"/>
         <source>Reverse Group Order</source>
         <translation>Reverse Group Order</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4219"/>
+        <location filename="../qml/main.qml" line="5458"/>
+        <source>Show File Extensions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5459"/>
         <source>Split View</source>
         <translation>Split View</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4487"/>
+        <location filename="../qml/main.qml" line="5516"/>
+        <source>%1 added</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5659"/>
+        <source>Clone Repository</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5660"/>
+        <source>Repository address. It&apos;s cloned into a new folder here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5662"/>
+        <source>Clone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5669"/>
+        <source>Cloning…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5707"/>
+        <source>Unlock SSH Key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5752"/>
+        <source>That passphrase didn&apos;t unlock %1. Try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5752"/>
+        <source>the key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5753"/>
+        <source>Enter the passphrase for your SSH key %1. It stays unlocked in your SSH agent until you log out.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5774"/>
+        <source>Passphrase</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5823"/>
+        <source>Automatic (SSH agent and ~/.ssh/config)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5830"/>
         <source>Edit Network Drive</source>
         <translation>Edit Network Drive</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4487"/>
+        <location filename="../qml/main.qml" line="5830"/>
         <source>Add Network Drive</source>
         <translation>Add Network Drive</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4508"/>
         <source>SMB / CIFS</source>
-        <translation>SMB / CIFS</translation>
+        <translation type="vanished">SMB / CIFS</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4509"/>
+        <location filename="../qml/main.qml" line="5867"/>
         <source>WebDAV</source>
         <translation>WebDAV</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4523"/>
+        <location filename="../qml/main.qml" line="5868"/>
+        <source>SFTP</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5869"/>
+        <source>FTP</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5886"/>
         <source>Connect to a WebDAV cloud storage (Nextcloud, ownCloud, Apache) with your credentials.</source>
         <translation>Connect to a WebDAV cloud storage (Nextcloud, ownCloud, Apache) with your credentials.</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4528"/>
+        <location filename="../qml/main.qml" line="5888"/>
+        <source>Connect to any computer or server you can SSH into. Your SSH keys are used when the server accepts them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5890"/>
+        <source>Connect to an FTP server. Turn on TLS when the server supports FTPS.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5899"/>
+        <source>From your SSH config</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5918"/>
         <source>My Cloud</source>
         <translation>My Cloud</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4528"/>
+        <location filename="../qml/main.qml" line="5918"/>
         <source>Studio NAS</source>
         <translation>Studio NAS</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4536"/>
+        <location filename="../qml/main.qml" line="5918"/>
+        <source>Home Server</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5926"/>
         <source>Server / Host</source>
         <translation>Server / Host</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4542"/>
+        <location filename="../qml/main.qml" line="5932"/>
         <source>Port (opt)</source>
         <translation>Port (opt)</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4547"/>
+        <location filename="../qml/main.qml" line="5940"/>
         <source>Remote path</source>
         <translation>Remote path</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4555"/>
+        <location filename="../qml/main.qml" line="5941"/>
+        <source>Folder to open (optional)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5954"/>
         <source>Use HTTPS (SSL)</source>
         <translation>Use HTTPS (SSL)</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4572"/>
+        <location filename="../qml/main.qml" line="5954"/>
+        <source>Use TLS (FTPS)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5971"/>
         <source>Username (optional)</source>
         <translation>Username (optional)</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4579"/>
+        <location filename="../qml/main.qml" line="5978"/>
         <source>Domain (optional)</source>
         <translation>Domain (optional)</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4589"/>
-        <location filename="../qml/main.qml" line="4711"/>
+        <location filename="../qml/main.qml" line="5142"/>
+        <location filename="../qml/main.qml" line="6024"/>
+        <location filename="../qml/main.qml" line="6147"/>
         <source>Save</source>
         <translation>Save</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4589"/>
-        <location filename="../qml/main.qml" line="5445"/>
-        <location filename="../qml/main.qml" line="5469"/>
+        <location filename="../qml/main.qml" line="6024"/>
+        <location filename="../qml/main.qml" line="6243"/>
+        <location filename="../qml/main.qml" line="6267"/>
         <source>Add</source>
         <translation>Add</translation>
     </message>
@@ -7773,263 +13522,215 @@
         <translation type="vanished">SMB share saved</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4630"/>
+        <location filename="../qml/main.qml" line="6066"/>
         <source>OK</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4686"/>
+        <location filename="../qml/main.qml" line="6122"/>
         <source>Edit Sidebar Entry</source>
         <translation>Edit Sidebar Entry</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4730"/>
+        <location filename="../qml/main.qml" line="6166"/>
         <source>Customize Sidebar</source>
         <translation>Customize Sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4756"/>
-        <location filename="../qml/main.qml" line="4756"/>
         <source>Places</source>
-        <translation>Places</translation>
+        <translation type="vanished">Places</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4757"/>
-        <location filename="../qml/main.qml" line="4757"/>
         <source>Custom</source>
-        <translation>Custom</translation>
+        <translation type="vanished">Custom</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4758"/>
-        <location filename="../qml/main.qml" line="4758"/>
         <source>Drives</source>
-        <translation>Drives</translation>
+        <translation type="vanished">Drives</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4842"/>
-        <location filename="../qml/main.qml" line="5190"/>
-        <location filename="../qml/main.qml" line="5326"/>
         <source>Show in sidebar</source>
-        <translation>Show in sidebar</translation>
+        <translation type="vanished">Show in sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4842"/>
-        <location filename="../qml/main.qml" line="5190"/>
-        <location filename="../qml/main.qml" line="5326"/>
         <source>Hide from sidebar</source>
-        <translation>Hide from sidebar</translation>
+        <translation type="vanished">Hide from sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4850"/>
         <source>Remove bookmark</source>
-        <translation>Remove bookmark</translation>
+        <translation type="vanished">Remove bookmark</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4864"/>
         <source>Hide Trash when empty (shows when dragging)</source>
-        <translation>Hide Trash when empty (shows when dragging)</translation>
+        <translation type="vanished">Hide Trash when empty (shows when dragging)</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4872"/>
         <source>Add Place…</source>
-        <translation>Add Place…</translation>
+        <translation type="vanished">Add Place…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4878"/>
         <source>Reset</source>
-        <translation>Reset</translation>
+        <translation type="vanished">Reset</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4884"/>
-        <location filename="../qml/main.qml" line="5091"/>
-        <location filename="../qml/main.qml" line="5233"/>
-        <location filename="../qml/main.qml" line="5379"/>
-        <location filename="../qml/main.qml" line="5661"/>
+        <location filename="../qml/main.qml" line="6178"/>
         <source>Done</source>
         <translation>Done</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4900"/>
         <source>Create your own sidebar tabs to group folders</source>
-        <translation>Create your own sidebar tabs to group folders</translation>
+        <translation type="vanished">Create your own sidebar tabs to group folders</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4907"/>
         <source>New Tab…</source>
-        <translation>New Tab…</translation>
+        <translation type="vanished">New Tab…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4934"/>
         <source>No custom tabs created yet</source>
-        <translation>No custom tabs created yet</translation>
+        <translation type="vanished">No custom tabs created yet</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4941"/>
         <source>Create New Tab…</source>
-        <translation>Create New Tab…</translation>
+        <translation type="vanished">Create New Tab…</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="4992"/>
         <source>%1 items</source>
-        <translation>%1 items</translation>
+        <translation type="vanished">%1 items</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5000"/>
         <source>Add folder to tab</source>
-        <translation>Add folder to tab</translation>
+        <translation type="vanished">Add folder to tab</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5002"/>
         <source>Add Folder</source>
-        <translation>Add Folder</translation>
+        <translation type="vanished">Add Folder</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5009"/>
         <source>Rename tab</source>
-        <translation>Rename tab</translation>
+        <translation type="vanished">Rename tab</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5018"/>
         <source>Delete tab</source>
-        <translation>Delete tab</translation>
+        <translation type="vanished">Delete tab</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5068"/>
         <source>Remove folder</source>
-        <translation>Remove folder</translation>
+        <translation type="vanished">Remove folder</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5106"/>
         <source>Show internal drives in sidebar</source>
-        <translation>Show internal drives in sidebar</translation>
+        <translation type="vanished">Show internal drives in sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5118"/>
         <source>No drives are currently available.</source>
-        <translation>No drives are currently available.</translation>
+        <translation type="vanished">No drives are currently available.</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5176"/>
         <source>Internal</source>
-        <translation>Internal</translation>
+        <translation type="vanished">Internal</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5176"/>
         <source>External</source>
-        <translation>External</translation>
+        <translation type="vanished">External</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5179"/>
         <source>hidden by setting</source>
-        <translation>hidden by setting</translation>
+        <translation type="vanished">hidden by setting</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5220"/>
         <source>Unhide All Drives</source>
-        <translation>Unhide All Drives</translation>
+        <translation type="vanished">Unhide All Drives</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5251"/>
         <source>No network locations are currently available.</source>
-        <translation>No network locations are currently available.</translation>
+        <translation type="vanished">No network locations are currently available.</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5315"/>
         <source>Network share</source>
-        <translation>Network share</translation>
+        <translation type="vanished">Network share</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5337"/>
         <source>Remove network share</source>
-        <translation>Remove network share</translation>
+        <translation type="vanished">Remove network share</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5398"/>
+        <location filename="../qml/main.qml" line="6196"/>
         <source>New Sidebar Tab</source>
         <translation>New Sidebar Tab</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5399"/>
+        <location filename="../qml/main.qml" line="6197"/>
         <source>Enter the name for your custom sidebar tab:</source>
         <translation>Enter the name for your custom sidebar tab:</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5400"/>
+        <location filename="../qml/main.qml" line="6198"/>
         <source>e.g. Work, Projects, Media</source>
         <translation>e.g. Work, Projects, Media</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5401"/>
+        <location filename="../qml/main.qml" line="6199"/>
         <source>Create Tab</source>
         <translation>Create Tab</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5419"/>
+        <location filename="../qml/main.qml" line="6217"/>
         <source>Rename Sidebar Tab</source>
         <translation>Rename Sidebar Tab</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5420"/>
+        <location filename="../qml/main.qml" line="6218"/>
         <source>Enter the new name for this tab:</source>
         <translation>Enter the new name for this tab:</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5442"/>
+        <location filename="../qml/main.qml" line="6240"/>
         <source>Add Folder to Tab</source>
         <translation>Add Folder to Tab</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5466"/>
+        <location filename="../qml/main.qml" line="6264"/>
         <source>Add Place to Sidebar</source>
         <translation>Add Place to Sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5443"/>
-        <location filename="../qml/main.qml" line="5467"/>
+        <location filename="../qml/main.qml" line="6241"/>
+        <location filename="../qml/main.qml" line="6265"/>
         <source>Enter the full path of the folder to add:</source>
         <translation>Enter the full path of the folder to add:</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5488"/>
         <source>Customize Context Menu Actions</source>
-        <translation>Customize Context Menu Actions</translation>
+        <translation type="vanished">Customize Context Menu Actions</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5011"/>
-        <location filename="../qml/main.qml" line="5421"/>
-        <location filename="../qml/main.qml" line="5503"/>
+        <location filename="../qml/main.qml" line="6219"/>
         <source>Rename</source>
         <translation>Rename</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5508"/>
         <source>Extract</source>
-        <translation>Extract</translation>
+        <translation type="vanished">Extract</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5510"/>
         <source>Star / Unstar</source>
-        <translation>Star / Unstar</translation>
+        <translation type="vanished">Star / Unstar</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5511"/>
         <source>Add / Remove from Sidebar</source>
-        <translation>Add / Remove from Sidebar</translation>
+        <translation type="vanished">Add / Remove from Sidebar</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5632"/>
         <source>Show in context menu</source>
-        <translation>Show in context menu</translation>
+        <translation type="vanished">Show in context menu</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5632"/>
         <source>Hide from context menu</source>
-        <translation>Hide from context menu</translation>
+        <translation type="vanished">Hide from context menu</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5650"/>
         <source>Reset to Default</source>
-        <translation>Reset to Default</translation>
+        <translation type="vanished">Reset to Default</translation>
     </message>
 </context>
 </TS>
