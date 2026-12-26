@@ -60,6 +60,18 @@ ColumnLayout {
         refreshUpdateStatus();
     }
 
+    readonly property string versionText: {
+        var s = updateStatus;
+        var version = s.version || Qt.application.version;
+        if (s.build_kind === "nightly")
+            return s.label;
+        if (s.build_kind === "debug")
+            return s.commit ? qsTr("Debug build %1 (%2)").arg(version).arg(s.commit) : qsTr("Debug build %1").arg(version);
+        if (s.build_kind === "local")
+            return s.commit ? qsTr("Local build %1 (%2)").arg(version).arg(s.commit) : qsTr("Local build %1").arg(version);
+        return qsTr("Version %1").arg(version);
+    }
+
     Timer {
         interval: 1000
         repeat: true
@@ -290,9 +302,7 @@ ColumnLayout {
                         Text {
                             id: verTxt
                             anchors.centerIn: parent
-                            text: root.updateStatus.label.indexOf("Nightly") === 0
-                                ? root.updateStatus.label
-                                : qsTr("Version %1").arg(root.updateStatus.label || Qt.application.version)
+                            text: root.versionText
                             color: theme.secondaryContainerFg
                             font.pixelSize: theme.fs(11)
                             font.bold: true
@@ -335,6 +345,14 @@ ColumnLayout {
                     ][index]);
                 }
             }
+
+            LoafButton {
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("What's new")
+                icon: "sparkle"
+                variant: "text"
+                onClicked: window.openLazy(updateNotesLoader, "showCurrent", [])
+            }
         }
     }
 
@@ -375,7 +393,7 @@ ColumnLayout {
 
         SettingRow {
             icon: "download-simple"
-            title: root.updateStatus.label || qsTr("Loaf")
+            title: root.versionText
             subtitle: root.updateStatus.message || qsTr("Not checked yet")
 
             LoafButton {

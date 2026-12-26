@@ -10,16 +10,53 @@ LoafDialog {
     property string version: ""
     property string notes: ""
     property string releaseUrl: ""
+    // Opened by hand, as opposed to by itself after an update.
+    property bool requested: false
+    property string fetchState: "ready"
+    property string fetchMessage: ""
 
     title: qsTr("What's new")
     dialogWidth: Math.min(window.width - 80, 560)
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     function showFor(newVersion, changes, url) {
+        requested = false;
+        fetchState = "ready";
         version = newVersion;
         notes = changes;
         releaseUrl = url || "";
         open();
+    }
+
+    function showCurrent() {
+        requested = true;
+        notes = "";
+        releaseUrl = "";
+        fetchState = "loading";
+        core.fetch_release_notes();
+        refresh();
+        open();
+    }
+
+    function refresh() {
+        var status = {};
+        try {
+            status = JSON.parse(core.update_status_json() || "{}");
+        } catch (e) {
+            return;
+        }
+        version = status.label || Qt.application.version;
+        fetchState = status.notes_state || "loading";
+        fetchMessage = status.notes_message || "";
+        notes = status.notes || "";
+        releaseUrl = status.notes_url || "";
+    }
+
+    Timer {
+        interval: 500
+        repeat: true
+        running: dlg.visible && dlg.fetchState === "loading"
+        onTriggered: dlg.refresh()
     }
 
     RowLayout {
@@ -64,7 +101,9 @@ LoafDialog {
             }
             Text {
                 Layout.fillWidth: true
-                text: qsTr("The update is installed. Here is what changed.")
+                text: dlg.requested
+                    ? qsTr("What changed in the version you are running")
+                    : qsTr("The update is installed. Here is what changed.")
                 color: theme.textMuted
                 font.pixelSize: theme.fs(12)
                 font.family: theme.fontFamily
@@ -73,7 +112,25 @@ LoafDialog {
         }
     }
 
+    LoafShapeLoader {
+        visible: dlg.fetchState === "loading"
+        running: visible
+        Layout.alignment: Qt.AlignHCenter
+    }
+
+    Text {
+        visible: dlg.fetchState === "none" || dlg.fetchState === "error"
+        Layout.fillWidth: true
+        horizontalAlignment: Text.AlignHCenter
+        text: dlg.fetchState === "error" ? dlg.fetchMessage : qsTr("No notes were published for this version.")
+        color: theme.textMuted
+        font.pixelSize: theme.fs(13)
+        font.family: theme.fontFamily
+        wrapMode: Text.Wrap
+    }
+
     LoafCard {
+        visible: dlg.fetchState === "ready"
         Layout.fillWidth: true
         padding: 16
 
@@ -88,7 +145,9 @@ LoafDialog {
             Text {
                 id: notesText
                 width: notesScroll.availableWidth
-                text: dlg.notes
+                // Markdown text ignores linkColor, which leaves links dark blue.
+                text: dlg.notes.replace(/\[([^\]\[]+)\]\(([^)\s]+)\)/g,
+                    '[<font color="' + theme.primary + '">$1</font>]($2)')
                 textFormat: Text.MarkdownText
                 color: theme.textMain
                 linkColor: theme.primary

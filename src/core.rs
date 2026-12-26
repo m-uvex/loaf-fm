@@ -148,6 +148,10 @@ pub mod qobject {
         /// Checks for a newer build; with `apply`, downloads it for the next launch.
         #[qinvokable]
         fn start_update(self: Pin<&mut LoafCore>, apply: bool);
+        /// Gets the running build's release notes; the result shows up in
+        /// update_status_json.
+        #[qinvokable]
+        fn fetch_release_notes(self: Pin<&mut LoafCore>);
         /// Sets (or clears, with an empty string) the custom "This PC" label.
         #[qinvokable]
         fn set_pc_custom_name(self: Pin<&mut LoafCore>, name: &QString);
@@ -1585,6 +1589,10 @@ impl qobject::LoafCore {
 
     pub fn start_update(self: Pin<&mut Self>, apply: bool) {
         crate::selfupdate::start(apply);
+    }
+
+    pub fn fetch_release_notes(self: Pin<&mut Self>) {
+        crate::selfupdate::fetch_notes();
     }
 
     pub fn set_pc_custom_name(mut self: Pin<&mut Self>, name: &QString) {
