@@ -225,6 +225,8 @@ pub const ADMIN_SETTINGS_ALLOWLIST: &[&str] = &[
     "clickToOpen",
     "clickToRename",
     "openFolderMode",
+    "startupMode",
+    "startupFolder",
     "dragAction",
     "archiveOpenAction",
     "quickLookMode",

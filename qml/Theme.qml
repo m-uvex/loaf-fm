@@ -80,6 +80,9 @@ Item {
     property bool showNewWindowButton: true
     property string pathBarMode: "chips" // "chips", "text"
     property string openFolderMode: "current" // "current", "split", "tab"
+    // What a launch opens with; src/startup.rs acts on both.
+    property string startupMode: "continue" // "continue", "current", "addFolder", "folder"
+    property string startupFolder: "" // empty = Home, "pc://" = This PC
     property string openFilesMode: "loaf" // "app": default app, "loaf": inside Loaf when it can
     // MIME types set to open in their own app even so (JSON list).
     property string openFilesOutside: "[]"
@@ -2723,6 +2726,11 @@ Item {
         if (value.length > 0) pathBarMode = value;
         value = readSetting("openFolderMode");
         if (value.length > 0) openFolderMode = value;
+        value = readSetting("startupMode");
+        if (value.length > 0) startupMode = value;
+        else if (readSetting("restoreSession") === "false") startupMode = "folder";
+        value = readSetting("startupFolder");
+        if (value.length > 0) startupFolder = value;
         value = readSetting("openFilesOutside");
         if (value.length > 0) openFilesOutside = value;
         value = readSetting("openFilesMode");
@@ -2998,6 +3006,8 @@ Item {
     onShowNewWindowButtonChanged: writeSetting("showNewWindowButton", showNewWindowButton ? "true" : "false")
     onPathBarModeChanged: writeSetting("pathBarMode", pathBarMode)
     onOpenFolderModeChanged: writeSetting("openFolderMode", openFolderMode)
+    onStartupModeChanged: writeSetting("startupMode", startupMode)
+    onStartupFolderChanged: writeSetting("startupFolder", startupFolder)
     onOpenFilesOutsideChanged: writeSetting("openFilesOutside", openFilesOutside)
     onOpenFilesModeChanged: writeSetting("openFilesMode", openFilesMode)
     onArchiveOpenActionChanged: writeSetting("archiveOpenAction", archiveOpenAction)

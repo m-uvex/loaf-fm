@@ -410,6 +410,17 @@ pub mod qobject {
         );
         #[qinvokable]
         fn open_new_window(self: &LoafCore, path: &QString);
+        /// The session to restore at launch, shaped by the startup setting.
+        #[qinvokable]
+        fn startup_session(
+            self: &LoafCore,
+            geometry_only: bool,
+            has_paths: bool,
+            portal_only: bool,
+        ) -> QString;
+        /// Stores the session, unless an earlier window owns it.
+        #[qinvokable]
+        fn save_session(self: Pin<&mut LoafCore>, session: &QString);
         /// Opens a non-file URI (e.g. a remote bookmark from the
         /// shared GTK bookmarks file) with the system's default handler.
         #[qinvokable]
@@ -3590,6 +3601,23 @@ impl qobject::LoafCore {
         }
         let _ = util::spawn_detached(cmd);
     }
+    pub fn startup_session(
+        &self,
+        geometry_only: bool,
+        has_paths: bool,
+        portal_only: bool,
+    ) -> QString {
+        q(&crate::startup::startup_session(
+            geometry_only,
+            has_paths,
+            portal_only,
+        ))
+    }
+
+    pub fn save_session(self: Pin<&mut Self>, session: &QString) {
+        crate::startup::save_session(&session.to_string());
+    }
+
     pub fn open_uri(mut self: Pin<&mut Self>, uri: &QString) {
         let u = uri.to_string();
         if !u.contains("://") {

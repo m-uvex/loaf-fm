@@ -47,6 +47,7 @@ pub mod share_server;
 pub mod size_totals;
 pub mod smb;
 pub mod ssh;
+pub mod startup;
 pub mod state;
 pub mod syncthing;
 pub mod theme;
@@ -67,7 +68,7 @@ const HELP: &str = "Loaf - a Material 3 file manager
 Usage: loaf [OPTIONS] [PATH...]
 
 Opens each PATH (a folder, a file to show in its folder, or a file:// URI or Loaf MTP address).
-By default each launch opens a new window. Disable \"Open in new window\" in
+By default each launch opens a new window. Disable \"New window for each launch\" in
 Settings > Behavior to open in a tab of the running instance instead.
 
 Options:
