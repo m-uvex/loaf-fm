@@ -16,6 +16,8 @@ Item {
 
     readonly property string primaryGlyph: (typeof theme !== "undefined" && theme.glyphs[name]) || "\ue230"
     readonly property bool isDuotone: (typeof theme !== "undefined" && theme.iconWeightFor(weight) === "duotone")
+    // The shaded half of these is only a square, which reads as a grey box.
+    readonly property bool plain: ["plus", "minus", "x"].indexOf(name) >= 0
     readonly property string fontFamily: (typeof theme !== "undefined" && theme.iconFontFor) ? theme.iconFontFor(weight) : "Phosphor"
 
     Text {
@@ -24,6 +26,7 @@ Item {
         font.family: iconRoot.fontFamily
         font.pixelSize: iconRoot.size
         color: iconRoot.color
+        visible: !(iconRoot.isDuotone && iconRoot.plain)
         opacity: iconRoot.isDuotone ? 0.32 : 1.0
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter

@@ -644,14 +644,14 @@ Rectangle {
             x: root.inset + (root.editor ? root.editor.tpos : 0) * root.px
             z: 20
             height: root.height
-            Rectangle { x: -1; y: 14; width: 2; height: parent.height - 24; radius: 1; color: theme.textMain }
+            Rectangle { x: -1; y: 14; width: 2; height: parent.height - 24; radius: 1; color: theme.primary }
             Rectangle {
                 x: -7
                 y: 6
                 width: 14
                 height: 18
                 radius: 5
-                color: theme.textMain
+                color: theme.primary
                 scale: scrubArea.pressed ? 1.2 : 1
                 Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
             }

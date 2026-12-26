@@ -460,9 +460,9 @@ pub mod qobject {
         /// read in the background, ask again.
         #[qinvokable]
         fn office_open(self: &LoafCore, path: &QString) -> QString;
-        /// One EPUB chapter's body as rich text.
+        /// One EPUB chapter's body as rich text, with no picture wider than `width`.
         #[qinvokable]
-        fn epub_chapter(self: &LoafCore, path: &QString) -> QString;
+        fn epub_chapter(self: &LoafCore, path: &QString, width: i32) -> QString;
         /// Copies a font into ~/.local/share/fonts; "" or an error.
         #[qinvokable]
         fn install_font(self: &LoafCore, path: &QString) -> QString;
@@ -1299,6 +1299,23 @@ fn secret_store(key: &str, label: &str, secret: &str) {
         cmd.args(["store", "--label", label, "application", "loaf", "key", key]);
         let _ = util::run_capture(cmd, Some(secret.as_bytes()));
     }
+}
+
+/// Private folder for files taken out of an archive to look at or open.
+/// Changes with the archive, so an old copy is never shown for a new one.
+fn archive_temp_dir(file: &Path, purpose: &str) -> PathBuf {
+    use std::hash::{Hash, Hasher};
+    let runtime = std::env::var("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| std::env::temp_dir());
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    // The whole path, not a prefix of it.
+    file.hash(&mut h);
+    let changed = std::fs::metadata(file).and_then(|m| m.modified()).ok();
+    changed.hash(&mut h);
+    runtime
+        .join("loaf-archives")
+        .join(format!("{purpose}-{:016x}", h.finish()))
 }
 
 fn secret_get(key: &str) -> String {
@@ -3073,17 +3090,7 @@ impl qobject::LoafCore {
     fn open_archive_member(self: Pin<&mut Self>, url: String) {
         let rest = &url[crate::pane::ARCHIVE_SCHEME.len()..];
         let (file, member) = crate::pane::split_archive_url(rest);
-        let runtime = std::env::var("XDG_RUNTIME_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| std::env::temp_dir());
-        // One folder per archive: hash the whole path, not a prefix of it.
-        let key = {
-            use std::hash::{Hash, Hasher};
-            let mut h = std::collections::hash_map::DefaultHasher::new();
-            file.hash(&mut h);
-            format!("{:016x}", h.finish())
-        };
-        let target = runtime.join("loaf-archives").join(key);
+        let target = archive_temp_dir(&file, "open");
         let thread = self.qt_thread();
         let mem_name = Path::new(&member)
             .file_name()
@@ -3707,8 +3714,14 @@ impl qobject::LoafCore {
         let path = path.to_string();
         let thread = self.qt_thread();
         std::thread::spawn(move || {
-            let json = serde_json::to_string(&info::quick_look(Path::new(&path)))
-                .unwrap_or_else(|_| "{}".into());
+            let look = if let Some(rest) = path.strip_prefix(crate::pane::ARCHIVE_SCHEME) {
+                let (file, _) = crate::pane::split_archive_url(rest);
+                let pw = secret_get(&format!("archive:{}", file.to_string_lossy()));
+                info::quick_look_member(&path, &archive_temp_dir(&file, "look"), &pw)
+            } else {
+                info::quick_look(Path::new(&path))
+            };
+            let json = serde_json::to_string(&look).unwrap_or_else(|_| "{}".into());
             let _ =
                 thread.queue(move |mut core| core.as_mut().quick_look_ready(q(&path), q(&json)));
         });
@@ -3918,8 +3931,14 @@ impl qobject::LoafCore {
         }
     }
 
-    pub fn epub_chapter(&self, path: &QString) -> QString {
-        q(&crate::epub::chapter_html(Path::new(&path.to_string())))
+    pub fn epub_chapter(&self, path: &QString, width: i32) -> QString {
+        let path = path.to_string();
+        let html = crate::epub::chapter_html(Path::new(&path));
+        q(&crate::epub::fit_images(
+            &html,
+            Path::new(&path),
+            width.max(100) as u32,
+        ))
     }
 
     pub fn open_file_window(&self, path: &QString) {

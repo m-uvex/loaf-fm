@@ -290,8 +290,35 @@ pub fn chapter_html(path: &Path) -> String {
     out
 }
 
+/// Rich text draws pictures at their own size, so wide ones get a width.
+pub fn fit_images(html: &str, chapter: &Path, width: u32) -> String {
+    let dir = chapter.parent().unwrap_or(Path::new("/"));
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some(at) = rest.to_ascii_lowercase().find("<img") {
+        let end = rest[at..].find('>').map_or(rest.len(), |e| at + e + 1);
+        let tag = &rest[at..end];
+        out.push_str(&rest[..at]);
+        let src = attr(tag, "src").unwrap_or_default();
+        let file = dir.join(percent_decode(&src));
+        let own = crate::native::ffi::image_dimensions(&file.to_string_lossy())
+            .split(|c: char| !c.is_ascii_digit())
+            .next()
+            .and_then(|w| w.parse::<u32>().ok())
+            .unwrap_or(0);
+        if own > width {
+            out.push_str(&format!("<img src=\"{src}\" width=\"{width}\"/>"));
+        } else {
+            out.push_str(tag);
+        }
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -318,12 +345,20 @@ mod tests {
     }
 
     /// A stored (uncompressed) zip with the given files.
-    fn stored_zip(files: &[(&str, &str)]) -> Vec<u8> {
+    fn crc32(data: &[u8]) -> u32 {
+        !data.iter().fold(!0u32, |crc, byte| {
+            (0..8).fold(crc ^ *byte as u32, |c, _| {
+                (c >> 1) ^ (0xEDB8_8320 & (c & 1).wrapping_neg())
+            })
+        })
+    }
+
+    pub(crate) fn stored_zip(files: &[(&str, &str)]) -> Vec<u8> {
         let mut out = Vec::new();
         let mut central = Vec::new();
         for (name, body) in files {
             let off = out.len() as u32;
-            let crc = 0u32; // not checked by the reader
+            let crc = crc32(body.as_bytes()); // 7-Zip checks it
             out.extend_from_slice(&[0x50, 0x4b, 0x03, 0x04, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
             out.extend_from_slice(&crc.to_le_bytes());
             out.extend_from_slice(&(body.len() as u32).to_le_bytes());
@@ -385,6 +420,23 @@ mod tests {
         let p = base.join("c.xhtml");
         fs::write(&p, "<html><head><title>T</title></head><body><h1>One</h1><script>x()</script><p>Hi</p></body></html>").unwrap();
         assert_eq!(chapter_html(&p), "<h1>One</h1><p>Hi</p>");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn wide_pictures_fit_the_page() {
+        let base = std::env::temp_dir().join(format!("loaf-epub-img-{}", std::process::id()));
+        fs::create_dir_all(&base).unwrap();
+        for (name, w) in [("wide", 900), ("small", 40)] {
+            let mut data = format!("P6 {w} 2 255\n").into_bytes();
+            data.resize(data.len() + w * 2 * 3, 0);
+            fs::write(base.join(format!("{name}.ppm")), data).unwrap();
+        }
+        let html = r#"<p>a</p><img src="wide.ppm" alt="x"/><img src="small.ppm"/><p>b</p>"#;
+        assert_eq!(
+            fit_images(html, &base.join("c.xhtml"), 300),
+            r#"<p>a</p><img src="wide.ppm" width="300"/><img src="small.ppm"/><p>b</p>"#
+        );
         let _ = fs::remove_dir_all(&base);
     }
 }

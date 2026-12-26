@@ -11,6 +11,8 @@ const MAX_ENTRY: usize = 256 * 1024 * 1024;
 const MAX_FILE: u64 = 1024 * 1024 * 1024;
 
 struct Entry {
+    encrypted: bool,
+    size: usize,
     method: usize,
     packed: usize,
     header: usize,
@@ -51,6 +53,8 @@ impl Zip {
                 return None;
             }
             let entry = Entry {
+                encrypted: u16_at(d, p + 8)? & 1 == 1,
+                size: u32_at(d, p + 24)?,
                 method: u16_at(d, p + 10)?,
                 packed: u32_at(d, p + 20)?,
                 header: u32_at(d, p + 42)?,
@@ -66,6 +70,15 @@ impl Zip {
 
     pub fn names(&self) -> impl Iterator<Item = &String> {
         self.entries.keys()
+    }
+
+    /// Every entry with its unpacked size.
+    pub fn sizes(&self) -> impl Iterator<Item = (&String, u64)> {
+        self.entries.iter().map(|(name, e)| (name, e.size as u64))
+    }
+
+    pub fn encrypted(&self) -> bool {
+        self.entries.values().any(|e| e.encrypted)
     }
 
     pub fn has(&self, name: &str) -> bool {

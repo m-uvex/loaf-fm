@@ -2,8 +2,9 @@ import QtQuick
 import QtQuick.Controls
 import app.loaf
 
-// A workbook: a grid with fixed headers, one sheet at a time. Cells can be
-// selected and copied. Only the cells on screen exist.
+// A workbook, one sheet at a time: every cell of the table is a rounded tile
+// under fixed headers. Cells can be selected and copied. Only the cells on
+// screen exist.
 FocusScope {
     id: root
 
@@ -15,9 +16,11 @@ FocusScope {
     readonly property alias flick: grid
     readonly property var sheet: sheets[sheetIndex] || { rows: [], widths: [], columns: 0 }
 
-    readonly property real rowHeight: Math.round(28 * zoom)
-    readonly property real headHeight: Math.round(28 * zoom)
-    readonly property real gutter: Math.round((14 + 9 * String(rowCount).length) * Math.max(0.8, zoom))
+    readonly property real rowHeight: Math.round(36 * zoom)
+    readonly property real headHeight: Math.round(32 * zoom)
+    readonly property real gap: 3
+    readonly property real corner: Math.min(theme.radiusM, 10) * Math.min(1.4, zoom)
+    readonly property real gutter: Math.round((20 + 9 * String(rowCount).length) * Math.max(0.8, zoom))
     // An empty margin around the data, so a small table still looks like a sheet.
     readonly property int rowCount: Math.max(sheet.rows.length + 2, 40)
     readonly property int columnCount: Math.max(sheet.columns + 1, 26)
@@ -26,7 +29,7 @@ FocusScope {
         var out = [0];
         for (var i = 0; i < columnCount; ++i) {
             var w = sheet.widths[i];
-            out.push(out[i] + Math.round((w === undefined ? 80 : w) * zoom));
+            out.push(out[i] + Math.round(((w === undefined ? 80 : w) + 14) * zoom));
         }
         return out;
     }
@@ -40,6 +43,14 @@ FocusScope {
     }
     readonly property int firstColumn: columnAt(grid.contentX)
     readonly property int lastColumn: columnAt(grid.contentX + grid.width)
+    // Fills are picked for white paper: on a dark theme they keep their hue
+    // and go down to where the rest of the window is.
+    function fillColor(value) {
+        var c = Qt.color(value);
+        if (!theme.isDark) return c;
+        if (c.hslSaturation < 0.12 || c.hslLightness < 0.2) return theme.surfaceContainerHighest;
+        return Qt.hsla(Math.max(0, c.hslHue), Math.min(0.55, c.hslSaturation * 0.6), c.hslLightness > 0.8 ? 0.24 : 0.36, 1);
+    }
     function letters(c) {
         var s = "";
         for (c += 1; c > 0; c = Math.floor((c - 1) / 26)) s = String.fromCharCode(65 + (c - 1) % 26) + s;
@@ -104,22 +115,26 @@ FocusScope {
         id: bar
         visible: !root.compact
         width: parent.width
-        height: visible ? 40 : 0
-        color: theme.surfaceContainer
+        height: visible ? 52 : 0
+        color: "transparent"
+        Rectangle { anchors.fill: parent; anchors.bottomMargin: 8; radius: height / 2; color: theme.surfaceContainerHigh }
         Rectangle {
             id: nameChip
-            x: 8
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(56, cellName.implicitWidth + 20)
-            height: 26
-            radius: 13
-            color: theme.secondaryContainer
+            x: 5
+            y: 5
+            width: Math.max(64, cellName.implicitWidth + 28)
+            height: 34
+            radius: root.fromRow < 0 ? 17 : 11
+            color: root.fromRow < 0 ? theme.secondaryContainer : theme.primary
+            Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
             Text {
                 id: cellName
                 anchors.centerIn: parent
                 text: root.fromRow < 0 ? "–" : root.letters(root.leftColumn) + (root.topRow + 1)
                     + (root.topRow !== root.bottomRow || root.leftColumn !== root.rightColumn ? ":" + root.letters(root.rightColumn) + (root.bottomRow + 1) : "")
-                color: theme.secondaryContainerFg
+                color: root.fromRow < 0 ? theme.secondaryContainerFg : theme.primaryFg
                 font.family: theme.fontFamily
                 font.pixelSize: theme.fs(12)
                 font.weight: Font.DemiBold
@@ -128,10 +143,10 @@ FocusScope {
         Text {
             anchors.left: nameChip.right
             anchors.right: parent.right
-            anchors.margins: 12
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.here ? (root.here.f || root.here.t).replace(/\n/g, " ") : ""
-            color: theme.textMain
+            anchors.margins: 14
+            anchors.verticalCenter: nameChip.verticalCenter
+            text: root.here ? (root.here.f || root.here.t).replace(/\n/g, " ") : (root.fromRow < 0 ? qsTr("Click a cell to see what is in it") : "")
+            color: root.here ? theme.textMain : theme.textMuted
             elide: Text.ElideRight
             font.family: root.here && root.here.f ? theme.monoFont : theme.fontFamily
             font.pixelSize: theme.fs(13)
@@ -148,7 +163,7 @@ FocusScope {
         clip: true
         Repeater {
             model: root.lastColumn - root.firstColumn + 1
-            delegate: Rectangle {
+            delegate: Item {
                 id: letter
                 required property int index
                 readonly property int c: root.firstColumn + index
@@ -156,21 +171,28 @@ FocusScope {
                 x: root.edges[c] - grid.contentX
                 width: root.edges[c + 1] - root.edges[c]
                 height: head.height
-                clip: true
-                color: on ? theme.secondaryContainer : theme.surfaceContainer
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.rightMargin: root.gap
+                    anchors.bottomMargin: root.gap + 1
+                    radius: letter.on ? root.corner : height / 2
+                    color: letter.on ? theme.primary : (letter.c < root.sheet.columns ? theme.secondaryContainer : theme.surfaceContainer)
+                    Behavior on radius { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                }
                 Text {
                     anchors.centerIn: parent
+                    anchors.horizontalCenterOffset: -root.gap / 2
+                    anchors.verticalCenterOffset: -root.gap / 2
                     text: root.letters(letter.c)
-                    color: letter.on ? theme.secondaryContainerFg : theme.textMuted
+                    color: letter.on ? theme.primaryFg : (letter.c < root.sheet.columns ? theme.secondaryContainerFg : theme.textMuted)
                     font.family: theme.fontFamily
                     font.pixelSize: theme.fs(11) * root.zoom
                     font.weight: letter.on ? Font.Bold : Font.Medium
                 }
-                Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: theme.outlineVariant; opacity: 0.6 }
             }
         }
     }
-    Rectangle { anchors.top: bar.bottom; width: root.gutter; height: root.headHeight; color: theme.surfaceContainer }
 
     // Row numbers.
     Item {
@@ -182,7 +204,7 @@ FocusScope {
         readonly property int first: Math.max(0, Math.floor(grid.contentY / root.rowHeight))
         Repeater {
             model: Math.ceil(side.height / root.rowHeight) + 1
-            delegate: Rectangle {
+            delegate: Item {
                 id: number
                 required property int index
                 readonly property int r: side.first + index
@@ -191,11 +213,20 @@ FocusScope {
                 y: r * root.rowHeight - grid.contentY
                 width: side.width
                 height: root.rowHeight
-                color: on ? theme.secondaryContainer : theme.surfaceContainer
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.rightMargin: root.gap + 1
+                    anchors.bottomMargin: root.gap
+                    radius: number.on ? root.corner : height / 2
+                    color: number.on ? theme.primary : (number.r < root.sheet.rows.length ? theme.secondaryContainer : theme.surfaceContainer)
+                    Behavior on radius { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                }
                 Text {
                     anchors.centerIn: parent
+                    anchors.horizontalCenterOffset: -root.gap / 2
+                    anchors.verticalCenterOffset: -root.gap / 2
                     text: number.r + 1
-                    color: number.on ? theme.secondaryContainerFg : theme.textMuted
+                    color: number.on ? theme.primaryFg : (number.r < root.sheet.rows.length ? theme.secondaryContainerFg : theme.textMuted)
                     font.family: theme.fontFamily
                     font.pixelSize: theme.fs(11) * root.zoom
                     font.weight: number.on ? Font.Bold : Font.Normal
@@ -233,7 +264,19 @@ FocusScope {
             readonly property var cells: root.sheet.rows[index] || []
             width: grid.contentWidth
             height: root.rowHeight
-            Rectangle { y: parent.height - 1; width: parent.width; height: 1; color: theme.outlineVariant; opacity: 0.35 }
+            // A tile for every cell of the table, also the empty ones.
+            Repeater {
+                model: row.index < root.sheet.rows.length ? Math.max(0, Math.min(root.lastColumn, root.sheet.columns - 1) - root.firstColumn + 1) : 0
+                delegate: Rectangle {
+                    required property int index
+                    readonly property int c: root.firstColumn + index
+                    x: root.edges[c]
+                    width: root.edges[c + 1] - x - root.gap
+                    height: row.height - root.gap
+                    radius: root.corner
+                    color: theme.surfaceContainer
+                }
+            }
             Repeater {
                 model: {
                     var from = root.firstColumn, to = root.lastColumn, cells = row.cells, out = [];
@@ -250,18 +293,20 @@ FocusScope {
                     required property var modelData
                     readonly property var d: modelData.cell
                     x: root.edges[d.c]
-                    width: root.edges[modelData.last] - x
-                    height: row.height - 1
-                    color: d.g || (d.w > 1 ? theme.surfaceContainerLow : "transparent")
+                    width: root.edges[modelData.last] - x - root.gap
+                    height: row.height - root.gap
+                    radius: root.corner
+                    color: d.g ? root.fillColor(d.g) : (d.w > 1 ? theme.surfaceContainerHigh : "transparent")
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        x: 6 * root.zoom
-                        width: root.edges[cell.modelData.end] - cell.x - 12 * root.zoom
+                        x: 11 * root.zoom
+                        width: root.edges[cell.modelData.end] - cell.x - root.gap - 22 * root.zoom
                         horizontalAlignment: cell.d.a === "right" ? Text.AlignRight : (cell.d.a === "center" ? Text.AlignHCenter : Text.AlignLeft)
                         text: cell.d.t.indexOf("\n") >= 0 ? cell.d.t.replace(/\n/g, " ") : cell.d.t
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: {
+                            if (cell.d.g && theme.isDark) return theme.textMain;
                             if (cell.d.g) return cell.d.k || (Qt.color(cell.d.g).hslLightness > 0.55 ? "#1b1b1b" : "white");
                             if (!cell.d.k) return theme.textMain;
                             // Colors are picked for white paper.
@@ -277,27 +322,20 @@ FocusScope {
             }
         }
 
-        // Column lines, once for the whole view.
-        Repeater {
-            model: root.lastColumn - root.firstColumn + 1
-            delegate: Rectangle {
-                required property int index
-                parent: grid
-                x: root.edges[root.firstColumn + index + 1] - grid.contentX - 1
-                width: 1
-                height: grid.height
-                color: theme.outlineVariant
-                opacity: 0.35
-            }
-        }
+        // Glides from cell to cell; scrolling moves it along at once.
         Rectangle {
-            parent: grid
+            parent: grid.contentItem
+            z: 5
             visible: root.fromRow >= 0
-            x: root.edges[Math.max(0, root.leftColumn)] - grid.contentX - 1
-            y: root.topRow * root.rowHeight - grid.contentY - 1
-            width: root.edges[Math.max(0, root.rightColumn) + 1] - root.edges[Math.max(0, root.leftColumn)] + 1
-            height: (root.bottomRow - root.topRow + 1) * root.rowHeight + 1
-            radius: 4
+            x: root.edges[Math.max(0, root.leftColumn)] - 1
+            y: Math.max(0, root.topRow) * root.rowHeight - 1
+            width: root.edges[Math.max(0, root.rightColumn) + 1] - root.edges[Math.max(0, root.leftColumn)] - root.gap + 2
+            height: (root.bottomRow - root.topRow + 1) * root.rowHeight - root.gap + 2
+            Behavior on x { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            Behavior on width { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            Behavior on height { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            radius: root.corner + 1
             color: root.topRow === root.bottomRow && root.leftColumn === root.rightColumn ? "transparent" : Qt.rgba(theme.primary.r, theme.primary.g, theme.primary.b, 0.16)
             border.width: 2
             border.color: theme.primary
@@ -323,12 +361,12 @@ FocusScope {
         anchors.bottom: parent.bottom
         width: parent.width
         visible: root.sheets.length > 1
-        height: visible ? 44 : 0
-        color: theme.surfaceContainer
+        height: visible ? 48 : 0
+        color: "transparent"
         ListView {
             id: names
             anchors.fill: parent
-            anchors.margins: 6
+            anchors.topMargin: 8
             orientation: ListView.Horizontal
             spacing: 6
             clip: true
@@ -337,10 +375,10 @@ FocusScope {
                 id: pill
                 required property int index
                 readonly property bool on: root.sheetIndex === index
-                width: Math.min(220, sheetName.implicitWidth + 28)
+                width: Math.min(240, sheetName.implicitWidth + 40)
                 height: names.height
                 radius: on ? 10 : height / 2
-                color: on ? theme.primary : (pillMouse.containsMouse ? theme.hoverOverlay : theme.surfaceContainerHigh)
+                color: on ? theme.primary : (pillMouse.containsMouse ? Qt.lighter(theme.secondaryContainer, 1.12) : theme.secondaryContainer)
                 Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                 Accessible.role: Accessible.PageTab
@@ -351,7 +389,7 @@ FocusScope {
                     width: Math.min(implicitWidth, 192)
                     elide: Text.ElideRight
                     text: root.sheets[pill.index].name
-                    color: pill.on ? theme.primaryFg : theme.textMain
+                    color: pill.on ? theme.primaryFg : theme.secondaryContainerFg
                     font.family: theme.fontFamily
                     font.pixelSize: theme.fs(12)
                     font.weight: pill.on ? Font.DemiBold : Font.Medium

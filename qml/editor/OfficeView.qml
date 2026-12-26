@@ -71,7 +71,7 @@ Item {
 
     Component {
         id: sheetView
-        OfficeSheet { sheets: root.office.sheets; zoom: root.zoom; compact: root.compact; active: root.active }
+        OfficeSheet { anchors.margins: root.compact ? 10 : 0; sheets: root.office.sheets; zoom: root.zoom; compact: root.compact; active: root.active }
     }
 
     Component {

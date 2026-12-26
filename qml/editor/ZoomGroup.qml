@@ -15,7 +15,7 @@ ToolGroup {
         Layout.minimumWidth: 44
         horizontalAlignment: Text.AlignHCenter
         text: Math.round(root.zoom * 100) + "%"
-        color: theme.textMain
+        color: theme.secondaryContainerFg
         font.pixelSize: theme.fs(12)
         font.weight: Font.Medium
         MouseArea {

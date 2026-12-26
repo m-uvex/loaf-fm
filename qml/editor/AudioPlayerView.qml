@@ -56,7 +56,7 @@ Item {
             icon: "music-note"
             title: root.file.name || ""
             subtitle: root.path
-            TopIconButton { iconName: "arrow-square-out"; accessibleName: qsTr("Open in Another App"); onClicked: core.open_outside(root.path) }
+            ToolGroup { TopIconButton { iconName: "arrow-square-out"; accessibleName: qsTr("Open in Another App"); onClicked: core.open_outside(root.path) } }
         }
 
         Rectangle {

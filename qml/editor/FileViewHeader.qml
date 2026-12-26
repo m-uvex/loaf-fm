@@ -20,10 +20,12 @@ RowLayout {
 
     spacing: 12
 
-    TopIconButton {
-        iconName: "arrow-left"
-        accessibleName: qsTr("Back to Folder")
-        onClicked: window.showFiles()
+    ToolGroup {
+        TopIconButton {
+            iconName: "arrow-left"
+            accessibleName: qsTr("Back to Folder")
+            onClicked: window.showFiles()
+        }
     }
 
     // Icon and name sit on their own solid card: the panel behind them can be
