@@ -519,6 +519,10 @@ pub mod qobject {
         );
         #[qinvokable]
         fn resume_jobs(self: Pin<&mut LoafCore>);
+        /// Extracts items picked inside an archive next to that archive.
+        #[qinvokable]
+        fn extract_selected(self: Pin<&mut LoafCore>, urls_json: &QString, password: &QString);
+
         #[qinvokable]
         fn extract(
             self: Pin<&mut LoafCore>,
@@ -4489,6 +4493,47 @@ impl qobject::LoafCore {
         }
     }
 
+    pub fn extract_selected(self: Pin<&mut Self>, urls_json: &QString, password: &QString) {
+        let urls: Vec<String> = serde_json::from_str(&urls_json.to_string()).unwrap_or_default();
+        let Some((arch, members)) = picked_members(&urls) else {
+            return;
+        };
+        let mut pass = password.to_string();
+        if pass.is_empty() {
+            pass = secret_get(&format!("archive:{}", arch.to_string_lossy()));
+        }
+        let thread = self.qt_thread();
+        let title = Message::key(MessageKey::OpExtracting)
+            .text(file_name(&arch))
+            .to_string();
+        self.spawn_op("extract", title, move |op| {
+            let stop = || {
+                op.wait_if_paused();
+                op.cancelled()
+            };
+            match extract_picked(&arch, &members, &pass, op.id, &stop) {
+                Ok((created, failed)) => {
+                    let mut o = match failed {
+                        None => Outcome::ok(Message::key(MessageKey::OutcomeExtracted).text(file_name(&arch)).to_string()),
+                        Some(e) => Outcome::err(Message::key(MessageKey::OutcomeExtractedPartly).text(file_name(&arch)).text(e).to_string()),
+                    };
+                    o.result = serde_json::json!({"created": created.iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>()});
+                    if !created.is_empty() {
+                        o.undo = Some(UndoEntry { label: Message::key(MessageKey::UndoExtract).to_string(), action: UndoAction::Create(created) });
+                    }
+                    o
+                }
+                Err(ArchiveError::NeedPassword) => {
+                    let req = serde_json::json!({"kind": "archive_members", "paths": urls, "archive": arch.to_string_lossy(), "error": !pass.is_empty()}).to_string();
+                    let _ = thread.queue(move |mut core| core.as_mut().password_required(q(&req)));
+                    Outcome::ok("")
+                }
+                Err(ArchiveError::Cancelled) => Outcome::ok(""),
+                Err(other) => Outcome::err(Message::key(MessageKey::OutcomeExtractErr).text(file_name(&arch)).text(other.to_string()).to_string()),
+            }
+        });
+    }
+
     pub fn extract(
         self: Pin<&mut Self>,
         archive_path: &QString,
@@ -5569,6 +5614,82 @@ fn extract_safely(
         // reported and can be undone.
         for e in &entries {
             place(e, &file_name(e));
+        }
+    }
+    let _ = fsops::remove_tree(&staging);
+    if let Err(e) = fsops::sync_filesystem(parent) {
+        failed.get_or_insert(
+            Message::key(MessageKey::OutcomeItemFailed)
+                .text(file_name(parent))
+                .text(e.to_string())
+                .to_string(),
+        );
+    }
+    Ok((created, failed))
+}
+
+/// The archive and member paths behind `archive://` URLs from one listing.
+fn picked_members(urls: &[String]) -> Option<(PathBuf, Vec<String>)> {
+    let mut picked = urls
+        .iter()
+        .filter_map(|u| u.strip_prefix(crate::pane::ARCHIVE_SCHEME))
+        .map(crate::pane::split_archive_url)
+        .filter(|(_, member)| !member.is_empty())
+        .peekable();
+    let archive = picked.peek()?.0.clone();
+    let members = picked
+        .filter(|(file, _)| *file == archive)
+        .map(|(_, member)| member)
+        .collect();
+    Some((archive, members))
+}
+
+/// Extracts `members` next to the archive, each under its own name, without
+/// the folders that led to it. The archive is left as it is.
+fn extract_picked(
+    arch: &Path,
+    members: &[String],
+    pass: &str,
+    tag: u64,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(Vec<PathBuf>, Option<String>), ArchiveError> {
+    // Nothing may name a place outside the staging folder.
+    let relative = members
+        .iter()
+        .map(|m| crate::zipfile::safe_relative(m))
+        .collect::<Result<Vec<_>, _>>()?;
+    let parent = arch.parent().unwrap_or(Path::new("/"));
+    let staging = parent.join(format!(".loaf-extract-{}-{}", std::process::id(), tag));
+    let result = archive::extract_members(arch, members, &staging, pass, cancelled);
+    let inside = std::fs::canonicalize(&staging);
+    let (Ok(()), Ok(inside)) = (&result, inside) else {
+        let _ = fsops::remove_tree(&staging);
+        return Err(result
+            .err()
+            .unwrap_or_else(|| ArchiveError::Failed(file_name(&staging))));
+    };
+    let mut created = Vec::new();
+    let mut failed = None;
+    for rel in relative {
+        let from = staging.join(&rel);
+        let name = file_name(&from);
+        // A link in the archive must not lead the move to a file elsewhere.
+        let placed = from
+            .parent()
+            .and_then(|p| std::fs::canonicalize(p).ok())
+            .filter(|p| p.starts_with(&inside))
+            .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))
+            .and_then(|_| fsops::place_unique(&from, parent, &name));
+        match placed {
+            Ok(to) => created.push(to),
+            Err(e) => {
+                failed.get_or_insert(
+                    Message::key(MessageKey::OutcomeItemFailed)
+                        .text(name)
+                        .text(e.to_string())
+                        .to_string(),
+                );
+            }
         }
     }
     let _ = fsops::remove_tree(&staging);
@@ -6852,5 +6973,41 @@ mod tests {
         assert!(classify_pkexec_exit(Some(127)).is_some());
         assert!(classify_pkexec_exit(Some(1)).is_some());
         assert!(classify_pkexec_exit(None).is_some());
+    }
+}
+
+#[cfg(test)]
+mod picked_tests {
+    use super::*;
+
+    #[test]
+    fn extracts_only_what_was_picked_without_its_folders() {
+        let d = std::env::temp_dir().join(format!("loaf-picked-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("src/top/sub")).unwrap();
+        for name in ["a", "b", "sub/c"] {
+            std::fs::write(d.join("src/top").join(name), name).unwrap();
+        }
+        std::fs::write(d.join("a"), "taken").unwrap();
+        // zip is read by Loaf, tar.gz by the tar tool.
+        for fmt in ["zip", "tar.gz"] {
+            let arch = d.join(format!("x.{fmt}"));
+            archive::compress(&arch, &[d.join("src/top")], fmt, "", &|| false).unwrap();
+            let url = |m: &str| format!("archive://{}#{m}", arch.display());
+            let (file, members) = picked_members(&[url("top/a"), url("top/sub")]).unwrap();
+            assert_eq!(file, arch);
+            let (created, failed) = extract_picked(&file, &members, "", 1, &|| false).unwrap();
+            assert_eq!(failed, None, "{fmt}");
+            assert_eq!(created.len(), 2);
+            assert_eq!(std::fs::read(&created[0]).unwrap(), b"a");
+            assert_eq!(std::fs::read(created[1].join("c")).unwrap(), b"sub/c");
+            assert!(!d.join("b").exists() && !d.join("top").exists());
+            assert_eq!(std::fs::read(d.join("a")).unwrap(), b"taken");
+            assert!(arch.exists());
+            for path in created {
+                fsops::remove_tree(&path).unwrap();
+            }
+        }
+        std::fs::remove_dir_all(&d).unwrap();
     }
 }

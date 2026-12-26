@@ -336,7 +336,7 @@ fn read_error(e: ZipError) -> ArchiveError {
 pub fn extract(
     archive: &Path,
     target: &Path,
-    member: Option<&str>,
+    members: Option<&[String]>,
     password: &str,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(), ArchiveError> {
@@ -344,13 +344,15 @@ pub fn extract(
     let mut wanted = infos(&mut zip)?;
     wanted.retain(|i| {
         !i.member.is_empty()
-            && member.is_none_or(|m| {
-                i.member
-                    .strip_prefix(m)
-                    .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+            && members.is_none_or(|list| {
+                list.iter().any(|m| {
+                    i.member
+                        .strip_prefix(m.as_str())
+                        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+                })
             })
     });
-    if member.is_some() && wanted.is_empty() {
+    if members.is_some() && wanted.is_empty() {
         return Err(failed(Message::key(MessageKey::ArchiveErrorNotFound)));
     }
     // Ask for the password before anything is written.
@@ -522,10 +524,13 @@ mod tests {
         assert!(out.join("demo/empty").is_dir());
 
         let one = d.join("one");
-        extract(&arch, &one, Some("demo/run.sh"), "", &|| false).unwrap();
+        extract(&arch, &one, Some(&["demo/run.sh".to_string()]), "", &|| {
+            false
+        })
+        .unwrap();
         assert!(one.join("demo/run.sh").is_file());
         assert!(!one.join("demo/link").exists());
-        assert!(extract(&arch, &one, Some("demo/nope"), "", &|| false).is_err());
+        assert!(extract(&arch, &one, Some(&["demo/nope".to_string()]), "", &|| false).is_err());
         fs::remove_dir_all(&d).unwrap();
     }
 

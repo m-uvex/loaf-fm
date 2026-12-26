@@ -4117,6 +4117,8 @@ ApplicationWindow {
             });
         }
         m.push({ text: qsTr("Open"), icon: "arrow-square-out", itemKey: "open", action: function() { pane.openSelected(); } });
+        if (inArchive)
+            m.push({ text: qsTr("Extract Selected"), icon: "archive", itemKey: "extract", action: function() { core.extract_selected(JSON.stringify(paths), ""); } });
         if (item.is_dir && !inArchive)
             m.push({ text: qsTr("Open in New Tab"), icon: "tabs", itemKey: "new_tab", action: function() { for (var i = 0; i < paths.length; ++i) window.newTab(paths[i]); } });
         if ((kind === "search" || kind === "recent" || kind === "starred") && item.parent_path)
@@ -5252,6 +5254,8 @@ ApplicationWindow {
                 core.compress(JSON.stringify(r.paths), r.format, pw);
             else if (r.kind === "archive")
                 core.extract(r.archive, r.into_subfolder, pw);
+            else if (r.kind === "archive_members")
+                core.extract_selected(JSON.stringify(r.paths), pw);
             else if (r.kind === "luks")
                 core.unlock_drive(r.device, pw, rememberBox.checked);
             else if (r.kind === "network" || r.kind === "smb")

@@ -649,22 +649,42 @@ pub fn extract_member(
     target_dir: &Path,
     password: &str,
 ) -> Result<PathBuf, ArchiveError> {
-    let never = || false;
+    extract_members(
+        archive,
+        &[member.to_string()],
+        target_dir,
+        password,
+        &|| false,
+    )?;
+    Ok(target_dir.join(member))
+}
+
+/// Extracts the given members (files or folders) into `target_dir`, keeping
+/// their paths inside the archive.
+pub fn extract_members(
+    archive: &Path,
+    members: &[String],
+    target_dir: &Path,
+    password: &str,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(), ArchiveError> {
     let kind = kind_of(archive).ok_or_else(|| {
         ArchiveError::Failed(Message::key(MessageKey::ArchiveErrorNotArchive).to_string())
     })?;
     if kind == Kind::Zip && zipfile::can_read(archive) {
-        zipfile::extract(archive, target_dir, Some(member), password, &never)?;
-        return Ok(target_dir.join(member));
+        return zipfile::extract(archive, target_dir, Some(members), password, cancelled);
     }
     fs::create_dir_all(target_dir).map_err(|e| ArchiveError::Failed(e.to_string()))?;
     let (ok, text) = match kind {
         Kind::Tar | Kind::TarGz | Kind::TarXz | Kind::TarBz2 | Kind::TarZst => {
             let tar = which("tar").ok_or(ArchiveError::MissingTool("tar"))?;
             // Members may have been stored with or without a leading "./".
-            let try_names = [member.to_string(), format!("./{}", member)];
+            let try_names = [
+                members.to_vec(),
+                members.iter().map(|m| format!("./{}", m)).collect(),
+            ];
             let mut last = (false, String::new());
-            for name in try_names {
+            for names in try_names {
                 let mut cmd = Command::new(&tar);
                 if kind == Kind::TarZst {
                     cmd.arg("--zstd");
@@ -675,8 +695,8 @@ pub fn extract_member(
                     .arg(target_dir)
                     .arg("--no-same-owner")
                     .arg("--")
-                    .arg(&name);
-                last = run(cmd, None, &never)?;
+                    .args(&names);
+                last = run(cmd, None, cancelled)?;
                 if last.0 {
                     break;
                 }
@@ -693,8 +713,8 @@ pub fn extract_member(
             } else {
                 Some(format!("{}\n", password))
             };
-            cmd.arg("--").arg(archive).arg(member);
-            run(cmd, stdin, &never)?
+            cmd.arg("--").arg(archive).args(members);
+            run(cmd, stdin, cancelled)?
         }
     };
     if !ok {
@@ -703,9 +723,11 @@ pub fn extract_member(
         }
         return Err(ArchiveError::Failed(last_error_line(&text)));
     }
-    let out = target_dir.join(member);
-    if fs::symlink_metadata(&out).is_ok() {
-        Ok(out)
+    let found = members
+        .iter()
+        .all(|m| fs::symlink_metadata(target_dir.join(m)).is_ok());
+    if found {
+        Ok(())
     } else {
         Err(ArchiveError::Failed(
             Message::key(MessageKey::ArchiveErrorNotFound).to_string(),
