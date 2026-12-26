@@ -39,12 +39,6 @@ LoafDialog {
             return allNames;
         return allNames.filter(function (n) { return n.indexOf(f) >= 0; });
     }
-    readonly property var swatches: [
-        "", theme.primary, theme.secondaryContainerFg, theme.tertiaryContainer,
-        "#e5484d", "#f76b15", "#ffc53d", "#46a758", "#12a594", "#0090ff",
-        "#6e56cf", "#d6409f", "#8d8d8d"
-    ]
-
     function loadNames() {
         if (usesGlyphs) {
             theme.allIconWeights = true;
@@ -267,41 +261,33 @@ LoafDialog {
                     LoafIcon { name: "line-segment"; size: 16; weight: "bold"; color: theme.textMuted }
                 }
 
-                GridLayout {
+                RowLayout {
                     Layout.fillWidth: true
-                    columns: 7
-                    rowSpacing: 8
-                    columnSpacing: 8
-                    Repeater {
-                        model: picker.swatches
-                        delegate: Rectangle {
-                            id: swatch
-                            required property string modelData
-                            readonly property bool current: picker.colorValue === modelData
-                            Layout.preferredWidth: 26
-                            Layout.preferredHeight: 26
-                            radius: current ? theme.scaledRadius(8) : 13
-                            color: modelData.length > 0 ? modelData : theme.surfaceContainerHighest
-                            border.width: current ? 2 : 1
-                            border.color: current ? theme.textMain : theme.outlineAlpha(theme.outlineVariant)
-                            scale: swatchMouse.pressed ? 0.9 : (swatchMouse.containsMouse ? 1.12 : 1.0)
-                            Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                            LoafIcon {
-                                anchors.centerIn: parent
-                                visible: swatch.current || swatch.modelData.length === 0
-                                name: swatch.modelData.length === 0 ? "prohibit" : "check"
-                                size: 14
-                                color: swatch.modelData.length === 0 ? theme.textMuted : theme.onColor(swatch.modelData)
-                            }
-                            MouseArea {
-                                id: swatchMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: picker.colorValue = swatch.modelData
-                            }
+                    spacing: 8
+
+                    Rectangle {
+                        Layout.preferredWidth: 30
+                        Layout.preferredHeight: 30
+                        radius: picker.colorValue.length > 0 ? theme.scaledRadius(8) : 15
+                        color: picker.colorValue.length > 0 ? picker.colorValue : theme.surfaceContainerHighest
+                        border.width: 1
+                        border.color: theme.outlineAlpha(theme.outlineVariant)
+
+                        LoafIcon {
+                            anchors.centerIn: parent
+                            visible: picker.colorValue.length === 0
+                            name: "drop"
+                            size: 14
+                            color: theme.textMuted
                         }
+                    }
+
+                    LoafButton {
+                        Layout.fillWidth: true
+                        text: qsTr("Color")
+                        icon: "eyedropper"
+                        variant: "tonal"
+                        onClicked: colorPicker.openWith(picker.colorValue, true)
                     }
                 }
             }
@@ -427,5 +413,11 @@ LoafDialog {
                 }
             }
         }
+    }
+
+    // Per-icon color picker. "" means no tint (theme default).
+    LoafColorPicker {
+        id: colorPicker
+        onAccepted: function(hex) { picker.colorValue = hex; }
     }
 }

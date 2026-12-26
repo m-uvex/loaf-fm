@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Dialogs
 import QtQuick.Layouts
 import app.loaf
 
@@ -290,18 +289,8 @@ ColumnLayout {
                     text: qsTr("Pick color")
                     icon: "eyedropper"
                     variant: "tonal"
-                    onClicked: accentColorDialog.open()
+                    onClicked: accentColorPicker.openWith(theme.customAccentColor)
                 }
-            }
-        }
-
-        ColorDialog {
-            id: accentColorDialog
-            title: qsTr("Choose accent color")
-            selectedColor: theme.customAccentColor
-            onAccepted: {
-                theme.customAccentColor = selectedColor.toString();
-                theme.accentName = "custom";
             }
         }
 
@@ -603,17 +592,29 @@ ColumnLayout {
                         cursorShape: Qt.PointingHandCursor
                         onEntered: if (typeof tooltip !== "undefined") tooltip.show(customIconMouse, qsTr("Custom color"))
                         onExited: if (typeof tooltip !== "undefined") tooltip.hide(customIconMouse)
-                        onClicked: iconColorDialog.open()
+                        onClicked: iconColorPicker.openWith(theme.iconColor.indexOf("#") === 0 ? theme.iconColor : theme.primary)
                     }
                 }
-
-                ColorDialog {
-                    id: iconColorDialog
-                    title: qsTr("Choose icon color")
-                    selectedColor: theme.iconColor.indexOf("#") === 0 ? theme.iconColor : theme.primary
-                    onAccepted: theme.iconColor = selectedColor.toString()
-                }
             }
+        }
+    }
+
+    // Shared color picker for the custom accent and the custom icon tint.
+    LoafColorPicker {
+        id: accentColorPicker
+        onAccepted: function(hex) {
+            if (hex.length === 0)
+                return;
+            theme.customAccentColor = hex;
+            theme.accentName = "custom";
+        }
+    }
+
+    LoafColorPicker {
+        id: iconColorPicker
+        onAccepted: function(hex) {
+            if (hex.length > 0)
+                theme.iconColor = hex;
         }
     }
 
