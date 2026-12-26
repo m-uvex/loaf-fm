@@ -19,6 +19,7 @@ LoafDialog {
     property string typeKey: ""
     property bool allowThumbnail: false
     property bool thumbnailSelected: false
+    property bool pcMode: false
     signal changed()
 
     readonly property bool usesGlyphs: theme.iconSource === "phosphor"
@@ -61,7 +62,25 @@ LoafDialog {
         weightIndex = Math.max(0, weights.indexOf(w === "fill" || w === "duotone" ? "regular" : w));
     }
 
+    // The icon of this computer, kept under its own setting.
+    function showForPc(spec) {
+        pcMode = true;
+        typeMode = false;
+        typeKey = "";
+        allowThumbnail = false;
+        thumbnailSelected = false;
+        path = "";
+        fallbackIcon = core.device_type === "laptop" ? "laptop" : "desktop";
+        fallbackSystemIcon = "computer";
+        filter = "";
+        applySpec(spec);
+        loadNames();
+        open();
+        search.forceActiveFocus();
+    }
+
     function showFor(itemPath, info) {
+        pcMode = false;
         typeMode = false;
         typeKey = "";
         allowThumbnail = false;
@@ -78,6 +97,7 @@ LoafDialog {
     }
 
     function showForType(key, label, info, canThumb) {
+        pcMode = false;
         typeMode = true;
         typeKey = key;
         allowThumbnail = !!canThumb;
@@ -96,7 +116,14 @@ LoafDialog {
 
     function apply() {
         var err = "";
-        if (typeMode) {
+        if (pcMode) {
+            err = core.set_pc_custom_icon(selected.length === 0 ? "" : JSON.stringify({
+                kind: usesGlyphs ? "glyph" : "theme",
+                name: selected,
+                color: usesGlyphs ? colorValue : "",
+                weight: usesGlyphs ? weight : ""
+            }));
+        } else if (typeMode) {
             if (thumbnailSelected) {
                 err = core.set_file_type_icon(typeKey, "thumbnail");
             } else if (selected.length === 0) {

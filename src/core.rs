@@ -22,6 +22,9 @@ pub mod qobject {
         /// User-chosen label for the "This PC" page; empty uses the hostname.
         #[qproperty(QString, pc_name)]
         #[qproperty(QString, device_type)]
+        // Glyph shown for this computer, and the picked icon as JSON.
+        #[qproperty(QString, pc_icon)]
+        #[qproperty(QString, pc_icon_spec)]
         #[qproperty(QString, icon_theme)]
         #[qproperty(QString, drives_json)]
         #[qproperty(QString, flash_targets_json)]
@@ -151,6 +154,9 @@ pub mod qobject {
         /// Sets (or clears, with an empty string) the custom "This PC" label.
         #[qinvokable]
         fn set_pc_custom_name(self: Pin<&mut LoafCore>, name: &QString);
+        /// Sets this computer's icon from a JSON icon spec; empty resets it.
+        #[qinvokable]
+        fn set_pc_custom_icon(self: Pin<&mut LoafCore>, spec_json: &QString);
         #[qinvokable]
         fn set_language(self: Pin<&mut LoafCore>, locale: &QString);
         #[qinvokable]
@@ -903,6 +909,8 @@ pub struct CoreRust {
     hostname: QString,
     pc_name: QString,
     device_type: QString,
+    pc_icon: QString,
+    pc_icon_spec: QString,
     icon_theme: QString,
     drives_json: QString,
     flash_targets_json: QString,
@@ -977,6 +985,10 @@ impl Default for CoreRust {
             hostname: QString::from(&*theme::read_system_hostname()),
             pc_name: QString::from(&*state::get("pcName").unwrap_or_default()),
             device_type: QString::from(theme::detect_device_type()),
+            pc_icon: QString::from(&*pc_glyph(theme::detect_device_type())),
+            pc_icon_spec: QString::from(
+                &*pc_icon_spec().map(|v| v.to_string()).unwrap_or_default(),
+            ),
             icon_theme: QString::from(&*state::get_or("systemIconTheme", "hicolor")),
             drives_json: QString::from("[]"),
             flash_targets_json: QString::from("[]"),
@@ -1151,15 +1163,39 @@ fn canonical_remote_uri(uri: &str) -> String {
     )
 }
 
+/// The icon picked for this computer, if any.
+fn pc_icon_spec() -> Option<serde_json::Value> {
+    let v: serde_json::Value = serde_json::from_str(&state::get("pcIcon")?).ok()?;
+    let valid = matches!(v["kind"].as_str(), Some("glyph" | "theme"))
+        && v["name"].as_str().is_some_and(|n| !n.is_empty());
+    valid.then_some(v)
+}
+
+fn default_pc_glyph(device_type: &str) -> &'static str {
+    if device_type == "laptop" {
+        "laptop"
+    } else {
+        "desktop"
+    }
+}
+
+/// A system theme pick has no glyph, so it keeps the default one.
+fn pc_glyph(device_type: &str) -> String {
+    pc_icon_spec()
+        .filter(|v| v["kind"] == "glyph")
+        .and_then(|v| v["name"].as_str().map(String::from))
+        .unwrap_or_else(|| default_pc_glyph(device_type).into())
+}
+
 /// Every sidebar entry, with a `hidden` flag.
 fn build_places(hostname: &str, device_type: &str) -> Vec<serde_json::Value> {
     let cfg = places_config();
     let mut items: Vec<serde_json::Value> = Vec::new();
-    let pc_icon = if device_type == "laptop" {
-        "laptop"
-    } else {
-        "desktop"
-    };
+    let picked = pc_icon_spec().unwrap_or_default();
+    let pc_system_icon = picked["name"]
+        .as_str()
+        .filter(|_| picked["kind"] == "theme")
+        .unwrap_or("computer-symbolic");
     let custom_name = state::get("pcName").unwrap_or_default();
     let custom_name = custom_name.trim();
     let pc_name = if !custom_name.is_empty() {
@@ -1169,7 +1205,7 @@ fn build_places(hostname: &str, device_type: &str) -> Vec<serde_json::Value> {
     } else {
         Message::raw(hostname).to_string()
     };
-    items.push(serde_json::json!({"id": "pc", "kind": "pc", "name": pc_name, "path": "", "icon": pc_icon, "system_icon": "computer-symbolic"}));
+    items.push(serde_json::json!({"id": "pc", "kind": "pc", "name": pc_name, "path": "", "icon": pc_glyph(device_type), "system_icon": pc_system_icon, "icon_color": picked["color"].as_str().unwrap_or(""), "icon_weight": picked["weight"].as_str().unwrap_or("")}));
     items.push(serde_json::json!({"id": "recent", "kind": "recent", "name": Message::key(MessageKey::PlaceRecent).to_string(), "path": "recent:///", "icon": "clock", "system_icon": "document-open-recent-symbolic"}));
     items.push(serde_json::json!({"id": "starred", "kind": "starred", "name": Message::key(MessageKey::PlaceStarred).to_string(), "path": "starred:///", "icon": "star", "system_icon": "starred-symbolic"}));
     // Paths already shown by a built-in place, so a GTK bookmark pointing at
@@ -1591,6 +1627,15 @@ impl qobject::LoafCore {
         let name = name.to_string().trim().to_string();
         state::set("pcName", &name);
         self.as_mut().set_pc_name(q(&name));
+        self.load_places();
+    }
+
+    pub fn set_pc_custom_icon(mut self: Pin<&mut Self>, spec_json: &QString) {
+        state::set("pcIcon", &spec_json.to_string());
+        let glyph = pc_glyph(&self.device_type().to_string());
+        self.as_mut().set_pc_icon(q(&glyph));
+        let spec = pc_icon_spec().map(|v| v.to_string()).unwrap_or_default();
+        self.as_mut().set_pc_icon_spec(q(&spec));
         self.load_places();
     }
 
