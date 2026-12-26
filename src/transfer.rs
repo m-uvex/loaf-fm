@@ -410,7 +410,15 @@ mod tests {
         }
         let jobs = d.join("jobs");
         let item = || Item::new(d.join("src"), other.join("src"), false);
-        let stopped = start(&jobs, true, &other, vec![item()], &After(3.into()), &mut drop_replaced).unwrap();
+        let stopped = start(
+            &jobs,
+            true,
+            &other,
+            vec![item()],
+            &After(3.into()),
+            &mut drop_replaced,
+        )
+        .unwrap();
         assert!(!stopped.items[0].done);
         assert!(d.join("src/a").exists() && d.join("src/sub/b").exists());
         assert_eq!(
@@ -419,7 +427,15 @@ mod tests {
             "nothing half made"
         );
 
-        let run = start(&jobs, true, &other, vec![item()], &Silent, &mut drop_replaced).unwrap();
+        let run = start(
+            &jobs,
+            true,
+            &other,
+            vec![item()],
+            &Silent,
+            &mut drop_replaced,
+        )
+        .unwrap();
         assert!(run.errors.is_empty() && run.items[0].done);
         assert!(!d.join("src").exists());
         assert_eq!(fs::read(other.join("src/sub/b")).unwrap(), b"second");
@@ -434,10 +450,26 @@ mod tests {
         let jobs = d.join("jobs");
         fs::write(d.join("dest/a"), b"old").unwrap();
         let item = || Item::new(d.join("src/a"), d.join("dest/a"), true);
-        let stopped = start(&jobs, true, &d.join("dest"), vec![item()], &After(0.into()), &mut drop_replaced).unwrap();
+        let stopped = start(
+            &jobs,
+            true,
+            &d.join("dest"),
+            vec![item()],
+            &After(0.into()),
+            &mut drop_replaced,
+        )
+        .unwrap();
         assert!(!stopped.items[0].done);
         assert_eq!(fs::read(d.join("dest/a")).unwrap(), b"old");
-        let run = start(&jobs, true, &d.join("dest"), vec![item()], &Silent, &mut drop_replaced).unwrap();
+        let run = start(
+            &jobs,
+            true,
+            &d.join("dest"),
+            vec![item()],
+            &Silent,
+            &mut drop_replaced,
+        )
+        .unwrap();
         assert!(run.errors.is_empty());
         assert_eq!(fs::read(d.join("dest/a")).unwrap(), b"first");
         assert!(!d.join("src/a").exists());
