@@ -85,7 +85,7 @@ ApplicationWindow {
 
         function liveSnapshot(eng) {
             return {
-                view: eng.view_mode, zoom: theme.zoomIndex,
+                view: eng.view_mode, zoom: window.paneFor(eng).paneZoomIndex,
                 sort: eng.sort_by, sortAsc: eng.sort_ascending,
                 group: eng.group_by, groupAsc: eng.group_ascending,
                 folders: eng.folder_position, hidden: eng.show_hidden
@@ -122,7 +122,7 @@ ApplicationWindow {
             return (e && e.mode === "dir") ? e.prefs : universal;
         }
 
-        function applyTo(eng, p, withZoom) {
+        function applyTo(eng, p) {
             if (!eng || !p)
                 return;
             if (eng.view_mode !== p.view) {
@@ -137,8 +137,14 @@ ApplicationWindow {
                 eng.set_group(p.group, p.groupAsc);
             if (eng.folder_position !== p.folders)
                 eng.change_folder_position(p.folders);
-            if (withZoom && theme.zoomIndex !== p.zoom)
-                theme.zoomIndex = p.zoom;
+            var target = window.paneFor(eng);
+            if (target.paneZoomIndex !== p.zoom) {
+                // The left pane follows the app-wide default; the right one keeps its own.
+                if (target === pane0)
+                    theme.zoomIndex = p.zoom;
+                else
+                    target.paneZoomIndex = p.zoom;
+            }
             if (eng.show_hidden !== p.hidden)
                 eng.toggle_show_hidden();
         }
@@ -155,7 +161,7 @@ ApplicationWindow {
             } else if (!dirs[eng.current_path] && eng.is_home_games()) {
                 p = Object.assign({}, p, { view: "bookshelf", transient: true });
             }
-            applyTo(eng, p, eng === window.engine);
+            applyTo(eng, p);
             if (eng === window.engine)
                 refreshMode();
         }
@@ -241,7 +247,7 @@ ApplicationWindow {
 
         function setView(v) { set("view", v); }
         function setZoom(i) { set("zoom", Math.max(0, Math.min(theme.zoomLevels.length - 1, Math.round(i)))); }
-        function zoom(dir) { setZoom(theme.zoomIndex + dir); }
+        function zoom(dir) { setZoom(window.activePane.paneZoomIndex + dir); }
         function toggleView() {
             var cur = window.engine.view_mode;
             var next = cur === "grid" ? "list"
@@ -1735,13 +1741,29 @@ ApplicationWindow {
         activePane = pane1Loader.item;
     }
 
+    function paneFor(eng) {
+        return pane1Loader.item && eng === pane1Loader.item.engine ? pane1Loader.item : pane0;
+    }
+
+    // side 0 is the left pane. Closing it moves the right one's folder over.
+    function closePane(side) {
+        if (!splitView || window.activeView !== "files")
+            return;
+        if (side === 0 && pane1Loader.item) {
+            pane0.clearSelection();
+            pane0.renamingPath = "";
+            pane0.engine.restore_state(pane1Loader.item.engine.get_state());
+        }
+        activePane = pane0;
+        splitView = false;
+        splitSeedPath = "";
+    }
+
     function toggleSplit(seedPath) {
         if (window.activeView !== "files")
             return;
         if (splitView) {
-            activePane = pane0;
-            splitView = false;
-            splitSeedPath = "";
+            closePane(activePane === pane0 ? 1 : 0);
             return;
         }
         splitSeedPath = (typeof seedPath === "string" && seedPath.length > 0)
@@ -2049,6 +2071,47 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("newWindow"); onActivated: core.open_new_window((engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "") }
     Shortcut { sequence: theme.shortcutFor("newFolder"); enabled: !window.anyModalOpen; onActivated: window.startNewFolder() }
     Shortcut { sequence: theme.shortcutFor("toggleSplit"); onActivated: window.toggleSplit() }
+    Shortcut { sequence: theme.shortcutFor("closePaneLeft"); enabled: window.splitView; onActivated: window.closePane(0) }
+    Shortcut { sequence: theme.shortcutFor("closePaneRight"); enabled: window.splitView; onActivated: window.closePane(1) }
+
+    // Two-finger gestures, set up under Settings > Shortcuts.
+    readonly property bool gesturesLive: !anyModalOpen && (activeView === "files" || activeView === "pc" || activeView === "device")
+        && !(quickLook && quickLook.visible && quickLook.pointerInside)
+    GestureRecognizer {
+        id: gestures
+        onSwiped: function(direction) {
+            // A view that scrolls sideways keeps the swipe for itself.
+            if (window.activeView === "files" && window.activePane.scrollsSideways)
+                return;
+            if (theme.gestureSwipe === "history") {
+                if (direction > 0)
+                    window.goBack();
+                else if (engine.can_go_forward && !window.isAuxView)
+                    engine.go_forward();
+            } else if (theme.gestureSwipe === "tabs" && window.tabs.length > 1) {
+                window.switchTab((window.currentTab + window.tabs.length - direction) % window.tabs.length);
+            }
+        }
+        onCircled: if (theme.gestureCircle === "reload") window.refreshCurrentView()
+    }
+    // Stands in for a lifted finger when the platform sends no end phase.
+    Timer { id: gestureIdle; interval: 200; onTriggered: gestures.end() }
+    Connections {
+        target: nativeBridge
+        function onTouchpadScroll(dx, dy, phase) {
+            if (!window.gesturesLive || phase === Qt.ScrollMomentum)
+                return;
+            if (phase === Qt.ScrollBegin)
+                gestures.begin();
+            if (phase === Qt.ScrollEnd) {
+                gestureIdle.stop();
+                gestures.end();
+                return;
+            }
+            gestures.feed(dx, dy);
+            gestureIdle.restart();
+        }
+    }
     Shortcut { sequence: theme.shortcutFor("toggleSidebar"); onActivated: sidebar.expanded = !sidebar.expanded }
     Shortcut { sequences: [theme.shortcutFor("zoomIn"), "Ctrl++", StandardKey.ZoomIn]; enabled: window.activeView !== "file"; onActivated: quickLook && quickLook.visible && quickLook.zoomable ? quickLook.zoomBy(1.25) : viewPrefs.zoom(1) }
     Shortcut { sequences: [theme.shortcutFor("zoomOut"), StandardKey.ZoomOut]; enabled: window.activeView !== "file"; onActivated: quickLook && quickLook.visible && quickLook.zoomable ? quickLook.zoomBy(0.8) : viewPrefs.zoom(-1) }
@@ -3204,140 +3267,39 @@ ApplicationWindow {
                 Layout.row: 0
                 Layout.column: window.topBarLayout.columns.view
                 Layout.preferredHeight: 42
-                Layout.preferredWidth: 42 + 1 + viewTextRow.implicitWidth + 20
-                Layout.minimumWidth: 42 + 1 + viewTextRow.implicitWidth + 20
+                Layout.preferredWidth: viewBtnRow.implicitWidth + 8
+                Layout.minimumWidth: Layout.preferredWidth
                 radius: theme.pillRadius(width, height)
                 color: theme.backdropSurface(theme.surfaceContainer)
-                readonly property bool ringed: nativeBridge.keyboardNav && (viewIconBtn.activeFocus || viewTextView.activeFocus)
-                border.width: ringed ? 2 : 1
-                border.color: ringed
-                    ? theme.primary
-                    : theme.outlineAlpha(theme.outlineVariant)
-                clip: true
+                border.width: 1
+                border.color: theme.outlineAlpha(theme.outlineVariant)
 
                 RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    spacing: 0
+                    id: viewBtnRow
+                    anchors.centerIn: parent
+                    spacing: 2
 
-                    Rectangle {
-                        id: viewIconBtn
-                        Layout.fillHeight: true
-                        Layout.preferredWidth: 42
-                        Layout.minimumWidth: 42
-                        color: "transparent"
+                    TopIconButton {
+                        iconName: engine.view_mode === "list" ? "list" : (engine.view_mode === "bookshelf" ? "books" : "squares-four")
+                        accessibleName: qsTr("Toggle view mode")
                         activeFocusOnTab: true
-                        Accessible.role: Accessible.Button
-                        Accessible.name: qsTr("Toggle view mode")
-                        Accessible.onPressAction: viewIconBtn.toggleView()
-                        Keys.onReturnPressed: viewIconBtn.toggleView()
-                        Keys.onEnterPressed: viewIconBtn.toggleView()
-                        Keys.onSpacePressed: function(event) { viewIconBtn.toggleView(); event.accepted = true; }
-
-                        function toggleView() {
-                            viewPrefs.toggleView();
-                        }
-
-                        SideRoundedRect {
-                            anchors.fill: parent
-                            leftRadius: theme.pillRadius(width, height)
-                            rightRadius: Math.min(height / 2, theme.radiusS)
-                            color: viewIconArea.containsMouse || viewIconArea.pressed
-                                ? theme.secondaryContainer
-                                : "transparent"
-                        }
-
-                        LoafIcon {
-                            anchors.centerIn: parent
-                            name: engine.view_mode === "list" ? "list" : (engine.view_mode === "bookshelf" ? "books" : "squares-four")
-                            size: 16
-                            color: viewIconArea.containsMouse || viewIconArea.pressed
-                                ? theme.secondaryContainerFg
-                                : theme.primary
-                        }
-
-                        MouseArea {
-                            id: viewIconArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onEntered: if (typeof tooltip !== "undefined") tooltip.show(viewIconBtn, viewIconBtn.accessibleName)
-                            onExited: if (typeof tooltip !== "undefined") tooltip.hide(viewIconBtn)
-                            onClicked: viewIconBtn.toggleView()
-                        }
+                        Keys.onSpacePressed: clicked()
+                        Keys.onReturnPressed: clicked()
+                        Keys.onEnterPressed: clicked()
+                        onClicked: viewPrefs.toggleView()
                     }
-
-                    Rectangle {
-                        id: viewSeam
-                        Layout.fillHeight: true
-                        Layout.preferredWidth: 1
-                        color: theme.outlineAlpha(theme.outlineVariant)
-                    }
-
-                    Rectangle {
+                    LoafButton {
                         id: viewTextView
-                        Layout.fillHeight: true
-                        Layout.preferredWidth: viewTextRow.implicitWidth + 20
-                        Layout.minimumWidth: viewTextRow.implicitWidth + 20
-                        color: "transparent"
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.Button
-                        Accessible.name: qsTr("View options")
-                        Accessible.onPressAction: viewTextView.toggleMenu()
-                        Keys.onReturnPressed: viewTextView.toggleMenu()
-                        Keys.onEnterPressed: viewTextView.toggleMenu()
-                        Keys.onSpacePressed: function(event) { viewTextView.toggleMenu(); event.accepted = true; }
-
                         readonly property bool viewMenuOpen: !!(viewMenuLoader.item && viewMenuLoader.item.visible)
-
-                        function toggleMenu() {
+                        text: window.width >= 900 ? qsTr("View") : ""
+                        icon: "caret-down"
+                        variant: viewMenuOpen ? "tonal" : "text"
+                        accessibleName: qsTr("View options")
+                        onClicked: {
                             if (viewMenuOpen)
                                 viewMenuLoader.item.close();
                             else
                                 window.openLazy(viewMenuLoader, "openViewMenu", []);
-                        }
-
-                        SideRoundedRect {
-                            anchors.fill: parent
-                            leftRadius: Math.min(height / 2, theme.radiusS)
-                            rightRadius: theme.pillRadius(width, height)
-                            color: viewTextArea.containsMouse || viewTextArea.pressed || viewTextView.viewMenuOpen
-                                ? theme.secondaryContainer
-                                : "transparent"
-                        }
-
-                        RowLayout {
-                            id: viewTextRow
-                            anchors.centerIn: parent
-                            spacing: 6
-                            Text {
-                                visible: window.width >= 900
-                                text: qsTr("View")
-                                font.pixelSize: theme.fs(12)
-                                font.bold: true
-                                color: viewTextArea.containsMouse || viewTextArea.pressed || viewTextView.viewMenuOpen
-                                    ? theme.secondaryContainerFg
-                                    : theme.textMain
-                            }
-                            LoafIcon {
-                                name: "caret-down"
-                                size: 11
-                                color: viewTextArea.containsMouse || viewTextArea.pressed || viewTextView.viewMenuOpen
-                                    ? theme.secondaryContainerFg
-                                    : theme.outline
-                                rotation: viewTextView.viewMenuOpen ? 180 : 0
-                                Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: 160 } }
-                            }
-                        }
-
-                        MouseArea {
-                            id: viewTextArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onEntered: if (typeof tooltip !== "undefined") tooltip.show(viewTextView, viewTextView.accessibleName)
-                            onExited: if (typeof tooltip !== "undefined") tooltip.hide(viewTextView)
-                            onClicked: viewTextView.toggleMenu()
                         }
                     }
                 }
@@ -3941,6 +3903,8 @@ ApplicationWindow {
                                 isActive: window.activePane === pane0
                                 Keys.forwardTo: [globalKeyHandler]
                                 onActivated: window.setActivePane(pane0)
+                                showCloseButton: window.splitView
+                                onCloseRequested: window.closePane(0)
                                 opacity: window.splitView && !isActive ? 0.90 : 1.0
                             }
                         }
@@ -3991,6 +3955,10 @@ ApplicationWindow {
                                     isActive: window.activePane === pane1
                                     Keys.forwardTo: [globalKeyHandler]
                                     onActivated: window.setActivePane(pane1)
+                                    showCloseButton: window.splitView
+                                    onCloseRequested: window.closePane(1)
+                                    // Breaks the binding to the app-wide default.
+                                    Component.onCompleted: paneZoomIndex = paneZoomIndex
                                     opacity: !isActive ? 0.90 : 1.0
                                 }
                             }
@@ -5388,7 +5356,7 @@ ApplicationWindow {
             if (engine.offers_bookshelf())
                 m.push({ text: qsTr("Bookshelf"), icon: "books", checkable: true, checked: engine.view_mode === "bookshelf", action: function() { viewPrefs.setView("bookshelf"); } });
             m.push({ text: qsTr("Icon Size"), icon: "magnifying-glass", separatorBefore: true, submenu: theme.zoomLevels.map(function(z, i) {
-                return { text: Math.round(z * 100) + "%", checkable: true, checked: theme.zoomIndex === i, action: function() { viewPrefs.setZoom(i); } };
+                return { text: Math.round(z * 100) + "%", checkable: true, checked: window.activePane.paneZoomIndex === i, action: function() { viewPrefs.setZoom(i); } };
             }) });
             m.push({ text: qsTr("Folders"), icon: "folder", separatorBefore: true, submenu: ["first", "last", "mixed"].map(function(v) {
                 var label = v === "first" ? qsTr("Folders First") : (v === "last" ? qsTr("Folders Last") : qsTr("Mixed"));

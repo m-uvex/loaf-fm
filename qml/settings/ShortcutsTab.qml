@@ -108,6 +108,8 @@ ColumnLayout {
                 { id: "prevTabAlt", label: qsTr("Previous tab (alternate)"), desc: qsTr("Secondary shortcut for the previous tab") },
                 { id: "newWindow", label: qsTr("New window"), desc: qsTr("Open a new Loaf window") },
                 { id: "toggleSplit", label: qsTr("Toggle split view"), desc: qsTr("Show or hide the second pane") },
+                { id: "closePaneLeft", label: qsTr("Close left pane"), desc: qsTr("Keep the right side of the split view") },
+                { id: "closePaneRight", label: qsTr("Close right pane"), desc: qsTr("Keep the left side of the split view") },
                 { id: "toggleSidebar", label: qsTr("Toggle sidebar"), desc: qsTr("Expand or collapse the navigation rail") },
                 { id: "viewGrid", label: qsTr("Grid view"), desc: qsTr("Switch to icon grid layout") },
                 { id: "viewList", label: qsTr("List view"), desc: qsTr("Switch to details list layout") },
@@ -270,6 +272,61 @@ ColumnLayout {
             color: theme.danger
             wrapMode: Text.Wrap
             font.pixelSize: theme.fs(11)
+        }
+    }
+
+    SettingCard {
+        visible: !searchQuery || searchQuery.trim().length === 0
+            || "trackpad touchpad gestures swipe circle pinch back forward reload zoom".indexOf(searchQuery.toLowerCase().trim()) >= 0
+        title: qsTr("Trackpad Gestures")
+        subtitle: qsTr("Two-finger gestures on a touchpad")
+        icon: "hand"
+
+        SettingRow {
+            icon: "arrows-left-right"
+            title: qsTr("Swipe left or right")
+
+            LoafSegmented {
+                options: [
+                    { value: "history", label: qsTr("History") },
+                    { value: "tabs", label: qsTr("Switch tabs") },
+                    { value: "off", label: qsTr("Off") }
+                ]
+                value: theme.gestureSwipe
+                onSelected: function(v) { theme.gestureSwipe = v; }
+            }
+        }
+
+        SettingDivider { }
+
+        SettingRow {
+            icon: "arrows-clockwise"
+            title: qsTr("Draw a circle")
+
+            LoafSegmented {
+                options: [
+                    { value: "reload", label: qsTr("Reload") },
+                    { value: "off", label: qsTr("Off") }
+                ]
+                value: theme.gestureCircle
+                onSelected: function(v) { theme.gestureCircle = v; }
+            }
+        }
+
+        SettingDivider { }
+
+        SettingRow {
+            icon: "magnifying-glass"
+            title: qsTr("Pinch")
+
+            LoafSegmented {
+                options: [
+                    { value: "zoom", label: qsTr("Icon size") },
+                    { value: "off", label: qsTr("Off") }
+                ]
+                value: theme.gesturePinch
+                onSelected: function(v) { theme.gesturePinch = v; }
+            }
         }
     }
 

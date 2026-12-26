@@ -828,6 +828,11 @@ protected:
             const bool isContinuous = !isDiscreteMouseWheel && (hasPixelDelta || (we->phase() != Qt::NoScrollPhase));
 
             if (isContinuous) {
+                QPointF fingers = we->pixelDelta().isNull() ? QPointF(we->angleDelta()) / 4.0 : QPointF(we->pixelDelta());
+                // Natural scrolling already follows the fingers.
+                if (!we->inverted())
+                    fingers = -fingers;
+                Q_EMIT m_native->touchpadScroll(fingers.x(), fingers.y(), int(we->phase()));
                 cancelAnimation();
             }
 

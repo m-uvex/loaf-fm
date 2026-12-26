@@ -125,6 +125,8 @@ Q_SIGNALS:
     void cancelScrollRequested();
     void checksumsReady(const QString &path, const QString &md5, const QString &sha256, const QString &error);
     void ctrlScroll(int delta);
+    // Two-finger touchpad scrolling, signed to follow the fingers.
+    void touchpadScroll(qreal dx, qreal dy, int phase);
     void spacePressed();
     void spaceReleased(qint64 heldDuration);
     void clipboardChanged();

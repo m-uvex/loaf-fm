@@ -124,6 +124,9 @@ Item {
     property var sidebarCollapsedSections: ({})
     property var sidebarCustomTabs: []
     property string toolbarOperations: "auto" // "auto", "always", "hidden" -- back/forward buttons
+    property string gestureSwipe: "history" // "history", "tabs", "off"
+    property string gestureCircle: "reload" // "reload", "off"
+    property string gesturePinch: "zoom" // "zoom", "off"
     property bool showNewTabButton: true
     property bool showNewWindowButton: true
     property string pathBarMode: "chips" // "chips", "text"
@@ -2837,6 +2840,12 @@ Item {
         }
         value = readSetting("hideTrashWhenEmpty");
         if (value.length > 0) hideTrashWhenEmpty = (value === "true");
+        value = readSetting("gestureSwipe");
+        if (value.length > 0) gestureSwipe = value;
+        value = readSetting("gestureCircle");
+        if (value.length > 0) gestureCircle = value;
+        value = readSetting("gesturePinch");
+        if (value.length > 0) gesturePinch = value;
         value = readSetting("toolbarOperations");
         if (value.length > 0) toolbarOperations = value;
         value = readSetting("showNewTabButton");
@@ -3191,6 +3200,9 @@ Item {
     onMenuOpacityChanged: writeSetting("menuOpacity", menuOpacity)
     onHideTrashWhenEmptyChanged: writeSetting("hideTrashWhenEmpty", hideTrashWhenEmpty)
     onToolbarOperationsChanged: writeSetting("toolbarOperations", toolbarOperations)
+    onGestureSwipeChanged: writeSetting("gestureSwipe", gestureSwipe)
+    onGestureCircleChanged: writeSetting("gestureCircle", gestureCircle)
+    onGesturePinchChanged: writeSetting("gesturePinch", gesturePinch)
     onShowNewTabButtonChanged: writeSetting("showNewTabButton", showNewTabButton ? "true" : "false")
     onShowNewWindowButtonChanged: writeSetting("showNewWindowButton", showNewWindowButton ? "true" : "false")
     onPathBarModeChanged: writeSetting("pathBarMode", pathBarMode)

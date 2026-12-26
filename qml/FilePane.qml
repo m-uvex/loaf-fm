@@ -22,13 +22,10 @@ Item {
     property bool isActive: true
     property bool closing: false
     property bool showHeader: true
-    // Which side of a split view this is (0 = left, 1 = right). The left
-    // pane (and only it, outside the picker) owns the app-wide defaults for
-    // zoom and list columns; the right pane keeps its own copy.
-    property int paneIndex: 0
-    readonly property bool ownsDefaults: paneIndex === 0 && !pickerMode
-    // Shows the per-pane close chip while the split view is open.
+    // Shows the per-pane close button while the split view is open.
     property bool showCloseButton: false
+    signal closeRequested()
+    readonly property bool scrollsSideways: paneEngine.view_mode === "list" && listView.contentWidth > listView.width + 1
     // Portal picker behavior: folders navigate, files are handed to the
     // picker through filePicked, and selection stays single when the
     // requesting app did not ask for multiple files.
@@ -1089,12 +1086,27 @@ Item {
     readonly property int discWidth: Math.round(140 * Math.sqrt(zoom))
     // Thumbnails are requested for the zoom being animated to, not every
     // step of the spring, so a zoom change loads each one once.
-    readonly property int thumbBox: Math.round(46 * theme.zoom)
+    readonly property int thumbBox: Math.round(46 * theme.zoomAt(pane.paneZoomIndex))
 
     ParallelAnimation {
         id: enterAnim
         NumberAnimation { target: stage; property: "opacity"; from: 0.25; to: 1.0; duration: 170; easing.type: Easing.OutCubic }
         NumberAnimation { target: stageShift; property: "y"; from: 10; to: 0; duration: 190; easing.type: Easing.OutCubic }
+    }
+
+    // Touchpad pinch changes the icon size.
+    PinchHandler {
+        target: null
+        enabled: theme.gesturePinch === "zoom" && !pane.pickerMode
+        property real last: 1
+        onActiveChanged: last = 1
+        onActiveScaleChanged: {
+            if (!active || (activeScale / last < 1.2 && activeScale / last > 0.83))
+                return;
+            window.setActivePane(pane);
+            window.viewPrefs.zoom(activeScale > last ? 1 : -1);
+            last = activeScale;
+        }
     }
 
     ColumnLayout {
@@ -3799,5 +3811,17 @@ Item {
         }
         Connections { target: columnPickerDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { columnPickerUnload.restart(); } }
         Timer { id: columnPickerUnload; interval: 1500; onTriggered: if (columnPickerDialogLoader.item && !columnPickerDialogLoader.item.visible) columnPickerDialogLoader.active = false }
+    }
+
+    TopIconButton {
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.margins: 10
+        z: 20
+        visible: pane.showCloseButton
+        small: true
+        iconName: "x"
+        accessibleName: qsTr("Close this pane")
+        onClicked: pane.closeRequested()
     }
 }
