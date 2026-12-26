@@ -1601,6 +1601,10 @@ impl qobject::LoafCore {
     }
 
     pub fn available_languages(&self) -> QString {
+        // Someone looking at the list wants newer languages than a daily check gives.
+        if !state::is_effective_root() {
+            crate::translations::refresh_in_background(std::time::Duration::from_secs(10 * 60));
+        }
         q(&crate::native::languages_json())
     }
 

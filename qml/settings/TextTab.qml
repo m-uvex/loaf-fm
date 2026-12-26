@@ -22,12 +22,22 @@ ColumnLayout {
 
     readonly property bool matchFontChoice: matches(qsTr("font chooser typography typeface opendyslexic dyslexic google flex sans system custom family monospace weight accessibility header heading title"))
     readonly property bool matchTextScale: matches("text size font scale scaling accessibility larger zoom")
-    readonly property bool matchLanguage: matches(qsTr("language locale translation bahasa indonesia"))
+    readonly property bool matchLanguage: matches(qsTr("language locale translation") + " "
+        + languageOptions.map(function(o) { return o.label; }).join(" "))
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
         ? ((matchFontChoice ? 1 : 0) + (matchTextScale ? 1 : 0) + (matchLanguage ? 1 : 0))
         : 0
-    readonly property var languageOptions: [{ value: "", label: qsTr("System default") }].concat(JSON.parse(core.available_languages() || "[]"))
+    property string languagesJson: core.available_languages() || "[]"
+    readonly property var languageOptions: [{ value: "", label: qsTr("System default") }].concat(JSON.parse(languagesJson))
+
+    // A download may land while this page is open.
+    Timer {
+        interval: 2000
+        repeat: true
+        running: root.visible
+        onTriggered: root.languagesJson = core.available_languages() || "[]"
+    }
 
     Layout.fillWidth: true
     spacing: 16

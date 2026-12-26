@@ -419,7 +419,7 @@ fn wanted(kind: Kind, channel: &str, name: &str) -> bool {
     }
 }
 
-fn parse_checksums(text: &str) -> HashMap<String, String> {
+pub(crate) fn parse_checksums(text: &str) -> HashMap<String, String> {
     text.lines()
         .filter_map(|line| {
             let mut parts = line.split_whitespace();
@@ -430,7 +430,7 @@ fn parse_checksums(text: &str) -> HashMap<String, String> {
         .collect()
 }
 
-fn sha256_of(path: &Path) -> Result<String, String> {
+pub(crate) fn sha256_of(path: &Path) -> Result<String, String> {
     let out = Command::new("sha256sum")
         .arg(path)
         .output()

@@ -50,6 +50,7 @@ pub mod ssh;
 pub mod state;
 pub mod syncthing;
 pub mod theme;
+pub mod translations;
 pub mod trash;
 pub mod util;
 pub mod video;
@@ -398,6 +399,9 @@ fn main() {
         if native::ffi::forward_to_running_instance(&forward_paths, forward_mode) {
             return;
         }
+    }
+    if !admin {
+        translations::refresh_in_background(std::time::Duration::from_secs(24 * 60 * 60));
     }
     let mut engine = QQmlApplicationEngine::new();
     let url = match std::env::var("LOAF_QML") {
