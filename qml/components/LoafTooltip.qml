@@ -17,9 +17,10 @@ import app.loaf
 Item {
     id: tip
 
-    // Lives at the window level so it can float above every pane and dialog.
+    // Lives in the window overlay, above every pane, dialog and popup.
     // Never eats the pointer itself: it overlays whatever is underneath.
-    z: 10000
+    parent: Overlay.overlay
+    z: 100000
     visible: opacity > 0.01
 
     opacity: shown ? 1.0 : 0.0
@@ -30,6 +31,22 @@ Item {
     property string tipText: ""
 
     readonly property bool tipsOn: typeof theme === "undefined" || !theme || theme.showTooltips
+    // Turning the setting off drops any tooltip already on screen.
+    onTipsOnChanged: if (!tipsOn) {
+        delay.stop();
+        tip.shown = false;
+    }
+
+    // A hovered control going away (dialog closed, row recycled) must not
+    // leave its tooltip floating.
+    Connections {
+        target: tip.target
+        ignoreUnknownSignals: true
+        function onDestroyed() {
+            delay.stop();
+            tip.shown = false;
+        }
+    }
 
     // The pill drives the size, so it is known synchronously -- no popup
     // open/measure/reposition round trip, which keeps the first frame exact.
@@ -42,15 +59,11 @@ Item {
     width: implicitWidth
     height: implicitHeight
 
-    // `always` shows it even with tooltips turned off, for tools whose icons
-    // alone don't explain them.
-    property bool always: false
-    function show(item, text, always) {
+    function show(item, text) {
         if (!item || !text || String(text).length === 0)
             return;
-        if (!tip.tipsOn && !always)
+        if (!tip.tipsOn)
             return;
-        tip.always = !!always;
         delay.stop();
         tip.target = item;
         tip.tipText = String(text);
@@ -95,7 +108,7 @@ Item {
         id: delay
         interval: 1000
         onTriggered: {
-            if (!tip.target || !(tip.tipsOn || tip.always))
+            if (!tip.target || !tip.tipsOn)
                 return;
             tip.place();
             tip.shown = true;

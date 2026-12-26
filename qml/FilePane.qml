@@ -1123,9 +1123,17 @@ Item {
                 Layout.maximumWidth: pane.badgeWidthLimit
                 radius: theme.pillRadius(width, height)
                 color: theme.primaryContainer
-                ToolTip.visible: selHover.hovered && selLabel.truncated
-                ToolTip.text: selLabel.text
-                HoverHandler { id: selHover }
+                HoverHandler {
+                    id: selHover
+                    onHoveredChanged: {
+                        if (typeof tooltip === "undefined")
+                            return;
+                        if (hovered && selLabel.truncated)
+                            tooltip.show(selBadge, selLabel.text);
+                        else
+                            tooltip.hide(selBadge);
+                    }
+                }
                 Accessible.role: Accessible.StaticText
                 Accessible.name: selLabel.text
                 Text {
@@ -1197,8 +1205,6 @@ Item {
                 Layout.maximumWidth: pane.badgeWidthLimit
                 radius: theme.pillRadius(width, height)
                 color: syncArea.containsMouse ? theme.surfaceContainerHighest : theme.surfaceContainerHigh
-                ToolTip.visible: syncArea.containsMouse
-                ToolTip.text: qsTr("Synced by Syncthing as “%1”").arg(pane.syncInfo.label || "")
                 Accessible.role: Accessible.Button
                 Accessible.name: pane.syncText()
                 Row {
@@ -1226,6 +1232,9 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
+                    onEntered: if (typeof tooltip !== "undefined")
+                        tooltip.show(syncBadge, qsTr("Synced by Syncthing as “%1”").arg(pane.syncInfo.label || ""))
+                    onExited: if (typeof tooltip !== "undefined") tooltip.hide(syncBadge)
                     onClicked: function(mouse) {
                         var pt = mapToItem(window.contentItem, 0, height + 4);
                         pane.openSyncMenu(pt.x, pt.y);
@@ -1262,11 +1271,20 @@ Item {
                 Layout.maximumWidth: pane.badgeWidthLimit
                 radius: theme.pillRadius(width, height)
                 color: theme.surfaceContainerHigh
-                ToolTip.visible: countHover.hovered && (paneEngine.directory_size_state === "used" || countLabel.truncated)
-                ToolTip.text: paneEngine.directory_size_state === "used"
-                    ? qsTr("Filesystem used space includes system and reserved content and does not follow filters.")
-                    : countLabel.text
-                HoverHandler { id: countHover }
+                HoverHandler {
+                    id: countHover
+                    onHoveredChanged: {
+                        if (typeof tooltip === "undefined")
+                            return;
+                        if (hovered && (paneEngine.directory_size_state === "used" || countLabel.truncated)) {
+                            tooltip.show(countBadge, paneEngine.directory_size_state === "used"
+                                ? qsTr("Filesystem used space includes system and reserved content and does not follow filters.")
+                                : countLabel.text);
+                        } else {
+                            tooltip.hide(countBadge);
+                        }
+                    }
+                }
                 Accessible.role: Accessible.StaticText
                 Accessible.name: countLabel.text
                 Text {
@@ -3022,6 +3040,7 @@ Item {
                                     }
                                 }
                                 Rectangle {
+                                    id: gitDot
                                     readonly property string letter: theme.showStatusDots ? (pane.gitFiles[row.name] || "") : ""
                                     visible: letter.length > 0 && letter !== "I"
                                     width: 10; height: 10; radius: 5
@@ -3030,9 +3049,17 @@ Item {
                                     border.width: 1.5
                                     anchors.top: parent.top
                                     anchors.right: parent.right
-                                    ToolTip.visible: gitDotHover.hovered
-                                    ToolTip.text: pane.gitBadgeTip(letter)
-                                    HoverHandler { id: gitDotHover }
+                                    HoverHandler {
+                                        id: gitDotHover
+                                        onHoveredChanged: {
+                                            if (typeof tooltip === "undefined")
+                                                return;
+                                            if (hovered)
+                                                tooltip.show(gitDot, pane.gitBadgeTip(gitDot.letter));
+                                            else
+                                                tooltip.hide(gitDot);
+                                        }
+                                    }
                                 }
                                 Rectangle {
                                     visible: row.is_symlink

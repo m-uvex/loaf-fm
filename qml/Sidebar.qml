@@ -417,6 +417,10 @@ Rectangle {
             height: 44
 
             readonly property bool isHovered: toggleMouse.containsMouse
+            readonly property string actionLabel: rail.expanded ? qsTr("Collapse sidebar") : qsTr("Expand sidebar")
+            Accessible.role: Accessible.Button
+            Accessible.name: actionLabel
+            Accessible.onPressAction: rail.expanded = !rail.expanded
 
             Rectangle {
                 x: 12
@@ -498,6 +502,9 @@ Rectangle {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onEntered: if (typeof tooltip !== "undefined")
+                    tooltip.show(headerToggleItem, headerToggleItem.actionLabel)
+                onExited: if (typeof tooltip !== "undefined") tooltip.hide(headerToggleItem)
                 onClicked: function(mouse) {
                     if (mouse.button === Qt.RightButton) {
                         var p = mapToItem(window.contentItem, mouse.x, mouse.y);
@@ -618,9 +625,13 @@ Rectangle {
                         enabled: !sectionHeader.plain
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
+                        readonly property string sectionLabel: entry.modelData.title ? entry.modelData.title + (sectionHeader.isCollapsed ? " (" + qsTr("collapsed") + ")" : "") : ""
+                        Accessible.role: Accessible.Button
+                        Accessible.name: sectionLabel
+                        Accessible.onPressAction: theme.toggleSectionCollapsed(entry.modelData.sectionKey)
                         onClicked: theme.toggleSectionCollapsed(entry.modelData.sectionKey)
                         onEntered: if (entry.modelData.title && typeof tooltip !== "undefined")
-                            tooltip.show(secMouse, entry.modelData.title + (sectionHeader.isCollapsed ? " (" + qsTr("collapsed") + ")" : ""))
+                            tooltip.show(secMouse, secMouse.sectionLabel)
                         onExited: if (typeof tooltip !== "undefined") tooltip.hide(secMouse)
                     }
 

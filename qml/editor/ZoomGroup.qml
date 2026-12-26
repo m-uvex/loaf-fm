@@ -22,7 +22,7 @@ ToolGroup {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onEntered: tooltip.show(percent, qsTr("Reset Zoom"), root.alwaysTips)
+            onEntered: tooltip.show(percent, qsTr("Reset Zoom"))
             onExited: tooltip.hide(percent)
             onClicked: root.reset()
         }

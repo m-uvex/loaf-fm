@@ -318,6 +318,7 @@ ColumnLayout {
                                 visible: theme.keybindings && theme.keybindings[modelData.id] !== undefined
                                 icon: "arrow-counter-clockwise"
                                 variant: "text"
+                                accessibleName: qsTr("Reset shortcut")
                                 onClicked: theme.resetShortcut(modelData.id)
                             }
                         }

@@ -12,9 +12,11 @@ Item {
     property string variant: "text"
     property bool checked: false
     property string accessibleName: ""
-    // Hover label shown after the shared tooltip delay; empty keeps it silent.
+    // Hover label shown after the shared tooltip delay; empty keeps it silent
+    // unless the button is icon-only, where accessibleName doubles as the label.
     property string tooltipText: ""
-    property bool alwaysTip: false
+    readonly property string effectiveTooltipText: tooltipText.length > 0
+        ? tooltipText : (iconOnly ? accessibleName : "")
     Accessible.name: accessibleName.length > 0 ? accessibleName : (text.length > 0 ? text : icon)
     Accessible.role: Accessible.Button
     Accessible.onPressAction: root.clicked()
@@ -157,8 +159,8 @@ Item {
         cursorShape: Qt.PointingHandCursor
         onEntered: {
             root.hoverEntered();
-            if (root.tooltipText.length > 0 && typeof tooltip !== "undefined")
-                tooltip.show(root, root.tooltipText, root.alwaysTip)
+            if (root.effectiveTooltipText.length > 0 && typeof tooltip !== "undefined")
+                tooltip.show(root, root.effectiveTooltipText)
         }
         onExited: {
             root.hoverExited();

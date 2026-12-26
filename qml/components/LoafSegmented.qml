@@ -200,6 +200,10 @@ Item {
                         Accessible.role: Accessible.RadioButton
                         Accessible.name: modelData && modelData.label ? modelData.label : ""
                         Accessible.checked: isCurrent
+                        Accessible.onPressAction: if (!segItem.isDisabled) {
+                            root.value = modelData.value;
+                            root.selected(modelData.value);
+                        }
 
                         MouseArea {
                             id: segMouse
