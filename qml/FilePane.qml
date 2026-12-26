@@ -463,6 +463,7 @@ Item {
             (function(col) {
                 var on = pane.visibleColumnKeys.indexOf(col.key) !== -1;
                 items.push({
+                    itemKey: "column_toggle",
                     text: col.label,
                     icon: on ? "check" : "",
                     checked: on,
@@ -471,6 +472,7 @@ Item {
             })(c);
         }
         items.push({
+            itemKey: "column_more",
             text: qsTr("More…"),
             icon: "sliders-horizontal",
             separatorBefore: true,
@@ -480,10 +482,17 @@ Item {
             }
         });
         items.push({
+            itemKey: "column_reset",
             text: qsTr("Reset Default Columns"),
             icon: "arrow-counter-clockwise",
             action: function() { pane.resetColumns(); }
         });
+        // The file picker has no menu settings.
+        if (typeof window !== "undefined" && window.menus) {
+            items = window.menus.apply(items);
+            if (items.length === 0)
+                return;
+        }
         headerColumnMenuLoader.active = true;
         if (headerColumnMenuLoader.item) {
             headerColumnMenuLoader.item.model = items;
@@ -3623,6 +3632,7 @@ Item {
         sourceComponent: Component {
             LoafMenu {
                 id: headerColumnMenu
+                contextMenu: true
                 parent: Overlay.overlay
                 model: []
                 menuMinWidth: 210

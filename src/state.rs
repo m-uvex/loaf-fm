@@ -236,6 +236,8 @@ pub const ADMIN_SETTINGS_ALLOWLIST: &[&str] = &[
     "disabledMenuItems",
     "keybindings",
     "contextMenuMode",
+    "contextMenuOrder",
+    "menuOpacity",
     "language",
 ];
 

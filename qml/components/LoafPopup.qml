@@ -13,6 +13,8 @@ Popup {
     property color surfaceColor: theme.submenuEffects ? theme.backdropSurface(theme.menuSurface) : theme.menuSurface
     property color borderColor: theme.outlineAlpha(theme.borderSubtle)
     property real surfaceRadius: theme.radiusL
+    // The filled shadow overlaps the surface and would darken a translucent backing.
+    property bool castShadow: !theme.submenuEffects || theme.effectivePanelOpacity >= 1.0
 
     // Children land in the host ColumnLayout.
     default property alias content: hostColumn.data
@@ -54,8 +56,7 @@ Popup {
             anchors.topMargin: 3
             anchors.bottomMargin: -3
             radius: popup.surfaceRadius
-            // The filled shadow overlaps the surface and would darken a translucent backing.
-            visible: !theme.submenuEffects || theme.effectivePanelOpacity >= 1.0
+            visible: popup.castShadow
             color: theme.shadow
         }
         Rectangle {

@@ -645,7 +645,12 @@ ApplicationWindow {
     function lazyVisible(loader) { return !!(loader.item && loader.item.visible); }
     function askConfirm(t, msg, action, fn) { openLazy(confirmDialogLoader, "ask", [t, msg, action, fn]); }
     function openPassword(req) { openLazy(passwordModalLoader, "openFor", [req]); }
+    // Filters and orders every right-click menu by the user's settings.
+    readonly property MenuCatalog menus: MenuCatalog {}
     function openContextMenu(items, mx, my) {
+        items = menus.apply(items);
+        if (items.length === 0)
+            return;
         contextMenuLoader.active = true;
         var m = contextMenuLoader.item;
         if (!m) return;
@@ -684,7 +689,6 @@ ApplicationWindow {
         || !!(newCustomTabPromptLoader.item && newCustomTabPromptLoader.item.visible)
         || !!(renameCustomTabPromptLoader.item && renameCustomTabPromptLoader.item.visible)
         || !!(addFolderToTabPromptLoader.item && addFolderToTabPromptLoader.item.visible)
-        || !!(customizeContextMenuDialogLoader.item && customizeContextMenuDialogLoader.item.visible)
         || window.isEditingPath
     readonly property bool gridKeyboardReady: activeView === "files" && !searchInput.activeFocus
         && !sidebar.keyboardHasFocus
@@ -4338,6 +4342,7 @@ ApplicationWindow {
 
     function appRow(app, paths, defaultId) {
         return {
+            block: "apps",
             text: app.name,
             icon: app.icon ? "" : "app-window",
             iconUrl: app.icon || "",
@@ -4356,14 +4361,14 @@ ApplicationWindow {
         openWithAsDefault = false;
         var sub = [];
         if (viewable.length > 0)
-            sub.push({ text: qsTr("Loaf"), icon: "tabs", checkable: inLoaf, checked: inLoaf,
+            sub.push({ itemKey: "open_with.loaf", text: qsTr("Loaf"), icon: "tabs", checkable: inLoaf, checked: inLoaf,
                 action: function() { window.openWithLoaf(paths, window.openWithAsDefault); } });
         var capable = (data.recommended || []).filter(notLoaf);
         for (var i = 0; i < capable.length; ++i)
             sub.push(appRow(capable[i], paths, defaultId));
-        sub.push({ text: qsTr("Other Apps…"), icon: "list", separatorBefore: sub.length > 0,
+        sub.push({ itemKey: "open_with.other", text: qsTr("Other Apps…"), icon: "list", separatorBefore: sub.length > 0,
             action: function() { window.showOpenWithDialog(paths, window.openWithAsDefault); } });
-        sub.push({ text: qsTr("Use as Default"), icon: "square", stayOpen: true, checkable: true,
+        sub.push({ itemKey: "open_with.default", text: qsTr("Use as Default"), icon: "square", stayOpen: true, checkable: true,
             checked: function() { return window.openWithAsDefault; },
             action: function() { window.openWithAsDefault = !window.openWithAsDefault; } });
         return sub;
@@ -4391,17 +4396,17 @@ ApplicationWindow {
     function compressSubmenu(paths) {
         function go(fmt) { core.compress(JSON.stringify(paths), fmt, ""); }
         var sub = [
-            { text: qsTr(".zip Archive"), icon: "file-zip", action: function() { go("zip"); } },
-            { text: qsTr("Encrypted .zip…"), icon: "lock", action: function() { window.openPassword({ kind: "compress", paths: paths, format: "zip_encrypted" }); } },
-            { text: qsTr(".tar.gz Archive"), icon: "archive", separatorBefore: true, action: function() { go("tar.gz"); } },
-            { text: qsTr(".7z Archive"), icon: "file-archive", action: function() { go("7z"); } },
-            { text: qsTr("Encrypted .7z…"), icon: "lock", action: function() { window.openPassword({ kind: "compress", paths: paths, format: "7z" }); } }
+            { itemKey: "compress.zip", text: qsTr(".zip Archive"), icon: "file-zip", action: function() { go("zip"); } },
+            { itemKey: "compress.zip_encrypted", text: qsTr("Encrypted .zip…"), icon: "lock", action: function() { window.openPassword({ kind: "compress", paths: paths, format: "zip_encrypted" }); } },
+            { itemKey: "compress.tar_gz", text: qsTr(".tar.gz Archive"), icon: "archive", separatorBefore: true, action: function() { go("tar.gz"); } },
+            { itemKey: "compress.7z", text: qsTr(".7z Archive"), icon: "file-archive", action: function() { go("7z"); } },
+            { itemKey: "compress.7z_encrypted", text: qsTr("Encrypted .7z…"), icon: "lock", action: function() { window.openPassword({ kind: "compress", paths: paths, format: "7z" }); } }
         ];
         if (theme.showAdvancedArchives) {
-            sub.push({ text: ".tar.xz", icon: "archive", separatorBefore: true, action: function() { go("tar.xz"); } });
-            sub.push({ text: ".tar.zst", icon: "archive", action: function() { go("tar.zst"); } });
-            sub.push({ text: ".tar.bz2", icon: "archive", action: function() { go("tar.bz2"); } });
-            sub.push({ text: ".cpio", icon: "package", action: function() { go("cpio"); } });
+            sub.push({ itemKey: "compress.tar_xz", text: ".tar.xz", icon: "archive", separatorBefore: true, action: function() { go("tar.xz"); } });
+            sub.push({ itemKey: "compress.tar_zst", text: ".tar.zst", icon: "archive", action: function() { go("tar.zst"); } });
+            sub.push({ itemKey: "compress.tar_bz2", text: ".tar.bz2", icon: "archive", action: function() { go("tar.bz2"); } });
+            sub.push({ itemKey: "compress.cpio", text: ".cpio", icon: "package", action: function() { go("cpio"); } });
         }
         return sub;
     }
@@ -4411,78 +4416,33 @@ ApplicationWindow {
     function copySubmenu(paths, copyFile) {
         var rows = [];
         if (copyFile)
-            rows.push({ text: qsTr("Copy File"), icon: "copy", shortcut: "Ctrl+C", action: copyFile });
-        rows.push({ text: qsTr("Copy Name"), icon: "text-aa", action: function() {
+            rows.push({ itemKey: "copy.file", text: qsTr("Copy File"), icon: "copy", action: copyFile });
+        rows.push({ itemKey: "copy.name", text: qsTr("Copy Name"), icon: "text-aa", action: function() {
             nativeBridge.setClipboardText(paths.map(function(p) {
                 return p.replace(/\/+$/, "").split("/").pop();
             }).join("\n"));
             window.toast("info", qsTr("Name copied"));
         } });
-        rows.push({ text: qsTr("Copy Path"), icon: "copy-simple", shortcut: theme.shortcutFor("copyPath"), action: function() {
+        rows.push({ itemKey: "copy.path", text: qsTr("Copy Path"), icon: "copy-simple", action: function() {
             nativeBridge.setClipboardText(paths.join("\n"));
             window.toast("info", qsTr("Path copied"));
         } });
         return rows;
     }
 
-    // Default order of the two main right-click menus; each inner list is a
-    // block with a line above it.
-    readonly property var itemMenuGroups: [
-        ["open", "new_tab", "open_containing", "quick_look", "open_with", "run", "flash", "terminal", "admin"],
-        ["cut", "copy", "paste"],
-        ["rename", "duplicate", "make_link"],
-        ["extract", "compress"],
-        ["share", "git_web", "rclone"],
-        ["star", "pin", "scripts"],
-        ["delete", "permanent_delete"],
-        ["properties"]
-    ]
-    readonly property var folderMenuGroups: [
-        ["new", "paste"],
-        ["refresh", "select_all", "select_pattern", "empty_trash"],
-        ["terminal", "open_with", "admin"],
-        ["pin", "scripts"],
-        ["properties"]
-    ]
-
-    // Orders rows by the saved order, or the default one, and draws the lines
-    // between blocks wherever the block changes.
-    function arrangeMenu(rows, groups) {
-        var order = [];
-        var group = {};
-        groups.forEach(function(keys, g) {
-            keys.forEach(function(key) { order.push(key); group[key] = g; });
-        });
-        try {
-            var saved = JSON.parse(core.get_setting("contextMenuOrder") || "[]");
-            if (saved.length > 0)
-                order = saved.concat(order.filter(function(key) { return saved.indexOf(key) === -1; }));
-        } catch (e) {}
-        function rank(row) {
-            var i = order.indexOf(row.itemKey);
-            return i === -1 ? order.length : i;
-        }
-        var out = rows.map(function(row, i) { return { row: row, at: i }; });
-        out.sort(function(a, b) { return rank(a.row) - rank(b.row) || a.at - b.at; });
-        return out.map(function(entry, i) {
-            entry.row.separatorBefore = i > 0 && group[entry.row.itemKey] !== group[out[i - 1].row.itemKey];
-            return entry.row;
-        });
-    }
-
     function openBookshelfMenu(pane, item, mx, my) {
         setActivePane(pane);
         var paths = [item.path];
         var m = [];
-        m.push({ text: qsTr("Open"), icon: item.is_dir ? "folder-open" : "arrow-square-out", action: function() { window.openItem(pane, { path: item.path, is_dir: item.is_dir, name: item.name }); } });
+        m.push({ itemKey: "open", text: qsTr("Open"), icon: item.is_dir ? "folder-open" : "arrow-square-out", action: function() { window.openItem(pane, { path: item.path, is_dir: item.is_dir, name: item.name }); } });
         if (item.launch && item.launch.target) {
-            m.push({ text: item.launch.label || qsTr("Play"), icon: "play", action: function() { core.launch_action(item.launch.kind, item.launch.target); } });
+            m.push({ itemKey: "play", text: item.launch.label || qsTr("Play"), icon: "play", action: function() { core.launch_action(item.launch.kind, item.launch.target); } });
         }
         if (item.is_dir) {
-            m.push({ text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(item.path); } });
+            m.push({ itemKey: "new_tab", text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(item.path); } });
         }
-        m.push({ text: qsTr("Copy"), icon: "copy", separatorBefore: true, submenu: copySubmenu(paths, null) });
-        m.push({ text: qsTr("Properties"), icon: "info", action: function() { window.showProperties(paths); } });
+        m.push({ itemKey: "copy", text: qsTr("Copy"), icon: "copy", submenu: copySubmenu(paths, null) });
+        m.push({ itemKey: "properties", text: qsTr("Properties"), icon: "info", action: function() { window.showProperties(paths); } });
         window.openContextMenu(m, mx, my);
     }
 
@@ -4497,27 +4457,25 @@ ApplicationWindow {
         var m = [];
 
         if (kind === "mtp") {
-            m.push({ text: qsTr("Open"), icon: "folder-open", action: function() { pane.openSelected(); } });
-            if (item.is_dir) m.push({ text: qsTr("Open in New Tab"), icon: "tabs", action: function() {
+            m.push({ itemKey: "open", text: qsTr("Open"), icon: "folder-open", action: function() { pane.openSelected(); } });
+            if (item.is_dir) m.push({ itemKey: "new_tab", text: qsTr("Open in New Tab"), icon: "tabs", action: function() {
                 pane.selectedItems().filter(function(entry) { return entry.is_dir; }).forEach(function(entry) { window.newTab(entry.path); });
             } });
-            if (!item.is_dir) m.push({ text: qsTr("Quick Look"), icon: "eye", action: function() { window.previewItem(item.path); } });
-            m.push({ text: qsTr("Copy"), icon: "copy", submenu: copySubmenu(paths, function() { window.copySelection(false); }) });
+            if (!item.is_dir) m.push({ itemKey: "quick_look", shortcutId: "quickLook", text: qsTr("Quick Look"), icon: "eye", action: function() { window.previewItem(item.path); } });
+            m.push({ itemKey: "copy", text: qsTr("Copy"), icon: "copy", submenu: copySubmenu(paths, function() { window.copySelection(false); }) });
             if (!pane.engine.read_only) {
-                m.push({ text: qsTr("Cut"), icon: "scissors", shortcut: "Ctrl+X", action: function() { window.copySelection(true); } });
-                if (single) m.push({ text: qsTr("Rename…"), icon: "pencil-simple", shortcut: "F2", action: function() { pane.startRename(); } });
-                m.push({ text: qsTr("Delete Permanently"), icon: "trash", danger: true, action: function() { window.deleteSelection(); } });
+                m.push({ itemKey: "cut", shortcutId: "cut", text: qsTr("Cut"), icon: "scissors", action: function() { window.copySelection(true); } });
+                if (single) m.push({ itemKey: "rename", shortcutId: "rename", text: qsTr("Rename…"), icon: "pencil-simple", action: function() { pane.startRename(); } });
+                m.push({ itemKey: "delete", shortcutId: "trash", text: qsTr("Delete Permanently"), icon: "trash", danger: true, action: function() { window.deleteSelection(); } });
             }
             window.openContextMenu(m, mx, my);
             return;
         }
         if (kind === "trash") {
-            m.push({ text: qsTr("Restore"), icon: "arrow-counter-clockwise", action: function() { core.restore_items(JSON.stringify(paths)); pane.clearSelection(); } });
-            m.push({ text: qsTr("Preview"), icon: "eye", shortcut: "Space", action: function() { openQuickLook(item.path, window.currentPreviewAnchor()); } });
-            m.push({ text: qsTr("Delete Permanently"), icon: "trash", danger: true, separatorBefore: true, shortcut: "Del", action: function() { window.deleteSelection(); } });
-            m.push({ text: qsTr("Properties"), icon: "info", separatorBefore: true, action: function() { window.showProperties(paths); } });
-            if (m.length === 0)
-                return;
+            m.push({ itemKey: "restore", text: qsTr("Restore"), icon: "arrow-counter-clockwise", action: function() { core.restore_items(JSON.stringify(paths)); pane.clearSelection(); } });
+            m.push({ itemKey: "quick_look", shortcutId: "quickLook", text: qsTr("Preview"), icon: "eye", action: function() { openQuickLook(item.path, window.currentPreviewAnchor()); } });
+            m.push({ itemKey: "trash_delete", shortcutId: "trash", text: qsTr("Delete Permanently"), icon: "trash", danger: true, action: function() { window.deleteSelection(); } });
+            m.push({ itemKey: "properties", shortcutId: "properties", text: qsTr("Properties"), icon: "info", action: function() { window.showProperties(paths); } });
             window.openContextMenu(m, mx, my);
             return;
         }
@@ -4545,7 +4503,6 @@ ApplicationWindow {
                     text: qsTr("Flash to USB…"),
                     itemKey: "flash",
                     icon: "usb",
-                    separatorBefore: true,
                     action: function() {
                         flashImageDialogLoader.active = true;
                         flashImageDialogLoader.item.showFor(item.path);
@@ -4566,21 +4523,21 @@ ApplicationWindow {
                 m.push({ text: qsTr("Extract to Folder"), icon: "folder-plus", itemKey: "extract", action: function() { core.extract(item.path, true, ""); } });
             }
         }
-        m.push({ text: qsTr("Quick Look"), icon: "eye", shortcut: "Space", itemKey: "quick_look", action: function() { openQuickLook(item.path, window.currentPreviewAnchor()); } });
+        m.push({ text: qsTr("Quick Look"), icon: "eye", itemKey: "quick_look", shortcutId: "quickLook", action: function() { openQuickLook(item.path, window.currentPreviewAnchor()); } });
         if (!inArchive) {
             if (item.is_dir)
                 m.push({ text: qsTr("Open in Terminal"), icon: "terminal", itemKey: "terminal", action: function() { core.open_terminal(item.path); } });
             if (single && !item.is_dir && core.is_runnable(item.path))
                 m.push({ text: qsTr("Run"), icon: "play", itemKey: "run", action: function() { core.run_executable(item.path); } });
 
-            m.push({ text: qsTr("Cut"), icon: "scissors", shortcut: "Ctrl+X", itemKey: "cut", separatorBefore: true, action: function() { window.copySelection(true); } });
+            m.push({ text: qsTr("Cut"), icon: "scissors", itemKey: "cut", shortcutId: "cut", action: function() { window.copySelection(true); } });
             m.push({ text: qsTr("Copy"), icon: "copy", itemKey: "copy", submenu: copySubmenu(paths, function() { window.copySelection(false); }) });
             if (item.is_dir && single && nativeBridge.clipboardHasFiles())
-                m.push({ text: qsTr("Paste Into Folder"), icon: "clipboard", itemKey: "paste", action: function() { window.pasteInto(item.path); } });
+                m.push({ text: qsTr("Paste Into Folder"), icon: "clipboard", itemKey: "paste_into", action: function() { window.pasteInto(item.path); } });
             if (single)
-                m.push({ text: qsTr("Rename…"), icon: "pencil-simple", shortcut: "F2", itemKey: "rename", action: function() { pane.startRename(); } });
+                m.push({ text: qsTr("Rename…"), icon: "pencil-simple", itemKey: "rename", shortcutId: "rename", action: function() { pane.startRename(); } });
             else
-                m.push({ text: qsTr("Rename %n item(s)…", "", paths.length), icon: "pencil-simple", shortcut: "F2", itemKey: "rename", action: function() { openBatchRename(pane.selectedItems()); } });
+                m.push({ text: qsTr("Rename %n item(s)…", "", paths.length), icon: "pencil-simple", itemKey: "rename", shortcutId: "rename", action: function() { openBatchRename(pane.selectedItems()); } });
             if (kind === "dir") {
                 m.push({ text: qsTr("Duplicate"), icon: "copy-simple", itemKey: "duplicate", action: function() { core.transfer(JSON.stringify(paths), pane.engine.current_path, "copy", "rename"); } });
                 m.push({ text: qsTr("Make Link"), icon: "link", itemKey: "make_link", action: function() { core.transfer(JSON.stringify(paths), pane.engine.current_path, "link", "rename"); } });
@@ -4598,6 +4555,7 @@ ApplicationWindow {
                 var shareSub = [];
                 if (theme.shareViaLinkEnabled) {
                     shareSub.push({
+                        itemKey: "share.link",
                         text: qsTr("Share via Link"),
                         icon: "link",
                         action: function() {
@@ -4612,13 +4570,14 @@ ApplicationWindow {
                     });
                 }
                 shareSub.push({
+                    itemKey: "share.localsend",
                     text: qsTr("Send with LocalSend…"),
                     icon: "broadcast",
                     action: function() { window.openLazy(localSendDialogLoader, "openFor", [paths]); }
                 });
                 if (single && item.is_dir && core.syncthing_installed()) {
                     var syncPath = item.path;
-                    shareSub.push({ text: qsTr("Sync with Syncthing…"), icon: "arrows-clockwise", action: function() { window.syncWithSyncthing(syncPath); } });
+                    shareSub.push({ itemKey: "share.syncthing", text: qsTr("Sync with Syncthing…"), icon: "arrows-clockwise", action: function() { window.syncWithSyncthing(syncPath); } });
                 }
                 var firstDevice = true;
                 for (var kdj = 0; kdj < shareDevices.length; ++kdj) {
@@ -4627,6 +4586,7 @@ ApplicationWindow {
                         shareSub.push({
                             text: qsTr("Send to %1").arg(devName),
                             icon: dev.icon || "device-mobile",
+                            block: "devices",
                             separatorBefore: firstDevice,
                             action: function() {
                                 core.share_to_device("auto", String(dev.device), JSON.stringify(paths));
@@ -4643,7 +4603,7 @@ ApplicationWindow {
                 var webLink = pane.gitWebLink(item.path, !!item.is_dir);
                 if (webLink.length > 0) {
                     m.push({ text: pane.gitWebLabel(), icon: "arrow-square-out", itemKey: "git_web", action: function() { core.open_uri(webLink); } });
-                    m.filter(function(row) { return row.itemKey === "copy"; })[0].submenu.push({ text: qsTr("Copy %1 Link").arg(pane.gitInfo.host || qsTr("Web")), icon: "link", separatorBefore: true, action: function() {
+                    m.filter(function(row) { return row.itemKey === "copy"; })[0].submenu.push({ itemKey: "copy.web_link", text: qsTr("Copy %1 Link").arg(pane.gitInfo.host || qsTr("Web")), icon: "link", action: function() {
                         nativeBridge.setClipboardText(webLink);
                         window.toast("info", qsTr("Link copied"));
                     } });
@@ -4656,6 +4616,7 @@ ApplicationWindow {
                     var rcItems = [];
                     if (rcCtx.in_mount) {
                         rcItems.push({
+                            itemKey: "rclone.copy_link",
                             text: qsTr("Copy Public Link"),
                             icon: "link",
                             action: function() {
@@ -4664,6 +4625,7 @@ ApplicationWindow {
                             }
                         });
                         rcItems.push({
+                            itemKey: "rclone.open_link",
                             text: qsTr("Open Link in Browser"),
                             icon: "globe",
                             action: function() {
@@ -4672,6 +4634,7 @@ ApplicationWindow {
                             }
                         });
                         rcItems.push({
+                            itemKey: "rclone.remote_path",
                             text: qsTr("Copy Remote Path (%1)").arg(rcCtx.remote),
                             icon: "copy-simple",
                             action: function() {
@@ -4681,15 +4644,16 @@ ApplicationWindow {
                         });
                         if (rcCtx.has_rc) {
                             rcItems.push({
+                                itemKey: "rclone.refresh_cache",
                                 text: qsTr("Refresh Folder Cache"),
                                 icon: "arrow-clockwise",
-                                separatorBefore: true,
                                 action: function() {
                                     core.rclone_action("refresh_vfs", item.path, "");
                                 }
                             });
                         }
                         rcItems.push({
+                            itemKey: "rclone.size",
                             text: qsTr("Remote Size"),
                             icon: "hard-drive",
                             separatorBefore: !rcCtx.has_rc,
@@ -4699,6 +4663,7 @@ ApplicationWindow {
                             }
                         });
                         rcItems.push({
+                            itemKey: "rclone.about",
                             text: qsTr("Remote Quota / Info"),
                             icon: "info",
                             action: function() {
@@ -4725,12 +4690,14 @@ ApplicationWindow {
                             })(rcCtx.remotes[ri]);
                         }
                         rcItems.push({
+                            itemKey: "rclone.copy_to",
                             text: qsTr("Copy to Remote"),
                             icon: "upload-simple",
                             separatorBefore: rcItems.length > 0,
                             submenu: copyTargets
                         });
                         rcItems.push({
+                            itemKey: "rclone.move_to",
                             text: qsTr("Move to Remote"),
                             icon: "arrow-right",
                             submenu: moveTargets
@@ -4742,7 +4709,7 @@ ApplicationWindow {
             }
 
             var starred = item.starred === true;
-            m.push({ text: starred ? qsTr("Unstar") : qsTr("Star"), icon: "star", itemKey: "star", separatorBefore: true, action: function() { core.set_starred(JSON.stringify(paths), !starred); } });
+            m.push({ text: starred ? qsTr("Unstar") : qsTr("Star"), icon: "star", itemKey: "star", action: function() { core.set_starred(JSON.stringify(paths), !starred); } });
             if (item.is_dir && single) {
                 var marked = core.is_bookmarked(item.path);
                 m.push({ text: marked ? qsTr("Remove from Sidebar") : qsTr("Add to Sidebar"), icon: "push-pin", itemKey: "pin", action: function() {
@@ -4760,23 +4727,12 @@ ApplicationWindow {
             if (!nativeBridge.isAdmin && item.is_dir && single)
                 m.push({ text: qsTr("Open as Admin"), icon: "shield-check", itemKey: "admin", action: function() { core.open_as_admin(item.path, theme.fontFamily, theme.systemFontFactor); } });
 
-            m.push({ text: qsTr("Move to Trash"), icon: "trash", shortcut: "Del", danger: true, itemKey: "delete", separatorBefore: true, action: function() { window.trashSelection(); } });
-            m.push({ text: qsTr("Delete Permanently"), icon: "x-circle", shortcut: "Shift+Del", itemKey: "permanent_delete", danger: true, action: function() { window.deleteSelection(); } });
+            m.push({ text: qsTr("Move to Trash"), icon: "trash", danger: true, itemKey: "delete", shortcutId: "trash", action: function() { window.trashSelection(); } });
+            m.push({ text: qsTr("Delete Permanently"), icon: "x-circle", itemKey: "permanent_delete", shortcutId: "deletePermanent", danger: true, action: function() { window.deleteSelection(); } });
         }
-        m.push({ text: qsTr("Properties"), icon: "info", shortcut: "Alt+Enter", itemKey: "properties", separatorBefore: true, enabled: !inArchive, action: function() { window.showProperties(paths); } });
+        m.push({ text: qsTr("Properties"), icon: "info", itemKey: "properties", shortcutId: "properties", enabled: !inArchive, action: function() { window.showProperties(paths); } });
 
-        function shouldIncludeItem(row) {
-            if (!row || !row.itemKey) return true;
-            if (theme.contextMenuMode === "minimal") {
-                if (["open", "cut", "copy", "paste", "delete", "permanent_delete", "select_all"].indexOf(row.itemKey) !== -1)
-                    return false;
-            } else if (theme.contextMenuMode === "custom") {
-                if (theme.disabledMenuItems && theme.disabledMenuItems[row.itemKey])
-                    return false;
-            }
-            return true;
-        }
-        window.openContextMenu(arrangeMenu(m.filter(shouldIncludeItem), itemMenuGroups), mx, my);
+        window.openContextMenu(m, mx, my);
     }
 
     function openEmptyMenu(pane, mx, my) {
@@ -4787,32 +4743,30 @@ ApplicationWindow {
         m.push({
             text: qsTr("Refresh"),
             icon: "arrow-clockwise",
-            shortcut: "Ctrl+R",
             itemKey: "refresh",
+            shortcutId: "refresh",
             action: function() { window.refreshCurrentView(); }
         });
         if (kind === "trash") {
             if (e.item_count > 0) {
                 m.push({ text: qsTr("Empty Trash"), icon: "trash", danger: true, itemKey: "empty_trash", action: function() { core.empty_trash(); } });
-                m.push({ text: qsTr("Select All"), icon: "selection-all", shortcut: "Ctrl+A", itemKey: "select_all", separatorBefore: true, action: function() { pane.selectAll(); } });
+                m.push({ text: qsTr("Select All"), icon: "selection-all", itemKey: "select_all", shortcutId: "selectAll", action: function() { pane.selectAll(); } });
             }
-            if (m.length === 0)
-                return;
             window.openContextMenu(m, mx, my);
             return;
         }
         if (kind === "dir" || (kind === "mtp" && !e.read_only)) {
             var newSub = [
-                { text: qsTr("Folder"), icon: "folder-plus", shortcut: "Ctrl+Shift+N", action: function() { window.openLazy(inputModalLoader, "showNewFolder", []); } },
-                { text: qsTr("Empty File"), icon: "file-plus", action: function() { window.openLazy(inputModalLoader, "showNewFile", []); } },
-                { text: qsTr("Symlink…"), icon: "link", action: function() { window.openLazy(symlinkModalLoader, "openFor", [e.current_path]); } }
+                { itemKey: "new.folder", shortcutId: "newFolder", text: qsTr("Folder"), icon: "folder-plus", action: function() { window.openLazy(inputModalLoader, "showNewFolder", []); } },
+                { itemKey: "new.file", text: qsTr("Empty File"), icon: "file-plus", action: function() { window.openLazy(inputModalLoader, "showNewFile", []); } },
+                { itemKey: "new.symlink", text: qsTr("Symlink…"), icon: "link", action: function() { window.openLazy(symlinkModalLoader, "openFor", [e.current_path]); } }
             ];
             if (kind === "dir")
-                newSub.push({ text: qsTr("Clone Repository…"), icon: "git-branch", action: function() { window.openLazy(cloneModalLoader, "openFor", [e.current_path]); } });
+                newSub.push({ itemKey: "new.clone", text: qsTr("Clone Repository…"), icon: "git-branch", action: function() { window.openLazy(cloneModalLoader, "openFor", [e.current_path]); } });
             if (kind === "mtp") newSub = newSub.filter(function(row) { return row.icon !== "link"; });
             var templates = kind === "dir" ? JSON.parse(core.templates_json() || "[]") : [];
             if (templates.length > 0) {
-                newSub.push({ text: qsTr("From Template"), icon: "file-doc", submenu: menuFromTree(templates, function(tpl) {
+                newSub.push({ itemKey: "new.template", text: qsTr("From Template"), icon: "file-doc", submenu: menuFromTree(templates, function(tpl) {
                     var created = core.create_from_template(tpl, e.current_path);
                     if (created.length > 0) {
                         pane.pendingSelect = [created];
@@ -4822,25 +4776,25 @@ ApplicationWindow {
             }
             m.push({ text: qsTr("New…"), icon: "plus-circle", itemKey: "new", submenu: newSub });
             if (nativeBridge.clipboardHasFiles() || window.mtpClipboardPaths.length > 0)
-                m.push({ text: qsTr("Paste"), icon: "clipboard", shortcut: "Ctrl+V", itemKey: "paste", separatorBefore: true, action: function() { window.pasteInto(e.current_path); } });
+                m.push({ text: qsTr("Paste"), icon: "clipboard", itemKey: "paste", shortcutId: "paste", action: function() { window.pasteInto(e.current_path); } });
         }
         if (e.item_count > 0) {
-            m.push({ text: qsTr("Select All"), icon: "selection-all", shortcut: "Ctrl+A", itemKey: "select_all", separatorBefore: kind !== "dir", action: function() { pane.selectAll(); } });
-            m.push({ text: qsTr("Select by Pattern…"), icon: "selection", shortcut: "Ctrl+S", itemKey: "select_pattern", action: function() { window.openLazy(patternModalLoader, "openFor", []); } });
+            m.push({ text: qsTr("Select All"), icon: "selection-all", itemKey: "select_all", shortcutId: "selectAll", action: function() { pane.selectAll(); } });
+            m.push({ text: qsTr("Select by Pattern…"), icon: "selection", itemKey: "select_pattern", shortcutId: "selectPattern", action: function() { window.openLazy(patternModalLoader, "openFor", []); } });
         }
         if (kind === "dir") {
-            m.push({ text: qsTr("Open Terminal Here"), icon: "terminal", itemKey: "terminal", separatorBefore: true, action: function() { core.open_terminal(e.current_path); } });
+            m.push({ text: qsTr("Open Terminal Here"), icon: "terminal", itemKey: "terminal_here", shortcutId: "openTerminal", action: function() { core.open_terminal(e.current_path); } });
             var openPaths = [e.current_path];
             m.push({
                 text: qsTr("Open With"),
                 icon: "app-window",
-                itemKey: "open_with",
+                itemKey: "folder_open_with",
                 submenu: function() {
                     return openWithMenu(openPaths, openWithData(openPaths));
                 }
             });
             var marked = core.is_bookmarked(e.current_path);
-            m.push({ text: marked ? qsTr("Remove from Sidebar") : qsTr("Add to Sidebar"), icon: "push-pin", shortcut: "Ctrl+D", itemKey: "pin", action: function() {
+            m.push({ text: marked ? qsTr("Remove from Sidebar") : qsTr("Add to Sidebar"), icon: "push-pin", itemKey: "folder_pin", shortcutId: marked ? "" : "bookmark", action: function() {
                 if (marked)
                     core.remove_bookmark(e.current_path);
                 else
@@ -4848,24 +4802,13 @@ ApplicationWindow {
             } });
             var scripts = JSON.parse(core.scripts_json() || "[]");
             if (scripts.length > 0)
-                m.push({ text: qsTr("Scripts"), icon: "scroll", itemKey: "scripts", submenu: menuFromTree(scripts, function(script) { core.run_script(script, e.current_path, "[]"); }) });
+                m.push({ text: qsTr("Scripts"), icon: "scroll", itemKey: "folder_scripts", submenu: menuFromTree(scripts, function(script) { core.run_script(script, e.current_path, "[]"); }) });
             if (!nativeBridge.isAdmin)
-                m.push({ text: qsTr("Open as Admin"), icon: "shield-check", itemKey: "admin", action: function() { core.open_as_admin(e.current_path, theme.fontFamily, theme.systemFontFactor); } });
-            m.push({ text: qsTr("Properties"), icon: "info", itemKey: "properties", separatorBefore: true, action: function() { window.showProperties([e.current_path]); } });
+                m.push({ text: qsTr("Open as Admin"), icon: "shield-check", itemKey: "folder_admin", action: function() { core.open_as_admin(e.current_path, theme.fontFamily, theme.systemFontFactor); } });
+            m.push({ text: qsTr("Properties"), icon: "info", itemKey: "folder_properties", shortcutId: "properties", action: function() { window.showProperties([e.current_path]); } });
         }
 
-        function shouldIncludeEmpty(row) {
-            if (!row || !row.itemKey) return true;
-            if (theme.contextMenuMode === "minimal") {
-                if (["open", "cut", "copy", "paste", "delete", "permanent_delete", "select_all"].indexOf(row.itemKey) !== -1)
-                    return false;
-            } else if (theme.contextMenuMode === "custom") {
-                if (theme.disabledMenuItems && theme.disabledMenuItems[row.itemKey])
-                    return false;
-            }
-            return true;
-        }
-        window.openContextMenu(arrangeMenu(m.filter(shouldIncludeEmpty), folderMenuGroups), mx, my);
+        window.openContextMenu(m, mx, my);
     }
 
     Loader {
@@ -4874,6 +4817,7 @@ ApplicationWindow {
         sourceComponent: Component {
     LoafMenu {
         id: contextMenu
+        contextMenu: true
         menuMinWidth: 230
         menuMaxWidth: 340
     }
@@ -4887,24 +4831,28 @@ ApplicationWindow {
         sourceComponent: Component {
     LoafMenu {
         id: crumbMenu
+        contextMenu: true
         menuMinWidth: 200
         function showFor(path, x, y) {
-            var tab = { text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(path); } };
+            var tab = { itemKey: "path_new_tab", text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(path); } };
             // Phones and archives: not a path other actions could use.
             if (path.indexOf("/") !== 0) {
-                model = [tab];
-                openAt(x, y);
+                model = window.menus.apply([tab]);
+                if (model.length > 0)
+                    openAt(x, y);
                 return;
             }
             model = [
                 tab,
-                { text: qsTr("Open in New Window"), icon: "app-window", action: function() { core.open_new_window(path); } },
-                { text: qsTr("Paste Into Folder"), icon: "clipboard", enabled: nativeBridge.clipboardHasFiles(), action: function() { window.pasteInto(path); } },
-                { text: qsTr("Copy Path"), icon: "copy-simple", action: function() { nativeBridge.setClipboardText(path); window.toast("info", qsTr("Path copied")); } },
-                { text: qsTr("Add to Sidebar"), icon: "push-pin", action: function() { core.add_bookmark(path); } },
-                { text: qsTr("Properties"), icon: "info", separatorBefore: true, action: function() { window.showProperties([path]); } }
+                { itemKey: "path_new_window", text: qsTr("Open in New Window"), icon: "app-window", action: function() { core.open_new_window(path); } },
+                { itemKey: "path_paste", text: qsTr("Paste Into Folder"), icon: "clipboard", enabled: nativeBridge.clipboardHasFiles(), action: function() { window.pasteInto(path); } },
+                { itemKey: "path_copy", text: qsTr("Copy Path"), icon: "copy-simple", action: function() { nativeBridge.setClipboardText(path); window.toast("info", qsTr("Path copied")); } },
+                { itemKey: "path_pin", text: qsTr("Add to Sidebar"), icon: "push-pin", action: function() { core.add_bookmark(path); } },
+                { itemKey: "path_properties", text: qsTr("Properties"), icon: "info", action: function() { window.showProperties([path]); } }
             ];
-            openAt(x, y);
+            model = window.menus.apply(model);
+            if (model.length > 0)
+                openAt(x, y);
         }
     }
         }
@@ -4918,49 +4866,57 @@ ApplicationWindow {
         sourceComponent: Component {
     LoafMenu {
         id: sidebarMenu
+        contextMenu: true
         menuMinWidth: 210
         function showAt(px, py) {
             model = [
                 {
+                    itemKey: "sidebar_toggle", shortcutId: "toggleSidebar",
                     text: sidebar.expanded ? qsTr("Collapse Sidebar") : qsTr("Expand Sidebar"),
                     icon: sidebar.expanded ? "sidebar-simple" : "sidebar",
                     action: function() { sidebar.expanded = !sidebar.expanded; }
                 },
                 {
+                    itemKey: "sidebar_customize",
                     text: qsTr("Customize Sidebar…"),
                     icon: "sliders-horizontal",
-                    separatorBefore: true,
                     action: function() { window.openLazy(customizePlacesLoader, "open", []); }
                 },
                 {
+                    itemKey: "add_share",
                     text: qsTr("Add Network Share…"),
                     icon: "network",
                     action: function() { window.openNetworkEditor({}); }
                 },
                 {
+                    itemKey: "add_cloud",
                     text: qsTr("Add Cloud Account…"),
                     icon: "cloud",
                     action: function() { window.openLazy(cloudAccountsLoader, "openFor", []); }
                 },
                 {
+                    itemKey: "sidebar_scan",
                     text: qsTr("Scan for Network Shares"),
                     icon: "arrows-clockwise",
                     enabled: theme.smbAutoDiscovery,
                     action: function() { core.refresh_smb_discovery(); }
                 },
                 {
+                    itemKey: "sidebar_new_tab",
                     text: qsTr("New Custom Tab…"),
                     icon: "plus",
-                    separatorBefore: true,
                     action: function() { window.openLazy(newCustomTabPromptLoader, "open", []); }
                 },
                 {
+                    itemKey: "sidebar_expand",
                     text: qsTr("Expand All Sections"),
                     icon: "arrows-out-line-vertical",
                     action: function() { theme.sidebarCollapsedSections = {}; }
                 }
             ];
-            openAt(px, py);
+            model = window.menus.apply(model);
+            if (model.length > 0)
+                openAt(px, py);
         }
     }
         }
@@ -5175,6 +5131,7 @@ ApplicationWindow {
         sourceComponent: Component {
     LoafMenu {
         id: placeMenu
+        contextMenu: true
         menuMinWidth: 220
         function showFor(place, x, y) {
             var all = JSON.parse(core.all_places_json() || "[]");
@@ -5182,19 +5139,20 @@ ApplicationWindow {
             var m = [];
             if (place.kind === "network" || place.kind === "smb") {
                 if (place.path && place.connected)
-                    m.push({ text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(place.path); } });
+                    m.push({ itemKey: "place_new_tab", text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(place.path); } });
                 if (!place.connected)
-                    m.push({ text: qsTr("Connect"), icon: "plug", action: function() { core.connect_network(place.profile_id, "", false); } });
+                    m.push({ itemKey: "place_connect", text: qsTr("Connect"), icon: "plug", action: function() { core.connect_network(place.profile_id, "", false); } });
                 if (place.connected)
-                    m.push({ text: qsTr("Disconnect"), icon: "plug-slash", action: function() { core.disconnect_network(place.profile_id); } });
-                m.push({ text: qsTr("Edit Drive…"), icon: "pencil-simple", separatorBefore: true, action: function() { window.openNetworkEditor(place); } });
-                m.push({ text: qsTr("Remove Drive"), icon: "x", danger: true, action: function() { window.removeNetworkDrive(place.profile_id, place.name); } });
-                m.push({ text: qsTr("Move Up"), icon: "arrow-up", separatorBefore: true, enabled: idx > 0, action: function() { core.move_place(place.id, idx - 1); } });
-                m.push({ text: qsTr("Move Down"), icon: "arrow-down", enabled: idx >= 0 && idx < all.length - 1, action: function() { core.move_place(place.id, idx + 1); } });
-                m.push({ text: qsTr("Add Network Share…"), icon: "plus", separatorBefore: true, action: function() { window.openNetworkEditor({}); } });
-                m.push({ text: qsTr("Add Cloud Account…"), icon: "cloud", action: function() { window.openLazy(cloudAccountsLoader, "openFor", []); } });
-                model = m;
-                openAt(x, y);
+                    m.push({ itemKey: "place_disconnect", text: qsTr("Disconnect"), icon: "plug-slash", action: function() { core.disconnect_network(place.profile_id); } });
+                m.push({ itemKey: "place_edit_drive", text: qsTr("Edit Drive…"), icon: "pencil-simple", action: function() { window.openNetworkEditor(place); } });
+                m.push({ itemKey: "place_remove_drive", text: qsTr("Remove Drive"), icon: "x", danger: true, action: function() { window.removeNetworkDrive(place.profile_id, place.name); } });
+                m.push({ itemKey: "place_move_up", text: qsTr("Move Up"), icon: "arrow-up", enabled: idx > 0, action: function() { core.move_place(place.id, idx - 1); } });
+                m.push({ itemKey: "place_move_down", text: qsTr("Move Down"), icon: "arrow-down", enabled: idx >= 0 && idx < all.length - 1, action: function() { core.move_place(place.id, idx + 1); } });
+                m.push({ itemKey: "add_share", text: qsTr("Add Network Share…"), icon: "plus", action: function() { window.openNetworkEditor({}); } });
+                m.push({ itemKey: "add_cloud", text: qsTr("Add Cloud Account…"), icon: "cloud", action: function() { window.openLazy(cloudAccountsLoader, "openFor", []); } });
+                model = window.menus.apply(m);
+                if (model.length > 0)
+                    openAt(x, y);
                 return;
             }
             if (place.kind === "smb-discovery") {
@@ -5204,58 +5162,61 @@ ApplicationWindow {
                 };
                 for (var si = 0; si < shares.length; ++si) {
                     m.push({
+                        itemKey: "place_shares",
                         text: qsTr("Connect to %1").arg(shares[si]),
                         icon: "plug",
-                        separatorBefore: si === 0,
                         action: connectTo(place.server, shares[si])
                     });
                 }
                 m.push({
+                    itemKey: "place_add_found",
                     text: qsTr("Add Share…"),
                     icon: "plus",
-                    separatorBefore: shares.length === 0,
                     action: function() { window.openSmbEditor({ server: place.server, name: place.name, share: "" }); }
                 });
                 m.push({
+                    itemKey: "place_scan_again",
                     text: qsTr("Scan Again"),
                     icon: "arrows-clockwise",
                     action: function() { core.refresh_smb_discovery(); }
                 });
                 m.push({
+                    itemKey: "place_hide_server",
                     text: qsTr("Hide Server"),
                     icon: "eye-slash",
                     danger: true,
-                    separatorBefore: true,
                     action: function() { core.ignore_smb_server(place.server); }
                 });
-                model = m;
-                openAt(x, y);
+                model = window.menus.apply(m);
+                if (model.length > 0)
+                    openAt(x, y);
                 return;
             }
             if (place.path && place.path.indexOf("/") === 0)
-                m.push({ text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(place.path); } });
+                m.push({ itemKey: "place_new_tab", text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(place.path); } });
             if (place.kind === "pc")
-                m.push({ text: qsTr("Rename This PC…"), icon: "pencil-simple", action: function() {
+                m.push({ itemKey: "pc_rename", text: qsTr("Rename This PC…"), icon: "pencil-simple", action: function() {
                     if (!window.pcOpened) window.pcOpened = true;
                     if (window.pcView) window.pcView.requestPcRename();
                 } });
             if (place.kind === "trash")
-                m.push({ text: qsTr("Empty Trash"), icon: "trash", danger: true, enabled: !core.trash_empty, action: function() { core.empty_trash(); } });
+                m.push({ itemKey: "place_empty_trash", text: qsTr("Empty Trash"), icon: "trash", danger: true, enabled: !core.trash_empty, action: function() { core.empty_trash(); } });
             if (place.kind === "place" || place.kind === "bookmark")
-                m.push({ text: qsTr("Rename / Change Folder…"), icon: "pencil-simple", action: function() { window.openLazy(placeEditLoader, "openFor", [place]); } });
-            m.push({ text: qsTr("Move Up"), icon: "arrow-up", separatorBefore: true, enabled: idx > 0, action: function() { core.move_place(place.id, idx - 1); } });
-            m.push({ text: qsTr("Move Down"), icon: "arrow-down", enabled: idx >= 0 && idx < all.length - 1, action: function() { core.move_place(place.id, idx + 1); } });
+                m.push({ itemKey: "place_rename", text: qsTr("Rename / Change Folder…"), icon: "pencil-simple", action: function() { window.openLazy(placeEditLoader, "openFor", [place]); } });
+            m.push({ itemKey: "place_move_up", text: qsTr("Move Up"), icon: "arrow-up", enabled: idx > 0, action: function() { core.move_place(place.id, idx - 1); } });
+            m.push({ itemKey: "place_move_down", text: qsTr("Move Down"), icon: "arrow-down", enabled: idx >= 0 && idx < all.length - 1, action: function() { core.move_place(place.id, idx + 1); } });
             if (place.kind === "custom_place") {
-                m.push({ text: qsTr("Remove from Tab"), icon: "trash", danger: true, separatorBefore: true, action: function() {
+                m.push({ itemKey: "place_remove", text: qsTr("Remove from Tab"), icon: "trash", danger: true, action: function() {
                     theme.removeCustomTabItem(place.customTabId, place.customItemId);
                 } });
             } else if (place.kind === "bookmark")
-                m.push({ text: qsTr("Remove from Sidebar"), icon: "x", danger: true, separatorBefore: true, action: function() { core.remove_bookmark(place.path); } });
+                m.push({ itemKey: "place_remove", text: qsTr("Remove from Sidebar"), icon: "x", danger: true, action: function() { core.remove_bookmark(place.path); } });
             else
-                m.push({ text: qsTr("Hide from Sidebar"), icon: "eye-slash", separatorBefore: true, action: function() { core.set_place_hidden(place.id, true); } });
-            m.push({ text: qsTr("Customize Sidebar…"), icon: "sliders-horizontal", action: function() { window.openLazy(customizePlacesLoader, "open", []); } });
-            model = m;
-            openAt(x, y);
+                m.push({ itemKey: "place_remove", text: qsTr("Hide from Sidebar"), icon: "eye-slash", action: function() { core.set_place_hidden(place.id, true); } });
+            m.push({ itemKey: "sidebar_customize", text: qsTr("Customize Sidebar…"), icon: "sliders-horizontal", action: function() { window.openLazy(customizePlacesLoader, "open", []); } });
+            model = window.menus.apply(m);
+            if (model.length > 0)
+                openAt(x, y);
         }
     }
         }
@@ -5282,6 +5243,7 @@ ApplicationWindow {
         sourceComponent: Component {
     LoafMenu {
         id: rmbDropMenu
+        contextMenu: true
         menuMinWidth: 200
         property var dropPaths: []
         property string dropDest: ""
@@ -5292,25 +5254,27 @@ ApplicationWindow {
             dropSupported = (supported !== undefined) ? supported : (Qt.CopyAction | Qt.MoveAction | Qt.LinkAction);
             if (dest === "trash") {
                 model = [
-                    { text: qsTr("Move to Trash"), icon: "trash", danger: true, action: function() { core.trash_items(JSON.stringify(rmbDropMenu.dropPaths)); } },
-                    { text: qsTr("Cancel"), icon: "x", separatorBefore: true, action: function() {} }
+                    { itemKey: "drop_trash", text: qsTr("Move to Trash"), icon: "trash", danger: true, action: function() { core.trash_items(JSON.stringify(rmbDropMenu.dropPaths)); } },
+                    { itemKey: "drop_cancel", text: qsTr("Cancel"), icon: "x", action: function() {} }
                 ];
             } else {
                 var canLink = window.canLinkDrop(rmbDropMenu.dropPaths, dest);
                 var items = [];
                 if (dropSupported & Qt.CopyAction) {
-                    items.push({ text: qsTr("Copy Here"), icon: "copy", action: function() { window.transfer(rmbDropMenu.dropPaths, rmbDropMenu.dropDest, "copy"); } });
+                    items.push({ itemKey: "drop_copy", text: qsTr("Copy Here"), icon: "copy", action: function() { window.transfer(rmbDropMenu.dropPaths, rmbDropMenu.dropDest, "copy"); } });
                 }
                 if (dropSupported & Qt.MoveAction) {
-                    items.push({ text: qsTr("Move Here"), icon: "arrows-out-cardinal", action: function() { window.transfer(rmbDropMenu.dropPaths, rmbDropMenu.dropDest, "move"); } });
+                    items.push({ itemKey: "drop_move", text: qsTr("Move Here"), icon: "arrows-out-cardinal", action: function() { window.transfer(rmbDropMenu.dropPaths, rmbDropMenu.dropDest, "move"); } });
                 }
                 if (canLink) {
-                    items.push({ text: qsTr("Link Here"), icon: "link", action: function() { core.transfer(JSON.stringify(rmbDropMenu.dropPaths), rmbDropMenu.dropDest, "link", "rename"); } });
+                    items.push({ itemKey: "drop_link", text: qsTr("Link Here"), icon: "link", action: function() { core.transfer(JSON.stringify(rmbDropMenu.dropPaths), rmbDropMenu.dropDest, "link", "rename"); } });
                 }
-                items.push({ text: qsTr("Cancel"), icon: "x", danger: true, separatorBefore: true, action: function() {} });
+                items.push({ itemKey: "drop_cancel", text: qsTr("Cancel"), icon: "x", danger: true, action: function() {} });
                 model = items;
             }
-            openAt(px, py);
+            model = window.menus.apply(model);
+            if (model.length > 0)
+                openAt(px, py);
         }
     }
         }
@@ -6838,191 +6802,4 @@ ApplicationWindow {
         sourceComponent: UnsavedChangesDialog {}
     }
 
-    Loader {
-        id: customizeContextMenuDialogLoader
-        active: false
-        sourceComponent: Component {
-    LoafDialog {
-        id: customizeContextMenuDialog
-        title: qsTr("Customize Context Menu Actions")
-        dialogWidth: 440
-
-        readonly property var baseActions: [
-            { id: "open", name: qsTr("Open"), icon: "arrow-square-out", shortcut: "Enter" },
-            { id: "new_tab", name: qsTr("Open in New Tab"), icon: "tabs", shortcut: "" },
-            { id: "open_with", name: qsTr("Open With"), icon: "app-window", shortcut: "" },
-            { id: "open_containing", name: qsTr("Open Containing Folder"), icon: "folder-open", shortcut: "" },
-            { id: "quick_look", name: qsTr("Quick Look"), icon: "eye", shortcut: "Space" },
-            { id: "terminal", name: qsTr("Open in Terminal"), icon: "terminal", shortcut: "" },
-            { id: "run", name: qsTr("Run"), icon: "play", shortcut: "" },
-            { id: "cut", name: qsTr("Cut"), icon: "scissors", shortcut: "Ctrl+X" },
-            { id: "copy", name: qsTr("Copy"), icon: "copy", shortcut: "Ctrl+C" },
-            { id: "paste", name: qsTr("Paste"), icon: "clipboard", shortcut: "Ctrl+V" },
-            { id: "rename", name: qsTr("Rename"), icon: "pencil-simple", shortcut: "F2" },
-            { id: "duplicate", name: qsTr("Duplicate"), icon: "copy-simple", shortcut: "" },
-            { id: "make_link", name: qsTr("Make Link"), icon: "link", shortcut: "" },
-            { id: "share", name: qsTr("Share…"), icon: "share-network", shortcut: "" },
-            { id: "compress", name: qsTr("Compress"), icon: "file-archive", shortcut: "" },
-            { id: "extract", name: qsTr("Extract"), icon: "archive", shortcut: "" },
-            { id: "star", name: qsTr("Star / Unstar"), icon: "star", shortcut: "" },
-            { id: "pin", name: qsTr("Add / Remove from Sidebar"), icon: "push-pin", shortcut: "Ctrl+D" },
-            { id: "scripts", name: qsTr("Scripts"), icon: "scroll", shortcut: "" },
-            { id: "admin", name: qsTr("Open as Admin"), icon: "shield-check", shortcut: "" },
-            { id: "delete", name: qsTr("Move to Trash"), icon: "trash", shortcut: "Del" },
-            { id: "permanent_delete", name: qsTr("Delete Permanently"), icon: "x-circle", shortcut: "Shift+Del" },
-            { id: "properties", name: qsTr("Properties"), icon: "info", shortcut: "Alt+Enter" },
-            { id: "new", name: qsTr("New…"), icon: "plus-circle", shortcut: "" },
-            { id: "select_all", name: qsTr("Select All"), icon: "selection-all", shortcut: "Ctrl+A" },
-            { id: "select_pattern", name: qsTr("Select by Pattern…"), icon: "selection", shortcut: "Ctrl+S" }
-        ]
-
-        property var orderedActions: []
-
-        function refreshActions() {
-            var savedOrder = [];
-            try {
-                var raw = core.get_setting("contextMenuOrder");
-                if (raw && raw.length > 0) savedOrder = JSON.parse(raw);
-            } catch (e) {}
-
-            var list = baseActions.slice();
-            if (savedOrder.length > 0) {
-                list.sort(function(a, b) {
-                    var ia = savedOrder.indexOf(a.id);
-                    var ib = savedOrder.indexOf(b.id);
-                    if (ia === -1 && ib === -1) return 0;
-                    if (ia === -1) return 1;
-                    if (ib === -1) return -1;
-                    return ia - ib;
-                });
-            }
-            orderedActions = list;
-        }
-
-        onOpened: refreshActions()
-
-        function moveAction(fromIdx, toIdx) {
-            if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= orderedActions.length || toIdx >= orderedActions.length)
-                return;
-            var list = orderedActions.slice();
-            var item = list.splice(fromIdx, 1)[0];
-            list.splice(toIdx, 0, item);
-            orderedActions = list;
-            var orderIds = list.map(function(x) { return x.id; });
-            core.set_setting("contextMenuOrder", JSON.stringify(orderIds));
-        }
-
-        ListView {
-            id: customizeContextMenuList
-            Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(380, contentHeight)
-            clip: true
-            model: customizeContextMenuDialog.orderedActions
-            ScrollBar.vertical: ScrollBar {}
-            spacing: 4
-
-            delegate: Rectangle {
-                id: actionRow
-                required property var modelData
-                required property int index
-                width: ListView.view.width
-                height: 40
-                radius: theme.radiusM
-                color: actionDragHandle.containsMouse ? theme.hoverOverlay : "transparent"
-
-                readonly property bool isHidden: !!(theme.disabledMenuItems && theme.disabledMenuItems[modelData.id])
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 8
-                    anchors.rightMargin: 8
-                    spacing: 10
-                    Item {
-                        width: 20; height: 32
-                        LoafIcon {
-                            anchors.centerIn: parent
-                            name: "dots-six-vertical"
-                            size: 16
-                            color: actionDragHandle.containsMouse ? theme.primary : theme.outline
-                        }
-                        MouseArea {
-                            id: actionDragHandle
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.SizeVerCursor
-                            onPositionChanged: function(mouse) {
-                                if (pressed) {
-                                    var pt = mapToItem(customizeContextMenuList.contentItem, mouse.x, mouse.y);
-                                    var targetIdx = Math.max(0, Math.min(customizeContextMenuDialog.orderedActions.length - 1, Math.floor(pt.y / 44)));
-                                    if (targetIdx !== actionRow.index) {
-                                        customizeContextMenuDialog.moveAction(actionRow.index, targetIdx);
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    LoafIcon {
-                        name: actionRow.modelData.icon || "circle"
-                        size: 16
-                        color: actionRow.isHidden ? theme.outline : theme.primary
-                    }
-
-                    Text {
-                        text: actionRow.modelData.name || ""
-                        color: actionRow.isHidden ? theme.textMuted : theme.textMain
-                        font.pixelSize: theme.fs(13)
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        opacity: actionRow.isHidden ? 0.55 : 1.0
-                    }
-
-                    Text {
-                        visible: actionRow.modelData.shortcut && actionRow.modelData.shortcut.length > 0
-                        text: actionRow.modelData.shortcut || ""
-                        color: theme.textMuted
-                        font.pixelSize: theme.fs(11)
-                    }
-                    LoafButton {
-                        icon: actionRow.isHidden ? "eye-slash" : "eye"
-                        variant: "text"
-                        Accessible.name: actionRow.isHidden ? qsTr("Show in context menu") : qsTr("Hide from context menu")
-                        onClicked: {
-                            var map = Object.assign({}, theme.disabledMenuItems || {});
-                            if (actionRow.isHidden) {
-                                delete map[actionRow.modelData.id];
-                            } else {
-                                map[actionRow.modelData.id] = true;
-                            }
-                            theme.disabledMenuItems = map;
-                        }
-                    }
-                }
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            LoafButton {
-                text: qsTr("Reset to Default")
-                variant: "text"
-                onClicked: {
-                    theme.disabledMenuItems = {};
-                    theme.contextMenuMode = "full";
-                    core.set_setting("contextMenuOrder", "[]");
-                    customizeContextMenuDialog.refreshActions();
-                }
-            }
-            Item { Layout.fillWidth: true }
-            LoafButton {
-                text: qsTr("Done")
-                variant: "filled"
-                onClicked: customizeContextMenuDialog.close()
-            }
-        }
-    }
-        }
-        Connections { target: customizeContextMenuDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { customizeContextMenuDialogUnload.restart(); } }
-        Timer { id: customizeContextMenuDialogUnload; interval: 1500; onTriggered: if (customizeContextMenuDialogLoader.item && !customizeContextMenuDialogLoader.item.visible) customizeContextMenuDialogLoader.active = false }
-    }
 }

@@ -115,6 +115,8 @@ Item {
     property int shareThrottleKbps: 0 // 0 for unlimited
     property string contextMenuMode: "full" // "full", "minimal", "custom"
     property var disabledMenuItems: ({})
+    property var contextMenuOrder: [] // saved entry keys; empty is the default order
+    property real menuOpacity: -1 // right-click menus only; -1 follows the panel opacity
     property bool hideTrashWhenEmpty: true
     property bool sidebarShowInternalDrives: true
     property var sidebarHiddenDrives: ({})
@@ -2806,6 +2808,13 @@ Item {
         if (value.length > 0) searchSubfolders = (value === "true");
         value = readSetting("contextMenuMode");
         if (value.length > 0) contextMenuMode = value;
+        value = readSetting("contextMenuOrder");
+        if (value.length > 0) {
+            try { contextMenuOrder = JSON.parse(value); } catch (e) { contextMenuOrder = []; }
+        }
+        value = readSetting("menuOpacity");
+        if (value.trim().length > 0 && isFinite(Number(value)))
+            menuOpacity = Number(value) < 0 ? -1 : Math.min(1.0, Number(value));
         value = readSetting("disabledMenuItems");
         if (value.length > 0) {
             try { disabledMenuItems = JSON.parse(value); } catch (e) { disabledMenuItems = {}; }
@@ -3106,6 +3115,8 @@ Item {
     onSearchSubfoldersChanged: writeSetting("searchSubfolders", searchSubfolders)
     onContextMenuModeChanged: writeSetting("contextMenuMode", contextMenuMode)
     onDisabledMenuItemsChanged: writeSetting("disabledMenuItems", JSON.stringify(disabledMenuItems))
+    onContextMenuOrderChanged: writeSetting("contextMenuOrder", JSON.stringify(contextMenuOrder))
+    onMenuOpacityChanged: writeSetting("menuOpacity", menuOpacity)
     onHideTrashWhenEmptyChanged: writeSetting("hideTrashWhenEmpty", hideTrashWhenEmpty)
     onToolbarOperationsChanged: writeSetting("toolbarOperations", toolbarOperations)
     onShowNewTabButtonChanged: writeSetting("showNewTabButton", showNewTabButton ? "true" : "false")

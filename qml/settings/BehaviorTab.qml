@@ -28,6 +28,7 @@ ColumnLayout {
     readonly property bool matchDrag: matches("left click drag action selection box pan scroll view rubberband marquee mouse")
     readonly property bool matchScrollStrength: matches("scroll scrolling speed strength wheel touchpad mouse sensitivity")
     readonly property bool matchRename: matches("click rename inline single click")
+    readonly property bool matchDrives: matches("show internal drives sidebar disks hard drive")
     readonly property bool matchSession: matches("session restore continue tabs remember last folder window startup start launch home this pc")
 
     readonly property bool startsSomewhere: theme.startupMode === "addFolder" || theme.startupMode === "folder"
@@ -35,7 +36,7 @@ ColumnLayout {
     property string startPlace: theme.startupFolder === "" ? "home" : (theme.startupFolder === "pc://" ? "pc" : "folder")
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchOpenDirs ? 1 : 0) + (matchClickToOpen ? 1 : 0) + (matchArchives ? 1 : 0) + (matchQuickLook ? 1 : 0) + (matchNewWindow ? 1 : 0) + (matchDrag ? 1 : 0) + (matchScrollStrength ? 1 : 0) + (matchRename ? 1 : 0) + (matchSession ? 1 : 0))
+        ? ((matchOpenDirs ? 1 : 0) + (matchClickToOpen ? 1 : 0) + (matchArchives ? 1 : 0) + (matchQuickLook ? 1 : 0) + (matchNewWindow ? 1 : 0) + (matchDrag ? 1 : 0) + (matchScrollStrength ? 1 : 0) + (matchRename ? 1 : 0) + (matchSession ? 1 : 0) + (matchDrives ? 1 : 0))
         : 0
 
     Layout.fillWidth: true
@@ -212,6 +213,26 @@ ColumnLayout {
             LoafSwitch {
                 checked: theme.clickToRename
                 onToggled: function(c) { theme.clickToRename = c; }
+            }
+        }
+    }
+
+    // Drives
+    SettingCard {
+        visible: root.matchDrives
+        title: qsTr("Drives")
+        subtitle: qsTr("Which drives the sidebar lists")
+        icon: "hard-drive"
+
+        SettingRow {
+            visible: root.matchDrives
+            icon: "hard-drive"
+            title: qsTr("Show internal drives")
+            subtitle: qsTr("In the sidebar")
+
+            LoafSwitch {
+                checked: theme.sidebarShowInternalDrives
+                onToggled: function(c) { theme.sidebarShowInternalDrives = c; }
             }
         }
     }
