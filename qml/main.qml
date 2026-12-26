@@ -2340,7 +2340,7 @@ ApplicationWindow {
     // The settings tab is part of the URL: settings://behavior and friends.
     // Order matches the `index` ids in SettingsView.mainTabsModel.
     readonly property var settingsSlugs: ["appearance", "text", "files", "behavior", "apps",
-        "accessibility", "network", "share", "shortcuts", "experimental", "about", "sync"]
+        "accessibility", "network", "share", "shortcuts", "experimental", "about", "sync", "devoptions"]
 
     // A folder the Sync settings page should offer to add, set from
     // "Sync with Syncthing…" and taken (cleared) by the page.
@@ -2356,7 +2356,8 @@ ApplicationWindow {
     function settingsTabName() {
         var names = [qsTr("Appearance"), qsTr("Text & Language"), qsTr("Files & Views"), qsTr("Behavior"),
                      qsTr("Default Apps"), qsTr("Accessibility"), qsTr("Network"), qsTr("Share"),
-                     qsTr("Shortcuts"), qsTr("Experimental"), qsTr("About Loaf")];
+                     qsTr("Shortcuts"), qsTr("Experimental"), qsTr("About Loaf"), qsTr("Sync"),
+                     qsTr("Dev Options")];
         return names[window.settingsTab] || names[0];
     }
 

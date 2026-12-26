@@ -50,6 +50,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
+#include <QSGRendererInterface>
 #include <QQuickItem>
 #include <QFont>
 #include <QFontDatabase>
@@ -259,8 +260,19 @@ void LoafNative::setKeyboardNav(bool on)
 
 bool LoafNative::eventFilter(QObject *watched, QEvent *event)
 {
-    if (!qobject_cast<QQuickWindow *>(watched))
+    auto *quickWindow = qobject_cast<QQuickWindow *>(watched);
+    if (!quickWindow)
         return false;
+    // Track the first window's scene graph so Dev Options can name the
+    // renderer once it is really in use.
+    if (!m_rendererTracked && (event->type() == QEvent::Polish || event->type() == QEvent::Show)) {
+        m_rendererTracked = true;
+        connect(quickWindow, &QQuickWindow::sceneGraphInitialized, this, [this, quickWindow]() {
+            readRenderer(quickWindow);
+        });
+        if (quickWindow->isSceneGraphInitialized())
+            readRenderer(quickWindow);
+    }
     switch (event->type()) {
     case QEvent::KeyPress:
         switch (static_cast<QKeyEvent *>(event)->key()) {
@@ -447,6 +459,35 @@ void LoafNative::queueOpen(const QStringList &paths, const QString &mode)
 bool LoafNative::isAdmin() const
 {
     return ::geteuid() == 0;
+}
+
+QString LoafNative::qtVersion() const
+{
+    return QString::fromLatin1(qVersion());
+}
+
+void LoafNative::readRenderer(QQuickWindow *window)
+{
+    if (!window || !window->isSceneGraphInitialized())
+        return;
+    QString name;
+    if (auto *ri = window->rendererInterface()) {
+        switch (ri->graphicsApi()) {
+        case QSGRendererInterface::Software: name = QStringLiteral("Software"); break;
+        case QSGRendererInterface::OpenGL: name = QStringLiteral("OpenGL"); break;
+        case QSGRendererInterface::Vulkan: name = QStringLiteral("Vulkan"); break;
+        case QSGRendererInterface::Metal: name = QStringLiteral("Metal"); break;
+        case QSGRendererInterface::Direct3D11: name = QStringLiteral("Direct3D 11"); break;
+        case QSGRendererInterface::Direct3D12: name = QStringLiteral("Direct3D 12"); break;
+        case QSGRendererInterface::OpenVG: name = QStringLiteral("OpenVG"); break;
+        case QSGRendererInterface::Null: name = QStringLiteral("Null"); break;
+        default: break;
+        }
+    }
+    if (name.isEmpty() || name == m_renderer)
+        return;
+    m_renderer = name;
+    Q_EMIT rendererChanged();
 }
 
 void LoafNative::respondPicker(const QString &handle, uint code, const QString &resultsJson)

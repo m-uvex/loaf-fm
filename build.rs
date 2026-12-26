@@ -247,7 +247,9 @@ fn main() {
             .qml_file("qml/settings/NetworkTab.qml")
             .qml_file("qml/settings/SyncTab.qml")
             .qml_file("qml/settings/ShortcutsTab.qml")
-            .qml_file("qml/settings/AboutTab.qml"),
+            .qml_file("qml/settings/AboutTab.qml")
+            .qml_file("qml/settings/DevOptionsTab.qml")
+            .qml_file("qml/settings/DevGallery.qml"),
     )
     .qt_module("DBus")
     .qt_module("Quick")

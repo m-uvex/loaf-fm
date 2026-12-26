@@ -148,6 +148,10 @@ pub mod qobject {
         /// Update status as JSON: state, message, channel, label, remote.
         #[qinvokable]
         fn update_status_json(self: &LoafCore) -> QString;
+        /// Dev Options diagnostics as JSON: tracked environment variables and
+        /// the folder paths Loaf uses (config_dir, data_dir, cache_dir, state_dir).
+        #[qinvokable]
+        fn diagnostics_json(self: &LoafCore) -> QString;
         /// Checks for a newer build; with `apply`, downloads it for the next launch.
         #[qinvokable]
         fn start_update(self: Pin<&mut LoafCore>, apply: bool);
@@ -1634,6 +1638,10 @@ impl qobject::LoafCore {
 
     pub fn update_status_json(&self) -> QString {
         q(&crate::selfupdate::status_json())
+    }
+
+    pub fn diagnostics_json(&self) -> QString {
+        q(&crate::diagnostics::diagnostics_json())
     }
 
     pub fn start_update(self: Pin<&mut Self>, apply: bool) {

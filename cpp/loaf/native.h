@@ -15,6 +15,7 @@
 
 #include <memory>
 class QQmlApplicationEngine;
+class QQuickWindow;
 
 namespace loaf {
 class PortalService;
@@ -54,6 +55,10 @@ class LoafNative : public QObject
     Q_PROPERTY(bool keyboardNav READ keyboardNav NOTIFY keyboardNavChanged)
     // True while the desktop's power profile is power saver.
     Q_PROPERTY(bool powerSaver READ powerSaver NOTIFY powerSaverChanged)
+    // Qt runtime version, e.g. "6.12.0".
+    Q_PROPERTY(QString qtVersion READ qtVersion CONSTANT)
+    // Scene graph renderer once the first window is up: OpenGL, Vulkan, Software...
+    Q_PROPERTY(QString renderer READ renderer NOTIFY rendererChanged)
 public:
     explicit LoafNative(QObject *parent = nullptr);
 
@@ -99,6 +104,8 @@ public:
     Q_INVOKABLE int systemScrollLines() const;
     bool keyboardNav() const { return m_keyboardNav; }
     bool powerSaver() const { return m_powerSaver; }
+    QString qtVersion() const;
+    QString renderer() const { return m_renderer; }
     Q_INVOKABLE int dropButtons() const { return m_dropButtons; }
     Q_INVOKABLE int dropModifiers() const { return m_dropModifiers; }
     Q_INVOKABLE QString systemFontFamily() const;
@@ -113,6 +120,7 @@ Q_SIGNALS:
     void scrollStrengthChanged();
     void keyboardNavChanged();
     void powerSaverChanged();
+    void rendererChanged();
     void animateChanged();
     void cancelScrollRequested();
     void checksumsReady(const QString &path, const QString &md5, const QString &sha256, const QString &error);
@@ -141,6 +149,7 @@ private:
     void watchPowerProfile(int service);
     void watchPlatformProfile();
     void setPowerSaver(bool on);
+    void readRenderer(QQuickWindow *window);
 
     QStringList m_pending;
     QString m_mode = QStringLiteral("tab");
@@ -153,6 +162,8 @@ private:
     void setKeyboardNav(bool on);
     bool m_keyboardNav = false;
     bool m_powerSaver = false;
+    bool m_rendererTracked = false;
+    QString m_renderer;
     int m_powerService = 0;
     int m_dropButtons = 0;
     int m_dropModifiers = 0;

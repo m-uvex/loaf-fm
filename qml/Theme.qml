@@ -391,6 +391,8 @@ Item {
         return parts.join("+");
     }
 
+    // Dev Options tab in Settings; unlocked by clicking About five times.
+    property bool devOptionsUnlocked: false
     // Auto turns on with software rendering, low-end hardware or the system's power-saver profile.
     property string lowPowerSetting: "auto" // "auto", "on", "off"
     property bool reduceMotionSetting: false
@@ -2799,6 +2801,8 @@ Item {
         if (value.length > 0) shareThrottleKbps = parseInt(value) || 0;
         value = readSetting("lowPower");
         if (value.length > 0) lowPowerSetting = value;
+        value = readSetting("devOptionsUnlocked");
+        if (value.length > 0) devOptionsUnlocked = (value === "true");
         value = readSetting("reduceMotion");
         if (value.length > 0) reduceMotionSetting = (value === "true");
         value = readSetting("zoomIndex");
@@ -3167,6 +3171,7 @@ Item {
     onShareExpirationHoursChanged: writeSetting("shareExpirationHours", shareExpirationHours)
     onShareThrottleKbpsChanged: writeSetting("shareThrottleKbps", shareThrottleKbps)
     onLowPowerSettingChanged: writeSetting("lowPower", lowPowerSetting)
+    onDevOptionsUnlockedChanged: writeSetting("devOptionsUnlocked", devOptionsUnlocked ? "true" : "false")
     onReduceMotionSettingChanged: writeSetting("reduceMotion", reduceMotionSetting)
     onZoomIndexChanged: writeSetting("zoomIndex", zoomIndex)
     onFontScaleSettingChanged: writeSetting("fontScale", fontScaleSetting)

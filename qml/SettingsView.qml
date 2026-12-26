@@ -21,6 +21,32 @@ Item {
     // Tab order in the rail. `index` is the stable tab id used by
     // window.settingsTab and the settings:// URL slugs in main.qml.
     readonly property int aboutIndex: 10
+    // Dev Options is appended after About and Sync, only while unlocked.
+    readonly property int devOptionsIndex: 12
+    readonly property bool devOptionsAvailable: theme.devOptionsUnlocked === true
+    // Five quick clicks on the About entry reveal Dev Options.
+    readonly property int aboutUnlockClicksNeeded: 5
+    readonly property int aboutUnlockClickGapMs: 1200
+    property int aboutUnlockClicks: 0
+    property double aboutUnlockLastMs: 0
+    function registerAboutClick() {
+        if (theme.devOptionsUnlocked)
+            return false;
+        var now = Date.now();
+        if (now - aboutUnlockLastMs > aboutUnlockClickGapMs)
+            aboutUnlockClicks = 0;
+        aboutUnlockLastMs = now;
+        aboutUnlockClicks += 1;
+        if (aboutUnlockClicks < aboutUnlockClicksNeeded)
+            return false;
+        aboutUnlockClicks = 0;
+        aboutUnlockLastMs = 0;
+        theme.devOptionsUnlocked = true;
+        if (typeof window !== "undefined" && window && typeof window.toast === "function")
+            window.toast("info", qsTr("Dev Options unlocked"));
+        activeTab = devOptionsIndex;
+        return true;
+    }
     readonly property var mainTabsModel: {
         var t = [
             { id: "appearance", index: 0, name: qsTr("Appearance"), iconName: "palette", subtitle: qsTr("Theme, surfaces, icons, top bar and sidebar") },
@@ -35,12 +61,16 @@ Item {
         t.push({ id: "share", index: 7, name: qsTr("Share"), iconName: "share-network", subtitle: qsTr("Cloudflare tunnel file hosting and active streams") });
         t.push({ id: "shortcuts", index: 8, name: qsTr("Shortcuts"), iconName: "keyboard", subtitle: qsTr("Customize keyboard shortcuts across Loaf") });
         t.push({ id: "experimental", index: 9, name: qsTr("Experimental"), iconName: "sparkle", subtitle: qsTr("Preview features that unlock extra settings") });
+        if (devOptionsAvailable)
+            t.push({ id: "devoptions", index: devOptionsIndex, name: qsTr("Dev Options"), iconName: "terminal-window", subtitle: qsTr("Build details, diagnostics and the component gallery") });
         return t;
     }
 
     readonly property var allTabsModel: {
         var all = [].concat(mainTabsModel);
         all.push({ id: "about", index: aboutIndex, name: qsTr("About Loaf"), iconName: "bread", subtitle: qsTr("Version info, credits, and links") });
+        if (devOptionsAvailable)
+            all.push({ id: "devoptions", index: devOptionsIndex, name: qsTr("Dev Options"), iconName: "terminal-window", subtitle: qsTr("Build details, diagnostics and the component gallery") });
         return all;
     }
 
@@ -88,7 +118,8 @@ Item {
     readonly property var tabLoaders: ({
         appearance: tabAppearance, text: tabText, files: tabFiles, behavior: tabBehavior,
         apps: tabApps, accessibility: tabAccessibility, network: tabNetwork, sync: tabSync,
-        share: tabShare, shortcuts: tabShortcuts, experimental: tabExperimental, about: tabAbout
+        share: tabShare, shortcuts: tabShortcuts, experimental: tabExperimental, about: tabAbout,
+        devoptions: tabDevOptions
     })
 
     readonly property int totalMatches: countOf(tabAppearance) + countOf(tabText)
@@ -96,6 +127,7 @@ Item {
         + countOf(tabAccessibility) + countOf(tabNetwork) + countOf(tabSync)
         + countOf(tabShare)
         + countOf(tabShortcuts) + countOf(tabExperimental) + countOf(tabAbout)
+        + countOf(tabDevOptions)
 
     // Pages still being built have not been counted yet.
     readonly property bool allCounted: {
@@ -140,7 +172,19 @@ Item {
         selectionHighlight.targetY = -100;
     }
 
-    onActiveTabChanged: { ensureLoaded(activeTab); Qt.callLater(updateHighlight); }
+    onActiveTabChanged: {
+        if (activeTab === devOptionsIndex && !devOptionsAvailable) {
+            activeTab = aboutIndex;
+            return;
+        }
+        ensureLoaded(activeTab);
+        Qt.callLater(updateHighlight);
+    }
+    onDevOptionsAvailableChanged: {
+        if (!devOptionsAvailable && activeTab === devOptionsIndex)
+            activeTab = aboutIndex;
+        Qt.callLater(updateHighlight);
+    }
     onIsCompactChanged: Qt.callLater(updateHighlight)
 
     Connections {
@@ -448,6 +492,7 @@ Item {
 
                     MouseArea {
                         id: aboutMouse
+                        objectName: "aboutNavMouse"
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
@@ -457,7 +502,8 @@ Item {
                             if (settingsView.searchQuery.length > 0) {
                                 settingsView.searchCleared();
                             }
-                            settingsView.activeTab = settingsView.aboutIndex;
+                            if (!settingsView.registerAboutClick())
+                                settingsView.activeTab = settingsView.aboutIndex;
                         }
                     }
                 }
@@ -677,6 +723,17 @@ Item {
                         visible: settingsView.tabShown(settingsView.aboutIndex, settingsView.countOf(tabAbout))
                         sourceComponent: Component { AboutTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(settingsView.aboutIndex) ? 1.0 : 0.0
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                    }
+
+                    Loader {
+                        id: tabDevOptions
+                        Layout.fillWidth: true
+                        asynchronous: true
+                        active: settingsView.devOptionsAvailable && settingsView.wantTab(settingsView.devOptionsIndex)
+                        visible: settingsView.devOptionsAvailable && settingsView.tabShown(settingsView.devOptionsIndex, settingsView.countOf(tabDevOptions))
+                        sourceComponent: Component { DevOptionsTab { searchQuery: settingsView.searchQuery } }
+                        opacity: settingsView.devOptionsAvailable && settingsView.tabRevealed(settingsView.devOptionsIndex) ? 1.0 : 0.0
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
                 }
