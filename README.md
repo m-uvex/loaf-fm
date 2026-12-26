@@ -2,6 +2,12 @@
 
 <picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/hero-dark.svg"><img src=".readme/assets/hero-light.svg" width="100%" alt="m-uvex / loaf-fm Loaf"></picture>
 
+## loaf-fm — a fast, beautiful Linux file manager
+
+Loaf is a beautiful, fast file manager for Linux. It gives Linux users a clean, modern way to browse and manage their files.
+
+**Install:** Get the latest version from [Releases](https://github.com/m-uvex/loaf-fm/releases), or visit the [website](https://loaf.muvex.dev/).
+
 <a href="https://loaf.muvex.dev/https://loaf.muvex.dev/"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/button-1-dark.svg"><img src=".readme/assets/button-1-light.svg" width="auto" alt="Website"></picture></a>&nbsp;&nbsp;<a href="https://github.com/m-uvex/loaf-fm/releases"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/button-2-dark.svg"><img src=".readme/assets/button-2-light.svg" width="auto" alt="Releases"></picture></a>&nbsp;&nbsp;<a href="https://discord.gg/VCZf2AqCAG"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/button-3-dark.svg"><img src=".readme/assets/button-3-light.svg" width="auto" alt="Discord"></picture></a>&nbsp;&nbsp;<a href="https://hosted.weblate.org/projects/loaf-fm/"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/button-4-dark.svg"><img src=".readme/assets/button-4-light.svg" width="auto" alt="Translate"></picture></a>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/divider-4c15bd-dark.svg"><img src=".readme/assets/divider-4c15bd-light.svg" width="100%" alt="divider"></picture>
