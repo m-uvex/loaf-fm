@@ -179,6 +179,7 @@ fn main() {
             .qml_file("qml/editor/AudioPlayerView.qml")
             .qml_file("qml/editor/FontView.qml")
             .qml_file("qml/editor/EpubReaderView.qml")
+            .qml_file("qml/editor/EpubPages.qml")
             .qml_file("qml/editor/OfficeView.qml")
             .qml_file("qml/editor/OfficeSlide.qml")
             .qml_file("qml/editor/SlideWords.qml")

@@ -214,7 +214,7 @@ Item {
     Shortcut { enabled: root.active; sequence: "Ctrl+0"; onActivated: root.fit() }
     Shortcut { enabled: root.active && root.dirty; sequence: StandardKey.Save; onActivated: root.save() }
     Shortcut { enabled: root.active && history.canUndo; sequence: StandardKey.Undo; onActivated: history.undo() }
-    Shortcut { enabled: root.active && history.canRedo; sequences: [StandardKey.Redo, "Ctrl+Shift+Z"]; onActivated: history.redo() }
+    Shortcut { enabled: root.active && history.canRedo; sequences: ["Ctrl+Shift+Z", "Ctrl+Y"]; onActivated: history.redo() }
     Connections {
         target: nativeBridge
         enabled: root.active
@@ -258,7 +258,7 @@ Item {
                 onZoomIn: root.zoomTo(root.zoom * 1.25)
                 onReset: root.fit()
             }
-            TopIconButton { iconName: "arrow-square-out"; accessibleName: qsTr("Open in Another App"); onClicked: core.open_outside(root.path) }
+            ToolGroup { TopIconButton { iconName: "arrow-square-out"; accessibleName: qsTr("Open in Another App"); onClicked: core.open_outside(root.path) } }
             LoafButton { visible: root.dirty; text: qsTr("Save a Copy"); variant: "text"; onClicked: root.saveCopy() }
             LoafButton {
                 visible: root.editing || root.dirty

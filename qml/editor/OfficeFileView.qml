@@ -55,11 +55,14 @@ Item {
                     : (view.kind === "sheet" ? qsTr("%n sheet(s)", "", view.count) : qsTr("Document"));
                 return view.office.truncated ? s + " · " + qsTr("Large file, only the first part is shown") : s;
             }
-            TopIconButton {
+            ToolGroup {
                 visible: view.hasSidebar
-                iconName: "sidebar-simple"
-                accessibleName: view.sidebar ? qsTr("Hide Slides") : qsTr("Show Slides")
-                onClicked: view.sidebar = !view.sidebar
+                TopIconButton {
+                    iconName: "sidebar-simple"
+                    checked: view.sidebar
+                    accessibleName: view.sidebar ? qsTr("Hide Slides") : qsTr("Show Slides")
+                    onClicked: view.sidebar = !view.sidebar
+                }
             }
             ZoomGroup {
                 zoom: view.zoom
@@ -80,7 +83,7 @@ Item {
             OfficeView {
                 id: view
                 anchors.fill: parent
-                anchors.margins: kind === "sheet" ? 8 : 4
+                anchors.margins: kind === "sheet" ? 14 : 4
                 path: root.path
                 active: root.active
             }

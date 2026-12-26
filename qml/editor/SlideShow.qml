@@ -2,9 +2,9 @@ import QtQuick
 import QtQuick.Layouts
 import app.loaf
 
-// Plays a presentation over the dimmed window. The slide grows out of its
-// place in the file view and goes back there at the end. It runs by itself
-// until someone goes through it by hand.
+// Plays a presentation over the dimmed window. The slide keeps its size and
+// glides to the middle of the space the window makes for it; full screen is
+// a button away. It runs by itself until someone goes through it by hand.
 Item {
     id: root
 
@@ -26,7 +26,15 @@ Item {
     readonly property var lastPage: front === 0 ? pageB : pageA
     property var way: ({ kind: "none", dir: "l", dur: 0 })
     property real turn: 1
+    // 0 to 1: how far the slide is from its place to the middle.
     property real grow: 0
+    property bool fullscreen: false
+    // 0 to 1: how far it is to filling the screen.
+    property real fill: 0
+    property int visibilityWas: Window.Windowed
+    // How wide the slide is in the file view.
+    property real ownWidth: 0
+    property real floor: 0
     property rect full: Qt.rect(0, 0, 1, 1)
     property rect small: Qt.rect(0, 0, 1, 1)
 
@@ -42,6 +50,8 @@ Item {
         turn = 1;
         lastPage.motion.slide = { items: [] };
         begin(page);
+        var s = home ? home() : null;
+        ownWidth = s ? s.width : area.width;
         place();
         playing = true;
         awake.restart();
@@ -65,8 +75,23 @@ Item {
         ticker.duration = Math.max(1, p.motion.length);
         ticker.restart();
     }
+    function setFullscreen(on) {
+        if (on === fullscreen || !playing) return;
+        fullscreen = on;
+        if (on) {
+            visibilityWas = window.visibility;
+            window.showFullScreen();
+        } else if (visibilityWas === Window.Maximized) {
+            window.showMaximized();
+        } else if (visibilityWas !== Window.FullScreen) {
+            window.showNormal();
+        }
+        filling.to = on ? 1 : 0;
+        filling.restart();
+    }
     function stop() {
         if (!playing || closing) return;
+        setFullscreen(false);
         closing = true;
         ticker.stop();
         dwell.stop();
@@ -119,16 +144,20 @@ Item {
         turning.duration = way.kind === "none" || !theme.animate ? 1 : way.dur;
         turning.restart();
     }
-    // Follows the file view, which grows while the sidebars fold away.
+    // Follows the file view, which gets more room while the bars slide away.
     function place() {
         if (!area) return;
-        var w = Math.min(area.width, area.height / ratio), h = w * ratio;
-        var at = area.mapToItem(root, (area.width - w) / 2, (area.height - h) / 2);
-        full = Qt.rect(at.x, at.y, w, h);
+        var mid = area.mapToItem(root, area.width / 2, area.height / 2);
+        var own = Math.min(ownWidth, area.width, area.height / ratio), most = Math.min(root.width, root.height / ratio);
+        var w = own + (most - own) * fill, h = w * ratio;
+        var x = mid.x + (root.width / 2 - mid.x) * fill, y = mid.y + (root.height / 2 - mid.y) * fill;
+        full = Qt.rect(x - w / 2, y - h / 2, w, h);
+        var bottom = mid.y + area.height / 2;
+        floor = bottom + (root.height - bottom) * fill;
         var s = home ? home() : null;
         small = s ? area.mapToItem(root, s.x, s.y, s.width, s.height) : full;
     }
-    Timer { interval: 16; repeat: true; triggeredOnStart: true; running: root.playing && (growing.running || shrink.running); onTriggered: root.place() }
+    Timer { interval: 16; repeat: true; triggeredOnStart: true; running: root.playing && (growing.running || shrink.running || filling.running); onTriggered: root.place() }
     Connections {
         target: root.area
         enabled: root.playing
@@ -136,6 +165,9 @@ Item {
         function onHeightChanged() { Qt.callLater(root.place); }
     }
 
+    onWidthChanged: if (playing) Qt.callLater(place)
+    onHeightChanged: if (playing) Qt.callLater(place)
+    NumberAnimation { id: filling; target: root; property: "fill"; duration: theme.animate ? 420 : 1; easing.type: Easing.OutQuint; onFinished: root.place() }
     NumberAnimation { id: growing; target: root; property: "grow"; to: 1; duration: theme.animate ? 520 : 1; easing.type: Easing.OutQuint }
     NumberAnimation {
         id: shrink
@@ -165,6 +197,7 @@ Item {
     Keys.onPressed: function(e) {
         if ([Qt.Key_Right, Qt.Key_Down, Qt.Key_PageDown, Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].indexOf(e.key) >= 0) next(true);
         else if ([Qt.Key_Left, Qt.Key_Up, Qt.Key_PageUp, Qt.Key_Backspace].indexOf(e.key) >= 0) back();
+        else if (e.key === Qt.Key_F || e.key === Qt.Key_F11) setFullscreen(!fullscreen);
         else if (e.key === Qt.Key_P) auto = !auto;
         else if (e.key === Qt.Key_Escape || e.key === Qt.Key_F5) stop();
         e.accepted = true;
@@ -172,7 +205,7 @@ Item {
     // Loaf's own shortcuts would act on the files behind the show.
     Keys.onShortcutOverride: function(e) { e.accepted = true; }
 
-    Rectangle { anchors.fill: parent; color: "black"; opacity: 0.86 * root.grow }
+    Rectangle { anchors.fill: parent; color: "black"; opacity: (0.86 + 0.14 * root.fill) * root.grow }
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
@@ -235,7 +268,8 @@ Item {
         readonly property bool hovered: controlsHover.hovered
         readonly property bool open: root.grow > 0.9 && (awake.running || hovered)
         anchors.horizontalCenter: stage.horizontalCenter
-        y: root.full.y + root.full.height - height - 18 + (open ? 0 : 24)
+        // Below the slide when there is room, else over its bottom edge.
+        y: Math.min(root.full.y + root.full.height + 14, root.floor - height - 14) + (open ? 0 : 24)
         opacity: open ? 1 : 0
         visible: opacity > 0
         width: buttons.implicitWidth + 16
@@ -263,6 +297,11 @@ Item {
                 font.family: theme.fontFamily
                 font.pixelSize: theme.fs(13)
                 font.weight: Font.DemiBold
+            }
+            TopIconButton {
+                iconName: root.fullscreen ? "corners-in" : "corners-out"
+                accessibleName: root.fullscreen ? qsTr("Leave Full Screen (F)") : qsTr("Full Screen (F)")
+                onClicked: root.setFullscreen(!root.fullscreen)
             }
             TopIconButton { iconName: "x"; accessibleName: qsTr("Stop"); onClicked: root.stop() }
         }

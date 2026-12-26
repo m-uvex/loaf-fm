@@ -10,11 +10,18 @@ Item {
     property string accessibleName: ""
     property bool small: false
 
+    // Sits on a tonal pill (ToolGroup) and takes its colors.
+    property bool tonal: false
+    // A switch that is on.
+    property bool checked: false
+    readonly property alias hovered: mouseArea.containsMouse
+    readonly property color fg: checked ? theme.primaryFg : (tonal ? theme.secondaryContainerFg : theme.textMain)
+
     signal clicked()
 
     implicitWidth: small ? 24 : 36
     implicitHeight: small ? 24 : 36
-    opacity: enabled ? 1.0 : 0.4
+    opacity: enabled ? 1.0 : (tonal ? 0.5 : 0.4)
     Accessible.role: Accessible.Button
     Accessible.name: accessibleName
     Accessible.onPressAction: button.clicked()
@@ -23,8 +30,9 @@ Item {
     // square while pressed, on the fast spatial spring.
     Rectangle {
         anchors.fill: parent
-        radius: mouseArea.pressed ? theme.scaledRadius(Math.min(width, height) * 0.3) : theme.pillRadius(width, height)
-        color: mouseArea.pressed ? theme.secondaryContainer
+        radius: mouseArea.pressed || button.checked ? theme.scaledRadius(Math.min(width, height) * 0.3) : theme.pillRadius(width, height)
+        color: button.checked ? (mouseArea.containsMouse ? Qt.lighter(theme.primary, 1.12) : theme.primary)
+             : mouseArea.pressed ? (button.tonal ? theme.activeOverlay : theme.secondaryContainer)
              : (mouseArea.containsMouse ? theme.hoverOverlay : "transparent")
         border.width: nativeBridge.keyboardNav && button.activeFocus ? 2 : 0
         border.color: theme.primary
@@ -38,7 +46,7 @@ Item {
         anchors.centerIn: parent
         name: button.iconName
         size: button.small ? 12 : 18
-        color: theme.textMain
+        color: button.fg
     }
 
     Image {

@@ -47,6 +47,8 @@ Item {
     property int cropClip: -1
     property string cropShape: "free"
     readonly property bool cropping: cropDraft !== null
+    // The clip settings beside the preview.
+    property bool panelOpen: true
     readonly property var full: [0, 0, 1, 1]
 
     function load(f) {
@@ -398,7 +400,7 @@ Item {
     Shortcut { enabled: root.active; sequence: "Ctrl+D"; onActivated: root.duplicateClip(root.target) }
     Shortcut { enabled: root.active; sequences: [StandardKey.Delete, "Backspace"]; onActivated: root.removeClip(root.target) }
     Shortcut { enabled: root.active; sequence: StandardKey.Undo; onActivated: root.undo() }
-    Shortcut { enabled: root.active; sequences: [StandardKey.Redo, "Ctrl+Shift+Z"]; onActivated: root.redo() }
+    Shortcut { enabled: root.active; sequences: ["Ctrl+Shift+Z", "Ctrl+Y"]; onActivated: root.redo() }
     Shortcut { enabled: root.active; sequence: "Left"; onActivated: root.seekTimeline(root.tpos - root.frameMs) }
     Shortcut { enabled: root.active; sequence: "Shift+Left"; onActivated: root.seekTimeline(root.tpos - 1000) }
     Shortcut { enabled: root.active; sequence: "Right"; onActivated: root.seekTimeline(root.tpos + root.frameMs) }
@@ -427,279 +429,408 @@ Item {
                    root.probe.has_audio ? "" : qsTr("No sound")].filter(function(x) { return !!x; }).join(" · ")
                 : (root.probe.error || "")
 
-            ToolGroup {
-                TopIconButton { iconName: "arrow-counter-clockwise"; accessibleName: qsTr("Undo (Ctrl+Z)"); enabled: root.undoStack.length > 0; onClicked: root.undo() }
-                TopIconButton { iconName: "arrow-clockwise"; accessibleName: qsTr("Redo (Ctrl+Shift+Z)"); enabled: root.redoStack.length > 0; onClicked: root.redo() }
-            }
             LoafButton {
                 visible: root.dirty
                 text: qsTr("Reset")
-                variant: "text"
+                variant: "tonal"
                 tooltipText: qsTr("Remove All Edits")
                 onClicked: root.askReset()
             }
             LoafButton {
                 text: qsTr("Export")
                 icon: "export"
-                variant: root.dirty ? "filled" : "tonal"
-                enabled: root.dirty && !!root.probe.can_export && root.clips.length > 0
+                variant: "filled"
+                enabled: !!root.probe.can_export && root.clips.length > 0
                 tooltipText: root.probe.can_export ? qsTr("Save the edit as a new file next to this one")
                     : qsTr("Install ffmpeg to export edits")
                 onClicked: root.exportTo(core.video_export_name(root.path))
             }
         }
 
-        // Preview
-        Rectangle {
-            id: preview
+        // Player on the left, settings of the clip on the right.
+        Item {
+            id: upper
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: theme.radiusL
-            color: "black"
-            clip: true
-            // The part of the frame that is on screen.
-            readonly property var part: root.cropping ? root.full : ((root.clips[root.playing] || {}).crop || root.full)
-            property rect shown: Qt.rect(part[0], part[1], part[2], part[3])
-            property real room: root.cropping ? 1 : 0
-            Behavior on shown { enabled: theme.animate && glide.running; PropertyAnimation { duration: 380; easing.type: Easing.OutQuint } }
-            Behavior on room { enabled: theme.animate; NumberAnimation { duration: 380; easing.type: Easing.OutQuint } }
-
-            Item {
-                id: frame
-                readonly property real aspect: root.videoAspect * preview.shown.width / preview.shown.height
-                readonly property real roomH: preview.height - 96 * preview.room
-                width: Math.min(preview.width - 48 * preview.room, roomH * aspect)
-                height: width / aspect
-                x: (preview.width - width) / 2
-                y: 16 * preview.room + (roomH - height) / 2
-                clip: !root.cropping
-                VideoOutput {
-                    id: video
-                    width: frame.width / preview.shown.width
-                    height: frame.height / preview.shown.height
-                    x: -preview.shown.x * width
-                    y: -preview.shown.y * height
-                    fillMode: VideoOutput.Stretch
-                }
-                CropFrame {
-                    id: cropBox
-                    anchors.fill: video
-                    crop: root.cropDraft
-                    opacity: root.cropping ? 1 : 0
-                    visible: opacity > 0
-                    Behavior on opacity { enabled: theme.animate && root.cropping; NumberAnimation { duration: 200 } }
-                }
-            }
-            MouseArea {
-                anchors.fill: parent
-                enabled: !root.cropping
-                onClicked: root.togglePlay()
-            }
-            CropPointer {
-                anchors.fill: parent
-                visible: root.cropping
-                box: cropBox
-                ratio: root.cropRatio
-                onMoved: function(crop) { root.cropDraft = crop; }
-            }
-            RowLayout {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 18 - 70 * (1 - preview.room)
-                visible: preview.room > 0.02
-                spacing: 8
-                LoafSegmented {
-                    Layout.fillWidth: false
-                    segmentWidth: 64
-                    options: [
-                        { value: "free", label: qsTr("Free"), shortLabel: qsTr("Free") },
-                        { value: "16:9", label: "16:9", shortLabel: "16:9" },
-                        { value: "9:16", label: "9:16", shortLabel: "9:16" },
-                        { value: "1:1", label: "1:1", shortLabel: "1:1" },
-                        { value: "4:5", label: "4:5", shortLabel: "4:5" }
-                    ]
-                    value: root.cropShape
-                    onSelected: function(v) { root.shapeCrop(v); }
-                }
-                LoafButton { text: qsTr("Cancel"); variant: "tonal"; onClicked: root.endCrop(false, false) }
-                LoafButton { visible: root.clips.length > 1; text: qsTr("Crop All Clips"); variant: "tonal"; onClicked: root.endCrop(true, true) }
-                LoafButton { text: qsTr("Crop"); icon: "crop"; variant: "filled"; onClicked: root.endCrop(true, false) }
-            }
-            Text {
-                anchors.centerIn: parent
-                visible: player.error !== MediaPlayer.NoError
-                text: player.errorString
-                color: "white"
-                font.pixelSize: theme.fs(13)
-            }
-        }
-
-        // Transport and clip tools
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 10
+            Layout.minimumHeight: 180
 
             Rectangle {
-                id: playButton
-                implicitWidth: 56
-                implicitHeight: 44
-                radius: player.playbackState === MediaPlayer.PlayingState ? 14 : 22
-                color: theme.primary
-                Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                Accessible.role: Accessible.Button
-                Accessible.name: player.playbackState === MediaPlayer.PlayingState ? qsTr("Pause") : qsTr("Play")
-                LoafIcon { anchors.centerIn: parent; name: player.playbackState === MediaPlayer.PlayingState ? "pause" : "play"; size: 22; color: theme.primaryFg }
+                id: preview
+                width: parent.width - clipPanel.space
+                height: parent.height
+                radius: theme.radiusL
+                color: theme.surfaceContainer
+                clip: true
+                // The part of the frame that is on screen.
+                readonly property var part: root.cropping ? root.full : ((root.clips[root.playing] || {}).crop || root.full)
+                property rect shown: Qt.rect(part[0], part[1], part[2], part[3])
+                property real room: root.cropping ? 1 : 0
+                readonly property real pad: 14 + 14 * room
+                readonly property real stageHeight: height - transport.height
+                Behavior on shown { enabled: theme.animate && glide.running; PropertyAnimation { duration: 380; easing.type: Easing.OutQuint } }
+                Behavior on room { enabled: theme.animate; NumberAnimation { duration: 380; easing.type: Easing.OutQuint } }
+
+                Item {
+                    id: frame
+                    readonly property real aspect: root.videoAspect * preview.shown.width / preview.shown.height
+                    width: Math.max(1, Math.min(preview.width - 2 * preview.pad, (preview.stageHeight - preview.pad - 14 * preview.room) * aspect))
+                    height: width / aspect
+                    x: (preview.width - width) / 2
+                    y: preview.pad + (preview.stageHeight - preview.pad - 14 * preview.room - height) / 2
+                    clip: !root.cropping
+                    VideoOutput {
+                        id: video
+                        width: frame.width / preview.shown.width
+                        height: frame.height / preview.shown.height
+                        x: -preview.shown.x * width
+                        y: -preview.shown.y * height
+                        fillMode: VideoOutput.Stretch
+                    }
+                    CropFrame {
+                        id: cropBox
+                        anchors.fill: video
+                        crop: root.cropDraft
+                        opacity: root.cropping ? 1 : 0
+                        visible: opacity > 0
+                        Behavior on opacity { enabled: theme.animate && root.cropping; NumberAnimation { duration: 200 } }
+                    }
+                }
                 MouseArea {
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onEntered: tooltip.show(playButton, playButton.Accessible.name + " (Space)")
-                    onExited: tooltip.hide(playButton)
+                    width: parent.width
+                    height: preview.stageHeight
+                    enabled: !root.cropping
                     onClicked: root.togglePlay()
                 }
-            }
-            Text {
-                text: root.fmt(root.tpos) + "  /  " + root.fmt(root.total)
-                color: theme.textMain
-                font.pixelSize: theme.fs(13)
-                font.family: theme.monoFont
-            }
-            Item { Layout.fillWidth: true }
-
-            ToolGroup {
-                TopIconButton { iconName: "scissors"; accessibleName: qsTr("Split at Playhead (Ctrl+B)"); enabled: root.clips.length > 0; onClicked: root.split() }
-                TopIconButton { iconName: "arrow-line-left"; accessibleName: qsTr("Delete Left of Playhead (Q)"); enabled: root.clips.length > 0; onClicked: root.cutToPlayhead(true) }
-                TopIconButton { iconName: "arrow-line-right"; accessibleName: qsTr("Delete Right of Playhead (W)"); enabled: root.clips.length > 0; onClicked: root.cutToPlayhead(false) }
-                TopIconButton { iconName: "copy"; accessibleName: qsTr("Duplicate Clip (Ctrl+D)"); enabled: root.target >= 0; onClicked: root.duplicateClip(root.target) }
-                TopIconButton { iconName: "trash"; accessibleName: qsTr("Delete Clip (Del)"); enabled: root.target >= 0; onClicked: root.removeClip(root.target) }
-            }
-            ToolGroup {
-                TopIconButton {
-                    iconName: "magnet"
-                    opacity: timeline.snapping ? 1 : 0.45
-                    accessibleName: timeline.snapping ? qsTr("Turn Snapping Off (N)") : qsTr("Turn Snapping On (N)")
-                    onClicked: timeline.snapping = !timeline.snapping
+                CropPointer {
+                    width: parent.width
+                    height: preview.stageHeight
+                    visible: root.cropping
+                    box: cropBox
+                    ratio: root.cropRatio
+                    onMoved: function(crop) { root.cropDraft = crop; }
                 }
-            }
-
-            ZoomGroup {
-                zoom: root.total > 0 ? root.pxPerMs / Math.max(0.0001, (timeline.viewWidth - timeline.inset * 2) / root.total) : 1
-                onZoomOut: timeline.zoomBy(1 / 1.5)
-                onZoomIn: timeline.zoomBy(1.5)
-                onReset: timeline.zoomFit()
-            }
-        }
-
-        // Settings of one clip: the selected one, or the one at the playhead.
-        RowLayout {
-            id: clipBar
-            readonly property var clip: root.clips[root.target] || { start: 0, end: 0, volume: 1, speed: 1, crop: null }
-            Layout.fillWidth: true
-            spacing: 10
-            enabled: root.target >= 0 && !root.cropping
-            opacity: enabled ? 1 : 0.45
-            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 160 } }
-
-            Rectangle {
-                implicitWidth: clipName.implicitWidth + 28
-                implicitHeight: 44
-                radius: 14
-                color: theme.primaryContainer
-                Behavior on implicitWidth { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                 Text {
-                    id: clipName
                     anchors.centerIn: parent
-                    text: qsTr("Clip %1").arg(root.target + 1) + "  ·  " + root.fmt(root.lengthOf(clipBar.clip))
-                    color: theme.primaryContainerFg
+                    visible: player.error !== MediaPlayer.NoError
+                    text: player.errorString
+                    color: theme.textMain
                     font.family: theme.fontFamily
-                    font.pixelSize: theme.fs(12)
-                    font.weight: Font.DemiBold
+                    font.pixelSize: theme.fs(13)
                 }
-            }
 
-            // Up to 200%; the preview plays up to 100%.
-            ToolGroup {
-                visible: root.probe.has_audio !== false
-                TopIconButton {
-                    iconName: clipBar.clip.volume === 0 ? "speaker-x" : "speaker-high"
-                    accessibleName: clipBar.clip.volume === 0 ? qsTr("Unmute Clip") : qsTr("Mute Clip")
-                    onClicked: root.setVolume(root.target, clipBar.clip.volume === 0 ? 1 : 0, true)
-                }
-                LoafSlider {
-                    Layout.preferredWidth: 150
-                    from: 0
-                    to: 2
-                    showValue: false
-                    accessibleName: qsTr("Clip Volume")
-                    value: clipBar.clip.volume
-                    onMoved: function(v) {
-                        root.setVolume(root.target, Math.abs(v - 1) < 0.04 ? 1 : v);
-                        value = Qt.binding(function() { return clipBar.clip.volume; });
+                // Time on the left, playing in the middle.
+                Item {
+                    id: transport
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: 64
+                    Text {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 20
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: parent.width > 380
+                        text: root.fmt(root.tpos)
+                        color: theme.textMain
+                        font.pixelSize: theme.fs(14)
+                        font.weight: Font.DemiBold
+                        font.family: theme.monoFont
+                    }
+                    Text {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 20
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: parent.width > 380
+                        text: root.fmt(root.total)
+                        color: theme.textMuted
+                        font.pixelSize: theme.fs(14)
+                        font.family: theme.monoFont
+                    }
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 8
+                        ToolGroup {
+                            TopIconButton { iconName: "skip-back"; accessibleName: qsTr("Previous Cut (Up)"); onClicked: root.jumpToCut(false) }
+                        }
+                        Rectangle {
+                            id: playButton
+                            readonly property bool on: player.playbackState === MediaPlayer.PlayingState
+                            implicitWidth: 72
+                            implicitHeight: 44
+                            radius: playArea.pressed ? 10 : (on ? 14 : 22)
+                            color: playArea.containsMouse ? Qt.lighter(theme.primary, 1.1) : theme.primary
+                            Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                            Accessible.role: Accessible.Button
+                            Accessible.name: on ? qsTr("Pause") : qsTr("Play")
+                            Accessible.onPressAction: root.togglePlay()
+                            LoafIcon { anchors.centerIn: parent; name: playButton.on ? "pause" : "play"; weight: "fill"; size: 22; color: theme.primaryFg }
+                            MouseArea {
+                                id: playArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onEntered: tooltip.show(playButton, playButton.Accessible.name + " (Space)")
+                                onExited: tooltip.hide(playButton)
+                                onClicked: root.togglePlay()
+                            }
+                        }
+                        ToolGroup {
+                            TopIconButton { iconName: "skip-forward"; accessibleName: qsTr("Next Cut (Down)"); onClicked: root.jumpToCut(true) }
+                        }
                     }
                 }
-                Text {
-                    Layout.minimumWidth: 44
-                    Layout.rightMargin: 8
-                    text: Math.round(clipBar.clip.volume * 100) + "%"
-                    color: theme.textMain
-                    font.pixelSize: theme.fs(12)
-                    font.weight: Font.Medium
-                }
             }
 
-            // Doubling and halving are the same distance from normal speed.
-            ToolGroup {
-                TopIconButton {
-                    iconName: "gauge"
-                    accessibleName: qsTr("Normal Speed")
-                    onClicked: root.setSpeed(root.target, 1, true)
-                }
-                LoafSlider {
-                    Layout.preferredWidth: 150
-                    from: -2
-                    to: 2
-                    stepSize: 0.02
-                    showValue: false
-                    accessibleName: qsTr("Clip Speed")
-                    value: Math.log(clipBar.clip.speed) / Math.LN2
-                    onMoved: function(v) {
-                        root.setSpeed(root.target, Math.abs(v) < 0.1 ? 1 : Math.pow(2, v));
-                        value = Qt.binding(function() { return Math.log(clipBar.clip.speed) / Math.LN2; });
+            // Settings of one clip: the selected one, or the one at the playhead.
+            Rectangle {
+                id: clipPanel
+                readonly property var piece: root.clips[root.target] || { start: 0, end: 0, volume: 1, speed: 1, crop: null }
+                readonly property bool open: root.panelOpen || root.cropping
+                // 0 to 1: how far the panel is in.
+                property real shownBy: open ? 1 : 0
+                readonly property real space: (width + 12) * shownBy
+                Behavior on shownBy { enabled: theme.animate; NumberAnimation { duration: 320; easing.type: Easing.OutQuint } }
+                width: root.width < 860 ? 236 : 300
+                height: parent.height
+                x: parent.width - width * shownBy + 12 * (1 - shownBy)
+                visible: shownBy > 0
+                opacity: shownBy
+                radius: theme.radiusL
+                color: theme.surfaceContainer
+                clip: true
+
+                component Part: Rectangle {
+                    default property alias content: partColumn.data
+                    Layout.fillWidth: true
+                    implicitHeight: partColumn.implicitHeight + 24
+                    radius: theme.radiusM
+                    color: theme.surfaceContainerHigh
+                    ColumnLayout {
+                        id: partColumn
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.leftMargin: 14
+                        anchors.rightMargin: 14
+                        spacing: 8
                     }
                 }
-                Text {
-                    Layout.minimumWidth: 44
-                    Layout.rightMargin: 8
-                    text: root.speedText(clipBar.clip.speed)
-                    color: theme.textMain
-                    font.pixelSize: theme.fs(12)
-                    font.weight: Font.Medium
+                component PartTitle: RowLayout {
+                    property string icon: ""
+                    property string text: ""
+                    property string value: ""
+                    Layout.fillWidth: true
+                    spacing: 10
+                    LoafIcon { name: parent.icon; size: 18; color: theme.accentText }
+                    Text { Layout.fillWidth: true; text: parent.text; color: theme.textMain; elide: Text.ElideRight; font.family: theme.fontFamily; font.pixelSize: theme.fs(13); font.weight: Font.Medium }
+                    Text { text: parent.value; color: theme.accentText; font.family: theme.fontFamily; font.pixelSize: theme.fs(13); font.weight: Font.Bold }
+                }
+
+                Flickable {
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    contentHeight: panelColumn.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+                    clip: true
+                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                    ColumnLayout {
+                        id: panelColumn
+                        width: parent.width
+                        spacing: 4
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 6
+                            Layout.bottomMargin: 6
+                            Layout.preferredHeight: 36
+                            spacing: 8
+                            Text {
+                                text: root.cropping ? qsTr("Crop") : qsTr("Clip %1").arg(root.target + 1)
+                                color: theme.textMain
+                                font.family: theme.fontFamily
+                                font.pixelSize: theme.fs(17)
+                                font.weight: Font.DemiBold
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: root.cropping ? qsTr("Clip %1").arg(root.cropClip + 1) : root.fmt(root.lengthOf(clipPanel.piece))
+                                color: theme.textMuted
+                                font.family: theme.fontFamily
+                                font.pixelSize: theme.fs(12)
+                            }
+                            LoafButton {
+                                visible: !root.cropping && root.changed(clipPanel.piece)
+                                text: qsTr("Reset")
+                                variant: "tonal"
+                                tooltipText: qsTr("Back to Normal Volume, Speed and Size")
+                                onClicked: root.resetClip(root.target)
+                            }
+                        }
+
+                        // Up to 200%; the preview plays up to 100%.
+                        Part {
+                            visible: !root.cropping && root.probe.has_audio !== false
+                            RowLayout {
+                                Layout.fillWidth: true
+                                PartTitle {
+                                    icon: clipPanel.piece.volume === 0 ? "speaker-x" : "speaker-high"
+                                    text: qsTr("Volume")
+                                    value: clipPanel.piece.volume === 0 ? qsTr("Muted") : Math.round(clipPanel.piece.volume * 100) + "%"
+                                }
+                            }
+                            LoafSlider {
+                                Layout.fillWidth: true
+                                Layout.maximumWidth: Number.POSITIVE_INFINITY
+                                from: 0
+                                to: 2
+                                showValue: false
+                                accessibleName: qsTr("Clip Volume")
+                                value: clipPanel.piece.volume
+                                onMoved: function(v) {
+                                    root.setVolume(root.target, Math.abs(v - 1) < 0.04 ? 1 : v);
+                                    value = Qt.binding(function() { return clipPanel.piece.volume; });
+                                }
+                            }
+                            LoafButton {
+                                Layout.fillWidth: true
+                                text: clipPanel.piece.volume === 0 ? qsTr("Unmute Clip") : qsTr("Mute Clip")
+                                variant: "tonal"
+                                onClicked: root.setVolume(root.target, clipPanel.piece.volume === 0 ? 1 : 0, true)
+                            }
+                        }
+
+                        // Doubling and halving are the same distance from normal speed.
+                        Part {
+                            visible: !root.cropping
+                            PartTitle { icon: "gauge"; text: qsTr("Speed"); value: root.speedText(clipPanel.piece.speed) }
+                            LoafSlider {
+                                Layout.fillWidth: true
+                                Layout.maximumWidth: Number.POSITIVE_INFINITY
+                                from: -2
+                                to: 2
+                                stepSize: 0.02
+                                showValue: false
+                                accessibleName: qsTr("Clip Speed")
+                                value: Math.log(clipPanel.piece.speed) / Math.LN2
+                                onMoved: function(v) {
+                                    root.setSpeed(root.target, Math.abs(v) < 0.1 ? 1 : Math.pow(2, v));
+                                    value = Qt.binding(function() { return Math.log(clipPanel.piece.speed) / Math.LN2; });
+                                }
+                            }
+                            LoafSegmented {
+                                id: speeds
+                                allowNone: true
+                                options: [0.5, 1, 1.5, 2].map(function(s) { return { value: s, label: root.speedText(s), shortLabel: root.speedText(s) }; })
+                                value: clipPanel.piece.speed
+                                onSelected: function(v) {
+                                    root.setSpeed(root.target, v, true);
+                                    value = Qt.binding(function() { return clipPanel.piece.speed; });
+                                }
+                            }
+                        }
+
+                        Part {
+                            visible: !root.cropping && (root.probe.width || 0) > 0
+                            PartTitle { icon: "crop"; text: qsTr("Picture"); value: clipPanel.piece.crop ? qsTr("Cropped") : qsTr("Whole") }
+                            LoafButton {
+                                Layout.fillWidth: true
+                                text: clipPanel.piece.crop ? qsTr("Change Crop") : qsTr("Crop")
+                                variant: "tonal"
+                                tooltipText: qsTr("Crop Clip (C)")
+                                onClicked: root.beginCrop(root.target)
+                            }
+                        }
+
+                        Part {
+                            visible: root.cropping
+                            PartTitle { icon: "crop"; text: qsTr("Shape") }
+                            LoafSegmented {
+                                options: ["free", "16:9", "9:16", "1:1", "4:5"].map(function(s) {
+                                    var name = s === "free" ? qsTr("Free") : s;
+                                    return { value: s, label: name, shortLabel: name };
+                                })
+                                value: root.cropShape
+                                onSelected: function(v) { root.shapeCrop(v); value = Qt.binding(function() { return root.cropShape; }); }
+                            }
+                        }
+                        Part {
+                            visible: root.cropping
+                            LoafButton { Layout.fillWidth: true; text: qsTr("Crop"); icon: "check"; variant: "filled"; onClicked: root.endCrop(true, false) }
+                            LoafButton { Layout.fillWidth: true; visible: root.clips.length > 1; text: qsTr("Crop All Clips"); variant: "tonal"; onClicked: root.endCrop(true, true) }
+                            LoafButton { Layout.fillWidth: true; text: qsTr("Cancel"); variant: "tonal"; onClicked: root.endCrop(false, false) }
+                        }
+                    }
                 }
             }
-
-            LoafButton {
-                text: clipBar.clip.crop ? qsTr("Cropped") : qsTr("Crop")
-                icon: "crop"
-                variant: "tonal"
-                tooltipText: qsTr("Crop Clip (C)")
-                visible: (root.probe.width || 0) > 0
-                onClicked: root.beginCrop(root.target)
-            }
-            LoafButton {
-                visible: root.changed(clipBar.clip)
-                text: qsTr("Reset Clip")
-                variant: "text"
-                tooltipText: qsTr("Back to Normal Volume, Speed and Size")
-                onClicked: root.resetClip(root.target)
-            }
-            Item { Layout.fillWidth: true }
         }
 
-        VideoTimeline {
-            id: timeline
+        // Tools and the timeline they work on, in one card.
+        Rectangle {
             Layout.fillWidth: true
-            editor: root
-            onViewWidthChanged: if (root.clips.length <= 1 && !root.dirty) root.fitTimeline()
+            implicitHeight: 64 + timeline.implicitHeight
+            radius: theme.radiusL
+            color: theme.surfaceContainer
+            clip: true
+
+            RowLayout {
+                id: toolRow
+                x: 12
+                y: 12
+                width: parent.width - 24
+                height: 44
+                spacing: 8
+                ToolGroup {
+                    TopIconButton { iconName: "arrow-counter-clockwise"; accessibleName: qsTr("Undo (Ctrl+Z)"); enabled: root.undoStack.length > 0; onClicked: root.undo() }
+                    TopIconButton { iconName: "arrow-clockwise"; accessibleName: qsTr("Redo (Ctrl+Shift+Z)"); enabled: root.redoStack.length > 0; onClicked: root.redo() }
+                }
+                LoafButton {
+                    Layout.preferredHeight: 44
+                    text: qsTr("Split")
+                    icon: "scissors"
+                    variant: "filled"
+                    tooltipText: qsTr("Split at Playhead (Ctrl+B)")
+                    onClicked: root.split()
+                }
+                ToolGroup {
+                    TopIconButton { iconName: "arrow-line-left"; accessibleName: qsTr("Delete Left of Playhead (Q)"); onClicked: root.cutToPlayhead(true) }
+                    TopIconButton { iconName: "arrow-line-right"; accessibleName: qsTr("Delete Right of Playhead (W)"); onClicked: root.cutToPlayhead(false) }
+                    TopIconButton { iconName: "copy"; accessibleName: qsTr("Duplicate Clip (Ctrl+D)"); onClicked: root.duplicateClip(root.target) }
+                    TopIconButton { iconName: "trash"; accessibleName: qsTr("Delete Clip (Del)"); onClicked: root.removeClip(root.target) }
+                }
+                Item { Layout.fillWidth: true }
+                ToolGroup {
+                    TopIconButton {
+                        iconName: "magnet"
+                        checked: timeline.snapping
+                        accessibleName: timeline.snapping ? qsTr("Turn Snapping Off (N)") : qsTr("Turn Snapping On (N)")
+                        onClicked: timeline.snapping = !timeline.snapping
+                    }
+                    TopIconButton {
+                        iconName: "sliders-horizontal"
+                        checked: clipPanel.open
+                        accessibleName: clipPanel.open ? qsTr("Hide Clip Settings") : qsTr("Show Clip Settings")
+                        onClicked: root.panelOpen = !root.panelOpen
+                    }
+                }
+                ZoomGroup {
+                    visible: root.width > 700
+                    zoom: root.total > 0 ? root.pxPerMs / Math.max(0.0001, (timeline.viewWidth - timeline.inset * 2) / root.total) : 1
+                    onZoomOut: timeline.zoomBy(1 / 1.5)
+                    onZoomIn: timeline.zoomBy(1.5)
+                    onReset: timeline.zoomFit()
+                }
+            }
+
+            VideoTimeline {
+                id: timeline
+                y: 64
+                width: parent.width
+                height: implicitHeight
+                color: "transparent"
+                editor: root
+                onViewWidthChanged: if (root.clips.length <= 1 && !root.dirty) root.fitTimeline()
+            }
         }
     }
 }

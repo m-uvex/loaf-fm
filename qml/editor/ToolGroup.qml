@@ -6,12 +6,15 @@ import app.loaf
 Rectangle {
     id: root
     default property alias buttons: row.data
+    Component.onCompleted: {
+        for (var i = 0; i < row.children.length; ++i)
+            if (row.children[i].tonal !== undefined)
+                row.children[i].tonal = true;
+    }
     implicitWidth: row.implicitWidth + 8
     implicitHeight: 44
     radius: height / 2
-    color: theme.surfaceContainer
-    border.width: 1
-    border.color: theme.outlineAlpha(theme.outlineVariant)
+    color: theme.secondaryContainer
     RowLayout {
         id: row
         anchors.centerIn: parent

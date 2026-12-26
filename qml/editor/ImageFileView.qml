@@ -158,7 +158,7 @@ Item {
     Shortcut { enabled: root.active; sequence: "Ctrl+0"; onActivated: root.zoom = 0 }
     Shortcut { enabled: root.active && root.dirty; sequence: StandardKey.Save; onActivated: root.save() }
     Shortcut { enabled: root.active && history.canUndo; sequence: StandardKey.Undo; onActivated: root.undo() }
-    Shortcut { enabled: root.active && history.canRedo; sequences: [StandardKey.Redo, "Ctrl+Shift+Z"]; onActivated: root.redo() }
+    Shortcut { enabled: root.active && history.canRedo; sequences: ["Ctrl+Shift+Z", "Ctrl+Y"]; onActivated: root.redo() }
     Shortcut { enabled: root.active && layer.selected >= 0; sequences: [StandardKey.Delete, "Backspace"]; onActivated: layer.deleteSelected() }
     Shortcut { enabled: root.active && root.cropping; sequences: ["Return", "Enter"]; onActivated: root.applyCrop() }
     Shortcut { enabled: root.active && root.cropping; sequence: "Escape"; onActivated: root.cancelCrop() }
@@ -202,7 +202,7 @@ Item {
                 onZoomIn: root.zoomTo(root.shownScale * 1.25)
                 onReset: root.zoom = 0
             }
-            TopIconButton { iconName: "arrow-square-out"; accessibleName: qsTr("Open in Another App"); onClicked: core.open_outside(root.path) }
+            ToolGroup { TopIconButton { iconName: "arrow-square-out"; accessibleName: qsTr("Open in Another App"); onClicked: core.open_outside(root.path) } }
             LoafButton { visible: root.dirty && !root.copyOnly; text: qsTr("Save a Copy"); variant: "text"; onClicked: root.saveCopy() }
             LoafButton {
                 visible: root.editing || root.dirty

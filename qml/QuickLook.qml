@@ -132,14 +132,51 @@ LoafPopup {
     readonly property bool isGif: info.kind === "gif"
     readonly property bool isPlayableMedia: isVideo || isGif || isAudio
     readonly property bool isFolder: info.kind === "folder"
+    readonly property bool isArchive: info.kind === "archive" && (info.entries || []).length > 0
+    readonly property bool isEpub: info.kind === "epub"
     readonly property bool isDocument: info.kind === "document"
     readonly property bool isOffice: info.kind === "office"
     // Zoom for images, documents and text; 1 fits the window.
     property real zoom: 1
-    readonly property bool zoomable: info.kind === "image" || hasThumb || isDocument || isOffice || info.kind === "text"
+    readonly property bool zoomable: info.kind === "image" || hasThumb || isDocument || isOffice || isEpub || info.kind === "text"
     readonly property bool pointerInside: zoomHover.hovered
+    // The folder shown inside an archive, and the archive a file was opened from.
+    property string archiveDir: ""
+    property var archiveHome: null
+    readonly property var archiveLevel: isArchive ? info.entries.filter(function(e) { return e.dir === archiveDir; }) : []
+    function openEntry(entry) {
+        if (!isArchive) {
+            showFor(entry.path, 0);
+        } else if (entry.is_dir) {
+            goToArchiveDir((archiveDir.length > 0 ? archiveDir + "/" : "") + entry.name);
+        } else {
+            archiveHome = { path: sourcePath, dir: archiveDir };
+            showFor(entry.path, 0);
+        }
+    }
+    function goToArchiveDir(dir) {
+        var deeper = dir.length > archiveDir.length;
+        archiveDir = dir;
+        folderGrid.positionViewAtBeginning();
+        if (theme.animate) {
+            levelIn.way = deeper ? 1 : -1;
+            levelIn.restart();
+        }
+    }
+    function backToArchive() {
+        var h = archiveHome;
+        showFor(h.path, 0);
+        archiveDir = h.dir;
+    }
     readonly property Flickable zoomView: isDocument ? docList : (info.kind === "text" || isOffice ? null : imageFlick)
     function zoomBy(factor, mx, my) {
+        if (isEpub) {
+            if (epubLoader.item) {
+                epubLoader.item.zoomBy(factor);
+                zoom = epubLoader.item.textScale;
+            }
+            return;
+        }
         if (isOffice) {
             if (officeLoader.item) {
                 officeLoader.item.zoomBy(factor, mx, my);
@@ -519,7 +556,7 @@ LoafPopup {
             docPageAspect = 0.707;
             fitDocumentWindow();
         }
-        if (isFolder)
+        if (isFolder || isArchive)
             folderGrid.positionViewAtBeginning();
         loading = false;
         if (!openAnim.running) {
@@ -534,6 +571,9 @@ LoafPopup {
     function loadPath(path) {
         loadToken += 1;
         sourcePath = path;
+        archiveDir = "";
+        if (archiveHome && path.indexOf("archive://" + archiveHome.path + "#") !== 0)
+            archiveHome = null;
         clearPreviewState();
         loading = true;
         core.request_quick_look(path);
@@ -577,6 +617,7 @@ LoafPopup {
             if (["pdf"].includes(ext)) return "document";
             if (["pptx", "pptm", "ppsx", "potx", "odp", "otp"].includes(ext)) return "slides";
             if (["xlsx", "xlsm", "xltx", "ods", "ots"].includes(ext)) return "sheet";
+            if (["epub"].includes(ext)) return "document";
             if (["docx", "docm", "dotx", "odt", "ott", "rtf"].includes(ext)) return "document";
             return "unknown";
         }
@@ -1081,7 +1122,7 @@ LoafPopup {
     function buildPreviewHtml() {
         previewGutter = "";
         previewMarkdown = "";
-        if (!info || (info.kind !== "text" && info.kind !== "archive")) {
+        if (!info || info.kind !== "text") {
             previewProperties = [];
             return "";
         }
@@ -1093,8 +1134,6 @@ LoafPopup {
             return "";
         }
         previewProperties = [];
-        if (info.kind === "archive")
-            return codeToHtml(text, "text", false);
         if (isCode)
             return codeToHtml(text, info.language, true);
         return escapeHtml(text).replace(/\n/g, "<br>");
@@ -1180,6 +1219,12 @@ LoafPopup {
             Layout.fillWidth: true
             spacing: 10
 
+            ToolGroup {
+                visible: quickLook.archiveHome !== null
+                implicitHeight: 38
+                TopIconButton { iconName: "arrow-left"; accessibleName: qsTr("Back to Archive"); onClicked: quickLook.backToArchive() }
+            }
+
             LoafIcon {
                 name: quickLook.mediaIcon()
                 size: 22
@@ -1202,7 +1247,7 @@ LoafPopup {
                     Layout.fillWidth: true
                     text: (quickLook.info.size_str || "-") + "  ·  "
                         + theme.relativeTime(quickLook.info.modified || 0) + "  ·  "
-                        + (quickLook.info.path || "")
+                        + (quickLook.archiveHome ? quickLook.archiveHome.path : (quickLook.info.path || ""))
                     color: theme.textMuted
                     font.pixelSize: theme.fs(11)
                     elide: Text.ElideMiddle
@@ -1332,6 +1377,22 @@ LoafPopup {
         }
 
         Loader {
+            id: epubLoader
+            visible: active
+            active: quickLook.isEpub
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            sourceComponent: Rectangle {
+                property alias textScale: epubPages.textScale
+                function zoomBy(f) { epubPages.zoomBy(f); }
+                radius: theme.radiusM
+                color: theme.surfaceContainerLow
+                clip: true
+                EpubPages { id: epubPages; anchors.fill: parent; path: quickLook.info.path || ""; compact: true }
+            }
+        }
+
+        Loader {
             id: officeLoader
             visible: active
             active: quickLook.isOffice
@@ -1406,7 +1467,7 @@ LoafPopup {
                                 property int renderWidth: (quickLook.documentPageMode === 2 ? 900 : 1200) * Math.min(3, Math.ceil(quickLook.zoom))
                                 property string renderPath: {
                                     quickLook.docTick;
-                                    return quickLook.isDocument ? core.document_page(quickLook.sourcePath, leftPage, renderWidth) : "";
+                                    return quickLook.isDocument ? core.document_page(quickLook.info.path, leftPage, renderWidth) : "";
                                 }
                                 property string lastPath: ""
                                 onRenderPathChanged: if (renderPath.length > 0) lastPath = renderPath
@@ -1459,7 +1520,7 @@ LoafPopup {
                                 property string renderPath: {
                                     quickLook.docTick;
                                     return (quickLook.isDocument && quickLook.documentPageMode === 2 && rightPage <= (quickLook.info.page_count || 0))
-                                        ? core.document_page(quickLook.sourcePath, rightPage, renderWidth) : "";
+                                        ? core.document_page(quickLook.info.path, rightPage, renderWidth) : "";
                                 }
                                 property string lastPath: ""
                                 onRenderPathChanged: if (renderPath.length > 0) lastPath = renderPath
@@ -2102,11 +2163,11 @@ LoafPopup {
 
         Flickable {
             id: previewFlick
-            visible: quickLook.info.kind === "text" || quickLook.info.kind === "archive"
+            visible: quickLook.info.kind === "text"
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            readonly property bool codeLike: (quickLook.isCode || quickLook.info.kind === "archive") && !quickLook.isMarkdown
+            readonly property bool codeLike: quickLook.isCode && !quickLook.isMarkdown
             contentWidth: codeLike ? Math.max(width, contentCol.implicitWidth + 24) : width
             contentHeight: Math.max(height, contentCol.implicitHeight + 24)
             boundsBehavior: Flickable.StopAtBounds
@@ -2278,7 +2339,7 @@ LoafPopup {
                     visible: quickLook.isMarkdown
                     width: parent.width
                     text: visible ? quickLook.previewMarkdown : ""
-                    basePath: quickLook.sourcePath
+                    basePath: quickLook.info.path || ""
                     zoom: quickLook.zoom
                     flick: previewFlick
                     onLinkActivated: function(link) { quickLook.openLink(link); }
@@ -2326,8 +2387,28 @@ LoafPopup {
             }
         }
 
+        // Where you are inside an archive; each part leads back there.
+        Row {
+            id: crumbs
+            visible: quickLook.isArchive && quickLook.archiveDir.length > 0
+            Layout.fillWidth: true
+            spacing: 4
+            readonly property var parts: quickLook.archiveDir.length > 0 ? quickLook.archiveDir.split("/") : []
+            Repeater {
+                model: crumbs.parts.length + 1
+                delegate: LoafButton {
+                    required property int index
+                    readonly property bool last: index === crumbs.parts.length
+                    text: index === 0 ? (quickLook.info.name || "") : (crumbs.parts[index - 1] || "")
+                    icon: index === 0 ? "file-zip" : "caret-right"
+                    variant: last ? "filled" : "tonal"
+                    onClicked: if (!last) quickLook.goToArchiveDir(crumbs.parts.slice(0, index).join("/"))
+                }
+            }
+        }
+
         Item {
-            visible: quickLook.isFolder
+            visible: quickLook.isFolder || quickLook.isArchive
             Layout.fillWidth: true
             Layout.fillHeight: true
 
@@ -2338,7 +2419,14 @@ LoafPopup {
                 clip: true
                 cellWidth: 112
                 cellHeight: 112
-                model: quickLook.info.entries || []
+                model: quickLook.isArchive ? quickLook.archiveLevel : (quickLook.info.entries || [])
+                transform: Translate { id: levelShift }
+                ParallelAnimation {
+                    id: levelIn
+                    property int way: 1
+                    NumberAnimation { target: levelShift; property: "x"; from: 60 * levelIn.way; to: 0; duration: 360; easing.type: Easing.OutQuint }
+                    NumberAnimation { target: folderGrid; property: "opacity"; from: 0; to: 1; duration: 200 }
+                }
                 boundsBehavior: Flickable.StopAtBounds
 
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
@@ -2422,16 +2510,18 @@ LoafPopup {
                         cursorShape: Qt.PointingHandCursor
                         Accessible.role: Accessible.Button
                         Accessible.name: entry.name || ""
-                        Accessible.onPressAction: quickLook.showFor(entry.path, 0)
-                        onClicked: quickLook.showFor(entry.path, 0)
+                        Accessible.onPressAction: quickLook.openEntry(entry)
+                        onEntered: if (quickLook.isArchive && entry.size_str) tooltip.show(folderMouse, entry.name + " · " + entry.size_str)
+                        onExited: tooltip.hide(folderMouse)
+                        onClicked: { tooltip.hide(folderMouse); quickLook.openEntry(entry); }
                     }
                 }
             }
         }
 
         ColumnLayout {
-            visible: quickLook.info.kind !== "image" && quickLook.info.kind !== "text" && quickLook.info.kind !== "archive"
-                && !quickLook.hasThumb && !quickLook.isPlayableMedia && !quickLook.isFolder && !quickLook.isDocument && !quickLook.isOffice
+            visible: quickLook.info.kind !== "image" && quickLook.info.kind !== "text"
+                && !quickLook.isArchive && !quickLook.isEpub && !quickLook.hasThumb && !quickLook.isPlayableMedia && !quickLook.isFolder && !quickLook.isDocument && !quickLook.isOffice
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 8

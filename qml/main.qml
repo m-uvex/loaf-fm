@@ -458,6 +458,12 @@ ApplicationWindow {
         if (keep.length > 0)
             pane.pendingSelect = keep;
     }
+    // The set shortcut plus its fixed extras. Qt runs neither of two equal
+    // sequences, so none may be listed twice.
+    function keysFor(id, extra) {
+        var key = theme.shortcutFor(id);
+        return [key].concat(extra.filter(function(k) { return k !== key; }));
+    }
     function goBack() {
         if (isAuxView)
             showFiles();
@@ -1037,7 +1043,10 @@ ApplicationWindow {
         } else if (theme.browseArchives && theme.archiveOpenAction === "browse" && core.is_archive_file(item.path)) {
             pane.engine.set_path("archive://" + item.path + "#");
         } else if (pane.engine.location_kind !== "archive" && opensInLoaf(item.path)) {
-            window.openFileInTab(item.path);
+            if (theme.openFolderMode === "tab")
+                window.openFileInTab(item.path);
+            else
+                window.openFileHere(item.path);
         } else {
             core.open_item(item.path);
         }
@@ -1592,13 +1601,42 @@ ApplicationWindow {
         };
     }
 
-    function openFileInTab(path) {
+    // Two editors of one file would overwrite each other's changes.
+    function focusFileTab(path) {
         for (var i = 0; i < tabs.length; ++i) {
             if (tabs[i] && tabs[i].view === "file" && tabs[i].filePath === path) {
                 switchTab(i);
-                return;
+                return true;
             }
         }
+        return false;
+    }
+
+    // Opens a file in the current tab, the way a folder opens. The tab keeps
+    // its folder and goes back to it.
+    function openFileHere(path) {
+        if (focusFileTab(path))
+            return;
+        var t = tabs[currentTab];
+        if (!t || activeView === "file") {
+            openFileInTab(path);
+            return;
+        }
+        saveCurrentTab();
+        var fid = nextFileId++;
+        openFilesModel.append({ fid: fid, path: path });
+        t.view = "file";
+        t.filePath = path;
+        t.fileId = fid;
+        t.title = path.split("/").pop();
+        delete t.discardOk;
+        activeView = "file";
+        tabsChanged();
+    }
+
+    function openFileInTab(path) {
+        if (focusFileTab(path))
+            return;
         saveCurrentTab();
         var list = tabs.slice();
         list.splice(currentTab + 1, 0, makeFileTab(path, ""));
@@ -1668,9 +1706,9 @@ ApplicationWindow {
         t.view = "files";
         delete t.filePath;
         delete t.fileId;
-        t.title = pane0.engine.current_dir_name;
+        t.title = engine.current_dir_name;
         Qt.callLater(window.dropFileView, fid);
-        pane0.pendingSelect = [path];
+        activePane.pendingSelect = [path];
         tabsChanged();
         return true;
     }
@@ -2037,12 +2075,12 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("trash"); enabled: window.gridKeyboardReady; onActivated: window.trashSelection() }
     Shortcut { sequence: theme.shortcutFor("deletePermanent"); enabled: window.gridKeyboardReady; onActivated: window.deleteSelection() }
     Shortcut {
-        sequences: [theme.shortcutFor("back"), StandardKey.Back]
+        sequences: window.keysFor("back", ["Back"])
         enabled: !window.anyModalOpen && (engine.can_go_back || window.isAuxView || window.searchActive)
         onActivated: window.goBack()
     }
     Shortcut {
-        sequences: [theme.shortcutFor("forward"), StandardKey.Forward]
+        sequences: window.keysFor("forward", ["Forward"])
         enabled: !window.anyModalOpen && engine.can_go_forward && !window.isAuxView
         onActivated: engine.go_forward()
     }
@@ -2113,8 +2151,8 @@ ApplicationWindow {
         }
     }
     Shortcut { sequence: theme.shortcutFor("toggleSidebar"); onActivated: sidebar.expanded = !sidebar.expanded }
-    Shortcut { sequences: [theme.shortcutFor("zoomIn"), "Ctrl++", StandardKey.ZoomIn]; enabled: window.activeView !== "file"; onActivated: quickLook && quickLook.visible && quickLook.zoomable ? quickLook.zoomBy(1.25) : viewPrefs.zoom(1) }
-    Shortcut { sequences: [theme.shortcutFor("zoomOut"), StandardKey.ZoomOut]; enabled: window.activeView !== "file"; onActivated: quickLook && quickLook.visible && quickLook.zoomable ? quickLook.zoomBy(0.8) : viewPrefs.zoom(-1) }
+    Shortcut { sequences: window.keysFor("zoomIn", ["Ctrl++"]); enabled: window.activeView !== "file"; onActivated: quickLook && quickLook.visible && quickLook.zoomable ? quickLook.zoomBy(1.25) : viewPrefs.zoom(1) }
+    Shortcut { sequences: window.keysFor("zoomOut", ["Ctrl+-"]); enabled: window.activeView !== "file"; onActivated: quickLook && quickLook.visible && quickLook.zoomable ? quickLook.zoomBy(0.8) : viewPrefs.zoom(-1) }
     Shortcut { sequence: theme.shortcutFor("zoomReset"); enabled: window.activeView !== "file"; onActivated: quickLook && quickLook.visible && quickLook.zoomable ? quickLook.resetZoom() : viewPrefs.setZoom(2) }
     Shortcut { sequence: theme.shortcutFor("viewGrid"); onActivated: viewPrefs.setView("grid") }
     Shortcut { sequence: theme.shortcutFor("viewList"); onActivated: viewPrefs.setView("list") }
@@ -3487,7 +3525,7 @@ ApplicationWindow {
                 // Tab strip sits to the right of the sidebar, moving only mainStage down!
                 ListView {
                     id: tabStrip
-                    readonly property bool wanted: window.tabs.length > 1
+                    readonly property bool wanted: window.tabs.length > 1 && !slideShow.running
                     visible: wanted || Layout.preferredHeight > 0.5
                     opacity: wanted ? 1 : 0
                     Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180 } }
@@ -3677,8 +3715,10 @@ ApplicationWindow {
                             }
                         }
                         readonly property bool current: !closing && index === window.currentTab
-                        readonly property bool isSplit: current ? window.splitView
-                            : !!(tab && tab.split)
+                        readonly property bool isSplit: view !== "file" && (current ? window.splitView
+                            : !!(tab && tab.split))
+                        readonly property bool hovered: !tabStrip.reordering
+                            && (tabMouse.containsMouse || leadClose.hovered || trailClose.hovered)
                         Accessible.role: Accessible.Button
                         Accessible.name: leftName + (isSplit ? " / " + rightName : "")
                         Accessible.onPressAction: window.switchTab(tabDelegate.index)
@@ -3791,19 +3831,48 @@ ApplicationWindow {
                             anchors.rightMargin: 6
                             spacing: 6
 
+                            // The icon turns into the close button under the mouse.
+                            // The open tab has its own at the other end.
+                            Item {
+                                id: lead
+                                implicitWidth: 16
+                                implicitHeight: 24
+                                property real close: tabDelegate.hovered && !tabDelegate.current ? 1 : 0
+                                Behavior on close { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                             FileIcon {
-                                visible: tabDelegate.view === "file"
-                                path: visible && tabDelegate.tab ? (tabDelegate.tab.filePath || "") : ""
+                                anchors.centerIn: parent
+                                visible: tabDelegate.view === "file" && opacity > 0
+                                opacity: 1 - lead.close
+                                scale: 1 - 0.5 * lead.close
+                                rotation: 90 * lead.close
+                                path: tabDelegate.view === "file" && tabDelegate.tab ? (tabDelegate.tab.filePath || "") : ""
                                 size: 16
                                 color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMuted
                             }
                             LoafIcon {
-                                visible: tabDelegate.view !== "file"
+                                anchors.centerIn: parent
+                                visible: tabDelegate.view !== "file" && opacity > 0
+                                opacity: 1 - lead.close
+                                scale: 1 - 0.5 * lead.close
+                                rotation: 90 * lead.close
                                 name: tabDelegate.view === "settings" ? "gear" : (tabDelegate.view === "pc" ? core.pc_icon
                                     : tabDelegate.view === "device" ? (tabDelegate.current && window.pageDevice.icon || "device-mobile")
                                     : (tabDelegate.isSplit ? "columns" : "folder"))
                                 size: 14
                                 color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMuted
+                            }
+                            TopIconButton {
+                                id: leadClose
+                                anchors.centerIn: parent
+                                iconName: "x"
+                                small: true
+                                visible: opacity > 0
+                                opacity: lead.close
+                                scale: 0.5 + 0.5 * lead.close
+                                rotation: 90 * (lead.close - 1)
+                                accessibleName: qsTr("Close tab")
+                                onClicked: window.closeTab(tabDelegate.index)
+                            }
                             }
                             Item {
                                 Layout.fillWidth: true
@@ -3846,11 +3915,24 @@ ApplicationWindow {
                                 }
                             }
 
-                            TopIconButton {
-                                iconName: "x"
-                                small: true
-                                accessibleName: qsTr("Close tab")
-                                onClicked: window.closeTab(tabDelegate.index)
+                            Item {
+                                property real shown: tabDelegate.current ? 1 : 0
+                                Behavior on shown { enabled: theme.animate; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                Layout.preferredWidth: 24 * shown
+                                Layout.preferredHeight: 24
+                                TopIconButton {
+                                    id: trailClose
+                                    anchors.centerIn: parent
+                                    iconName: "x"
+                                    small: true
+                                    tonal: true
+                                    visible: opacity > 0
+                                    enabled: tabDelegate.current
+                                    opacity: parent.shown
+                                    scale: 0.4 + 0.6 * parent.shown
+                                    accessibleName: qsTr("Close tab")
+                                    onClicked: window.closeTab(tabDelegate.index)
+                                }
                             }
                         }
                     }
@@ -4080,6 +4162,8 @@ ApplicationWindow {
     }
     SlideShow {
         id: slideShow
+        // Off as soon as it starts to close, so everything comes back with it.
+        readonly property bool running: playing && !closing
         property bool sidebarWas: false
         property var onDone: null
         property var onClosed: null
