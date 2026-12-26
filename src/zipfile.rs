@@ -120,7 +120,7 @@ fn options<'a>(meta: &fs::Metadata, password: &'a str) -> Result<SimpleOptions<'
 
 type SimpleOptions<'a> = ::zip::write::FileOptions<'a, 'a, ::zip::write::ExtendedFileOptions>;
 
-fn add<W: Write + Seek>(
+pub(crate) fn add<W: Write + Seek>(
     zip: &mut ZipWriter<W>,
     path: &Path,
     name: &str,

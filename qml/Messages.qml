@@ -64,6 +64,7 @@ QtObject {
         case "op.restoring": return qsTr("Restoring %n item(s)", "", Number(a[0]) || 0);
         case "op.emptying-trash": return qsTr("Emptying the trash");
         case "op.compressing": return qsTr("Compressing into “%1”");
+        case "op.archive-updating": return qsTr("Updating “%1”");
         case "op.extracting": return qsTr("Extracting “%1”");
         case "op.mtp-creating": return qsTr("Creating %1 on phone");
         case "op.mtp-renaming": return qsTr("Renaming phone item");
@@ -79,6 +80,8 @@ QtObject {
         case "outcome.trash-partial-err": return qsTr("Some items could not be deleted: %1");
         case "outcome.created-archive": return qsTr("Created “%1”");
         case "outcome.archive-create-err": return qsTr("Could not create the archive: %1");
+        case "outcome.archive-updated": return qsTr("Updated “%1”");
+        case "outcome.archive-update-err": return qsTr("Could not change “%1”: %2");
         case "outcome.extracted": return qsTr("Extracted “%1”");
         case "outcome.extracted-partly": return qsTr("Extracted “%1” only partly: %2");
         case "outcome.extract-err": return qsTr("Could not extract “%1”: %2");
@@ -96,6 +99,8 @@ QtObject {
         case "archive.error-empty": return qsTr("Nothing to compress");
         case "archive.error-not-archive": return qsTr("Not an archive");
         case "archive.error-not-found": return qsTr("The file was not found in the archive");
+        case "archive.error-changed": return qsTr("The archive was changed by something else");
+        case "archive.error-into-itself": return qsTr("An archive cannot be added to itself");
         case "share.error-tool-missing": return qsTr("Neither curl, wget, nor python3 was found to download cloudflared");
         case "share.error-download-failed": return qsTr("Download failed");
         case "share.error-no-files": return qsTr("No files selected");
@@ -176,6 +181,8 @@ QtObject {
         case "undo.trash": return qsTr("Move to Trash");
         case "undo.compress": return qsTr("Compress");
         case "undo.extract": return qsTr("Extract");
+        case "undo.archive-add": return qsTr("Add to Archive");
+        case "undo.archive-rename": return qsTr("Rename in Archive");
         case "undo.new-folder": return qsTr("New Folder");
         case "undo.new-file": return qsTr("New File");
         case "undo.new-document": return qsTr("New Document");

@@ -522,6 +522,13 @@ pub mod qobject {
         /// Extracts items picked inside an archive next to that archive.
         #[qinvokable]
         fn extract_selected(self: Pin<&mut LoafCore>, urls_json: &QString, password: &QString);
+        #[qinvokable]
+        fn add_to_archive_with_password(
+            self: Pin<&mut LoafCore>,
+            paths_json: &QString,
+            dest: &QString,
+            password: &QString,
+        );
 
         #[qinvokable]
         fn extract(
@@ -821,6 +828,20 @@ enum UndoAction {
         stamp: (u64, u64),
         into_subfolder: bool,
         entries: Vec<(PathBuf, String)>,
+        password: String,
+    },
+    /// A file or folder renamed inside a zip.
+    ZipRename {
+        archive: PathBuf,
+        from: String,
+        to: String,
+    },
+    /// `items` copied into the folder `dir` of a zip, as `names`.
+    ZipAdd {
+        archive: PathBuf,
+        dir: String,
+        items: Vec<PathBuf>,
+        names: Vec<String>,
         password: String,
     },
 }
@@ -3089,6 +3110,9 @@ impl qobject::LoafCore {
                 let pw = secret_get(&format!("archive:{}", file.to_string_lossy()));
                 match archive::extract_member(&file, &member, &target, &pw) {
                     Ok(out) => {
+                        if crate::zipedit::editable(&file) {
+                            save_back(thread.clone(), file.clone(), member.clone(), out.clone());
+                        }
                         let out_s = out.to_string_lossy().to_string();
                         let _ = thread.queue(move |core| core.open_item(&q(&out_s)));
                         Outcome::ok("")
@@ -4068,6 +4092,9 @@ impl qobject::LoafCore {
         let locations =
             serde_json::from_str::<Vec<String>>(&paths_json.to_string()).unwrap_or_default();
         let target = dest.to_string();
+        if target.starts_with(crate::pane::ARCHIVE_SCHEME) {
+            return self.add_to_archive(paths_json, &target, "");
+        }
         if target.starts_with("mtp:") || locations.iter().any(|path| path.starts_with("mtp:")) {
             let mode = mode.to_string();
             self.spawn_op("mtp-transfer", Message::key(MessageKey::OpMtpTransferring).to_string(), move |op| {
@@ -4179,6 +4206,12 @@ impl qobject::LoafCore {
                     outcome
                 },
             );
+            return;
+        }
+        if let Some((archive, members)) = picked_members(&locations) {
+            self.edit_archive(archive.clone(), None, move |stop| {
+                crate::zipedit::remove(&archive, &members, stop).map(|()| None)
+            });
             return;
         }
         let paths = parse_paths(paths_json);
@@ -4493,6 +4526,137 @@ impl qobject::LoafCore {
         }
     }
 
+    /// Runs one change to a zip. `request` is what to ask again with a
+    /// password, when the change needs one.
+    fn edit_archive(
+        self: Pin<&mut Self>,
+        archive: PathBuf,
+        request: Option<serde_json::Value>,
+        work: impl FnOnce(&dyn Fn() -> bool) -> Result<Option<UndoEntry>, ArchiveError> + Send + 'static,
+    ) {
+        let thread = self.qt_thread();
+        let title = Message::key(MessageKey::OpArchiveUpdating)
+            .text(file_name(&archive))
+            .to_string();
+        self.spawn_op("archive-edit", title, move |op| {
+            // Nothing is changed until the very end, so there is nothing to
+            // put back.
+            op.close_reset();
+            let stop = || {
+                op.wait_if_paused();
+                op.cancelled()
+            };
+            match work(&stop) {
+                Ok(undo) => {
+                    let mut o = Outcome::ok(
+                        Message::key(MessageKey::OutcomeArchiveUpdated)
+                            .text(file_name(&archive))
+                            .to_string(),
+                    );
+                    o.undo = undo;
+                    o
+                }
+                Err(ArchiveError::NeedPassword) if request.is_some() => {
+                    let req = request.unwrap_or_default().to_string();
+                    let _ = thread.queue(move |mut core| core.as_mut().password_required(q(&req)));
+                    Outcome::ok("")
+                }
+                Err(ArchiveError::Cancelled) => Outcome::ok(""),
+                Err(other) => Outcome::err(
+                    Message::key(MessageKey::OutcomeArchiveUpdateErr)
+                        .text(file_name(&archive))
+                        .text(other.to_string())
+                        .to_string(),
+                ),
+            }
+        });
+    }
+
+    /// Copies files into a folder inside a zip. The originals stay.
+    pub fn add_to_archive(
+        mut self: Pin<&mut Self>,
+        paths_json: &QString,
+        dest: &str,
+        password: &str,
+    ) {
+        let Some(rest) = dest.strip_prefix(crate::pane::ARCHIVE_SCHEME) else {
+            return;
+        };
+        let (archive, inner) = crate::pane::split_archive_url(rest);
+        let inner = inner.trim_matches('/').to_string();
+        let items = parse_paths(paths_json);
+        if items.is_empty() || items.iter().any(|p| !p.is_absolute()) {
+            return;
+        }
+        let mut pass = password.to_string();
+        if pass.is_empty() {
+            pass = secret_get(&format!("archive:{}", archive.to_string_lossy()));
+        }
+        let request = serde_json::json!({
+            "kind": "archive_add",
+            "archive": archive.to_string_lossy(),
+            "paths": serde_json::from_str::<serde_json::Value>(&paths_json.to_string())
+                .unwrap_or_default(),
+            "dest": dest,
+            "error": !pass.is_empty(),
+        });
+        self.as_mut()
+            .edit_archive(archive.clone(), Some(request), move |stop| {
+                let names = crate::zipedit::add(&archive, &inner, &items, &pass, stop)?;
+                Ok(Some(UndoEntry {
+                    label: Message::key(MessageKey::UndoArchiveAdd).to_string(),
+                    action: UndoAction::ZipAdd {
+                        archive,
+                        dir: inner,
+                        items,
+                        names,
+                        password: pass,
+                    },
+                }))
+            });
+    }
+
+    pub fn add_to_archive_with_password(
+        self: Pin<&mut Self>,
+        paths_json: &QString,
+        dest: &QString,
+        password: &QString,
+    ) {
+        self.add_to_archive(paths_json, &dest.to_string(), &password.to_string());
+    }
+
+    fn rename_in_archive(self: Pin<&mut Self>, rest: &str, new_name: &str) -> QString {
+        let name = match validate_name(new_name) {
+            Ok(n) => n,
+            Err(e) => return q(&e),
+        };
+        let (archive, member) = crate::pane::split_archive_url(rest);
+        if member.rsplit('/').next() == Some(name.as_str()) {
+            return QString::default();
+        }
+        let to = match member.rsplit_once('/') {
+            Some((dir, _)) => format!("{}/{}", dir, name),
+            None => name.clone(),
+        };
+        if crate::zipedit::names(&archive).is_ok_and(|all| all.contains(&to)) {
+            return q(&Message::key(MessageKey::OutcomeRenameExists)
+                .text(name)
+                .to_string());
+        }
+        self.edit_archive(archive.clone(), None, move |stop| {
+            let to = crate::zipedit::rename(&archive, &member, &name, stop)?;
+            Ok(Some(UndoEntry {
+                label: Message::key(MessageKey::UndoArchiveRename).to_string(),
+                action: UndoAction::ZipRename {
+                    archive,
+                    from: member,
+                    to,
+                },
+            }))
+        });
+        QString::default()
+    }
+
     pub fn extract_selected(self: Pin<&mut Self>, urls_json: &QString, password: &QString) {
         let urls: Vec<String> = serde_json::from_str(&urls_json.to_string()).unwrap_or_default();
         let Some((arch, members)) = picked_members(&urls) else {
@@ -4643,6 +4807,15 @@ impl qobject::LoafCore {
             });
             return QString::default();
         }
+        if let Some(rest) = dir.to_string().strip_prefix(crate::pane::ARCHIVE_SCHEME) {
+            let (archive, inner) = crate::pane::split_archive_url(rest);
+            let password = secret_get(&format!("archive:{}", archive.to_string_lossy()));
+            self.edit_archive(archive.clone(), None, move |_stop| {
+                crate::zipedit::create(&archive, inner.trim_matches('/'), &name, is_dir, &password)
+                    .map(|_| None)
+            });
+            return QString::default();
+        }
         let target = PathBuf::from(dir.to_string()).join(&name);
         if std::fs::symlink_metadata(&target).is_ok() {
             self.as_mut().notify(
@@ -4736,6 +4909,9 @@ impl qobject::LoafCore {
                 outcome
             });
             return QString::default();
+        }
+        if let Some(rest) = path.to_string().strip_prefix(crate::pane::ARCHIVE_SCHEME) {
+            return self.rename_in_archive(rest, &new_name.to_string());
         }
         let from = PathBuf::from(path.to_string());
         let name = match validate_name(&new_name.to_string()) {
@@ -5628,6 +5804,75 @@ fn extract_safely(
     Ok((created, failed))
 }
 
+/// Opened members by their temporary path, with the state last seen there.
+static OPENED: std::sync::LazyLock<Mutex<std::collections::HashMap<PathBuf, (i64, i64, u64)>>> =
+    std::sync::LazyLock::new(Default::default);
+
+fn edit_stamp(path: &Path) -> Option<(i64, i64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    let m = std::fs::metadata(path).ok()?;
+    Some((m.mtime(), m.mtime_nsec(), m.len()))
+}
+
+/// Watches an opened member and writes it back into the archive when the
+/// program it was opened with saves it.
+fn save_back(
+    thread: cxx_qt::CxxQtThread<qobject::LoafCore>,
+    archive: PathBuf,
+    member: String,
+    local: PathBuf,
+) {
+    let Some(now) = edit_stamp(&local) else {
+        return;
+    };
+    let watched = OPENED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(local.clone(), now)
+        .is_some();
+    if watched {
+        return;
+    }
+    std::thread::spawn(move || {
+        let mut previous = None;
+        while archive.is_file() {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            let current = edit_stamp(&local);
+            // Wait until a save has stopped changing the file.
+            let settled = current.is_some() && current == previous;
+            previous = current;
+            let Some(current) = current.filter(|_| settled) else {
+                continue;
+            };
+            {
+                let mut opened = OPENED.lock().unwrap_or_else(|e| e.into_inner());
+                if opened.insert(local.clone(), current) == Some(current) {
+                    continue;
+                }
+            }
+            let password = secret_get(&format!("archive:{}", archive.to_string_lossy()));
+            let (kind, message) =
+                match crate::zipedit::replace(&archive, &member, &local, &password) {
+                    Ok(()) => (
+                        "info",
+                        Message::key(MessageKey::OutcomeArchiveUpdated).text(file_name(&archive)),
+                    ),
+                    Err(e) => (
+                        "error",
+                        Message::key(MessageKey::OutcomeArchiveUpdateErr)
+                            .text(file_name(&archive))
+                            .text(e.to_string()),
+                    ),
+                };
+            let message = message.to_string();
+            let _ = thread.queue(move |mut core| {
+                core.as_mut().notify(q(kind), q(&message));
+                core.operation_finished(q("archive-edit"), kind == "info", q("null"));
+            });
+        }
+    });
+}
+
 /// The archive and member paths behind `archive://` URLs from one listing.
 fn picked_members(urls: &[String]) -> Option<(PathBuf, Vec<String>)> {
     let mut picked = urls
@@ -5875,6 +6120,17 @@ fn take_back(action: &UndoAction, mon: &dyn Monitor) -> Vec<Message> {
         } => {
             let back = unzip(archive, false, password, u64::MAX, mon);
             note(archive, back.map(|_| ()).map_err(std::io::Error::other));
+        }
+        UndoAction::ZipRename { archive, from, to } => {
+            let back = zip_rename(archive, to, from);
+            note(archive, back.map_err(std::io::Error::other));
+        }
+        UndoAction::ZipAdd { archive, names, .. } => {
+            let back = crate::zipedit::remove(archive, names, &|| false);
+            note(
+                archive,
+                back.map_err(|e| std::io::Error::other(e.to_string())),
+            );
         }
         UndoAction::Unzipped {
             archive,
@@ -6293,10 +6549,31 @@ fn swap_archive(action: &UndoAction, undoing: bool, op: &Op) -> Partial {
     }
 }
 
+fn zip_rename(archive: &Path, from: &str, to: &str) -> Result<(), String> {
+    let name = to.rsplit('/').next().unwrap_or(to);
+    crate::zipedit::rename(archive, from, name, &|| false)
+        .map(|_| ())
+        .map_err(|e| history_error(archive, e.to_string()))
+}
+
 /// Reverses an action.
 fn invert(action: &UndoAction, op: &Op) -> Partial {
     match action {
         UndoAction::Zipped { .. } | UndoAction::Unzipped { .. } => swap_archive(action, true, op),
+        UndoAction::ZipRename { archive, from, to } => match zip_rename(archive, to, from) {
+            Ok(()) => Partial::done(action.clone()),
+            Err(e) => Partial::stopped(None, Some(action.clone()), e),
+        },
+        UndoAction::ZipAdd { archive, names, .. } => {
+            match crate::zipedit::remove(archive, names, &|| op.cancelled()) {
+                Ok(()) => Partial::done(action.clone()),
+                Err(e) => Partial::stopped(
+                    None,
+                    Some(action.clone()),
+                    history_error(archive, e.to_string()),
+                ),
+            }
+        }
         UndoAction::Rename(pairs) => {
             let back: Vec<(PathBuf, PathBuf)> =
                 pairs.iter().map(|(f, t)| (t.clone(), f.clone())).collect();
@@ -6401,6 +6678,30 @@ fn invert(action: &UndoAction, op: &Op) -> Partial {
 fn replay(action: &UndoAction, op: &Op) -> Partial {
     match action {
         UndoAction::Zipped { .. } | UndoAction::Unzipped { .. } => swap_archive(action, false, op),
+        UndoAction::ZipRename { archive, from, to } => match zip_rename(archive, from, to) {
+            Ok(()) => Partial::done(action.clone()),
+            Err(e) => Partial::stopped(None, Some(action.clone()), e),
+        },
+        UndoAction::ZipAdd {
+            archive,
+            dir,
+            items,
+            password,
+            ..
+        } => match crate::zipedit::add(archive, dir, items, password, &|| op.cancelled()) {
+            Ok(names) => Partial::done(UndoAction::ZipAdd {
+                archive: archive.clone(),
+                dir: dir.clone(),
+                items: items.clone(),
+                names,
+                password: password.clone(),
+            }),
+            Err(e) => Partial::stopped(
+                None,
+                Some(action.clone()),
+                history_error(archive, e.to_string()),
+            ),
+        },
         UndoAction::Rename(pairs) => match batch_rename_pairs(pairs) {
             Ok(()) => Partial::done(action.clone()),
             Err(e) => Partial::stopped(None, Some(action.clone()), e),

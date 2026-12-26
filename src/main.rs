@@ -50,6 +50,7 @@ pub mod trash;
 pub mod util;
 pub mod watcher;
 pub mod xdg;
+mod zipedit;
 mod zipfile;
 
 use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QUrl};

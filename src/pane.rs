@@ -452,7 +452,7 @@ pub struct PaneRust {
     /// A watcher refresh is already queued; further bursts coalesce into it.
     refresh_queued: Arc<AtomicBool>,
     watcher: Option<watcher::DirWatcher>,
-    archive_cache: Option<(PathBuf, i64, Vec<archive::Entry>)>,
+    archive_cache: Option<(PathBuf, (u64, i64, i64), Vec<archive::Entry>)>,
     pub date_ctx: listing::DateGroupContext,
     directory_size_text: QString,
     directory_size_state: QString,
@@ -1210,10 +1210,9 @@ impl qobject::LoafEngine {
         let searching = matches!(loc, Loc::Search { .. });
         self.as_mut().set_is_searching_everywhere(searching);
         self.as_mut().set_read_only(
-            matches!(
-                loc,
-                Loc::Archive { .. } | Loc::Recent | Loc::Search { .. } | Loc::Starred
-            ) || matches!(&loc, Loc::Mtp(location) if location.storage().is_none()),
+            matches!(loc, Loc::Recent | Loc::Search { .. } | Loc::Starred)
+                || matches!(&loc, Loc::Archive { file, .. } if !crate::zipedit::editable(file))
+                || matches!(&loc, Loc::Mtp(location) if location.storage().is_none()),
         );
         let (b, f) = (!self.back.is_empty(), !self.forward.is_empty());
         self.as_mut().set_can_go_back(b);
@@ -1374,9 +1373,13 @@ impl qobject::LoafEngine {
                 Loc::Starred => Ok(listing::entries_for_paths(&xdg::starred())),
                 Loc::Search { .. } => Ok(Vec::new()),
                 Loc::Archive { file, inner } => {
+                    // Seconds are too coarse: two edits can land in one.
                     let mtime = std::fs::metadata(file)
-                        .map(|m| std::os::unix::fs::MetadataExt::mtime(&m))
-                        .unwrap_or(0);
+                        .map(|m| {
+                            use std::os::unix::fs::MetadataExt;
+                            (m.ino(), m.mtime(), m.mtime_nsec())
+                        })
+                        .unwrap_or_default();
                     let entries = match archive_cache {
                         Some((f, m, e)) if f == *file && m == mtime => Ok(e),
                         _ => archive::list(file, "").map_err(|e| e.to_string()),
