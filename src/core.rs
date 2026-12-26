@@ -876,8 +876,10 @@ pub struct CoreRust {
     redo_stack: Vec<UndoEntry>,
     /// An undo or redo is running; further requests wait for it.
     history_running: bool,
-    drives: Vec<drives::Drive>,
-    drive_generation: Arc<AtomicU64>,
+    block_drives: Vec<drives::Drive>,
+    remote_drives: Vec<drives::Drive>,
+    remote_drives_loading: bool,
+    drive_generation: u64,
     network_generation: Arc<AtomicU64>,
     size_generation: Arc<AtomicU64>,
     disk_usage_generation: Arc<AtomicU64>,
@@ -949,8 +951,10 @@ impl Default for CoreRust {
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             history_running: false,
-            drives: Vec::new(),
-            drive_generation: Arc::new(AtomicU64::new(0)),
+            block_drives: Vec::new(),
+            remote_drives: Vec::new(),
+            remote_drives_loading: false,
+            drive_generation: 0,
             network_generation: Arc::new(AtomicU64::new(0)),
             size_generation: Arc::new(AtomicU64::new(0)),
             disk_usage_generation: Arc::new(AtomicU64::new(0)),
@@ -1864,22 +1868,19 @@ impl qobject::LoafCore {
             let _ = thread.queue(move |core| core.path_completions_ready(q(&text), q(&json)));
         }));
     }
-    pub fn load_drives(self: Pin<&mut Self>) {
+    pub fn load_drives(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().drive_generation += 1;
+        let requested = self.drive_generation;
         let thread = self.qt_thread();
-        let generation = self.drive_generation.clone();
-        let requested = generation.fetch_add(1, Ordering::Relaxed) + 1;
         std::thread::spawn(move || {
-            let list = drives::list();
+            let list = drives::list_block();
             let flash_targets = drives::flash_targets();
             let _ = thread.queue(move |mut core| {
-                if generation.load(Ordering::Relaxed) != requested {
+                if core.drive_generation != requested {
                     return;
                 }
-                let json = serde_json::to_string(&list).unwrap_or_else(|_| "[]".into());
-                core.as_mut().rust_mut().drives = list;
-                if core.drives_json().to_string() != json {
-                    core.as_mut().set_drives_json(q(&json));
-                }
+                core.as_mut().rust_mut().block_drives = list;
+                core.as_mut().publish_drives();
                 let flash_targets_json =
                     serde_json::to_string(&flash_targets).unwrap_or_else(|_| "[]".into());
                 if core.flash_targets_json().to_string() != flash_targets_json {
@@ -1887,6 +1888,40 @@ impl qobject::LoafCore {
                 }
             });
         });
+        self.load_remote_drives();
+    }
+
+    fn load_remote_drives(mut self: Pin<&mut Self>) {
+        // Coalesce refreshes while a phone or cloud provider is slow.
+        if self.remote_drives_loading {
+            return;
+        }
+        self.as_mut().rust_mut().remote_drives_loading = true;
+        let requested = self.drive_generation;
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let list = drives::list_remote();
+            let _ = thread.queue(move |mut core| {
+                core.as_mut().rust_mut().remote_drives = list;
+                core.as_mut().publish_drives();
+                core.as_mut().rust_mut().remote_drives_loading = false;
+                if core.drive_generation != requested {
+                    core.load_remote_drives();
+                }
+            });
+        });
+    }
+
+    fn publish_drives(self: Pin<&mut Self>) {
+        let list: Vec<_> = self
+            .block_drives
+            .iter()
+            .chain(&self.remote_drives)
+            .collect();
+        let json = serde_json::to_string(&list).unwrap_or_else(|_| "[]".into());
+        if self.drives_json().to_string() != json {
+            self.set_drives_json(q(&json));
+        }
     }
 
     /// Reads what a device's page shows, given its sidebar entry: always the
@@ -2032,7 +2067,7 @@ impl qobject::LoafCore {
     pub fn eject_drive(self: Pin<&mut Self>, disk: &QString) {
         let disk = disk.to_string();
         let disk_clone = disk.clone();
-        let snapshot = self.drives.clone();
+        let snapshot = self.block_drives.clone();
         self.drive_job(
             Message::key(MessageKey::OpEjecting)
                 .text(disk.clone())
@@ -5968,8 +6003,6 @@ impl cxx_qt::Initialize for qobject::LoafCore {
         // updates it once the network has been queried.
         smb::load_cached_discovery();
         self.as_mut().load_places();
-        // The device watcher only reports later changes.
-        self.as_mut().load_drives();
         self.as_mut().load_network_profiles();
         self.as_mut().load_smb_discovery();
         self.as_mut().refresh_smb_discovery();
@@ -5998,6 +6031,7 @@ impl cxx_qt::Initialize for qobject::LoafCore {
             let _ = t.queue(|core| core.load_drives());
         });
         self.as_mut().rust_mut().device_watcher = dw;
+        // The device watcher only reports later changes.
         // Populate the sidebar on a fresh launch, before the first hotplug or
         // mount-table event. Discovery runs off the GUI thread.
         self.as_mut().load_drives();
