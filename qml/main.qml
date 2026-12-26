@@ -666,7 +666,7 @@ ApplicationWindow {
     function openConflictDialog(conflicts, paths, dest, mode, fromCut) { conflictDialogLoader.active = true; conflictDialogLoader.item.showFor(conflicts, paths, dest, mode, fromCut); }
 
     readonly property bool isAuxView: activeView === "settings" || activeView === "pc" || activeView === "device"
-    readonly property bool anyModalOpen: !!(inputModalLoader.item && inputModalLoader.item.visible)
+    readonly property bool anyModalOpen: paneTools.dialogOpen || !!(inputModalLoader.item && inputModalLoader.item.visible)
         || !!(propsDialog && propsDialog.visible) || !!(conflictDialog && conflictDialog.visible)
         || !!(passwordModalLoader.item && passwordModalLoader.item.visible)
         || !!(commandModalLoader.item && commandModalLoader.item.visible)
@@ -1150,6 +1150,7 @@ ApplicationWindow {
     }
 
     function restoreTab(i) {
+        paneTools.linked = false;
         window.cancelDriveOpen();
         var t = tabs[i];
         if (!t) return;
@@ -1733,7 +1734,12 @@ ApplicationWindow {
             }
         }
     }
-    Shortcut { sequences: [theme.shortcutFor("refresh"), "Ctrl+R"]; onActivated: window.refreshCurrentView() }
+    Shortcut {
+        sequences: [theme.shortcutFor("refresh"), "Ctrl+R"].filter(key => key !== "F5" || !paneTools.canTransfer)
+        onActivated: window.refreshCurrentView()
+    }
+    Shortcut { sequence: "F5"; enabled: paneTools.canTransfer && !theme.conflictsFor("refresh", "F5").length; onActivated: paneTools.transfer("copy") }
+    Shortcut { sequence: "F6"; enabled: paneTools.canTransfer && !theme.conflictsFor("moveToPane", "F6").length; onActivated: paneTools.transfer("move") }
     Shortcut { sequence: theme.shortcutFor("newTab"); onActivated: window.newTab((engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "") }
     Shortcut { sequence: theme.shortcutFor("closeTab"); onActivated: window.closeTab(window.currentTab) }
     Shortcut { sequences: [theme.shortcutFor("nextTab"), "Ctrl+PgDown"]; onActivated: window.switchTab((window.currentTab + 1) % window.tabs.length) }
@@ -3574,6 +3580,12 @@ ApplicationWindow {
                     }
                 }
 
+                PaneTools {
+                    id: paneTools
+                    Layout.fillWidth: true
+                    visible: window.activeView === "files" && window.splitView && !!pane1Loader.item
+                }
+
                 Item {
                     id: mainStage
                     Layout.fillWidth: true
@@ -4981,6 +4993,8 @@ ApplicationWindow {
             m.push({ text: qsTr("Reverse Group Order"), icon: "arrows-down-up", checkable: true, enabled: engine.group_by !== "none", checked: !engine.group_ascending, action: function() { viewPrefs.set("groupAsc", !engine.group_ascending); } });
             m.push({ text: qsTr("Show Hidden Files"), icon: "eye", separatorBefore: true, checkable: true, checked: window.showHidden, shortcut: theme.shortcutFor("toggleHidden"), action: function() { viewPrefs.setHidden(!window.showHidden); } });
             m.push({ text: qsTr("Split View"), icon: "columns", checkable: true, checked: window.splitView, shortcut: theme.shortcutFor("toggleSplit"), action: function() { window.toggleSplit(); } });
+            m.push({ text: qsTr("Find Duplicates"), icon: "files", enabled: paneTools.localFolders, action: function() { paneTools.scan("duplicates"); } });
+            m.push({ text: qsTr("Compare Files"), icon: "git-diff", enabled: paneTools.localFolders, action: function() { paneTools.compareFiles(); } });
             model = m;
             openBelowRight(viewTextView);
         }

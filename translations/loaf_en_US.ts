@@ -4439,6 +4439,205 @@
     </message>
 </context>
 <context>
+    <name>PaneTools</name>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="38"/>
+        <source>The other folder is not writable.</source>
+        <translation>The other folder is not writable.</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="43"/>
+        <source>Choose a different destination folder.</source>
+        <translation>Choose a different destination folder.</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="66"/>
+        <source>Folders unlinked. No matching folder under the linked roots.</source>
+        <translation>Folders unlinked. No matching folder under the linked roots.</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="94"/>
+        <source>Select two files, or one in each pane.</source>
+        <translation>Select two files, or one in each pane.</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="130"/>
+        <source>Copy  F5</source>
+        <translation>Copy  F5</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="131"/>
+        <source>Copy to the other pane (F5)</source>
+        <translation>Copy to the other pane (F5)</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="139"/>
+        <source>Move  F6</source>
+        <translation>Move  F6</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="140"/>
+        <source>Move to the other pane (F6)</source>
+        <translation>Move to the other pane (F6)</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="148"/>
+        <source>Linked</source>
+        <translation>Linked</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="148"/>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="149"/>
+        <source>Unlink folders</source>
+        <translation>Unlink folders</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="149"/>
+        <source>Navigate matching subfolders together</source>
+        <translation>Navigate matching subfolders together</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="158"/>
+        <source>Compare</source>
+        <translation>Compare</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="159"/>
+        <source>Compare folders by name, type, size and modification time</source>
+        <translation>Compare folders by name, type, size and modification time</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="166"/>
+        <source>Duplicates</source>
+        <translation>Duplicates</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="167"/>
+        <source>Find duplicates in both folders and subfolders</source>
+        <translation>Find duplicates in both folders and subfolders</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="174"/>
+        <source>Diff</source>
+        <translation>Diff</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="175"/>
+        <source>Compare selected text files</source>
+        <translation>Compare selected text files</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="185"/>
+        <source>Compare folders</source>
+        <translation>Compare folders</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="186"/>
+        <source>Duplicate files</source>
+        <translation>Duplicate files</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="186"/>
+        <source>Compare files</source>
+        <translation>Compare files</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="191"/>
+        <source>Close</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="205"/>
+        <source>Scanning…</source>
+        <translation>Scanning…</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="206"/>
+        <source>1 difference at this level</source>
+        <translation>1 difference at this level</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../qml/PaneTools.qml" line="206"/>
+        <source>%n differences at this level</source>
+        <translation>
+            <numerusform>%n difference at this level</numerusform>
+            <numerusform>%n differences at this level</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="207"/>
+        <source>1 duplicate copy</source>
+        <translation>1 duplicate copy</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../qml/PaneTools.qml" line="207"/>
+        <source>%n duplicate copies</source>
+        <translation>
+            <numerusform>%n duplicate copy</numerusform>
+            <numerusform>%n duplicate copies</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="208"/>
+        <source>These files are identical.</source>
+        <translation>These files are identical.</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="209"/>
+        <source>No duplicates found.</source>
+        <translation>No duplicates found.</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="210"/>
+        <source>Names, types, sizes and modification times match at this level.</source>
+        <translation>Names, types, sizes and modification times match at this level.</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="268"/>
+        <source>Left only</source>
+        <translation>Left only</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="268"/>
+        <source>Right only</source>
+        <translation>Right only</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="269"/>
+        <source>Left newer</source>
+        <translation>Left newer</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="269"/>
+        <source>Right newer</source>
+        <translation>Right newer</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="270"/>
+        <source>Different</source>
+        <translation>Different</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="293"/>
+        <source>Compare file contents</source>
+        <translation>Compare file contents</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="304"/>
+        <source>Reveal first file</source>
+        <translation>Reveal first file</translation>
+    </message>
+    <message>
+        <location filename="../qml/PaneTools.qml" line="311"/>
+        <source>Reveal second file</source>
+        <translation>Reveal second file</translation>
+    </message>
+</context>
+<context>
     <name>PickerWindow</name>
     <message>
         <location filename="../qml/PickerWindow.qml" line="27"/>
@@ -7360,6 +7559,16 @@
         <location filename="../qml/main.qml" line="4207"/>
         <source>Mixed</source>
         <translation>Mixed</translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4755"/>
+        <source>Find Duplicates</source>
+        <translation>Find Duplicates</translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="4756"/>
+        <source>Compare Files</source>
+        <translation>Compare Files</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4218"/>

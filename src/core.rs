@@ -119,6 +119,8 @@ pub mod qobject {
         #[qsignal]
         fn disk_usage_progress(self: Pin<&mut LoafCore>, scan_id: i32, info_json: QString);
         #[qsignal]
+        fn pane_tools_ready(self: Pin<&mut LoafCore>, json: QString, error: QString);
+        #[qsignal]
         fn disk_usage_ready(self: Pin<&mut LoafCore>, scan_id: i32, focus_json: QString);
         /// Extra metadata for the Properties dialog: [{label, value, category}].
         #[qsignal]
@@ -437,6 +439,15 @@ pub mod qobject {
         fn get_item_info(self: &LoafCore, path: &QString) -> QString;
         #[qinvokable]
         fn start_dir_size(self: Pin<&mut LoafCore>, key: &QString, paths_json: &QString);
+        #[qinvokable]
+        fn start_pane_tools(
+            self: Pin<&mut LoafCore>,
+            mode: &QString,
+            left: &QString,
+            right: &QString,
+        );
+        #[qinvokable]
+        fn cancel_pane_tools(self: &LoafCore);
         #[qinvokable]
         fn is_disk_usage_supported(self: &LoafCore, path: &QString) -> bool;
         #[qinvokable]
@@ -880,6 +891,7 @@ pub struct CoreRust {
     drive_generation: Arc<AtomicU64>,
     network_generation: Arc<AtomicU64>,
     size_generation: Arc<AtomicU64>,
+    pane_tools_cancel: Arc<AtomicBool>,
     disk_usage_generation: Arc<AtomicU64>,
     disk_usage_tree: Option<disk_usage::DiskScanTree>,
     disk_usage_running: bool,
@@ -953,6 +965,7 @@ impl Default for CoreRust {
             drive_generation: Arc::new(AtomicU64::new(0)),
             network_generation: Arc::new(AtomicU64::new(0)),
             size_generation: Arc::new(AtomicU64::new(0)),
+            pane_tools_cancel: Arc::default(),
             disk_usage_generation: Arc::new(AtomicU64::new(0)),
             disk_usage_tree: None,
             disk_usage_running: false,
@@ -3862,6 +3875,35 @@ impl qobject::LoafCore {
             })
             .to_string();
             let _ = thread.queue(move |mut core| core.as_mut().dir_size_ready(q(&key), q(&json)));
+        });
+    }
+
+    pub fn cancel_pane_tools(&self) {
+        self.pane_tools_cancel.store(true, Ordering::Relaxed);
+    }
+
+    pub fn start_pane_tools(
+        mut self: Pin<&mut Self>,
+        mode: &QString,
+        left: &QString,
+        right: &QString,
+    ) {
+        self.cancel_pane_tools();
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.as_mut().rust_mut().pane_tools_cancel = cancel.clone();
+        let thread = self.qt_thread();
+        let (mode, left, right) = (mode.to_string(), left.to_string(), right.to_string());
+        std::thread::spawn(move || {
+            let result = crate::pane_tools::run(&mode, &left, &right, &cancel)
+                .and_then(|rows| serde_json::to_string(&rows).map_err(|err| err.to_string()));
+            let _ = thread.queue(move |core| {
+                if !cancel.load(Ordering::Relaxed) {
+                    match result {
+                        Ok(json) => core.pane_tools_ready(q(&json), q("")),
+                        Err(err) => core.pane_tools_ready(q("[]"), q(&err)),
+                    }
+                }
+            });
         });
     }
 

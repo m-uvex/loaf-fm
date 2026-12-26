@@ -283,7 +283,7 @@ fn representative_accent(val: &serde_json::Value) -> Option<String> {
     let mut consider = |hex: &str| {
         let Some(rgb) = parse_hex(hex) else { return };
         let (_, s, l) = rgb_to_hsl(rgb);
-        if s < 0.12 || l < 0.15 || l > 0.85 {
+        if s < 0.12 || !(0.15..=0.85).contains(&l) {
             return;
         }
         let score = s * (1.0 - (l - 0.5).abs() * 1.2);
