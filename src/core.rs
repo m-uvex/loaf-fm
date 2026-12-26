@@ -148,6 +148,10 @@ pub mod qobject {
         /// Checks for a newer build; with `apply`, downloads it for the next launch.
         #[qinvokable]
         fn start_update(self: Pin<&mut LoafCore>, apply: bool);
+        /// Gets the running build's release notes; the result shows up in
+        /// update_status_json.
+        #[qinvokable]
+        fn fetch_release_notes(self: Pin<&mut LoafCore>);
         /// Sets (or clears, with an empty string) the custom "This PC" label.
         #[qinvokable]
         fn set_pc_custom_name(self: Pin<&mut LoafCore>, name: &QString);
@@ -406,6 +410,17 @@ pub mod qobject {
         );
         #[qinvokable]
         fn open_new_window(self: &LoafCore, path: &QString);
+        /// The session to restore at launch, shaped by the startup setting.
+        #[qinvokable]
+        fn startup_session(
+            self: &LoafCore,
+            geometry_only: bool,
+            has_paths: bool,
+            portal_only: bool,
+        ) -> QString;
+        /// Stores the session, unless an earlier window owns it.
+        #[qinvokable]
+        fn save_session(self: Pin<&mut LoafCore>, session: &QString);
         /// Opens a non-file URI (e.g. a remote bookmark from the
         /// shared GTK bookmarks file) with the system's default handler.
         #[qinvokable]
@@ -1589,6 +1604,10 @@ impl qobject::LoafCore {
         crate::selfupdate::start(apply);
     }
 
+    pub fn fetch_release_notes(self: Pin<&mut Self>) {
+        crate::selfupdate::fetch_notes();
+    }
+
     pub fn set_pc_custom_name(mut self: Pin<&mut Self>, name: &QString) {
         let name = name.to_string().trim().to_string();
         state::set("pcName", &name);
@@ -1603,6 +1622,10 @@ impl qobject::LoafCore {
     }
 
     pub fn available_languages(&self) -> QString {
+        // Someone looking at the list wants newer languages than a daily check gives.
+        if !state::is_effective_root() {
+            crate::translations::refresh_in_background(std::time::Duration::from_secs(10 * 60));
+        }
         q(&crate::native::languages_json())
     }
 
@@ -3580,6 +3603,23 @@ impl qobject::LoafCore {
         }
         let _ = util::spawn_detached(cmd);
     }
+    pub fn startup_session(
+        &self,
+        geometry_only: bool,
+        has_paths: bool,
+        portal_only: bool,
+    ) -> QString {
+        q(&crate::startup::startup_session(
+            geometry_only,
+            has_paths,
+            portal_only,
+        ))
+    }
+
+    pub fn save_session(self: Pin<&mut Self>, session: &QString) {
+        crate::startup::save_session(&session.to_string());
+    }
+
     pub fn open_uri(mut self: Pin<&mut Self>, uri: &QString) {
         let u = uri.to_string();
         if !u.contains("://") {

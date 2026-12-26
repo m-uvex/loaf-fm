@@ -48,9 +48,11 @@ pub mod share_server;
 pub mod size_totals;
 pub mod smb;
 pub mod ssh;
+pub mod startup;
 pub mod state;
 pub mod syncthing;
 pub mod theme;
+pub mod translations;
 pub mod trash;
 pub mod util;
 pub mod video;
@@ -67,7 +69,7 @@ const HELP: &str = "Loaf - a Material 3 file manager
 Usage: loaf [OPTIONS] [PATH...]
 
 Opens each PATH (a folder, a file to show in its folder, or a file:// URI or Loaf MTP address).
-By default each launch opens a new window. Disable \"Open in new window\" in
+By default each launch opens a new window. Disable \"New window for each launch\" in
 Settings > Behavior to open in a tab of the running instance instead.
 
 Options:
@@ -399,6 +401,9 @@ fn main() {
         if native::ffi::forward_to_running_instance(&forward_paths, forward_mode) {
             return;
         }
+    }
+    if !admin {
+        translations::refresh_in_background(std::time::Duration::from_secs(24 * 60 * 60));
     }
     let mut engine = QQmlApplicationEngine::new();
     let url = match std::env::var("LOAF_QML") {

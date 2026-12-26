@@ -126,6 +126,9 @@ Item {
     property bool showNewWindowButton: true
     property string pathBarMode: "chips" // "chips", "text"
     property string openFolderMode: "current" // "current", "split", "tab"
+    // What a launch opens with; src/startup.rs acts on both.
+    property string startupMode: "continue" // "continue", "current", "addFolder", "folder"
+    property string startupFolder: "" // empty = Home, "pc://" = This PC
     property string openFilesMode: "loaf" // "app": default app, "loaf": inside Loaf when it can
     // MIME types set to open in their own app even so (JSON list).
     property string openFilesOutside: "[]"
@@ -143,7 +146,6 @@ Item {
     // with an intensity slider that scales their alpha.
     property bool showOutlines: true
     property int outlineIntensity: 100
-    property bool showBackgroundShapes: true
 
     property var keybindings: ({})
     readonly property var defaultKeybindings: ({
@@ -382,12 +384,13 @@ Item {
         return parts.join("+");
     }
 
-    // Low-power mode turns on by itself with software rendering or on low-end hardware.
+    // Auto turns on with software rendering, low-end hardware or the system's power-saver profile.
     property string lowPowerSetting: "auto" // "auto", "on", "off"
     property bool reduceMotionSetting: false
     readonly property bool softwareRendering: GraphicsInfo.api === GraphicsInfo.Software
     readonly property bool lowPower: lowPowerSetting === "on"
-        || (lowPowerSetting === "auto" && (softwareRendering || (typeof core !== "undefined" && core && core.low_end_hardware)))
+        || (lowPowerSetting === "auto" && (softwareRendering || (typeof core !== "undefined" && core && core.low_end_hardware)
+            || (typeof nativeBridge !== "undefined" && !!nativeBridge && nativeBridge.powerSaver === true)))
     // Every Behavior / transition checks this; false makes changes instant.
     readonly property bool animate: !reduceMotionSetting && !lowPower
 
@@ -2825,6 +2828,11 @@ Item {
         if (value.length > 0) pathBarMode = value;
         value = readSetting("openFolderMode");
         if (value.length > 0) openFolderMode = value;
+        value = readSetting("startupMode");
+        if (value.length > 0) startupMode = value;
+        else if (readSetting("restoreSession") === "false") startupMode = "folder";
+        value = readSetting("startupFolder");
+        if (value.length > 0) startupFolder = value;
         value = readSetting("openFilesOutside");
         if (value.length > 0) openFilesOutside = value;
         value = readSetting("openFilesMode");
@@ -2871,8 +2879,6 @@ Item {
             cornerRadius = Math.max(0, Math.min(24, parseInt(value)));
         value = readSetting("showTooltips");
         if (value.length > 0) showTooltips = (value !== "false");
-        value = readSetting("showBackgroundShapes");
-        if (value.length > 0) showBackgroundShapes = (value !== "false");
         value = readSetting("fontChoice");
         if (value.length > 0) fontChoice = value;
         value = readSetting("customFontFamily");
@@ -3106,6 +3112,8 @@ Item {
     onShowNewWindowButtonChanged: writeSetting("showNewWindowButton", showNewWindowButton ? "true" : "false")
     onPathBarModeChanged: writeSetting("pathBarMode", pathBarMode)
     onOpenFolderModeChanged: writeSetting("openFolderMode", openFolderMode)
+    onStartupModeChanged: writeSetting("startupMode", startupMode)
+    onStartupFolderChanged: writeSetting("startupFolder", startupFolder)
     onOpenFilesOutsideChanged: writeSetting("openFilesOutside", openFilesOutside)
     onOpenFilesModeChanged: writeSetting("openFilesMode", openFilesMode)
     onArchiveOpenActionChanged: writeSetting("archiveOpenAction", archiveOpenAction)
@@ -3118,7 +3126,6 @@ Item {
     onOutlineIntensityChanged: writeSetting("outlineIntensity", String(outlineIntensity))
     onCornerRadiusChanged: writeSetting("cornerRadius", String(cornerRadius))
     onShowTooltipsChanged: writeSetting("showTooltips", showTooltips ? "true" : "false")
-    onShowBackgroundShapesChanged: writeSetting("showBackgroundShapes", showBackgroundShapes ? "true" : "false")
     onFontChoiceChanged: { writeSetting("fontChoice", fontChoice); syncAppFont(); }
     onCustomFontFamilyChanged: { writeSetting("customFontFamily", customFontFamily); syncAppFont(); }
     onMonoFontFamilyChanged: writeSetting("monoFontFamily", monoFontFamily)

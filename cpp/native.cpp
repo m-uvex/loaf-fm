@@ -24,6 +24,10 @@
 #include <QDBusConnectionInterface>
 #include <QDBusInterface>
 #include <QDBusReply>
+#include <QDBusMessage>
+#include <QDBusVariant>
+#include <QDBusPendingReply>
+#include <QDBusPendingCallWatcher>
 #include <QDBusUnixFileDescriptor>
 #include <QDir>
 #include <QDropEvent>
@@ -57,6 +61,7 @@
 #include <QStyleHints>
 #include <QTimer>
 #include <QTranslator>
+#include <QStandardPaths>
 #include <QUrl>
 #include <QVariantAnimation>
 #include <QEasingCurve>
@@ -69,10 +74,10 @@ static const char *kService = "io.github.m_uvex.Loaf";
 static const char *kPath = "/io/github/m_uvex/Loaf";
 
 // Single owner of the language state: requested locale name, the installed
-// translator (parented to the QCoreApplication instance), and the QML engine.
+// translators (parented to the QCoreApplication instance), and the QML engine.
 struct LanguageState {
     QString requestedLocale;
-    QTranslator *translator = nullptr;
+    QList<QTranslator *> translators;
     QPointer<QQmlApplicationEngine> engine;
 };
 static LanguageState languageState;
@@ -102,24 +107,31 @@ static QLocale storeRequestedLocale(rust::Str localeName)
     return locale;
 }
 
-// Installs the translator for `locale` in place of the previous one.
-// When no catalogue matches the previous translator is removed and none is
-// installed, so source (English) strings render.
-static bool installTranslatorFor(const QLocale &locale)
+// Catalogues fetched at run time; must match translations::dir() in Rust.
+static QString downloadedTranslationsDir()
 {
-    if (languageState.translator) {
-        QCoreApplication::removeTranslator(languageState.translator);
-        languageState.translator->deleteLater();
-        languageState.translator = nullptr;
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/loaf/translations");
+}
+
+// Installs the translators for `locale` in place of the previous ones. Qt asks
+// the newest first, so a downloaded catalogue wins and the embedded one fills
+// whatever it lacks. With neither, source (English) strings render.
+static void installTranslatorFor(const QLocale &locale)
+{
+    for (QTranslator *translator : std::as_const(languageState.translators)) {
+        QCoreApplication::removeTranslator(translator);
+        translator->deleteLater();
     }
-    auto *candidate = new QTranslator(QCoreApplication::instance());
-    if (!candidate->load(locale, QStringLiteral("loaf"), QStringLiteral("_"), QStringLiteral(":/i18n"))) {
-        delete candidate;
-        return false;
+    languageState.translators.clear();
+    for (const QString &dir : {QStringLiteral(":/i18n"), downloadedTranslationsDir()}) {
+        auto *candidate = new QTranslator(QCoreApplication::instance());
+        if (!candidate->load(locale, QStringLiteral("loaf"), QStringLiteral("_"), dir)) {
+            delete candidate;
+            continue;
+        }
+        QCoreApplication::installTranslator(candidate);
+        languageState.translators.append(candidate);
     }
-    QCoreApplication::installTranslator(candidate);
-    languageState.translator = candidate;
-    return true;
 }
 
 static rust::String toRust(const QString &s)
@@ -158,6 +170,83 @@ static void captureInitialAppFont()
         return;
     g_initialAppFont = QGuiApplication::font();
     g_initialAppFontCaptured = true;
+}
+
+namespace {
+// power-profiles-daemon and its stand-ins, newest name first.
+struct PowerProfilesService {
+    const char *name;
+    const char *path;
+};
+constexpr PowerProfilesService kPowerProfiles[] = {
+    {"org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles"},
+    {"net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"},
+};
+constexpr int kPowerProfilesCount = int(sizeof(kPowerProfiles) / sizeof(kPowerProfiles[0]));
+}
+
+void LoafNative::setPowerSaver(bool on)
+{
+    if (m_powerSaver == on)
+        return;
+    m_powerSaver = on;
+    Q_EMIT powerSaverChanged();
+}
+
+// Asynchronous so that activating the daemon never delays the first frame.
+void LoafNative::watchPowerProfile(int service)
+{
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected() || service >= kPowerProfilesCount) {
+        watchPlatformProfile();
+        return;
+    }
+    const PowerProfilesService &target = kPowerProfiles[service];
+    QDBusMessage get = QDBusMessage::createMethodCall(QString::fromLatin1(target.name), QString::fromLatin1(target.path),
+        QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
+    get << QString::fromLatin1(target.name) << QStringLiteral("ActiveProfile");
+    auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(get, 3000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, service](QDBusPendingCallWatcher *call) {
+        call->deleteLater();
+        const QDBusPendingReply<QDBusVariant> reply = *call;
+        if (reply.isError()) {
+            watchPowerProfile(service + 1);
+            return;
+        }
+        const PowerProfilesService &found = kPowerProfiles[service];
+        m_powerService = service;
+        QDBusConnection::systemBus().connect(QString::fromLatin1(found.name), QString::fromLatin1(found.path),
+            QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("PropertiesChanged"), this,
+            SLOT(onPowerProfilesChanged(QString, QVariantMap, QStringList)));
+        setPowerSaver(reply.value().variant().toString() == QLatin1String("power-saver"));
+    });
+}
+
+void LoafNative::onPowerProfilesChanged(const QString &interface, const QVariantMap &changed, const QStringList &)
+{
+    if (interface != QLatin1String(kPowerProfiles[m_powerService].name))
+        return;
+    const auto it = changed.constFind(QStringLiteral("ActiveProfile"));
+    if (it != changed.constEnd())
+        setPowerSaver(it->toString() == QLatin1String("power-saver"));
+}
+
+// Without a daemon the firmware profile is the only source, and sysfs sends
+// no change events that Qt can watch, so it is read on a slow timer.
+void LoafNative::watchPlatformProfile()
+{
+    const QString path = QStringLiteral("/sys/firmware/acpi/platform_profile");
+    if (!QFile::exists(path))
+        return;
+    const auto read = [this, path] {
+        QFile file(path);
+        if (file.open(QIODevice::ReadOnly))
+            setPowerSaver(file.readAll().trimmed() == "low-power");
+    };
+    auto *timer = new QTimer(this);
+    connect(timer, &QTimer::timeout, this, read);
+    timer->start(10000);
+    read();
 }
 
 void LoafNative::setKeyboardNav(bool on)
@@ -220,6 +309,7 @@ bool LoafNative::eventFilter(QObject *watched, QEvent *event)
 LoafNative::LoafNative(QObject *parent)
     : QObject(parent)
 {
+    watchPowerProfile(0);
     captureInitialAppFont();
     QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.kmtpd5"),
         QStringLiteral("/modules/kmtpd"), QStringLiteral("org.kde.kmtp.Daemon"),
@@ -1035,23 +1125,57 @@ void apply_language(rust::Str localeName)
         languageState.engine->retranslate();
 }
 
+// Every embedded or downloaded catalogue, labelled in its own language.
+// languages.json only overrides the label where Qt's own name reads badly.
 rust::String languages_json()
 {
+    QHash<QString, QString> overrides;
     QFile file(QStringLiteral(":/loaf/settings/languages.json"));
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
-        return toRust(QStringLiteral("[]"));
-    const QJsonDocument document = QJsonDocument::fromJson(file.readAll());
-    if (!document.isArray())
-        return toRust(QStringLiteral("[]"));
-    QJsonArray available;
-    for (const QJsonValue &entry : document.array()) {
-        const QString code = entry.toObject().value(QStringLiteral("value")).toString();
-        if (code.isEmpty())
-            continue;
-        if (!QFile::exists(QStringLiteral(":/i18n/loaf_%1.qm").arg(code)))
-            continue;
-        available.append(entry);
+    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        const QJsonArray entries = QJsonDocument::fromJson(file.readAll()).array();
+        for (const QJsonValue &entry : entries) {
+            const QJsonObject object = entry.toObject();
+            overrides.insert(object.value(QStringLiteral("value")).toString(),
+                object.value(QStringLiteral("label")).toString());
+        }
     }
+
+    QStringList codes;
+    for (const QString &dir : {QStringLiteral(":/i18n"), downloadedTranslationsDir()}) {
+        const QStringList names = QDir(dir).entryList({QStringLiteral("loaf_*.qm")}, QDir::Files);
+        for (const QString &name : names) {
+            const QString code = name.mid(5, name.size() - 8);
+            if (!codes.contains(code))
+                codes << code;
+        }
+    }
+
+    QHash<QString, QString> labels;
+    QHash<QString, int> uses;
+    for (const QString &code : std::as_const(codes)) {
+        QString label = overrides.value(code);
+        if (label.isEmpty()) {
+            const QLocale locale(code);
+            label = locale == QLocale::c() ? code : locale.nativeLanguageName();
+            if (label.isEmpty())
+                label = code;
+            label[0] = label.at(0).toUpper();
+        }
+        labels.insert(code, label);
+        ++uses[label];
+    }
+    // Variants such as pt_BR and pt_PT need their region to be told apart.
+    for (const QString &code : std::as_const(codes)) {
+        if (uses.value(labels.value(code)) > 1)
+            labels[code] += QStringLiteral(" (%1)").arg(QLocale(code).nativeTerritoryName());
+    }
+    std::sort(codes.begin(), codes.end(), [&labels](const QString &a, const QString &b) {
+        return QString::localeAwareCompare(labels.value(a), labels.value(b)) < 0;
+    });
+
+    QJsonArray available;
+    for (const QString &code : std::as_const(codes))
+        available.append(QJsonObject{{QStringLiteral("value"), code}, {QStringLiteral("label"), labels.value(code)}});
     return toRust(QString::fromUtf8(QJsonDocument(available).toJson(QJsonDocument::Compact)));
 }
 
