@@ -32,9 +32,7 @@ Item {
             { id: "network", index: 6, name: qsTr("Network"), iconName: "network", subtitle: qsTr("Cloud accounts, saved network drives and auto discovery") },
             { id: "sync", index: 11, name: qsTr("Sync"), iconName: "arrows-clockwise", subtitle: qsTr("Folders Syncthing keeps the same on your devices") }
         ];
-        if (theme.shareViaLinkEnabled) {
-            t.push({ id: "share", index: 7, name: qsTr("Share"), iconName: "share-network", subtitle: qsTr("Cloudflare tunnel file hosting and active streams") });
-        }
+        t.push({ id: "share", index: 7, name: qsTr("Share"), iconName: "share-network", subtitle: qsTr("Cloudflare tunnel file hosting and active streams") });
         t.push({ id: "shortcuts", index: 8, name: qsTr("Shortcuts"), iconName: "keyboard", subtitle: qsTr("Customize keyboard shortcuts across Loaf") });
         t.push({ id: "experimental", index: 9, name: qsTr("Experimental"), iconName: "sparkle", subtitle: qsTr("Preview features that unlock extra settings") });
         return t;
@@ -96,7 +94,7 @@ Item {
     readonly property int totalMatches: countOf(tabAppearance) + countOf(tabText)
         + countOf(tabFiles) + countOf(tabBehavior) + countOf(tabApps)
         + countOf(tabAccessibility) + countOf(tabNetwork) + countOf(tabSync)
-        + (theme.shareViaLinkEnabled ? countOf(tabShare) : 0)
+        + countOf(tabShare)
         + countOf(tabShortcuts) + countOf(tabExperimental) + countOf(tabAbout)
 
     // Pages still being built have not been counted yet.
@@ -643,7 +641,7 @@ Item {
                         Layout.fillWidth: true
                         asynchronous: true
                         active: settingsView.wantTab(7)
-                        visible: theme.shareViaLinkEnabled && settingsView.tabShown(7, settingsView.countOf(tabShare))
+                        visible: settingsView.tabShown(7, settingsView.countOf(tabShare))
                         sourceComponent: Component { ShareTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(7) ? 1.0 : 0.0
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }

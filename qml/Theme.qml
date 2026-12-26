@@ -470,6 +470,60 @@ Item {
         return Number(n).toLocaleString(Qt.locale(), "f", 0);
     }
 
+    // The share page is read by other people in either scheme, so both sets
+    // are sent no matter which one this window is using.
+    readonly property string sharePageColors: JSON.stringify({
+        light: shareScheme(false),
+        dark: shareScheme(true)
+    })
+    function shareScheme(dark) {
+        var p = activePalette;
+        function c(name) { return p[(dark ? "dark" : "light") + name]; }
+        // Qt prints translucent colours as #aarrggbb, which CSS reads differently.
+        function hex(v) {
+            var k = Qt.lighter(v, 1.0);
+            return "#" + [k.r, k.g, k.b].map(function(n) {
+                return ("0" + Math.round(n * 255).toString(16)).slice(-2);
+            }).join("");
+        }
+        var primary = hex(c("Primary"));
+        var onPrimary = c("Fg");
+        if (contrast(onPrimary, primary) < 4)
+            onPrimary = contrast("#ffffff", primary) >= contrast("#101014", primary) ? "#ffffff" : "#101014";
+        return {
+            "bg": hex(c("Bg")),
+            "panel": hex(c("SurfaceLow")),
+            "item": hex(dark ? c("Surface") : c("SurfaceLowest")),
+            "item-hover": hex(dark ? c("SurfaceHigh") : c("Surface")),
+            "field": hex(c("SurfaceHigh")),
+            "field-hover": hex(c("SurfaceHighest")),
+            "raised": hex(dark ? c("SurfaceHigh") : c("SurfaceLowest")),
+            "primary": primary,
+            "on-primary": hex(onPrimary),
+            "primary-container": hex(c("Container")),
+            "on-primary-container": hex(c("ContainerFg")),
+            "secondary-container": hex(c("SecondaryContainer")),
+            "on-secondary-container": hex(c("SecondaryContainerFg")),
+            "text": hex(c("TextMain")),
+            "text-muted": hex(c("TextMuted")),
+            "outline": hex(c("Outline")),
+            "outline-variant": hex(c("OutlineVariant")),
+            "state-hover": primary + "14",
+            "state-press": primary + "24",
+            "folder-bg": hex(c("Container")),
+            "folder-fg": hex(c("ContainerFg")),
+            "misc-bg": hex(c("SecondaryContainer")),
+            "misc-fg": hex(c("SecondaryContainerFg")),
+            "viewer-accent": hex(p.darkPrimary),
+            "viewer-on-accent": hex(p.darkFg)
+        };
+    }
+    function pushShareColors() {
+        if (typeof core !== "undefined" && core && typeof core.set_share_colors === "function")
+            core.set_share_colors(sharePageColors);
+    }
+    onSharePageColorsChanged: pushShareColors()
+
     function relativeTime(timestampSeconds) {
         var ts = Number(timestampSeconds) || 0;
         if (ts <= 0) return "-";
@@ -2984,7 +3038,10 @@ Item {
     // Writes are skipped until the stored values have been read.
     property bool loaded: false
 
-    Component.onCompleted: loadSettings()
+    Component.onCompleted: {
+        loadSettings();
+        pushShareColors();
+    }
 
     onThemeModeChanged: writeSetting("themeMode", themeMode)
     onBackgroundOpacityChanged: writeSetting("backgroundOpacity", backgroundOpacity)
