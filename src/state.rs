@@ -175,7 +175,6 @@ pub const ADMIN_SETTINGS_ALLOWLIST: &[&str] = &[
     "cornerRadius",
     "density",
     "highContrast",
-    "showBackgroundShapes",
     "showOutlines",
     "outlineIntensity",
     "reduceMotion",

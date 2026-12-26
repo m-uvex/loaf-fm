@@ -97,7 +97,6 @@ Item {
     // with an intensity slider that scales their alpha.
     property bool showOutlines: true
     property int outlineIntensity: 100
-    property bool showBackgroundShapes: true
 
     property var keybindings: ({})
     readonly property var defaultKeybindings: ({
@@ -336,12 +335,13 @@ Item {
         return parts.join("+");
     }
 
-    // Low-power mode turns on by itself with software rendering or on low-end hardware.
+    // Auto turns on with software rendering, low-end hardware or the system's power-saver profile.
     property string lowPowerSetting: "auto" // "auto", "on", "off"
     property bool reduceMotionSetting: false
     readonly property bool softwareRendering: GraphicsInfo.api === GraphicsInfo.Software
     readonly property bool lowPower: lowPowerSetting === "on"
-        || (lowPowerSetting === "auto" && (softwareRendering || (typeof core !== "undefined" && core && core.low_end_hardware)))
+        || (lowPowerSetting === "auto" && (softwareRendering || (typeof core !== "undefined" && core && core.low_end_hardware)
+            || (typeof nativeBridge !== "undefined" && !!nativeBridge && nativeBridge.powerSaver === true)))
     // Every Behavior / transition checks this; false makes changes instant.
     readonly property bool animate: !reduceMotionSetting && !lowPower
 
@@ -2769,8 +2769,6 @@ Item {
             cornerRadius = Math.max(0, Math.min(24, parseInt(value)));
         value = readSetting("showTooltips");
         if (value.length > 0) showTooltips = (value !== "false");
-        value = readSetting("showBackgroundShapes");
-        if (value.length > 0) showBackgroundShapes = (value !== "false");
         value = readSetting("fontChoice");
         if (value.length > 0) fontChoice = value;
         value = readSetting("customFontFamily");
@@ -3012,7 +3010,6 @@ Item {
     onOutlineIntensityChanged: writeSetting("outlineIntensity", String(outlineIntensity))
     onCornerRadiusChanged: writeSetting("cornerRadius", String(cornerRadius))
     onShowTooltipsChanged: writeSetting("showTooltips", showTooltips ? "true" : "false")
-    onShowBackgroundShapesChanged: writeSetting("showBackgroundShapes", showBackgroundShapes ? "true" : "false")
     onFontChoiceChanged: { writeSetting("fontChoice", fontChoice); syncAppFont(); }
     onCustomFontFamilyChanged: { writeSetting("customFontFamily", customFontFamily); syncAppFont(); }
     onMonoFontFamilyChanged: writeSetting("monoFontFamily", monoFontFamily)

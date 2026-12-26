@@ -52,6 +52,8 @@ class LoafNative : public QObject
     // True while the keyboard is moving focus. Focus rings only show then, so
     // a clicked or hovered button never carries a second outline.
     Q_PROPERTY(bool keyboardNav READ keyboardNav NOTIFY keyboardNavChanged)
+    // True while the desktop's power profile is power saver.
+    Q_PROPERTY(bool powerSaver READ powerSaver NOTIFY powerSaverChanged)
 public:
     explicit LoafNative(QObject *parent = nullptr);
 
@@ -96,6 +98,7 @@ public:
     Q_INVOKABLE void cancelScrollAnimation();
     Q_INVOKABLE int systemScrollLines() const;
     bool keyboardNav() const { return m_keyboardNav; }
+    bool powerSaver() const { return m_powerSaver; }
     Q_INVOKABLE int dropButtons() const { return m_dropButtons; }
     Q_INVOKABLE int dropModifiers() const { return m_dropModifiers; }
     Q_INVOKABLE QString systemFontFamily() const;
@@ -109,6 +112,7 @@ public:
 Q_SIGNALS:
     void scrollStrengthChanged();
     void keyboardNavChanged();
+    void powerSaverChanged();
     void animateChanged();
     void cancelScrollRequested();
     void checksumsReady(const QString &path, const QString &md5, const QString &sha256, const QString &error);
@@ -130,9 +134,13 @@ protected:
 
 private Q_SLOTS:
     void notifyMtpDevicesChanged() { Q_EMIT mtpDevicesChanged(); }
+    void onPowerProfilesChanged(const QString &interface, const QVariantMap &changed, const QStringList &invalidated);
 
 private:
     QVariantMap readClipboard() const;
+    void watchPowerProfile(int service);
+    void watchPlatformProfile();
+    void setPowerSaver(bool on);
 
     QStringList m_pending;
     QString m_mode = QStringLiteral("tab");
@@ -144,6 +152,8 @@ private:
     class PortalService *m_portal = nullptr;
     void setKeyboardNav(bool on);
     bool m_keyboardNav = false;
+    bool m_powerSaver = false;
+    int m_powerService = 0;
     int m_dropButtons = 0;
     int m_dropModifiers = 0;
 };

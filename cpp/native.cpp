@@ -24,6 +24,10 @@
 #include <QDBusConnectionInterface>
 #include <QDBusInterface>
 #include <QDBusReply>
+#include <QDBusMessage>
+#include <QDBusVariant>
+#include <QDBusPendingReply>
+#include <QDBusPendingCallWatcher>
 #include <QDBusUnixFileDescriptor>
 #include <QDir>
 #include <QDropEvent>
@@ -160,6 +164,83 @@ static void captureInitialAppFont()
     g_initialAppFontCaptured = true;
 }
 
+namespace {
+// power-profiles-daemon and its stand-ins, newest name first.
+struct PowerProfilesService {
+    const char *name;
+    const char *path;
+};
+constexpr PowerProfilesService kPowerProfiles[] = {
+    {"org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles"},
+    {"net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"},
+};
+constexpr int kPowerProfilesCount = int(sizeof(kPowerProfiles) / sizeof(kPowerProfiles[0]));
+}
+
+void LoafNative::setPowerSaver(bool on)
+{
+    if (m_powerSaver == on)
+        return;
+    m_powerSaver = on;
+    Q_EMIT powerSaverChanged();
+}
+
+// Asynchronous so that activating the daemon never delays the first frame.
+void LoafNative::watchPowerProfile(int service)
+{
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected() || service >= kPowerProfilesCount) {
+        watchPlatformProfile();
+        return;
+    }
+    const PowerProfilesService &target = kPowerProfiles[service];
+    QDBusMessage get = QDBusMessage::createMethodCall(QString::fromLatin1(target.name), QString::fromLatin1(target.path),
+        QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
+    get << QString::fromLatin1(target.name) << QStringLiteral("ActiveProfile");
+    auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(get, 3000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, service](QDBusPendingCallWatcher *call) {
+        call->deleteLater();
+        const QDBusPendingReply<QDBusVariant> reply = *call;
+        if (reply.isError()) {
+            watchPowerProfile(service + 1);
+            return;
+        }
+        const PowerProfilesService &found = kPowerProfiles[service];
+        m_powerService = service;
+        QDBusConnection::systemBus().connect(QString::fromLatin1(found.name), QString::fromLatin1(found.path),
+            QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("PropertiesChanged"), this,
+            SLOT(onPowerProfilesChanged(QString, QVariantMap, QStringList)));
+        setPowerSaver(reply.value().variant().toString() == QLatin1String("power-saver"));
+    });
+}
+
+void LoafNative::onPowerProfilesChanged(const QString &interface, const QVariantMap &changed, const QStringList &)
+{
+    if (interface != QLatin1String(kPowerProfiles[m_powerService].name))
+        return;
+    const auto it = changed.constFind(QStringLiteral("ActiveProfile"));
+    if (it != changed.constEnd())
+        setPowerSaver(it->toString() == QLatin1String("power-saver"));
+}
+
+// Without a daemon the firmware profile is the only source, and sysfs sends
+// no change events that Qt can watch, so it is read on a slow timer.
+void LoafNative::watchPlatformProfile()
+{
+    const QString path = QStringLiteral("/sys/firmware/acpi/platform_profile");
+    if (!QFile::exists(path))
+        return;
+    const auto read = [this, path] {
+        QFile file(path);
+        if (file.open(QIODevice::ReadOnly))
+            setPowerSaver(file.readAll().trimmed() == "low-power");
+    };
+    auto *timer = new QTimer(this);
+    connect(timer, &QTimer::timeout, this, read);
+    timer->start(10000);
+    read();
+}
+
 void LoafNative::setKeyboardNav(bool on)
 {
     if (m_keyboardNav == on)
@@ -220,6 +301,7 @@ bool LoafNative::eventFilter(QObject *watched, QEvent *event)
 LoafNative::LoafNative(QObject *parent)
     : QObject(parent)
 {
+    watchPowerProfile(0);
     captureInitialAppFont();
     QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.kmtpd5"),
         QStringLiteral("/modules/kmtpd"), QStringLiteral("org.kde.kmtp.Daemon"),
