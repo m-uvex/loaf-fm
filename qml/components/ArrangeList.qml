@@ -10,7 +10,7 @@ import app.loaf
 //          depth,                        1 indents a submenu entry
 //          detail,                       small muted text on the right
 //          actions: [{ icon, label, run: function() {} }] },
-//        { header: true, label }]
+//        { header: true, label, actions }]  header actions show their label
 //
 // The list only reports what was asked for; the owner stores it and passes the
 // new rows back in.
@@ -26,6 +26,8 @@ ColumnLayout {
 
     property int dragFrom: -1
     property int dropAt: -1
+    // Row moved with the arrow keys, so its grip keeps focus after a rebuild.
+    property string focusKey: ""
 
     spacing: 2
     Layout.fillWidth: true
@@ -47,6 +49,7 @@ ColumnLayout {
         var next = at + direction;
         if (next < 0 || next >= group.length)
             return;
+        focusKey = (rows[i].group || "") + "/" + rows[i].key;
         var before = direction < 0 ? rows[group[next]].key
             : (next + 1 < group.length ? rows[group[next + 1]].key : "");
         moved(rows[i].key, before, rows[i].group || "");
@@ -62,6 +65,17 @@ ColumnLayout {
                 return group[n];
         }
         return rows.length;
+    }
+
+    // First row after the group of the row at i, where "move to the end" lands.
+    function groupEnd(i) {
+        if (i < 0 || i >= rows.length)
+            return rows.length;
+        var group = siblings(i);
+        var j = group[group.length - 1] + 1;
+        while (j < rows.length && !rows[j].header && (rows[j].depth || 0) > (rows[i].depth || 0))
+            ++j;
+        return j;
     }
 
     function drop() {
@@ -90,11 +104,12 @@ ColumnLayout {
             readonly property bool header: modelData.header === true
             readonly property bool shown: modelData.shown !== false
             readonly property bool movable: modelData.movable !== false
-
+            readonly property bool headerButtons: header && !!modelData.actions
             Layout.fillWidth: true
-            Layout.preferredHeight: header ? 30 : list.rowHeight
+            Layout.preferredHeight: headerButtons ? 42 : (header ? 30 : list.rowHeight)
 
             Text {
+                id: headerText
                 visible: delegate.header
                 anchors.left: parent.left
                 anchors.leftMargin: 8
@@ -107,9 +122,27 @@ ColumnLayout {
                 font.family: theme.fontFamily
             }
 
+            RowLayout {
+                visible: delegate.header
+                anchors.right: parent.right
+                anchors.rightMargin: 4
+                anchors.verticalCenter: headerText.verticalCenter
+                Repeater {
+                    model: delegate.header ? (delegate.modelData.actions || []) : []
+                    delegate: LoafButton {
+                        required property var modelData
+                        icon: modelData.icon
+                        text: modelData.label
+                        variant: "text"
+                        onClicked: modelData.run()
+                    }
+                }
+            }
+
             // Where a dragged row would land.
             Rectangle {
-                visible: list.dragFrom >= 0 && list.dropAt === delegate.index
+                visible: list.dragFrom >= 0 && (list.dropAt === delegate.index
+                    || (list.dropAt === list.rows.length && list.groupEnd(list.dragFrom) === delegate.index))
                 width: parent.width
                 height: 2
                 radius: 1
@@ -139,6 +172,12 @@ ColumnLayout {
                         opacity: delegate.movable ? 1 : 0
 
                         activeFocusOnTab: delegate.movable
+                        Component.onCompleted: {
+                            if (list.focusKey === (delegate.modelData.group || "") + "/" + delegate.modelData.key) {
+                                list.focusKey = "";
+                                forceActiveFocus();
+                            }
+                        }
                         Accessible.role: Accessible.Button
                         Accessible.name: qsTr("Move %1 with the arrow keys").arg(delegate.modelData.label || "")
                         Keys.onUpPressed: list.step(delegate.index, -1)
@@ -186,6 +225,8 @@ ColumnLayout {
 
                     Text {
                         visible: text.length > 0
+                        Layout.maximumWidth: list.width * 0.4
+                        elide: Text.ElideMiddle
                         text: delegate.modelData.detail || ""
                         color: theme.textMuted
                         font.pixelSize: theme.fs(11)
@@ -199,6 +240,7 @@ ColumnLayout {
                             icon: modelData.icon
                             variant: "text"
                             Accessible.name: modelData.label
+                            tooltipText: modelData.label
                             onClicked: modelData.run()
                         }
                     }
@@ -221,6 +263,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: 2
         radius: 1
-        color: list.dragFrom >= 0 && list.dropAt === list.rows.length ? theme.primary : "transparent"
+        color: list.dragFrom >= 0 && list.dropAt === list.rows.length
+            && list.groupEnd(list.dragFrom) === list.rows.length ? theme.primary : "transparent"
     }
 }

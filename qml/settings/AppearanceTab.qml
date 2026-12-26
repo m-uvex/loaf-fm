@@ -30,7 +30,8 @@ ColumnLayout {
     readonly property bool matchIconStyle: matches(qsTr("icon style vector phosphor system adwaita desktop theme custom installed papirus breeze"))
     readonly property bool matchIconWeight: matches(qsTr("phosphor weight variant thin light regular bold fill duotone stroke thickness"))
     readonly property bool matchIconColor: matches(qsTr("icon color colour tint colorize colorise accent monochrome folders files all none hue saturation"))
-    readonly property bool matchTopBar: matches(qsTr("top bar toolbar operations undo redo new tab new window path bar chips text breadcrumb"))
+    readonly property bool matchTopBar: matches(qsTr("top bar toolbar back forward refresh new tab new window path bar chips text breadcrumb search view notifications order hide"))
+    readonly property bool matchSidebar: matches(qsTr("sidebar customize places bookmarks tabs folders drives network trash navigation order hide"))
     readonly property bool matchMenus: matches(qsTr("menus context menu right click sidebar customize places navigation layout minimal"))
 
     readonly property var paletteOptions: [
@@ -48,7 +49,7 @@ ColumnLayout {
     readonly property bool matchFileTypeIcons: matches("file type icons thumbnail images videos documents folders audio archives code text fonts applications")
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchTheme ? 1 : 0) + (matchPalette ? 1 : 0) + (matchOpacity ? 1 : 0) + (matchOutlines ? 1 : 0) + (matchCorners ? 1 : 0) + (matchIconStyle ? 1 : 0) + (matchIconWeight ? 1 : 0) + (matchIconColor ? 1 : 0) + (matchTopBar ? 1 : 0) + (matchMenus ? 1 : 0) + (matchFileTypeIcons ? 1 : 0))
+        ? ((matchTheme ? 1 : 0) + (matchPalette ? 1 : 0) + (matchOpacity ? 1 : 0) + (matchOutlines ? 1 : 0) + (matchCorners ? 1 : 0) + (matchIconStyle ? 1 : 0) + (matchIconWeight ? 1 : 0) + (matchIconColor ? 1 : 0) + (matchTopBar ? 1 : 0) + (matchMenus ? 1 : 0) + (matchSidebar ? 1 : 0) + (matchFileTypeIcons ? 1 : 0))
         : 0
 
     property string iconsJson: "{}"
@@ -677,70 +678,20 @@ ColumnLayout {
     SettingCard {
         visible: root.matchTopBar
         title: qsTr("Top Bar")
-        subtitle: qsTr("Toolbar buttons and path display")
+        subtitle: qsTr("Drag to reorder, or hide what you don't use")
         icon: "browser"
 
-        SettingRow {
-            icon: "arrow-u-up-left"
-            title: qsTr("Back and forward buttons")
+        TopBarEditor {}
+    }
 
-            LoafSegmented {
-                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
-                options: [
-                    //: Short label for Automatic toolbar buttons. Must stay short.
-                    { value: "auto", label: qsTr("Automatic"), icon: "arrows-clockwise", shortLabel: qsTr("Auto") },
-                    //: Short label for Always toolbar buttons. Must stay short.
-                    { value: "always", label: qsTr("Always"), icon: "arrow-left", shortLabel: qsTr("Show") },
-                    //: Short label for Hidden toolbar buttons. Must stay short.
-                    { value: "hidden", label: qsTr("Hidden"), icon: "eye-slash", shortLabel: qsTr("Hide") }
-                ]
-                value: theme.toolbarOperations
-                onSelected: function(v) { theme.toolbarOperations = v; }
-            }
-        }
+    // Sidebar
+    SettingCard {
+        visible: root.matchSidebar
+        title: qsTr("Sidebar")
+        subtitle: qsTr("Places, tabs, drives and network")
+        icon: "sidebar-simple"
 
-        SettingDivider {}
-
-        SettingRow {
-            icon: "tabs"
-            title: qsTr("New tab button")
-
-            LoafSwitch {
-                checked: theme.showNewTabButton
-                onToggled: function(c) { theme.showNewTabButton = c; }
-            }
-        }
-
-        SettingDivider {}
-
-        SettingRow {
-            icon: "app-window"
-            title: qsTr("New window button")
-
-            LoafSwitch {
-                checked: theme.showNewWindowButton
-                onToggled: function(c) { theme.showNewWindowButton = c; }
-            }
-        }
-
-        SettingDivider {}
-
-        SettingRow {
-            icon: "bread"
-            title: qsTr("Path bar display")
-
-            LoafSegmented {
-                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
-                options: [
-                    //: Short label for Breadcrumbs path bar mode. Must stay short.
-                    { value: "chips", label: qsTr("Breadcrumbs"), icon: "bread", shortLabel: qsTr("Chips") },
-                    //: Short label for Text Only path bar mode. Must stay short.
-                    { value: "text", label: qsTr("Text Only"), icon: "text-t", shortLabel: qsTr("Text") }
-                ]
-                value: theme.pathBarMode
-                onSelected: function(v) { theme.pathBarMode = v; }
-            }
-        }
+        SidebarEditor {}
     }
 
     // Sidebar & menus

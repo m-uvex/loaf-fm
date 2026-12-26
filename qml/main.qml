@@ -359,16 +359,77 @@ ApplicationWindow {
             applySearch();
         // The search menu keeps the focus while it is open.
         if (!searchMenuOpen)
-            searchInput.forceActiveFocus();
+            window.focusSearchInput();
     }
     // The same words in more places, for this search only.
     function searchFurther(scope) {
         searchScope = scope;
         applySearch();
+        window.focusSearchInput();
+    }
+    // A hidden search or path bar shows only while it is in use.
+    property bool searchRevealed: false
+    readonly property bool searchBarShown: activeView !== "file"
+        && (theme.showSearchBar || searchRevealed || searchActive || searchInput.text.length > 0)
+    readonly property bool pathBarShown: theme.showPathBar || isEditingPath
+    function focusSearchInput() {
+        searchRevealed = true;
         searchInput.forceActiveFocus();
     }
+    function releaseSearchBar() {
+        if (!searchInput.activeFocus && !searchMenuOpen && window.active)
+            searchRevealed = false;
+    }
+
+    // Where each top bar part sits. Neighbouring buttons of one family share a pill.
+    readonly property var topBarLayout: {
+        var hidden = {
+            nav: theme.toolbarOperations === "hidden",
+            refresh: !theme.showRefreshButton,
+            newTab: !theme.showNewTabButton,
+            newWindow: !theme.showNewWindowButton
+        };
+        var family = { nav: "nav", refresh: "nav", newTab: "tabs", newWindow: "tabs" };
+        var out = { pills: [], columns: {} };
+        var keys = theme.topBarKeys();
+        var column = 0;
+        var last = "";
+        for (var i = 0; i < keys.length; ++i) {
+            var key = keys[i];
+            if (family[key]) {
+                if (hidden[key])
+                    continue;
+                if (family[key] === last) {
+                    out.pills[out.pills.length - 1].buttons.push(key);
+                } else {
+                    out.pills.push({ column: ++column, buttons: [key] });
+                    last = family[key];
+                }
+            } else {
+                out.columns[key] = ++column;
+                // A hidden part takes no room, so its neighbours can join up.
+                if (!((key === "pathBar" && !theme.showPathBar) || (key === "search" && !theme.showSearchBar)
+                        || (key === "notifications" && theme.notificationsButton === "off")))
+                    last = "";
+            }
+        }
+        return out;
+    }
+
+    function topBarAction(key) {
+        var dir = (engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "";
+        if (key === "nav")
+            goBack();
+        else if (key === "refresh")
+            refreshCurrentView();
+        else if (key === "newTab")
+            newTab(dir);
+        else
+            core.open_new_window(dir);
+    }
+
     function focusSearch() {
-        searchInput.forceActiveFocus();
+        window.focusSearchInput();
         searchInput.selectAll();
     }
     function resetSearch() {
@@ -688,8 +749,7 @@ ApplicationWindow {
         || window.isEditingPath
     readonly property bool gridKeyboardReady: activeView === "files" && !searchInput.activeFocus
         && !sidebar.keyboardHasFocus
-        && !newTabToolbarButton.activeFocus && !newWindowToolbarButton.activeFocus
-        && !refreshToolbarButton.activeFocus
+        && !(activeFocusItem && activeFocusItem.topBarButton === true)
         && !pathInput.activeFocus && !anyModalOpen && !!activePane && activePane.renamingPath === ""
     // helpers used by the panes and dialogs
 
@@ -1969,7 +2029,7 @@ ApplicationWindow {
             // Letters typed over the files go to the search box, so Backspace
             // has to take them back out rather than leave the folder.
             if (window.searchActive && sequence === "Backspace" && searchInput.text.length > 0) {
-                searchInput.forceActiveFocus();
+                window.focusSearchInput();
                 searchInput.text = searchInput.text.slice(0, -1);
                 window.searchTyped();
             } else {
@@ -2133,7 +2193,7 @@ ApplicationWindow {
                 window.startEditingPath(event.text === "/" ? "/" : "~/");
                 event.accepted = true;
             } else if (event.text.length > 0 && event.text.charCodeAt(0) > 32 && event.key !== Qt.Key_Delete) {
-                searchInput.forceActiveFocus();
+                window.focusSearchInput();
                 searchInput.text += event.text;
                 searchInput.cursorPosition = searchInput.text.length;
                 window.searchTyped();
@@ -2381,15 +2441,18 @@ ApplicationWindow {
         anchors.fill: parent
         spacing: 10
         z: 1
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.topMargin: 14
             Layout.leftMargin: 20
             Layout.rightMargin: 20
-            spacing: window.width < 760 ? 8 : 10
+            columnSpacing: window.width < 760 ? 8 : 10
+            rows: 1
 
             Rectangle {
+                Layout.row: 0
+                Layout.column: 0
                 id: adminBadge
                 visible: nativeBridge.isAdmin
                 Layout.preferredWidth: adminRow.implicitWidth + 24
@@ -2404,107 +2467,85 @@ ApplicationWindow {
                     Text { text: qsTr("Admin"); color: theme.danger; font.pixelSize: theme.fs(14); font.bold: true }
                 }
             }
-            Rectangle {
-                id: navChip
-                Layout.preferredHeight: 42
-                radius: theme.pillRadius(width, height)
-                color: theme.backdropSurface(theme.surfaceContainer)
-                // Ruleset: every floating pill carries a 1px outlineVariant
-                // border at rest; focus/active upgrades to 2px primary.
-                border.width: 1
-                border.color: theme.outlineAlpha(theme.outlineVariant)
-                Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                readonly property bool canBack: engine.can_go_back || window.isAuxView || window.searchActive
-                readonly property bool canForward: engine.can_go_forward && !window.isAuxView
-                readonly property bool showBack: theme.toolbarOperations !== "hidden"
-                readonly property bool showForward: theme.toolbarOperations === "always"
-                    || (theme.toolbarOperations === "auto" && canForward)
-                readonly property bool showRefresh: window.activeView !== "settings"
-                readonly property int actionCount: (showBack ? 1 : 0) + (showForward ? 1 : 0) + (showRefresh ? 1 : 0)
-                visible: actionCount > 0
-                Layout.preferredWidth: actionCount === 1 ? 44 : (36 * actionCount + 10)
-                Layout.minimumWidth: Layout.preferredWidth
-                opacity: (canBack || canForward || showRefresh) ? 1.0 : 0.45
+            Repeater {
+                model: window.topBarLayout.pills
+                delegate: Rectangle {
+                    id: pill
+                    required property var modelData
+                    readonly property bool canBack: engine.can_go_back || window.isAuxView || window.searchActive
+                    readonly property bool canForward: engine.can_go_forward && !window.isAuxView
+                    readonly property bool showForward: modelData.buttons.indexOf("nav") >= 0
+                        && (theme.toolbarOperations === "always"
+                            || (theme.toolbarOperations === "auto" && canForward))
+                    readonly property bool showRefresh: window.activeView !== "settings"
+                    readonly property int actionCount: modelData.buttons.length + (showForward ? 1 : 0)
+                        - (!showRefresh && modelData.buttons.indexOf("refresh") >= 0 ? 1 : 0)
+                    Layout.row: 0
+                    Layout.column: modelData.column
+                    visible: actionCount > 0
+                    Layout.preferredHeight: 42
+                    Layout.preferredWidth: actionCount === 1 ? 44 : (36 * actionCount + 10)
+                    Layout.minimumWidth: Layout.preferredWidth
+                    radius: theme.pillRadius(width, height)
+                    color: theme.backdropSurface(theme.surfaceContainer)
+                    // Ruleset: every floating pill carries a 1px outlineVariant
+                    // border at rest; focus/active upgrades to 2px primary.
+                    border.width: 1
+                    border.color: theme.outlineAlpha(theme.outlineVariant)
+                    opacity: (modelData.buttons.join() !== "nav" || canBack || canForward) ? 1.0 : 0.45
+                    Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
 
-                RowLayout {
-                    anchors.centerIn: parent
-                    spacing: 2
-                    TopIconButton {
-                        visible: navChip.showBack
-                        iconName: "caret-left"
-                        systemIcon: "go-previous-symbolic"
-                        enabled: navChip.canBack
-                        accessibleName: qsTr("Back")
-                        onClicked: window.goBack()
-                    }
-                    TopIconButton {
-                        visible: navChip.showForward
-                        enabled: navChip.canForward
-                        iconName: "caret-right"
-                        systemIcon: "go-next-symbolic"
-                        accessibleName: qsTr("Forward")
-                        onClicked: engine.go_forward()
-                    }
-                    TopIconButton {
-                        id: refreshToolbarButton
-                        visible: navChip.showRefresh
-                        iconName: "arrow-clockwise"
-                        systemIcon: "view-refresh-symbolic"
-                        accessibleName: qsTr("Refresh")
-                        activeFocusOnTab: true
-                        Keys.onSpacePressed: clicked()
-                        Keys.onReturnPressed: clicked()
-                        Keys.onEnterPressed: clicked()
-                        onClicked: window.refreshCurrentView()
-                    }
-                }
-            }
-
-            Rectangle {
-                id: windowTabsChip
-                visible: theme.showNewTabButton || theme.showNewWindowButton
-                Layout.preferredHeight: 42
-                Layout.preferredWidth: (theme.showNewTabButton && theme.showNewWindowButton) ? 82 : 44
-                Layout.minimumWidth: Layout.preferredWidth
-                radius: theme.pillRadius(width, height)
-                color: theme.backdropSurface(theme.surfaceContainer)
-                border.width: 1
-                border.color: theme.outlineAlpha(theme.outlineVariant)
-                Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-
-                RowLayout {
-                    anchors.centerIn: parent
-                    spacing: 2
-                    TopIconButton {
-                        id: newTabToolbarButton
-                        visible: theme.showNewTabButton
-                        iconName: "tabs"
-                        systemIcon: "tab-new-symbolic"
-                        accessibleName: qsTr("New tab (Ctrl+T)")
-                        activeFocusOnTab: true
-                        Keys.onSpacePressed: clicked()
-                        Keys.onReturnPressed: clicked()
-                        Keys.onEnterPressed: clicked()
-                        onClicked: window.newTab((engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "")
-                    }
-                    TopIconButton {
-                        id: newWindowToolbarButton
-                        visible: theme.showNewWindowButton
-                        iconName: "app-window"
-                        systemIcon: "window-new-symbolic"
-                        accessibleName: qsTr("New window (Ctrl+N)")
-                        activeFocusOnTab: true
-                        Keys.onSpacePressed: clicked()
-                        Keys.onReturnPressed: clicked()
-                        Keys.onEnterPressed: clicked()
-                        onClicked: core.open_new_window((engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "")
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 2
+                        Repeater {
+                            model: pill.modelData.buttons
+                            delegate: RowLayout {
+                                id: slot
+                                required property string modelData
+                                readonly property bool history: modelData === "nav"
+                                spacing: 2
+                                visible: modelData !== "refresh" || pill.showRefresh
+                                TopIconButton {
+                                    // Back and forward leave the file grid its keys.
+                                    property bool topBarButton: !slot.history
+                                    iconName: ({ nav: "caret-left", refresh: "arrow-clockwise", newTab: "tabs", newWindow: "app-window" })[slot.modelData]
+                                    systemIcon: ({ nav: "go-previous-symbolic", refresh: "view-refresh-symbolic", newTab: "tab-new-symbolic", newWindow: "window-new-symbolic" })[slot.modelData]
+                                    accessibleName: ({ nav: qsTr("Back"), refresh: qsTr("Refresh"), newTab: qsTr("New tab (Ctrl+T)"), newWindow: qsTr("New window (Ctrl+N)") })[slot.modelData]
+                                    enabled: !slot.history || pill.canBack
+                                    activeFocusOnTab: !slot.history
+                                    Keys.onSpacePressed: clicked()
+                                    Keys.onReturnPressed: clicked()
+                                    Keys.onEnterPressed: clicked()
+                                    onClicked: window.topBarAction(slot.modelData)
+                                }
+                                TopIconButton {
+                                    visible: slot.history && pill.showForward
+                                    enabled: pill.canForward
+                                    iconName: "caret-right"
+                                    systemIcon: "go-next-symbolic"
+                                    accessibleName: qsTr("Forward")
+                                    onClicked: engine.go_forward()
+                                }
+                            }
+                        }
                     }
                 }
             }
 
             // Path bar: breadcrumbs, or a text field (Ctrl+L) with Tab completion.
+            // Keeps the other parts in place while the path bar is hidden.
+            Item {
+                visible: !window.pathBarShown
+                Layout.row: 0
+                Layout.column: window.topBarLayout.columns.pathBar
+                Layout.fillWidth: true
+            }
             Rectangle {
                 id: pathBar
+                visible: window.pathBarShown
+                Layout.row: 0
+                Layout.column: window.topBarLayout.columns.pathBar
                 Layout.fillWidth: true
                 Layout.minimumWidth: 140
                 Layout.preferredHeight: 42
@@ -2956,7 +2997,9 @@ ApplicationWindow {
             // this folder or the whole home folder in the background.
             Rectangle {
                 id: searchBar
-                visible: window.activeView !== "file"
+                visible: window.searchBarShown
+                Layout.row: 0
+                Layout.column: window.topBarLayout.columns.search
                 Layout.fillWidth: true
                 Layout.preferredHeight: 42
                 Layout.preferredWidth: (searchInput.activeFocus || engine.is_searching_everywhere)
@@ -2995,6 +3038,7 @@ ApplicationWindow {
                         verticalAlignment: TextInput.AlignVCenter
                         Accessible.role: Accessible.EditableText
                         Accessible.name: qsTr("Search")
+                        onActiveFocusChanged: if (!activeFocus) Qt.callLater(window.releaseSearchBar)
 
                         Text {
                             text: window.activeView === "settings" ? qsTr("Search settings…")
@@ -3146,6 +3190,8 @@ ApplicationWindow {
             Rectangle {
                 id: viewBtnGroup
                 visible: window.activeView === "files"
+                Layout.row: 0
+                Layout.column: window.topBarLayout.columns.view
                 Layout.preferredHeight: 42
                 Layout.preferredWidth: 42 + 1 + viewTextRow.implicitWidth + 20
                 Layout.minimumWidth: 42 + 1 + viewTextRow.implicitWidth + 20
@@ -3289,11 +3335,16 @@ ApplicationWindow {
                 id: notificationsButton
                 iconName: "bell"
                 accessibleName: qsTr("Notifications")
-                visible: window.notifications.length > 0
+                visible: theme.notificationsButton === "always"
+                    || (theme.notificationsButton !== "off" && window.notifications.length > 0)
+                Layout.row: 0
+                Layout.column: window.topBarLayout.columns.notifications
                 onClicked: notificationPopup.open()
             }
             Rectangle {
                 id: mainEmptyTrashChip
+                Layout.row: 0
+                Layout.column: 99
                 visible: window.activeView === "files" && engine.location_kind === "trash" && engine.item_count > 0
                 Layout.preferredHeight: 42
                 Layout.preferredWidth: emptyTrashRow.implicitWidth + 24
@@ -5031,7 +5082,7 @@ ApplicationWindow {
             ];
             tooltip.hide(searchSettingsBtn);
             // Closing gives the focus back to the item that had it.
-            searchInput.forceActiveFocus();
+            window.focusSearchInput();
             openBelowRight(searchBar);
         }
     }
@@ -6082,657 +6133,17 @@ ApplicationWindow {
         id: customizePlaces
         title: qsTr("Customize Sidebar")
         dialogWidth: Math.max(280, Math.min(560, window.width - 32))
-        property var all: []
-        property var allDrives: []
-        property string activeTab: "places"
-        onOpened: {
-            all = JSON.parse(core.all_places_json() || "[]");
-            try { allDrives = JSON.parse(core.drives_json || "[]"); } catch (e) { allDrives = []; }
-            activeTab = "places";
-        }
-        Connections {
-            target: core
-            function onPlaces_jsonChanged() {
-                if (customizePlaces.visible)
-                    customizePlaces.all = JSON.parse(core.all_places_json() || "[]");
-            }
-            function onDrives_jsonChanged() {
-                if (customizePlaces.visible) {
-                    try { customizePlaces.allDrives = JSON.parse(core.drives_json || "[]"); } catch (e) { customizePlaces.allDrives = []; }
-                }
-            }
-        }
 
-        LoafSegmented {
+        SidebarEditor {
+            onLeaving: customizePlaces.close()
+        }
+        RowLayout {
             Layout.fillWidth: true
-            options: [
-                { value: "places", label: qsTr("Places"), shortLabel: qsTr("Places"), icon: "folder" },
-                { value: "custom", label: qsTr("Custom"), shortLabel: qsTr("Custom"), icon: "tag" },
-                { value: "drives", label: qsTr("Drives"), shortLabel: qsTr("Drives"), icon: "hard-drives" },
-                { value: "network", label: qsTr("Network"), shortLabel: qsTr("Network"), icon: "network" }
-            ]
-            value: customizePlaces.activeTab
-            onSelected: function(v) { customizePlaces.activeTab = v; }
-        }
-
-        // 1. PLACES & BOOKMARKS
-        ColumnLayout {
-            visible: customizePlaces.activeTab === "places"
-            Layout.fillWidth: true
-            spacing: 8
-
-            ListView {
-                id: customizePlacesList
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(380, window.height * 0.42, contentHeight)
-                clip: true
-                model: customizePlaces.all
-                ScrollBar.vertical: ScrollBar {}
-                spacing: 4
-
-                delegate: Rectangle {
-                    id: placeRow
-                    required property var modelData
-                    required property int index
-                    width: ListView.view.width
-                    height: 40
-                    radius: theme.radiusM
-                    color: dragHandleArea.containsMouse ? theme.hoverOverlay : "transparent"
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 8
-                    anchors.rightMargin: 8
-                    spacing: 10
-                    Item {
-                        width: 20; height: 32
-                        LoafIcon {
-                            anchors.centerIn: parent
-                            name: "dots-six-vertical"
-                            size: 16
-                            color: dragHandleArea.containsMouse ? theme.primary : theme.outline
-                        }
-                            MouseArea {
-                                id: dragHandleArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.SizeVerCursor
-                                property int startY: 0
-                                property int startIdx: -1
-                                onPressed: function(mouse) {
-                                    startY = mouse.y;
-                                    startIdx = placeRow.index;
-                                }
-                                onPositionChanged: function(mouse) {
-                                    if (pressed) {
-                                        var pt = mapToItem(customizePlacesList.contentItem, mouse.x, mouse.y);
-                                        var targetIdx = Math.max(0, Math.min(customizePlaces.all.length - 1, Math.floor(pt.y / 44)));
-                                        if (targetIdx !== placeRow.index) {
-                                            core.move_place(placeRow.modelData.id, targetIdx);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                    LoafIcon {
-                        name: placeRow.modelData.icon || "folder"
-                        size: 16
-                        color: placeRow.modelData.hidden ? theme.outline : theme.primary
-                    }
-
-                    Text {
-                        text: theme.resolveRustMessage(placeRow.modelData.name || "")
-                        color: placeRow.modelData.hidden ? theme.textMuted : theme.textMain
-                        font.pixelSize: theme.fs(13)
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        opacity: placeRow.modelData.hidden ? 0.55 : 1.0
-                    }
-                    LoafButton {
-                        icon: placeRow.modelData.hidden ? "eye-slash" : "eye"
-                        variant: "text"
-                        Accessible.name: placeRow.modelData.hidden ? qsTr("Show in sidebar") : qsTr("Hide from sidebar")
-                        tooltipText: Accessible.name
-                        onClicked: core.set_place_hidden(placeRow.modelData.id, !placeRow.modelData.hidden)
-                    }
-                    LoafButton {
-                        icon: "trash"
-                        variant: "text"
-                        enabled: placeRow.modelData.kind === "bookmark" || (placeRow.modelData.id && placeRow.modelData.id.indexOf("bookmark:") === 0)
-                        Accessible.name: qsTr("Remove bookmark")
-                        tooltipText: Accessible.name
-                        onClicked: {
-                            if (placeRow.modelData.path)
-                                core.remove_bookmark(placeRow.modelData.path);
-                            else
-                                core.set_place_hidden(placeRow.modelData.id, true);
-                        }
-                    }
-                }
-            }
-            }
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
-            LoafSwitch {
-                label: qsTr("Hide Trash when empty (shows when dragging)")
-                checked: theme.hideTrashWhenEmpty
-                onToggled: function(c) { theme.hideTrashWhenEmpty = c; }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                LoafButton {
-                    text: qsTr("Add Place…")
-                    icon: "plus"
-                    variant: "tonal"
-                    onClicked: window.openLazy(addPlacePromptLoader, "open", [])
-                }
-                LoafButton {
-                    text: qsTr("Reset")
-                    variant: "text"
-                    onClicked: core.reset_places()
-                }
-                Item { Layout.fillWidth: true }
-                LoafButton {
-                    text: qsTr("Done")
-                    variant: "filled"
-                    onClicked: customizePlaces.close()
-                }
-            }
-        }
-        // 2. CUSTOM TABS
-        ColumnLayout {
-            visible: customizePlaces.activeTab === "custom"
-            Layout.fillWidth: true
-            spacing: 8
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                Text {
-                    text: qsTr("Create your own sidebar tabs to group folders")
-                    color: theme.textMuted
-                    font.pixelSize: theme.fs(12)
-                    Layout.fillWidth: true
-                }
-
-                LoafButton {
-                    text: qsTr("New Tab…")
-                    icon: "plus"
-                    variant: "tonal"
-                    onClicked: window.openLazy(newCustomTabPromptLoader, "open", [])
-                }
-            }
-
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
-
-            Item {
-                visible: !theme.sidebarCustomTabs || theme.sidebarCustomTabs.length === 0
-                Layout.fillWidth: true
-                Layout.preferredHeight: 160
-
-                ColumnLayout {
-                    anchors.centerIn: parent
-                    spacing: 8
-
-                    LoafIcon {
-                        Layout.alignment: Qt.AlignHCenter
-                        name: "folder-plus"
-                        size: 34
-                        color: theme.outline
-                    }
-
-                    Text {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: qsTr("No custom tabs created yet")
-                        color: theme.textMuted
-                        font.pixelSize: theme.fs(13)
-                    }
-
-                    LoafButton {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: qsTr("Create New Tab…")
-                        icon: "plus"
-                        variant: "filled"
-                        onClicked: window.openLazy(newCustomTabPromptLoader, "open", [])
-                    }
-                }
-            }
-
-            ListView {
-                id: customTabsList
-                visible: theme.sidebarCustomTabs && theme.sidebarCustomTabs.length > 0
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(320, window.height * 0.42, contentHeight)
-                clip: true
-                model: theme.sidebarCustomTabs
-                ScrollBar.vertical: ScrollBar {}
-                spacing: 8
-
-                delegate: Rectangle {
-                    id: tabCard
-                    required property var modelData
-                    required property int index
-                    width: ListView.view.width
-                    height: tabCol.implicitHeight
-                    color: "transparent"
-
-                    ColumnLayout {
-                        id: tabCol
-                        anchors.fill: parent
-                        spacing: 0
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 40
-                            spacing: 10
-
-                            LoafIcon {
-                                name: tabCard.modelData.icon || "tag"
-                                size: 16
-                                color: theme.primary
-                            }
-
-                            Text {
-                                text: tabCard.modelData.name || ""
-                                color: theme.textMain
-                                font.pixelSize: theme.fs(13)
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                            }
-
-                            Text {
-                                text: qsTr("%1 items").arg(tabCard.modelData.items ? tabCard.modelData.items.length : 0)
-                                color: theme.textMuted
-                                font.pixelSize: theme.fs(11)
-                            }
-
-                            LoafButton {
-                                icon: "plus"
-                                variant: "text"
-                                Accessible.name: qsTr("Add folder to tab")
-                                ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Add Folder")
-                                onClicked: window.openLazy(addFolderToTabPromptLoader, "openFor", [tabCard.modelData.id])
-                            }
-
-                            LoafButton {
-                                icon: "pencil-simple"
-                                variant: "text"
-                                Accessible.name: qsTr("Rename tab")
-                                ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Rename")
-                                onClicked: window.openLazy(renameCustomTabPromptLoader, "openFor", [tabCard.modelData.id])
-                            }
-
-                            LoafButton {
-                                icon: "trash"
-                                variant: "danger"
-                                Accessible.name: qsTr("Delete tab")
-                                ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Delete")
-                                onClicked: theme.removeCustomTab(tabCard.modelData.id)
-                            }
-                        }
-
-                        Repeater {
-                            model: tabCard.modelData.items || []
-
-                            delegate: Rectangle {
-                                id: folderRow
-                                required property var modelData
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 40
-                                radius: theme.radiusM
-                                color: itemHover.containsMouse ? theme.hoverOverlay : "transparent"
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 8
-                                    anchors.rightMargin: 8
-                                    spacing: 10
-
-                                    LoafIcon {
-                                        name: folderRow.modelData.icon || "folder"
-                                        size: 16
-                                        color: theme.secondary
-                                    }
-
-                                    Text {
-                                        text: folderRow.modelData.name || ""
-                                        color: theme.textMain
-                                        font.pixelSize: theme.fs(13)
-                                        Layout.fillWidth: true
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Text {
-                                        text: folderRow.modelData.path || ""
-                                        color: theme.textMuted
-                                        font.pixelSize: theme.fs(10)
-                                        font.family: "monospace"
-                                        elide: Text.ElideMiddle
-                                        Layout.maximumWidth: 140
-                                    }
-
-                                    LoafButton {
-                                        icon: "x"
-                                        variant: "text"
-                                        Accessible.name: qsTr("Remove folder")
-                                        onClicked: theme.removeCustomTabItem(tabCard.modelData.id, folderRow.modelData.id)
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: itemHover
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    acceptedButtons: Qt.NoButton
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Item { Layout.fillWidth: true }
-                LoafButton {
-                    text: qsTr("Done")
-                    variant: "filled"
-                    onClicked: customizePlaces.close()
-                }
-            }
-        }
-
-        // 3. STORAGE DRIVES
-        ColumnLayout {
-            visible: customizePlaces.activeTab === "drives"
-            Layout.fillWidth: true
-            spacing: 8
-
-            LoafSwitch {
-                Layout.fillWidth: true
-                label: qsTr("Show internal drives in sidebar")
-                checked: theme.sidebarShowInternalDrives
-                onToggled: function(c) { theme.sidebarShowInternalDrives = c; }
-            }
-
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
-
-            Text {
-                visible: customizePlaces.allDrives.length === 0
-                Layout.fillWidth: true
-                Layout.topMargin: 8
-                Layout.bottomMargin: 8
-                text: qsTr("No drives are currently available.")
-                color: theme.textMuted
-                font.pixelSize: theme.fs(12)
-                wrapMode: Text.Wrap
-            }
-
-            ListView {
-                id: customizeDrivesList
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(320, window.height * 0.42, contentHeight)
-                clip: true
-                model: customizePlaces.allDrives
-                ScrollBar.vertical: ScrollBar {}
-                spacing: 4
-
-                delegate: Rectangle {
-                    id: driveRow
-                    required property var modelData
-                    required property int index
-                    width: ListView.view.width
-                    height: 40
-                    radius: theme.radiusM
-                    color: driveRowHover.containsMouse ? theme.hoverOverlay : "transparent"
-
-                    readonly property string driveId: (modelData && (modelData.device || modelData.name)) || ""
-                    readonly property bool isInternal: modelData && !modelData.is_external && modelData.provider !== "mtp"
-                    readonly property bool isIndividuallyHidden: theme.isDriveHiddenInSidebar(driveId)
-                    readonly property bool isEffectivelyHidden: isIndividuallyHidden || (!theme.sidebarShowInternalDrives && isInternal)
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        spacing: 10
-
-                        Item { width: 20; height: 32 }
-
-                        LoafIcon {
-                            name: modelData.icon || (modelData.provider === "mtp" ? "device-mobile" : (modelData.is_external ? "usb" : "hard-drive"))
-                            size: 16
-                            color: driveRow.isEffectivelyHidden ? theme.outline : theme.primary
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 1
-
-                            Text {
-                                text: theme.resolveRustMessage((modelData.name && String(modelData.name).length > 0 ? modelData.name : modelData.device) || "")
-                                color: driveRow.isEffectivelyHidden ? theme.textMuted : theme.textMain
-                                font.pixelSize: theme.fs(13)
-                                font.bold: true
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                                opacity: driveRow.isEffectivelyHidden ? 0.6 : 1.0
-                            }
-
-                            Text {
-                                text: (driveRow.isInternal ? qsTr("Internal") : qsTr("External"))
-                                    + (modelData.device ? " • " + modelData.device : "")
-                                    + (modelData.mount_point ? " • " + modelData.mount_point : "")
-                                    + (!theme.sidebarShowInternalDrives && driveRow.isInternal ? " (" + qsTr("hidden by setting") + ")" : "")
-                                color: theme.textMuted
-                                font.pixelSize: theme.fs(11)
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                            }
-                        }
-
-                        LoafButton {
-                            icon: driveRow.isEffectivelyHidden ? "eye-slash" : "eye"
-                            variant: "text"
-                            Accessible.name: driveRow.isEffectivelyHidden ? qsTr("Show in sidebar") : qsTr("Hide from sidebar")
-                            tooltipText: Accessible.name
-                            onClicked: {
-                                if (driveRow.isInternal && !theme.sidebarShowInternalDrives) {
-                                    theme.sidebarShowInternalDrives = true;
-                                    if (driveRow.isIndividuallyHidden)
-                                        theme.setDriveHiddenInSidebar(driveRow.driveId, false);
-                                } else {
-                                    theme.setDriveHiddenInSidebar(driveRow.driveId, !driveRow.isIndividuallyHidden);
-                                }
-                            }
-                        }
-
-                        MouseArea {
-                            id: driveRowHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            acceptedButtons: Qt.NoButton
-                        }
-                    }
-                }
-            }
-
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                LoafButton {
-                    text: qsTr("Unhide All Drives")
-                    icon: "arrow-counter-clockwise"
-                    variant: "tonal"
-                    enabled: Object.keys(theme.sidebarHiddenDrives).length > 0 || !theme.sidebarShowInternalDrives
-                    onClicked: {
-                        theme.sidebarHiddenDrives = {};
-                        theme.sidebarShowInternalDrives = true;
-                    }
-                }
-
-                Item { Layout.fillWidth: true }
-
-                LoafButton {
-                    text: qsTr("Done")
-                    variant: "filled"
-                    onClicked: customizePlaces.close()
-                }
-            }
-        }
-
-        // 4. NETWORK DRIVES
-        ColumnLayout {
-            visible: customizePlaces.activeTab === "network"
-            Layout.fillWidth: true
-            spacing: 8
-
-            Text {
-                visible: customizeNetworkList.count === 0
-                Layout.fillWidth: true
-                Layout.topMargin: 8
-                Layout.bottomMargin: 8
-                text: qsTr("No network locations are currently available.")
-                color: theme.textMuted
-                font.pixelSize: theme.fs(12)
-                wrapMode: Text.Wrap
-            }
-
-            ListView {
-                id: customizeNetworkList
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(320, window.height * 0.42, contentHeight)
-                clip: true
-                model: {
-                    var np = [];
-                    for (var i = 0; i < customizePlaces.all.length; ++i) {
-                        var p = customizePlaces.all[i];
-                        if (p.kind === "network" || p.kind === "smb" || p.kind === "smb-discovery")
-                            np.push(p);
-                    }
-                    return np;
-                }
-                ScrollBar.vertical: ScrollBar {}
-                spacing: 4
-
-                delegate: Rectangle {
-                    id: netRow
-                    required property var modelData
-                    required property int index
-                    width: ListView.view.width
-                    height: 40
-                    radius: theme.radiusM
-                    color: netRowHover.containsMouse ? theme.hoverOverlay : "transparent"
-
-                    readonly property string netId: (modelData && (modelData.id || modelData.path || modelData.name)) || ""
-                    readonly property bool isHidden: theme.isDriveHiddenInSidebar(netId)
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        spacing: 10
-
-                        Item { width: 20; height: 32 }
-
-                        LoafIcon {
-                            name: modelData.icon || "network"
-                            size: 16
-                            color: netRow.isHidden ? theme.outline : theme.primary
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 1
-
-                            Text {
-                                text: theme.resolveRustMessage(modelData.name || modelData.label || modelData.server || "")
-                                color: netRow.isHidden ? theme.textMuted : theme.textMain
-                                font.pixelSize: theme.fs(13)
-                                font.bold: true
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                                opacity: netRow.isHidden ? 0.6 : 1.0
-                            }
-
-                            Text {
-                                text: modelData.path || modelData.server || qsTr("Network share")
-                                color: theme.textMuted
-                                font.pixelSize: theme.fs(11)
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                            }
-                        }
-
-                        LoafButton {
-                            icon: netRow.isHidden ? "eye-slash" : "eye"
-                            variant: "text"
-                            Accessible.name: netRow.isHidden ? qsTr("Show in sidebar") : qsTr("Hide from sidebar")
-                            tooltipText: Accessible.name
-                            onClicked: theme.setDriveHiddenInSidebar(netRow.netId, !netRow.isHidden)
-                        }
-
-                        LoafButton {
-                            icon: "trash"
-                            variant: "text"
-                            enabled: !!modelData.profile_id
-                                || modelData.kind === "smb-discovery"
-                                || (modelData.kind === "network" && !!modelData.path)
-                            Accessible.name: qsTr("Remove network share")
-                            tooltipText: enabled ? Accessible.name : ""
-                            onClicked: {
-                                if (modelData.profile_id) {
-                                    window.removeNetworkDrive(modelData.profile_id, modelData.name);
-                                } else if (modelData.kind === "smb-discovery") {
-                                    core.ignore_smb_server(modelData.server);
-                                } else if (modelData.kind === "network" && modelData.path) {
-                                    core.remove_bookmark(modelData.path);
-                                }
-                            }
-                        }
-                    }
-
-                    MouseArea {
-                        id: netRowHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        acceptedButtons: Qt.NoButton
-                    }
-                }
-            }
-
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                LoafButton {
-                    text: qsTr("Add Network Share…")
-                    icon: "plus"
-                    variant: "tonal"
-                    onClicked: {
-                        customizePlaces.close();
-                        window.openNetworkEditor({});
-                    }
-                }
-
-                Item { Layout.fillWidth: true }
-
-                LoafButton {
-                    text: qsTr("Done")
-                    variant: "filled"
-                    onClicked: customizePlaces.close()
-                }
+            Item { Layout.fillWidth: true }
+            LoafButton {
+                text: qsTr("Done")
+                variant: "filled"
+                onClicked: customizePlaces.close()
             }
         }
     }

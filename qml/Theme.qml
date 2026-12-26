@@ -125,6 +125,11 @@ Item {
     property bool showNewTabButton: true
     property bool showNewWindowButton: true
     property string pathBarMode: "chips" // "chips", "text"
+    property bool showRefreshButton: true
+    property bool showPathBar: true
+    property bool showSearchBar: true
+    property string notificationsButton: "auto" // "auto", "always", "off"
+    property var topBarOrder: []
     property string openFolderMode: "current" // "current", "split", "tab"
     // What a launch opens with; src/startup.rs acts on both.
     property string startupMode: "continue" // "continue", "current", "addFolder", "folder"
@@ -2826,6 +2831,18 @@ Item {
         }
         value = readSetting("pathBarMode");
         if (value.length > 0) pathBarMode = value;
+        value = readSetting("showRefreshButton");
+        if (value.length > 0) showRefreshButton = (value === "true");
+        value = readSetting("showPathBar");
+        if (value.length > 0) showPathBar = (value === "true");
+        value = readSetting("showSearchBar");
+        if (value.length > 0) showSearchBar = (value === "true");
+        value = readSetting("notificationsButton");
+        if (value.length > 0) notificationsButton = value;
+        value = readSetting("topBarOrder");
+        if (value.length > 0) {
+            try { topBarOrder = JSON.parse(value); } catch (e) { topBarOrder = []; }
+        }
         value = readSetting("openFolderMode");
         if (value.length > 0) openFolderMode = value;
         value = readSetting("startupMode");
@@ -2964,6 +2981,49 @@ Item {
         if (collapsed) copy[secKey] = true;
         else delete copy[secKey];
         sidebarCollapsedSections = copy;
+    }
+
+    readonly property var topBarDefaultOrder: ["nav", "refresh", "newTab", "newWindow", "pathBar", "search", "view", "notifications"]
+
+    // The saved order, with anything it lacks put back after its usual neighbour.
+    function topBarKeys() {
+        var def = topBarDefaultOrder;
+        var keys = (Array.isArray(topBarOrder) ? topBarOrder : []).filter(function(k, i, all) {
+            return def.indexOf(k) >= 0 && all.indexOf(k) === i;
+        });
+        for (var i = 0; i < def.length; ++i)
+            if (keys.indexOf(def[i]) < 0)
+                keys.splice(i === 0 ? 0 : keys.indexOf(def[i - 1]) + 1, 0, def[i]);
+        return keys;
+    }
+
+    // beforeKey "" moves to the end.
+    function moveTopBar(key, beforeKey) {
+        var keys = topBarKeys().filter(function(k) { return k !== key; });
+        var at = beforeKey ? keys.indexOf(beforeKey) : -1;
+        keys.splice(at < 0 ? keys.length : at, 0, key);
+        topBarOrder = keys;
+    }
+
+    function movedById(list, id, beforeId) {
+        var moving = list.filter(function(e) { return e && e.id === id; });
+        var rest = list.filter(function(e) { return e && e.id !== id; });
+        var at = rest.findIndex(function(e) { return e.id === beforeId; });
+        rest.splice.apply(rest, [at < 0 ? rest.length : at, 0].concat(moving));
+        return rest;
+    }
+
+    function moveCustomTab(tabId, beforeId) {
+        sidebarCustomTabs = movedById(sidebarCustomTabs || [], tabId, beforeId);
+    }
+
+    function moveCustomTabItem(tabId, itemId, beforeId) {
+        sidebarCustomTabs = (sidebarCustomTabs || []).map(function(t) {
+            if (!t || t.id !== tabId) return t;
+            var copy = Object.assign({}, t);
+            copy.items = movedById(copy.items || [], itemId, beforeId);
+            return copy;
+        });
     }
 
     function addCustomTab(name, icon) {
@@ -3111,6 +3171,11 @@ Item {
     onShowNewTabButtonChanged: writeSetting("showNewTabButton", showNewTabButton ? "true" : "false")
     onShowNewWindowButtonChanged: writeSetting("showNewWindowButton", showNewWindowButton ? "true" : "false")
     onPathBarModeChanged: writeSetting("pathBarMode", pathBarMode)
+    onShowRefreshButtonChanged: writeSetting("showRefreshButton", showRefreshButton ? "true" : "false")
+    onShowPathBarChanged: writeSetting("showPathBar", showPathBar ? "true" : "false")
+    onShowSearchBarChanged: writeSetting("showSearchBar", showSearchBar ? "true" : "false")
+    onNotificationsButtonChanged: writeSetting("notificationsButton", notificationsButton)
+    onTopBarOrderChanged: writeSetting("topBarOrder", JSON.stringify(topBarOrder))
     onOpenFolderModeChanged: writeSetting("openFolderMode", openFolderMode)
     onStartupModeChanged: writeSetting("startupMode", startupMode)
     onStartupFolderChanged: writeSetting("startupFolder", startupFolder)
