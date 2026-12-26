@@ -299,39 +299,39 @@ Rectangle {
             return { text: e.speedText(v), checkable: true, checked: c.speed === v, action: function() { e.setSpeed(i, v, true); } };
         };
         var items = [
-            { text: qsTr("Split Here"), icon: "scissors", enabled: e.canSplit(time), action: function() { e.split(time); } },
-            { text: qsTr("Split at Playhead"), icon: "scissors", shortcut: "Ctrl+B", enabled: under && e.canSplit(e.tpos), action: function() { e.split(); } },
-            { text: qsTr("Delete Left of Playhead"), icon: "arrow-line-left", shortcut: "Q", enabled: under && e.canCut(true), action: function() { e.cutToPlayhead(true); } },
-            { text: qsTr("Delete Right of Playhead"), icon: "arrow-line-right", shortcut: "W", enabled: under && e.canCut(false), action: function() { e.cutToPlayhead(false); } },
-            { text: qsTr("Duplicate"), icon: "copy", shortcut: "Ctrl+D", separatorBefore: true, action: function() { e.duplicateClip(i); } },
-            { text: qsTr("Move Left"), icon: "arrow-left", enabled: i > 0, action: function() { e.moveClip(i, i - 1); } },
-            { text: qsTr("Move Right"), icon: "arrow-right", enabled: i < clips.length - 1, action: function() { e.moveClip(i, i + 1); } }
+            { itemKey: "video_split", text: qsTr("Split Here"), icon: "scissors", enabled: e.canSplit(time), action: function() { e.split(time); } },
+            { itemKey: "video_split_playhead", text: qsTr("Split at Playhead"), icon: "scissors", shortcut: "Ctrl+B", enabled: under && e.canSplit(e.tpos), action: function() { e.split(); } },
+            { itemKey: "video_cut_left", text: qsTr("Delete Left of Playhead"), icon: "arrow-line-left", shortcut: "Q", enabled: under && e.canCut(true), action: function() { e.cutToPlayhead(true); } },
+            { itemKey: "video_cut_right", text: qsTr("Delete Right of Playhead"), icon: "arrow-line-right", shortcut: "W", enabled: under && e.canCut(false), action: function() { e.cutToPlayhead(false); } },
+            { itemKey: "video_duplicate", text: qsTr("Duplicate"), icon: "copy", shortcut: "Ctrl+D", action: function() { e.duplicateClip(i); } },
+            { itemKey: "video_move_left", text: qsTr("Move Left"), icon: "arrow-left", enabled: i > 0, action: function() { e.moveClip(i, i - 1); } },
+            { itemKey: "video_move_right", text: qsTr("Move Right"), icon: "arrow-right", enabled: i < clips.length - 1, action: function() { e.moveClip(i, i + 1); } }
         ];
         if (e.probe.has_audio !== false) {
-            items.push({ text: c.volume === 0 ? qsTr("Unmute") : qsTr("Mute"), icon: c.volume === 0 ? "speaker-high" : "speaker-x", separatorBefore: true,
+            items.push({ itemKey: "video_mute", text: c.volume === 0 ? qsTr("Unmute") : qsTr("Mute"), icon: c.volume === 0 ? "speaker-high" : "speaker-x",
                 action: function() { e.setVolume(i, c.volume === 0 ? 1 : 0, true); } });
-            items.push({ text: qsTr("Volume"), icon: "speaker-high", submenu: [0.25, 0.5, 0.75, 1, 1.5, 2].map(volume) });
+            items.push({ itemKey: "video_volume", text: qsTr("Volume"), icon: "speaker-high", submenu: [0.25, 0.5, 0.75, 1, 1.5, 2].map(volume) });
         }
-        items.push({ text: qsTr("Speed"), icon: "gauge", submenu: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 4].map(speed) });
+        items.push({ itemKey: "video_speed", text: qsTr("Speed"), icon: "gauge", submenu: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 4].map(speed) });
         if (e.probe.width > 0)
-            items.push({ text: qsTr("Crop…"), icon: "crop", shortcut: "C", action: function() { e.beginCrop(i); } });
+            items.push({ itemKey: "video_crop", text: qsTr("Crop…"), icon: "crop", shortcut: "C", action: function() { e.beginCrop(i); } });
         if (e.changed(c))
-            items.push({ text: qsTr("Reset Clip"), icon: "arrow-u-up-left", action: function() { e.resetClip(i); } });
-        items.push({ text: qsTr("Delete Clip"), icon: "trash", shortcut: "Del", danger: true, separatorBefore: true, action: function() { e.removeClip(i); } });
+            items.push({ itemKey: "video_reset_clip", text: qsTr("Reset Clip"), icon: "arrow-u-up-left", action: function() { e.resetClip(i); } });
+        items.push({ itemKey: "video_delete", text: qsTr("Delete Clip"), icon: "trash", shortcut: "Del", danger: true, action: function() { e.removeClip(i); } });
         return items;
     }
     function timelineMenu() {
         var e = editor;
         return [
-            { text: e.userPlaying ? qsTr("Pause") : qsTr("Play"), icon: e.userPlaying ? "pause" : "play", shortcut: "Space", enabled: clips.length > 0, action: function() { e.togglePlay(); } },
-            { text: qsTr("Split at Playhead"), icon: "scissors", shortcut: "Ctrl+B", enabled: e.canSplit(e.tpos), action: function() { e.split(); } },
-            { text: qsTr("Undo"), icon: "arrow-counter-clockwise", shortcut: "Ctrl+Z", separatorBefore: true, enabled: e.undoStack.length > 0, action: function() { e.undo(); } },
-            { text: qsTr("Redo"), icon: "arrow-clockwise", shortcut: "Ctrl+Shift+Z", enabled: e.redoStack.length > 0, action: function() { e.redo(); } },
-            { text: qsTr("Snapping"), icon: "magnet", shortcut: "N", separatorBefore: true, checkable: true, checked: snapping, action: function() { root.snapping = !root.snapping; } },
-            { text: qsTr("Zoom In"), icon: "magnifying-glass-plus", action: function() { root.zoomBy(1.5); } },
-            { text: qsTr("Zoom Out"), icon: "magnifying-glass-minus", action: function() { root.zoomBy(1 / 1.5); } },
-            { text: qsTr("Fit the Whole Video"), icon: "arrows-out-line-horizontal", action: function() { root.zoomFit(); } },
-            { text: qsTr("Reset All Edits…"), icon: "arrow-u-up-left", danger: true, separatorBefore: true, enabled: e.dirty, action: function() { e.askReset(); } }
+            { itemKey: "video_play", text: e.userPlaying ? qsTr("Pause") : qsTr("Play"), icon: e.userPlaying ? "pause" : "play", shortcut: "Space", enabled: clips.length > 0, action: function() { e.togglePlay(); } },
+            { itemKey: "video_split_playhead", text: qsTr("Split at Playhead"), icon: "scissors", shortcut: "Ctrl+B", enabled: e.canSplit(e.tpos), action: function() { e.split(); } },
+            { itemKey: "video_undo", text: qsTr("Undo"), icon: "arrow-counter-clockwise", shortcut: "Ctrl+Z", enabled: e.undoStack.length > 0, action: function() { e.undo(); } },
+            { itemKey: "video_redo", text: qsTr("Redo"), icon: "arrow-clockwise", shortcut: "Ctrl+Shift+Z", enabled: e.redoStack.length > 0, action: function() { e.redo(); } },
+            { itemKey: "video_snapping", text: qsTr("Snapping"), icon: "magnet", shortcut: "N", checkable: true, checked: snapping, action: function() { root.snapping = !root.snapping; } },
+            { itemKey: "video_zoom_in", text: qsTr("Zoom In"), icon: "magnifying-glass-plus", action: function() { root.zoomBy(1.5); } },
+            { itemKey: "video_zoom_out", text: qsTr("Zoom Out"), icon: "magnifying-glass-minus", action: function() { root.zoomBy(1 / 1.5); } },
+            { itemKey: "video_zoom_fit", text: qsTr("Fit the Whole Video"), icon: "arrows-out-line-horizontal", action: function() { root.zoomFit(); } },
+            { itemKey: "video_reset_all", text: qsTr("Reset All Edits…"), icon: "arrow-u-up-left", danger: true, enabled: e.dirty, action: function() { e.askReset(); } }
         ];
     }
 

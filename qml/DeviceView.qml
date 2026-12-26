@@ -303,9 +303,9 @@ Item {
 
     function openRecentMenu(file, x, y) {
         window.openContextMenu([
-            { text: qsTr("Open"), icon: "folder-open", action: function() { core.open_item(file.path); } },
-            { text: qsTr("Quick Look"), icon: "eye", action: function() { window.previewItem(file.path); } },
-            { text: qsTr("Open Its Folder"), icon: "folder", separatorBefore: true,
+            { itemKey: "recent_open", text: qsTr("Open"), icon: "folder-open", action: function() { core.open_item(file.path); } },
+            { itemKey: "recent_quick_look", text: qsTr("Quick Look"), icon: "eye", action: function() { window.previewItem(file.path); } },
+            { itemKey: "recent_folder", text: qsTr("Open Its Folder"), icon: "folder",
               action: function() { deviceView.openPlace(file.path.substring(0, file.path.lastIndexOf("/"))); } }
         ], x, y);
     }
@@ -895,8 +895,8 @@ Item {
                             onActivated: deviceView.openPlace(placeTile.modelData.path)
                             onContextRequested: function(x, y) {
                                 window.openContextMenu([
-                                    { text: qsTr("Open"), icon: "folder-open", action: function() { deviceView.openPlace(placeTile.modelData.path); } },
-                                    { text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(placeTile.modelData.path); } }
+                                    { itemKey: "recent_open", text: qsTr("Open"), icon: "folder-open", action: function() { deviceView.openPlace(placeTile.modelData.path); } },
+                                    { itemKey: "recent_new_tab", text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(placeTile.modelData.path); } }
                                 ], x, y);
                             }
 

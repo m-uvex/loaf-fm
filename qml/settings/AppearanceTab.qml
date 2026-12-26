@@ -30,9 +30,9 @@ ColumnLayout {
     readonly property bool matchIconStyle: matches(qsTr("icon style vector phosphor system adwaita desktop theme custom installed papirus breeze"))
     readonly property bool matchIconWeight: matches(qsTr("phosphor weight variant thin light regular bold fill duotone stroke thickness"))
     readonly property bool matchIconColor: matches(qsTr("icon color colour tint colorize colorise accent monochrome folders files all none hue saturation"))
-    readonly property bool matchTopBar: matches(qsTr("top bar toolbar back forward refresh new tab new window path bar chips text breadcrumb search view notifications order hide"))
+    readonly property bool matchTopBar: matches(qsTr("top bar toolbar back forward refresh new tab new window path bar chips text breadcrumb search view notifications order hide operations undo redo"))
     readonly property bool matchSidebar: matches(qsTr("sidebar customize places bookmarks tabs folders drives network trash navigation order hide"))
-    readonly property bool matchMenus: matches(qsTr("menus context menu right click sidebar customize places navigation layout minimal"))
+    readonly property bool matchMenus: matches(qsTr("context menu menus right click preset full minimal keyboard custom buttons entries submenu reorder drag hide show opacity translucent"))
 
     readonly property var paletteOptions: [
         { id: "wallpaper", label: qsTr("Wallpaper") },
@@ -90,6 +90,31 @@ ColumnLayout {
         if (v === "thumbnail") return qsTr("Thumbnail");
         if (v.length > 0) return qsTr("Custom icon");
         return thumbable ? qsTr("Thumbnail") : qsTr("Default");
+    }
+
+    readonly property bool hasCustomMenu: theme.contextMenuMode === "custom"
+        || Object.keys(theme.disabledMenuItems || {}).length > 0
+
+    // Every catalog entry under its menu, in the saved order, submenus indented.
+    readonly property var menuRows: {
+        var catalog = window.menus;
+        var out = [];
+        function add(entries, group, depth) {
+            entries.slice().sort(function(a, b) { return catalog.rank(a.key) - catalog.rank(b.key); }).forEach(function(entry) {
+                out.push({
+                    key: entry.key, label: entry.label, icon: entry.icon, group: group, depth: depth,
+                    shown: !catalog.entryHidden(entry.key),
+                    detail: entry.key === "folder_open_with" ? qsTr("Same submenu as Open With")
+                        : entry.shortcutId ? catalog.shortcutText(entry.shortcutId) : ""
+                });
+                add(entry.children || [], entry.key, depth + 1);
+            });
+        }
+        catalog.sections.forEach(function(section) {
+            out.push({ header: true, label: section.label });
+            add(section.entries, section.id, 0);
+        });
+        return out;
     }
 
     Layout.fillWidth: true
@@ -694,76 +719,92 @@ ColumnLayout {
         SidebarEditor {}
     }
 
-    // Sidebar & menus
+    // Right-click menus: preset, opacity and every entry, inline
     SettingCard {
         visible: root.matchMenus
-        title: qsTr("Sidebar & Menus")
-        subtitle: qsTr("Sidebar contents and context menus")
-        icon: "sliders"
+        title: qsTr("Context Menus")
+        subtitle: qsTr("What the right-click menus show")
+        icon: "list-bullets"
 
         SettingRow {
-            visible: root.matchMenus
-            icon: "list-bullets"
-            title: qsTr("Context menu layout")
-            subtitle: qsTr("Minimal hides cut, copy and delete")
+            icon: "list-checks"
+            title: qsTr("Preset")
+            subtitle: theme.contextMenuMode === "minimal" ? qsTr("Hides what is rarely needed")
+                : theme.contextMenuMode === "keyboard" ? qsTr("Hides what has a keyboard shortcut")
+                : theme.contextMenuMode === "custom" ? qsTr("Your own choice")
+                : qsTr("Every entry")
 
-            RowLayout {
-                spacing: 8
-                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-
-                LoafSegmented {
-                    segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
-                    options: [
-                        { value: "full", label: qsTr("Full"), shortLabel: qsTr("Full"), icon: "list-bullets" },
-                        //: Short label for Minimal context menu mode. Must stay short.
-                        { value: "minimal", label: qsTr("Minimal"), shortLabel: qsTr("Min"), icon: "minus" },
-                        //: Short label for Custom context menu mode. Must stay short.
-                        { value: "custom", label: qsTr("Custom"), shortLabel: qsTr("Edit"), icon: "pencil-simple" }
-                    ]
-                    value: theme.contextMenuMode
-                    onSelected: function(v) {
-                        theme.contextMenuMode = v;
-                        if (v === "custom" && typeof customizeContextMenuDialogLoader !== "undefined") {
-                            window.openLazy(customizeContextMenuDialogLoader, "open", []);
-                        }
-                    }
-                }
-
-                LoafButton {
-                    visible: theme.contextMenuMode === "custom"
-                    text: qsTr("Edit…")
-                    icon: "sliders"
-                    variant: "tonal"
-                    onClicked: if (typeof customizeContextMenuDialogLoader !== "undefined") window.openLazy(customizeContextMenuDialogLoader, "open", [])
-                }
+            LoafSegmented {
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
+                options: [
+                    { value: "full", label: qsTr("Full"), shortLabel: qsTr("Full"), icon: "list-bullets" },
+                    //: Short label for Minimal context menu mode. Must stay short.
+                    { value: "minimal", label: qsTr("Minimal"), shortLabel: qsTr("Min"), icon: "minus" },
+                    //: Short label for Keyboard context menu preset. Must stay short.
+                    { value: "keyboard", label: qsTr("Keyboard"), shortLabel: qsTr("Keys"), icon: "keyboard" }
+                ].concat(root.hasCustomMenu
+                    //: Short label for Custom context menu mode. Must stay short.
+                    ? [{ value: "custom", label: qsTr("Custom"), shortLabel: qsTr("Own"), icon: "pencil-simple" }]
+                    : [])
+                value: theme.contextMenuMode
+                onSelected: function(v) { theme.contextMenuMode = v; }
             }
         }
 
-        SettingDivider { visible: root.matchMenus }
+        SettingDivider {}
 
         SettingRow {
-            visible: root.matchMenus
-            icon: "sidebar-simple"
-            title: qsTr("Navigation sidebar")
+            icon: "drop-half"
+            title: qsTr("Menu opacity")
+            subtitle: theme.lowPower ? qsTr("Solid in low power mode")
+                : theme.menuOpacity < 0 ? qsTr("Right-click menus only. Follows panel backing")
+                : qsTr("Right-click menus only")
 
             LoafButton {
-                text: qsTr("Customize Sidebar…")
-                icon: "sliders-horizontal"
-                variant: "tonal"
-                onClicked: if (typeof customizePlacesLoader !== "undefined") window.openLazy(customizePlacesLoader, "open", [])
+                visible: theme.menuOpacity >= 0
+                icon: "arrow-counter-clockwise"
+                variant: "text"
+                Accessible.name: qsTr("Follow panel backing opacity")
+                onClicked: theme.menuOpacity = -1
+            }
+
+            LoafSlider {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
+                from: 0.3
+                to: 1.0
+                stepSize: 0.01
+                value: theme.lowPower ? 1.0
+                    : theme.menuOpacity < 0 ? Math.max(0.3, theme.effectivePanelOpacity) : theme.menuOpacity
+                enabled: !theme.lowPower
+                formatPercent: true
+                accessibleName: qsTr("Context menu opacity")
+                onMoved: function(v) { theme.menuOpacity = v; }
             }
         }
 
-        SettingDivider { visible: root.matchMenus }
+        SettingDivider {}
 
-        SettingRow {
-            visible: root.matchMenus
-            icon: "hard-drive"
-            title: qsTr("Show internal drives")
+        ArrangeList {
+            Layout.topMargin: 4
+            rows: root.menuRows
+            onMoved: function(key, beforeKey, group) {
+                window.menus.move(key, beforeKey, root.menuRows.filter(function(row) {
+                    return !row.header && row.group === group;
+                }).map(function(row) { return row.key; }));
+            }
+            onToggled: function(key, shown, group) { window.menus.setShown(key, shown); }
+        }
 
-            LoafSwitch {
-                checked: theme.sidebarShowInternalDrives
-                onToggled: function(c) { theme.sidebarShowInternalDrives = c; }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: 8
+            visible: theme.contextMenuOrder.length > 0
+            Item { Layout.fillWidth: true }
+            LoafButton {
+                text: qsTr("Reset order")
+                icon: "arrow-counter-clockwise"
+                variant: "tonal"
+                onClicked: theme.contextMenuOrder = []
             }
         }
     }

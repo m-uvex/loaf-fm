@@ -219,6 +219,7 @@ fn main() {
             .qml_file("qml/components/PageDecoration.qml")
             .qml_file("qml/components/OpenWithDialog.qml")
             .qml_file("qml/components/ArrangeList.qml")
+            .qml_file("qml/components/MenuCatalog.qml")
             .qml_file("qml/components/LoafDialog.qml")
             .qml_file("qml/components/LoafTextPrompt.qml")
             .qml_file("qml/components/UsageBar.qml")

@@ -415,6 +415,8 @@ Item {
         pcPopupMenuLoader.active = true;
         var m = pcPopupMenuLoader.item;
         if (!m) return;
+        items = window.menus.apply(items);
+        if (items.length === 0) return;
         m.model = items;
         m.openAt(sceneX, sceneY);
     }
@@ -477,19 +479,21 @@ Item {
     function openPcMenu(px, py) {
         openPopupMenu([
             {
+                "itemKey": "pc_rename",
                 "text": qsTr("Rename This PC…"),
                 "icon": "pencil-simple",
                 "action": function () { pcView.requestPcRename(); }
             },
             {
+                "itemKey": "pc_icon",
                 "text": qsTr("Change Icon…"),
                 "icon": "image",
                 "action": function () { pcView.requestPcIcon(); }
             },
             {
+                "itemKey": "pc_reset",
                 "text": qsTr("Reset to Hostname"),
                 "icon": "arrow-counter-clockwise",
-                "separatorBefore": true,
                 "enabled": core.pc_name.length > 0,
                 "action": function () { core.set_pc_custom_name(""); }
             }
@@ -507,6 +511,7 @@ Item {
         var items = [];
 
         items.push({
+            "itemKey": "drive_open",
             "text": qsTr("Open"),
             "icon": "folder-open",
             "enabled": mounted || isVirtual,
@@ -514,14 +519,15 @@ Item {
         });
         if (!mounted && !isNectarLink) {
             items.push({
+                "itemKey": "drive_mount",
                 "text": isMtp ? qsTr("Browse") : isCloud ? qsTr("Connect") : qsTr("Mount"),
                 "icon": isMtp ? "plugs-connected" : "download",
-                "separatorBefore": true,
                 "action": function () { pcView.mountDrive(d); }
             });
         }
         if (mounted && !isVirtual && d.mount_point && d.mount_point.indexOf("/") === 0 && core.is_disk_usage_supported(d.mount_point)) {
             items.push({
+                "itemKey": "drive_disk_usage",
                 "text": qsTr("Analyze Disk Usage"),
                 "icon": "chart-donut",
                 "action": function () { window.showProperties([d.mount_point], true); }
@@ -529,22 +535,23 @@ Item {
         }
         if (mounted && !isMtp && !isNectarLink) {
             items.push({
+                "itemKey": "drive_unmount",
                 "text": isCloud ? qsTr("Disconnect") : qsTr("Unmount"),
                 "icon": "eject",
-                "separatorBefore": true,
                 "action": function () { pcView.unmountDrive(d); }
             });
         }
         if (external && d.disk && !isVirtual) {
             items.push({
+                "itemKey": "drive_eject",
                 "text": qsTr("Eject (Safely Remove)"),
                 "icon": "eject",
-                "separatorBefore": !mounted,
                 "action": function () { core.eject_drive(d.disk); }
             });
         }
         if (d.is_encrypted && d.crypt_device && !isVirtual) {
             items.push({
+                "itemKey": "drive_lock",
                 "text": qsTr("Lock Encrypted Drive"),
                 "icon": "lock",
                 "enabled": !mounted,
@@ -553,12 +560,13 @@ Item {
         }
         if (!isVirtual) {
             items.push({
+                "itemKey": "drive_rename",
                 "text": qsTr("Rename"),
                 "icon": "pencil-simple",
-                "separatorBefore": true,
                 "action": function () { pcView.requestRename(d); }
             });
             items.push({
+                "itemKey": "drive_format",
                 "text": qsTr("Format…"),
                 "icon": "eraser",
                 "danger": true,
@@ -566,9 +574,9 @@ Item {
             });
             if (mounted && d.fs_type === "btrfs") {
                 items.push({
+                    "itemKey": "drive_btrfs",
                     "text": qsTr("Btrfs Subvolumes…"),
                     "icon": "tree-structure",
-                    "separatorBefore": true,
                     "action": function () { pcView.requestBtrfs(d); }
                 });
             }
@@ -577,9 +585,9 @@ Item {
         if (driveId.length > 0) {
             var isHiddenInSidebar = theme.isDriveHiddenInSidebar(driveId);
             items.push({
+                "itemKey": "drive_sidebar",
                 "text": isHiddenInSidebar ? qsTr("Show in Sidebar") : qsTr("Hide from Sidebar"),
                 "icon": isHiddenInSidebar ? "eye" : "eye-slash",
-                "separatorBefore": true,
                 "action": function () {
                     theme.setDriveHiddenInSidebar(driveId, !isHiddenInSidebar);
                 }
@@ -615,6 +623,7 @@ Item {
             return items;
         if (r.kind === "bookmark") {
             items.push({
+                "itemKey": "drive_open",
                 "text": qsTr("Open"),
                 "icon": "folder-open",
                 "action": function () { pcView.openRemote(r); }
@@ -622,6 +631,7 @@ Item {
             return items;
         }
         items.push({
+            "itemKey": "drive_open",
             "text": qsTr("Open"),
             "icon": "folder-open",
             "enabled": r.connected === true,
@@ -629,26 +639,27 @@ Item {
         });
         if (!r.connected) {
             items.push({
+                "itemKey": "drive_mount",
                 "text": qsTr("Connect"),
                 "icon": "plug",
-                "separatorBefore": true,
                 "action": function () { core.connect_network(r.id, "", false); }
             });
         } else {
             items.push({
+                "itemKey": "drive_unmount",
                 "text": qsTr("Disconnect"),
                 "icon": "plug-slash",
-                "separatorBefore": true,
                 "action": function () { core.disconnect_network(r.id); }
             });
         }
         items.push({
+            "itemKey": "remote_edit",
             "text": qsTr("Edit Remote…"),
             "icon": "pencil-simple",
-            "separatorBefore": true,
             "action": function () { window.openSmbEditor(r); }
         });
         items.push({
+            "itemKey": "remote_remove",
             "text": qsTr("Remove Remote"),
             "icon": "x",
             "danger": true,
@@ -1419,6 +1430,7 @@ Item {
         active: false
         sourceComponent: Component {
             LoafMenu {
+                contextMenu: true
                 parent: Overlay.overlay
                 model: []
                 menuMinWidth: 208

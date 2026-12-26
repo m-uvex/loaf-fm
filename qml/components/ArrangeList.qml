@@ -55,8 +55,17 @@ ColumnLayout {
         moved(rows[i].key, before, rows[i].group || "");
     }
 
+    // Index just past a group: after its last row and that row's deeper rows.
+    function endOf(from) {
+        var group = siblings(from);
+        var i = group[group.length - 1] + 1;
+        while (i < rows.length && !rows[i].header && (rows[i].depth || 0) > (rows[from].depth || 0))
+            ++i;
+        return i;
+    }
+
     // Nearest sibling boundary to a height in the list: the row index to drop
-    // in front of, or rows.length for the end.
+    // in front of, or endOf(from) for the end of the group.
     function boundaryFor(from, y) {
         var group = siblings(from);
         for (var n = 0; n < group.length; ++n) {
@@ -64,7 +73,7 @@ ColumnLayout {
             if (item && y < item.y + item.height / 2)
                 return group[n];
         }
-        return rows.length;
+        return endOf(from);
     }
 
     // First row after the group of the row at i, where "move to the end" lands.
@@ -83,7 +92,7 @@ ColumnLayout {
             var row = rows[dragFrom];
             var group = siblings(dragFrom);
             var at = group.indexOf(dragFrom);
-            var before = dropAt < rows.length ? rows[dropAt].key : "";
+            var before = dropAt < endOf(dragFrom) ? rows[dropAt].key : "";
             var unchanged = (at + 1 < group.length && group[at + 1] === dropAt)
                 || (at === group.length - 1 && before === "");
             if (!unchanged)
@@ -91,6 +100,30 @@ ColumnLayout {
         }
         dragFrom = -1;
         dropAt = -1;
+    }
+
+    // A long list scrolls the page under it while a row is dragged to an edge.
+    property point dragPoint: Qt.point(0, 0)
+    Timer {
+        interval: 16
+        repeat: true
+        running: list.dragFrom >= 0
+        onTriggered: {
+            var view = list.parent;
+            while (view && view.contentY === undefined)
+                view = view.parent;
+            if (!view)
+                return;
+            var y = view.mapFromItem(null, list.dragPoint.x, list.dragPoint.y).y;
+            var edge = 48;
+            var by = y < edge ? y - edge : (y > view.height - edge ? y - view.height + edge : 0);
+            var next = Math.max(view.originY, Math.min(view.originY + view.contentHeight - view.height,
+                view.contentY + Math.max(-edge, Math.min(edge, by)) / 3));
+            if (by === 0 || next === view.contentY)
+                return;
+            view.contentY = next;
+            list.dropAt = list.boundaryFor(list.dragFrom, list.mapFromItem(null, list.dragPoint.x, list.dragPoint.y).y);
+        }
     }
 
     Repeater {
@@ -197,10 +230,16 @@ ColumnLayout {
                             hoverEnabled: true
                             preventStealing: true
                             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                            onPressed: { list.dragFrom = delegate.index; list.dropAt = delegate.index; }
+                            onPressed: function(mouse) {
+                                list.dragPoint = mapToItem(null, mouse.x, mouse.y);
+                                list.dragFrom = delegate.index;
+                                list.dropAt = delegate.index;
+                            }
                             onPositionChanged: function(mouse) {
-                                if (pressed)
-                                    list.dropAt = list.boundaryFor(delegate.index, mapToItem(list, mouse.x, mouse.y).y);
+                                if (!pressed)
+                                    return;
+                                list.dragPoint = mapToItem(null, mouse.x, mouse.y);
+                                list.dropAt = list.boundaryFor(delegate.index, mapToItem(list, mouse.x, mouse.y).y);
                             }
                             onReleased: list.drop()
                             onCanceled: { list.dragFrom = -1; list.dropAt = -1; }
