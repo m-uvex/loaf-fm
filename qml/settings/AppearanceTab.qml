@@ -56,7 +56,10 @@ ColumnLayout {
         if (typeof core !== "undefined" && core)
             root.iconsJson = core.file_type_icons_json();
     }
-    Component.onCompleted: reloadFileTypeIcons()
+    Component.onCompleted: {
+        reloadFileTypeIcons();
+        window.menus.normalize();
+    }
 
     readonly property var fileTypes: [
         { key: "folder",       label: qsTr("Folders"),       icon: "folder",       systemIcon: "folder",                   thumbable: false, desc: qsTr("Folder icons") },
@@ -93,6 +96,10 @@ ColumnLayout {
 
     readonly property bool hasCustomMenu: theme.contextMenuMode === "custom"
         || Object.keys(theme.disabledMenuItems || {}).length > 0
+        || theme.contextMenuOrder.length > 0
+
+    // Submenus opened in the list below.
+    property var openSubmenus: ({})
 
     // Every catalog entry under its menu, in the saved order, submenus indented.
     readonly property var menuRows: {
@@ -100,13 +107,15 @@ ColumnLayout {
         var out = [];
         function add(entries, group, depth) {
             entries.slice().sort(function(a, b) { return catalog.rank(a.key) - catalog.rank(b.key); }).forEach(function(entry) {
+                var open = root.openSubmenus[entry.key] === true;
                 out.push({
                     key: entry.key, label: entry.label, icon: entry.icon, group: group, depth: depth,
                     shown: !catalog.entryHidden(entry.key),
-                    detail: entry.key === "folder_open_with" ? qsTr("Same submenu as Open With")
-                        : entry.shortcutId ? catalog.shortcutText(entry.shortcutId) : ""
+                    expandable: !!entry.children, expanded: open,
+                    shortcut: entry.shortcutId ? catalog.shortcutText(entry.shortcutId) : ""
                 });
-                add(entry.children || [], entry.key, depth + 1);
+                if (open)
+                    add(entry.children || [], entry.key, depth + 1);
             });
         }
         catalog.sections.forEach(function(section) {
@@ -260,21 +269,13 @@ ColumnLayout {
                     border.color: theme.outlineAlpha(theme.outlineVariant)
                 }
 
-                TextField {
+                LoafTextField {
                     id: customHexInput
                     Layout.preferredWidth: 96
                     text: theme.customAccentColor
                     maximumLength: 7
-                    selectByMouse: true
-                    color: theme.textMain
                     font.family: theme.monoFontFamily
                     font.pixelSize: theme.fs(12)
-                    background: Rectangle {
-                        radius: theme.scaledRadius(8)
-                        color: theme.surfaceContainerHigh
-                        border.width: customHexInput.activeFocus ? 2 : 1
-                        border.color: customHexInput.activeFocus ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
-                    }
                     onEditingFinished: {
                         var v = text.trim();
                         if (/^#[0-9a-fA-F]{6}$/.test(v))
@@ -736,6 +737,7 @@ ColumnLayout {
                 : qsTr("Every entry")
 
             LoafSegmented {
+                id: menuPreset
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     { value: "full", label: qsTr("Full"), shortLabel: qsTr("Full"), icon: "list-bullets" },
@@ -747,8 +749,17 @@ ColumnLayout {
                     //: Short label for Custom context menu mode. Must stay short.
                     ? [{ value: "custom", label: qsTr("Custom"), shortLabel: qsTr("Own"), icon: "pencil-simple" }]
                     : [])
+                onSelected: function(v) {
+                    theme.contextMenuMode = v;
+                    window.menus.normalize();
+                }
+            }
+
+            // A click writes the control's value, which would end a plain binding.
+            Binding {
+                target: menuPreset
+                property: "value"
                 value: theme.contextMenuMode
-                onSelected: function(v) { theme.contextMenuMode = v; }
             }
         }
 
@@ -786,7 +797,6 @@ ColumnLayout {
         SettingDivider {}
 
         ArrangeList {
-            Layout.topMargin: 4
             rows: root.menuRows
             onMoved: function(key, beforeKey, group) {
                 window.menus.move(key, beforeKey, root.menuRows.filter(function(row) {
@@ -794,18 +804,25 @@ ColumnLayout {
                 }).map(function(row) { return row.key; }));
             }
             onToggled: function(key, shown, group) { window.menus.setShown(key, shown); }
+            onExpandToggled: function(key) {
+                var open = Object.assign({}, root.openSubmenus);
+                open[key] = !open[key];
+                root.openSubmenus = open;
+            }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.topMargin: 8
-            visible: theme.contextMenuOrder.length > 0
-            Item { Layout.fillWidth: true }
+        SettingDivider { Layout.topMargin: 12 }
+
+        SettingRow {
+            title: qsTr("Menu order")
+            subtitle: qsTr("Put every entry back in its original place")
+
             LoafButton {
                 text: qsTr("Reset order")
                 icon: "arrow-counter-clockwise"
                 variant: "tonal"
-                onClicked: theme.contextMenuOrder = []
+                enabled: theme.contextMenuMode === "custom" && theme.contextMenuOrder.length > 0
+                onClicked: window.menus.resetOrder()
             }
         }
     }

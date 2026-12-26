@@ -325,7 +325,11 @@ Item {
         }
     }
 
-    onClipsChanged: if (cropping && !clips[cropClip]) cropDraft = null
+    onClipsChanged: {
+        if (cropping && !clips[cropClip]) cropDraft = null;
+        // A slider drag changes the clips without seeking; the preview follows.
+        applyClip();
+    }
     onActiveChanged: if (!active && player.playbackState === MediaPlayer.PlayingState) player.pause()
     Component.onDestruction: player.stop()
 
@@ -670,33 +674,50 @@ Item {
 
                         // Up to 200%; the preview plays up to 100%.
                         Part {
-                            visible: !root.cropping && root.probe.has_audio !== false
+                            id: volumePart
+                            // Stays in place without sound, so it can say why it is off.
+                            readonly property bool silent: root.probe.ok === true && !root.probe.has_audio
+                            readonly property bool muted: clipPanel.piece.volume === 0
+                            visible: !root.cropping
+                            PartTitle {
+                                icon: volumePart.silent || volumePart.muted ? "speaker-x" : "speaker-high"
+                                text: qsTr("Volume")
+                                value: volumePart.silent ? qsTr("No sound")
+                                    : (volumePart.muted ? qsTr("Muted") : Math.round(clipPanel.piece.volume * 100) + "%")
+                            }
                             RowLayout {
                                 Layout.fillWidth: true
-                                PartTitle {
-                                    icon: clipPanel.piece.volume === 0 ? "speaker-x" : "speaker-high"
-                                    text: qsTr("Volume")
-                                    value: clipPanel.piece.volume === 0 ? qsTr("Muted") : Math.round(clipPanel.piece.volume * 100) + "%"
+                                spacing: 8
+                                TopIconButton {
+                                    enabled: !volumePart.silent
+                                    iconName: volumePart.muted ? "speaker-x" : "speaker-high"
+                                    checked: volumePart.muted && !volumePart.silent
+                                    accessibleName: volumePart.muted ? qsTr("Unmute Clip") : qsTr("Mute Clip")
+                                    onClicked: root.setVolume(root.target, volumePart.muted ? 1 : 0, true)
+                                }
+                                LoafSlider {
+                                    enabled: !volumePart.silent
+                                    Layout.fillWidth: true
+                                    Layout.maximumWidth: Number.POSITIVE_INFINITY
+                                    from: 0
+                                    to: 2
+                                    showValue: false
+                                    accessibleName: qsTr("Clip Volume")
+                                    value: clipPanel.piece.volume
+                                    onMoved: function(v) {
+                                        root.setVolume(root.target, Math.abs(v - 1) < 0.04 ? 1 : v);
+                                        value = Qt.binding(function() { return clipPanel.piece.volume; });
+                                    }
                                 }
                             }
-                            LoafSlider {
+                            Text {
+                                visible: volumePart.silent
                                 Layout.fillWidth: true
-                                Layout.maximumWidth: Number.POSITIVE_INFINITY
-                                from: 0
-                                to: 2
-                                showValue: false
-                                accessibleName: qsTr("Clip Volume")
-                                value: clipPanel.piece.volume
-                                onMoved: function(v) {
-                                    root.setVolume(root.target, Math.abs(v - 1) < 0.04 ? 1 : v);
-                                    value = Qt.binding(function() { return clipPanel.piece.volume; });
-                                }
-                            }
-                            LoafButton {
-                                Layout.fillWidth: true
-                                text: clipPanel.piece.volume === 0 ? qsTr("Unmute Clip") : qsTr("Mute Clip")
-                                variant: "tonal"
-                                onClicked: root.setVolume(root.target, clipPanel.piece.volume === 0 ? 1 : 0, true)
+                                text: qsTr("This video has no audio track.")
+                                wrapMode: Text.Wrap
+                                color: theme.textMuted
+                                font.family: theme.fontFamily
+                                font.pixelSize: theme.fs(12)
                             }
                         }
 
@@ -758,7 +779,7 @@ Item {
                             visible: root.cropping
                             LoafButton { Layout.fillWidth: true; text: qsTr("Crop"); icon: "check"; variant: "filled"; onClicked: root.endCrop(true, false) }
                             LoafButton { Layout.fillWidth: true; visible: root.clips.length > 1; text: qsTr("Crop All Clips"); variant: "tonal"; onClicked: root.endCrop(true, true) }
-                            LoafButton { Layout.fillWidth: true; text: qsTr("Cancel"); variant: "tonal"; onClicked: root.endCrop(false, false) }
+                            LoafButton { Layout.fillWidth: true; text: qsTr("Cancel"); variant: "text"; onClicked: root.endCrop(false, false) }
                         }
                     }
                 }

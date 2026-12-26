@@ -80,6 +80,14 @@ Item {
         root.opacity = 1.0;
     }
 
+    // Same order as LoafSwitch: a bound `value` follows the handler and keeps
+    // its binding; an unbound one is set here.
+    function pick(next) {
+        root.selected(next);
+        if (root.value !== next)
+            root.value = next;
+    }
+
     readonly property int currentIndex: {
         var opts = root.options || [];
         for (var i = 0; i < opts.length; i++) {
@@ -200,10 +208,7 @@ Item {
                         Accessible.role: Accessible.RadioButton
                         Accessible.name: modelData && modelData.label ? modelData.label : ""
                         Accessible.checked: isCurrent
-                        Accessible.onPressAction: if (!segItem.isDisabled) {
-                            root.value = modelData.value;
-                            root.selected(modelData.value);
-                        }
+                        Accessible.onPressAction: if (!segItem.isDisabled) root.pick(modelData.value)
 
                         MouseArea {
                             id: segMouse
@@ -216,12 +221,7 @@ Item {
                                 tooltip.show(segMouse, modelData.label)
                             onExited: if (typeof tooltip !== "undefined") tooltip.hide(segMouse)
 
-                            onClicked: {
-                                if (!segItem.isDisabled) {
-                                    root.value = modelData.value;
-                                    root.selected(modelData.value);
-                                }
-                            }
+                            onClicked: if (!segItem.isDisabled) root.pick(modelData.value)
                         }
                     }
                 }

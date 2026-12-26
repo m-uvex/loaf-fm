@@ -1295,33 +1295,13 @@ LoafPopup {
                 onSelected: function(v) { quickLook.documentPagesAcross = v; }
             }
 
-            Item {
-                Layout.preferredWidth: 28
-                Layout.preferredHeight: 28
-                Rectangle {
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: closeMouse.containsMouse ? theme.hoverOverlay : "transparent"
-                }
-                LoafIcon {
-                    anchors.centerIn: parent
-                    name: "x"
-                    size: 14
-                    color: theme.textMuted
-                }
-                MouseArea {
-                    id: closeMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    Accessible.role: Accessible.Button
-                    Accessible.name: qsTr("Close")
-                    Accessible.onPressAction: quickLook.close()
-                    onEntered: if (typeof tooltip !== "undefined")
-                        tooltip.show(closeMouse, qsTr("Close"))
-                    onExited: if (typeof tooltip !== "undefined") tooltip.hide(closeMouse)
-                    onClicked: quickLook.close()
-                }
+            TopIconButton {
+                iconName: "x"
+                small: true
+                implicitWidth: 28
+                implicitHeight: 28
+                accessibleName: qsTr("Close")
+                onClicked: quickLook.close()
             }
         }
 
@@ -2019,7 +1999,7 @@ LoafPopup {
                         implicitWidth: volumeLayout.implicitWidth
 
                         readonly property bool hasAudio: mediaPlayer.hasAudio
-                        property bool expanded: hasAudio && (volumeHover.containsMouse || muteButton.hovered || muteButton.containsMouse || volumeSliderMouse.pressed || volumeSliderMouse.containsMouse)
+                        property bool expanded: hasAudio && (volumeHover.containsMouse || muteButton.hovered || volumeSliderMouse.pressed || volumeSliderMouse.containsMouse)
 
                         MouseArea {
                             id: volumeHover
@@ -2102,56 +2082,19 @@ LoafPopup {
                                 }
                             }
 
-                            Item {
+                            TopIconButton {
                                 id: muteButton
-                                implicitWidth: 36
-                                implicitHeight: 36
-                                Layout.preferredWidth: 36
-                                Layout.preferredHeight: 36
+                                enabled: volumeArea.hasAudio
                                 opacity: volumeArea.hasAudio ? 1.0 : 0.45
-
-                                property bool hovered: muteMouse.containsMouse
-                                property bool containsMouse: muteMouse.containsMouse
-                                property bool pressedDown: muteMouse.pressed
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: muteMouse.pressed ? theme.scaledRadius(10) : theme.pillRadius(width, height)
-                                    color: muteMouse.pressed ? theme.secondaryContainer
-                                         : (muteMouse.containsMouse ? theme.hoverOverlay : "transparent")
-                                    Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                                }
-
-                                LoafIcon {
-                                    anchors.centerIn: parent
-                                    name: volumeArea.hasAudio ? ((audioOutput.muted || audioOutput.volume === 0) ? "speaker-slash" : (audioOutput.volume < 0.5 ? "speaker-low" : "speaker-high")) : "speaker-slash"
-                                    size: 18
-                                    color: theme.textMain
-                                }
-
-                                MouseArea {
-                                    id: muteMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: volumeArea.hasAudio ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                    enabled: volumeArea.hasAudio
-                                    readonly property string muteLabel: (audioOutput.muted || audioOutput.volume === 0)
-                                        ? qsTr("Unmute") : qsTr("Mute")
-                                    Accessible.role: Accessible.Button
-                                    Accessible.name: muteLabel
-                                    Accessible.onPressAction: if (volumeArea.hasAudio) muteMouse.clicked()
-                                    onEntered: if (volumeArea.hasAudio && typeof tooltip !== "undefined")
-                                        tooltip.show(muteMouse, muteMouse.muteLabel)
-                                    onExited: if (typeof tooltip !== "undefined") tooltip.hide(muteMouse)
-                                    onClicked: {
-                                        if (audioOutput.muted) {
-                                            audioOutput.muted = false;
-                                            if (audioOutput.volume <= 0)
-                                                audioOutput.volume = 0.6;
-                                        } else {
-                                            audioOutput.muted = true;
-                                        }
+                                iconName: volumeArea.hasAudio ? ((audioOutput.muted || audioOutput.volume === 0) ? "speaker-slash" : (audioOutput.volume < 0.5 ? "speaker-low" : "speaker-high")) : "speaker-slash"
+                                accessibleName: (audioOutput.muted || audioOutput.volume === 0) ? qsTr("Unmute") : qsTr("Mute")
+                                onClicked: {
+                                    if (audioOutput.muted) {
+                                        audioOutput.muted = false;
+                                        if (audioOutput.volume <= 0)
+                                            audioOutput.volume = 0.6;
+                                    } else {
+                                        audioOutput.muted = true;
                                     }
                                 }
                             }

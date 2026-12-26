@@ -388,7 +388,7 @@ Item {
                     implicitWidth: volumeLayout.implicitWidth
 
                     readonly property bool hasAudio: player.hasAudio
-                    property bool expanded: hasAudio && (volumeHover.containsMouse || muteButton.hovered || muteButton.containsMouse || volumeSliderMouse.pressed || volumeSliderMouse.containsMouse)
+                    property bool expanded: hasAudio && (volumeHover.containsMouse || muteButton.hovered || volumeSliderMouse.pressed || volumeSliderMouse.containsMouse)
 
                     MouseArea {
                         id: volumeHover
@@ -469,48 +469,19 @@ Item {
                             }
                         }
 
-                        Item {
+                        TopIconButton {
                             id: muteButton
-                            implicitWidth: 36
-                            implicitHeight: 36
-                            Layout.preferredWidth: 36
-                            Layout.preferredHeight: 36
+                            enabled: volumeArea.hasAudio
                             opacity: volumeArea.hasAudio ? 1.0 : 0.45
-
-                            property bool hovered: muteMouse.containsMouse
-                            property bool containsMouse: muteMouse.containsMouse
-                            property bool pressedDown: muteMouse.pressed
-
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: muteMouse.pressed ? theme.scaledRadius(10) : theme.pillRadius(width, height)
-                                color: muteMouse.pressed ? theme.secondaryContainer
-                                     : (muteMouse.containsMouse ? theme.hoverOverlay : "transparent")
-                                Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                            }
-
-                            LoafIcon {
-                                anchors.centerIn: parent
-                                name: volumeArea.hasAudio ? ((out.muted || out.volume === 0) ? "speaker-slash" : (out.volume < 0.5 ? "speaker-low" : "speaker-high")) : "speaker-slash"
-                                size: 18
-                                color: theme.textMain
-                            }
-
-                            MouseArea {
-                                id: muteMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: volumeArea.hasAudio ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                enabled: volumeArea.hasAudio
-                                onClicked: {
-                                    if (out.muted) {
-                                        out.muted = false;
-                                        if (out.volume <= 0)
-                                            out.volume = 0.6;
-                                    } else {
-                                        out.muted = true;
-                                    }
+                            iconName: volumeArea.hasAudio ? ((out.muted || out.volume === 0) ? "speaker-slash" : (out.volume < 0.5 ? "speaker-low" : "speaker-high")) : "speaker-slash"
+                            accessibleName: (out.muted || out.volume === 0) ? qsTr("Unmute") : qsTr("Mute")
+                            onClicked: {
+                                if (out.muted) {
+                                    out.muted = false;
+                                    if (out.volume <= 0)
+                                        out.volume = 0.6;
+                                } else {
+                                    out.muted = true;
                                 }
                             }
                         }

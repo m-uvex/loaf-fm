@@ -217,7 +217,7 @@ ColumnLayout {
                 id: devSwitch
                 objectName: "devOptionsSwitch"
                 checked: theme.devOptionsUnlocked
-                onToggled: {
+                onToggled: function(checked) {
                     if (!checked)
                         theme.devOptionsUnlocked = false;
                     else
@@ -355,7 +355,7 @@ ColumnLayout {
             LoafSwitch {
                 id: lowPowerSwitch
                 checked: theme.lowPowerSetting === "on"
-                onToggled: theme.lowPowerSetting = checked ? "on" : "off"
+                onToggled: function(checked) { theme.lowPowerSetting = checked ? "on" : "off" }
             }
 
             Connections {

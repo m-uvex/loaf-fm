@@ -152,7 +152,7 @@ ColumnLayout {
 
             LoafSwitch {
                 checked: typeof core !== "undefined" && core ? core.get_setting("openInNewWindow") !== "false" : true
-                onToggled: if (typeof core !== "undefined" && core) core.set_setting("openInNewWindow", checked ? "true" : "false")
+                onToggled: function(checked) { if (typeof core !== "undefined" && core) core.set_setting("openInNewWindow", checked ? "true" : "false") }
             }
         }
     }

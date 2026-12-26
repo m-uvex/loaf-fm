@@ -18,9 +18,14 @@ Item {
 
     signal toggled(bool checked)
 
+    // The handler runs first. A caller that bound `checked` to its setting
+    // updates it from there and keeps the binding; only a switch nobody
+    // updated flips itself.
     function toggle() {
-        root.checked = !root.checked;
-        root.toggled(root.checked);
+        var next = !root.checked;
+        root.toggled(next);
+        if (root.checked !== next)
+            root.checked = next;
     }
 
     transform: Translate { id: switchTranslate; y: 0 }

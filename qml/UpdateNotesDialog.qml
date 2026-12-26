@@ -16,7 +16,7 @@ LoafDialog {
     property string fetchMessage: ""
 
     title: qsTr("What's new")
-    dialogWidth: Math.min(window.width - 80, 560)
+    dialogWidth: Math.min(window.width - 48, 780)
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     function showFor(newVersion, changes, url) {
@@ -129,33 +129,27 @@ LoafDialog {
         wrapMode: Text.Wrap
     }
 
-    LoafCard {
+    Flickable {
+        id: notesFlick
         visible: dlg.fetchState === "ready"
         Layout.fillWidth: true
-        padding: 16
+        // Leaves room for the title, the header and the buttons.
+        Layout.preferredHeight: Math.min(notesView.implicitHeight, Math.max(160, dlg.maximumHeight - 240))
+        contentWidth: width
+        contentHeight: notesView.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded; width: 4 }
 
-        ScrollView {
-            id: notesScroll
-            Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(notesText.implicitHeight, Math.max(160, window.height * 0.46))
-            contentWidth: availableWidth
-            clip: true
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded; width: 4 }
-
-            Text {
-                id: notesText
-                width: notesScroll.availableWidth
-                // Markdown text ignores linkColor, which leaves links dark blue.
-                text: dlg.notes.replace(/\[([^\]\[]+)\]\(([^)\s]+)\)/g,
-                    '[<font color="' + theme.primary + '">$1</font>]($2)')
-                textFormat: Text.MarkdownText
-                color: theme.textMain
-                linkColor: theme.primary
-                font.pixelSize: theme.fs(13)
-                font.family: theme.fontFamily
-                lineHeight: 1.35
-                wrapMode: Text.Wrap
-                onLinkActivated: function(link) { Qt.openUrlExternally(link); }
+        ReleaseNotesView {
+            id: notesView
+            width: notesFlick.width - 10
+            notes: dlg.notes
+            flick: notesFlick
+            onNotesChanged: notesFlick.contentY = 0
+            onLinkActivated: function(link) {
+                if (/^(https?:|mailto:)/i.test(link))
+                    Qt.openUrlExternally(link);
             }
         }
     }

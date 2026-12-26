@@ -85,7 +85,7 @@ ApplicationWindow {
 
         function liveSnapshot(eng) {
             return {
-                view: eng.view_mode, zoom: window.paneFor(eng).paneZoomIndex,
+                view: eng.view_mode, zoom: theme.zoomIndex,
                 sort: eng.sort_by, sortAsc: eng.sort_ascending,
                 group: eng.group_by, groupAsc: eng.group_ascending,
                 folders: eng.folder_position, hidden: eng.show_hidden
@@ -122,7 +122,7 @@ ApplicationWindow {
             return (e && e.mode === "dir") ? e.prefs : universal;
         }
 
-        function applyTo(eng, p) {
+        function applyTo(eng, p, withZoom) {
             if (!eng || !p)
                 return;
             if (eng.view_mode !== p.view) {
@@ -137,14 +137,8 @@ ApplicationWindow {
                 eng.set_group(p.group, p.groupAsc);
             if (eng.folder_position !== p.folders)
                 eng.change_folder_position(p.folders);
-            var target = window.paneFor(eng);
-            if (target.paneZoomIndex !== p.zoom) {
-                // The left pane follows the app-wide default; the right one keeps its own.
-                if (target === pane0)
-                    theme.zoomIndex = p.zoom;
-                else
-                    target.paneZoomIndex = p.zoom;
-            }
+            if (withZoom && theme.zoomIndex !== p.zoom)
+                theme.zoomIndex = p.zoom;
             if (eng.show_hidden !== p.hidden)
                 eng.toggle_show_hidden();
         }
@@ -161,7 +155,7 @@ ApplicationWindow {
             } else if (!dirs[eng.current_path] && eng.is_home_games()) {
                 p = Object.assign({}, p, { view: "bookshelf", transient: true });
             }
-            applyTo(eng, p);
+            applyTo(eng, p, eng === window.engine);
             if (eng === window.engine)
                 refreshMode();
         }
@@ -247,7 +241,7 @@ ApplicationWindow {
 
         function setView(v) { set("view", v); }
         function setZoom(i) { set("zoom", Math.max(0, Math.min(theme.zoomLevels.length - 1, Math.round(i)))); }
-        function zoom(dir) { setZoom(window.activePane.paneZoomIndex + dir); }
+        function zoom(dir) { setZoom(theme.zoomIndex + dir); }
         function toggleView() {
             var cur = window.engine.view_mode;
             var next = cur === "grid" ? "list"
@@ -1779,29 +1773,13 @@ ApplicationWindow {
         activePane = pane1Loader.item;
     }
 
-    function paneFor(eng) {
-        return pane1Loader.item && eng === pane1Loader.item.engine ? pane1Loader.item : pane0;
-    }
-
-    // side 0 is the left pane. Closing it moves the right one's folder over.
-    function closePane(side) {
-        if (!splitView || window.activeView !== "files")
-            return;
-        if (side === 0 && pane1Loader.item) {
-            pane0.clearSelection();
-            pane0.renamingPath = "";
-            pane0.engine.restore_state(pane1Loader.item.engine.get_state());
-        }
-        activePane = pane0;
-        splitView = false;
-        splitSeedPath = "";
-    }
-
     function toggleSplit(seedPath) {
         if (window.activeView !== "files")
             return;
         if (splitView) {
-            closePane(activePane === pane0 ? 1 : 0);
+            activePane = pane0;
+            splitView = false;
+            splitSeedPath = "";
             return;
         }
         splitSeedPath = (typeof seedPath === "string" && seedPath.length > 0)
@@ -2109,8 +2087,6 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("newWindow"); onActivated: core.open_new_window((engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "") }
     Shortcut { sequence: theme.shortcutFor("newFolder"); enabled: !window.anyModalOpen; onActivated: window.startNewFolder() }
     Shortcut { sequence: theme.shortcutFor("toggleSplit"); onActivated: window.toggleSplit() }
-    Shortcut { sequence: theme.shortcutFor("closePaneLeft"); enabled: window.splitView; onActivated: window.closePane(0) }
-    Shortcut { sequence: theme.shortcutFor("closePaneRight"); enabled: window.splitView; onActivated: window.closePane(1) }
 
     // Two-finger gestures, set up under Settings > Shortcuts.
     readonly property bool gesturesLive: !anyModalOpen && (activeView === "files" || activeView === "pc" || activeView === "device")
@@ -2130,7 +2106,31 @@ ApplicationWindow {
                 window.switchTab((window.currentTab + window.tabs.length - direction) % window.tabs.length);
             }
         }
-        onCircled: if (theme.gestureCircle === "reload") window.refreshCurrentView()
+        onCircled: function(clockwise) { window.runGestureAction(clockwise ? theme.gestureCircle : theme.gestureCircleBack); }
+        onShaken: window.runGestureAction(theme.gestureShake)
+    }
+    function runGestureAction(action) {
+        var inFolder = activeView === "files";
+        if (action === "reload")
+            refreshCurrentView();
+        else if (action === "new_tab")
+            newTab("");
+        else if (action === "close_tab")
+            closeTab(currentTab);
+        else if (!inFolder)
+            return;
+        else if (action === "parent")
+            engine.navigate_up();
+        else if (action === "hidden")
+            engine.toggle_show_hidden();
+        else if (action === "view_toggle")
+            viewPrefs.toggleView();
+        else if (action === "search")
+            focusSearch();
+        else if (action === "split")
+            toggleSplit();
+        else if (action === "new_folder" && engine.location_kind === "dir")
+            openLazy(inputModalLoader, "showNewFolder", []);
     }
     // Stands in for a lifted finger when the platform sends no end phase.
     Timer { id: gestureIdle; interval: 200; onTriggered: gestures.end() }
@@ -3330,7 +3330,7 @@ ApplicationWindow {
                         id: viewTextView
                         readonly property bool viewMenuOpen: !!(viewMenuLoader.item && viewMenuLoader.item.visible)
                         text: window.width >= 900 ? qsTr("View") : ""
-                        icon: "caret-down"
+                        icon: window.width >= 900 ? "" : "sliders-horizontal"
                         variant: viewMenuOpen ? "tonal" : "text"
                         accessibleName: qsTr("View options")
                         onClicked: {
@@ -3985,8 +3985,6 @@ ApplicationWindow {
                                 isActive: window.activePane === pane0
                                 Keys.forwardTo: [globalKeyHandler]
                                 onActivated: window.setActivePane(pane0)
-                                showCloseButton: window.splitView
-                                onCloseRequested: window.closePane(0)
                                 opacity: window.splitView && !isActive ? 0.90 : 1.0
                             }
                         }
@@ -4037,10 +4035,7 @@ ApplicationWindow {
                                     isActive: window.activePane === pane1
                                     Keys.forwardTo: [globalKeyHandler]
                                     onActivated: window.setActivePane(pane1)
-                                    showCloseButton: window.splitView
-                                    onCloseRequested: window.closePane(1)
                                     // Breaks the binding to the app-wide default.
-                                    Component.onCompleted: paneZoomIndex = paneZoomIndex
                                     opacity: !isActive ? 0.90 : 1.0
                                 }
                             }
@@ -4884,15 +4879,16 @@ ApplicationWindow {
                 newSub.push({ itemKey: "new.clone", text: qsTr("Clone Repository…"), icon: "git-branch", action: function() { window.openLazy(cloneModalLoader, "openFor", [e.current_path]); } });
             if (kind === "mtp") newSub = newSub.filter(function(row) { return row.icon !== "link"; });
             var templates = kind === "dir" ? JSON.parse(core.templates_json() || "[]") : [];
-            if (templates.length > 0) {
-                newSub.push({ itemKey: "new.template", text: qsTr("From Template"), icon: "file-doc", submenu: menuFromTree(templates, function(tpl) {
-                    var created = core.create_from_template(tpl, e.current_path);
-                    if (created.length > 0) {
-                        pane.pendingSelect = [created];
-                        pane.pendingRename = true;
-                    }
-                }) });
-            }
+            // Templates sit at the bottom, under a divider.
+            var rows = menuFromTree(templates, function(tpl) {
+                var created = core.create_from_template(tpl, e.current_path);
+                if (created.length > 0) {
+                    pane.pendingSelect = [created];
+                    pane.pendingRename = true;
+                }
+            });
+            for (var t = 0; t < rows.length; ++t)
+                newSub.push(Object.assign(rows[t], { itemKey: "new.template", separatorBefore: t === 0 }));
             m.push({ text: qsTr("New…"), icon: "plus-circle", itemKey: "new", submenu: newSub });
             if (nativeBridge.clipboardHasFiles() || window.mtpClipboardPaths.length > 0)
                 m.push({ text: qsTr("Paste"), icon: "clipboard", itemKey: "paste", shortcutId: "paste", action: function() { window.pasteInto(e.current_path); } });
@@ -5440,7 +5436,7 @@ ApplicationWindow {
             if (engine.offers_bookshelf())
                 m.push({ text: qsTr("Bookshelf"), icon: "books", checkable: true, checked: engine.view_mode === "bookshelf", action: function() { viewPrefs.setView("bookshelf"); } });
             m.push({ text: qsTr("Icon Size"), icon: "magnifying-glass", separatorBefore: true, submenu: theme.zoomLevels.map(function(z, i) {
-                return { text: Math.round(z * 100) + "%", checkable: true, checked: window.activePane.paneZoomIndex === i, action: function() { viewPrefs.setZoom(i); } };
+                return { text: Math.round(z * 100) + "%", checkable: true, checked: theme.zoomIndex === i, action: function() { viewPrefs.setZoom(i); } };
             }) });
             m.push({ text: qsTr("Folders"), icon: "folder", separatorBefore: true, submenu: ["first", "last", "mixed"].map(function(v) {
                 var label = v === "first" ? qsTr("Folders First") : (v === "last" ? qsTr("Folders Last") : qsTr("Mixed"));

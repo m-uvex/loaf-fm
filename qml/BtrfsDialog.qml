@@ -215,6 +215,7 @@ LoafDialog {
         }
         LoafButton {
             text: qsTr("Create")
+            variant: "tonal"
             icon: "stack-plus"
             enabled: subName.text.trim().length > 0 && !core.busy
             onClicked: {
@@ -251,6 +252,7 @@ LoafDialog {
         }
         LoafButton {
             text: qsTr("Snapshot")
+            variant: "tonal"
             icon: "clock-counter-clockwise"
             enabled: snapName.text.trim().length > 0 && !core.busy
             onClicked: {

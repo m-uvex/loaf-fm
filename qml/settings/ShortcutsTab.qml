@@ -108,8 +108,6 @@ ColumnLayout {
                 { id: "prevTabAlt", label: qsTr("Previous tab (alternate)"), desc: qsTr("Secondary shortcut for the previous tab") },
                 { id: "newWindow", label: qsTr("New window"), desc: qsTr("Open a new Loaf window") },
                 { id: "toggleSplit", label: qsTr("Toggle split view"), desc: qsTr("Show or hide the second pane") },
-                { id: "closePaneLeft", label: qsTr("Close left pane"), desc: qsTr("Keep the right side of the split view") },
-                { id: "closePaneRight", label: qsTr("Close right pane"), desc: qsTr("Keep the left side of the split view") },
                 { id: "toggleSidebar", label: qsTr("Toggle sidebar"), desc: qsTr("Expand or collapse the navigation rail") },
                 { id: "viewGrid", label: qsTr("Grid view"), desc: qsTr("Switch to icon grid layout") },
                 { id: "viewList", label: qsTr("List view"), desc: qsTr("Switch to details list layout") },
@@ -275,9 +273,22 @@ ColumnLayout {
         }
     }
 
+    readonly property var gestureActions: [
+        { value: "off", label: qsTr("Off") },
+        { value: "reload", label: qsTr("Reload") },
+        { value: "parent", label: qsTr("Parent folder") },
+        { value: "new_tab", label: qsTr("New tab") },
+        { value: "close_tab", label: qsTr("Close tab") },
+        { value: "hidden", label: qsTr("Show or hide hidden files") },
+        { value: "view_toggle", label: qsTr("Change view") },
+        { value: "search", label: qsTr("Search") },
+        { value: "split", label: qsTr("Split view") },
+        { value: "new_folder", label: qsTr("New folder") }
+    ]
+
     SettingCard {
         visible: !searchQuery || searchQuery.trim().length === 0
-            || "trackpad touchpad gestures swipe circle pinch back forward reload zoom".indexOf(searchQuery.toLowerCase().trim()) >= 0
+            || "trackpad touchpad gestures swipe circle shake pinch back forward reload zoom tab folder hidden".indexOf(searchQuery.toLowerCase().trim()) >= 0
         title: qsTr("Trackpad Gestures")
         subtitle: qsTr("Two-finger gestures on a touchpad")
         icon: "hand"
@@ -301,15 +312,38 @@ ColumnLayout {
 
         SettingRow {
             icon: "arrows-clockwise"
-            title: qsTr("Draw a circle")
+            title: qsTr("Circle clockwise")
 
-            LoafSegmented {
-                options: [
-                    { value: "reload", label: qsTr("Reload") },
-                    { value: "off", label: qsTr("Off") }
-                ]
+            LoafSelect {
+                options: root.gestureActions
                 value: theme.gestureCircle
                 onSelected: function(v) { theme.gestureCircle = v; }
+            }
+        }
+
+        SettingDivider { }
+
+        SettingRow {
+            icon: "arrows-counter-clockwise"
+            title: qsTr("Circle counterclockwise")
+
+            LoafSelect {
+                options: root.gestureActions
+                value: theme.gestureCircleBack
+                onSelected: function(v) { theme.gestureCircleBack = v; }
+            }
+        }
+
+        SettingDivider { }
+
+        SettingRow {
+            icon: "vibrate"
+            title: qsTr("Shake left and right")
+
+            LoafSelect {
+                options: root.gestureActions
+                value: theme.gestureShake
+                onSelected: function(v) { theme.gestureShake = v; }
             }
         }
 

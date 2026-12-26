@@ -8,7 +8,7 @@ ColumnLayout {
     id: editor
 
     Layout.fillWidth: true
-    spacing: 8
+    spacing: 0
 
     // Something else is about to take over the window.
     signal leaving()
@@ -82,7 +82,7 @@ ColumnLayout {
             actions.push({ icon: "x", label: qsTr("Remove bookmark"),
                            run: function() { core.remove_bookmark(p.path); editor.reload(); } });
         return { key: p.id, group: "places", label: theme.resolveRustMessage(p.name || ""),
-                 icon: p.icon || "folder", shown: !p.hidden, detail: bookmark ? p.path : "", actions: actions };
+                 icon: p.icon || "folder", shown: !p.hidden, actions: actions };
     }
 
     function networkRow(p) {
@@ -102,7 +102,7 @@ ColumnLayout {
             } });
         return { key: netId(p), group: "network", label: theme.resolveRustMessage(p.name || p.server || ""),
                  icon: p.icon || "network", shown: !theme.isDriveHiddenInSidebar(netId(p)),
-                 detail: p.kind === "smb-discovery" ? qsTr("Discovered") : (p.path || ""), actions: actions };
+                 detail: p.kind === "smb-discovery" ? qsTr("Discovered") : "", actions: actions };
     }
 
     function driveRow(d) {
@@ -112,7 +112,7 @@ ColumnLayout {
                  label: theme.resolveRustMessage(d.name || d.device || ""),
                  icon: d.icon || (d.provider === "mtp" ? "device-mobile" : (d.is_external ? "usb" : "hard-drive")),
                  shown: !offBySetting && !theme.isDriveHiddenInSidebar(driveId(d)),
-                 detail: offBySetting ? qsTr("Internal drives are off") : (d.mount_point || d.device || "") };
+                 detail: offBySetting ? qsTr("Internal drives are off") : "" };
     }
 
     function tabRows(tab) {
@@ -130,7 +130,7 @@ ColumnLayout {
         (tab.items || []).forEach(function(item) {
             rows.push({
                 key: item.id, group: "tab:" + tab.id, depth: 1, label: item.name, icon: item.icon || "folder",
-                hideable: false, detail: item.path,
+                hideable: false, tip: item.path,
                 actions: [{ icon: "x", label: qsTr("Remove folder"),
                             run: function() { theme.removeCustomTabItem(tab.id, item.id); } }]
             });
@@ -140,31 +140,34 @@ ColumnLayout {
 
     // Trash is pinned to the bottom of the sidebar, so it is only the switch below.
     readonly property var rows: {
-        var out = [{ header: true, label: qsTr("Places"), actions: [
-            { icon: "plus", label: qsTr("Add place"),
-              run: function() { window.openLazy(addPlacePromptLoader, "open", []); } }] }];
+        var out = [{ header: true, label: qsTr("Places") }];
         places.forEach(function(p) {
             if (p.id !== "trash" && !isNetwork(p))
                 out.push(placeRow(p));
         });
-        out.push({ header: true, label: qsTr("Your tabs"), actions: [
-            { icon: "plus", label: qsTr("New tab"),
-              run: function() { window.openLazy(newCustomTabPromptLoader, "open", []); } }] });
+        out.push({ footer: true, group: "places", actions: [
+            { icon: "plus", label: qsTr("Add place"),
+              run: function() { window.openLazy(addPlacePromptLoader, "open", []); } }] });
+        out.push({ header: true, label: qsTr("Your tabs") });
         (theme.sidebarCustomTabs || []).forEach(function(tab) {
             if (tab)
                 out = out.concat(tabRows(tab));
         });
+        out.push({ footer: true, group: "tabs", actions: [
+            { icon: "plus", label: qsTr("New tab"),
+              run: function() { window.openLazy(newCustomTabPromptLoader, "open", []); } }] });
         if (drives.length > 0) {
             out.push({ header: true, label: qsTr("Drives and devices") });
             drives.forEach(function(d) { out.push(driveRow(d)); });
         }
-        out.push({ header: true, label: qsTr("Network"), actions: [
-            { icon: "plus", label: qsTr("Add share"),
-              run: function() { editor.leaving(); window.openNetworkEditor({}); } }] });
+        out.push({ header: true, label: qsTr("Network") });
         places.forEach(function(p) {
             if (isNetwork(p))
                 out.push(networkRow(p));
         });
+        out.push({ footer: true, group: "network", actions: [
+            { icon: "plus", label: qsTr("Add share"),
+              run: function() { editor.leaving(); window.openNetworkEditor({}); } }] });
         return out;
     }
 
@@ -216,69 +219,45 @@ ColumnLayout {
         onToggled: function(key, shown, group) { editor.setShown(key, shown, group); }
     }
 
-    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
+    SettingDivider { Layout.topMargin: 12 }
 
-    LoafSwitch {
-        Layout.fillWidth: true
-        label: qsTr("Hide Trash when empty (shows when dragging)")
-        checked: theme.hideTrashWhenEmpty
-        onToggled: function(c) { theme.hideTrashWhenEmpty = c; }
+    SettingRow {
+        title: qsTr("Hide Trash when empty")
+        subtitle: qsTr("It still shows while you drag files")
+
+        LoafSwitch {
+            checked: theme.hideTrashWhenEmpty
+            onToggled: function(c) { theme.hideTrashWhenEmpty = c; }
+        }
     }
 
-    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
+    SettingDivider {}
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 12
-        Layout.topMargin: 4
-        Layout.bottomMargin: 4
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            spacing: 2
-
-            Text {
-                text: qsTr("Empty Trash")
-                color: editor.trashArmed ? theme.danger : theme.textMain
-                font.pixelSize: theme.fs(13)
-                font.bold: true
-                font.weight: theme.fw(true)
-                font.family: theme.fontFamily
-                Layout.fillWidth: true
-            }
-
-            Text {
-                text: editor.trashArmed ? qsTr("Click again to permanently delete everything in Trash")
-                    : editor.trashEmpty ? qsTr("Trash is already empty")
-                    : qsTr("Permanently delete everything in Trash")
-                color: editor.trashArmed ? theme.danger : theme.textMuted
-                font.pixelSize: theme.fs(11)
-                font.weight: theme.fontWeight
-                font.family: theme.fontFamily
-                wrapMode: Text.Wrap
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-            }
-        }
+    SettingRow {
+        title: qsTr("Empty Trash")
+        subtitle: editor.trashArmed ? qsTr("Click again to permanently delete everything in Trash")
+            : editor.trashEmpty ? qsTr("Trash is already empty")
+            : qsTr("Permanently delete everything in Trash")
 
         LoafButton {
-            id: emptyTrashButton
             text: editor.trashArmed ? qsTr("Confirm empty trash") : qsTr("Empty Trash")
             icon: editor.trashArmed ? "warning" : "trash"
-            variant: editor.trashArmed ? "danger" : "outlined"
+            variant: editor.trashArmed ? "danger" : "tonal"
             enabled: !editor.trashEmpty
             onClicked: editor.clickEmptyTrash()
         }
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        Item { Layout.fillWidth: true }
+    SettingDivider {}
+
+    SettingRow {
+        title: qsTr("Places and hidden items")
+        subtitle: qsTr("Restore the default places and show everything again")
+
         LoafButton {
-            text: qsTr("Reset places and hidden items")
+            text: qsTr("Reset")
             icon: "arrow-counter-clockwise"
-            variant: "text"
+            variant: "tonal"
             onClicked: {
                 core.reset_places();
                 theme.sidebarHiddenDrives = {};

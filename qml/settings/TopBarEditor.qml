@@ -14,9 +14,7 @@ ColumnLayout {
     function part(key) {
         switch (key) {
         case "nav":
-            return { label: qsTr("Back and forward"), icon: "arrow-left", shown: theme.toolbarOperations !== "hidden",
-                     detail: theme.toolbarOperations === "auto" ? qsTr("Automatic")
-                         : theme.toolbarOperations === "always" ? qsTr("Always") : "" };
+            return { label: qsTr("Back and forward"), icon: "arrow-left", shown: theme.toolbarOperations !== "hidden" };
         case "refresh":
             return { label: qsTr("Refresh"), icon: "arrow-clockwise", shown: theme.showRefreshButton };
         case "newTab":
@@ -32,9 +30,7 @@ ColumnLayout {
         case "view":
             return { label: qsTr("View options"), icon: "squares-four", hideable: false };
         default:
-            return { label: qsTr("Notifications"), icon: "bell", shown: theme.notificationsButton !== "off",
-                     detail: theme.notificationsButton === "auto" ? qsTr("Automatic")
-                         : theme.notificationsButton === "always" ? qsTr("Always") : "" };
+            return { label: qsTr("Notifications"), icon: "bell", shown: theme.notificationsButton !== "off" };
         }
     }
 
@@ -63,13 +59,14 @@ ColumnLayout {
         onToggled: function(key, shown) { editor.setShown(key, shown); }
     }
 
-    SettingDivider { Layout.topMargin: 8 }
+    SettingDivider { Layout.topMargin: 12 }
 
     SettingRow {
         title: qsTr("Back and forward buttons")
         subtitle: qsTr("Automatic shows forward only when there is somewhere to go")
 
         LoafSegmented {
+            id: navMode
             segmentWidth: editor.segmentWidth
             options: [
                 //: Short label for Automatic toolbar buttons. Must stay short.
@@ -79,8 +76,14 @@ ColumnLayout {
                 //: Short label for Hidden toolbar buttons. Must stay short.
                 { value: "hidden", label: qsTr("Hidden"), icon: "eye-slash", shortLabel: qsTr("Hide") }
             ]
-            value: theme.toolbarOperations
             onSelected: function(v) { theme.toolbarOperations = v; }
+        }
+
+        // The row switches change this too, and a click would end a plain binding.
+        Binding {
+            target: navMode
+            property: "value"
+            value: theme.toolbarOperations
         }
     }
 
@@ -90,6 +93,7 @@ ColumnLayout {
         title: qsTr("Path bar display")
 
         LoafSegmented {
+            id: pathMode
             segmentWidth: editor.segmentWidth
             options: [
                 //: Short label for Breadcrumbs path bar mode. Must stay short.
@@ -97,8 +101,14 @@ ColumnLayout {
                 //: Short label for Text Only path bar mode. Must stay short.
                 { value: "text", label: qsTr("Text Only"), icon: "text-t", shortLabel: qsTr("Text") }
             ]
-            value: theme.pathBarMode
             onSelected: function(v) { theme.pathBarMode = v; }
+        }
+
+        // The row switches change this too, and a click would end a plain binding.
+        Binding {
+            target: pathMode
+            property: "value"
+            value: theme.pathBarMode
         }
     }
 
@@ -109,24 +119,34 @@ ColumnLayout {
         subtitle: qsTr("Automatic shows it only when there is something to read")
 
         LoafSegmented {
+            id: notificationMode
             segmentWidth: editor.segmentWidth
             options: [
                 { value: "auto", label: qsTr("Automatic"), icon: "arrows-clockwise", shortLabel: qsTr("Auto") },
                 { value: "always", label: qsTr("Always"), icon: "bell", shortLabel: qsTr("Show") },
                 { value: "off", label: qsTr("Off"), icon: "eye-slash", shortLabel: qsTr("Off") }
             ]
-            value: theme.notificationsButton
             onSelected: function(v) { theme.notificationsButton = v; }
+        }
+
+        // The row switches change this too, and a click would end a plain binding.
+        Binding {
+            target: notificationMode
+            property: "value"
+            value: theme.notificationsButton
         }
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        Item { Layout.fillWidth: true }
+    SettingDivider {}
+
+    SettingRow {
+        title: qsTr("Button order")
+        subtitle: qsTr("Put the top bar back in its original order")
+
         LoafButton {
             text: qsTr("Reset order")
             icon: "arrow-counter-clockwise"
-            variant: "text"
+            variant: "tonal"
             enabled: theme.topBarOrder.length > 0
             onClicked: theme.topBarOrder = []
         }

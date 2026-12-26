@@ -116,6 +116,7 @@ Item {
     property string contextMenuMode: "full" // "full", "minimal", "custom"
     property var disabledMenuItems: ({})
     property var contextMenuOrder: [] // saved entry keys; empty is the default order
+    property bool contextMenuOrderScoped: false // the saved order belongs to the Custom preset
     property real menuOpacity: -1 // right-click menus only; -1 follows the panel opacity
     property bool hideTrashWhenEmpty: true
     property bool sidebarShowInternalDrives: true
@@ -125,7 +126,9 @@ Item {
     property var sidebarCustomTabs: []
     property string toolbarOperations: "auto" // "auto", "always", "hidden" -- back/forward buttons
     property string gestureSwipe: "history" // "history", "tabs", "off"
-    property string gestureCircle: "reload" // "reload", "off"
+    property string gestureCircle: "reload" // a gesture action id, or "off"
+    property string gestureCircleBack: "parent" // a gesture action id, or "off"
+    property string gestureShake: "hidden" // a gesture action id, or "off"
     property string gesturePinch: "zoom" // "zoom", "off"
     property bool showNewTabButton: true
     property bool showNewWindowButton: true
@@ -199,8 +202,6 @@ Item {
         "newWindow": "Ctrl+N",
         "newFolder": "Ctrl+Shift+N",
         "toggleSplit": "F3",
-        "closePaneLeft": "Alt+Shift+W",
-        "closePaneRight": "Alt+W",
         "toggleSidebar": "F9",
         "zoomIn": "Ctrl+=",
         "zoomInAlt": "Ctrl++",
@@ -420,15 +421,10 @@ Item {
         return "0 B";
     }
 
-    // Icon size in the file views (Ctrl + scroll / Ctrl +/-). The zoom level
-    // itself is per pane (FilePane.paneZoomIndex); this is the app-wide
-    // default the panes start from and the left pane keeps in sync.
+    // Icon size in the file views (Ctrl + scroll / Ctrl +/-).
     readonly property var zoomLevels: [0.75, 0.875, 1.0, 1.25, 1.5, 2.0, 4.0, 6.0, 8.0]
     property int zoomIndex: 2
-    function zoomAt(index) {
-        return zoomLevels[Math.max(0, Math.min(zoomLevels.length - 1, index))];
-    }
-    readonly property real zoom: zoomAt(zoomIndex)
+    readonly property real zoom: zoomLevels[Math.max(0, Math.min(zoomLevels.length - 1, zoomIndex))]
     function stepZoom(dir) {
         zoomIndex = Math.max(0, Math.min(zoomLevels.length - 1, zoomIndex + dir));
     }
@@ -2827,6 +2823,8 @@ Item {
         if (value.length > 0) searchSubfolders = (value === "true");
         value = readSetting("contextMenuMode");
         if (value.length > 0) contextMenuMode = value;
+        value = readSetting("contextMenuOrderScoped");
+        if (value.length > 0) contextMenuOrderScoped = (value === "true");
         value = readSetting("contextMenuOrder");
         if (value.length > 0) {
             try { contextMenuOrder = JSON.parse(value); } catch (e) { contextMenuOrder = []; }
@@ -2844,6 +2842,10 @@ Item {
         if (value.length > 0) gestureSwipe = value;
         value = readSetting("gestureCircle");
         if (value.length > 0) gestureCircle = value;
+        value = readSetting("gestureCircleBack");
+        if (value.length > 0) gestureCircleBack = value;
+        value = readSetting("gestureShake");
+        if (value.length > 0) gestureShake = value;
         value = readSetting("gesturePinch");
         if (value.length > 0) gesturePinch = value;
         value = readSetting("toolbarOperations");
@@ -3196,12 +3198,15 @@ Item {
     onSearchSubfoldersChanged: writeSetting("searchSubfolders", searchSubfolders)
     onContextMenuModeChanged: writeSetting("contextMenuMode", contextMenuMode)
     onDisabledMenuItemsChanged: writeSetting("disabledMenuItems", JSON.stringify(disabledMenuItems))
+    onContextMenuOrderScopedChanged: writeSetting("contextMenuOrderScoped", contextMenuOrderScoped ? "true" : "false")
     onContextMenuOrderChanged: writeSetting("contextMenuOrder", JSON.stringify(contextMenuOrder))
     onMenuOpacityChanged: writeSetting("menuOpacity", menuOpacity)
     onHideTrashWhenEmptyChanged: writeSetting("hideTrashWhenEmpty", hideTrashWhenEmpty)
     onToolbarOperationsChanged: writeSetting("toolbarOperations", toolbarOperations)
     onGestureSwipeChanged: writeSetting("gestureSwipe", gestureSwipe)
     onGestureCircleChanged: writeSetting("gestureCircle", gestureCircle)
+    onGestureCircleBackChanged: writeSetting("gestureCircleBack", gestureCircleBack)
+    onGestureShakeChanged: writeSetting("gestureShake", gestureShake)
     onGesturePinchChanged: writeSetting("gesturePinch", gesturePinch)
     onShowNewTabButtonChanged: writeSetting("showNewTabButton", showNewTabButton ? "true" : "false")
     onShowNewWindowButtonChanged: writeSetting("showNewWindowButton", showNewWindowButton ? "true" : "false")

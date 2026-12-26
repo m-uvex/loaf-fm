@@ -12,6 +12,8 @@ Item {
     property string variant: "text"
     property bool checked: false
     property string accessibleName: ""
+    // Small status dot after the label; transparent draws none.
+    property color dotColor: "transparent"
     // Hover label shown after the shared tooltip delay; empty keeps it silent
     // unless the button is icon-only, where accessibleName doubles as the label.
     property string tooltipText: ""
@@ -148,6 +150,14 @@ Item {
             font.bold: root.variant === "filled" || root.variant === "tonal"
             font.weight: theme.fw(root.variant === "filled" || root.variant === "tonal")
             font.family: theme.fontFamily
+        }
+
+        Rectangle {
+            visible: root.dotColor.a > 0
+            Layout.preferredWidth: 6
+            Layout.preferredHeight: 6
+            radius: 3
+            color: root.dotColor
         }
     }
 

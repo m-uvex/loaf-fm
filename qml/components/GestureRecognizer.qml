@@ -6,12 +6,14 @@ QtObject {
     id: root
 
     signal swiped(int direction) // 1: fingers moved right, -1: left
-    signal circled()
+    signal circled(bool clockwise)
+    signal shaken()
 
     readonly property real swipeDistance: 120
     readonly property real circleTurn: 5.8 // radians, a little short of a full turn
     readonly property real circleLength: 200
     readonly property real segment: 12
+    readonly property real shakeRun: 30
 
     property bool active: false
     property bool consumed: false
@@ -23,6 +25,9 @@ QtObject {
     property real turn: 0
     property real heading: 0
     property bool hasHeading: false
+    property int shakeSide: 0
+    property real run: 0
+    property int reversals: 0
 
     function begin() {
         active = true;
@@ -34,6 +39,9 @@ QtObject {
         partY = 0;
         length = 0;
         turn = 0;
+        shakeSide = 0;
+        run = 0;
+        reversals = 0;
     }
 
     function feed(dx, dy) {
@@ -41,6 +49,7 @@ QtObject {
             begin();
         sumX += dx;
         sumY += dy;
+        shake(dx, dy);
         partX += dx;
         partY += dy;
         var step = Math.sqrt(partX * partX + partY * partY);
@@ -68,7 +77,24 @@ QtObject {
         partY = 0;
         if (!consumed && Math.abs(turn) >= circleTurn && length >= circleLength) {
             consumed = true;
-            circled();
+            circled(turn > 0);
+        }
+    }
+
+    // Three quick turnarounds, mostly sideways.
+    function shake(dx, dy) {
+        if (dx === 0 || Math.abs(dy) > Math.abs(dx))
+            return;
+        var side = dx > 0 ? 1 : -1;
+        if (side !== shakeSide) {
+            reversals = shakeSide !== 0 && run >= shakeRun ? reversals + 1 : 0;
+            shakeSide = side;
+            run = 0;
+        }
+        run += Math.abs(dx);
+        if (!consumed && reversals >= 3 && run >= shakeRun) {
+            consumed = true;
+            shaken();
         }
     }
 

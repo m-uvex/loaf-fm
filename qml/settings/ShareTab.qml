@@ -52,7 +52,7 @@ ColumnLayout {
             LoafSwitch {
                 id: shareViaLinkSwitch
                 checked: theme.shareViaLinkEnabled
-                onToggled: {
+                onToggled: function(checked) {
                     theme.shareViaLinkEnabled = checked;
                     if (checked && typeof core !== "undefined" && core) {
                         if (!core.is_cloudflared_installed()) {

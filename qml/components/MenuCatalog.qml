@@ -93,7 +93,7 @@ QtObject {
                 e("new.file", qsTr("Empty File"), "file-plus", "new"),
                 e("new.symlink", qsTr("Symlink…"), "link", "new", { minimal: true }),
                 e("new.clone", qsTr("Clone Repository…"), "git-branch", "new", { minimal: true }),
-                e("new.template", qsTr("From Template"), "file-doc", "new")
+                e("new.template", qsTr("Templates"), "file-doc", "template")
             ] }),
             e("paste", qsTr("Paste"), "clipboard", "new", { shortcutId: "paste" }),
             e("refresh", qsTr("Refresh"), "arrow-clockwise", "view", { shortcutId: "refresh", minimal: true }),
@@ -211,10 +211,9 @@ QtObject {
         return { byKey: byKey, keys: keys };
     }
 
-    // The saved order, with every entry it does not mention placed after the
+    // A saved order, with every entry it does not mention placed after the
     // one that precedes it by default.
-    readonly property var order: {
-        var saved = theme.contextMenuOrder;
+    function merged(saved) {
         var out = [];
         (Array.isArray(saved) ? saved : []).forEach(function(key) {
             if (index.byKey[key] && out.indexOf(key) === -1)
@@ -235,14 +234,32 @@ QtObject {
         return out;
     }
 
+    // Only the order among siblings shows in a menu, so only that is compared.
+    function isDefaultOrder(saved) {
+        var list = merged(saved);
+        function inOrder(entries) {
+            var last = -1;
+            return entries.every(function(entry) {
+                var at = list.indexOf(entry.key);
+                var after = at > last;
+                last = at;
+                return after && inOrder(entry.children || []);
+            });
+        }
+        return sections.every(function(section) { return inOrder(section.entries); });
+    }
+
+    // The presets keep the default order; a saved one applies to Custom only.
+    readonly property var order: theme.contextMenuMode === "custom"
+        ? merged(theme.contextMenuOrder) : index.keys
+
     function rank(key) {
         var i = order.indexOf(key);
         return i === -1 ? order.length : i;
     }
 
-    // Saved hand-made choice for an entry. `false` overrides an older key.
-    function customHidden(key) {
-        var map = theme.disabledMenuItems || {};
+    // A hand-made choice for an entry. `false` overrides an older key.
+    function hiddenIn(map, key) {
         if (map[key] !== undefined)
             return !!map[key];
         var entry = index.byKey[key];
@@ -254,15 +271,20 @@ QtObject {
         return !!shortcutId && String(theme.shortcutFor(shortcutId)).length > 0;
     }
 
+    function presetHides(mode, key) {
+        var entry = index.byKey[key];
+        if (mode === "minimal")
+            return !!(entry && entry.minimal);
+        if (mode === "keyboard")
+            return !!entry && hasShortcut(entry.shortcutId);
+        return false;
+    }
+
     // Whether the settings list shows an entry as hidden.
     function entryHidden(key) {
-        var entry = index.byKey[key];
-        switch (theme.contextMenuMode) {
-        case "minimal": return !!(entry && entry.minimal);
-        case "keyboard": return !!entry && hasShortcut(entry.shortcutId);
-        case "custom": return customHidden(key);
-        }
-        return false;
+        return theme.contextMenuMode === "custom"
+            ? hiddenIn(theme.disabledMenuItems || {}, key)
+            : presetHides(theme.contextMenuMode, key);
     }
 
     function rowHidden(row) {
@@ -318,6 +340,35 @@ QtObject {
 
     // ---- editing, for the settings list ----
 
+    // A preset's hidden entries, as a hand-made choice to edit.
+    function presetMap(mode) {
+        var map = {};
+        index.keys.forEach(function(key) {
+            if (presetHides(mode, key))
+                map[key] = true;
+            else if (index.byKey[key].legacy)
+                map[key] = false;
+        });
+        return map;
+    }
+
+    function editableMap() {
+        return theme.contextMenuMode === "custom"
+            ? Object.assign({}, theme.disabledMenuItems || {})
+            : presetMap(theme.contextMenuMode);
+    }
+
+    // Stores a choice under the preset it equals, or else as Custom.
+    function settle(map, saved) {
+        var plain = isDefaultOrder(saved);
+        var preset = !plain ? undefined : ["full", "minimal", "keyboard"].find(function(mode) {
+            return index.keys.every(function(key) { return hiddenIn(map, key) === presetHides(mode, key); });
+        });
+        theme.disabledMenuItems = preset ? {} : map;
+        theme.contextMenuOrder = plain ? [] : saved;
+        theme.contextMenuMode = preset || "custom";
+    }
+
     // Moves a key in front of another among its siblings; "" is the end.
     function move(key, beforeKey, siblingKeys) {
         var next = order.filter(function(k) { return k !== key; });
@@ -332,22 +383,37 @@ QtObject {
             });
         }
         next.splice(at, 0, key);
-        theme.contextMenuOrder = next;
+        settle(editableMap(), next);
     }
 
     // Changing one entry by hand starts from what the current preset shows.
     function setShown(key, shown) {
-        var map = {};
-        if (theme.contextMenuMode === "custom") {
-            map = Object.assign({}, theme.disabledMenuItems || {});
-        } else {
-            index.keys.forEach(function(k) {
-                if (entryHidden(k))
-                    map[k] = true;
-            });
-        }
+        var map = editableMap();
         map[key] = !shown;
-        theme.disabledMenuItems = map;
-        theme.contextMenuMode = "custom";
+        settle(map, order.slice());
     }
+
+    function resetOrder() {
+        settle(editableMap(), []);
+    }
+
+    // Brings what was saved in line with the selector.
+    function normalize() {
+        if (!theme.loaded)
+            return;
+        // Orders saved before the presets kept the default one become Custom.
+        if (!theme.contextMenuOrderScoped) {
+            if (theme.contextMenuMode !== "custom" && !isDefaultOrder(theme.contextMenuOrder)) {
+                theme.disabledMenuItems = presetMap(theme.contextMenuMode);
+                theme.contextMenuMode = "custom";
+            }
+            theme.contextMenuOrderScoped = true;
+        }
+        if (theme.contextMenuMode === "custom")
+            settle(theme.disabledMenuItems || {}, theme.contextMenuOrder);
+    }
+
+    readonly property bool settingsLoaded: theme.loaded
+    onSettingsLoadedChanged: normalize()
+    Component.onCompleted: normalize()
 }

@@ -838,8 +838,8 @@ protected:
 
             if (isContinuous) {
                 QPointF fingers = we->pixelDelta().isNull() ? QPointF(we->angleDelta()) / 4.0 : QPointF(we->pixelDelta());
-                // Natural scrolling already follows the fingers.
-                if (!we->inverted())
+                // Sign as seen on a real touchpad: a left to right swipe is positive.
+                if (we->inverted())
                     fingers = -fingers;
                 Q_EMIT m_native->touchpadScroll(fingers.x(), fingers.y(), int(we->phase()));
                 cancelAnimation();

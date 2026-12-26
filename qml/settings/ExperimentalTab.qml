@@ -45,7 +45,7 @@ ColumnLayout {
             LoafSwitch {
                 id: expIconSwitch
                 checked: theme.showExperimentalIcons
-                onToggled: theme.showExperimentalIcons = checked
+                onToggled: function(checked) { theme.showExperimentalIcons = checked }
             }
         }
 
@@ -60,7 +60,7 @@ ColumnLayout {
             LoafSwitch {
                 id: expArchSwitch
                 checked: theme.showAdvancedArchives
-                onToggled: theme.showAdvancedArchives = checked
+                onToggled: function(checked) { theme.showAdvancedArchives = checked }
             }
         }
     }

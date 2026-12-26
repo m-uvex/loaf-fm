@@ -169,6 +169,7 @@ fn main() {
             .qml_file("qml/editor/MarkdownText.qml")
             .qml_file("qml/editor/MarkdownBlock.qml")
             .qml_file("qml/editor/MarkdownView.qml")
+            .qml_file("qml/editor/ReleaseNotesView.qml")
             .qml_file("qml/editor/TextEditorView.qml")
             .qml_file("qml/editor/PdfDocumentView.qml")
             .qml_file("qml/editor/ImageFileView.qml")

@@ -61,8 +61,6 @@ Item {
         t.push({ id: "share", index: 7, name: qsTr("Share"), iconName: "share-network", subtitle: qsTr("Cloudflare tunnel file hosting and active streams") });
         t.push({ id: "shortcuts", index: 8, name: qsTr("Shortcuts"), iconName: "keyboard", subtitle: qsTr("Customize keyboard shortcuts across Loaf") });
         t.push({ id: "experimental", index: 9, name: qsTr("Experimental"), iconName: "sparkle", subtitle: qsTr("Preview features that unlock extra settings") });
-        if (devOptionsAvailable)
-            t.push({ id: "devoptions", index: devOptionsIndex, name: qsTr("Dev Options"), iconName: "terminal-window", subtitle: qsTr("Build details, diagnostics and the component gallery") });
         return t;
     }
 
@@ -158,9 +156,15 @@ Item {
             selectionHighlight.targetY = ptAbout.y;
             return;
         }
+        if (settingsView.activeTab === settingsView.devOptionsIndex) {
+            selectionHighlight.targetY = devNavBtn.mapToItem(navRail, 0, 0).y;
+            return;
+        }
         var m = mainTabsModel || [];
         for (var i = 0; i < m.length; ++i) {
             if (m[i].index === settingsView.activeTab) {
+                // A short window can leave the current tab scrolled out.
+                tabNavList.positionViewAtIndex(i, ListView.Contain);
                 var it = tabNavList.itemAtIndex(i);
                 if (it) {
                     var p = it.mapToItem(navRail, 0, 0);
@@ -427,6 +431,99 @@ Item {
                     Layout.leftMargin: 12
                     Layout.rightMargin: 12
                     color: theme.outlineAlpha(theme.separator)
+                }
+
+                // Dev Options, once unlocked, sits right above About.
+                Item {
+                    id: devNavBtn
+                    visible: settingsView.devOptionsAvailable
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 44
+                    height: 44
+
+                    readonly property bool isCurrent: settingsView.activeTab === settingsView.devOptionsIndex
+                    readonly property bool isHovered: devMouse.containsMouse && settingsView.hoveredTab === "devoptions"
+                    readonly property int devMatches: settingsView.getTabMatchCount("devoptions")
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Dev Options")
+                    Accessible.onPressAction: settingsView.activeTab = settingsView.devOptionsIndex
+                    Keys.onReturnPressed: settingsView.activeTab = settingsView.devOptionsIndex
+                    Keys.onEnterPressed: settingsView.activeTab = settingsView.devOptionsIndex
+                    Keys.onSpacePressed: settingsView.activeTab = settingsView.devOptionsIndex
+
+
+                    Rectangle {
+                        x: 12
+                        width: settingsView.isCompact ? 44 : (devNavBtn.width - 24)
+                        height: 44
+                        radius: theme.scaledRadius(devMouse.pressed ? 14 : 22)
+                        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        color: (devNavBtn.isHovered && !devNavBtn.isCurrent) ? theme.hoverOverlay : "transparent"
+                        Behavior on color { enabled: theme.animate && devNavBtn.isHovered && !devNavBtn.isCurrent; ColorAnimation { duration: theme.durationFast } }
+                        Behavior on width { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                    }
+
+                    Item {
+                        id: devIconBox
+                        x: 12
+                        width: 44
+                        height: 44
+                        scale: devMouse.pressed ? 0.88 : (devNavBtn.isHovered ? 1.08 : 1.0)
+                        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+
+                        LoafIcon {
+                            anchors.centerIn: parent
+                            name: "terminal-window"
+                            size: 20
+                            color: devNavBtn.isCurrent ? theme.primaryContainerFg : (devMouse.containsMouse ? theme.textMain : theme.textMuted)
+                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                        }
+
+                        // Search match count.
+                        Rectangle {
+                            visible: settingsView.isCompact && settingsView.searchQuery.length > 0 && devNavBtn.devMatches > 0
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            anchors.topMargin: 4
+                            anchors.rightMargin: 4
+                            width: 8
+                            height: 8
+                            radius: theme.scaledRadius(4)
+                            color: devNavBtn.isCurrent ? theme.textMain : theme.primary
+                        }
+                    }
+
+                    Text {
+                        anchors.left: devIconBox.right
+                        anchors.leftMargin: 8
+                        anchors.right: parent.right
+                        anchors.rightMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !settingsView.isCompact
+                        text: qsTr("Dev Options")
+                        color: devNavBtn.isCurrent ? theme.primaryContainerFg : (devMouse.containsMouse ? theme.textMain : theme.textMuted)
+                        font.pixelSize: theme.fs(13)
+                        font.bold: devNavBtn.isCurrent
+                        elide: Text.ElideRight
+                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    }
+
+                    MouseArea {
+                        id: devMouse
+                        objectName: "devNavMouse"
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: { settingsView.hoveredTab = "devoptions"; if (settingsView.isCompact) tooltip.show(devMouse, qsTr("Dev Options")); }
+                        onExited: { if (settingsView.hoveredTab === "devoptions") settingsView.hoveredTab = ""; tooltip.hide(devMouse); }
+                        onClicked: {
+                            if (settingsView.searchQuery.length > 0) {
+                                settingsView.searchCleared();
+                            }
+                            settingsView.activeTab = settingsView.devOptionsIndex;
+                        }
+                    }
                 }
 
                 // About Loaf, pinned to the bottom like Settings in the sidebar.
@@ -738,6 +835,11 @@ Item {
                         sourceComponent: Component { AboutTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(settingsView.aboutIndex) ? 1.0 : 0.0
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Connections {
+                            target: tabAbout.item
+                            ignoreUnknownSignals: true
+                            function onLogoClicked() { settingsView.registerAboutClick(); }
+                        }
                     }
 
                     Loader {

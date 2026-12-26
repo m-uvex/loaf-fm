@@ -529,49 +529,19 @@ ColumnLayout {
                         spacing: 8
                         Repeater {
                             model: root.devices
-                            delegate: Rectangle {
-                                id: devChip
+                            delegate: LoafButton {
                                 required property var modelData
                                 readonly property bool on: (folderCard.f.devices || []).indexOf(modelData.id) >= 0
-                                implicitWidth: devChipRow.implicitWidth + 28
-                                implicitHeight: 34
-                                radius: on ? theme.radiusM : height / 2
-                                color: on ? theme.secondaryContainer : "transparent"
-                                border.width: on ? 0 : 1
-                                border.color: theme.outlineAlpha(theme.outline)
-                                scale: devChipMouse.pressed ? 0.95 : 1.0
-                                Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                                text: modelData.name
+                                icon: on ? "check" : "plus"
+                                variant: on ? "tonal" : "outlined"
+                                checked: on
                                 Accessible.role: Accessible.CheckBox
-                                Accessible.name: modelData.name
                                 Accessible.checked: on
-                                Row {
-                                    id: devChipRow
-                                    anchors.centerIn: parent
-                                    spacing: 6
-                                    LoafIcon {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        size: 16
-                                        name: devChip.on ? "check" : "plus"
-                                        color: devChip.on ? theme.secondaryContainerFg : theme.textMuted
-                                    }
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: devChip.modelData.name
-                                        color: devChip.on ? theme.secondaryContainerFg : theme.textMain
-                                        font.pixelSize: theme.fs(13)
-                                    }
-                                }
-                                MouseArea {
-                                    id: devChipMouse
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.act("folder_devices", {
-                                        id: folderCard.f.id,
-                                        devices: root.toggle(folderCard.f.devices || [], devChip.modelData.id)
-                                    })
-                                }
+                                onClicked: root.act("folder_devices", {
+                                    id: folderCard.f.id,
+                                    devices: root.toggle(folderCard.f.devices || [], modelData.id)
+                                })
                             }
                         }
                     }

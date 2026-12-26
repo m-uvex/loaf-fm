@@ -370,6 +370,7 @@ Rectangle {
 
     onActiveIdChanged: Qt.callLater(updateHighlight)
     onShowTrashChanged: Qt.callLater(updateHighlight)
+    onHeightChanged: Qt.callLater(updateHighlight)
     onExpandedChanged: {
         // Layout needs time to reflow after expand/collapse before mapToItem is accurate
         Qt.callLater(updateHighlight);
@@ -791,6 +792,10 @@ Rectangle {
         readonly property bool containsMouse: mouse.containsMouse
         readonly property bool canEmpty: btn.emptyTrashAction && rail.expanded
             && typeof core !== "undefined" && core && !core.trash_empty
+        // The icon turns into the broom while the pointer is over the row.
+        readonly property bool showBroom: btn.canEmpty && (mouse.containsMouse || btn.armed || btn.activeFocus && nativeBridge.keyboardNav)
+        readonly property bool overBroom: mouse.containsMouse && mouse.mouseX >= iconBox.x && mouse.mouseX <= iconBox.x + iconBox.width
+        readonly property string broomTip: btn.armed ? qsTr("Press again to delete everything for good") : qsTr("Empty Trash")
         // The first press arms the button, the second one empties.
         property bool armed: false
         onCanEmptyChanged: btn.armed = false
@@ -828,8 +833,13 @@ Rectangle {
         Keys.onReturnPressed: btn.clicked()
         Keys.onEnterPressed: btn.clicked()
         Keys.onSpacePressed: btn.clicked()
+        Keys.onDeletePressed: if (btn.canEmpty) btn.pressEmpty()
+        Keys.onEscapePressed: function(event) {
+            event.accepted = btn.armed;
+            btn.armed = false;
+        }
         Accessible.role: Accessible.Button
-        Accessible.name: accessibleName
+        Accessible.name: btn.armed ? qsTr("Confirm emptying the trash") : accessibleName
         Accessible.onPressAction: btn.clicked()
 
         readonly property bool dropHover: drop.containsDrag
@@ -843,7 +853,7 @@ Rectangle {
             Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
             color: btn.dropHover ? theme.primaryContainer
                 : (btn.selected ? "transparent"
-                : (mouse.containsMouse || cleanButton.hovered ? theme.hoverOverlay : "transparent"))
+                : (mouse.containsMouse ? theme.hoverOverlay : "transparent"))
             border.width: btn.dropHover || (nativeBridge.keyboardNav && btn.activeFocus) ? 2 : 0
             border.color: theme.primary
             // The travelling highlight takes over a selected row, so its own fill drops at once.
@@ -860,8 +870,32 @@ Rectangle {
             scale: mouse.pressed ? 0.88 : (mouse.containsMouse ? 1.08 : 1.0)
             Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
+            MaterialShape {
+                anchors.centerIn: parent
+                width: 38
+                height: 38
+                shape: btn.overBroom || btn.armed ? MaterialShape.Sunny : MaterialShape.Cookie6Sided
+                animationDuration: theme.animate ? 350 : 0
+                visible: opacity > 0
+                opacity: btn.showBroom ? 1.0 : 0.0
+                rotation: btn.showBroom ? 135 : 0
+                color: btn.armed ? theme.danger : theme.backdropSurface(theme.surfaceContainer)
+                Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+            }
+
             LoafIcon {
-                visible: theme.iconSource === "phosphor" || btn.systemIcon.length === 0
+                visible: btn.showBroom
+                anchors.centerIn: parent
+                name: "broom"
+                size: 18
+                color: btn.armed ? theme.onColor(theme.danger) : btn.overBroom ? theme.danger : theme.textMuted
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+            }
+
+            LoafIcon {
+                visible: (theme.iconSource === "phosphor" || btn.systemIcon.length === 0) && !btn.showBroom
                 anchors.centerIn: parent
                 name: btn.iconName
                 weight: btn.iconWeight
@@ -870,7 +904,7 @@ Rectangle {
                     : btn.selected ? theme.primaryContainerFg : (mouse.containsMouse ? theme.textMain : theme.textMuted)
             }
             Image {
-                visible: theme.iconSource !== "phosphor" && btn.systemIcon.length > 0
+                visible: theme.iconSource !== "phosphor" && btn.systemIcon.length > 0 && !btn.showBroom
                 anchors.centerIn: parent
                 source: visible ? window.systemIcon(btn.systemIcon) : ""
                 width: 20
@@ -885,7 +919,7 @@ Rectangle {
             anchors.left: iconBox.right
             anchors.leftMargin: 6
             anchors.right: parent.right
-            anchors.rightMargin: !btn.showLabel ? 16 : btn.canEmpty ? cleanButton.width + 18 : 24
+            anchors.rightMargin: !btn.showLabel ? 16 : 24
             anchors.verticalCenter: parent.verticalCenter
             visible: opacity > 0.01
             opacity: btn.showLabel ? (btn.dimmed ? 0.5 : 1.0) : 0.0
@@ -897,8 +931,8 @@ Rectangle {
             }
             Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 160 } }
             Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-            text: btn.label
-            color: btn.selected ? theme.primaryContainerFg : (mouse.containsMouse ? theme.textMain : theme.textMuted)
+            text: btn.armed ? qsTr("Empty?") : btn.label
+            color: btn.armed ? theme.danger : btn.selected ? theme.primaryContainerFg : (mouse.containsMouse ? theme.textMain : theme.textMuted)
             font.pixelSize: theme.fs(13)
             font.bold: btn.selected
             font.weight: theme.fw(btn.selected)
@@ -932,96 +966,25 @@ Rectangle {
                     tooltip.show(btn, btn.label);
             }
             onExited: tooltip.hide(btn)
+            onPositionChanged: {
+                if (!btn.canEmpty)
+                    return;
+                if (btn.overBroom)
+                    tooltip.show(btn, btn.broomTip);
+                else
+                    tooltip.hide(btn);
+            }
             onClicked: function(m) {
                 if (m.button === Qt.RightButton) {
                     var p = mapToItem(window.contentItem, m.x, m.y);
                     btn.menuRequested(p.x, p.y);
                 } else if (m.button === Qt.MiddleButton) {
                     btn.middleClicked();
+                } else if (btn.canEmpty && m.x >= iconBox.x && m.x <= iconBox.x + iconBox.width) {
+                    btn.pressEmpty();
+                    tooltip.show(btn, btn.broomTip);
                 } else {
                     btn.clicked();
-                }
-            }
-        }
-
-        // Above the row's MouseArea, so it takes its own clicks.
-        Rectangle {
-            id: cleanButton
-            readonly property bool hovered: cleanMouse.containsMouse
-            readonly property color fg: btn.armed ? theme.onColor(theme.danger)
-                : hovered ? theme.danger : theme.textMain
-
-            visible: btn.canEmpty
-            anchors.right: parent.right
-            anchors.rightMargin: 16
-            anchors.verticalCenter: parent.verticalCenter
-            width: btn.armed ? Math.min(104, confirmRow.implicitWidth + 20) : 32
-            height: 32
-            radius: cleanMouse.pressed ? theme.scaledRadius(8) : theme.pillRadius(width, height)
-            color: btn.armed ? theme.danger : hovered ? theme.dangerContainer : theme.surfaceContainerHighest
-            border.width: nativeBridge.keyboardNav && activeFocus ? 2 : 0
-            border.color: btn.armed ? theme.textMain : theme.primary
-            clip: true
-
-            Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-            Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-
-            activeFocusOnTab: btn.canEmpty
-            onActiveFocusChanged: {
-                if (activeFocus) {
-                    rail.focusedButton = cleanButton;
-                } else {
-                    if (rail.focusedButton === cleanButton)
-                        rail.focusedButton = null;
-                    btn.armed = false;
-                }
-            }
-            Keys.onReturnPressed: btn.pressEmpty()
-            Keys.onEnterPressed: btn.pressEmpty()
-            Keys.onSpacePressed: btn.pressEmpty()
-            Keys.onEscapePressed: function(event) {
-                event.accepted = btn.armed;
-                btn.armed = false;
-            }
-            Accessible.role: Accessible.Button
-            Accessible.name: btn.armed ? qsTr("Confirm emptying the trash") : qsTr("Empty Trash")
-            Accessible.onPressAction: btn.pressEmpty()
-
-            Row {
-                id: confirmRow
-                anchors.centerIn: parent
-                spacing: 6
-                LoafIcon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: !btn.armed
-                    name: "broom"
-                    size: 16
-                    color: cleanButton.fg
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: btn.armed
-                    width: Math.min(implicitWidth, 62)
-                    elide: Text.ElideRight
-                    text: qsTr("Empty?")
-                    color: cleanButton.fg
-                    font.pixelSize: theme.fs(12)
-                    font.bold: true
-                    font.family: theme.fontFamily
-                }
-            }
-
-            MouseArea {
-                id: cleanMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onEntered: tooltip.show(cleanButton, btn.armed ? qsTr("Press again to delete everything for good") : qsTr("Empty Trash"))
-                onExited: tooltip.hide(cleanButton)
-                onClicked: {
-                    btn.pressEmpty();
-                    tooltip.show(cleanButton, btn.armed ? qsTr("Press again to delete everything for good") : qsTr("Empty Trash"));
                 }
             }
         }

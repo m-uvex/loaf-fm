@@ -23,9 +23,6 @@ Item {
     property bool closing: false
     property bool showHeader: true
     // Shows the per-pane close button while the split view is open.
-    property bool showCloseButton: false
-    signal closeRequested()
-    readonly property bool scrollsSideways: paneEngine.view_mode === "list" && listView.contentWidth > listView.width + 1
     // Portal picker behavior: folders navigate, files are handed to the
     // picker through filePicked, and selection stays single when the
     // requesting app did not ask for multiple files.
@@ -1064,10 +1061,7 @@ Item {
         return paneEngine.location_kind === "dir" || (paneEngine.location_kind === "mtp" && !paneEngine.read_only) ? paneEngine.current_path : "";
     }
 
-    // Per-pane icon size. Seeded from the app-wide default once the pane is
-    // built, then kept independent so the two split panes can differ.
-    property int paneZoomIndex: theme.zoomIndex
-    property real animZoom: theme.zoomAt(pane.paneZoomIndex)
+    property real animZoom: theme.zoom
     Behavior on animZoom { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
     readonly property real zoom: animZoom
     // Only the icon follows the zoom: the padding and the two-line name keep
@@ -1086,7 +1080,7 @@ Item {
     readonly property int discWidth: Math.round(140 * Math.sqrt(zoom))
     // Thumbnails are requested for the zoom being animated to, not every
     // step of the spring, so a zoom change loads each one once.
-    readonly property int thumbBox: Math.round(46 * theme.zoomAt(pane.paneZoomIndex))
+    readonly property int thumbBox: Math.round(46 * theme.zoom)
 
     ParallelAnimation {
         id: enterAnim
@@ -1098,6 +1092,7 @@ Item {
     PinchHandler {
         target: null
         enabled: theme.gesturePinch === "zoom" && !pane.pickerMode
+            && !(window.quickLook && window.quickLook.visible)
         property real last: 1
         onActiveChanged: last = 1
         onActiveScaleChanged: {
@@ -3707,19 +3702,11 @@ Item {
                     activeCat = "All";
                 }
 
-                TextField {
+                LoafTextField {
                     Layout.fillWidth: true
                     placeholderText: qsTr("Search attributes (e.g. ISO, Camera ID, Duration)…")
                     text: columnPickerDialog.filterText
                     onTextChanged: columnPickerDialog.filterText = text
-                    color: theme.textMain
-                    placeholderTextColor: theme.textMuted
-                    background: Rectangle {
-                        radius: theme.radiusM
-                        color: theme.surfaceContainer
-                        border.width: 1
-                        border.color: theme.outlineAlpha(theme.outlineVariant)
-                    }
                 }
 
                 Flow {
@@ -3811,17 +3798,5 @@ Item {
         }
         Connections { target: columnPickerDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { columnPickerUnload.restart(); } }
         Timer { id: columnPickerUnload; interval: 1500; onTriggered: if (columnPickerDialogLoader.item && !columnPickerDialogLoader.item.visible) columnPickerDialogLoader.active = false }
-    }
-
-    TopIconButton {
-        anchors.top: parent.top
-        anchors.right: parent.right
-        anchors.margins: 10
-        z: 20
-        visible: pane.showCloseButton
-        small: true
-        iconName: "x"
-        accessibleName: qsTr("Close this pane")
-        onClicked: pane.closeRequested()
     }
 }

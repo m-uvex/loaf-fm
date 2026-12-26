@@ -738,21 +738,12 @@ Window {
                         }
 
                     }
-                    LoafIcon {
-                        name: "x"
-                        size: 14
-                        color: theme.textMuted
+                    TopIconButton {
                         visible: searchField.text.length > 0
-                        opacity: searchClearMouse.containsMouse ? 1.0 : 0.6
-
-                        MouseArea {
-                            id: searchClearMouse
-                            anchors.fill: parent
-                            anchors.margins: -6
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: clearSearch()
-                        }
+                        iconName: "x"
+                        small: true
+                        accessibleName: qsTr("Clear search")
+                        onClicked: clearSearch()
                     }
                 }
             }

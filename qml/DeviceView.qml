@@ -35,15 +35,6 @@ Item {
     readonly property var recent: deviceView.content ? deviceView.content.recent : []
     readonly property bool canSend: deviceView.online && (deviceView.drive.routes || []).length > 0
 
-    readonly property string kindName: {
-        switch (deviceView.drive.icon) {
-        case "device-tablet": return qsTr("Tablet");
-        case "laptop": return qsTr("Computer");
-        case "television": return qsTr("TV");
-        default: return qsTr("Phone");
-        }
-    }
-
     function reload(withContent) {
         if (deviceView.deviceKey.length === 0)
             return;
@@ -551,21 +542,6 @@ Item {
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                     }
-                    Text {
-                        text: {
-                            var parts = [deviceView.kindName, deviceView.stateName(deviceView.deviceState)];
-                            var total = 0, used = 0;
-                            deviceView.storages.forEach(function(s) { total += s.total; used += s.used; });
-                            if (total > 0 && deviceFlick.width >= 640)
-                                parts.push(qsTr("%1 free of %2").arg(theme.formatBytes(total - used)).arg(theme.formatBytes(total)));
-                            return parts.join("  ·  ");
-                        }
-                        color: theme.textMuted
-                        font.pixelSize: theme.fs(14)
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                    }
-
                     Flow {
                         Layout.fillWidth: true
                         Layout.topMargin: 6

@@ -351,7 +351,7 @@ Item {
                 visible: anchors.bottomMargin > -60
                 enabled: root.cropping
                 Behavior on anchors.bottomMargin { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                LoafButton { text: qsTr("Cancel"); variant: "tonal"; onClicked: root.cancelCrop() }
+                LoafButton { text: qsTr("Cancel"); variant: "text"; onClicked: root.cancelCrop() }
                 LoafButton { text: qsTr("Crop"); icon: "crop"; variant: "filled"; onClicked: root.applyCrop() }
             }
         }

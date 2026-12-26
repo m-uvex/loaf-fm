@@ -6,6 +6,7 @@ import app.loaf
 
 ColumnLayout {
     id: root
+    signal logoClicked()
 
     property string searchQuery: ""
 
@@ -276,6 +277,12 @@ ColumnLayout {
                         size: Math.round(parent.width * 0.52)
                         color: theme.primaryContainerFg
                     }
+
+                    // Five quick clicks reveal Dev Options.
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.logoClicked()
+                    }
                 }
 
                 ColumnLayout {
@@ -415,7 +422,7 @@ ColumnLayout {
 
             LoafSwitch {
                 checked: typeof core !== "undefined" && core ? core.get_setting("autoUpdate") !== "false" : true
-                onToggled: if (typeof core !== "undefined" && core) core.set_setting("autoUpdate", checked ? "true" : "false")
+                onToggled: function(checked) { if (typeof core !== "undefined" && core) core.set_setting("autoUpdate", checked ? "true" : "false") }
             }
         }
 
@@ -428,7 +435,7 @@ ColumnLayout {
 
             LoafSwitch {
                 checked: root.updateStatus.channel === "nightly"
-                onToggled: {
+                onToggled: function(checked) {
                     core.set_setting("updateChannel", checked ? "nightly" : "stable");
                     root.checkForUpdates(false);
                 }
