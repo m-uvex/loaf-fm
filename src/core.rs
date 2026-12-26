@@ -848,7 +848,7 @@ enum UndoAction {
 
 #[derive(Clone)]
 struct UndoEntry {
-    label: String,
+    label: Message,
     action: UndoAction,
 }
 
@@ -1512,12 +1512,12 @@ impl qobject::LoafCore {
         let u = self
             .undo_stack
             .last()
-            .map(|e| e.label.clone())
+            .map(|e| e.label.to_string())
             .unwrap_or_default();
         let r = self
             .redo_stack
             .last()
-            .map(|e| e.label.clone())
+            .map(|e| e.label.to_string())
             .unwrap_or_default();
         let (cu, cr) = (!self.undo_stack.is_empty(), !self.redo_stack.is_empty());
         self.as_mut().set_can_undo(cu);
@@ -4175,7 +4175,7 @@ impl qobject::LoafCore {
             });
             if n > 0 {
                 o.undo = Some(UndoEntry {
-                    label: Message::key(MessageKey::UndoTrash).to_string(),
+                    label: Message::key(MessageKey::UndoTrash),
                     action: UndoAction::Trash(done),
                 });
             }
@@ -4440,7 +4440,7 @@ impl qobject::LoafCore {
                                 .to_string(),
                         );
                         o.undo = Some(UndoEntry {
-                            label: Message::key(MessageKey::UndoCompress).to_string(),
+                            label: Message::key(MessageKey::UndoCompress),
                             action: UndoAction::Create(vec![target.clone()]),
                         });
                         o.result = serde_json::json!({"created": [target.to_string_lossy()]});
@@ -4604,7 +4604,7 @@ impl qobject::LoafCore {
             .edit_archive(archive.clone(), Some(request), move |stop| {
                 let names = crate::zipedit::add(&archive, &inner, &items, &pass, stop)?;
                 Ok(Some(UndoEntry {
-                    label: Message::key(MessageKey::UndoArchiveAdd).to_string(),
+                    label: Message::key(MessageKey::UndoArchiveAdd),
                     action: UndoAction::ZipAdd {
                         archive,
                         dir: inner,
@@ -4646,7 +4646,7 @@ impl qobject::LoafCore {
         self.edit_archive(archive.clone(), None, move |stop| {
             let to = crate::zipedit::rename(&archive, &member, &name, stop)?;
             Ok(Some(UndoEntry {
-                label: Message::key(MessageKey::UndoArchiveRename).to_string(),
+                label: Message::key(MessageKey::UndoArchiveRename),
                 action: UndoAction::ZipRename {
                     archive,
                     from: member,
@@ -4683,7 +4683,7 @@ impl qobject::LoafCore {
                     };
                     o.result = serde_json::json!({"created": created.iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>()});
                     if !created.is_empty() {
-                        o.undo = Some(UndoEntry { label: Message::key(MessageKey::UndoExtract).to_string(), action: UndoAction::Create(created) });
+                        o.undo = Some(UndoEntry { label: Message::key(MessageKey::UndoExtract), action: UndoAction::Create(created) });
                     }
                     o
                 }
@@ -4753,7 +4753,7 @@ impl qobject::LoafCore {
                     };
                     o.result = serde_json::json!({"created": created.iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>()});
                     let action = repack.or_else(|| (!created.is_empty()).then_some(UndoAction::Create(created)));
-                    o.undo = action.map(|action| UndoEntry { label: Message::key(MessageKey::UndoExtract).to_string(), action });
+                    o.undo = action.map(|action| UndoEntry { label: Message::key(MessageKey::UndoExtract), action });
                     o
                 }
                 Err(ArchiveError::NeedPassword) => {
@@ -4839,9 +4839,9 @@ impl qobject::LoafCore {
             Ok(()) => {
                 self.as_mut().record_undo(UndoEntry {
                     label: if is_dir {
-                        Message::key(MessageKey::UndoNewFolder).to_string()
+                        Message::key(MessageKey::UndoNewFolder)
                     } else {
-                        Message::key(MessageKey::UndoNewFile).to_string()
+                        Message::key(MessageKey::UndoNewFile)
                     },
                     action: UndoAction::Create(vec![target.clone()]),
                 });
@@ -4883,7 +4883,7 @@ impl qobject::LoafCore {
                     .open(&target)
                     .and_then(|f| f.set_modified(std::time::SystemTime::now()));
                 self.as_mut().record_undo(UndoEntry {
-                    label: Message::key(MessageKey::UndoNewDocument).to_string(),
+                    label: Message::key(MessageKey::UndoNewDocument),
                     action: UndoAction::Create(vec![target.clone()]),
                 });
                 q(&target.to_string_lossy())
@@ -4957,7 +4957,7 @@ impl qobject::LoafCore {
                 }
                 crate::custom_icons::moved(&from.to_string_lossy(), &to.to_string_lossy());
                 self.as_mut().record_undo(UndoEntry {
-                    label: Message::key(MessageKey::UndoRename).to_string(),
+                    label: Message::key(MessageKey::UndoRename),
                     action: UndoAction::Rename(vec![(from, to)]),
                 });
                 QString::default()
@@ -4998,7 +4998,7 @@ impl qobject::LoafCore {
                 if !pairs.is_empty() {
                     let n = pairs.len();
                     self.as_mut().record_undo(UndoEntry {
-                        label: Message::key(MessageKey::UndoRename).to_string(),
+                        label: Message::key(MessageKey::UndoRename),
                         action: UndoAction::Rename(pairs),
                     });
                     self.as_mut().notify(
@@ -5050,7 +5050,7 @@ impl qobject::LoafCore {
                 MessageKey::NotifyRedoFailed,
             )
         };
-        let doing = Message::key(doing_key).text(label.clone()).to_string();
+        let doing = Message::key(doing_key).nested(label.clone()).to_string();
         self.spawn_op(kind, doing, move |op| {
             let p = if is_undo {
                 invert(&entry.action, op)
@@ -5058,10 +5058,10 @@ impl qobject::LoafCore {
                 replay(&entry.action, op)
             };
             let mut o = match &p.error {
-                None => Outcome::ok(Message::key(done_key).text(label.clone()).to_string()),
+                None => Outcome::ok(Message::key(done_key).nested(label.clone()).to_string()),
                 Some(e) => Outcome::err(
                     Message::key(fail_key)
-                        .text(label.clone())
+                        .nested(label.clone())
                         .text(e.clone())
                         .to_string(),
                 ),
@@ -5725,7 +5725,7 @@ fn moved_outcome(target: &Path, items: Vec<PathBuf>, result: Result<(), ArchiveE
             o.undo = stamp(target)
                 .filter(|_| !items.is_empty())
                 .map(|stamp| UndoEntry {
-                    label: Message::key(MessageKey::UndoCompress).to_string(),
+                    label: Message::key(MessageKey::UndoCompress),
                     action: UndoAction::Zipped {
                         archive: target.to_path_buf(),
                         stamp,
@@ -6025,9 +6025,9 @@ fn transfer_undo(mode: &str, pairs: Vec<(PathBuf, PathBuf)>) -> Option<UndoEntry
         _ => UndoAction::Copy(pairs),
     };
     let label = match mode {
-        "move" => Message::key(MessageKey::UndoMove).to_string(),
-        "link" => Message::key(MessageKey::UndoLink).to_string(),
-        _ => Message::key(MessageKey::UndoCopy).to_string(),
+        "move" => Message::key(MessageKey::UndoMove),
+        "link" => Message::key(MessageKey::UndoLink),
+        _ => Message::key(MessageKey::UndoCopy),
     };
     Some(UndoEntry { label, action })
 }
