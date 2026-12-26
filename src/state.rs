@@ -211,6 +211,7 @@ pub const ADMIN_SETTINGS_ALLOWLIST: &[&str] = &[
     "showTooltips",
     "showThumbnails",
     "thumbnailShape",
+    "showExtensions",
     "scrollStrength",
     "zoomIndex",
     "listColumnWidths",

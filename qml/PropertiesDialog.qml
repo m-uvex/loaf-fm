@@ -264,7 +264,7 @@ LoafDialog {
                     color: theme.textMain
                     font.pixelSize: theme.fs(13)
                     font.family: infoRow.mono ? theme.monoFont : Qt.application.font.family
-                    wrapMode: Text.WrapAnywhere
+                    wrapMode: TextEdit.Wrap
                     textFormat: Text.PlainText
                     readOnly: true
                     selectByMouse: true
@@ -687,7 +687,7 @@ LoafDialog {
                                 text: dlg.info.parent || ""
                                 color: theme.textMain
                                 font.pixelSize: theme.fs(13)
-                                wrapMode: Text.WrapAnywhere
+                                wrapMode: TextEdit.Wrap
                                 readOnly: true
                                 selectByMouse: true
                                 selectionColor: theme.primary

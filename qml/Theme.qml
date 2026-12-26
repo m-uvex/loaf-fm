@@ -1,4 +1,5 @@
 import QtQuick
+import M3Shapes
 
 Item {
     id: theme
@@ -54,6 +55,51 @@ Item {
     property bool showStatusDots: true
     // "square": thumbnails cropped to the icon box; "original": their own aspect ratio.
     property string thumbnailShape: "square"
+    readonly property var thumbnailShapes: ["square", "original", "circle", "arch", "cookie", "sunny", "clover", "random"]
+    readonly property var thumbnailMasks: ({
+        circle: MaterialShape.Circle,
+        arch: MaterialShape.Arch,
+        cookie: MaterialShape.Cookie9Sided,
+        sunny: MaterialShape.Sunny,
+        clover: MaterialShape.Clover4Leaf
+    })
+    // Random draws only from shapes that leave most of a photo visible.
+    readonly property var randomMasks: [
+        MaterialShape.Circle, MaterialShape.Square, MaterialShape.Slanted, MaterialShape.Arch,
+        MaterialShape.Cookie4Sided, MaterialShape.Cookie6Sided, MaterialShape.Cookie7Sided,
+        MaterialShape.Cookie9Sided, MaterialShape.Cookie12Sided, MaterialShape.Sunny, MaterialShape.Clover4Leaf
+    ]
+    property bool showExtensions: false
+
+    // MaterialShape for the thumbnail of `path`, or -1 for a plain rectangle.
+    function thumbnailMask(path) {
+        if (thumbnailShape === "random") {
+            // Hashed from the path so a file keeps its shape between visits.
+            var hash = 0;
+            for (var i = 0; i < path.length; ++i)
+                hash = (Math.imul(hash, 31) + path.charCodeAt(i)) | 0;
+            return randomMasks[(hash >>> 0) % randomMasks.length];
+        }
+        var mask = thumbnailMasks[thumbnailShape];
+        return mask === undefined ? -1 : mask;
+    }
+
+    // Flags after the id of an image://thumb/ URL.
+    function thumbnailSuffix(path, cover) {
+        var mask = thumbnailMask(path);
+        if (mask >= 0)
+            return "/cover/shape-" + mask;
+        return (cover ? "/cover" : "") + "/round";
+    }
+
+    // Name as listed. Dot files keep theirs, and a tail that is all digits or
+    // has spaces is part of the name rather than an extension.
+    function displayName(name, isDir) {
+        if (showExtensions || isDir)
+            return name;
+        var match = /^(.+?)(\.tar)?\.(?=[0-9]*[A-Za-z_~])[A-Za-z0-9_~-]{1,10}$/.exec(name);
+        return match && match[1] !== "." ? match[1] : name;
+    }
     // Per-filetype icon overrides: category -> "thumbnail" or a JSON icon spec.
     property string fileTypeIcons: "{}"
     property bool showExperimentalIcons: false
@@ -2651,7 +2697,9 @@ Item {
         value = readSetting("showThumbnails");
         if (value.length > 0) showThumbnails = (value === "true");
         value = readSetting("thumbnailShape");
-        if (value === "square" || value === "original") thumbnailShape = value;
+        if (thumbnailShapes.indexOf(value) >= 0) thumbnailShape = value;
+        value = readSetting("showExtensions");
+        if (value.length > 0) showExtensions = (value === "true");
         value = readSetting("fileTypeIcons");
         if (value.length > 0) fileTypeIcons = value;
         value = readSetting("showExperimentalIcons");
@@ -2969,6 +3017,7 @@ Item {
     onShowThumbnailsChanged: writeSetting("showThumbnails", showThumbnails)
     onShowStatusDotsChanged: writeSetting("showStatusDots", showStatusDots)
     onThumbnailShapeChanged: writeSetting("thumbnailShape", thumbnailShape)
+    onShowExtensionsChanged: writeSetting("showExtensions", showExtensions)
     onFileTypeIconsChanged: writeSetting("fileTypeIcons", fileTypeIcons)
     onShowExperimentalIconsChanged: writeSetting("showExperimentalIcons", showExperimentalIcons)
     onShowAdvancedArchivesChanged: writeSetting("showAdvancedArchives", showAdvancedArchives)
