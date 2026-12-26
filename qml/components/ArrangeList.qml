@@ -288,7 +288,7 @@ ColumnLayout {
                         visible: delegate.modelData.hideable !== false
                         icon: delegate.shown ? "eye" : "eye-slash"
                         variant: "text"
-                        Accessible.name: delegate.shown ? qsTr("Hide %1").arg(delegate.modelData.label || "")
+                        accessibleName: delegate.shown ? qsTr("Hide %1").arg(delegate.modelData.label || "")
                                                         : qsTr("Show %1").arg(delegate.modelData.label || "")
                         onClicked: list.toggled(delegate.modelData.key, !delegate.shown, delegate.modelData.group || "")
                     }

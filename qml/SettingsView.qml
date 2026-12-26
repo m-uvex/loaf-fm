@@ -316,6 +316,13 @@ Item {
                         readonly property bool isCurrent: modelData.index === settingsView.activeTab
                         readonly property bool isHovered: tabMouse.containsMouse && settingsView.hoveredTab === modelData.id
                         readonly property int tabMatches: settingsView.getTabMatchCount(modelData.id)
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: modelData.name
+                        Accessible.onPressAction: settingsView.activeTab = modelData.index
+                        Keys.onReturnPressed: settingsView.activeTab = modelData.index
+                        Keys.onEnterPressed: settingsView.activeTab = modelData.index
+                        Keys.onSpacePressed: settingsView.activeTab = modelData.index
 
 
                         Rectangle {
@@ -432,6 +439,13 @@ Item {
                     readonly property bool isCurrent: settingsView.activeTab === settingsView.aboutIndex
                     readonly property bool isHovered: aboutMouse.containsMouse && settingsView.hoveredTab === "about"
                     readonly property int aboutMatches: settingsView.getTabMatchCount("about")
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("About Loaf")
+                    Accessible.onPressAction: settingsView.activeTab = settingsView.aboutIndex
+                    Keys.onReturnPressed: settingsView.activeTab = settingsView.aboutIndex
+                    Keys.onEnterPressed: settingsView.activeTab = settingsView.aboutIndex
+                    Keys.onSpacePressed: settingsView.activeTab = settingsView.aboutIndex
 
 
                     Rectangle {

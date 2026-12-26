@@ -765,7 +765,7 @@ ColumnLayout {
                 visible: theme.menuOpacity >= 0
                 icon: "arrow-counter-clockwise"
                 variant: "text"
-                Accessible.name: qsTr("Follow panel backing opacity")
+                accessibleName: qsTr("Follow panel backing opacity")
                 onClicked: theme.menuOpacity = -1
             }
 

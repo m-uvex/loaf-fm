@@ -2792,6 +2792,12 @@ ApplicationWindow {
                             readonly property bool dropHover: crumbDrop.containsDrag && crumbDrop.path === crumbDelegate.modelData.path
                             Accessible.role: Accessible.Button
                             Accessible.name: crumbDelegate.modelData.name
+                            Accessible.onPressAction: {
+                                if (chip.isCurrent && !window.searchActive)
+                                    window.startEditingPath();
+                                else
+                                    engine.set_path(crumbDelegate.modelData.path);
+                            }
 
                             Rectangle {
                                 anchors.fill: parent
@@ -3390,6 +3396,12 @@ ApplicationWindow {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
+                    Accessible.role: Accessible.Button
+                    Accessible.name: window.emptyTrashArmed ? qsTr("Click again to confirm") : qsTr("Empty Trash")
+                    Accessible.onPressAction: window.confirmEmptyTrash(true)
+                    onEntered: if (window.width < 900 && typeof tooltip !== "undefined")
+                        tooltip.show(emptyTrashMouse, window.emptyTrashArmed ? qsTr("Click again to confirm") : qsTr("Empty Trash"))
+                    onExited: if (typeof tooltip !== "undefined") tooltip.hide(emptyTrashMouse)
                     onClicked: window.confirmEmptyTrash(true)
                 }
             }
@@ -3705,6 +3717,9 @@ ApplicationWindow {
                         readonly property bool current: !closing && index === window.currentTab
                         readonly property bool isSplit: current ? window.splitView
                             : !!(tab && tab.split)
+                        Accessible.role: Accessible.Button
+                        Accessible.name: leftName + (isSplit ? " / " + rightName : "")
+                        Accessible.onPressAction: window.switchTab(tabDelegate.index)
 
                         readonly property string view: current ? window.activeView : (tab ? tab.view || "files" : "files")
                         readonly property string leftName: current

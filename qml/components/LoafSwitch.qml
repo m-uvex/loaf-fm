@@ -129,7 +129,21 @@ Item {
         }
     }
 
+    // Switches inside a SettingRow carry that row's title as their
+    // accessible name instead of being announced as an unnamed checkbox.
+    readonly property string rowTitle: {
+        var p = root.parent;
+        while (p) {
+            if (p.title !== undefined && p.subtitle !== undefined)
+                return String(p.title);
+            p = p.parent;
+        }
+        return "";
+    }
+
     Accessible.role: Accessible.CheckBox
-    Accessible.name: root.label
+    Accessible.name: root.label.length > 0 ? root.label : root.rowTitle
     Accessible.description: root.checked ? qsTr("On") : qsTr("Off")
+    Accessible.checked: root.checked
+    Accessible.onPressAction: root.toggle()
 }

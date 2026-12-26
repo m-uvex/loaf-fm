@@ -428,7 +428,6 @@ Item {
                 : (root.probe.error || "")
 
             ToolGroup {
-                alwaysTips: true
                 TopIconButton { iconName: "arrow-counter-clockwise"; accessibleName: qsTr("Undo (Ctrl+Z)"); enabled: root.undoStack.length > 0; onClicked: root.undo() }
                 TopIconButton { iconName: "arrow-clockwise"; accessibleName: qsTr("Redo (Ctrl+Shift+Z)"); enabled: root.redoStack.length > 0; onClicked: root.redo() }
             }
@@ -437,7 +436,6 @@ Item {
                 text: qsTr("Reset")
                 variant: "text"
                 tooltipText: qsTr("Remove All Edits")
-                alwaysTip: true
                 onClicked: root.askReset()
             }
             LoafButton {
@@ -445,7 +443,6 @@ Item {
                 icon: "export"
                 variant: root.dirty ? "filled" : "tonal"
                 enabled: root.dirty && !!root.probe.can_export && root.clips.length > 0
-                alwaysTip: true
                 tooltipText: root.probe.can_export ? qsTr("Save the edit as a new file next to this one")
                     : qsTr("Install ffmpeg to export edits")
                 onClicked: root.exportTo(core.video_export_name(root.path))
@@ -556,7 +553,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onEntered: tooltip.show(playButton, playButton.Accessible.name + " (Space)", true)
+                    onEntered: tooltip.show(playButton, playButton.Accessible.name + " (Space)")
                     onExited: tooltip.hide(playButton)
                     onClicked: root.togglePlay()
                 }
@@ -570,7 +567,6 @@ Item {
             Item { Layout.fillWidth: true }
 
             ToolGroup {
-                alwaysTips: true
                 TopIconButton { iconName: "scissors"; accessibleName: qsTr("Split at Playhead (Ctrl+B)"); enabled: root.clips.length > 0; onClicked: root.split() }
                 TopIconButton { iconName: "arrow-line-left"; accessibleName: qsTr("Delete Left of Playhead (Q)"); enabled: root.clips.length > 0; onClicked: root.cutToPlayhead(true) }
                 TopIconButton { iconName: "arrow-line-right"; accessibleName: qsTr("Delete Right of Playhead (W)"); enabled: root.clips.length > 0; onClicked: root.cutToPlayhead(false) }
@@ -578,7 +574,6 @@ Item {
                 TopIconButton { iconName: "trash"; accessibleName: qsTr("Delete Clip (Del)"); enabled: root.target >= 0; onClicked: root.removeClip(root.target) }
             }
             ToolGroup {
-                alwaysTips: true
                 TopIconButton {
                     iconName: "magnet"
                     opacity: timeline.snapping ? 1 : 0.45
@@ -588,7 +583,6 @@ Item {
             }
 
             ZoomGroup {
-                alwaysTips: true
                 zoom: root.total > 0 ? root.pxPerMs / Math.max(0.0001, (timeline.viewWidth - timeline.inset * 2) / root.total) : 1
                 onZoomOut: timeline.zoomBy(1 / 1.5)
                 onZoomIn: timeline.zoomBy(1.5)
@@ -625,7 +619,6 @@ Item {
 
             // Up to 200%; the preview plays up to 100%.
             ToolGroup {
-                alwaysTips: true
                 visible: root.probe.has_audio !== false
                 TopIconButton {
                     iconName: clipBar.clip.volume === 0 ? "speaker-x" : "speaker-high"
@@ -656,7 +649,6 @@ Item {
 
             // Doubling and halving are the same distance from normal speed.
             ToolGroup {
-                alwaysTips: true
                 TopIconButton {
                     iconName: "gauge"
                     accessibleName: qsTr("Normal Speed")
@@ -689,7 +681,6 @@ Item {
                 text: clipBar.clip.crop ? qsTr("Cropped") : qsTr("Crop")
                 icon: "crop"
                 variant: "tonal"
-                alwaysTip: true
                 tooltipText: qsTr("Crop Clip (C)")
                 visible: (root.probe.width || 0) > 0
                 onClicked: root.beginCrop(root.target)
@@ -698,7 +689,6 @@ Item {
                 visible: root.changed(clipBar.clip)
                 text: qsTr("Reset Clip")
                 variant: "text"
-                alwaysTip: true
                 tooltipText: qsTr("Back to Normal Volume, Speed and Size")
                 onClicked: root.resetClip(root.target)
             }

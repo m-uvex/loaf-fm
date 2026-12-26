@@ -102,7 +102,7 @@ Rectangle {
         LoafButton {
             icon: "x"
             variant: "text"
-            Accessible.name: qsTr("Dismiss")
+            accessibleName: qsTr("Dismiss")
             onClicked: toast.dismiss()
         }
     }

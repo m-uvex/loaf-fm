@@ -1269,6 +1269,12 @@ LoafPopup {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Close")
+                    Accessible.onPressAction: quickLook.close()
+                    onEntered: if (typeof tooltip !== "undefined")
+                        tooltip.show(closeMouse, qsTr("Close"))
+                    onExited: if (typeof tooltip !== "undefined") tooltip.hide(closeMouse)
                     onClicked: quickLook.close()
                 }
             }
@@ -1653,6 +1659,9 @@ LoafPopup {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
+                        Accessible.role: Accessible.Button
+                        Accessible.name: quickLook.playingNow ? qsTr("Pause") : qsTr("Play")
+                        Accessible.onPressAction: quickLook.togglePlayback()
                         onClicked: quickLook.togglePlayback()
                     }
 
@@ -1907,6 +1916,8 @@ LoafPopup {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
+                            Accessible.role: Accessible.Slider
+                            Accessible.name: qsTr("Seek")
                             onPressed: function(mouse) {
                                 seekBar.seeking = true;
                                 seekBar.hoverBucket = -1;
@@ -2013,6 +2024,8 @@ LoafPopup {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
+                                    Accessible.role: Accessible.Slider
+                                    Accessible.name: qsTr("Volume")
                                     function setVolume(mouseX) {
                                         var track = volumeTrack;
                                         var localX = mapToItem(track, mouseX, 0).x;
@@ -2062,6 +2075,14 @@ LoafPopup {
                                     hoverEnabled: true
                                     cursorShape: volumeArea.hasAudio ? Qt.PointingHandCursor : Qt.ArrowCursor
                                     enabled: volumeArea.hasAudio
+                                    readonly property string muteLabel: (audioOutput.muted || audioOutput.volume === 0)
+                                        ? qsTr("Unmute") : qsTr("Mute")
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: muteLabel
+                                    Accessible.onPressAction: if (volumeArea.hasAudio) muteMouse.clicked()
+                                    onEntered: if (volumeArea.hasAudio && typeof tooltip !== "undefined")
+                                        tooltip.show(muteMouse, muteMouse.muteLabel)
+                                    onExited: if (typeof tooltip !== "undefined") tooltip.hide(muteMouse)
                                     onClicked: {
                                         if (audioOutput.muted) {
                                             audioOutput.muted = false;
@@ -2399,6 +2420,9 @@ LoafPopup {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
+                        Accessible.role: Accessible.Button
+                        Accessible.name: entry.name || ""
+                        Accessible.onPressAction: quickLook.showFor(entry.path, 0)
                         onClicked: quickLook.showFor(entry.path, 0)
                     }
                 }

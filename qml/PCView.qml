@@ -1382,7 +1382,7 @@ Item {
                                             LoafButton {
                                                 icon: "eye-slash"
                                                 variant: "ghost"
-                                                Accessible.name: qsTr("Hide this server")
+                                                accessibleName: qsTr("Hide this server")
                                                 onClicked: core.ignore_smb_server(entry.server)
                                             }
                                         }

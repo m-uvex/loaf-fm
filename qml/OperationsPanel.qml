@@ -149,7 +149,7 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             Text { text: qsTr("Operations"); color: theme.textMain; font.pixelSize: theme.fs(13); font.bold: true; Layout.fillWidth: true }
-            LoafButton { icon: "caret-down"; variant: "text"; onClicked: panel.expanded = false; Accessible.name: qsTr("Collapse") }
+            LoafButton { icon: "caret-down"; variant: "text"; onClicked: panel.expanded = false; accessibleName: qsTr("Collapse operations") }
         }
 
         Repeater {
@@ -170,7 +170,7 @@ Item {
                     LoafButton {
                         icon: modelData.paused ? "play" : "pause"
                         variant: "text"
-                        Accessible.name: modelData.paused ? qsTr("Resume") : qsTr("Pause")
+                        accessibleName: modelData.paused ? qsTr("Resume operation") : qsTr("Pause operation")
                         onClicked: {
                             if (modelData.paused)
                                 core.resume_operation(modelData.id);
@@ -181,7 +181,7 @@ Item {
                     LoafButton {
                         icon: "x"
                         variant: "text"
-                        Accessible.name: qsTr("Cancel")
+                        accessibleName: qsTr("Cancel operation")
                         onClicked: core.cancel_operation(modelData.id)
                     }
                 }
