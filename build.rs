@@ -221,6 +221,7 @@ fn main() {
             .qml_file("qml/components/ArrangeList.qml")
             .qml_file("qml/components/MenuCatalog.qml")
             .qml_file("qml/components/LoafDialog.qml")
+            .qml_file("qml/components/LoafColorPicker.qml")
             .qml_file("qml/components/LoafTextPrompt.qml")
             .qml_file("qml/components/UsageBar.qml")
             .qml_file("qml/components/DiskUsageView.qml")

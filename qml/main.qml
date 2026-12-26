@@ -6100,8 +6100,10 @@ ApplicationWindow {
         dialogWidth: Math.max(280, Math.min(560, window.width - 32))
 
         SidebarEditor {
+            id: customizeSidebarEditor
             onLeaving: customizePlaces.close()
         }
+        onClosed: customizeSidebarEditor.resetTrashConfirm()
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }

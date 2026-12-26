@@ -16,6 +16,41 @@ ColumnLayout {
     property var places: []
     property var drives: []
 
+    // "Empty Trash" needs two clicks: the first arms it for a few seconds.
+    property bool trashArmed: false
+    readonly property bool trashEmpty: typeof core !== "undefined" && core && core.trash_empty
+
+    function resetTrashConfirm() {
+        trashArmed = false;
+        trashConfirmTimer.stop();
+    }
+
+    function clickEmptyTrash() {
+        if (trashEmpty || typeof core === "undefined" || !core)
+            return;
+        if (trashArmed) {
+            resetTrashConfirm();
+            core.empty_trash();
+            return;
+        }
+        trashArmed = true;
+        trashConfirmTimer.restart();
+    }
+
+    onLeaving: resetTrashConfirm()
+    onVisibleChanged: if (!visible) resetTrashConfirm()
+
+    Timer {
+        id: trashConfirmTimer
+        interval: 4000
+        onTriggered: editor.resetTrashConfirm()
+    }
+
+    Connections {
+        target: core
+        function onTrash_emptyChanged() { if (core.trash_empty) editor.resetTrashConfirm(); }
+    }
+
     function reload() {
         places = JSON.parse(core.all_places_json() || "[]");
         try { drives = JSON.parse(core.drives_json || "[]"); } catch (e) { drives = []; }
@@ -188,6 +223,53 @@ ColumnLayout {
         label: qsTr("Hide Trash when empty (shows when dragging)")
         checked: theme.hideTrashWhenEmpty
         onToggled: function(c) { theme.hideTrashWhenEmpty = c; }
+    }
+
+    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 12
+        Layout.topMargin: 4
+        Layout.bottomMargin: 4
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            spacing: 2
+
+            Text {
+                text: qsTr("Empty Trash")
+                color: editor.trashArmed ? theme.danger : theme.textMain
+                font.pixelSize: theme.fs(13)
+                font.bold: true
+                font.weight: theme.fw(true)
+                font.family: theme.fontFamily
+                Layout.fillWidth: true
+            }
+
+            Text {
+                text: editor.trashArmed ? qsTr("Click again to permanently delete everything in Trash")
+                    : editor.trashEmpty ? qsTr("Trash is already empty")
+                    : qsTr("Permanently delete everything in Trash")
+                color: editor.trashArmed ? theme.danger : theme.textMuted
+                font.pixelSize: theme.fs(11)
+                font.weight: theme.fontWeight
+                font.family: theme.fontFamily
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+            }
+        }
+
+        LoafButton {
+            id: emptyTrashButton
+            text: editor.trashArmed ? qsTr("Confirm empty trash") : qsTr("Empty Trash")
+            icon: editor.trashArmed ? "warning" : "trash"
+            variant: editor.trashArmed ? "danger" : "outlined"
+            enabled: !editor.trashEmpty
+            onClicked: editor.clickEmptyTrash()
+        }
     }
 
     RowLayout {
