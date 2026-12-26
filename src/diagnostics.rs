@@ -33,7 +33,9 @@ fn env_map(vars: &[(String, String)]) -> Map<String, Value> {
         if value.is_empty() {
             continue;
         }
-        if (key.starts_with("LOAF_") || TRACKED_ENV.contains(&key.as_str())) && !keys.contains(&key.as_str()) {
+        if (key.starts_with("LOAF_") || TRACKED_ENV.contains(&key.as_str()))
+            && !keys.contains(&key.as_str())
+        {
             keys.push(key.as_str());
         }
     }
@@ -82,10 +84,17 @@ mod tests {
         let doc: Value = serde_json::from_str(&diagnostics_json_from(&vars)).unwrap();
         let env = doc["env"].as_object().unwrap();
         assert_eq!(env.get("LOAF_VERBOSE").and_then(|v| v.as_str()), Some("1"));
-        assert_eq!(env.get("QT_QPA_PLATFORM").and_then(|v| v.as_str()), Some("wayland"));
+        assert_eq!(
+            env.get("QT_QPA_PLATFORM").and_then(|v| v.as_str()),
+            Some("wayland")
+        );
         assert!(!env.contains_key("SECRET_TOKEN"));
         assert!(!env.contains_key("WAYLAND_DISPLAY"));
-        assert!(doc["config_dir"].as_str().is_some_and(|p| p.ends_with("/loaf")));
-        assert!(doc["state_dir"].as_str().is_some_and(|p| p.ends_with("/loaf")));
+        assert!(doc["config_dir"]
+            .as_str()
+            .is_some_and(|p| p.ends_with("/loaf")));
+        assert!(doc["state_dir"]
+            .as_str()
+            .is_some_and(|p| p.ends_with("/loaf")));
     }
 }

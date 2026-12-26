@@ -393,7 +393,6 @@ ColumnLayout {
             font.pixelSize: theme.fs(11)
             font.family: theme.monoFont
             wrapMode: Text.NoWrap
-            selectByMouse: true
             textFormat: Text.PlainText
         }
     }

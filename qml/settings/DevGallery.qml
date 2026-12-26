@@ -89,7 +89,7 @@ LoafDialog {
             }
             Sample {
                 label: qsTr("Icon only")
-                LoafButton { icon: "gear-six"; accessibleName: qsTr("Settings"); iconOnly; variant: "filled" }
+                LoafButton { icon: "gear-six"; accessibleName: qsTr("Settings"); variant: "filled" }
             }
         }
 
@@ -227,10 +227,7 @@ LoafDialog {
                 LoafCard {
                     implicitWidth: 220
                     ColumnLayout {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.topMargin: 12
+                        Layout.fillWidth: true
                         spacing: 4
                         Text {
                             text: qsTr("Downloads")
