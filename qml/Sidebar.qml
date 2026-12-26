@@ -97,6 +97,12 @@ Rectangle {
             devices.push({ id: "divider:devices", kind: "section", sectionKey: "", name: "", plain: true });
         standardPlaces.splice.apply(standardPlaces, [pcIndex + 1, 0].concat(devices));
 
+        // Rows of a collapsed section stay in the model and fold to nothing,
+        // so opening and closing can animate. `owner` says which section.
+        function owned(rows, key) {
+            return rows.map(function(row) { return Object.assign({}, row, { owner: key }); });
+        }
+
         // Places
         if (!rail.pickerMode) {
             list.push({
@@ -108,9 +114,7 @@ Rectangle {
                 icon: "folder"
             });
         }
-        if (rail.pickerMode || !theme.isSectionCollapsed("places")) {
-            list = list.concat(standardPlaces);
-        }
+        list = list.concat(owned(standardPlaces, "places"));
 
         // Custom sections
         if (!rail.pickerMode && theme.sidebarCustomTabs && theme.sidebarCustomTabs.length > 0) {
@@ -127,21 +131,20 @@ Rectangle {
                     isCustom: true,
                     tabData: tab
                 });
-                if (!theme.isSectionCollapsed(tab.id)) {
-                    var tabItems = tab.items || [];
-                    for (var ti = 0; ti < tabItems.length; ++ti) {
-                        var itm = tabItems[ti];
-                        list.push({
-                            id: "custom_item:" + tab.id + ":" + itm.id,
-                            kind: "custom_place",
-                            name: itm.name,
-                            icon: itm.icon || "folder",
-                            system_icon: "folder-symbolic",
-                            path: itm.path,
-                            customTabId: tab.id,
-                            customItemId: itm.id
-                        });
-                    }
+                var tabItems = tab.items || [];
+                for (var ti = 0; ti < tabItems.length; ++ti) {
+                    var itm = tabItems[ti];
+                    list.push({
+                        id: "custom_item:" + tab.id + ":" + itm.id,
+                        kind: "custom_place",
+                        owner: tab.id,
+                        name: itm.name,
+                        icon: itm.icon || "folder",
+                        system_icon: "folder-symbolic",
+                        path: itm.path,
+                        customTabId: tab.id,
+                        customItemId: itm.id
+                    });
                 }
             }
         }
@@ -158,8 +161,7 @@ Rectangle {
                     icon: "hard-drives"
                 });
             }
-            if (rail.pickerMode || !theme.isSectionCollapsed("drives"))
-                list = list.concat(availableDrives);
+            list = list.concat(owned(availableDrives, "drives"));
         }
 
         var filteredNetwork = networkPlaces.filter(function(np) {
@@ -177,8 +179,7 @@ Rectangle {
                     icon: "network"
                 });
             }
-            if (rail.pickerMode || !theme.isSectionCollapsed("network"))
-                list = list.concat(filteredNetwork);
+            list = list.concat(owned(filteredNetwork, "network"));
         }
 
         // Drop section dividers with nothing under them (an open section
@@ -189,7 +190,7 @@ Rectangle {
             return !!next && next.kind !== "section";
         });
         var fp = newEntries.map(function(e) {
-            return (e.id || "") + "|" + (e.name || "") + "|" + (e.icon || "") + "|" + (e.path || "") + "|" + (e.drive ? (e.drive.is_mounted ? "1" : "0") : "") + "|" + (e.missing || false) + "|" + (e.connected || false);
+            return (e.id || "") + "|" + (e.name || "") + "|" + (e.icon || "") + "|" + (e.path || "") + "|" + (e.drive ? (e.drive.is_mounted ? "1" : "0") : "") + "|" + (e.missing || false) + "|" + (e.connected || false) + "|" + (e.icon_color || "") + "|" + (e.icon_weight || "") + "|" + (e.system_icon || "");
         }).join(";;;");
 
         if (fp === entriesFingerprint && cachedEntries.length === newEntries.length) {
@@ -227,6 +228,23 @@ Rectangle {
     }
 
     readonly property var entries: cachedEntries
+
+    // Picker mode has no section headers, so nothing there can be collapsed.
+    function isFolded(row) {
+        return !rail.pickerMode && !!row.owner && theme.isSectionCollapsed(row.owner);
+    }
+
+    // While sections fold, the highlight follows its row frame by frame
+    // instead of chasing it with its own animation.
+    property bool folding: false
+    Timer {
+        id: foldSettle
+        interval: theme.durationNormal + 50
+        onTriggered: {
+            rail.folding = false;
+            rail.updateHighlight();
+        }
+    }
 
     onPlacesChanged: { rebuildEntries(); Qt.callLater(updateHighlight); }
     onDrivesChanged: { rebuildEntries(); Qt.callLater(updateHighlight); }
@@ -282,12 +300,12 @@ Rectangle {
         y: targetY
 
         Behavior on y {
-            enabled: theme.animate && !placeList.moving && !placeList.flicking
+            enabled: theme.animate && !placeList.moving && !placeList.flicking && !rail.folding
             // OutBack NumberAnimation paces with the display refresh while keeping the overshoot bounce.
             NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
         }
         Behavior on height {
-            enabled: theme.animate && !placeList.moving && !placeList.flicking
+            enabled: theme.animate && !placeList.moving && !placeList.flicking && !rail.folding
             // Track height at display refresh without overflowing viewport clip during scroll.
             NumberAnimation { duration: theme.durationFast; easing.type: Easing.OutCubic }
         }
@@ -323,14 +341,18 @@ Rectangle {
         var filtered = placeList.model || [];
         for (var i = 0; i < filtered.length; ++i) {
             if (filtered[i].id === rail.activeId) {
+                if (rail.isFolded(filtered[i]))
+                    break;
                 var it = placeList.itemAtIndex(i);
                 if (it) {
                     // Measure the unscaled delegate and clamp to the viewport so pressed scaling or edge scroll keeps the highlight.
-                    var p = it.mapToItem(rail, 0, 0);
+                    // The row's gap sits above the button.
+                    var rowHeight = Math.min(44, it.height);
+                    var p = it.mapToItem(rail, 0, it.height - rowHeight);
                     var listTop = placeList.mapToItem(rail, 0, 0).y;
                     var listBottom = listTop + placeList.height;
                     var visibleTop = Math.max(p.y, listTop);
-                    var visibleBottom = Math.min(p.y + it.height, listBottom);
+                    var visibleBottom = Math.min(p.y + rowHeight, listBottom);
                     if (visibleBottom <= visibleTop) {
                         selectionHighlight.targetY = -100;
                         selectionHighlight.targetHeight = 44;
@@ -369,7 +391,14 @@ Rectangle {
         target: theme
         function onSidebarShowInternalDrivesChanged() { rail.rebuildEntries(); Qt.callLater(rail.updateHighlight); }
         function onSidebarHiddenDrivesChanged() { rail.rebuildEntries(); Qt.callLater(rail.updateHighlight); }
-        function onSidebarCollapsedSectionsChanged() { rail.rebuildEntries(); Qt.callLater(rail.updateHighlight); }
+        function onSidebarCollapsedSectionsChanged() {
+            if (theme.animate) {
+                rail.folding = true;
+                foldSettle.restart();
+            }
+            rail.rebuildEntries();
+            Qt.callLater(rail.updateHighlight);
+        }
         function onSidebarCustomTabsChanged() { rail.rebuildEntries(); Qt.callLater(rail.updateHighlight); }
     }
 
@@ -409,49 +438,57 @@ Rectangle {
                     width: 44
                     height: 44
 
-                    // Two marks that hand over to each other: no spinning, the
-                    // sidebar glyph fades out while the Loaf mark fades in.
-                    LoafIcon {
-                        anchors.centerIn: parent
+                    // Three marks hand over to each other: the sidebar glyph
+                    // while narrow, the Loaf mark while wide, and the panel
+                    // glyph while the wide header is hovered.
+                    HeaderMark {
                         name: "sidebar-simple"
-                        size: 20
                         color: theme.textMain
-                        opacity: rail.expanded ? 0.0 : 1.0
-                        scale: rail.expanded ? 0.65 : 1.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
-                        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        shown: !rail.expanded
                     }
-
-                    LoafIcon {
-                        anchors.centerIn: parent
-                        name: headerToggleItem.isHovered ? "sidebar" : "bread"
-                        size: 20
+                    HeaderMark {
+                        name: "bread"
                         color: theme.primary
-                        opacity: rail.expanded ? 1.0 : 0.0
-                        scale: rail.expanded ? (headerToggleItem.isHovered ? 1.10 : 1.0) : 0.65
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
-                        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        shown: rail.expanded && !headerToggleItem.isHovered
+                        hiddenTurn: -60
+                    }
+                    HeaderMark {
+                        name: "sidebar"
+                        color: theme.primary
+                        shown: rail.expanded && headerToggleItem.isHovered
+                        hiddenTurn: 60
                     }
                 }
 
-                Text {
-                    visible: opacity > 0.01
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
                     opacity: rail.expanded ? 1.0 : 0.0
+                    visible: opacity > 0.01
                     scale: rail.expanded ? 1.0 : 0.7
                     transformOrigin: Item.Left
                     transform: Translate {
                         x: rail.expanded ? 0 : -10
                         Behavior on x { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                     }
-                    text: headerToggleItem.isHovered ? qsTr("Collapse") : "Loaf"
-                    color: headerToggleItem.isHovered ? theme.primary : theme.textMain
-                    font.pixelSize: theme.fs(14)
-                    font.bold: !headerToggleItem.isHovered
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
                     Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180 } }
                     Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    clip: true
+
+                    // The name rolls up and away as the action rolls in.
+                    HeaderWord {
+                        text: "Loaf"
+                        color: theme.textMain
+                        font.bold: true
+                        shown: !headerToggleItem.isHovered
+                        hiddenOffset: -22
+                    }
+                    HeaderWord {
+                        text: qsTr("Collapse")
+                        color: theme.primary
+                        shown: headerToggleItem.isHovered
+                        hiddenOffset: 22
+                    }
                 }
             }
 
@@ -478,15 +515,20 @@ Rectangle {
             id: placeList
             Layout.fillWidth: true
             Layout.fillHeight: true
+            // The rows carry their own gap above them.
+            Layout.topMargin: -4
             clip: true
-            spacing: 4
             boundsBehavior: Flickable.StopAtBounds
             model: rail.entries
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded; width: 6 }
 
             onContentYChanged: Qt.callLater(rail.updateHighlight)
+            onContentHeightChanged: Qt.callLater(rail.updateHighlight)
             onCountChanged: Qt.callLater(rail.updateHighlight)
             Component.onCompleted: Qt.callLater(rail.updateHighlight)
+
+            // Every row has to exist for the highlight and for folding.
+            cacheBuffer: 4000
 
             delegate: Item {
                 id: entry
@@ -496,13 +538,26 @@ Rectangle {
                 readonly property bool isSection: modelData.kind === "section"
                 readonly property bool isDevice: modelData.kind === "device"
                 readonly property bool isCustomPlace: modelData.kind === "custom_place"
+                readonly property bool folded: rail.isFolded(modelData)
                 property alias button: entryButton
-                height: isSection ? 18 : 44
+
+                // 0 folded away, 1 open. The height includes the gap above the
+                // row, so a folded one leaves no space behind.
+                property real openness: folded ? 0 : 1
+                Behavior on openness { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic } }
+                height: (isSection ? 22 : 48) * openness
+                // Gone by half height, so no slivers of rows linger.
+                opacity: Math.max(0, openness * 2 - 1)
+                visible: openness > 0.001
+                // Only while moving, so a hovered row can still grow.
+                clip: openness < 0.999
+                enabled: !folded
 
                 Item {
                     id: sectionHeader
                     visible: entry.isSection
                     anchors.fill: parent
+                    anchors.topMargin: 4
 
                     // Only a line: nothing to collapse.
                     readonly property bool plain: entry.modelData.plain === true
@@ -578,6 +633,8 @@ Rectangle {
                     anchors.bottom: parent.bottom
                     width: parent.width
                     iconName: entry.modelData.icon || "folder"
+                    iconTint: entry.modelData.icon_color || ""
+                    iconWeight: entry.modelData.icon_weight || ""
                     systemIcon: entry.modelData.system_icon || ""
                     label: theme.resolveRustMessage(entry.modelData.name)
                     showLabel: rail.expanded
@@ -674,7 +731,7 @@ Rectangle {
                 emptyTrashAction: true
                 onClicked: rail.placeClicked(rail.trashPlace, false)
                 onMiddleClicked: rail.placeClicked(rail.trashPlace, true)
-                onEmptyTrashRequested: window.confirmEmptyTrash()
+                onEmptyTrashConfirmed: core.empty_trash()
                 onMenuRequested: function(x, y) { rail.placeMenuRequested(rail.trashPlace, x, y); }
                 onFilesDropped: function(paths, asCopy, d) {
                     if (dragManager.isRmb) {
@@ -712,23 +769,39 @@ Rectangle {
         property bool dimmed: false
         property string dropPath: ""
         property bool acceptsTrashDrop: false
-        // Trash tab only: while the pointer is over the row, the icon turns
-        // into a broom button that empties the trash instead of opening it.
+        // Empty keeps the row's own color.
+        property string iconTint: ""
+        property string iconWeight: ""
+        // Trash only: a button at the row's end that empties it, in two steps.
         // Only when expanded: collapsed, the icon is the whole row.
         property bool emptyTrashAction: false
         property string accessibleName: label
         property var entryData: null
         readonly property bool containsMouse: mouse.containsMouse
-        readonly property bool showBroom: btn.emptyTrashAction && rail.expanded && mouse.containsMouse
+        readonly property bool canEmpty: btn.emptyTrashAction && rail.expanded
             && typeof core !== "undefined" && core && !core.trash_empty
-        readonly property bool overBroom: mouse.mouseX >= iconBox.x && mouse.mouseX <= iconBox.x + iconBox.width
+        // The first press arms the button, the second one empties.
+        property bool armed: false
+        onCanEmptyChanged: btn.armed = false
+        Timer {
+            interval: 4000
+            running: btn.armed
+            onTriggered: btn.armed = false
+        }
+        function pressEmpty() {
+            if (btn.armed) {
+                btn.armed = false;
+                btn.emptyTrashConfirmed();
+            } else {
+                btn.armed = true;
+            }
+        }
 
         signal clicked()
         signal middleClicked()
         signal menuRequested(real x, real y)
         signal filesDropped(var paths, bool asCopy, var dropEvent)
-        // Raised when the broom button is clicked while hovering the trash tab.
-        signal emptyTrashRequested()
+        signal emptyTrashConfirmed()
 
         implicitHeight: 44
         height: 44
@@ -759,7 +832,7 @@ Rectangle {
             Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
             color: btn.dropHover ? theme.primaryContainer
                 : (btn.selected ? "transparent"
-                : (mouse.containsMouse ? theme.hoverOverlay : "transparent"))
+                : (mouse.containsMouse || cleanButton.hovered ? theme.hoverOverlay : "transparent"))
             border.width: btn.dropHover || (nativeBridge.keyboardNav && btn.activeFocus) ? 2 : 0
             border.color: theme.primary
             // The travelling highlight takes over a selected row, so its own fill drops at once.
@@ -776,41 +849,17 @@ Rectangle {
             scale: mouse.pressed ? 0.88 : (mouse.containsMouse ? 1.08 : 1.0)
             Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
-            // Trash empty-on-hover: the row's own icon becomes a button on
-            // hover, wrapped in a rotating M3 cookie shape. Only the icon
-            // empties the trash, the rest of the row keeps opening it.
-            MaterialShape {
-                anchors.centerIn: parent
-                width: 38
-                height: 38
-                shape: btn.overBroom ? MaterialShape.Sunny : MaterialShape.Cookie6Sided
-                animationDuration: theme.animate ? 350 : 0
-                visible: btn.showBroom
-                opacity: btn.showBroom ? 1.0 : 0.0
-                rotation: btn.showBroom ? 135 : 0
-                color: theme.backdropSurface(theme.surfaceContainer)
-                Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-            }
-
             LoafIcon {
-                visible: (theme.iconSource === "phosphor" || btn.systemIcon.length === 0) && !btn.showBroom
+                visible: theme.iconSource === "phosphor" || btn.systemIcon.length === 0
                 anchors.centerIn: parent
                 name: btn.iconName
+                weight: btn.iconWeight
                 size: 20
-                color: btn.selected ? theme.primaryContainerFg : (mouse.containsMouse ? theme.textMain : theme.textMuted)
-            }
-
-            LoafIcon {
-                visible: btn.showBroom
-                anchors.centerIn: parent
-                name: "broom"
-                size: 18
-                color: btn.overBroom ? theme.danger : theme.textMuted
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                color: btn.iconTint.length > 0 ? btn.iconTint
+                    : btn.selected ? theme.primaryContainerFg : (mouse.containsMouse ? theme.textMain : theme.textMuted)
             }
             Image {
-                visible: theme.iconSource !== "phosphor" && btn.systemIcon.length > 0 && !btn.showBroom
+                visible: theme.iconSource !== "phosphor" && btn.systemIcon.length > 0
                 anchors.centerIn: parent
                 source: visible ? window.systemIcon(btn.systemIcon) : ""
                 width: 20
@@ -825,7 +874,7 @@ Rectangle {
             anchors.left: iconBox.right
             anchors.leftMargin: 6
             anchors.right: parent.right
-            anchors.rightMargin: btn.showLabel ? 52 : 16
+            anchors.rightMargin: !btn.showLabel ? 16 : btn.canEmpty ? cleanButton.width + 18 : 24
             anchors.verticalCenter: parent.verticalCenter
             visible: opacity > 0.01
             opacity: btn.showLabel ? (btn.dimmed ? 0.5 : 1.0) : 0.0
@@ -868,32 +917,128 @@ Rectangle {
             cursorShape: Qt.PointingHandCursor
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
             onEntered: {
-                if (btn.showLabel)
-                    return;
-                var label = (btn.showBroom && btn.overBroom) ? qsTr("Empty Trash") : btn.label;
-                if (label.length > 0)
-                    tooltip.show(btn, label);
+                if (!btn.showLabel && btn.label.length > 0)
+                    tooltip.show(btn, btn.label);
             }
             onExited: tooltip.hide(btn)
-            onPositionChanged: {
-                if (!btn.showBroom)
-                    return;
-                var label = btn.overBroom ? qsTr("Empty Trash") : btn.label;
-                if (tooltip.target === btn && tooltip.tipText !== label)
-                    tooltip.show(btn, label);
-            }
             onClicked: function(m) {
                 if (m.button === Qt.RightButton) {
                     var p = mapToItem(window.contentItem, m.x, m.y);
                     btn.menuRequested(p.x, p.y);
                 } else if (m.button === Qt.MiddleButton) {
                     btn.middleClicked();
-                } else if (btn.showBroom && m.x >= iconBox.x && m.x <= iconBox.x + iconBox.width) {
-                    btn.emptyTrashRequested();
                 } else {
                     btn.clicked();
                 }
             }
         }
+
+        // Above the row's MouseArea, so it takes its own clicks.
+        Rectangle {
+            id: cleanButton
+            readonly property bool hovered: cleanMouse.containsMouse
+            readonly property color fg: btn.armed ? theme.onColor(theme.danger)
+                : hovered ? theme.danger : theme.textMain
+
+            visible: btn.canEmpty
+            anchors.right: parent.right
+            anchors.rightMargin: 16
+            anchors.verticalCenter: parent.verticalCenter
+            width: btn.armed ? Math.min(104, confirmRow.implicitWidth + 20) : 32
+            height: 32
+            radius: cleanMouse.pressed ? theme.scaledRadius(8) : theme.pillRadius(width, height)
+            color: btn.armed ? theme.danger : hovered ? theme.dangerContainer : theme.surfaceContainerHighest
+            border.width: nativeBridge.keyboardNav && activeFocus ? 2 : 0
+            border.color: btn.armed ? theme.textMain : theme.primary
+            clip: true
+
+            Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+
+            activeFocusOnTab: btn.canEmpty
+            onActiveFocusChanged: {
+                if (activeFocus) {
+                    rail.focusedButton = cleanButton;
+                } else {
+                    if (rail.focusedButton === cleanButton)
+                        rail.focusedButton = null;
+                    btn.armed = false;
+                }
+            }
+            Keys.onReturnPressed: btn.pressEmpty()
+            Keys.onEnterPressed: btn.pressEmpty()
+            Keys.onSpacePressed: btn.pressEmpty()
+            Keys.onEscapePressed: function(event) {
+                event.accepted = btn.armed;
+                btn.armed = false;
+            }
+            Accessible.role: Accessible.Button
+            Accessible.name: btn.armed ? qsTr("Confirm emptying the trash") : qsTr("Empty Trash")
+            Accessible.onPressAction: btn.pressEmpty()
+
+            Row {
+                id: confirmRow
+                anchors.centerIn: parent
+                spacing: 6
+                LoafIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !btn.armed
+                    name: "broom"
+                    size: 16
+                    color: cleanButton.fg
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: btn.armed
+                    width: Math.min(implicitWidth, 62)
+                    elide: Text.ElideRight
+                    text: qsTr("Empty?")
+                    color: cleanButton.fg
+                    font.pixelSize: theme.fs(12)
+                    font.bold: true
+                    font.family: theme.fontFamily
+                }
+            }
+
+            MouseArea {
+                id: cleanMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onEntered: tooltip.show(cleanButton, btn.armed ? qsTr("Press again to delete everything for good") : qsTr("Empty Trash"))
+                onExited: tooltip.hide(cleanButton)
+                onClicked: {
+                    btn.pressEmpty();
+                    tooltip.show(cleanButton, btn.armed ? qsTr("Press again to delete everything for good") : qsTr("Empty Trash"));
+                }
+            }
+        }
+    }
+
+    // The header's stacked icons and words, cross-fading into each other.
+    component HeaderMark: LoafIcon {
+        property bool shown: false
+        property real hiddenTurn: 0
+        anchors.centerIn: parent
+        size: 20
+        opacity: shown ? 1 : 0
+        scale: shown ? 1 : 0.6
+        rotation: shown ? 0 : hiddenTurn
+        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+        Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+    }
+
+    component HeaderWord: Text {
+        property bool shown: false
+        property real hiddenOffset: 0
+        width: parent.width
+        y: (parent.height - height) / 2 + (shown ? 0 : hiddenOffset)
+        opacity: shown ? 1 : 0
+        font.pixelSize: theme.fs(14)
+        elide: Text.ElideRight
+        Behavior on y { enabled: theme.animate; NumberAnimation { duration: theme.durationFast; easing.type: Easing.OutCubic } }
+        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
     }
 }

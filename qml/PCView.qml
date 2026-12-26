@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import M3Shapes
 import app.loaf
+import "components"
 
 // PC Dashboard: hostname header with device type icon, plus reorderable /
 // customizable sections (places, frequent, internal drives, external drives).
@@ -145,20 +146,54 @@ Item {
         core.set_setting("pcSectionConfig", JSON.stringify(pcView.sectionConfig));
     }
 
-    function moveSection(secId, direction) {
+    // Index in sectionOrder of the next section on screen in that direction.
+    // Sections with nothing to show are skipped, or a move would do nothing
+    // visible.
+    function neighbourSection(secId, direction) {
         var idx = pcView.sectionOrder.indexOf(secId);
         if (idx === -1)
-            return;
-        var newIdx = idx + direction;
-        if (newIdx < 0 || newIdx >= pcView.sectionOrder.length)
+            return -1;
+        for (var j = idx + direction; j >= 0 && j < pcView.sectionOrder.length; j += direction) {
+            if (pcView.sectionExists(pcView.sectionOrder[j]))
+                return j;
+        }
+        return -1;
+    }
+
+    function moveSection(secId, direction) {
+        var to = pcView.neighbourSection(secId, direction);
+        if (to === -1)
             return;
         var copy = pcView.sectionOrder.slice();
-        var temp = copy[idx];
-        copy[idx] = copy[newIdx];
-        copy[newIdx] = temp;
+        copy.splice(copy.indexOf(secId), 1);
+        copy.splice(to, 0, secId);
+        sectionColumn.reordering = true;
+        reorderDone.restart();
         pcView.sectionOrder = copy;
         pcView.saveCustomization();
     }
+
+    // Rows are moved, never rebuilt, so sections keep their state and can
+    // slide to their new place.
+    function syncSections() {
+        for (var i = 0; i < pcView.sectionOrder.length; ++i) {
+            var from = -1;
+            for (var j = i; j < sectionModel.count; ++j) {
+                if (sectionModel.get(j).key === pcView.sectionOrder[i]) {
+                    from = j;
+                    break;
+                }
+            }
+            if (from < 0)
+                sectionModel.insert(i, { key: pcView.sectionOrder[i] });
+            else if (from !== i)
+                sectionModel.move(from, i, 1);
+        }
+    }
+
+    onSectionOrderChanged: pcView.syncSections()
+
+    ListModel { id: sectionModel }
 
     function toggleSectionVisibility(secId) {
         var copy = Object.assign({}, pcView.sectionConfig);
@@ -424,12 +459,32 @@ Item {
         p.open();
     }
 
+    readonly property var pcIconSpec: {
+        try {
+            return core.pc_icon_spec ? JSON.parse(core.pc_icon_spec) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+    readonly property string pcIcon: core.pc_icon || (core.device_type === "laptop" ? "laptop" : "desktop")
+
+    function requestPcIcon() {
+        pcIconPickerLoader.active = true;
+        if (pcIconPickerLoader.item)
+            pcIconPickerLoader.item.showForPc(pcView.pcIconSpec);
+    }
+
     function openPcMenu(px, py) {
         openPopupMenu([
             {
                 "text": qsTr("Rename This PC…"),
                 "icon": "pencil-simple",
                 "action": function () { pcView.requestPcRename(); }
+            },
+            {
+                "text": qsTr("Change Icon…"),
+                "icon": "image",
+                "action": function () { pcView.requestPcIcon(); }
             },
             {
                 "text": qsTr("Reset to Hostname"),
@@ -607,6 +662,7 @@ Item {
     }
 
     Component.onCompleted: {
+        pcView.syncSections();
         pcView.reloadRecentGames();
         try {
             var order = core.get_setting("pcSectionOrder");
@@ -639,8 +695,16 @@ Item {
                 spacing: 20
 
                 Item {
+                    id: heroIcon
                     Layout.preferredWidth: 104
                     Layout.preferredHeight: 104
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Change the icon of this computer")
+                    Accessible.onPressAction: pcView.requestPcIcon()
+                    Keys.onReturnPressed: pcView.requestPcIcon()
+                    Keys.onEnterPressed: pcView.requestPcIcon()
+                    Keys.onSpacePressed: pcView.requestPcIcon()
 
                     MaterialShape {
                         anchors.fill: parent
@@ -650,31 +714,39 @@ Item {
                         rotation: heroMouse.containsMouse ? 30 : 0
                         Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
                     }
-                    MaterialShape {
-                        width: 30; height: 30
-                        x: parent.width - 22; y: -4
-                        shape: heroMouse.containsMouse ? MaterialShape.VerySunny : MaterialShape.Sunny
-                        color: theme.tertiaryContainer
-                        animationDuration: theme.animate ? 350 : 0
-                        rotation: heroMouse.containsMouse ? -45 : 0
-                        Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
-                    }
                     Rectangle {
-                        width: 14; height: 14; radius: theme.scaledRadius(7)
-                        x: 2; y: parent.height - 16
-                        color: theme.secondaryContainer
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: "transparent"
+                        border.width: 2
+                        border.color: theme.primary
+                        visible: nativeBridge.keyboardNav && heroIcon.activeFocus
                     }
                     LoafIcon {
+                        visible: !themeIcon.visible
                         anchors.centerIn: parent
-                        name: core.device_type === "laptop" ? "laptop" : "desktop"
+                        name: pcView.pcIcon
+                        weight: pcView.pcIconSpec && pcView.pcIconSpec.kind === "glyph" ? (pcView.pcIconSpec.weight || "") : ""
                         size: 52
-                        color: theme.primaryContainerFg
+                        color: (pcView.pcIconSpec && pcView.pcIconSpec.color) || theme.primaryContainerFg
+                    }
+                    Image {
+                        id: themeIcon
+                        visible: theme.iconSource !== "phosphor" && pcView.pcIconSpec !== null && pcView.pcIconSpec.kind === "theme"
+                        anchors.centerIn: parent
+                        width: 56
+                        height: 56
+                        sourceSize.width: 112
+                        sourceSize.height: 112
+                        fillMode: Image.PreserveAspectFit
+                        source: visible ? window.systemIcon(pcView.pcIconSpec.name) : ""
                     }
                     MouseArea {
                         id: heroMouse
                         anchors.fill: parent
                         hoverEnabled: true
-                        acceptedButtons: Qt.NoButton
+                        cursorShape: Qt.PointingHandCursor
+                        onDoubleClicked: pcView.requestPcIcon()
                     }
                 }
 
@@ -726,33 +798,8 @@ Item {
                     }
                 }
 
-                // Decorative cluster; hidden on narrow windows.
-                Item {
+                PageDecoration {
                     visible: pcFlick.width > 720
-                    Layout.preferredWidth: 132
-                    Layout.preferredHeight: 96
-
-                    MaterialShape {
-                        width: 72; height: 72
-                        x: 0; y: 14
-                        shape: MaterialShape.Flower
-                        color: theme.tertiaryContainer
-                        animationDuration: theme.animate ? 350 : 0
-                        rotation: 12
-                    }
-                    MaterialShape {
-                        width: 48; height: 48
-                        x: 64; y: 0
-                        shape: MaterialShape.Clover4Leaf
-                        color: theme.primaryContainer
-                        animationDuration: theme.animate ? 350 : 0
-                        rotation: 45
-                    }
-                    Rectangle {
-                        width: 18; height: 18; radius: theme.scaledRadius(9)
-                        x: 100; y: 66
-                        color: theme.primary
-                    }
                 }
 
                 LoafButton {
@@ -765,605 +812,569 @@ Item {
                     onClicked: pcView.isCustomizing = !pcView.isCustomizing
                 }
             }
-            // Customize panel: one row per section with its layout and
-            // visibility; rows slide when reordered and the panel folds open.
-            Item {
-                id: customizePanel
+            // In customize mode every section carries its own layout, order
+            // and visibility controls.
+            Column {
+                id: sectionColumn
                 Layout.fillWidth: true
-                Layout.preferredHeight: pcView.customizing ? customizeGroup.implicitHeight : 0
-                opacity: pcView.customizing ? 1 : 0
-                visible: Layout.preferredHeight > 0.5
-                clip: true
+                spacing: 24
 
-                Behavior on Layout.preferredHeight { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping * 2.5 } }
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic } }
-
-                ListModel { id: customizeModel }
-
-                function sync() {
-                    customizeModel.clear();
-                    for (var i = 0; i < pcView.sectionOrder.length; i++)
-                        customizeModel.append({ key: pcView.sectionOrder[i] });
+                // Only a reorder slides; content arriving or a window resize
+                // must not make sections drift.
+                property bool reordering: false
+                move: Transition {
+                    enabled: theme.animate && sectionColumn.reordering
+                    NumberAnimation { property: "y"; duration: theme.durationNormal; easing.type: Easing.OutCubic }
+                }
+                Timer {
+                    id: reorderDone
+                    interval: theme.durationNormal + 100
+                    onTriggered: sectionColumn.reordering = false
                 }
 
-                function move(index, direction) {
-                    var to = index + direction;
-                    if (to < 0 || to >= customizeModel.count)
-                        return;
-                    customizeModel.move(index, to, 1);
-                    var order = [];
-                    for (var i = 0; i < customizeModel.count; i++)
-                        order.push(customizeModel.get(i).key);
-                    pcView.sectionOrder = order;
-                    pcView.saveCustomization();
-                }
+                Repeater {
+                    model: sectionModel
 
-                Connections {
-                    target: pcView
-                    function onCustomizingChanged() { if (pcView.customizing) customizePanel.sync(); }
-                }
+                    delegate: ColumnLayout {
+                        id: sectionDelegate
 
-                LoafListGroup {
-                    id: customizeGroup
-                    width: parent.width
-                    height: implicitHeight
+                        required property string key
+                        readonly property string secKey: key
+                        readonly property bool shown: pcView.sectionVisible(key)
+                        readonly property string secView: pcView.sectionView(key)
 
-                    ListView {
-                        id: customizeList
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: contentHeight
-                        interactive: false
-                        spacing: 2
-                        model: customizeModel
+                        width: sectionColumn.width
+                        spacing: 12
+                        visible: pcView.sectionExists(key) && (shown || pcView.customizing)
 
-                        move: Transition { enabled: theme.animate; NumberAnimation { property: "y"; duration: theme.durationNormal; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
-                        displaced: Transition { enabled: theme.animate; NumberAnimation { property: "y"; duration: theme.durationNormal; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
+                        property real appear: 0
+                        opacity: appear
+                        Component.onCompleted: appear = visible ? 1 : 0
+                        onVisibleChanged: appear = visible ? 1 : 0
+                        Behavior on appear { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic } }
 
-                        delegate: LoafListRow {
-                            id: customizeRow
-                            required property string key
-                            required property int index
-                            readonly property bool shown: pcView.sectionVisible(key)
-
-                            width: customizeList.width
-                            icon: pcView.sectionIcon(key)
-                            title: pcView.sectionTitle(key)
-                            subtitle: pcView.sectionExists(key) ? "" : qsTr("Nothing to show right now")
-                            active: shown
-                            onActivated: pcView.toggleSectionVisibility(key)
-
+                        SectionHeader {
+                            Layout.fillWidth: true
+                            dimmed: !sectionDelegate.shown
+                            icon: pcView.sectionIcon(sectionDelegate.secKey)
+                            title: pcView.sectionTitle(sectionDelegate.secKey)
+                            subtitle: sectionDelegate.secKey === "games"
+                                      ? theme.plural(pcView.recentGames.length, qsTr("1 game"), qsTr("%1 games"))
+                                      : sectionDelegate.secKey === "external"
+                                      ? theme.plural(pcView.externalDrives.length, qsTr("1 drive connected"), qsTr("%1 drives connected"))
+                                      : (sectionDelegate.secKey === "remotes"
+                                         ? (pcView.connectedRemotes > 0
+                                            ? qsTr("%1 connected · %2 total").arg(pcView.connectedRemotes).arg(pcView.remoteItems.length)
+                                            : theme.plural(pcView.remoteItems.length, qsTr("1 remote saved"), qsTr("%1 remotes saved")))
+                                         : (sectionDelegate.secKey === "network"
+                                            ? theme.plural(pcView.discoveredServers.length, qsTr("1 server found"), qsTr("%1 servers found"))
+                                            : (sectionDelegate.secKey === "internal" && pcView.totalInternalBytes > 0
+                                               ? qsTr("%1 free").arg(pcView.formatBytes(pcView.freeInternalBytes))
+                                               : "")))
+                            LoafButton {
+                                visible: sectionDelegate.secKey === "network" && !pcView.customizing
+                                text: qsTr("Scan")
+                                icon: "arrows-clockwise"
+                                variant: "tonal"
+                                enabled: core.smb_discovery_scanning !== true
+                                onClicked: core.refresh_smb_discovery()
+                            }
+                            LoafButton {
+                                visible: sectionDelegate.secKey === "remotes" && !pcView.customizing
+                                text: qsTr("Add")
+                                icon: "plus"
+                                variant: "tonal"
+                                onClicked: window.openSmbEditor({})
+                            }
                             LoafSegmented {
-                                visible: pcView.sectionHasViews(customizeRow.key)
-                                enabled: customizeRow.shown
+                                visible: sectionDelegate.secKey === "games" && !pcView.customizing
                                 Layout.fillWidth: false
                                 Layout.preferredWidth: 96
                                 iconOnly: true
-                                value: pcView.sectionView(customizeRow.key)
+                                value: pcView.gameArt
+                                options: [
+                                    { value: "cover", icon: "image", label: qsTr("Covers") },
+                                    { value: "icon", icon: "shapes", label: qsTr("Icons") }
+                                ]
+                                onSelected: function(v) { pcView.setGameArt(v); }
+                                Accessible.name: qsTr("Game art")
+                            }
+
+                            LoafSegmented {
+                                visible: pcView.customizing && pcView.sectionHasViews(sectionDelegate.secKey)
+                                enabled: sectionDelegate.shown
+                                Layout.fillWidth: false
+                                Layout.preferredWidth: 96
+                                iconOnly: true
+                                value: sectionDelegate.secView
                                 options: [
                                     { value: "grid", icon: "squares-four", label: qsTr("Grid") },
                                     { value: "carousel", icon: "rows", label: qsTr("Carousel") }
                                 ]
-                                onSelected: function(v) { pcView.setSectionView(customizeRow.key, v); }
+                                onSelected: function(v) { pcView.setSectionView(sectionDelegate.secKey, v); }
                                 Accessible.name: qsTr("Layout")
                             }
-
                             LoafButton {
+                                visible: pcView.customizing
                                 icon: "caret-up"
-                                variant: "ghost"
-                                enabled: customizeRow.index > 0
-                                Accessible.name: qsTr("Move up")
-                                onClicked: customizePanel.move(customizeRow.index, -1)
+                                variant: "tonal"
+                                enabled: pcView.neighbourSection(sectionDelegate.secKey, -1) !== -1
+                                accessibleName: qsTr("Move up")
+                                tooltipText: accessibleName
+                                onClicked: pcView.moveSection(sectionDelegate.secKey, -1)
                             }
-
                             LoafButton {
+                                visible: pcView.customizing
                                 icon: "caret-down"
-                                variant: "ghost"
-                                enabled: customizeRow.index < customizeModel.count - 1
-                                Accessible.name: qsTr("Move down")
-                                onClicked: customizePanel.move(customizeRow.index, 1)
+                                variant: "tonal"
+                                enabled: pcView.neighbourSection(sectionDelegate.secKey, 1) !== -1
+                                accessibleName: qsTr("Move down")
+                                tooltipText: accessibleName
+                                onClicked: pcView.moveSection(sectionDelegate.secKey, 1)
                             }
-
                             LoafSwitch {
-                                checked: customizeRow.shown
+                                visible: pcView.customizing
+                                checked: sectionDelegate.shown
                                 Accessible.name: qsTr("Show section")
-                                onToggled: function(c) { if (c !== customizeRow.shown) pcView.toggleSectionVisibility(customizeRow.key); }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Repeater {
-                model: pcView.sectionOrder
-
-                delegate: ColumnLayout {
-                    id: sectionDelegate
-
-                    Layout.fillWidth: true
-                    spacing: 12
-                    visible: pcView.sectionExists(modelData) && pcView.sectionVisible(modelData)
-
-                    property string secKey: modelData
-
-                    opacity: 0
-                    Component.onCompleted: opacity = 1
-                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic } }
-                    property bool secVisible: pcView.sectionVisible(modelData)
-                    property string secView: pcView.sectionView(modelData)
-                    SectionHeader {
-                        Layout.fillWidth: true
-                        icon: pcView.sectionIcon(sectionDelegate.secKey)
-                        title: pcView.sectionTitle(sectionDelegate.secKey)
-                        subtitle: sectionDelegate.secKey === "games"
-                                  ? theme.plural(pcView.recentGames.length, qsTr("1 game"), qsTr("%1 games"))
-                                  : sectionDelegate.secKey === "external"
-                                  ? theme.plural(pcView.externalDrives.length, qsTr("1 drive connected"), qsTr("%1 drives connected"))
-                                  : (sectionDelegate.secKey === "remotes"
-                                     ? (pcView.connectedRemotes > 0
-                                        ? qsTr("%1 connected · %2 total").arg(pcView.connectedRemotes).arg(pcView.remoteItems.length)
-                                        : theme.plural(pcView.remoteItems.length, qsTr("1 remote saved"), qsTr("%1 remotes saved")))
-                                     : (sectionDelegate.secKey === "network"
-                                        ? theme.plural(pcView.discoveredServers.length, qsTr("1 server found"), qsTr("%1 servers found"))
-                                        : (sectionDelegate.secKey === "internal" && pcView.totalInternalBytes > 0
-                                           ? qsTr("%1 free").arg(pcView.formatBytes(pcView.freeInternalBytes))
-                                           : "")))
-                        LoafButton {
-                            visible: sectionDelegate.secKey === "network" && !pcView.customizing
-                            text: qsTr("Scan")
-                            icon: "arrows-clockwise"
-                            variant: "tonal"
-                            enabled: core.smb_discovery_scanning !== true
-                            onClicked: core.refresh_smb_discovery()
-                        }
-                        LoafButton {
-                            visible: sectionDelegate.secKey === "remotes" && !pcView.customizing
-                            text: qsTr("Add")
-                            icon: "plus"
-                            variant: "tonal"
-                            onClicked: window.openSmbEditor({})
-                        }
-                        LoafSegmented {
-                            visible: sectionDelegate.secKey === "games" && !pcView.customizing
-                            Layout.fillWidth: false
-                            Layout.preferredWidth: 96
-                            iconOnly: true
-                            value: pcView.gameArt
-                            options: [
-                                { value: "cover", icon: "image", label: qsTr("Covers") },
-                                { value: "icon", icon: "shapes", label: qsTr("Icons") }
-                            ]
-                            onSelected: function(v) { pcView.setGameArt(v); }
-                            Accessible.name: qsTr("Game art")
-                        }
-                    }
-                    Item {
-                        id: gamesBlock
-                        Layout.fillWidth: true
-                        visible: sectionDelegate.secVisible && sectionDelegate.secKey === "games"
-                        // Smaller than the bookshelf covers: this is a glance, not the shelf.
-                        readonly property int discWidth: 112
-                        readonly property int discHeight: Math.round(discWidth * 1.5) + 46
-                        Layout.preferredHeight: !visible ? 0
-                            : (sectionDelegate.secView === "carousel" ? discHeight + 16 : gamesFlow.implicitHeight + 8)
-
-                        Component {
-                            id: recentDisc
-                            DiscCard {
-                                property var game: ({})
-                                coverWidth: gamesBlock.discWidth
-                                itemName: game.name || ""
-                                itemPath: game.path || ""
-                                itemIsDir: true
-                                itemIcon: game.icon || "folder"
-                                itemCover: game.cover || ""
-                                itemDisplayName: game.display_name || game.name || ""
-                                itemSubtitle: game.last_played ? theme.relativeTime(game.last_played) : ""
-                                itemSource: game.source || ""
-                                itemLaunch: game.launch || null
-                                artMode: pcView.gameArt
-                                onClicked: function(mouse) {
-                                    if (mouse.button === Qt.RightButton) {
-                                        var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
-                                        window.openBookshelfMenu(window.activePane || null, game, pt.x, pt.y);
-                                    } else {
-                                        window.showFiles();
-                                        engine.set_path(game.path);
-                                    }
-                                }
-                                onPlayClicked: {
-                                    if (game.launch && game.launch.kind && game.launch.target) {
-                                        core.launch_action(game.launch.kind, game.launch.target);
-                                        Qt.callLater(pcView.reloadRecentGames);
-                                    }
-                                }
+                                onToggled: function(c) { if (c !== sectionDelegate.shown) pcView.toggleSectionVisibility(sectionDelegate.secKey); }
                             }
                         }
 
-                        ListView {
-                            id: gamesStrip
-                            visible: sectionDelegate.secView === "carousel"
-                            anchors.fill: parent
-                            orientation: ListView.Horizontal
-                            spacing: 16
-                            clip: true
-                            interactive: false
-                            model: pcView.recentGames
-                            delegate: Item {
-                                required property var modelData
-                                width: gamesBlock.discWidth
-                                height: gamesStrip.height
-                                Loader {
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 12
+                            // The cards only preview the section while it is
+                            // being arranged.
+                            enabled: !pcView.customizing
+                            opacity: sectionDelegate.shown ? 1 : 0.4
+                            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic } }
+
+                            Item {
+                                id: gamesBlock
+                                Layout.fillWidth: true
+                                visible: sectionDelegate.secKey === "games"
+                                // Smaller than the bookshelf covers: this is a glance, not the shelf.
+                                readonly property int discWidth: 112
+                                readonly property int discHeight: Math.round(discWidth * 1.5) + 46
+                                Layout.preferredHeight: !visible ? 0
+                                    : (sectionDelegate.secView === "carousel" ? discHeight + 16 : gamesFlow.implicitHeight + 8)
+
+                                Component {
+                                    id: recentDisc
+                                    DiscCard {
+                                        property var game: ({})
+                                        coverWidth: gamesBlock.discWidth
+                                        itemName: game.name || ""
+                                        itemPath: game.path || ""
+                                        itemIsDir: true
+                                        itemIcon: game.icon || "folder"
+                                        itemCover: game.cover || ""
+                                        itemDisplayName: game.display_name || game.name || ""
+                                        itemSubtitle: game.last_played ? theme.relativeTime(game.last_played) : ""
+                                        itemSource: game.source || ""
+                                        itemLaunch: game.launch || null
+                                        artMode: pcView.gameArt
+                                        onClicked: function(mouse) {
+                                            if (mouse.button === Qt.RightButton) {
+                                                var pt = mapToItem(window.contentItem, mouse.x, mouse.y);
+                                                window.openBookshelfMenu(window.activePane || null, game, pt.x, pt.y);
+                                            } else {
+                                                window.showFiles();
+                                                engine.set_path(game.path);
+                                            }
+                                        }
+                                        onPlayClicked: {
+                                            if (game.launch && game.launch.kind && game.launch.target) {
+                                                core.launch_action(game.launch.kind, game.launch.target);
+                                                Qt.callLater(pcView.reloadRecentGames);
+                                            }
+                                        }
+                                    }
+                                }
+
+                                ListView {
+                                    id: gamesStrip
+                                    visible: sectionDelegate.secView === "carousel"
+                                    anchors.fill: parent
+                                    orientation: ListView.Horizontal
+                                    spacing: 16
+                                    clip: true
+                                    interactive: false
+                                    model: pcView.recentGames
+                                    delegate: Item {
+                                        required property var modelData
+                                        width: gamesBlock.discWidth
+                                        height: gamesStrip.height
+                                        Loader {
+                                            y: 8
+                                            sourceComponent: recentDisc
+                                            onLoaded: item.game = Qt.binding(function() { return modelData; })
+                                        }
+                                    }
+
+                                    WheelHandler {
+                                        target: null
+                                        onWheel: function(event) {
+                                            var sideways = (event.modifiers & Qt.ShiftModifier) || Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y);
+                                            if (!sideways || gamesStrip.contentWidth <= gamesStrip.width) {
+                                                event.accepted = false;
+                                                return;
+                                            }
+                                            var raw = Math.abs(event.angleDelta.x) > 0 ? event.angleDelta.x : event.angleDelta.y;
+                                            var d = event.pixelDelta.x !== 0 ? event.pixelDelta.x : raw * theme.scrollStrength / 33;
+                                            var maxX = Math.max(0, gamesStrip.contentWidth - gamesStrip.width);
+                                            gamesStrip.contentX = Math.max(0, Math.min(maxX, gamesStrip.contentX - d));
+                                        }
+                                    }
+
+                                    ScrollBar.horizontal: ScrollBar {
+                                        id: gamesScrollBar
+                                        policy: gamesStrip.contentWidth > gamesStrip.width ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+                                        height: 10
+                                        padding: 3
+                                        background: Item {}
+                                        contentItem: Rectangle {
+                                            implicitHeight: 4
+                                            radius: height / 2
+                                            color: gamesScrollBar.pressed ? theme.primary : (gamesScrollBar.hovered ? theme.outline : theme.outlineVariant)
+                                            opacity: gamesScrollBar.active || gamesScrollBar.hovered ? 1.0 : 0.0
+                                            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200 } }
+                                        }
+                                    }
+                                }
+
+                                Flow {
+                                    id: gamesFlow
+                                    visible: sectionDelegate.secView !== "carousel"
+                                    width: parent.width
                                     y: 8
-                                    sourceComponent: recentDisc
-                                    onLoaded: item.game = Qt.binding(function() { return modelData; })
-                                }
-                            }
-
-                            WheelHandler {
-                                target: null
-                                onWheel: function(event) {
-                                    var sideways = (event.modifiers & Qt.ShiftModifier) || Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y);
-                                    if (!sideways || gamesStrip.contentWidth <= gamesStrip.width) {
-                                        event.accepted = false;
-                                        return;
-                                    }
-                                    var raw = Math.abs(event.angleDelta.x) > 0 ? event.angleDelta.x : event.angleDelta.y;
-                                    var d = event.pixelDelta.x !== 0 ? event.pixelDelta.x : raw * theme.scrollStrength / 33;
-                                    var maxX = Math.max(0, gamesStrip.contentWidth - gamesStrip.width);
-                                    gamesStrip.contentX = Math.max(0, Math.min(maxX, gamesStrip.contentX - d));
-                                }
-                            }
-
-                            ScrollBar.horizontal: ScrollBar {
-                                id: gamesScrollBar
-                                policy: gamesStrip.contentWidth > gamesStrip.width ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
-                                height: 10
-                                padding: 3
-                                background: Item {}
-                                contentItem: Rectangle {
-                                    implicitHeight: 4
-                                    radius: height / 2
-                                    color: gamesScrollBar.pressed ? theme.primary : (gamesScrollBar.hovered ? theme.outline : theme.outlineVariant)
-                                    opacity: gamesScrollBar.active || gamesScrollBar.hovered ? 1.0 : 0.0
-                                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200 } }
-                                }
-                            }
-                        }
-
-                        Flow {
-                            id: gamesFlow
-                            visible: sectionDelegate.secView !== "carousel"
-                            width: parent.width
-                            y: 8
-                            spacing: 16
-                            Repeater {
-                                model: sectionDelegate.secView !== "carousel" ? pcView.recentGames : []
-                                delegate: Loader {
-                                    required property var modelData
-                                    sourceComponent: recentDisc
-                                    onLoaded: item.game = Qt.binding(function() { return modelData; })
-                                }
-                            }
-                        }
-                    }
-
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: sectionDelegate.secView === "carousel" ? 60 : placesGrid.implicitHeight
-                        visible: sectionDelegate.secVisible && sectionDelegate.secKey === "places"
-
-                        GridLayout {
-                            id: placesGrid
-                            visible: sectionDelegate.secView !== "carousel"
-                            anchors.fill: parent
-                            columns: pcView.columnCount(150)
-                            columnSpacing: 12
-                            rowSpacing: 12
-
-                            Repeater {
-                                model: pcView.quickPlaces
-
-                                delegate: Rectangle {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 116
-                                    radius: placeMouse.pressed ? theme.radiusL : theme.radiusXl
-                                    Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                                    color: placeMouse.containsMouse ? theme.surfaceContainerHigh : theme.surfaceContainer
-                                    scale: placeMouse.containsMouse && !placeMouse.pressed ? 1.02 : 1.0
-                                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-
-                                    ColumnLayout {
-                                        anchors.centerIn: parent
-                                        width: parent.width - 24
-                                        spacing: 10
-
-                                        Item {
-                                            Layout.alignment: Qt.AlignHCenter
-                                            Layout.preferredWidth: 56
-                                            Layout.preferredHeight: 56
-
-                                            MaterialShape {
-                                                anchors.fill: parent
-                                                shape: placeMouse.containsMouse ? pcView.placeHoverShape(index) : pcView.placeShape(index)
-                                                color: pcView.placeContainer(index)
-                                                animationDuration: theme.animate ? 350 : 0
-                                                rotation: placeMouse.containsMouse ? 45 : 0
-                                                Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
-                                            }
-                                            LoafIcon {
-                                                anchors.centerIn: parent
-                                                name: modelData.icon
-                                                size: 30
-                                                color: pcView.placeOnContainer(index)
-                                            }
-                                        }
-                                        Text {
-                                            text: theme.resolveRustMessage(modelData.name)
-                                            color: theme.textMain
-                                            font.pixelSize: theme.fs(13)
-                                            font.bold: true
-                                            horizontalAlignment: Text.AlignHCenter
-                                            Layout.fillWidth: true
-                                            elide: Text.ElideRight
-                                        }
-                                    }
-
-                                    MouseArea {
-                                        id: placeMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            window.showFiles();
-                                            engine.set_path(modelData.path);
+                                    spacing: 16
+                                    Repeater {
+                                        model: sectionDelegate.secView !== "carousel" ? pcView.recentGames : []
+                                        delegate: Loader {
+                                            required property var modelData
+                                            sourceComponent: recentDisc
+                                            onLoaded: item.game = Qt.binding(function() { return modelData; })
                                         }
                                     }
                                 }
                             }
-                        }
 
-                        ListView {
-                            visible: sectionDelegate.secView === "carousel"
-                            anchors.fill: parent
-                            orientation: ListView.Horizontal
-                            spacing: 10
-                            clip: true
+                            Item {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: sectionDelegate.secView === "carousel" ? 60 : placesGrid.implicitHeight
+                                visible: sectionDelegate.secKey === "places"
 
-                            model: pcView.quickPlaces
-
-                            delegate: Rectangle {
-                                width: 156
-                                height: 60
-                                radius: theme.pillRadius(width, height)
-                                color: cPlaceMouse.containsMouse ? theme.surfaceContainerHigh : theme.surfaceContainer
-                                scale: cPlaceMouse.pressed ? 0.95 : 1.0
-                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-
-                                RowLayout {
+                                GridLayout {
+                                    id: placesGrid
+                                    visible: sectionDelegate.secView !== "carousel"
                                     anchors.fill: parent
-                                    anchors.leftMargin: 10
-                                    anchors.rightMargin: 16
-                                    spacing: 10
-
-                                    Item {
-                                        Layout.preferredWidth: 40
-                                        Layout.preferredHeight: 40
-
-                                        MaterialShape {
-                                            anchors.fill: parent
-                                            shape: cPlaceMouse.containsMouse ? pcView.placeHoverShape(index) : pcView.placeShape(index)
-                                            color: pcView.placeContainer(index)
-                                            animationDuration: theme.animate ? 350 : 0
-                                            rotation: cPlaceMouse.containsMouse ? 45 : 0
-                                            Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
-                                        }
-                                        LoafIcon {
-                                            anchors.centerIn: parent
-                                            name: modelData.icon
-                                            size: 22
-                                            color: pcView.placeOnContainer(index)
-                                        }
-                                    }
-                                    Text {
-                                        text: theme.resolveRustMessage(modelData.name)
-                                        color: theme.textMain
-                                        font.pixelSize: theme.fs(12)
-                                        font.bold: true
-                                        elide: Text.ElideRight
-                                        Layout.fillWidth: true
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: cPlaceMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        window.showFiles();
-                                        engine.set_path(modelData.path);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: sectionDelegate.secView === "grid" ? freqGrid.implicitHeight : 48
-                        visible: sectionDelegate.secVisible && sectionDelegate.secKey === "frequent"
-
-                        ListView {
-                            visible: sectionDelegate.secView !== "grid"
-                            anchors.fill: parent
-                            orientation: ListView.Horizontal
-                            spacing: 10
-                            clip: true
-
-                            model: pcView.frequentDirs
-
-                            delegate: Rectangle {
-                                width: freqCardRow.implicitWidth + 24
-                                height: 46
-                                radius: theme.pillRadius(width, height)
-                                color: theme.surfaceContainer
-                                opacity: freqCMouse.containsMouse ? 1.0 : 0.85
-                                scale: freqCMouse.pressed ? 0.95 : 1.0
-                                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-
-                                RowLayout {
-                                    id: freqCardRow
-                                    anchors.centerIn: parent
-                                    spacing: 8
-                                    LoafIcon { name: modelData.icon || "folder"; size: 16; color: theme.primary }
-                                    Text { text: theme.resolveRustMessage(modelData.name); color: theme.textMain; font.pixelSize: theme.fs(12); font.bold: true }
-                                }
-
-                                MouseArea {
-                                    id: freqCMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        window.showFiles();
-                                        engine.set_path(modelData.path);
-                                    }
-                                }
-                            }
-                        }
-
-                        GridLayout {
-                            id: freqGrid
-                            visible: sectionDelegate.secView === "grid"
-                            anchors.fill: parent
-                            columns: pcView.columnCount(200)
-                            columnSpacing: 10
-                            rowSpacing: 10
-
-                            Repeater {
-                                model: pcView.frequentDirs
-
-                                delegate: Rectangle {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 46
-                                    radius: theme.pillRadius(width, height)
-                                    color: theme.surfaceContainer
-                                    opacity: freqGMouse.containsMouse ? 1.0 : 0.85
-                                    scale: freqGMouse.pressed ? 0.95 : 1.0
-                                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-
-                                    RowLayout {
-                                        anchors.centerIn: parent
-                                        spacing: 8
-                                        LoafIcon { name: modelData.icon || "folder"; size: 16; color: theme.primary }
-                                        Text { text: theme.resolveRustMessage(modelData.name); color: theme.textMain; font.pixelSize: theme.fs(12); font.bold: true; elide: Text.ElideRight }
-                                    }
-
-                                    MouseArea {
-                                        id: freqGMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            window.showFiles();
-                                            engine.set_path(modelData.path);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
-                        visible: sectionDelegate.secVisible
-                                 && sectionDelegate.secKey === "internal"
-                                 && pcView.internalDrives.length > 0
-                        LoafListGroup {
-                            Repeater {
-                                model: pcView.internalDrives
-                                delegate: driveDelegate
-                            }
-                        }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
-                        visible: sectionDelegate.secVisible
-                                 && sectionDelegate.secKey === "external"
-                                 && pcView.externalDrives.length > 0
-
-                        LoafListGroup {
-                            Repeater {
-                                model: pcView.externalDrives
-                                delegate: driveDelegate
-                            }
-                        }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
-                        visible: sectionDelegate.secVisible
-                                 && sectionDelegate.secKey === "remotes"
-                                 && pcView.remoteItems.length > 0
-
-                        LoafListGroup {
-                            Repeater {
-                                model: pcView.remoteItems
-                                delegate: remoteDelegate
-                            }
-                        }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-                        visible: sectionDelegate.secVisible
-                                 && sectionDelegate.secKey === "network"
-                                 && pcView.discoveredServers.length > 0
-
-                        LoafListGroup {
-                            Repeater {
-                                model: pcView.discoveredServers
-
-                                delegate: LoafListRow {
-                                    required property var modelData
-                                    readonly property var entry: modelData
-
-                                    icon: "network"
-                                    title: entry.name || entry.server || ""
-                                    subtitle: pcView.serverSubtitle(entry)
-                                    restingShape: MaterialShape.Cookie6Sided
-                                    hoveredShape: MaterialShape.Cookie9Sided
-                                    shapeColor: theme.secondaryContainer
-                                    iconColor: theme.secondaryContainerFg
-                                    onActivated: window.openSmbEditor({ server: entry.server, name: entry.name, share: "" })
+                                    columns: pcView.columnCount(150)
+                                    columnSpacing: 12
+                                    rowSpacing: 12
 
                                     Repeater {
-                                        model: entry.shares || []
+                                        model: pcView.quickPlaces
 
-                                        delegate: LoafButton {
-                                            required property string modelData
-                                            text: modelData
-                                            icon: "plus"
-                                            variant: "tonal"
-                                            onClicked: pcView.addDiscoveredShare(entry.server, modelData)
+                                        delegate: Rectangle {
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 116
+                                            radius: placeMouse.pressed ? theme.radiusL : theme.radiusXl
+                                            Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                                            color: placeMouse.containsMouse ? theme.surfaceContainerHigh : theme.surfaceContainer
+                                            scale: placeMouse.containsMouse && !placeMouse.pressed ? 1.02 : 1.0
+                                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                                            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+
+                                            ColumnLayout {
+                                                anchors.centerIn: parent
+                                                width: parent.width - 24
+                                                spacing: 10
+
+                                                Item {
+                                                    Layout.alignment: Qt.AlignHCenter
+                                                    Layout.preferredWidth: 56
+                                                    Layout.preferredHeight: 56
+
+                                                    MaterialShape {
+                                                        anchors.fill: parent
+                                                        shape: placeMouse.containsMouse ? pcView.placeHoverShape(index) : pcView.placeShape(index)
+                                                        color: pcView.placeContainer(index)
+                                                        animationDuration: theme.animate ? 350 : 0
+                                                        rotation: placeMouse.containsMouse ? 45 : 0
+                                                        Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                                                    }
+                                                    LoafIcon {
+                                                        anchors.centerIn: parent
+                                                        name: modelData.icon
+                                                        size: 30
+                                                        color: pcView.placeOnContainer(index)
+                                                    }
+                                                }
+                                                Text {
+                                                    text: theme.resolveRustMessage(modelData.name)
+                                                    color: theme.textMain
+                                                    font.pixelSize: theme.fs(13)
+                                                    font.bold: true
+                                                    horizontalAlignment: Text.AlignHCenter
+                                                    Layout.fillWidth: true
+                                                    elide: Text.ElideRight
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                id: placeMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    window.showFiles();
+                                                    engine.set_path(modelData.path);
+                                                }
+                                            }
                                         }
                                     }
+                                }
 
-                                    LoafButton {
-                                        visible: (entry.shares || []).length === 0
-                                        text: qsTr("Add Share…")
-                                        icon: "plus"
-                                        variant: "tonal"
-                                        onClicked: window.openSmbEditor({ server: entry.server, name: entry.name, share: "" })
+                                ListView {
+                                    visible: sectionDelegate.secView === "carousel"
+                                    anchors.fill: parent
+                                    orientation: ListView.Horizontal
+                                    spacing: 10
+                                    clip: true
+
+                                    model: pcView.quickPlaces
+
+                                    delegate: Rectangle {
+                                        width: 156
+                                        height: 60
+                                        radius: theme.pillRadius(width, height)
+                                        color: cPlaceMouse.containsMouse ? theme.surfaceContainerHigh : theme.surfaceContainer
+                                        scale: cPlaceMouse.pressed ? 0.95 : 1.0
+                                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                                        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 10
+                                            anchors.rightMargin: 16
+                                            spacing: 10
+
+                                            Item {
+                                                Layout.preferredWidth: 40
+                                                Layout.preferredHeight: 40
+
+                                                MaterialShape {
+                                                    anchors.fill: parent
+                                                    shape: cPlaceMouse.containsMouse ? pcView.placeHoverShape(index) : pcView.placeShape(index)
+                                                    color: pcView.placeContainer(index)
+                                                    animationDuration: theme.animate ? 350 : 0
+                                                    rotation: cPlaceMouse.containsMouse ? 45 : 0
+                                                    Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                                                }
+                                                LoafIcon {
+                                                    anchors.centerIn: parent
+                                                    name: modelData.icon
+                                                    size: 22
+                                                    color: pcView.placeOnContainer(index)
+                                                }
+                                            }
+                                            Text {
+                                                text: theme.resolveRustMessage(modelData.name)
+                                                color: theme.textMain
+                                                font.pixelSize: theme.fs(12)
+                                                font.bold: true
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            id: cPlaceMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                window.showFiles();
+                                                engine.set_path(modelData.path);
+                                            }
+                                        }
                                     }
+                                }
+                            }
+                            Item {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: sectionDelegate.secView === "grid" ? freqGrid.implicitHeight : 48
+                                visible: sectionDelegate.secKey === "frequent"
 
-                                    LoafButton {
-                                        icon: "eye-slash"
-                                        variant: "ghost"
-                                        Accessible.name: qsTr("Hide this server")
-                                        onClicked: core.ignore_smb_server(entry.server)
+                                ListView {
+                                    visible: sectionDelegate.secView !== "grid"
+                                    anchors.fill: parent
+                                    orientation: ListView.Horizontal
+                                    spacing: 10
+                                    clip: true
+
+                                    model: pcView.frequentDirs
+
+                                    delegate: Rectangle {
+                                        width: freqCardRow.implicitWidth + 24
+                                        height: 46
+                                        radius: theme.pillRadius(width, height)
+                                        color: theme.surfaceContainer
+                                        opacity: freqCMouse.containsMouse ? 1.0 : 0.85
+                                        scale: freqCMouse.pressed ? 0.95 : 1.0
+                                        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+
+                                        RowLayout {
+                                            id: freqCardRow
+                                            anchors.centerIn: parent
+                                            spacing: 8
+                                            LoafIcon { name: modelData.icon || "folder"; size: 16; color: theme.primary }
+                                            Text { text: theme.resolveRustMessage(modelData.name); color: theme.textMain; font.pixelSize: theme.fs(12); font.bold: true }
+                                        }
+
+                                        MouseArea {
+                                            id: freqCMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                window.showFiles();
+                                                engine.set_path(modelData.path);
+                                            }
+                                        }
+                                    }
+                                }
+
+                                GridLayout {
+                                    id: freqGrid
+                                    visible: sectionDelegate.secView === "grid"
+                                    anchors.fill: parent
+                                    columns: pcView.columnCount(200)
+                                    columnSpacing: 10
+                                    rowSpacing: 10
+
+                                    Repeater {
+                                        model: pcView.frequentDirs
+
+                                        delegate: Rectangle {
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 46
+                                            radius: theme.pillRadius(width, height)
+                                            color: theme.surfaceContainer
+                                            opacity: freqGMouse.containsMouse ? 1.0 : 0.85
+                                            scale: freqGMouse.pressed ? 0.95 : 1.0
+                                            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+
+                                            RowLayout {
+                                                anchors.centerIn: parent
+                                                spacing: 8
+                                                LoafIcon { name: modelData.icon || "folder"; size: 16; color: theme.primary }
+                                                Text { text: theme.resolveRustMessage(modelData.name); color: theme.textMain; font.pixelSize: theme.fs(12); font.bold: true; elide: Text.ElideRight }
+                                            }
+
+                                            MouseArea {
+                                                id: freqGMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    window.showFiles();
+                                                    engine.set_path(modelData.path);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 12
+                                visible: sectionDelegate.secKey === "internal"
+                                         && pcView.internalDrives.length > 0
+                                LoafListGroup {
+                                    Repeater {
+                                        model: pcView.internalDrives
+                                        delegate: driveDelegate
+                                    }
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 12
+                                visible: sectionDelegate.secKey === "external"
+                                         && pcView.externalDrives.length > 0
+
+                                LoafListGroup {
+                                    Repeater {
+                                        model: pcView.externalDrives
+                                        delegate: driveDelegate
+                                    }
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 12
+                                visible: sectionDelegate.secKey === "remotes"
+                                         && pcView.remoteItems.length > 0
+
+                                LoafListGroup {
+                                    Repeater {
+                                        model: pcView.remoteItems
+                                        delegate: remoteDelegate
+                                    }
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+                                visible: sectionDelegate.secKey === "network"
+                                         && pcView.discoveredServers.length > 0
+
+                                LoafListGroup {
+                                    Repeater {
+                                        model: pcView.discoveredServers
+
+                                        delegate: LoafListRow {
+                                            required property var modelData
+                                            readonly property var entry: modelData
+
+                                            icon: "network"
+                                            title: entry.name || entry.server || ""
+                                            subtitle: pcView.serverSubtitle(entry)
+                                            restingShape: MaterialShape.Cookie6Sided
+                                            hoveredShape: MaterialShape.Cookie9Sided
+                                            shapeColor: theme.secondaryContainer
+                                            iconColor: theme.secondaryContainerFg
+                                            onActivated: window.openSmbEditor({ server: entry.server, name: entry.name, share: "" })
+
+                                            Repeater {
+                                                model: entry.shares || []
+
+                                                delegate: LoafButton {
+                                                    required property string modelData
+                                                    text: modelData
+                                                    icon: "plus"
+                                                    variant: "tonal"
+                                                    onClicked: pcView.addDiscoveredShare(entry.server, modelData)
+                                                }
+                                            }
+
+                                            LoafButton {
+                                                visible: (entry.shares || []).length === 0
+                                                text: qsTr("Add Share…")
+                                                icon: "plus"
+                                                variant: "tonal"
+                                                onClicked: window.openSmbEditor({ server: entry.server, name: entry.name, share: "" })
+                                            }
+
+                                            LoafButton {
+                                                icon: "eye-slash"
+                                                variant: "ghost"
+                                                Accessible.name: qsTr("Hide this server")
+                                                onClicked: core.ignore_smb_server(entry.server)
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1453,6 +1464,15 @@ Item {
         }
         Connections { target: btrfsDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { btrfsUnload.restart(); } }
         Timer { id: btrfsUnload; interval: 1500; onTriggered: if (btrfsDialogLoader.item && !btrfsDialogLoader.item.visible) btrfsDialogLoader.active = false }
+    }
+    Loader {
+        id: pcIconPickerLoader
+        active: false
+        sourceComponent: Component {
+            IconPickerDialog {}
+        }
+        Connections { target: pcIconPickerLoader.item; ignoreUnknownSignals: true; function onClosed() { pcIconPickerUnload.restart(); } }
+        Timer { id: pcIconPickerUnload; interval: 1500; onTriggered: if (pcIconPickerLoader.item && !pcIconPickerLoader.item.visible) pcIconPickerLoader.active = false }
     }
     Loader {
         id: pcNamePromptLoader

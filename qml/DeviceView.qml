@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import M3Shapes
 import app.loaf
+import "components"
 
 // The page of a phone or other device: what it is and how it's connected,
 // battery and storage, its folders and newest files. One page for every
@@ -522,20 +523,6 @@ Item {
                         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
                         Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
                     }
-                    MaterialShape {
-                        width: 30; height: 30
-                        x: parent.width - 22; y: -4
-                        shape: heroMouse.containsMouse ? MaterialShape.VerySunny : MaterialShape.Sunny
-                        color: theme.tertiaryContainer
-                        animationDuration: theme.animate ? 350 : 0
-                        rotation: heroMouse.containsMouse ? -45 : 0
-                        Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
-                    }
-                    Rectangle {
-                        width: 14; height: 14; radius: theme.scaledRadius(7)
-                        x: 2; y: parent.height - 16
-                        color: theme.secondaryContainer
-                    }
                     LoafIcon {
                         anchors.centerIn: parent
                         name: deviceView.drive.icon || "device-mobile"
@@ -616,33 +603,9 @@ Item {
                     }
                 }
 
-                // The same decoration as on This PC; hidden on narrow windows.
-                Item {
+                PageDecoration {
                     visible: deviceFlick.width > 720
-                    Layout.preferredWidth: 132
-                    Layout.preferredHeight: 96
-
-                    MaterialShape {
-                        width: 72; height: 72
-                        x: 0; y: 14
-                        shape: MaterialShape.Flower
-                        color: theme.tertiaryContainer
-                        animationDuration: theme.animate ? 350 : 0
-                        rotation: 12
-                    }
-                    MaterialShape {
-                        width: 48; height: 48
-                        x: 64; y: 0
-                        shape: MaterialShape.Clover4Leaf
-                        color: theme.primaryContainer
-                        animationDuration: theme.animate ? 350 : 0
-                        rotation: 45
-                    }
-                    Rectangle {
-                        width: 18; height: 18; radius: theme.scaledRadius(9)
-                        x: 100; y: 66
-                        color: theme.primary
-                    }
+                    muted: !deviceView.online
                 }
 
                 RowLayout {
