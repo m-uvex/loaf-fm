@@ -684,7 +684,7 @@ ApplicationWindow {
         || !!(addFolderToTabPromptLoader.item && addFolderToTabPromptLoader.item.visible)
         || !!(customizeContextMenuDialogLoader.item && customizeContextMenuDialogLoader.item.visible)
         || window.isEditingPath
-    readonly property bool gridKeyboardReady: activeView === "files" && !searchInput.activeFocus
+    readonly property bool gridKeyboardReady: !terminalLoader.activeFocus && activeView === "files" && !searchInput.activeFocus
         && !sidebar.keyboardHasFocus
         && !newTabToolbarButton.activeFocus && !newWindowToolbarButton.activeFocus
         && !refreshToolbarButton.activeFocus
@@ -1664,6 +1664,25 @@ ApplicationWindow {
             applyOpenPaths(pending, "", !restored);
         globalKeyHandler.forceActiveFocus();
     }
+    Shortcut { sequence: "F4"; enabled: !nativeBridge.isAdmin && !theme.conflictsFor("embeddedTerminal", "F4").length && (window.gridKeyboardReady || terminalLoader.activeFocus); onActivated: window.toggleTerminal() }
+
+    function toggleTerminal() {
+        if (terminalLoader.visible) {
+            terminalLoader.shown = false;
+            window.defocusInputs();
+        } else {
+            terminalLoader.shown = true;
+            terminalLoader.active = true;
+            if (terminalLoader.item) terminalLoader.forceActiveFocus();
+        }
+    }
+
+    function closeTerminal() {
+        if (terminalLoader.visible) window.defocusInputs();
+        terminalLoader.shown = false;
+        terminalLoader.active = false;
+    }
+
     Shortcut { sequence: theme.shortcutFor("undo"); enabled: core.can_undo && !window.anyModalOpen && !searchInput.activeFocus; onActivated: core.undo() }
     Shortcut { sequences: [theme.shortcutFor("redo"), "Ctrl+Y"]; enabled: core.can_redo && !window.anyModalOpen && !searchInput.activeFocus; onActivated: core.redo() }
     Shortcut { sequence: theme.shortcutFor("copy"); enabled: window.gridKeyboardReady; onActivated: window.copySelection(false) }
@@ -3735,6 +3754,20 @@ ApplicationWindow {
                         }
                     }
                 }
+
+                Loader {
+                    id: terminalLoader
+                    property bool shown: false
+                    active: false
+                    visible: shown && window.activeView === "files"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(320, parent.height * 0.42)
+                    source: "TerminalPanel.qml"
+                    onStatusChanged: if (status === Loader.Error) {
+                        window.toast("error", qsTr("Install QMLTermWidget for Qt 6 to use the terminal."));
+                        window.closeTerminal();
+                    }
+                }
             }
         }
     }
@@ -3745,7 +3778,7 @@ ApplicationWindow {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.rightMargin: 34
-        anchors.bottomMargin: 34
+        anchors.bottomMargin: 34 + (terminalLoader.visible && !expanded ? terminalLoader.height : 0)
     }
 
     Toast {
@@ -3753,7 +3786,7 @@ ApplicationWindow {
         z: 60
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 34
+        anchors.bottomMargin: 34 + (terminalLoader.visible ? terminalLoader.height : 0)
     }
 
     NotificationsPopup {
@@ -4980,6 +5013,8 @@ ApplicationWindow {
             }) });
             m.push({ text: qsTr("Reverse Group Order"), icon: "arrows-down-up", checkable: true, enabled: engine.group_by !== "none", checked: !engine.group_ascending, action: function() { viewPrefs.set("groupAsc", !engine.group_ascending); } });
             m.push({ text: qsTr("Show Hidden Files"), icon: "eye", separatorBefore: true, checkable: true, checked: window.showHidden, shortcut: theme.shortcutFor("toggleHidden"), action: function() { viewPrefs.setHidden(!window.showHidden); } });
+            if (!nativeBridge.isAdmin)
+                m.push({ text: qsTr("Terminal"), icon: "terminal-window", checkable: true, checked: terminalLoader.visible, shortcut: "F4", action: function() { window.toggleTerminal(); } });
             m.push({ text: qsTr("Split View"), icon: "columns", checkable: true, checked: window.splitView, shortcut: theme.shortcutFor("toggleSplit"), action: function() { window.toggleSplit(); } });
             model = m;
             openBelowRight(viewTextView);

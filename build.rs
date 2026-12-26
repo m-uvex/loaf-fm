@@ -139,6 +139,7 @@ fn main() {
 
     let builder = CxxQtBuilder::new_qml_module(
         QmlModule::new("app.loaf")
+            .qml_file("qml/TerminalPanel.qml")
             .qml_file("qml/main.qml")
             .qml_file("qml/Theme.qml")
             .qml_file("qml/Messages.qml")

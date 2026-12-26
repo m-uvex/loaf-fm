@@ -28,6 +28,9 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QGuiApplication>
 #include <QImage>
 #include <QImageReader>
@@ -372,6 +375,133 @@ bool LoafNative::fileExists(const QString &path) const
 {
     return QFileInfo::exists(path);
 }
+QString LoafNative::canonicalPath(const QString &path) const
+{
+    return QFileInfo(path).canonicalFilePath();
+}
+
+static QTemporaryDir *terminalTempDir()
+{
+    static QTemporaryDir dir(QStringLiteral("/tmp/loaf-terminal-XXXXXX"));
+    return dir.isValid() ? &dir : nullptr;
+}
+
+static bool writePrivateFile(const QString &path, const QByteArray &data)
+{
+    QSaveFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
+}
+
+static QString shellQuote(const QString &value)
+{
+    QString quoted = value;
+    quoted.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
+    return QLatin1Char('\'') + quoted + QLatin1Char('\'');
+}
+
+// Only the generated filename enters the shell binding. Folder names are data.
+QString LoafNative::terminalTarget(const QString &path) const
+{
+    if (isAdmin() || !path.startsWith('/') || !isDirectory(path))
+        return {};
+    auto *dir = terminalTempDir();
+    if (!dir)
+        return {};
+    const QString target = dir->filePath(QStringLiteral("cwd"));
+    if (!writePrivateFile(target, path.toUtf8() + '\0'))
+        return {};
+    return target;
+}
+
+QVariantMap LoafNative::terminalLaunch(const QString &shellPath, const QString &targetFile) const
+{
+    if (isAdmin() || shellPath.isEmpty())
+        return {};
+    const QString shellName = QFileInfo(shellPath).fileName();
+    QVariantMap fallback{
+        {QStringLiteral("program"), shellPath},
+        {QStringLiteral("args"), QStringList{}},
+        {QStringLiteral("shellName"), shellName},
+        {QStringLiteral("canFollow"), false},
+    };
+    auto *dir = terminalTempDir();
+    if (!dir || targetFile.isEmpty())
+        return fallback;
+    const QString quotedTarget = shellQuote(targetFile);
+    if (shellName == QLatin1String("fish")) {
+        fallback[QStringLiteral("args")] = QStringList{
+            QStringLiteral("--init-command"),
+            QStringLiteral("bind \\cg\\cg 'builtin cd -- (string split0 < ") + targetFile
+                + QStringLiteral("); commandline -f repaint'"),
+        };
+        fallback[QStringLiteral("canFollow")] = true;
+    } else if (shellName == QLatin1String("bash")) {
+        const QString rcPath = dir->filePath(QStringLiteral("bashrc"));
+        const QByteArray script =
+            "[ -r /etc/bash.bashrc ] && . /etc/bash.bashrc\n"
+            "[ -r \"$HOME/.bashrc\" ] && . \"$HOME/.bashrc\"\n"
+            "__loaf_cd() {\n"
+            "    local d\n"
+            "    IFS= read -r -d '' d < "
+            + quotedTarget.toUtf8()
+            + " || return\n"
+              "    builtin cd -- \"$d\"\n"
+              "}\n"
+              "bind -x '\"\\C-g\\C-g\": __loaf_cd'\n";
+        if (writePrivateFile(rcPath, script)) {
+            fallback[QStringLiteral("args")] = QStringList{QStringLiteral("--rcfile"), rcPath};
+            fallback[QStringLiteral("canFollow")] = true;
+        }
+    } else if (shellName == QLatin1String("zsh")) {
+        const QString envBin = QStandardPaths::findExecutable(QStringLiteral("env"));
+        const QString zdot = dir->filePath(QStringLiteral("zdot"));
+        if (!envBin.isEmpty() && QDir().mkpath(zdot)) {
+            const QByteArray zshenv =
+                "_loaf_zd=\"$ZDOTDIR\"\n"
+                "if [[ -n \"${_LOAF_ORIG_ZDOTDIR+x}\" ]]; then\n"
+                "    ZDOTDIR=\"$_LOAF_ORIG_ZDOTDIR\"\n"
+                "else\n"
+                "    unset ZDOTDIR\n"
+                "fi\n"
+                "[[ -r \"${ZDOTDIR:-$HOME}/.zshenv\" ]] && source \"${ZDOTDIR:-$HOME}/.zshenv\"\n"
+                "_LOAF_ORIG_ZDOTDIR=\"${ZDOTDIR-}\"\n"
+                "_LOAF_HAD_ZDOTDIR=\"${ZDOTDIR+1}\"\n"
+                "ZDOTDIR=\"$_loaf_zd\"\n"
+                "unset _loaf_zd\n";
+            const QByteArray zshrc =
+                "if [[ -n \"$_LOAF_HAD_ZDOTDIR\" ]]; then\n"
+                "    ZDOTDIR=\"$_LOAF_ORIG_ZDOTDIR\"\n"
+                "else\n"
+                "    unset ZDOTDIR\n"
+                "fi\n"
+                "unset _LOAF_ORIG_ZDOTDIR _LOAF_HAD_ZDOTDIR\n"
+                "[[ -r \"${ZDOTDIR:-$HOME}/.zshrc\" ]] && source \"${ZDOTDIR:-$HOME}/.zshrc\"\n"
+                "_loaf_cd() {\n"
+                "    local d\n"
+                "    IFS= read -r -d '' d < "
+                + quotedTarget.toUtf8()
+                + " || return\n"
+                  "    builtin cd -- \"$d\" && zle reset-prompt\n"
+                  "}\n"
+                  "zle -N _loaf_cd\n"
+                  "bindkey '^G^G' _loaf_cd\n";
+            if (writePrivateFile(zdot + QStringLiteral("/.zshenv"), zshenv)
+                && writePrivateFile(zdot + QStringLiteral("/.zshrc"), zshrc)) {
+                QStringList args;
+                if (qEnvironmentVariableIsSet("ZDOTDIR"))
+                    args.append(QStringLiteral("_LOAF_ORIG_ZDOTDIR=")
+                                + qEnvironmentVariable("ZDOTDIR"));
+                args.append(QStringLiteral("ZDOTDIR=") + zdot);
+                args.append(shellPath);
+                fallback[QStringLiteral("program")] = envBin;
+                fallback[QStringLiteral("args")] = args;
+                fallback[QStringLiteral("canFollow")] = true;
+            }
+        }
+    }
+    return fallback;
+}
+
 bool LoafNative::isDirectory(const QString &path) const
 {
     return QFileInfo(path).isDir();
