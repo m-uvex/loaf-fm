@@ -196,6 +196,8 @@ Item {
         "newWindow": "Ctrl+N",
         "newFolder": "Ctrl+Shift+N",
         "toggleSplit": "F3",
+        "closePaneLeft": "Alt+Shift+W",
+        "closePaneRight": "Alt+W",
         "toggleSidebar": "F9",
         "zoomIn": "Ctrl+=",
         "zoomInAlt": "Ctrl++",
@@ -415,10 +417,15 @@ Item {
         return "0 B";
     }
 
-    // Icon size in the file views (Ctrl + scroll / Ctrl +/-).
+    // Icon size in the file views (Ctrl + scroll / Ctrl +/-). The zoom level
+    // itself is per pane (FilePane.paneZoomIndex); this is the app-wide
+    // default the panes start from and the left pane keeps in sync.
     readonly property var zoomLevels: [0.75, 0.875, 1.0, 1.25, 1.5, 2.0, 4.0, 6.0, 8.0]
     property int zoomIndex: 2
-    readonly property real zoom: zoomLevels[Math.max(0, Math.min(zoomLevels.length - 1, zoomIndex))]
+    function zoomAt(index) {
+        return zoomLevels[Math.max(0, Math.min(zoomLevels.length - 1, index))];
+    }
+    readonly property real zoom: zoomAt(zoomIndex)
     function stepZoom(dir) {
         zoomIndex = Math.max(0, Math.min(zoomLevels.length - 1, zoomIndex + dir));
     }

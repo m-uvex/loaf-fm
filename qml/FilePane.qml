@@ -22,6 +22,13 @@ Item {
     property bool isActive: true
     property bool closing: false
     property bool showHeader: true
+    // Which side of a split view this is (0 = left, 1 = right). The left
+    // pane (and only it, outside the picker) owns the app-wide defaults for
+    // zoom and list columns; the right pane keeps its own copy.
+    property int paneIndex: 0
+    readonly property bool ownsDefaults: paneIndex === 0 && !pickerMode
+    // Shows the per-pane close chip while the split view is open.
+    property bool showCloseButton: false
     // Portal picker behavior: folders navigate, files are handed to the
     // picker through filePicked, and selection stays single when the
     // requesting app did not ask for multiple files.
@@ -1060,7 +1067,10 @@ Item {
         return paneEngine.location_kind === "dir" || (paneEngine.location_kind === "mtp" && !paneEngine.read_only) ? paneEngine.current_path : "";
     }
 
-    property real animZoom: theme.zoom
+    // Per-pane icon size. Seeded from the app-wide default once the pane is
+    // built, then kept independent so the two split panes can differ.
+    property int paneZoomIndex: theme.zoomIndex
+    property real animZoom: theme.zoomAt(pane.paneZoomIndex)
     Behavior on animZoom { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
     readonly property real zoom: animZoom
     // Only the icon follows the zoom: the padding and the two-line name keep
