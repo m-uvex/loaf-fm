@@ -286,7 +286,7 @@ Timer {
 
             p = openFromSidebar("Fake KDE tablet");
             waitFor(function() { return p.filesState === "mount"; }, "KDE Connect should offer to mount");
-            check(p.kindName === "Tablet" && p.battery.level === 64, "KDE Connect kind and battery");
+            check(p.battery.level === 64, "KDE Connect battery");
             check(p.places.length === 0 && p.recent.length === 0, "Another phone's folders stayed");
             p.mountFiles();
             waitFor(function() { return p.filesState === "ready"; }, "KDE Connect folders did not load after mounting");

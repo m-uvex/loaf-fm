@@ -1410,10 +1410,12 @@ ApplicationWindow {
     function duplicateTab(index) {
         saveCurrentTab();
         var source = tabs[index];
-        if (!source || source.view === "settings" || source.view === "pc")
+        // An open file stays in one tab, so its edits have one owner.
+        if (!source || source.view === "settings" || source.view === "pc" || source.view === "file")
             return;
         var list = tabs.slice();
-        list.splice(index + 1, 0, Object.assign({}, source, { states: source.states.slice() }));
+        // The copy gets its own id from syncTabKeys.
+        list.splice(index + 1, 0, Object.assign({}, source, { uid: 0, states: source.states.slice() }));
         tabs = list;
         restoreTab(index + 1);
         Qt.callLater(function() { tabStrip.positionViewAtIndex(window.currentTab, ListView.Contain); });
