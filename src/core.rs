@@ -1254,7 +1254,7 @@ fn secret_store(key: &str, label: &str, secret: &str) {
     }
 }
 
-fn secret_get(key: &str) -> String {
+pub(crate) fn secret_get(key: &str) -> String {
     let Some(tool) = secret_tool() else {
         return String::new();
     };

@@ -11,6 +11,9 @@ use std::path::Path;
 /// How much of a text file the preview reads (never the whole file).
 const PREVIEW_BYTES: u64 = 256 * 1024;
 
+/// Cap on archive members sent to the Quick Look browser.
+const ARCHIVE_PREVIEW_LIMIT: usize = 600;
+
 #[derive(Serialize, Default)]
 pub struct QuickLookEntry {
     pub name: String,
@@ -19,6 +22,20 @@ pub struct QuickLookEntry {
     pub icon: String,
     pub thumb_id: String,
     pub image_url: String,
+}
+
+/// One row of the Quick Look archive tree, in depth-first order.
+#[derive(Debug, Serialize, Default)]
+pub struct QuickLookArchiveEntry {
+    pub name: String,
+    /// Full member path inside the archive (used to build `archive://` URLs).
+    pub path: String,
+    pub is_dir: bool,
+    pub icon: String,
+    pub size_str: String,
+    pub modified: String,
+    /// Nesting level, 0 for top-level members.
+    pub depth: u32,
 }
 
 #[derive(Serialize, Default)]
@@ -44,6 +61,11 @@ pub struct QuickLook {
     pub album: String,
     pub page_count: u32,
     pub entries: Vec<QuickLookEntry>,
+    pub archive_entries: Vec<QuickLookArchiveEntry>,
+    pub archive_file_count: u32,
+    pub archive_folder_count: u32,
+    pub archive_size_str: String,
+    pub archive_encrypted: bool,
 }
 
 pub fn preview_language_name(name: &str, ext: &str) -> &'static str {
@@ -353,6 +375,91 @@ pub fn document_page_count(path: &Path) -> u32 {
     0
 }
 
+/// Turns the flat archive listing into a depth-first, dirs-first tree rows
+/// suitable for the Quick Look archive browser. Also returns file/folder counts
+/// and the total uncompressed size of *all* members, not just the rows shown.
+fn build_archive_preview(
+    entries: Vec<archive::Entry>,
+) -> (Vec<QuickLookArchiveEntry>, u32, u32, String, bool) {
+    let mut files = 0u32;
+    let mut folders = 0u32;
+    let mut total_size = 0u64;
+    let mut children: std::collections::HashMap<String, Vec<archive::Entry>> =
+        std::collections::HashMap::new();
+    for e in entries {
+        if e.is_dir {
+            folders += 1;
+        } else {
+            files += 1;
+            total_size = total_size.saturating_add(e.size);
+        }
+        let parent = match e.path.rsplit_once('/') {
+            Some((p, _)) => p.to_string(),
+            None => String::new(),
+        };
+        children.entry(parent).or_default().push(e);
+    }
+    for list in children.values_mut() {
+        list.sort_by(|a, b| {
+            let name = |e: &archive::Entry| {
+                e.path
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or(&e.path)
+                    .to_lowercase()
+            };
+            b.is_dir
+                .cmp(&a.is_dir)
+                .then_with(|| name(a).cmp(&name(b)))
+                .then_with(|| a.path.cmp(&b.path))
+        });
+    }
+
+    let mut rows = Vec::new();
+    let mut stack: Vec<(Vec<archive::Entry>, usize, u32)> =
+        vec![(children.remove("").unwrap_or_default(), 0, 0)];
+    let mut truncated = false;
+    while let Some((list, idx, depth)) = stack.last_mut() {
+        if *idx >= list.len() {
+            stack.pop();
+            continue;
+        }
+        let e = list[*idx].clone();
+        *idx += 1;
+        let depth = *depth;
+        if rows.len() >= ARCHIVE_PREVIEW_LIMIT {
+            truncated = true;
+            break;
+        }
+        let name = e.path.rsplit('/').next().unwrap_or(&e.path).to_string();
+        let icon = listing::classify(&name, e.is_dir).0.to_string();
+        if e.is_dir {
+            let sub = children.remove(&e.path).unwrap_or_default();
+            stack.push((sub, 0, depth + 1));
+        }
+        rows.push(QuickLookArchiveEntry {
+            name,
+            path: e.path,
+            is_dir: e.is_dir,
+            icon,
+            size_str: if e.is_dir {
+                String::new()
+            } else {
+                util::format_size(e.size)
+            },
+            modified: e.modified,
+            depth,
+        });
+    }
+    (
+        rows,
+        files,
+        folders,
+        util::format_size(total_size),
+        truncated,
+    )
+}
+
 pub fn quick_look(path: &Path) -> QuickLook {
     let name = path
         .file_name()
@@ -443,29 +550,26 @@ pub fn quick_look(path: &Path) -> QuickLook {
     }
     if archive::is_archive(path) {
         q.kind = "archive".into();
-        match archive::list(path, "") {
+        let mut result = archive::list(path, "");
+        if matches!(result, Err(archive::ArchiveError::NeedPassword)) {
+            let pass = crate::core::secret_get(&format!("archive:{}", path.to_string_lossy()));
+            if !pass.is_empty() {
+                result = archive::list(path, &pass);
+            }
+        }
+        match result {
             Ok(entries) => {
-                let total = entries.iter().filter(|e| !e.is_dir).count();
-                let mut lines: Vec<String> = entries
-                    .iter()
-                    .take(400)
-                    .map(|e| {
-                        if e.is_dir {
-                            format!("{}/", e.path)
-                        } else {
-                            format!("{}  ({})", e.path, util::format_size(e.size))
-                        }
-                    })
-                    .collect();
-                lines.sort();
-                q.text = lines.join("\n");
-                q.truncated = entries.len() > 400;
-                q.note = Message::key(MessageKey::InfoArchiveFiles)
-                    .count(total)
-                    .to_string();
+                let (rows, files, folders, size_str, truncated) = build_archive_preview(entries);
+                q.archive_entries = rows;
+                q.archive_file_count = files;
+                q.archive_folder_count = folders;
+                q.archive_size_str = size_str;
+                q.truncated = truncated;
+                q.note.clear();
             }
             Err(archive::ArchiveError::NeedPassword) => {
-                q.note = Message::key(MessageKey::InfoEncryptedArchive).to_string()
+                q.archive_encrypted = true;
+                q.note = Message::key(MessageKey::InfoEncryptedArchive).to_string();
             }
             Err(e) => q.note = e.to_string(),
         }
@@ -774,5 +878,79 @@ mod tests {
         assert_eq!(m("sub/a.txt"), 0o640);
         assert_eq!(m("sub/run.sh"), 0o750);
         fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn archive_preview_is_a_depth_first_tree() {
+        let entry = |path: &str, is_dir: bool, size: u64| archive::Entry {
+            path: path.into(),
+            is_dir,
+            size,
+            modified: String::new(),
+        };
+        let rows = build_archive_preview(archive::with_implied_dirs(vec![
+            entry("b.txt", false, 12),
+            entry("alpha/sub/data.bin", false, 100),
+            entry("alpha/README.md", false, 4),
+        ]));
+        assert_eq!(rows.1, 3, "file count");
+        assert_eq!(rows.2, 2, "folder count (including implied)");
+        assert_eq!(rows.3, util::format_size(116));
+        assert!(!rows.4, "small archive is not truncated");
+        let outline: Vec<(String, u32, bool)> = rows
+            .0
+            .iter()
+            .map(|r| (r.name.clone(), r.depth, r.is_dir))
+            .collect();
+        assert_eq!(
+            outline,
+            vec![
+                ("alpha".into(), 0, true),
+                ("sub".into(), 1, true),
+                ("data.bin".into(), 2, false),
+                ("README.md".into(), 1, false),
+                ("b.txt".into(), 0, false),
+            ]
+        );
+        assert_eq!(rows.0[3].icon, "file-text");
+        assert_eq!(rows.0[4].size_str, util::format_size(12));
+    }
+
+    #[test]
+    fn quick_look_archive_has_tree_and_counts() {
+        if crate::util::which_any(&["7z", "7zz", "7za", "zip"]).is_none() {
+            return;
+        }
+        let d = std::env::temp_dir().join(format!("loaf-ql-arch-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(d.join("proj/src")).unwrap();
+        fs::write(d.join("proj/src/main.rs"), b"fn main(){}").unwrap();
+        let arch = d.join("sample.zip");
+        crate::archive::compress(&arch, &[d.join("proj")], "zip", "", &|| false).unwrap();
+        let q = quick_look(&arch);
+        assert_eq!(q.kind, "archive");
+        assert_eq!(q.archive_file_count, 1);
+        assert_eq!(q.archive_folder_count, 2);
+        assert!(q.archive_entries.iter().any(|e| e.path == "proj/src/main.rs" && e.depth == 2),
+            "{:?}", q.archive_entries);
+        assert!(q.note.is_empty());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn archive_preview_caps_rows() {
+        let rows = build_archive_preview(
+            (0..ARCHIVE_PREVIEW_LIMIT + 25)
+                .map(|i| archive::Entry {
+                    path: format!("f{:04}.txt", i),
+                    is_dir: false,
+                    size: 1,
+                    modified: String::new(),
+                })
+                .collect(),
+        );
+        assert_eq!(rows.0.len(), ARCHIVE_PREVIEW_LIMIT);
+        assert!(rows.4);
+        assert_eq!(rows.1, (ARCHIVE_PREVIEW_LIMIT + 25) as u32, "counts cover all");
     }
 }

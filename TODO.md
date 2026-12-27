@@ -22,7 +22,7 @@ Each format is its own viewer component so 0.6 can reuse it.
 - [x] **Video and GIF**: playable, with seek bar and mute.
 - [x] **Audio**: playable, with cover art and tags. (Waveform not done.)
 - [x] **Folders**: list of the files inside with counts and total size.
-- [~] **Archives** (zip, tar, 7z, rar, ...): browse the contents without extracting. (Basic contents preview in Quick Look; richer browser polish still possible.)
+- [x] **Archives** (zip, tar, 7z, rar, ...): browse the contents without extracting, with a filterable folder tree in Quick Look and direct `archive://` browsing in the pane.
 - [ ] **`.excalidraw`**: render the drawing.
 - [ ] **`.git` folders / repos**: branch, remotes, status, and a commit history graph.
 - [ ] **EPUB**: render ebook pages. (Detected, not rendered yet.)

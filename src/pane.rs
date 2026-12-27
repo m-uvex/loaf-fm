@@ -1379,7 +1379,23 @@ impl qobject::LoafEngine {
                         .unwrap_or(0);
                     let entries = match archive_cache {
                         Some((f, m, e)) if f == *file && m == mtime => Ok(e),
-                        _ => archive::list(file, "").map_err(|e| e.to_string()),
+                        _ => {
+                            let res = archive::list(file, "");
+                            match res {
+                                Err(archive::ArchiveError::NeedPassword) => {
+                                    let pass = crate::core::secret_get(&format!(
+                                        "archive:{}",
+                                        file.to_string_lossy()
+                                    ));
+                                    if pass.is_empty() {
+                                        Err(archive::ArchiveError::NeedPassword.to_string())
+                                    } else {
+                                        archive::list(file, &pass).map_err(|e| e.to_string())
+                                    }
+                                }
+                                other => other.map_err(|e| e.to_string()),
+                            }
+                        }
                     };
                     entries.map(|entries| {
                         new_cache = Some((file.clone(), mtime, entries.clone()));

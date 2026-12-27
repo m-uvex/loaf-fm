@@ -5,6 +5,7 @@ import QtMultimedia
 import Qt5Compat.GraphicalEffects
 import M3Shapes
 import app.loaf
+import "components"
 
 // Quick Look (Space): preview images, text/code/markdown, archives, and
 // large thumbnails of videos, PDFs and fonts without opening an app.
@@ -58,6 +59,12 @@ LoafPopup {
     function openCurrent() {
         if (!quickLook.sourcePath || quickLook.sourcePath.length === 0)
             return;
+        if (quickLook.isArchive && quickLook.archiveSelectedRow >= 0
+            && quickLook.archiveSelectedRow < quickLook.archiveRows.length) {
+            var row = quickLook.archiveRows[quickLook.archiveSelectedRow];
+            quickLook.openArchiveMember(row.path, row.is_dir);
+            return;
+        }
         if (quickLook.isFolder) {
             var pane = (typeof window !== "undefined" && window && window.activePane) ? window.activePane : null;
             if (pane && pane.engine) {
@@ -68,6 +75,123 @@ LoafPopup {
             return;
         }
         core.open_item(quickLook.sourcePath);
+        quickLook.close();
+    }
+
+    // Rebuilds the visible tree from the depth-first entries supplied by Rust.
+    // Filtering keeps the ancestors of every match so the hierarchy stays clear.
+    function rebuildArchiveRows() {
+        var src = info.archive_entries || [];
+        var parents = {};
+        for (var i = 0; i < src.length; i++) {
+            var parts = src[i].path.split("/");
+            for (var j = 1; j < parts.length; j++)
+                parents[parts.slice(0, j).join("/")] = true;
+        }
+        var term = archiveFilter.trim().toLowerCase();
+        var keep = null;
+        if (term.length > 0) {
+            keep = {};
+            for (var k = 0; k < src.length; k++) {
+                var e = src[k];
+                if ((e.name || "").toLowerCase().indexOf(term) >= 0
+                    || (e.path || "").toLowerCase().indexOf(term) >= 0) {
+                    keep[e.path] = true;
+                    var segs = e.path.split("/");
+                    for (var m = 1; m < segs.length; m++)
+                        keep[segs.slice(0, m).join("/")] = true;
+                }
+            }
+        }
+        var out = [];
+        for (var r = 0; r < src.length; r++) {
+            var item = src[r];
+            if (keep && !keep[item.path])
+                continue;
+            if (!keep) {
+                var seg = item.path.split("/");
+                var hidden = false;
+                for (var a = 1; a < seg.length; a++) {
+                    if (archiveCollapsed[seg.slice(0, a).join("/")] === true) {
+                        hidden = true;
+                        break;
+                    }
+                }
+                if (hidden)
+                    continue;
+            }
+            out.push({
+                name: item.name,
+                path: item.path,
+                is_dir: item.is_dir,
+                icon: item.icon,
+                size_str: item.size_str,
+                modified: item.modified,
+                depth: item.depth,
+                hasChildren: !!parents[item.path],
+                expanded: archiveCollapsed[item.path] !== true
+            });
+        }
+        archiveRows = out;
+        if (archiveSelectedRow >= out.length)
+            archiveSelectedRow = out.length - 1;
+    }
+
+    function toggleArchiveFolder(path) {
+        var next = {};
+        for (var key in archiveCollapsed)
+            next[key] = archiveCollapsed[key];
+        next[path] = next[path] !== true;
+        archiveCollapsed = next;
+        rebuildArchiveRows();
+    }
+
+    function setArchiveCollapse(collapse) {
+        var next = {};
+        var src = info.archive_entries || [];
+        var parents = {};
+        for (var i = 0; i < src.length; i++) {
+            var segs = src[i].path.split("/");
+            for (var j = 1; j < segs.length; j++)
+                parents[segs.slice(0, j).join("/")] = true;
+        }
+        if (collapse) {
+            for (var p in parents)
+                next[p] = true;
+        }
+        archiveCollapsed = next;
+        rebuildArchiveRows();
+    }
+
+    function browseArchive() {
+        if (!quickLook.sourcePath)
+            return;
+        var pane = (typeof window !== "undefined" && window && window.activePane) ? window.activePane : null;
+        if (pane && pane.engine) {
+            pane.engine.set_path("archive://" + quickLook.sourcePath + "#");
+            if (typeof window.showFiles === "function") window.showFiles();
+            quickLook.close();
+            return;
+        }
+        core.open_item(quickLook.sourcePath);
+        quickLook.close();
+    }
+
+    // Opens a member without extracting the whole archive: folders navigate in
+    // Loaf's archive browser, files are extracted individually to a temp folder
+    // and launched with their default application.
+    function openArchiveMember(path, isDir) {
+        var url = "archive://" + quickLook.sourcePath + "#" + path;
+        if (isDir) {
+            var pane = (typeof window !== "undefined" && window && window.activePane) ? window.activePane : null;
+            if (pane && pane.engine) {
+                pane.engine.set_path(url);
+                if (typeof window.showFiles === "function") window.showFiles();
+                quickLook.close();
+                return;
+            }
+        }
+        core.open_item(url);
         quickLook.close();
     }
 
@@ -129,7 +253,15 @@ LoafPopup {
     readonly property bool isGif: info.kind === "gif"
     readonly property bool isPlayableMedia: isVideo || isGif || isAudio
     readonly property bool isFolder: info.kind === "folder"
+    readonly property bool isArchive: info.kind === "archive"
     readonly property bool isDocument: info.kind === "document"
+
+    // Archive browser state: collapsed folders keyed by member path, plus the
+    // flattened (depth-first) rows currently shown after filtering.
+    property string archiveFilter: ""
+    property var archiveCollapsed: ({})
+    property var archiveRows: []
+    property int archiveSelectedRow: -1
     property int documentPageMode: 1
     property int docTick: 0
     property real docPageAspect: 0.707
@@ -438,6 +570,10 @@ LoafPopup {
         imageFailed = false;
         previewHtml = "";
         previewProperties = [];
+        archiveFilter = "";
+        archiveCollapsed = ({});
+        archiveRows = [];
+        archiveSelectedRow = -1;
         info = ({});
         mediaAspect = 16 / 9;
         aspectRetry.running = false;
@@ -459,6 +595,10 @@ LoafPopup {
         }
         info = parsed;
         imageFailed = false;
+        if (isArchive) {
+            archiveSelectedRow = 0;
+            rebuildArchiveRows();
+        }
         previewHtml = buildPreviewHtml();
         mediaAspect = isAudio ? 1 : (16 / 9);
         if (isVideo || isAudio) {
@@ -1327,7 +1467,7 @@ LoafPopup {
     }
 
     function buildPreviewHtml() {
-        if (!info || (info.kind !== "text" && info.kind !== "archive")) {
+        if (!info || info.kind !== "text") {
             previewProperties = [];
             return "";
         }
@@ -1338,8 +1478,6 @@ LoafPopup {
             return renderMarkdown(parsed.body);
         }
         previewProperties = [];
-        if (info.kind === "archive")
-            return codeToHtml(text, "text", false);
         if (isCode)
             return codeToHtml(text, info.language, true);
         return escapeHtml(text).replace(/\n/g, "<br>");
@@ -2253,11 +2391,11 @@ LoafPopup {
 
         Flickable {
             id: previewFlick
-            visible: quickLook.info.kind === "text" || quickLook.info.kind === "archive"
+            visible: quickLook.info.kind === "text"
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            readonly property bool codeLike: (quickLook.isCode || quickLook.info.kind === "archive") && !quickLook.isMarkdown
+            readonly property bool codeLike: quickLook.isCode && !quickLook.isMarkdown
             contentWidth: codeLike ? Math.max(width, contentCol.implicitWidth + 24) : width
             contentHeight: Math.max(height, contentCol.implicitHeight + 24)
             boundsBehavior: Flickable.StopAtBounds
@@ -2545,8 +2683,236 @@ LoafPopup {
             }
         }
 
+        // Dedicated archive browser: a hierarchical, filterable tree of members
+        // that opens individual files on demand without extracting everything.
         ColumnLayout {
-            visible: quickLook.info.kind !== "image" && quickLook.info.kind !== "text" && quickLook.info.kind !== "archive"
+            visible: quickLook.isArchive
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 8
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Text {
+                    Layout.fillWidth: true
+                    text: (quickLook.info.archive_entries || []).length > 0
+                        ? qsTr("Archive · %1 · %2 · %3 uncompressed")
+                            .arg(theme.plural(quickLook.info.archive_file_count || 0,
+                                qsTr("1 file"), qsTr("%1 files")))
+                            .arg(theme.plural(quickLook.info.archive_folder_count || 0,
+                                qsTr("1 folder"), qsTr("%1 folders")))
+                            .arg(quickLook.info.archive_size_str || "0 B")
+                        : (quickLook.info.note ? theme.resolveRustMessage(quickLook.info.note) : "")
+                    color: quickLook.info.archive_encrypted ? theme.danger : theme.textMuted
+                    font.pixelSize: theme.fs(11)
+                    elide: Text.ElideMiddle
+                }
+
+                LoafButton {
+                    text: qsTr("Browse archive")
+                    icon: "folder-open"
+                    variant: "tonal"
+                    onClicked: quickLook.browseArchive()
+                }
+            }
+
+            RowLayout {
+                id: archiveFilterBar
+                visible: (quickLook.info.archive_entries || []).length > 0
+                Layout.fillWidth: true
+                spacing: 6
+
+                LoafTextField {
+                    id: archiveFilterField
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Filter archive contents")
+                    text: quickLook.archiveFilter
+                    onTextChanged: quickLook.rebuildArchiveRows()
+                    Keys.onEscapePressed: {
+                        if (text.length > 0) {
+                            text = "";
+                            event.accepted = true;
+                        }
+                    }
+                    Keys.onReturnPressed: {
+                        event.accepted = true;
+                        if (archiveList.count > 0) {
+                            quickLook.archiveSelectedRow = 0;
+                            archiveList.forceActiveFocus();
+                        }
+                    }
+                    Keys.onDownPressed: {
+                        archiveList.forceActiveFocus();
+                        quickLook.archiveSelectedRow = 0;
+                        event.accepted = true;
+                    }
+                }
+
+                LoafButton {
+                    icon: "arrows-in-simple"
+                    variant: "text"
+                    tooltipText: qsTr("Collapse all folders")
+                    onClicked: quickLook.setArchiveCollapse(true)
+                }
+
+                LoafButton {
+                    icon: "arrows-out-simple"
+                    variant: "text"
+                    tooltipText: qsTr("Expand all folders")
+                    onClicked: quickLook.setArchiveCollapse(false)
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                color: theme.outlineAlpha(theme.separator)
+                visible: archiveFilterBar.visible
+            }
+
+            ListView {
+                id: archiveList
+                objectName: "archiveList"
+                visible: quickLook.archiveRows.length > 0
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: quickLook.archiveRows
+                boundsBehavior: Flickable.StopAtBounds
+                focus: true
+                onVisibleChanged: if (visible) forceActiveFocus()
+                onCountChanged: if (count > 0 && quickLook.archiveSelectedRow < 0) quickLook.archiveSelectedRow = 0
+
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                Keys.onUpPressed: {
+                    quickLook.archiveSelectedRow = Math.max(0, quickLook.archiveSelectedRow - 1);
+                    event.accepted = true;
+                }
+                Keys.onDownPressed: {
+                    quickLook.archiveSelectedRow = Math.min(quickLook.archiveRows.length - 1, quickLook.archiveSelectedRow + 1);
+                    event.accepted = true;
+                }
+                Keys.onLeftPressed: {
+                    var r = quickLook.archiveRows[quickLook.archiveSelectedRow];
+                    if (r && r.is_dir && r.hasChildren && r.expanded)
+                        quickLook.toggleArchiveFolder(r.path);
+                    event.accepted = true;
+                }
+                Keys.onRightPressed: {
+                    var r = quickLook.archiveRows[quickLook.archiveSelectedRow];
+                    if (r && r.is_dir && r.hasChildren && !r.expanded)
+                        quickLook.toggleArchiveFolder(r.path);
+                    event.accepted = true;
+                }
+
+                delegate: Item {
+                    property var entry: modelData
+                    property int rowIndex: index
+                    width: archiveList.width
+                    height: 36
+
+                    readonly property bool selected: rowIndex === quickLook.archiveSelectedRow
+
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.leftMargin: 4
+                        anchors.rightMargin: 4
+                        radius: theme.radiusS
+                        color: selected ? theme.secondaryContainer : (rowMouse.containsMouse ? theme.hoverOverlay : "transparent")
+                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8 + entry.depth * 18
+                        anchors.rightMargin: 8
+                        spacing: 8
+
+                        Item {
+                            Layout.preferredWidth: 14
+                            Layout.preferredHeight: 14
+                            visible: entry.is_dir && entry.hasChildren
+
+                            LoafIcon {
+                                anchors.centerIn: parent
+                                name: "caret-right"
+                                size: 12
+                                color: theme.textMuted
+                                rotation: entry.expanded ? 90 : 0
+                                Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                            }
+                        }
+
+                        LoafIcon {
+                            Layout.preferredWidth: 20
+                            Layout.preferredHeight: 20
+                            name: entry.is_dir && entry.expanded && entry.hasChildren
+                                ? "folder-open" : (entry.icon || "file")
+                            size: 20
+                            color: entry.is_dir ? theme.primary : theme.textMain
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: entry.name || ""
+                            color: theme.textMain
+                            font.pixelSize: theme.fs(12)
+                            elide: Text.ElideMiddle
+                        }
+
+                        Text {
+                            visible: (entry.modified || "").length >= 10
+                            text: (entry.modified || "").substring(0, 10)
+                            color: theme.textMuted
+                            font.pixelSize: theme.fs(10)
+                        }
+
+                        Text {
+                            Layout.preferredWidth: 64
+                            horizontalAlignment: Text.AlignRight
+                            text: entry.size_str || ""
+                            color: theme.textMuted
+                            font.pixelSize: theme.fs(11)
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    MouseArea {
+                        id: rowMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            archiveList.forceActiveFocus();
+                            quickLook.archiveSelectedRow = rowIndex;
+                            if (entry.is_dir && entry.hasChildren)
+                                quickLook.toggleArchiveFolder(entry.path);
+                        }
+                        onDoubleClicked: {
+                            archiveList.forceActiveFocus();
+                            quickLook.archiveSelectedRow = rowIndex;
+                            quickLook.openArchiveMember(entry.path, entry.is_dir);
+                        }
+                    }
+                }
+            }
+
+            Text {
+                visible: (quickLook.info.archive_entries || []).length > 0
+                    && quickLook.archiveRows.length === 0
+                Layout.fillWidth: true
+                text: qsTr("No matching entries")
+                color: theme.textMuted
+                font.pixelSize: theme.fs(12)
+                horizontalAlignment: Text.AlignHCenter
+            }
+        }
+
+        ColumnLayout {
+            visible: quickLook.info.kind !== "image" && quickLook.info.kind !== "text" && !quickLook.isArchive
                 && !quickLook.hasThumb && !quickLook.isPlayableMedia && !quickLook.isFolder && !quickLook.isDocument
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -2576,7 +2942,10 @@ LoafPopup {
 
         Text {
             visible: quickLook.info.truncated === true
-            text: qsTr("Preview truncated: showing the first part of the file")
+            text: quickLook.isArchive
+                ? qsTr("Preview truncated: showing the first %1 entries")
+                    .arg(theme.number((quickLook.info.archive_entries || []).length))
+                : qsTr("Preview truncated: showing the first part of the file")
             color: theme.textMuted
             font.pixelSize: theme.fs(11)
         }
