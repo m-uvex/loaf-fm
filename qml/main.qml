@@ -4932,7 +4932,6 @@ ApplicationWindow {
         sourceComponent: Component {
     LoafMenu {
         id: contextMenu
-        contextMenu: true
         menuMinWidth: 230
         menuMaxWidth: 340
     }
@@ -4946,7 +4945,6 @@ ApplicationWindow {
         sourceComponent: Component {
     LoafMenu {
         id: crumbMenu
-        contextMenu: true
         menuMinWidth: 200
         function showFor(path, x, y) {
             var tab = { itemKey: "path_new_tab", text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(path); } };
@@ -4981,7 +4979,6 @@ ApplicationWindow {
         sourceComponent: Component {
     LoafMenu {
         id: sidebarMenu
-        contextMenu: true
         menuMinWidth: 210
         function showAt(px, py) {
             model = [
@@ -5246,7 +5243,6 @@ ApplicationWindow {
         sourceComponent: Component {
     LoafMenu {
         id: placeMenu
-        contextMenu: true
         menuMinWidth: 220
         function showFor(place, x, y) {
             var all = JSON.parse(core.all_places_json() || "[]");
@@ -5358,7 +5354,6 @@ ApplicationWindow {
         sourceComponent: Component {
     LoafMenu {
         id: rmbDropMenu
-        contextMenu: true
         menuMinWidth: 200
         property var dropPaths: []
         property string dropDest: ""

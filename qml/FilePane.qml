@@ -3676,7 +3676,6 @@ Item {
         sourceComponent: Component {
             LoafMenu {
                 id: headerColumnMenu
-                contextMenu: true
                 parent: Overlay.overlay
                 model: []
                 menuMinWidth: 210

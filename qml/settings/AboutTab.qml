@@ -13,7 +13,6 @@ ColumnLayout {
     property string repoDescription: qsTr("A beautiful and fast Rust-based Material 3 Expressive file manager for Linux.")
     property var contributors: []
     property bool contributorsLoading: false
-    property string contributorsError: ""
 
     // Refresh the live data at most once every five minutes.
     property double lastRefreshMs: 0
@@ -83,7 +82,7 @@ ColumnLayout {
 
     readonly property bool matchAbout: matches("about loaf version credits github contributors license repo description website discord community issue bug report")
     readonly property bool matchUpdates: matches("update updates version nightly channel automatic auto release build")
-    readonly property bool matchContributors: matches("contributors people team authors credits github")
+    readonly property bool matchContributors: contributors.length > 0 && matches("contributors people team authors credits github")
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
         ? ((matchAbout ? 1 : 0) + (matchUpdates ? 1 : 0) + (matchContributors ? 1 : 0))
         : 0
@@ -98,7 +97,6 @@ ColumnLayout {
             root.contributorsLoading = false;
             if (root.contributors.length === 0 && root.pendingList.length > 0)
                 root.contributors = root.pendingList;
-            root.contributorsError = qsTr("Could not reach GitHub. Check your connection.");
         }
     }
 
@@ -118,7 +116,6 @@ ColumnLayout {
         if (root.contributorsLoading)
             return;
         root.contributorsLoading = true;
-        root.contributorsError = "";
         root.lastRefreshMs = Date.now();
         requestTimeout.restart();
 
@@ -145,7 +142,6 @@ ColumnLayout {
             if (people.status !== 200) {
                 requestTimeout.stop();
                 root.contributorsLoading = false;
-                root.contributorsError = qsTr("Contributors need an internet connection.");
                 return;
             }
             var list = [];
@@ -167,7 +163,6 @@ ColumnLayout {
             } catch (e) {
                 requestTimeout.stop();
                 root.contributorsLoading = false;
-                root.contributorsError = qsTr("Could not read the contributor list.");
                 return;
             }
             root.resolveNames(list);
@@ -449,17 +444,6 @@ ColumnLayout {
         title: qsTr("Contributors")
         subtitle: qsTr("Everyone who has landed code in the repository, pulled live from GitHub")
         icon: "users"
-
-        Text {
-            Layout.fillWidth: true
-            visible: root.contributorsLoading || root.contributors.length === 0
-            text: root.contributorsLoading
-                ? qsTr("Loading contributors…")
-                : (root.contributorsError.length > 0 ? root.contributorsError : qsTr("No contributors listed yet."))
-            color: theme.textMuted
-            font.pixelSize: theme.fs(12)
-            wrapMode: Text.Wrap
-        }
 
         Flow {
             Layout.fillWidth: true

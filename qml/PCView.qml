@@ -1628,7 +1628,6 @@ Item {
         active: false
         sourceComponent: Component {
             LoafMenu {
-                contextMenu: true
                 parent: Overlay.overlay
                 model: []
                 menuMinWidth: 208

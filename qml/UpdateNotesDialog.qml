@@ -16,7 +16,7 @@ LoafDialog {
     property string fetchMessage: ""
 
     title: qsTr("What's new")
-    dialogWidth: Math.min(window.width - 48, 780)
+    dialogWidth: Math.min(window.width - 48, 1100)
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     function showFor(newVersion, changes, url) {

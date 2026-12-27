@@ -31,7 +31,7 @@ ColumnLayout {
     readonly property bool matchIconColor: matches(qsTr("icon color colour tint colorize colorise accent monochrome folders files all none hue saturation"))
     readonly property bool matchTopBar: matches(qsTr("top bar toolbar back forward refresh new tab new window path bar chips text breadcrumb search view notifications order hide operations undo redo"))
     readonly property bool matchSidebar: matches(qsTr("sidebar customize places bookmarks tabs folders drives network trash navigation order hide"))
-    readonly property bool matchMenus: matches(qsTr("context menu menus right click preset full minimal keyboard custom buttons entries submenu reorder drag hide show opacity translucent"))
+    readonly property bool matchMenus: matches(qsTr("context menu menus right click preset full minimal keyboard custom buttons entries submenu reorder drag hide show"))
 
     readonly property var paletteOptions: [
         { id: "wallpaper", label: qsTr("Wallpaper") },
@@ -357,7 +357,7 @@ ColumnLayout {
             title: qsTr("Panel backing opacity")
             subtitle: theme.lowPower
                 ? qsTr("Disabled in low-power mode")
-                : qsTr("Also used for menus")
+                : ""
 
             LoafSlider {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
@@ -369,6 +369,38 @@ ColumnLayout {
                 formatPercent: true
                 accessibleName: qsTr("Panel backing opacity")
                 onMoved: function(v) { theme.panelOpacity = v; }
+            }
+        }
+
+        SettingDivider { visible: root.matchOpacity }
+
+        SettingRow {
+            visible: root.matchOpacity
+            icon: "drop-half"
+            title: qsTr("Menu opacity")
+            subtitle: theme.lowPower ? qsTr("Solid in low power mode")
+                : theme.menuOpacity < 0 ? qsTr("Follows panel backing until you change it")
+                : ""
+
+            LoafButton {
+                visible: theme.menuOpacity >= 0
+                icon: "arrow-counter-clockwise"
+                variant: "text"
+                accessibleName: qsTr("Follow panel backing opacity")
+                onClicked: theme.menuOpacity = -1
+            }
+
+            LoafSlider {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
+                from: 0.3
+                to: 1.0
+                stepSize: 0.01
+                value: theme.lowPower ? 1.0
+                    : theme.menuOpacity < 0 ? Math.max(0.3, theme.effectivePanelOpacity) : theme.menuOpacity
+                enabled: !theme.lowPower
+                formatPercent: true
+                accessibleName: qsTr("Menu opacity")
+                onMoved: function(v) { theme.menuOpacity = v; }
             }
         }
 
@@ -760,37 +792,6 @@ ColumnLayout {
                 target: menuPreset
                 property: "value"
                 value: theme.contextMenuMode
-            }
-        }
-
-        SettingDivider {}
-
-        SettingRow {
-            icon: "drop-half"
-            title: qsTr("Menu opacity")
-            subtitle: theme.lowPower ? qsTr("Solid in low power mode")
-                : theme.menuOpacity < 0 ? qsTr("Right-click menus only. Follows panel backing")
-                : qsTr("Right-click menus only")
-
-            LoafButton {
-                visible: theme.menuOpacity >= 0
-                icon: "arrow-counter-clockwise"
-                variant: "text"
-                accessibleName: qsTr("Follow panel backing opacity")
-                onClicked: theme.menuOpacity = -1
-            }
-
-            LoafSlider {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
-                from: 0.3
-                to: 1.0
-                stepSize: 0.01
-                value: theme.lowPower ? 1.0
-                    : theme.menuOpacity < 0 ? Math.max(0.3, theme.effectivePanelOpacity) : theme.menuOpacity
-                enabled: !theme.lowPower
-                formatPercent: true
-                accessibleName: qsTr("Context menu opacity")
-                onMoved: function(v) { theme.menuOpacity = v; }
             }
         }
 

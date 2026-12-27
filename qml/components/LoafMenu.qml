@@ -15,13 +15,9 @@ LoafPopup {
     id: menu
 
     property var model: []
-    // Right-click menus take their own opacity setting.
-    property bool contextMenu: false
-    readonly property bool ownOpacity: contextMenu && !theme.lowPower && theme.menuOpacity >= 0
-    surfaceColor: ownOpacity ? Qt.rgba(theme.menuSurface.r, theme.menuSurface.g, theme.menuSurface.b, theme.menuOpacity)
-        : (theme.submenuEffects ? theme.backdropSurface(theme.menuSurface) : theme.menuSurface)
-    castShadow: ownOpacity ? theme.menuOpacity >= 1.0
-        : (!theme.submenuEffects || theme.effectivePanelOpacity >= 1.0)
+    surfaceColor: theme.effectiveMenuOpacity >= 1.0 ? theme.menuSurface
+        : Qt.rgba(theme.menuSurface.r, theme.menuSurface.g, theme.menuSurface.b, theme.effectiveMenuOpacity)
+    castShadow: theme.effectiveMenuOpacity >= 1.0
     property real menuMinWidth: 208
     property real menuMaxWidth: 320
     property bool modelVisible: true
@@ -308,7 +304,6 @@ LoafPopup {
         obj.maxMenuHeight = menu.maxMenuHeight;
         obj.parentMenu = menu;
         obj.formKeys = menu.formKeys;
-        obj.contextMenu = menu.contextMenu;
         if (parentItem)
             obj.parent = parentItem;
         obj.closed.connect(function() {

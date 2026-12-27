@@ -15,13 +15,14 @@ Item {
     // and settings cards. Text, icons, menus and dialogs stay out of this, so
     // this only fades the backing behind them.
     property real panelOpacity: 0.65
-    // Menus follow panel translucency; no separate setting.
+    // Translucent panels and their hover effects.
     readonly property bool submenuEffects: effectivePanelOpacity < 1.0
 
     readonly property real effectiveBackgroundOpacity: lowPower ? 1.0
         : (isFinite(backgroundOpacity) ? Math.max(0.0, Math.min(1.0, backgroundOpacity)) : 1.0)
     readonly property real effectivePanelOpacity: lowPower ? 1.0
         : (isFinite(panelOpacity) ? Math.max(0.0, Math.min(1.0, panelOpacity)) : 1.0)
+    readonly property real effectiveMenuOpacity: lowPower || menuOpacity < 0 ? effectivePanelOpacity : menuOpacity
 
     // Window background RGB is premultiplied by alpha for Wayland compositors.
     readonly property color windowBackground: {
@@ -117,7 +118,7 @@ Item {
     property var disabledMenuItems: ({})
     property var contextMenuOrder: [] // saved entry keys; empty is the default order
     property bool contextMenuOrderScoped: false // the saved order belongs to the Custom preset
-    property real menuOpacity: -1 // right-click menus only; -1 follows the panel opacity
+    property real menuOpacity: -1 // every menu; -1 follows the panel opacity
     property bool hideTrashWhenEmpty: true
     property bool sidebarShowInternalDrives: true
     property var sidebarHiddenDrives: ({})
