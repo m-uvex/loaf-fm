@@ -1,17 +1,17 @@
 {
- "key": "7d6a3b9b",
- "stars": 312,
+ "key": "e92ded26",
+ "stars": 313,
  "contributions": 0,
  "repos": 0,
  "followers": 0,
  "languages": [
   [
    "QML",
-   1591235
+   1592979
   ],
   [
    "Rust",
-   1463036
+   1464685
   ],
   [
    "JavaScript",
@@ -19,7 +19,7 @@
   ],
   [
    "Python",
-   252128
+   253923
   ],
   [
    "C++",
@@ -43,11 +43,11 @@
  "pins": [],
  "all": [],
  "repo": {
-  "forks": 23,
-  "issues": 5,
+  "forks": 24,
+  "issues": 2,
   "watchers": 4,
-  "size": 55534,
-  "updated": "2026-12-25T21:21:08Z",
+  "size": 51820,
+  "updated": "2026-12-27T03:17:18Z",
   "language": "QML",
   "license": "MIT",
   "release": {
