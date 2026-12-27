@@ -842,6 +842,8 @@ enum UndoAction {
         dir: String,
         items: Vec<PathBuf>,
         names: Vec<String>,
+        /// What was added, so later changes are not thrown away.
+        made: crate::zipedit::Fingerprint,
         password: String,
     },
 }
@@ -4398,7 +4400,8 @@ impl qobject::LoafCore {
                 .into_iter()
                 .filter(|p| p.parent() == Some(parent.as_path()))
                 .collect();
-            if moving {
+            // A link leading outside would not come back out of the zip.
+            if moving && !inplace::links_leave(&parent, &items) {
                 // Freed as it goes: there is nothing to reset to.
                 op.close_reset();
                 let stop = || {
@@ -4603,6 +4606,7 @@ impl qobject::LoafCore {
         self.as_mut()
             .edit_archive(archive.clone(), Some(request), move |stop| {
                 let names = crate::zipedit::add(&archive, &inner, &items, &pass, stop)?;
+                let made = crate::zipedit::fingerprint(&archive, &names)?;
                 Ok(Some(UndoEntry {
                     label: Message::key(MessageKey::UndoArchiveAdd),
                     action: UndoAction::ZipAdd {
@@ -4610,6 +4614,7 @@ impl qobject::LoafCore {
                         dir: inner,
                         items,
                         names,
+                        made,
                         password: pass,
                     },
                 }))
@@ -5805,10 +5810,12 @@ fn extract_safely(
 }
 
 /// Opened members by their temporary path, with the state last seen there.
-static OPENED: std::sync::LazyLock<Mutex<std::collections::HashMap<PathBuf, (i64, i64, u64)>>> =
+type Stamp = (i64, i64, u64);
+
+static OPENED: std::sync::LazyLock<Mutex<std::collections::HashMap<PathBuf, Stamp>>> =
     std::sync::LazyLock::new(Default::default);
 
-fn edit_stamp(path: &Path) -> Option<(i64, i64, u64)> {
+fn edit_stamp(path: &Path) -> Option<Stamp> {
     use std::os::unix::fs::MetadataExt;
     let m = std::fs::metadata(path).ok()?;
     Some((m.mtime(), m.mtime_nsec(), m.len()))
@@ -5870,6 +5877,11 @@ fn save_back(
                 core.operation_finished(q("archive-edit"), kind == "info", q("null"));
             });
         }
+        // Opening it again starts a new watcher.
+        OPENED
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&local);
     });
 }
 
@@ -6172,6 +6184,8 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
     let mut skipped = 0;
     let mut placed: Vec<Placed> = Vec::new();
     let mut planned: Vec<transfer::Item> = Vec::new();
+    // Names promised to earlier items: not on disk yet, but not free.
+    let mut promised: std::collections::HashSet<PathBuf> = Default::default();
     for src in &sources {
         if op.cancelled() {
             break;
@@ -6199,8 +6213,10 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
                 continue;
             }
         };
-        let (target, overwrite) = if same_dir || (exists && res == "rename") {
-            (fsops::unique_name(&dest, &name), false)
+        let twice = promised.contains(&plain);
+        let (target, overwrite) = if twice || same_dir || (exists && res == "rename") {
+            let free = fsops::unique_name_avoiding(&dest, &name, &|p| promised.contains(p));
+            (free, false)
         } else if exists && res == "skip" {
             skipped += 1;
             continue;
@@ -6213,6 +6229,7 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
             (plain, false)
         };
         if mode != "link" {
+            promised.insert(target.clone());
             planned.push(transfer::Item::new(src.clone(), target, overwrite));
             continue;
         }
@@ -6564,16 +6581,19 @@ fn invert(action: &UndoAction, op: &Op) -> Partial {
             Ok(()) => Partial::done(action.clone()),
             Err(e) => Partial::stopped(None, Some(action.clone()), e),
         },
-        UndoAction::ZipAdd { archive, names, .. } => {
-            match crate::zipedit::remove(archive, names, &|| op.cancelled()) {
-                Ok(()) => Partial::done(action.clone()),
-                Err(e) => Partial::stopped(
-                    None,
-                    Some(action.clone()),
-                    history_error(archive, e.to_string()),
-                ),
-            }
-        }
+        UndoAction::ZipAdd {
+            archive,
+            names,
+            made,
+            ..
+        } => match crate::zipedit::remove_unchanged(archive, names, made, &|| op.cancelled()) {
+            Ok(()) => Partial::done(action.clone()),
+            Err(e) => Partial::stopped(
+                None,
+                Some(action.clone()),
+                history_error(archive, e.to_string()),
+            ),
+        },
         UndoAction::Rename(pairs) => {
             let back: Vec<(PathBuf, PathBuf)> =
                 pairs.iter().map(|(f, t)| (t.clone(), f.clone())).collect();
@@ -6688,8 +6708,11 @@ fn replay(action: &UndoAction, op: &Op) -> Partial {
             items,
             password,
             ..
-        } => match crate::zipedit::add(archive, dir, items, password, &|| op.cancelled()) {
-            Ok(names) => Partial::done(UndoAction::ZipAdd {
+        } => match crate::zipedit::add(archive, dir, items, password, &|| op.cancelled())
+            .and_then(|names| Ok((crate::zipedit::fingerprint(archive, &names)?, names)))
+        {
+            Ok((made, names)) => Partial::done(UndoAction::ZipAdd {
+                made,
                 archive: archive.clone(),
                 dir: dir.clone(),
                 items: items.clone(),

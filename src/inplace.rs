@@ -268,6 +268,32 @@ pub fn can_extract(archive: &Path) -> bool {
         && fs::metadata(archive).is_ok_and(|m| m.nlink() == 1)
         && OpenOptions::new().write(true).open(archive).is_ok()
         && can_punch(archive.parent().unwrap_or(Path::new("/")))
+        && !zipfile::loses_links(archive)
+}
+
+/// Whether a link under `items` leads out of `parent`. Extracting would leave
+/// it out, so such a run has to keep its sources.
+pub fn links_leave(parent: &Path, items: &[PathBuf]) -> bool {
+    items.iter().any(|item| {
+        let name = item.strip_prefix(parent).ok().and_then(Path::to_str);
+        let mut all = Vec::new();
+        if name.is_none_or(|n| walk(item, n.to_string(), &mut all).is_err()) {
+            return true;
+        }
+        all.iter().any(|(path, name)| {
+            fs::read_link(path).is_ok_and(|to| !zipfile::link_stays_inside(Path::new(name), &to))
+        })
+    })
+}
+
+/// Removes `path` if it holds nothing but empty folders.
+fn drop_empty(path: &Path) {
+    if fs::symlink_metadata(path).is_ok_and(|m| m.is_dir()) {
+        for entry in fs::read_dir(path).into_iter().flatten().flatten() {
+            drop_empty(&entry.path());
+        }
+        let _ = fs::remove_dir(path);
+    }
 }
 
 fn top(member: &str) -> &str {
@@ -396,6 +422,9 @@ pub fn extract(
         Err(e) => {
             let untouched = matches!(job.task(), Task::Extract { done, .. } if done.is_empty());
             if untouched && e == ArchiveError::NeedPassword {
+                if let Task::Extract { dest, names, .. } = job.task() {
+                    created(dest, names).iter().for_each(|p| drop_empty(p));
+                }
                 job.remove();
             } else {
                 job.saved.stopped = true;
@@ -668,13 +697,11 @@ fn compress_job(
             .write(true)
             .open(archive)
             .map_err(failed)?;
-        let present: BTreeMap<String, u64> = {
-            let mut zip = zipfile::open(archive)?;
-            zipfile::infos(&mut zip)?
-                .into_iter()
-                .map(|i| (i.member, i.size))
-                .collect()
-        };
+        let mut old = zipfile::open(archive)?;
+        let present: BTreeMap<String, zipfile::Info> = zipfile::infos(&mut old)?
+            .into_iter()
+            .map(|i| (i.member.clone(), i))
+            .collect();
         let mut zip = ZipWriter::new_append(file).map_err(failed)?;
         let mut batch = Vec::new();
         let mut added = Vec::new();
@@ -693,7 +720,9 @@ fn compress_job(
             match present.get(name) {
                 // Added just before an interruption. A file that changed
                 // since then stays where it is.
-                Some(size) if meta.is_file() && *size != meta.len() => continue,
+                Some(info) if !meta.is_dir() && !same_content(&mut old, info, path, password)? => {
+                    continue
+                }
                 Some(_) => {}
                 None => {
                     zipfile::add_one(&mut zip, path, name, password, cancelled)?;
@@ -728,6 +757,36 @@ fn compress_job(
         }
     }
     Ok(())
+}
+
+/// Whether `path` still holds what the zip has for it.
+fn same_content(
+    zip: &mut zipfile::Reader,
+    info: &zipfile::Info,
+    path: &Path,
+    password: &str,
+) -> Result<bool, ArchiveError> {
+    let meta = fs::symlink_metadata(path).map_err(failed)?;
+    if meta.is_symlink() {
+        let to = fs::read_link(path).map_err(failed)?;
+        return Ok(info.is_symlink
+            && to.to_str() == Some(zipfile::link_target(zip, info, password)?.as_str()));
+    }
+    if info.is_symlink || info.size != meta.len() {
+        return Ok(false);
+    }
+    let mut entry = zipfile::entry(zip, info, password)?;
+    let mut file = File::open(path).map_err(failed)?;
+    let (mut packed, mut disk) = (vec![0; 1 << 16], vec![0; 1 << 16]);
+    loop {
+        let n = entry.read(&mut packed).map_err(failed)?;
+        if n == 0 {
+            return Ok(true);
+        }
+        if file.read_exact(&mut disk[..n]).is_err() || packed[..n] != disk[..n] {
+            return Ok(false);
+        }
+    }
 }
 
 /// Reads the new entries back, which checks their CRC.
@@ -878,6 +937,66 @@ mod tests {
         resume_compress(left.remove(0), "", &|| false).unwrap();
         assert_eq!(zipfile::list(&arch).unwrap().len(), 4);
         assert!(!src.exists());
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_resumed_compress_keeps_a_file_changed_since_it_was_added() {
+        let d = sandbox("changed");
+        let src = d.join("src/demo");
+        fill(&src, 3);
+        let arch = d.join("c.zip");
+        let jobs = d.join("jobs");
+        zipfile::compress(
+            &arch,
+            &d.join("src"),
+            std::slice::from_ref(&src),
+            "",
+            &|| false,
+        )
+        .unwrap();
+        let inode = fs::metadata(&arch).unwrap().ino();
+        // Same size, different bytes.
+        fs::write(src.join("f0001"), vec![7u8; 300_000]).unwrap();
+        let job = Job::create(
+            &jobs,
+            Task::Compress {
+                archive: arch.clone(),
+                inode,
+                parent: d.join("src"),
+                items: vec![src.clone()],
+                entries: Vec::new(),
+                encrypted: false,
+            },
+        )
+        .unwrap();
+        // Cut off after the batch was committed, before its files went.
+        save_tail(&job, &arch).unwrap();
+        drop(job);
+        resume_compress(interrupted(&jobs).remove(0), "", &|| false).unwrap();
+        assert!(src.join("f0001").exists(), "the newer file stays");
+        assert!(!src.join("f0000").exists());
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_link_leading_out_is_noticed_before_anything_is_removed() {
+        let d = sandbox("links");
+        let src = d.join("src/demo");
+        fs::create_dir_all(&src).unwrap();
+        fs::write(src.join("a"), b"a").unwrap();
+        std::os::unix::fs::symlink("a", src.join("near")).unwrap();
+        let items = std::slice::from_ref(&src);
+        let arch = d.join("in.zip");
+        zipfile::compress(&arch, &d.join("src"), items, "", &|| false).unwrap();
+        assert!(!links_leave(&d.join("src"), items));
+        assert!(!zipfile::loses_links(&arch));
+
+        std::os::unix::fs::symlink("/etc/hostname", src.join("far")).unwrap();
+        let arch = d.join("out.zip");
+        zipfile::compress(&arch, &d.join("src"), items, "", &|| false).unwrap();
+        assert!(links_leave(&d.join("src"), items));
+        assert!(zipfile::loses_links(&arch));
         fs::remove_dir_all(&d).unwrap();
     }
 

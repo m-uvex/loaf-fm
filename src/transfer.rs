@@ -100,12 +100,17 @@ pub fn start(
         },
     )
     .map_err(job_error)?;
-    resume(job, mon, settle)
+    run(job, mon, settle, true)
 }
 
 /// Runs a job from wherever it got to. The job is removed afterwards, whether
 /// it finished, failed or was cancelled: only a crash leaves one behind.
-pub fn resume(mut job: Job, mon: &dyn Monitor, settle: Settle) -> io::Result<Run> {
+pub fn resume(job: Job, mon: &dyn Monitor, settle: Settle) -> io::Result<Run> {
+    run(job, mon, settle, false)
+}
+
+/// `fresh` is false after a cut off run, when targets may hold our own work.
+fn run(mut job: Job, mon: &dyn Monitor, settle: Settle, fresh: bool) -> io::Result<Run> {
     let Task::Transfer {
         moving,
         dest,
@@ -125,7 +130,18 @@ pub fn resume(mut job: Job, mon: &dyn Monitor, settle: Settle) -> io::Result<Run
         if mon.cancelled() {
             break;
         }
-        match one(&mut job, &mut items, n, moving, &part, mon) {
+        let made = items[n].stage.as_ref().unwrap_or(&items[n].to).clone();
+        let existed = exists(&made);
+        // On a new run, anything already at the target is someone else's, and
+        // a missing source was not moved by us.
+        let result = if fresh && existed {
+            Err(io::ErrorKind::AlreadyExists.into())
+        } else if fresh && !exists(&items[n].from) {
+            Err(io::ErrorKind::NotFound.into())
+        } else {
+            one(&mut job, &mut items, n, moving, &part, mon)
+        };
+        match result {
             Ok(old) => {
                 items[n].done = true;
                 items[n].old = old;
@@ -138,7 +154,8 @@ pub fn resume(mut job: Job, mon: &dyn Monitor, settle: Settle) -> io::Result<Run
             }
             Err(e) => {
                 let item = &items[n];
-                give_up(item);
+                let taken = e.kind() == io::ErrorKind::AlreadyExists;
+                give_up(item, item.stage.is_some() || !(existed || taken));
                 let _ = fs::remove_file(&part);
                 if e.kind() == io::ErrorKind::Interrupted {
                     break;
@@ -153,11 +170,13 @@ pub fn resume(mut job: Job, mon: &dyn Monitor, settle: Settle) -> io::Result<Run
 
 /// Cleans up after an item that failed or was cancelled, never removing the
 /// only copy of anything.
-fn give_up(item: &Item) {
+fn give_up(item: &Item, ours: bool) {
     let made = item.stage.as_ref().unwrap_or(&item.to);
     if !item.copied && exists(&item.from) {
         // The source is still whole: take back what was half made.
-        let _ = fsops::remove_tree(made);
+        if ours {
+            let _ = fsops::remove_tree(made);
+        }
         return;
     }
     // An overwrite that stopped with the data staged under a hidden name.
@@ -187,6 +206,10 @@ fn one(
     let out = item.stage.clone().unwrap_or_else(|| item.to.clone());
     if fsops::is_inside(&out, &item.from) {
         return Err(job_error(Message::key(MessageKey::FsopsErrorCopyIntoSelf)));
+    }
+    // Replacing a folder with something inside it would delete the rest.
+    if item.stage.is_some() && item.from != item.to && fsops::is_inside(&item.from, &item.to) {
+        return Err(job_error(Message::key(MessageKey::FsopsErrorOverlap)));
     }
     if moving && !exists(&item.from) {
         // Everything left the source before the run was cut off.
@@ -441,6 +464,42 @@ mod tests {
         assert_eq!(fs::read(other.join("src/sub/b")).unwrap(), b"second");
         assert_eq!(fs::read_dir(&other).unwrap().count(), 1);
         fs::remove_dir_all(&other).unwrap();
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_taken_target_or_an_enclosing_one_is_never_deleted() {
+        let d = sandbox("clash");
+        let jobs = d.join("jobs");
+        fs::create_dir_all(d.join("two")).unwrap();
+        fs::write(d.join("two/a"), b"other").unwrap();
+        let item = |from: &str| Item::new(d.join(from), d.join("dest/a"), false);
+        let run = start(
+            &jobs,
+            true,
+            &d.join("dest"),
+            vec![item("src/a"), item("two/a")],
+            &Silent,
+            &mut drop_replaced,
+        )
+        .unwrap();
+        assert_eq!(run.errors.len(), 1);
+        assert_eq!(fs::read(d.join("dest/a")).unwrap(), b"first");
+        assert_eq!(fs::read(d.join("two/a")).unwrap(), b"other");
+
+        fs::create_dir_all(d.join("dest/p/p")).unwrap();
+        fs::write(d.join("dest/p/keep"), b"keep").unwrap();
+        let run = start(
+            &jobs,
+            true,
+            &d.join("dest"),
+            vec![Item::new(d.join("dest/p/p"), d.join("dest/p"), true)],
+            &Silent,
+            &mut drop_replaced,
+        )
+        .unwrap();
+        assert_eq!(run.errors.len(), 1);
+        assert!(d.join("dest/p/keep").exists() && d.join("dest/p/p").exists());
         fs::remove_dir_all(&d).unwrap();
     }
 

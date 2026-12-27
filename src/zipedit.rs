@@ -15,6 +15,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::time::SystemTime;
 
 /// One change at a time: two writers would drop each other's work.
 static LOCK: Mutex<()> = Mutex::new(());
@@ -115,8 +116,13 @@ fn rewrite(
         let file = file.into_inner().map_err(failed)?;
         file.sync_all().map_err(failed)?;
         let now = fs::metadata(&real).map_err(failed)?;
-        if (now.ino(), now.len(), now.mtime_nsec())
-            != (before.ino(), before.len(), before.mtime_nsec())
+        if (now.ino(), now.len(), now.mtime(), now.mtime_nsec())
+            != (
+                before.ino(),
+                before.len(),
+                before.mtime(),
+                before.mtime_nsec(),
+            )
         {
             return Err(failed(Message::key(MessageKey::ArchiveErrorChanged)));
         }
@@ -162,6 +168,33 @@ pub fn remove(
         &|m| (!dropped(m)).then(|| m.to_string()),
         |zip| emptied.iter().try_for_each(|dir| folder_entry(zip, dir)),
     )
+}
+
+/// Name, size, checksum and time of every entry at or below `members`.
+pub type Fingerprint = Vec<(String, u64, u32, Option<SystemTime>)>;
+
+pub fn fingerprint(archive: &Path, members: &[String]) -> Result<Fingerprint, ArchiveError> {
+    let mut zip = zipfile::open(archive)?;
+    let mut all: Fingerprint = zipfile::infos(&mut zip)?
+        .into_iter()
+        .filter(|i| members.iter().any(|root| within(&i.member, root)))
+        .map(|i| (i.member, i.size, i.crc, i.modified))
+        .collect();
+    all.sort();
+    Ok(all)
+}
+
+/// `remove`, refused when what is there is no longer what was added.
+pub fn remove_unchanged(
+    archive: &Path,
+    members: &[String],
+    made: &Fingerprint,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(), ArchiveError> {
+    if fingerprint(archive, members)? != *made {
+        return Err(failed(Message::key(MessageKey::ArchiveErrorChanged)));
+    }
+    remove(archive, members, cancelled)
 }
 
 /// Renames a file or folder where it is.
@@ -375,6 +408,11 @@ mod tests {
         create(&arch, "demo", "new", true, "").unwrap();
         assert!(has(&arch, "demo/new"));
         assert!(create(&arch, "demo", "new", true, "").is_err());
+
+        let made = fingerprint(&arch, &added).unwrap();
+        replace(&arch, &added[0], &d.join("src/demo/sub/b.txt"), "").unwrap();
+        assert!(remove_unchanged(&arch, &added, &made, &|| false).is_err());
+        assert!(has(&arch, &added[0]));
 
         fs::write(d.join("edited"), b"changed").unwrap();
         replace(&arch, "demo/a.txt", &d.join("edited"), "").unwrap();

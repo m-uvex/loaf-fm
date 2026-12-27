@@ -228,6 +228,7 @@ pub(crate) struct Info {
     pub(crate) is_symlink: bool,
     pub(crate) encrypted: bool,
     pub(crate) size: u64,
+    pub(crate) crc: u32,
     pub(crate) mode: Option<u32>,
     /// To two seconds; files get the exact time when they are opened.
     pub(crate) modified: Option<SystemTime>,
@@ -247,12 +248,30 @@ pub(crate) fn infos(zip: &mut Reader) -> Result<Vec<Info>, ArchiveError> {
                 is_symlink: e.is_symlink(),
                 encrypted: e.encrypted(),
                 size: e.size(),
+                crc: e.crc32(),
                 mode: e.unix_mode(),
                 modified: dos.and_then(from_dos_time),
                 dos,
             })
         })
         .collect()
+}
+
+/// Whether extracting `archive` would leave a link out, or it cannot be told.
+pub(crate) fn loses_links(archive: &Path) -> bool {
+    let Ok(mut zip) = open(archive) else {
+        return true;
+    };
+    let Ok(all) = infos(&mut zip) else {
+        return true;
+    };
+    all.iter().filter(|i| i.is_symlink).any(|info| {
+        let (Ok(to), Ok(rel)) = (link_target(&mut zip, info, ""), safe_relative(&info.member))
+        else {
+            return true;
+        };
+        !link_stays_inside(&rel, Path::new(&to))
+    })
 }
 
 pub fn list(archive: &Path) -> Result<Vec<Entry>, ArchiveError> {
@@ -312,7 +331,7 @@ pub(crate) fn make_parents(target: &Path, rel: &Path) -> Result<PathBuf, Archive
 }
 
 /// Whether a link at `rel` pointing to `to` stays inside the extracted tree.
-fn link_stays_inside(rel: &Path, to: &Path) -> bool {
+pub(crate) fn link_stays_inside(rel: &Path, to: &Path) -> bool {
     let mut depth = rel.components().count().saturating_sub(1);
     to.components().all(|part| match part {
         Component::Normal(_) => {

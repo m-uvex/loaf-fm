@@ -402,6 +402,9 @@ impl Loc {
     }
 }
 
+/// An archive, its size and time, and what is in it.
+type ArchiveCache = (PathBuf, (u64, i64, i64), Vec<archive::Entry>);
+
 pub struct PaneRust {
     current_path: QString,
     current_dir_name: QString,
@@ -452,7 +455,7 @@ pub struct PaneRust {
     /// A watcher refresh is already queued; further bursts coalesce into it.
     refresh_queued: Arc<AtomicBool>,
     watcher: Option<watcher::DirWatcher>,
-    archive_cache: Option<(PathBuf, (u64, i64, i64), Vec<archive::Entry>)>,
+    archive_cache: Option<ArchiveCache>,
     pub date_ctx: listing::DateGroupContext,
     directory_size_text: QString,
     directory_size_state: QString,
