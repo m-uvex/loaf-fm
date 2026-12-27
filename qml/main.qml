@@ -1296,6 +1296,18 @@ ApplicationWindow {
         }
     }
 
+    function duplicateTab(index) {
+        saveCurrentTab();
+        var source = tabs[index];
+        if (!source || source.view === "settings" || source.view === "pc")
+            return;
+        var list = tabs.slice();
+        list.splice(index + 1, 0, Object.assign({}, source, { states: source.states.slice() }));
+        tabs = list;
+        restoreTab(index + 1);
+        Qt.callLater(function() { tabStrip.positionViewAtIndex(window.currentTab, ListView.Contain); });
+    }
+
     function newTab(path) {
         saveCurrentTab();
         var isSettings = path === "settings://";
@@ -3455,6 +3467,10 @@ ApplicationWindow {
                                 if (m.button === Qt.LeftButton) tabStrip.finishReorder();
                             }
                             onCanceled: { suppressClick = true; tabStrip.cancelReorder(); }
+                            onDoubleClicked: function(m) {
+                                if (m.button === Qt.LeftButton && !suppressClick)
+                                    window.duplicateTab(tabDelegate.index);
+                            }
                             onClicked: function(m) {
                                 if (suppressClick) return;
                                 if (m.button === Qt.MiddleButton) {
