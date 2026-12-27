@@ -208,52 +208,19 @@ LoafDialog {
             spacing: 8
             Repeater {
                 model: dialog.devices
-                delegate: Rectangle {
-                    id: chip
+                delegate: LoafButton {
                     required property var modelData
                     readonly property bool on: dialog.picked.indexOf(modelData.id) >= 0
-                    implicitWidth: chipRow.implicitWidth + 28
+                    text: modelData.name
+                    icon: on ? "check" : "device-mobile"
+                    variant: on ? "tonal" : "outlined"
+                    checked: on
                     implicitHeight: 36
-                    radius: on ? theme.radiusM : height / 2
-                    color: on ? theme.secondaryContainer : "transparent"
-                    border.width: on ? 0 : 1
-                    border.color: theme.outlineAlpha(theme.outline)
-                    scale: chipMouse.pressed ? 0.95 : 1.0
-                    Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    Layout.preferredHeight: 36
+                    dotColor: modelData.connected ? theme.primary : theme.outlineAlpha(theme.outline)
                     Accessible.role: Accessible.CheckBox
-                    Accessible.name: modelData.name
                     Accessible.checked: on
-
-                    Row {
-                        id: chipRow
-                        anchors.centerIn: parent
-                        spacing: 6
-                        LoafIcon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            size: 16
-                            name: chip.on ? "check" : "device-mobile"
-                            color: chip.on ? theme.secondaryContainerFg : theme.textMuted
-                        }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: chip.modelData.name
-                            color: chip.on ? theme.secondaryContainerFg : theme.textMain
-                            font.pixelSize: theme.fs(13)
-                        }
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 6; height: 6; radius: 3
-                            color: chip.modelData.connected ? theme.primary : theme.outlineAlpha(theme.outline)
-                        }
-                    }
-                    MouseArea {
-                        id: chipMouse
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: dialog.toggle(chip.modelData.id)
-                    }
+                    onClicked: dialog.toggle(modelData.id)
                 }
             }
         }

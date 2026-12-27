@@ -668,6 +668,15 @@ pub fn extract_members(
     password: &str,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(), ArchiveError> {
+    // A member never leaves the target folder, whichever tool unpacks it.
+    if members
+        .iter()
+        .any(|m| m.starts_with('/') || m.split(['/', '\\']).any(|c| c == ".."))
+    {
+        return Err(ArchiveError::Failed(
+            Message::key(MessageKey::ArchiveErrorNotFound).to_string(),
+        ));
+    }
     let kind = kind_of(archive).ok_or_else(|| {
         ArchiveError::Failed(Message::key(MessageKey::ArchiveErrorNotArchive).to_string())
     })?;

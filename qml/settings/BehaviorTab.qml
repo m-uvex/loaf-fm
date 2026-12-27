@@ -20,18 +20,23 @@ ColumnLayout {
         return true;
     }
 
-    readonly property bool matchOpenDirs: matches("open folders directories navigation split view new tab current view")
+    readonly property bool matchOpenDirs: matches("open folders directories navigation split view new tab current view files editor viewer")
     readonly property bool matchClickToOpen: matches("click to open single click double click behavior folder file")
     readonly property bool matchArchives: matches("open archives zip tar 7z enter extract browse default app delete as you go space")
     readonly property bool matchQuickLook: matches("quick look preview space floating fixed window single popup position")
-    readonly property bool matchNewWindow: matches("open in new window instance running tab folders")
+    readonly property bool matchNewWindow: matches("new window for each launch again instance running tab other apps folders")
     readonly property bool matchDrag: matches("left click drag action selection box pan scroll view rubberband marquee mouse")
     readonly property bool matchScrollStrength: matches("scroll scrolling speed strength wheel touchpad mouse sensitivity")
     readonly property bool matchRename: matches("click rename inline single click")
-    readonly property bool matchSession: matches("session restore tabs remember last folder window startup launch")
+    readonly property bool matchDrives: matches("show internal drives sidebar disks hard drive")
+    readonly property bool matchSession: matches("session restore continue tabs remember last folder window startup start launch home this pc")
+
+    readonly property bool startsSomewhere: theme.startupMode === "addFolder" || theme.startupMode === "folder"
+    // Which of the three places is selected; a folder is any stored path.
+    property string startPlace: theme.startupFolder === "" ? "home" : (theme.startupFolder === "pc://" ? "pc" : "folder")
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchOpenDirs ? 1 : 0) + (matchClickToOpen ? 1 : 0) + (matchArchives ? 1 : 0) + (matchQuickLook ? 1 : 0) + (matchNewWindow ? 1 : 0) + (matchDrag ? 1 : 0) + (matchScrollStrength ? 1 : 0) + (matchRename ? 1 : 0) + (matchSession ? 1 : 0))
+        ? ((matchOpenDirs ? 1 : 0) + (matchClickToOpen ? 1 : 0) + (matchArchives ? 1 : 0) + (matchQuickLook ? 1 : 0) + (matchNewWindow ? 1 : 0) + (matchDrag ? 1 : 0) + (matchScrollStrength ? 1 : 0) + (matchRename ? 1 : 0) + (matchSession ? 1 : 0) + (matchDrives ? 1 : 0))
         : 0
 
     Layout.fillWidth: true
@@ -59,6 +64,25 @@ ColumnLayout {
                 ]
                 value: theme.openFolderMode
                 onSelected: function(v) { theme.openFolderMode = v; }
+            }
+        }
+
+        SettingDivider { visible: root.matchOpenDirs }
+
+        SettingRow {
+            visible: root.matchOpenDirs
+            icon: "file-text"
+            title: qsTr("Open files in")
+            subtitle: qsTr("For text, code, PDFs, images, video, audio, fonts and ebooks. Set Default Application changes a single type")
+
+            LoafSegmented {
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
+                options: [
+                    { value: "app", label: qsTr("Their App"), shortLabel: qsTr("App"), icon: "app-window" },
+                    { value: "loaf", label: qsTr("Loaf"), shortLabel: qsTr("Loaf"), icon: "tabs" }
+                ]
+                value: theme.openFilesMode
+                onSelected: function(v) { theme.openFilesMode = v; }
             }
         }
 
@@ -137,12 +161,12 @@ ColumnLayout {
         SettingRow {
             visible: root.matchNewWindow
             icon: "app-window"
-            title: qsTr("Open in new window")
-            subtitle: qsTr("Otherwise opens as a tab in the running window")
+            title: qsTr("New window for each launch")
+            subtitle: qsTr("When Loaf is already running and you start it again, or another app opens a folder in it. Off adds a tab instead")
 
             LoafSwitch {
                 checked: typeof core !== "undefined" && core ? core.get_setting("openInNewWindow") !== "false" : true
-                onToggled: if (typeof core !== "undefined" && core) core.set_setting("openInNewWindow", checked ? "true" : "false")
+                onToggled: function(checked) { if (typeof core !== "undefined" && core) core.set_setting("openInNewWindow", checked ? "true" : "false") }
             }
         }
     }
@@ -207,22 +231,107 @@ ColumnLayout {
         }
     }
 
+    // Drives
+    SettingCard {
+        visible: root.matchDrives
+        title: qsTr("Drives")
+        subtitle: qsTr("Which drives the sidebar lists")
+        icon: "hard-drive"
+
+        SettingRow {
+            visible: root.matchDrives
+            icon: "hard-drive"
+            title: qsTr("Show internal drives")
+            subtitle: qsTr("In the sidebar")
+
+            LoafSwitch {
+                checked: theme.sidebarShowInternalDrives
+                onToggled: function(c) { theme.sidebarShowInternalDrives = c; }
+            }
+        }
+    }
+
     // Startup
     SettingCard {
         visible: root.matchSession
         title: qsTr("Startup")
-        subtitle: qsTr("What Loaf restores when it launches")
+        subtitle: qsTr("What the first Loaf window opens with")
         icon: "clock-counter-clockwise"
 
         SettingRow {
             visible: root.matchSession
             icon: "clock-counter-clockwise"
-            title: qsTr("Restore session on launch")
-            subtitle: qsTr("Reopen tabs and split panes on launch")
+            title: qsTr("When Loaf starts")
 
-            LoafSwitch {
-                checked: typeof core !== "undefined" && core ? core.get_setting("restoreSession") !== "false" : true
-                onToggled: if (typeof core !== "undefined" && core) core.set_setting("restoreSession", checked ? "true" : "false")
+            LoafSelect {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 200 : 300
+                accessibleName: qsTr("When Loaf starts")
+                options: [
+                    { value: "continue", label: qsTr("Continue where I left off") },
+                    { value: "current", label: qsTr("Continue with the last tab only") },
+                    { value: "addFolder", label: qsTr("Keep my tabs, start in a place") },
+                    { value: "folder", label: qsTr("Start fresh in a place") }
+                ]
+                value: theme.startupMode
+                onSelected: function(v) { theme.startupMode = v; }
+            }
+        }
+
+        SettingDivider { visible: root.startsSomewhere }
+
+        SettingRow {
+            visible: root.matchSession && root.startsSomewhere
+            icon: "folder-open"
+            title: qsTr("Start in")
+
+            LoafSegmented {
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
+                options: [
+                    { value: "home", label: qsTr("Home"), shortLabel: qsTr("Home"), icon: "house" },
+                    { value: "pc", label: qsTr("This PC"), shortLabel: qsTr("PC"), icon: "laptop" },
+                    { value: "folder", label: qsTr("Folder"), shortLabel: qsTr("Folder"), icon: "folder" }
+                ]
+                value: root.startPlace
+                onSelected: function(v) {
+                    theme.startupFolder = v === "home" ? "" : (v === "pc" ? "pc://" : core.user_dir("HOME"));
+                    // Picking Home as a folder must still show the path field.
+                    root.startPlace = v;
+                }
+            }
+        }
+
+        SettingRow {
+            visible: root.matchSession && root.startsSomewhere && root.startPlace === "folder"
+            title: qsTr("Folder")
+            subtitle: folderField.valid ? qsTr("Tab completes the name") : qsTr("No such folder, so Home opens instead")
+
+            LoafTextField {
+                id: folderField
+                readonly property bool valid: nativeBridge.isDirectory(text)
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 120 : 300
+                Accessible.name: qsTr("Start folder")
+                text: root.startPlace === "folder" ? theme.startupFolder : ""
+                onTextEdited: {
+                    // Clearing the field to retype it must not switch to Home.
+                    root.startPlace = "folder";
+                    theme.startupFolder = text;
+                }
+                Keys.onTabPressed: {
+                    root.startPlace = "folder";
+                    text = core.complete_path(text, false);
+                    theme.startupFolder = text;
+                }
+            }
+
+            LoafButton {
+                text: qsTr("Use current")
+                variant: "tonal"
+                // The folder behind this settings tab.
+                enabled: window.engine.location_kind === "dir"
+                onClicked: {
+                    theme.startupFolder = window.engine.current_path;
+                    folderField.text = theme.startupFolder;
+                }
             }
         }
     }

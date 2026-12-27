@@ -1,6 +1,8 @@
 #include "loaf/native.h"
 #include "loaf/portal.h"
 #include "loaf/thumbnails.h"
+#include "loaf/highlighter.h"
+#include "loaf/annotations.h"
 #include "m3shapes/material_shape.h"
 #include "m3shapes/morph.h"
 #include "m3shapes/shapes.h"
@@ -22,6 +24,10 @@
 #include <QDBusConnectionInterface>
 #include <QDBusInterface>
 #include <QDBusReply>
+#include <QDBusMessage>
+#include <QDBusVariant>
+#include <QDBusPendingReply>
+#include <QDBusPendingCallWatcher>
 #include <QDBusUnixFileDescriptor>
 #include <QDir>
 #include <QDropEvent>
@@ -31,6 +37,8 @@
 #include <QGuiApplication>
 #include <QImage>
 #include <QImageReader>
+#include <QPainter>
+#include <QQuickImageProvider>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -44,6 +52,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
+#include <QSGRendererInterface>
 #include <QQuickItem>
 #include <QFont>
 #include <QFontDatabase>
@@ -55,6 +64,7 @@
 #include <QStyleHints>
 #include <QTimer>
 #include <QTranslator>
+#include <QStandardPaths>
 #include <QUrl>
 #include <QVariantAnimation>
 #include <QEasingCurve>
@@ -67,10 +77,10 @@ static const char *kService = "io.github.m_uvex.Loaf";
 static const char *kPath = "/io/github/m_uvex/Loaf";
 
 // Single owner of the language state: requested locale name, the installed
-// translator (parented to the QCoreApplication instance), and the QML engine.
+// translators (parented to the QCoreApplication instance), and the QML engine.
 struct LanguageState {
     QString requestedLocale;
-    QTranslator *translator = nullptr;
+    QList<QTranslator *> translators;
     QPointer<QQmlApplicationEngine> engine;
 };
 static LanguageState languageState;
@@ -100,24 +110,40 @@ static QLocale storeRequestedLocale(rust::Str localeName)
     return locale;
 }
 
-// Installs the translator for `locale` in place of the previous one.
-// When no catalogue matches the previous translator is removed and none is
-// installed, so source (English) strings render.
-static bool installTranslatorFor(const QLocale &locale)
+// Catalogues fetched at run time; must match translations::dir() in Rust.
+static QString downloadedTranslationsDir()
 {
-    if (languageState.translator) {
-        QCoreApplication::removeTranslator(languageState.translator);
-        languageState.translator->deleteLater();
-        languageState.translator = nullptr;
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/loaf/translations");
+}
+
+// Installs the translators for `locale` in place of the previous ones. Qt asks
+// the newest first, so a downloaded catalogue wins and the embedded one fills
+// whatever it lacks. With neither, source (English) strings render.
+static void installTranslatorFor(const QLocale &locale)
+{
+    for (QTranslator *translator : std::as_const(languageState.translators)) {
+        QCoreApplication::removeTranslator(translator);
+        translator->deleteLater();
     }
-    auto *candidate = new QTranslator(QCoreApplication::instance());
-    if (!candidate->load(locale, QStringLiteral("loaf"), QStringLiteral("_"), QStringLiteral(":/i18n"))) {
-        delete candidate;
-        return false;
+    languageState.translators.clear();
+    // English goes in first, so "%n item(s)" reads right even where no other
+    // catalogue matches. Later translators take priority over it.
+    auto *english = new QTranslator(QCoreApplication::instance());
+    if (english->load(QStringLiteral(":/i18n/loaf_en_US.qm"))) {
+        QCoreApplication::installTranslator(english);
+        languageState.translators.append(english);
+    } else {
+        delete english;
     }
-    QCoreApplication::installTranslator(candidate);
-    languageState.translator = candidate;
-    return true;
+    for (const QString &dir : {QStringLiteral(":/i18n"), downloadedTranslationsDir()}) {
+        auto *candidate = new QTranslator(QCoreApplication::instance());
+        if (!candidate->load(locale, QStringLiteral("loaf"), QStringLiteral("_"), dir)) {
+            delete candidate;
+            continue;
+        }
+        QCoreApplication::installTranslator(candidate);
+        languageState.translators.append(candidate);
+    }
 }
 
 static rust::String toRust(const QString &s)
@@ -158,6 +184,83 @@ static void captureInitialAppFont()
     g_initialAppFontCaptured = true;
 }
 
+namespace {
+// power-profiles-daemon and its stand-ins, newest name first.
+struct PowerProfilesService {
+    const char *name;
+    const char *path;
+};
+constexpr PowerProfilesService kPowerProfiles[] = {
+    {"org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles"},
+    {"net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"},
+};
+constexpr int kPowerProfilesCount = int(sizeof(kPowerProfiles) / sizeof(kPowerProfiles[0]));
+}
+
+void LoafNative::setPowerSaver(bool on)
+{
+    if (m_powerSaver == on)
+        return;
+    m_powerSaver = on;
+    Q_EMIT powerSaverChanged();
+}
+
+// Asynchronous so that activating the daemon never delays the first frame.
+void LoafNative::watchPowerProfile(int service)
+{
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected() || service >= kPowerProfilesCount) {
+        watchPlatformProfile();
+        return;
+    }
+    const PowerProfilesService &target = kPowerProfiles[service];
+    QDBusMessage get = QDBusMessage::createMethodCall(QString::fromLatin1(target.name), QString::fromLatin1(target.path),
+        QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
+    get << QString::fromLatin1(target.name) << QStringLiteral("ActiveProfile");
+    auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(get, 3000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, service](QDBusPendingCallWatcher *call) {
+        call->deleteLater();
+        const QDBusPendingReply<QDBusVariant> reply = *call;
+        if (reply.isError()) {
+            watchPowerProfile(service + 1);
+            return;
+        }
+        const PowerProfilesService &found = kPowerProfiles[service];
+        m_powerService = service;
+        QDBusConnection::systemBus().connect(QString::fromLatin1(found.name), QString::fromLatin1(found.path),
+            QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("PropertiesChanged"), this,
+            SLOT(onPowerProfilesChanged(QString, QVariantMap, QStringList)));
+        setPowerSaver(reply.value().variant().toString() == QLatin1String("power-saver"));
+    });
+}
+
+void LoafNative::onPowerProfilesChanged(const QString &interface, const QVariantMap &changed, const QStringList &)
+{
+    if (interface != QLatin1String(kPowerProfiles[m_powerService].name))
+        return;
+    const auto it = changed.constFind(QStringLiteral("ActiveProfile"));
+    if (it != changed.constEnd())
+        setPowerSaver(it->toString() == QLatin1String("power-saver"));
+}
+
+// Without a daemon the firmware profile is the only source, and sysfs sends
+// no change events that Qt can watch, so it is read on a slow timer.
+void LoafNative::watchPlatformProfile()
+{
+    const QString path = QStringLiteral("/sys/firmware/acpi/platform_profile");
+    if (!QFile::exists(path))
+        return;
+    const auto read = [this, path] {
+        QFile file(path);
+        if (file.open(QIODevice::ReadOnly))
+            setPowerSaver(file.readAll().trimmed() == "low-power");
+    };
+    auto *timer = new QTimer(this);
+    connect(timer, &QTimer::timeout, this, read);
+    timer->start(10000);
+    read();
+}
+
 void LoafNative::setKeyboardNav(bool on)
 {
     if (m_keyboardNav == on)
@@ -168,8 +271,19 @@ void LoafNative::setKeyboardNav(bool on)
 
 bool LoafNative::eventFilter(QObject *watched, QEvent *event)
 {
-    if (!qobject_cast<QQuickWindow *>(watched))
+    auto *quickWindow = qobject_cast<QQuickWindow *>(watched);
+    if (!quickWindow)
         return false;
+    // Track the first window's scene graph so Dev Options can name the
+    // renderer once it is really in use.
+    if (!m_rendererTracked && (event->type() == QEvent::Polish || event->type() == QEvent::Show)) {
+        m_rendererTracked = true;
+        connect(quickWindow, &QQuickWindow::sceneGraphInitialized, this, [this, quickWindow]() {
+            readRenderer(quickWindow);
+        });
+        if (quickWindow->isSceneGraphInitialized())
+            readRenderer(quickWindow);
+    }
     switch (event->type()) {
     case QEvent::KeyPress:
         switch (static_cast<QKeyEvent *>(event)->key()) {
@@ -218,6 +332,7 @@ bool LoafNative::eventFilter(QObject *watched, QEvent *event)
 LoafNative::LoafNative(QObject *parent)
     : QObject(parent)
 {
+    watchPowerProfile(0);
     captureInitialAppFont();
     QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.kmtpd5"),
         QStringLiteral("/modules/kmtpd"), QStringLiteral("org.kde.kmtp.Daemon"),
@@ -355,6 +470,35 @@ void LoafNative::queueOpen(const QStringList &paths, const QString &mode)
 bool LoafNative::isAdmin() const
 {
     return ::geteuid() == 0;
+}
+
+QString LoafNative::qtVersion() const
+{
+    return QString::fromLatin1(qVersion());
+}
+
+void LoafNative::readRenderer(QQuickWindow *window)
+{
+    if (!window || !window->isSceneGraphInitialized())
+        return;
+    QString name;
+    if (auto *ri = window->rendererInterface()) {
+        switch (ri->graphicsApi()) {
+        case QSGRendererInterface::Software: name = QStringLiteral("Software"); break;
+        case QSGRendererInterface::OpenGL: name = QStringLiteral("OpenGL"); break;
+        case QSGRendererInterface::Vulkan: name = QStringLiteral("Vulkan"); break;
+        case QSGRendererInterface::Metal: name = QStringLiteral("Metal"); break;
+        case QSGRendererInterface::Direct3D11: name = QStringLiteral("Direct3D 11"); break;
+        case QSGRendererInterface::Direct3D12: name = QStringLiteral("Direct3D 12"); break;
+        case QSGRendererInterface::OpenVG: name = QStringLiteral("OpenVG"); break;
+        case QSGRendererInterface::Null: name = QStringLiteral("Null"); break;
+        default: break;
+        }
+    }
+    if (name.isEmpty() || name == m_renderer)
+        return;
+    m_renderer = name;
+    Q_EMIT rendererChanged();
 }
 
 void LoafNative::respondPicker(const QString &handle, uint code, const QString &resultsJson)
@@ -563,6 +707,34 @@ void LoafNative::computeChecksums(const QString &path)
     }).detach();
 }
 
+// Symbolic theme icons painted in one colour, on any render backend.
+// The id is "<colour without #>/<percent-encoded file path>".
+class TintProvider : public QQuickImageProvider
+{
+public:
+    TintProvider() : QQuickImageProvider(QQuickImageProvider::Image) {}
+
+    QImage requestImage(const QString &id, QSize *size, const QSize &requested) override
+    {
+        const qsizetype slash = id.indexOf(QLatin1Char('/'));
+        const QColor color(QLatin1Char('#') + id.left(slash));
+        QImageReader reader(QUrl::fromPercentEncoding(id.mid(slash + 1).toUtf8()));
+        const QSize target = requested.isValid() && !requested.isEmpty() ? requested : QSize(48, 48);
+        reader.setScaledSize(reader.size().isValid()
+                                 ? reader.size().scaled(target, Qt::KeepAspectRatio)
+                                 : target);
+        QImage image = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        if (!image.isNull()) {
+            QPainter painter(&image);
+            painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            painter.fillRect(image.rect(), color);
+        }
+        if (size)
+            *size = image.size();
+        return image;
+    }
+};
+
 class WheelEventFilter : public QObject
 {
 public:
@@ -695,6 +867,11 @@ protected:
             const bool isContinuous = !isDiscreteMouseWheel && (hasPixelDelta || (we->phase() != Qt::NoScrollPhase));
 
             if (isContinuous) {
+                QPointF fingers = we->pixelDelta().isNull() ? QPointF(we->angleDelta()) / 4.0 : QPointF(we->pixelDelta());
+                // Sign as seen on a real touchpad: a left to right swipe is positive.
+                if (we->inverted())
+                    fingers = -fingers;
+                Q_EMIT m_native->touchpadScroll(fingers.x(), fingers.y(), int(we->phase()));
                 cancelAnimation();
             }
 
@@ -952,6 +1129,8 @@ private:
 void setup_engine(QQmlApplicationEngine &engine, const rust::Vec<rust::String> &paths, rust::Str mode)
 {
     qmlRegisterType<m3shapes::MaterialShape>("M3Shapes", 1, 0, "MaterialShape");
+    qmlRegisterType<LoafSyntaxHighlighter>("LoafEditor", 1, 0, "SyntaxHighlighter");
+    qmlRegisterType<AnnotationCanvas>("LoafEditor", 1, 0, "AnnotationCanvas");
     engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
     for (const char *p : {"/usr/lib/x86_64-linux-gnu/qt6/qml", "/usr/lib/qt6/qml", "/usr/lib64/qt6/qml"}) {
         if (QDir(QString::fromLatin1(p)).exists()) {
@@ -1013,6 +1192,7 @@ void setup_engine(QQmlApplicationEngine &engine, const rust::Vec<rust::String> &
 
     engine.rootContext()->setContextProperty(QStringLiteral("nativeBridge"), native);
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbnailProvider);
+    engine.addImageProvider(QStringLiteral("tint"), new TintProvider);
 
     auto *wheelFilter = new WheelEventFilter(native, &engine);
     QCoreApplication::instance()->installEventFilter(wheelFilter);
@@ -1031,23 +1211,57 @@ void apply_language(rust::Str localeName)
         languageState.engine->retranslate();
 }
 
+// Every embedded or downloaded catalogue, labelled in its own language.
+// languages.json only overrides the label where Qt's own name reads badly.
 rust::String languages_json()
 {
+    QHash<QString, QString> overrides;
     QFile file(QStringLiteral(":/loaf/settings/languages.json"));
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
-        return toRust(QStringLiteral("[]"));
-    const QJsonDocument document = QJsonDocument::fromJson(file.readAll());
-    if (!document.isArray())
-        return toRust(QStringLiteral("[]"));
-    QJsonArray available;
-    for (const QJsonValue &entry : document.array()) {
-        const QString code = entry.toObject().value(QStringLiteral("value")).toString();
-        if (code.isEmpty())
-            continue;
-        if (!QFile::exists(QStringLiteral(":/i18n/loaf_%1.qm").arg(code)))
-            continue;
-        available.append(entry);
+    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        const QJsonArray entries = QJsonDocument::fromJson(file.readAll()).array();
+        for (const QJsonValue &entry : entries) {
+            const QJsonObject object = entry.toObject();
+            overrides.insert(object.value(QStringLiteral("value")).toString(),
+                object.value(QStringLiteral("label")).toString());
+        }
     }
+
+    QStringList codes;
+    for (const QString &dir : {QStringLiteral(":/i18n"), downloadedTranslationsDir()}) {
+        const QStringList names = QDir(dir).entryList({QStringLiteral("loaf_*.qm")}, QDir::Files);
+        for (const QString &name : names) {
+            const QString code = name.mid(5, name.size() - 8);
+            if (!codes.contains(code))
+                codes << code;
+        }
+    }
+
+    QHash<QString, QString> labels;
+    QHash<QString, int> uses;
+    for (const QString &code : std::as_const(codes)) {
+        QString label = overrides.value(code);
+        if (label.isEmpty()) {
+            const QLocale locale(code);
+            label = locale == QLocale::c() ? code : locale.nativeLanguageName();
+            if (label.isEmpty())
+                label = code;
+            label[0] = label.at(0).toUpper();
+        }
+        labels.insert(code, label);
+        ++uses[label];
+    }
+    // Variants such as pt_BR and pt_PT need their region to be told apart.
+    for (const QString &code : std::as_const(codes)) {
+        if (uses.value(labels.value(code)) > 1)
+            labels[code] += QStringLiteral(" (%1)").arg(QLocale(code).nativeTerritoryName());
+    }
+    std::sort(codes.begin(), codes.end(), [&labels](const QString &a, const QString &b) {
+        return QString::localeAwareCompare(labels.value(a), labels.value(b)) < 0;
+    });
+
+    QJsonArray available;
+    for (const QString &code : std::as_const(codes))
+        available.append(QJsonObject{{QStringLiteral("value"), code}, {QStringLiteral("label"), labels.value(code)}});
     return toRust(QString::fromUtf8(QJsonDocument(available).toJson(QJsonDocument::Compact)));
 }
 
@@ -1085,6 +1299,11 @@ rust::String mime_comment_for(rust::Str mime)
 {
     static QMimeDatabase db;
     return toRust(db.mimeTypeForName(toQString(mime)).comment());
+}
+
+QString LoafNative::saveImage(const QString &src, const QString &dest, const QString &spec) const
+{
+    return saveEditedImage(src, dest, spec);
 }
 
 rust::String image_dimensions(rust::Str path)

@@ -342,6 +342,17 @@ fn parse_search_key(key: &str) -> Option<(Loc, Loc)> {
     Some((search, from))
 }
 
+/// The trail after moving to `target`: kept while `target` is the trail or
+/// one of its ancestors, otherwise `target` starts a new one. `from` stands
+/// in for a pane that has no trail yet.
+fn next_trail(trail: Option<&Path>, from: Option<&Path>, target: &Path) -> PathBuf {
+    trail
+        .or(from)
+        .filter(|t| t.starts_with(target))
+        .unwrap_or(target)
+        .to_path_buf()
+}
+
 fn parse_criteria(json: &str) -> crate::search::Criteria {
     serde_json::from_str(json).unwrap_or_default()
 }
@@ -444,6 +455,9 @@ pub struct PaneRust {
     loc: Loc,
     /// Location to return to when a search is cleared.
     before_search: Option<Loc>,
+    /// Deepest folder of the current path bar chain: going up keeps it, so
+    /// the folders below stay reachable as faded crumbs.
+    trail: Option<PathBuf>,
     /// Shared entries: filtering never re-copies rows, it just makes a new
     /// list of `Arc`s pointing at the same entries.
     all: Vec<Arc<Entry>>,
@@ -503,6 +517,7 @@ impl Default for PaneRust {
             meta_generation: Arc::new(AtomicU64::new(0)),
             loc: Loc::Dir(home),
             before_search: None,
+            trail: None,
             all: Vec::new(),
             rows: Vec::new(),
             starred: xdg::starred()
@@ -562,6 +577,29 @@ pub fn hex_path(p: &str) -> String {
     s
 }
 
+/// Icon details of one file, as the file list would show it.
+pub fn file_icon_json(path: &std::path::Path) -> String {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    match listing::entry_for(path, &name, &Default::default()) {
+        Some(e) => {
+            let ctx = listing::DateGroupContext::default();
+            entry_json(&e, false, &ctx, "none").to_string()
+        }
+        None => "{}".into(),
+    }
+}
+
+/// Icon override key of an entry. The scan already looked inside ".ts" files.
+fn type_key(e: &Entry) -> &'static str {
+    if e.category == "video" {
+        return "video";
+    }
+    listing::icon_type_key(&e.name, e.is_dir)
+}
+
 fn entry_json(
     e: &Entry,
     starred: bool,
@@ -571,7 +609,7 @@ fn entry_json(
     let date_group = listing::date_group_label(e.modified, date_ctx);
     let group_label = listing::group_label(e, group_by, date_ctx);
     let per_icon = crate::custom_icons::spec(&e.path).unwrap_or_default();
-    let type_key = listing::icon_type_key(&e.name, e.is_dir);
+    let type_key = type_key(e);
     let type_setting = crate::custom_icons::type_icon(type_key)
         .or_else(|| crate::custom_icons::type_icon(e.category));
     let type_spec = type_setting
@@ -800,7 +838,7 @@ impl qobject::LoafEngine {
             10 => s(e.category),
             11 => {
                 let per = crate::custom_icons::spec(&e.path);
-                let type_key = listing::icon_type_key(&e.name, e.is_dir);
+                let type_key = type_key(e);
                 let type_setting = crate::custom_icons::type_icon(type_key)
                     .or_else(|| crate::custom_icons::type_icon(e.category));
                 let thumb_wanted = match type_setting.as_deref() {
@@ -820,7 +858,7 @@ impl qobject::LoafEngine {
                     s(&format!("{}-0", hex_path(&icon)))
                 } else {
                     let per = crate::custom_icons::spec(&e.path);
-                    let type_key = listing::icon_type_key(&e.name, e.is_dir);
+                    let type_key = type_key(e);
                     let type_setting = crate::custom_icons::type_icon(type_key)
                         .or_else(|| crate::custom_icons::type_icon(e.category));
                     let thumb_wanted = match type_setting.as_deref() {
@@ -1081,24 +1119,24 @@ impl qobject::LoafEngine {
                         .unwrap_or_else(|| "/".into())
                 };
                 let mut c = dir_crumbs(p);
-                // Show where "forward" would go as faded crumbs.
-                if let Some(Loc::Dir(f)) = self.forward.last().and_then(|f| Loc::parse(f)) {
-                    if f != *p && f.starts_with(p) {
-                        let mut cur = p.clone();
-                        for comp in f.strip_prefix(p).unwrap_or(Path::new("")).components() {
-                            if let std::path::Component::Normal(x) = comp {
-                                cur.push(x);
-                                let mut cb = crumb(
-                                    &x.to_string_lossy(),
-                                    &cur.to_string_lossy(),
-                                    "folder",
-                                    "folder",
-                                    false,
-                                );
-                                cb.is_forward = true;
-                                c.push(cb);
-                            }
+                // The rest of the trail shows as faded crumbs, as far as
+                // its folders still exist.
+                if let Some(rest) = self.trail.as_ref().and_then(|t| t.strip_prefix(p).ok()) {
+                    let mut cur = p.clone();
+                    for comp in rest.components() {
+                        cur.push(comp);
+                        if !cur.is_dir() {
+                            break;
                         }
+                        let mut cb = crumb(
+                            &comp.as_os_str().to_string_lossy(),
+                            &cur.to_string_lossy(),
+                            "folder",
+                            "folder",
+                            false,
+                        );
+                        cb.is_forward = true;
+                        c.push(cb);
                     }
                 }
                 (name, c)
@@ -1259,6 +1297,13 @@ impl qobject::LoafEngine {
         }
         if let Loc::Dir(p) = &loc {
             state::record_visit(&p.to_string_lossy());
+            // Other places (search, trash, archives) leave the trail alone.
+            let from = match &self.loc {
+                Loc::Dir(from) => Some(from.as_path()),
+                _ => None,
+            };
+            let trail = next_trail(self.trail.as_deref(), from, p);
+            self.as_mut().rust_mut().trail = Some(trail);
         }
         self.as_mut().rust_mut().loc = loc;
         if !self.filter_text().is_empty() {
@@ -2027,6 +2072,9 @@ impl qobject::LoafEngine {
         };
         let mut v =
             serde_json::json!({ "location": loc, "back": self.back, "forward": self.forward });
+        if let Some(trail) = &self.trail {
+            v["trail"] = trail.to_string_lossy().into_owned().into();
+        }
         if matches!(self.loc, Loc::Search { .. }) {
             v["search"] = self.history_key().into();
         } else if !self.filter_text().is_empty() {
@@ -2057,6 +2105,12 @@ impl qobject::LoafEngine {
             .and_then(Loc::parse)
             .unwrap_or_else(|| Loc::Dir(util::home()));
         let text = |k: &str| v.get(k).and_then(|x| x.as_str());
+        // Replaces the trail of the tab that had this pane before.
+        let trail = text("trail").map(PathBuf::from).or_else(|| match &loc {
+            Loc::Dir(p) => Some(p.clone()),
+            _ => None,
+        });
+        self.as_mut().rust_mut().trail = trail;
         if let Some(key) = text("search") {
             if self.as_mut().reopen_search(key) {
                 return;
@@ -2429,6 +2483,37 @@ mod tests {
         assert_eq!(Loc::parse(&a.to_string()), Some(a));
         assert_eq!(Loc::parse("relative/path"), None);
         assert_eq!(Loc::parse("/"), Some(Loc::Dir(PathBuf::from("/"))));
+    }
+
+    #[test]
+    fn trail_survives_going_up() {
+        let p = Path::new;
+        let deep = p("/home/u/a/b");
+        assert_eq!(next_trail(None, None, deep), deep);
+        assert_eq!(next_trail(Some(deep), Some(deep), p("/home/u/a")), deep);
+        assert_eq!(next_trail(Some(deep), Some(p("/home/u/a")), p("/")), deep);
+        // Back down along the trail, to its end.
+        assert_eq!(next_trail(Some(deep), Some(p("/home")), deep), deep);
+        // A pane that starts deep and goes up first.
+        assert_eq!(next_trail(None, Some(deep), p("/home/u")), deep);
+    }
+
+    #[test]
+    fn trail_restarts_elsewhere() {
+        let p = Path::new;
+        let trail = Some(p("/home/u/a/b"));
+        let from = Some(p("/home/u"));
+        assert_eq!(next_trail(trail, from, p("/home/u/c")), p("/home/u/c"));
+        // A shared prefix of the name is a different folder.
+        assert_eq!(
+            next_trail(trail, from, p("/home/u/a/bc")),
+            p("/home/u/a/bc")
+        );
+        // Going deeper extends it.
+        assert_eq!(
+            next_trail(trail, from, p("/home/u/a/b/c")),
+            p("/home/u/a/b/c")
+        );
     }
 
     #[test]

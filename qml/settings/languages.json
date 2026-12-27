@@ -1,4 +1,7 @@
 [
   { "value": "en_US", "label": "English" },
-  { "value": "id_ID", "label": "Bahasa Indonesia" }
+  { "value": "et", "label": "Eesti" },
+  { "value": "id_ID", "label": "Bahasa Indonesia" },
+  { "value": "lt", "label": "Lietuvių" },
+  { "value": "tr", "label": "Türkçe" }
 ]

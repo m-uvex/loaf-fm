@@ -273,6 +273,97 @@ ColumnLayout {
         }
     }
 
+    readonly property var gestureActions: [
+        { value: "off", label: qsTr("Off") },
+        { value: "reload", label: qsTr("Reload") },
+        { value: "parent", label: qsTr("Parent folder") },
+        { value: "new_tab", label: qsTr("New tab") },
+        { value: "close_tab", label: qsTr("Close tab") },
+        { value: "hidden", label: qsTr("Show or hide hidden files") },
+        { value: "view_toggle", label: qsTr("Change view") },
+        { value: "search", label: qsTr("Search") },
+        { value: "split", label: qsTr("Split view") },
+        { value: "new_folder", label: qsTr("New folder") }
+    ]
+
+    SettingCard {
+        visible: !searchQuery || searchQuery.trim().length === 0
+            || "trackpad touchpad gestures swipe circle shake pinch back forward reload zoom tab folder hidden".indexOf(searchQuery.toLowerCase().trim()) >= 0
+        title: qsTr("Trackpad Gestures")
+        subtitle: qsTr("Two-finger gestures on a touchpad")
+        icon: "hand"
+
+        SettingRow {
+            icon: "arrows-left-right"
+            title: qsTr("Swipe left or right")
+
+            LoafSegmented {
+                options: [
+                    { value: "history", label: qsTr("History") },
+                    { value: "tabs", label: qsTr("Switch tabs") },
+                    { value: "off", label: qsTr("Off") }
+                ]
+                value: theme.gestureSwipe
+                onSelected: function(v) { theme.gestureSwipe = v; }
+            }
+        }
+
+        SettingDivider { }
+
+        SettingRow {
+            icon: "arrows-clockwise"
+            title: qsTr("Circle clockwise")
+
+            LoafSelect {
+                options: root.gestureActions
+                value: theme.gestureCircle
+                onSelected: function(v) { theme.gestureCircle = v; }
+            }
+        }
+
+        SettingDivider { }
+
+        SettingRow {
+            icon: "arrows-counter-clockwise"
+            title: qsTr("Circle counterclockwise")
+
+            LoafSelect {
+                options: root.gestureActions
+                value: theme.gestureCircleBack
+                onSelected: function(v) { theme.gestureCircleBack = v; }
+            }
+        }
+
+        SettingDivider { }
+
+        SettingRow {
+            icon: "vibrate"
+            title: qsTr("Shake left and right")
+
+            LoafSelect {
+                options: root.gestureActions
+                value: theme.gestureShake
+                onSelected: function(v) { theme.gestureShake = v; }
+            }
+        }
+
+        SettingDivider { }
+
+        SettingRow {
+            icon: "magnifying-glass"
+            title: qsTr("Pinch")
+
+            LoafSegmented {
+                options: [
+                    { value: "zoom", label: qsTr("Icon size") },
+                    { value: "off", label: qsTr("Off") }
+                ]
+                value: theme.gesturePinch
+                onSelected: function(v) { theme.gesturePinch = v; }
+            }
+        }
+    }
+
     Repeater {
         model: root.groups
         delegate: SettingCard {
@@ -318,6 +409,7 @@ ColumnLayout {
                                 visible: theme.keybindings && theme.keybindings[modelData.id] !== undefined
                                 icon: "arrow-counter-clockwise"
                                 variant: "text"
+                                accessibleName: qsTr("Reset shortcut")
                                 onClicked: theme.resetShortcut(modelData.id)
                             }
                         }

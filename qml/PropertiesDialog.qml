@@ -264,7 +264,7 @@ LoafDialog {
                     color: theme.textMain
                     font.pixelSize: theme.fs(13)
                     font.family: infoRow.mono ? theme.monoFont : Qt.application.font.family
-                    wrapMode: Text.WrapAnywhere
+                    wrapMode: TextEdit.Wrap
                     textFormat: Text.PlainText
                     readOnly: true
                     selectByMouse: true
@@ -341,48 +341,20 @@ LoafDialog {
 
     // Read / Write / Run toggle for one permission bit. Round when off,
     // squarer and filled when on (M3 Expressive toggle shape).
-    component PermChip: Rectangle {
+    component PermChip: LoafButton {
         id: chip
         property string label: ""
-        property string icon: ""
-        property bool checked: false
+        property string glyph: ""
         signal toggled()
+        text: label
+        icon: checked ? "check" : glyph
+        variant: checked ? "filled" : "tonal"
         implicitHeight: 36
-        implicitWidth: chipRow.implicitWidth + 28
-        radius: chipMouse.pressed ? theme.scaledRadius(8)
-            : (checked ? theme.scaledRadius(12) : height / 2)
-        color: checked ? theme.primary
-            : (chipMouse.containsMouse ? theme.hoverOverlay : theme.surfaceContainerHighest)
-        opacity: enabled ? 1 : 0.5
-        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-
-        RowLayout {
-            id: chipRow
-            anchors.centerIn: parent
-            spacing: 6
-            LoafIcon {
-                name: chip.checked ? "check" : chip.icon
-                size: 16
-                color: chip.checked ? theme.primaryFg : theme.textMain
-            }
-            Text {
-                text: chip.label
-                color: chip.checked ? theme.primaryFg : theme.textMain
-                font.pixelSize: theme.fs(12)
-                font.bold: chip.checked
-            }
-        }
-        MouseArea {
-            id: chipMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: chip.toggled()
-        }
+        Layout.preferredHeight: 36
         Accessible.role: Accessible.CheckBox
-        Accessible.name: chip.label
         Accessible.checked: chip.checked
+        Accessible.ignored: false
+        onClicked: toggled()
     }
 
     // Hero: icon, name, quick facts and icon actions.
@@ -422,6 +394,7 @@ LoafDialog {
                     anchors.centerIn: parent
                     name: dlg.multiple ? "files"
                         : (dlg.iconSpec && dlg.iconSpec.kind === "glyph" ? dlg.iconSpec.name : (dlg.info.icon || "file"))
+                    keepGlyph: !!dlg.iconSpec && dlg.iconSpec.kind === "glyph"
                     weight: dlg.iconSpec && dlg.iconSpec.kind === "glyph" ? (dlg.iconSpec.weight || "") : ""
                     size: 48
                     color: dlg.iconSpec && dlg.iconSpec.color ? dlg.iconSpec.color
@@ -687,7 +660,7 @@ LoafDialog {
                                 text: dlg.info.parent || ""
                                 color: theme.textMain
                                 font.pixelSize: theme.fs(13)
-                                wrapMode: Text.WrapAnywhere
+                                wrapMode: TextEdit.Wrap
                                 readOnly: true
                                 selectByMouse: true
                                 selectionColor: theme.primary
@@ -846,7 +819,7 @@ LoafDialog {
                                         required property var modelData
                                         readonly property int mask: modelData.bit << permRow.modelData.shift
                                         label: modelData.label
-                                        icon: modelData.icon
+                                        glyph: modelData.icon
                                         checked: (dlg.mode & mask) !== 0
                                         onToggled: dlg.mode = checked ? (dlg.mode & ~mask) : (dlg.mode | mask)
                                     }

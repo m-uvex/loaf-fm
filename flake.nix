@@ -71,6 +71,7 @@
           XDG_DATA_DIRS = "${pkgs.shared-mime-info}/share";
           postInstall = ''
             install -Dm644 packaging/assets/loaf.desktop $out/share/applications/loaf.desktop
+            install -Dm644 packaging/assets/loaf-editor.desktop $out/share/applications/loaf-editor.desktop
             install -Dm644 packaging/assets/loaf.portal $out/share/xdg-desktop-portal/portals/loaf.portal
             install -Dm644 packaging/assets/org.freedesktop.impl.portal.desktop.loaf.service $out/share/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service
             substituteInPlace $out/share/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service \

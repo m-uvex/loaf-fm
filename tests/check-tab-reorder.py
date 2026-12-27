@@ -137,6 +137,12 @@ Timer { interval: 200; running: true; onTriggered: {
 
         reorderTest.mouseClick(tabStrip, center(2), 17, Qt.LeftButton);
         check(window.currentTab === 2, "Plain tab click failed");
+        reorderTest.mouseDoubleClickSequence(tabStrip, center(1), 17, Qt.LeftButton);
+        reorderTest.wait(100);
+        check(window.tabs.length === 4 && window.currentTab === 2 && pane0.engine.current_path === TESTDIR + "/A",
+            "Double-click on an inactive tab duplicated the wrong folder");
+        window.closeTab(2);
+        reorderTest.wait(100);
         var beforeClose = window.tabs.length;
         reorderTest.mouseClick(tabStrip, center(0), 17, Qt.MiddleButton); reorderTest.wait(100);
         check(window.tabs.length === beforeClose - 1, "Middle-click close failed");
@@ -177,6 +183,19 @@ Timer { interval: 200; running: true; onTriggered: {
         check(window.activePane === pane0, "Split left-tab click failed after reorder");
         reorderTest.mouseClick(rightLabel, rightLabel.width / 2, rightLabel.height / 2, Qt.LeftButton);
         check(window.activePane === rightPane, "Split right-tab click failed after reorder");
+        var originalCount = window.tabs.length;
+        reorderTest.mouseDoubleClickSequence(rightLabel, rightLabel.width / 2, rightLabel.height / 2, Qt.LeftButton);
+        reorderTest.wait(100);
+        check(window.tabs.length === originalCount + 1 && window.currentTab === 1, "Double-click must add one adjacent tab");
+        check(window.tabs[0] === split && window.tabs[1] !== split && window.tabs[1].states !== split.states,
+            "Duplicate shares mutable tab state");
+        check(window.splitView && window.activePane === rightPane && pane0.engine.current_path === TESTDIR + "/A"
+            && rightPane.engine.current_path === TESTDIR + "/Medium folder name", "Split state not duplicated");
+        rightPane.engine.set_path(TESTDIR + "/A");
+        window.switchTab(0);
+        check(rightPane.engine.current_path === TESTDIR + "/Medium folder name", "Changing the copy changed the original");
+        window.closeTab(1);
+        reorderTest.wait(100);
         window.saveSession();
         var saved = JSON.parse(core.get_setting("session"));
         check(saved.current === window.currentTab && saved.tabs[0].split, "Reordered session not saved");

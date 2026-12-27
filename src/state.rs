@@ -17,7 +17,7 @@ fn settings_file() -> PathBuf {
     config_dir().join("config.json")
 }
 
-fn load_settings() -> HashMap<String, String> {
+fn read_settings_file() -> HashMap<String, String> {
     let mut map = HashMap::new();
     if let Ok(content) = std::fs::read_to_string(settings_file()) {
         if let Ok(serde_json::Value::Object(obj)) =
@@ -32,6 +32,11 @@ fn load_settings() -> HashMap<String, String> {
             }
         }
     }
+    map
+}
+
+fn load_settings() -> HashMap<String, String> {
+    let mut map = read_settings_file();
     if let Some(snapshot) = imported_admin_snapshot() {
         for (k, v) in &snapshot.settings {
             map.insert(k.clone(), v.clone());
@@ -68,7 +73,19 @@ pub fn set(key: &str, value: &str) {
             return;
         }
         map.insert(key.to_string(), value.to_string());
-        map.clone()
+        // Other windows are separate processes writing the same file, so their
+        // changes are merged in. An admin window keeps its imported values.
+        let mut on_disk = if imported_admin_snapshot().is_none() {
+            read_settings_file()
+        } else {
+            HashMap::new()
+        };
+        if on_disk.is_empty() {
+            map.clone()
+        } else {
+            on_disk.insert(key.to_string(), value.to_string());
+            on_disk
+        }
     };
     let mut sorted: Vec<(&String, &String)> = snapshot.iter().collect();
     sorted.sort();
@@ -158,7 +175,6 @@ pub const ADMIN_SETTINGS_ALLOWLIST: &[&str] = &[
     "cornerRadius",
     "density",
     "highContrast",
-    "showBackgroundShapes",
     "showOutlines",
     "outlineIntensity",
     "reduceMotion",
@@ -175,7 +191,6 @@ pub const ADMIN_SETTINGS_ALLOWLIST: &[&str] = &[
     "iconColor",
     "iconColorMode",
     "phosphorWeight",
-    "showExperimentalIcons",
     "systemIconTheme",
     "pcName",
     "pcSectionConfig",
@@ -187,6 +202,11 @@ pub const ADMIN_SETTINGS_ALLOWLIST: &[&str] = &[
     "sidebarTab",
     "hideTrashWhenEmpty",
     "pathBarMode",
+    "showRefreshButton",
+    "showPathBar",
+    "showSearchBar",
+    "notificationsButton",
+    "topBarOrder",
     "showNewTabButton",
     "showRefreshButton",
     "showNewTabWindowButtons",
@@ -195,6 +215,7 @@ pub const ADMIN_SETTINGS_ALLOWLIST: &[&str] = &[
     "showTooltips",
     "showThumbnails",
     "thumbnailShape",
+    "showExtensions",
     "scrollStrength",
     "zoomIndex",
     "listColumnWidths",
@@ -210,6 +231,8 @@ pub const ADMIN_SETTINGS_ALLOWLIST: &[&str] = &[
     "clickToOpen",
     "clickToRename",
     "openFolderMode",
+    "startupMode",
+    "startupFolder",
     "dragAction",
     "archiveOpenAction",
     "quickLookMode",
@@ -218,6 +241,8 @@ pub const ADMIN_SETTINGS_ALLOWLIST: &[&str] = &[
     "disabledMenuItems",
     "keybindings",
     "contextMenuMode",
+    "contextMenuOrder",
+    "menuOpacity",
     "language",
 ];
 

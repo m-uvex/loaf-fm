@@ -22,6 +22,7 @@ Item {
     property bool isActive: true
     property bool closing: false
     property bool showHeader: true
+    // Shows the per-pane close button while the split view is open.
     // Portal picker behavior: folders navigate, files are handed to the
     // picker through filePicked, and selection stays single when the
     // requesting app did not ask for multiple files.
@@ -34,6 +35,58 @@ Item {
     readonly property bool compactHeader: width < 500
     readonly property real badgeWidthLimit: compactHeader ? width : Math.max(0, (width - 90) / 2)
     onSelectionChanged: paneEngine.set_selected_size_paths(JSON.stringify(selectedPaths()))
+
+    // Rubber-band box of the file views, in the view's content coordinates.
+    component RubberBand: Rectangle {
+        id: box
+        property Flickable view: null
+        z: 100
+        visible: false
+        color: theme.selectionBox
+        border.color: theme.primary
+        border.width: 1.5
+        radius: theme.radiusM
+
+        function stretch(sx, sy, mx, my) {
+            settle.stop();
+            // Kept inside the viewport, or the view cuts the border off.
+            var left = view.contentX + 1, right = view.contentX + view.width - 1;
+            var top = view.contentY + 1, bottom = view.contentY + view.height - 1;
+            var x1 = Math.max(left, Math.min(right, Math.min(sx, mx)));
+            var y1 = Math.max(top, Math.min(bottom, Math.min(sy, my)));
+            x = x1;
+            y = y1;
+            width = Math.max(0, Math.min(right, Math.max(sx, mx)) - x1);
+            height = Math.max(0, Math.min(bottom, Math.max(sy, my)) - y1);
+            opacity = 1;
+            visible = true;
+        }
+
+        // Closes onto `target`, the items it caught, and dissolves into their
+        // highlight; with nothing caught it folds back to where the drag began.
+        function release(sx, sy, target) {
+            if (!theme.animate) {
+                visible = false;
+                return;
+            }
+            var to = target || Qt.rect(sx, sy, 0, 0);
+            toX.to = to.x;
+            toY.to = to.y;
+            toW.to = to.width;
+            toH.to = to.height;
+            settle.restart();
+        }
+
+        ParallelAnimation {
+            id: settle
+            NumberAnimation { id: toX; target: box; property: "x"; duration: theme.durationNormal; easing.type: Easing.OutCubic }
+            NumberAnimation { id: toY; target: box; property: "y"; duration: theme.durationNormal; easing.type: Easing.OutCubic }
+            NumberAnimation { id: toW; target: box; property: "width"; duration: theme.durationNormal; easing.type: Easing.OutCubic }
+            NumberAnimation { id: toH; target: box; property: "height"; duration: theme.durationNormal; easing.type: Easing.OutCubic }
+            NumberAnimation { target: box; property: "opacity"; to: 0; duration: theme.durationNormal; easing.type: Easing.InCubic }
+            onFinished: box.visible = false
+        }
+    }
 
     function formatCountWithSize(countText, sizeText, sizeState) {
         if (sizeState === "calculating")
@@ -415,6 +468,7 @@ Item {
             (function(col) {
                 var on = pane.visibleColumnKeys.indexOf(col.key) !== -1;
                 items.push({
+                    itemKey: "column_toggle",
                     text: col.label,
                     icon: on ? "check" : "",
                     checked: on,
@@ -423,6 +477,7 @@ Item {
             })(c);
         }
         items.push({
+            itemKey: "column_more",
             text: qsTr("More…"),
             icon: "sliders-horizontal",
             separatorBefore: true,
@@ -432,10 +487,17 @@ Item {
             }
         });
         items.push({
+            itemKey: "column_reset",
             text: qsTr("Reset Default Columns"),
             icon: "arrow-counter-clockwise",
             action: function() { pane.resetColumns(); }
         });
+        // The file picker has no menu settings.
+        if (typeof window !== "undefined" && window.menus) {
+            items = window.menus.apply(items);
+            if (items.length === 0)
+                return;
+        }
         headerColumnMenuLoader.active = true;
         if (headerColumnMenuLoader.item) {
             headerColumnMenuLoader.item.model = items;
@@ -471,6 +533,14 @@ Item {
             }
             lastDateKey = key;
         }
+    }
+
+    // ListView shifts originY as it re-estimates row heights, so a row's place
+    // comes from its delegate whenever there is one.
+    function groupedRowY(visualRow) {
+        var lv = pane.groupedListView;
+        var item = lv.itemAtIndex(visualRow);
+        return item ? item.y : lv.originY + pane.groupedRows[visualRow].y;
     }
 
     function updateVisualRows() {
@@ -1026,6 +1096,22 @@ Item {
         NumberAnimation { target: stageShift; property: "y"; from: 10; to: 0; duration: 190; easing.type: Easing.OutCubic }
     }
 
+    // Touchpad pinch changes the icon size.
+    PinchHandler {
+        target: null
+        enabled: theme.gesturePinch === "zoom" && !pane.pickerMode
+            && !(window.quickLook && window.quickLook.visible)
+        property real last: 1
+        onActiveChanged: last = 1
+        onActiveScaleChanged: {
+            if (!active || (activeScale / last < 1.2 && activeScale / last > 0.83))
+                return;
+            window.setActivePane(pane);
+            window.viewPrefs.zoom(activeScale > last ? 1 : -1);
+            last = activeScale;
+        }
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 12
@@ -1062,9 +1148,17 @@ Item {
                 Layout.maximumWidth: pane.badgeWidthLimit
                 radius: theme.pillRadius(width, height)
                 color: theme.primaryContainer
-                ToolTip.visible: selHover.hovered && selLabel.truncated
-                ToolTip.text: selLabel.text
-                HoverHandler { id: selHover }
+                HoverHandler {
+                    id: selHover
+                    onHoveredChanged: {
+                        if (typeof tooltip === "undefined")
+                            return;
+                        if (hovered && selLabel.truncated)
+                            tooltip.show(selBadge, selLabel.text);
+                        else
+                            tooltip.hide(selBadge);
+                    }
+                }
                 Accessible.role: Accessible.StaticText
                 Accessible.name: selLabel.text
                 Text {
@@ -1136,8 +1230,6 @@ Item {
                 Layout.maximumWidth: pane.badgeWidthLimit
                 radius: theme.pillRadius(width, height)
                 color: syncArea.containsMouse ? theme.surfaceContainerHighest : theme.surfaceContainerHigh
-                ToolTip.visible: syncArea.containsMouse
-                ToolTip.text: qsTr("Synced by Syncthing as “%1”").arg(pane.syncInfo.label || "")
                 Accessible.role: Accessible.Button
                 Accessible.name: pane.syncText()
                 Row {
@@ -1165,6 +1257,9 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
+                    onEntered: if (typeof tooltip !== "undefined")
+                        tooltip.show(syncBadge, qsTr("Synced by Syncthing as “%1”").arg(pane.syncInfo.label || ""))
+                    onExited: if (typeof tooltip !== "undefined") tooltip.hide(syncBadge)
                     onClicked: function(mouse) {
                         var pt = mapToItem(window.contentItem, 0, height + 4);
                         pane.openSyncMenu(pt.x, pt.y);
@@ -1201,11 +1296,20 @@ Item {
                 Layout.maximumWidth: pane.badgeWidthLimit
                 radius: theme.pillRadius(width, height)
                 color: theme.surfaceContainerHigh
-                ToolTip.visible: countHover.hovered && (paneEngine.directory_size_state === "used" || countLabel.truncated)
-                ToolTip.text: paneEngine.directory_size_state === "used"
-                    ? qsTr("Filesystem used space includes system and reserved content and does not follow filters.")
-                    : countLabel.text
-                HoverHandler { id: countHover }
+                HoverHandler {
+                    id: countHover
+                    onHoveredChanged: {
+                        if (typeof tooltip === "undefined")
+                            return;
+                        if (hovered && (paneEngine.directory_size_state === "used" || countLabel.truncated)) {
+                            tooltip.show(countBadge, paneEngine.directory_size_state === "used"
+                                ? qsTr("Filesystem used space includes system and reserved content and does not follow filters.")
+                                : countLabel.text);
+                        } else {
+                            tooltip.hide(countBadge);
+                        }
+                    }
+                }
                 Accessible.role: Accessible.StaticText
                 Accessible.name: countLabel.text
                 Text {
@@ -1305,7 +1409,12 @@ Item {
             // content and hover state, so no seam rectangles are needed.
             Canvas {
                 id: selectionCanvas
-                anchors.fill: parent
+                // Wider than the stage: a stroke on its edge would lose its outer half.
+                readonly property int bleed: 2
+                x: -bleed
+                y: -bleed
+                width: parent.width + 2 * bleed
+                height: parent.height + 2 * bleed
                 z: 0
                 antialiasing: true
                 Connections {
@@ -1315,6 +1424,7 @@ Item {
 
                 Connections {
                     target: pane
+                    function onGroupedRowsChanged() { if (pane.selectedCount > 0) repaintTimer.restart(); }
                     function onSelectionChanged() {
                         // Always here: it is the only way the canvas can
                         // learn that the selection became empty.
@@ -1343,6 +1453,7 @@ Item {
                     target: pane.groupedListView
                     enabled: pane.selectedCount > 0 && target !== null
                     function onContentYChanged() { if (pane.selectedCount > 0) selectionCanvas.requestPaint(); }
+                    function onOriginYChanged() { if (pane.selectedCount > 0) selectionCanvas.requestPaint(); }
                     function onWidthChanged() { if (pane.selectedCount > 0) selectionCanvas.requestPaint(); }
                     function onCountChanged() { if (pane.selectedCount > 0) repaintTimer.restart(); }
                 }
@@ -1370,16 +1481,28 @@ Item {
                     function onFilter_textChanged() { if (pane.selectedCount > 0) repaintTimer.restart(); }
                     function onModelReset() { if (pane.selectedCount > 0) repaintTimer.restart(); }
                     function onItem_countChanged() { if (pane.selectedCount > 0) repaintTimer.restart(); }
+                    // A re-sort keeps the count and only moves or rewrites rows.
+                    function onDataChanged() { if (pane.selectedCount > 0) repaintTimer.restart(); }
+                    function onRowsInserted() { if (pane.selectedCount > 0) repaintTimer.restart(); }
+                    function onRowsRemoved() { if (pane.selectedCount > 0) repaintTimer.restart(); }
+                    function onSort_byChanged() { if (pane.selectedCount > 0) repaintTimer.restart(); }
+                    function onSort_ascendingChanged() { if (pane.selectedCount > 0) repaintTimer.restart(); }
                     function onLayoutChanged() { if (pane.selectedCount > 0) repaintTimer.restart(); }
                 }
 
-                // Rows settle a frame or two after the model changes, so paint
-                // once the delegates have their final positions.
+                // Rows glide to their place after the model changes (add and
+                // displaced transitions), so keep painting until they land.
                 Timer {
                     id: repaintTimer
+                    property int ticks: 0
                     interval: 40
-                    repeat: false
-                    onTriggered: selectionCanvas.requestPaint()
+                    repeat: true
+                    onRunningChanged: if (running) ticks = 0
+                    onTriggered: {
+                        selectionCanvas.requestPaint();
+                        if (++ticks >= 8)
+                            stop();
+                    }
                 }
                 Component.onCompleted: requestPaint()
 
@@ -1498,7 +1621,45 @@ Item {
                         return;
                     var visible = visibleIndices();
                     var sel = collectSelection(visible);
+                    ctx.save();
+                    ctx.translate(bleed, bleed);
                     paintBlock(ctx, sel, visible);
+                    ctx.restore();
+                }
+
+                // Box around the selected items in view that are not in `base`, in
+                // the current view's content coordinates, or null.
+                function boundsOf(base) {
+                    var visible = visibleIndices();
+                    var sel = {}, traced = {}, caught = [];
+                    for (var i = 0; i < visible.length; ++i) {
+                        var idx = visible[i];
+                        var path = paneEngine.path_at(idx);
+                        traced[idx] = true;
+                        sel[idx] = pane.selection[path] === true;
+                        if (sel[idx] && !base[path])
+                            caught.push(idx);
+                    }
+                    var view = pane.isList() ? pane.listView : (pane.isGroupedGrid() ? pane.groupedListView : pane.gridView);
+                    if (caught.length === 0 || !view)
+                        return null;
+                    var cols = pane.isList() ? 1 : pane.cols();
+                    var listLayout = pane.isList() ? buildListLayout(visible, parseListGroups()) : null;
+                    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+                    for (var k = 0; k < caught.length; ++k) {
+                        var g = baseRect(caught[k], sel, cols, traced, listLayout);
+                        x0 = Math.min(x0, g.x0);
+                        y0 = Math.min(y0, g.y0);
+                        x1 = Math.max(x1, g.x1);
+                        y1 = Math.max(y1, g.y1);
+                    }
+                    var dy = view.contentY - (pane.isList() ? view.y : 0);
+                    var left = Math.max(1, x0), right = Math.min(view.width - 1, x1);
+                    var top = Math.max(view.contentY + 1, y0 + dy);
+                    var bottom = Math.min(view.contentY + view.height - 1, y1 + dy);
+                    if (right <= left || bottom <= top)
+                        return null;
+                    return Qt.rect(left + view.contentX, top, right - left, bottom - top);
                 }
 
                 // Traces the outline of the selected cells and fills it.
@@ -1533,13 +1694,13 @@ Item {
                     var loops = traceLoops(segs);
                     var rad = ctxRadius();
                     ctx.save();
-                    if (isList && pane.listView) {
-                        // Clip to listView so scrolled-up selections never bleed
-                        // into the header gap or behind listHeader.
-                        ctx.beginPath();
-                        ctx.rect(pane.listView.x, pane.listView.y, pane.listView.width, pane.listView.height);
-                        ctx.clip();
-                    }
+                    // Clip to the view so scrolled-out selections never bleed into
+                    // the list header; one pixel of slack keeps edge strokes whole.
+                    var area = isList && pane.listView ? pane.listView : stage;
+                    var areaX = area === stage ? 0 : area.x, areaY = area === stage ? 0 : area.y;
+                    ctx.beginPath();
+                    ctx.rect(areaX - 1, areaY - 1, area.width + 2, area.height + 2);
+                    ctx.clip();
                     ctx.beginPath();
                     for (var l = 0; l < loops.length; ++l)
                         addLoop(ctx, loops[l], rad);
@@ -1616,8 +1777,8 @@ Item {
                         return {
                             x0: Math.round(c * cw),
                             x1: Math.round((c + 1) * cw),
-                            y0: Math.round(vRow.y - glv.contentY),
-                            y1: Math.round(vRow.y + ch - glv.contentY),
+                            y0: Math.round(pane.groupedRowY(m.visualRow) - glv.contentY),
+                            y1: Math.round(pane.groupedRowY(m.visualRow) + ch - glv.contentY),
                             up: isUp, down: isDown, left: isLeft, right: isRight
                         };
                     }
@@ -1713,7 +1874,8 @@ Item {
                             var r = pane.groupedRows[i];
                             if (r.isHeader)
                                 continue;
-                            if (r.y + pane.cellH >= glv.contentY - pane.cellH && r.y <= glv.contentY + height + pane.cellH) {
+                            var rowTop = glv.originY + r.y;
+                            if (rowTop + pane.cellH >= glv.contentY - pane.cellH && rowTop <= glv.contentY + height + pane.cellH) {
                                 for (var c = 0; c < r.count; ++c)
                                     out.push(r.startIndex + c);
                             }
@@ -1992,15 +2154,10 @@ Item {
                 }
 
                 // Rubber band selection.
-                Rectangle {
+                RubberBand {
                     id: band
                     parent: gridView.contentItem
-                    z: 100
-                    visible: false
-                    color: theme.selectionBox
-                    border.color: theme.primary
-                    border.width: 1.5
-                    radius: theme.radiusM
+                    view: gridView
                 }
 
                 MouseArea {
@@ -2022,7 +2179,7 @@ Item {
                     function updateBand(mx, my) {
                         var x = Math.min(sx, mx), y = Math.min(sy, my);
                         var w = Math.abs(mx - sx), h = Math.abs(my - sy);
-                        band.x = x; band.y = y; band.width = w; band.height = h;
+                        band.stretch(sx, sy, mx, my);
                         var cw = gridView.cellWidth, ch = gridView.cellHeight;
                         var c = pane.cols();
                         var sel = Object.assign({}, base);
@@ -2058,7 +2215,6 @@ Item {
                         pointerY = mouse.y - gridView.contentY;
                         if (!active && (Math.abs(mouse.x - sx) + Math.abs(mouse.y - sy)) > 6) {
                             active = true;
-                            band.visible = true;
                         }
                         if (active)
                             updateBand(mouse.x, mouse.y);
@@ -2066,7 +2222,7 @@ Item {
                     onReleased: function(mouse) {
                         if (active) {
                             active = false;
-                            band.visible = false;
+                            band.release(sx, sy, selectionCanvas.boundsOf(base));
                             pane.anchorBand(base, pane.bandForward(sx, sy, mouse.x, mouse.y));
                             justDragged = true;
                             resetDragged.restart();
@@ -2212,15 +2368,10 @@ Item {
                     onWheel: function(event) { window.viewPrefs.zoom(event.angleDelta.y > 0 ? 1 : -1); }
                 }
 
-                Rectangle {
+                RubberBand {
                     id: groupedBand
                     parent: groupedListView.contentItem
-                    z: 100
-                    visible: false
-                    color: theme.selectionBox
-                    border.color: theme.primary
-                    border.width: 1.5
-                    radius: theme.radiusM
+                    view: groupedListView
                 }
 
                 MouseArea {
@@ -2242,17 +2393,18 @@ Item {
                     function updateBand(mx, my) {
                         var x = Math.min(sx, mx), y = Math.min(sy, my);
                         var w = Math.abs(mx - sx), h = Math.abs(my - sy);
-                        groupedBand.x = x; groupedBand.y = y; groupedBand.width = w; groupedBand.height = h;
+                        groupedBand.stretch(sx, sy, mx, my);
                         var cw = pane.cellW, ch = pane.cellH;
                         var sel = Object.assign({}, base);
                         for (var i = 0; i < pane.groupedRows.length; ++i) {
                             var r = pane.groupedRows[i];
                             if (r.isHeader)
                                 continue;
-                            if (y + h > r.y && y < r.y + ch) {
+                            var rowTop = pane.groupedRowY(i);
+                            if (y + h > rowTop && y < rowTop + ch) {
                                 for (var c = 0; c < r.count; ++c) {
                                     var cardX = c * cw + 4;
-                                    var cardY = r.y + 4;
+                                    var cardY = rowTop + 4;
                                     if (x < cardX + cw - 8 && x + w > cardX && y < cardY + ch - 8 && y + h > cardY) {
                                         var p = paneEngine.path_at(r.startIndex + c);
                                         if (p && p.length > 0)
@@ -2280,7 +2432,6 @@ Item {
                         pointerY = mouse.y - groupedListView.contentY;
                         if (!active && (Math.abs(mouse.x - sx) + Math.abs(mouse.y - sy)) > 6) {
                             active = true;
-                            groupedBand.visible = true;
                         }
                         if (active)
                             updateBand(mouse.x, mouse.y);
@@ -2288,7 +2439,7 @@ Item {
                     onReleased: function(mouse) {
                         if (active) {
                             active = false;
-                            groupedBand.visible = false;
+                            groupedBand.release(sx, sy, selectionCanvas.boundsOf(base));
                             pane.anchorBand(base, pane.bandForward(sx, sy, mouse.x, mouse.y));
                             justDragged = true;
                             groupedResetDragged.restart();
@@ -2313,9 +2464,10 @@ Item {
                         onTriggered: {
                             var my = groupedListView.contentY + groupedBgMouse.pointerY;
                             var top = groupedListView.contentY, bottom = top + groupedListView.height;
-                            var maxY = Math.max(0, groupedListView.contentHeight - groupedListView.height);
-                            if (my < top + 32 && groupedListView.contentY > 0)
-                                groupedListView.contentY = Math.max(0, groupedListView.contentY - 12);
+                            var minY = groupedListView.originY;
+                            var maxY = minY + Math.max(0, groupedListView.contentHeight - groupedListView.height);
+                            if (my < top + 32 && groupedListView.contentY > minY)
+                                groupedListView.contentY = Math.max(minY, groupedListView.contentY - 12);
                             else if (my > bottom - 32 && groupedListView.contentY < maxY)
                                 groupedListView.contentY = Math.min(maxY, groupedListView.contentY + 12);
                             else
@@ -2622,15 +2774,10 @@ Item {
                 }
 
                 // Rubber band selection.
-                Rectangle {
+                RubberBand {
                     id: listBand
                     parent: listView.contentItem
-                    z: 100
-                    visible: false
-                    color: theme.selectionBox
-                    border.color: theme.primary
-                    border.width: 1.5
-                    radius: theme.radiusM
+                    view: listView
                 }
 
                 MouseArea {
@@ -2652,7 +2799,7 @@ Item {
                     function updateBand(mx, my) {
                         var x = Math.min(sx, mx), y = Math.min(sy, my);
                         var w = Math.abs(mx - sx), h = Math.abs(my - sy);
-                        listBand.x = x; listBand.y = y; listBand.width = w; listBand.height = h;
+                        listBand.stretch(sx, sy, mx, my);
                         var sel = Object.assign({}, base);
                         var count = paneEngine.item_count;
                         if (count > 0 && x < listView.width && x + w >= 0) {
@@ -2741,7 +2888,6 @@ Item {
                         pointerY = mouse.y - listView.contentY;
                         if (!active && (Math.abs(mouse.x - sx) + Math.abs(mouse.y - sy)) > 6) {
                             active = true;
-                            listBand.visible = true;
                         }
                         if (active)
                             updateBand(mouse.x, mouse.y);
@@ -2749,7 +2895,7 @@ Item {
                     onReleased: function(mouse) {
                         if (active) {
                             active = false;
-                            listBand.visible = false;
+                            listBand.release(sx, sy, selectionCanvas.boundsOf(base));
                             pane.anchorBand(base, pane.bandForward(sx, sy, mouse.x, mouse.y));
                             justDragged = true;
                             resetListDragged.restart();
@@ -2855,9 +3001,10 @@ Item {
                     // Selected rows need a real fill, not just bold text: in
                     // light themes secondaryContainerFg is too close to
                     // textMain to signal bulk/keyboard selection on its own.
+                    // Inset past the outline painted behind, so it isn't covered.
                     Rectangle {
                         anchors.fill: parent
-                        anchors.margins: 2
+                        anchors.margins: 3
                         radius: theme.radiusM
                         color: theme.secondaryContainer
                         visible: row.isSelected
@@ -2884,6 +3031,7 @@ Item {
                                     anchors.centerIn: parent
                                     name: row.customGlyph ? row.customIcon.name
                                         : (row.isCut ? (row.is_dir ? "folder-dashed" : "file-dashed") : (row.icon || "file"))
+                                    keepGlyph: row.customGlyph
                                     weight: row.customGlyph ? (row.customIcon.weight || "") : ""
                                     size: 18
                                     color: row.customGlyph && row.customIcon.color ? row.customIcon.color
@@ -2904,18 +3052,21 @@ Item {
                                     anchors.fill: parent
                                     visible: row.hasThumb
                                     radius: theme.scaledRadius(6)
-                                    color: theme.surfaceContainerHigh
+                                    color: theme.thumbnailMask(row.path) < 0 ? theme.surfaceContainerHigh : "transparent"
                                     clip: true
                                     Image {
                                         id: listThumb
                                         anchors.fill: parent
-                                        source: theme.showThumbnails && row.thumbable && row.thumb_id.length > 0 ? ("image://thumb/" + row.thumb_id + "/cover/round") : ""
+                                        source: theme.showThumbnails && row.thumbable && row.thumb_id.length > 0 ? ("image://thumb/" + row.thumb_id + theme.thumbnailSuffix(row.path, true)) : ""
                                         fillMode: Image.PreserveAspectCrop
-                                        sourceSize.width: 24; sourceSize.height: 24
+                                        // A shape needs more pixels than a rounded square to keep its edge clean.
+                                        readonly property int side: theme.thumbnailMask(row.path) < 0 ? 24 : 44
+                                        sourceSize: Qt.size(side, side)
                                         asynchronous: true
                                     }
                                 }
                                 Rectangle {
+                                    id: gitDot
                                     readonly property string letter: theme.showStatusDots ? (pane.gitFiles[row.name] || "") : ""
                                     visible: letter.length > 0 && letter !== "I"
                                     width: 10; height: 10; radius: 5
@@ -2924,9 +3075,17 @@ Item {
                                     border.width: 1.5
                                     anchors.top: parent.top
                                     anchors.right: parent.right
-                                    ToolTip.visible: gitDotHover.hovered
-                                    ToolTip.text: pane.gitBadgeTip(letter)
-                                    HoverHandler { id: gitDotHover }
+                                    HoverHandler {
+                                        id: gitDotHover
+                                        onHoveredChanged: {
+                                            if (typeof tooltip === "undefined")
+                                                return;
+                                            if (hovered)
+                                                tooltip.show(gitDot, pane.gitBadgeTip(gitDot.letter));
+                                            else
+                                                tooltip.hide(gitDot);
+                                        }
+                                    }
                                 }
                                 Rectangle {
                                     visible: row.is_symlink
@@ -2952,7 +3111,7 @@ Item {
                                         Text {
                                             id: fileNameText
                                             Layout.fillWidth: true
-                                            text: paneEngine.is_searching_everywhere ? (row.display_name || row.name) : row.name
+                                            text: theme.displayName(paneEngine.is_searching_everywhere ? (row.display_name || row.name) : row.name, row.is_dir)
                                             color: row.isSelected ? theme.secondaryContainerFg : theme.textMain
                                             font.pixelSize: theme.fs(13)
                                             font.bold: row.is_dir || row.isSelected
@@ -3551,19 +3710,11 @@ Item {
                     activeCat = "All";
                 }
 
-                TextField {
+                LoafTextField {
                     Layout.fillWidth: true
                     placeholderText: qsTr("Search attributes (e.g. ISO, Camera ID, Duration)…")
                     text: columnPickerDialog.filterText
                     onTextChanged: columnPickerDialog.filterText = text
-                    color: theme.textMain
-                    placeholderTextColor: theme.textMuted
-                    background: Rectangle {
-                        radius: theme.radiusM
-                        color: theme.surfaceContainer
-                        border.width: 1
-                        border.color: theme.outlineAlpha(theme.outlineVariant)
-                    }
                 }
 
                 Flow {

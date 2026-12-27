@@ -15,6 +15,9 @@ LoafPopup {
     id: menu
 
     property var model: []
+    surfaceColor: theme.effectiveMenuOpacity >= 1.0 ? theme.menuSurface
+        : Qt.rgba(theme.menuSurface.r, theme.menuSurface.g, theme.menuSurface.b, theme.effectiveMenuOpacity)
+    castShadow: theme.effectiveMenuOpacity >= 1.0
     property real menuMinWidth: 208
     property real menuMaxWidth: 320
     property bool modelVisible: true
@@ -33,6 +36,13 @@ LoafPopup {
     readonly property real fieldWidth: 116
     // Set while a submenu closes by keyboard, so its row stays the current one.
     property bool keepHighlight: false
+    // The pointer is on the row that owns the open submenu.
+    property bool submenuRowHovered: false
+    // Over this menu or any submenu cascading from it.
+    readonly property bool pointerInside: surfaceHovered
+        || (currentSubmenu !== null && currentSubmenu.opened && currentSubmenu.pointerInside)
+
+    onPointerInsideChanged: if (!pointerInside && parentMenu) parentMenu.hideSubmenuSoon()
 
     function valueOf(v) { return typeof v === "function" ? v() : v; }
 
@@ -317,6 +327,9 @@ LoafPopup {
         var sm = menu.ensureSubmenu();
         if (!sm)
             return;
+        // Sibling rows share the popup, so a deeper menu of the previous row has to go.
+        if (sm.model !== submenuModel)
+            sm.hideSubmenuNow();
         sm.model = submenuModel;
         sm.parentMenu = menu;
         sm.openAdjacentTo(anchorItem, menu);
@@ -558,6 +571,7 @@ LoafPopup {
                 onTriggered: menu.activate(rowWrap.rowIndex)
                 onSubmenuHovered: menu.openSubmenuAt(rowWrap.rowIndex)
                 onHoveredChanged: {
+                    menu.submenuRowHovered = row.hovered && row.hasSubmenu;
                     if (row.hovered) {
                         menu.highlightIndex = rowWrap.rowIndex;
                         if (row.hasSubmenu)
@@ -565,6 +579,8 @@ LoafPopup {
                         else
                             menu.hideSubmenuSoon();
                     } else {
+                        if (row.hasSubmenu)
+                            menu.hideSubmenuSoon();
                         if (!row.hasSubmenu || !menu.currentSubmenu || !menu.currentSubmenu.opened) {
                             if (menu.highlightIndex === rowWrap.rowIndex)
                                 menu.highlightIndex = -1;
@@ -651,13 +667,12 @@ LoafPopup {
 
     Timer {
         id: hideTimer
-        interval: 180
+        interval: 220
         onTriggered: {
             var sm = menu.currentSubmenu;
             if (!sm || !sm.opened)
                 return;
-            // Only keep the submenu open if the mouse has moved into the submenu itself.
-            if (sm.contentHovered)
+            if (menu.submenuRowHovered || sm.pointerInside)
                 return;
             sm.close();
         }

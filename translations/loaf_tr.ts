@@ -1532,11 +1532,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qml/settings/ExperimentalTab.qml" line="74"/>
-        <source>Share files from your machine over a Cloudflare tunnel</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Unlock system desktop themes, Adwaita vector icons, and third-party icon packs in Interface settings</source>
         <translation type="vanished">Unlock system desktop themes, Adwaita vector icons, and third-party icon packs in Interface settings</translation>
     </message>
@@ -1556,11 +1551,6 @@
     <message>
         <source>Allow reordering, toggling, and customizing storage drives and places sections on the This PC overview</source>
         <translation type="vanished">Allow reordering, toggling, and customizing storage drives and places sections on the This PC overview</translation>
-    </message>
-    <message>
-        <location filename="../qml/settings/ExperimentalTab.qml" line="73"/>
-        <source>P2P share via link</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Serve files directly from your machine using an encrypted Cloudflare tunnel and unlock the Share settings tab</source>
@@ -5254,6 +5244,16 @@
 </context>
 <context>
     <name>ShareTab</name>
+    <message>
+        <location filename="../qml/settings/ShareTab.qml" line="73"/>
+        <source>P2P share via link</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/ShareTab.qml" line="74"/>
+        <source>Share files from your machine over a Cloudflare tunnel</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <location filename="../qml/settings/ShareTab.qml" line="46"/>
         <source>Hosting Provider</source>

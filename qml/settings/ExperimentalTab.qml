@@ -20,37 +20,20 @@ ColumnLayout {
         return true;
     }
 
-    readonly property bool matchIcons: matches("experimental icon styles adwaita desktop system theme vector")
     readonly property bool matchArchives: matches("experimental archives compress cpio tar 7z bz2 xz zst formats compression")
-    readonly property bool matchShareLink: matches("experimental share via link cloudflare tunnel p2p host local send")
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchIcons ? 1 : 0) + (matchArchives ? 1 : 0) + (matchShareLink ? 1 : 0))
+        ? (matchArchives ? 1 : 0)
         : 0
 
     Layout.fillWidth: true
     spacing: 16
 
     SettingCard {
-        visible: root.matchIcons || root.matchArchives || root.matchShareLink
+        visible: root.matchArchives
         title: qsTr("Experimental Features")
         subtitle: qsTr("Cutting-edge capabilities, advanced formats, and preview tools")
         icon: "sparkle"
-
-        SettingRow {
-            visible: root.matchIcons
-            icon: "shapes"
-            title: qsTr("Extended icon styles")
-            subtitle: qsTr("Adds the icon set picker to Appearance")
-
-            LoafSwitch {
-                id: expIconSwitch
-                checked: theme.showExperimentalIcons
-                onToggled: theme.showExperimentalIcons = checked
-            }
-        }
-
-        SettingDivider { visible: root.matchIcons && (root.matchArchives || root.matchShareLink) }
 
         SettingRow {
             visible: root.matchArchives
@@ -61,46 +44,16 @@ ColumnLayout {
             LoafSwitch {
                 id: expArchSwitch
                 checked: theme.showAdvancedArchives
-                onToggled: theme.showAdvancedArchives = checked
-            }
-        }
-
-        SettingDivider { visible: root.matchArchives && root.matchShareLink }
-
-        SettingRow {
-            visible: root.matchShareLink
-            icon: "broadcast"
-            title: qsTr("P2P share via link")
-            subtitle: qsTr("Share files from your machine over a Cloudflare tunnel")
-
-            LoafSwitch {
-                id: shareViaLinkSwitch
-                checked: theme.shareViaLinkEnabled
-                onToggled: {
-                    theme.shareViaLinkEnabled = checked;
-                    if (checked && typeof core !== "undefined" && core) {
-                        if (!core.is_cloudflared_installed()) {
-                            core.install_cloudflared();
-                        }
-                    }
-                }
+                onToggled: function(checked) { theme.showAdvancedArchives = checked }
             }
         }
     }
 
     Connections {
         target: theme
-        function onShowExperimentalIconsChanged() {
-            if (expIconSwitch.checked !== theme.showExperimentalIcons)
-                expIconSwitch.checked = theme.showExperimentalIcons
-        }
         function onShowAdvancedArchivesChanged() {
             if (expArchSwitch.checked !== theme.showAdvancedArchives)
                 expArchSwitch.checked = theme.showAdvancedArchives
-        }
-        function onShareViaLinkEnabledChanged() {
-            if (shareViaLinkSwitch.checked !== theme.shareViaLinkEnabled)
-                shareViaLinkSwitch.checked = theme.shareViaLinkEnabled
         }
     }
 }

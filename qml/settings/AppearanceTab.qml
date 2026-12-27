@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Dialogs
 import QtQuick.Layouts
 import app.loaf
 
@@ -30,8 +29,9 @@ ColumnLayout {
     readonly property bool matchIconStyle: matches(qsTr("icon style vector phosphor system adwaita desktop theme custom installed papirus breeze"))
     readonly property bool matchIconWeight: matches(qsTr("phosphor weight variant thin light regular bold fill duotone stroke thickness"))
     readonly property bool matchIconColor: matches(qsTr("icon color colour tint colorize colorise accent monochrome folders files all none hue saturation"))
-    readonly property bool matchTopBar: matches(qsTr("top bar toolbar operations undo redo new tab new window path bar chips text breadcrumb")) || matches(qsTr("refresh reload button"))
-    readonly property bool matchMenus: matches(qsTr("menus context menu right click sidebar customize places navigation layout minimal"))
+    readonly property bool matchTopBar: matches(qsTr("top bar toolbar back forward refresh reload button new tab new window path bar chips text breadcrumb search view notifications order hide operations undo redo"))
+    readonly property bool matchSidebar: matches(qsTr("sidebar customize places bookmarks tabs folders drives network trash navigation order hide"))
+    readonly property bool matchMenus: matches(qsTr("context menu menus right click preset full minimal keyboard custom buttons entries submenu reorder drag hide show"))
 
     readonly property var paletteOptions: [
         { id: "wallpaper", label: qsTr("Wallpaper") },
@@ -48,7 +48,7 @@ ColumnLayout {
     readonly property bool matchFileTypeIcons: matches("file type icons thumbnail images videos documents folders audio archives code text fonts applications")
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchTheme ? 1 : 0) + (matchPalette ? 1 : 0) + (matchOpacity ? 1 : 0) + (matchOutlines ? 1 : 0) + (matchCorners ? 1 : 0) + (matchIconStyle ? 1 : 0) + (matchIconWeight ? 1 : 0) + (matchIconColor ? 1 : 0) + (matchTopBar ? 1 : 0) + (matchMenus ? 1 : 0) + (matchFileTypeIcons ? 1 : 0))
+        ? ((matchTheme ? 1 : 0) + (matchPalette ? 1 : 0) + (matchOpacity ? 1 : 0) + (matchOutlines ? 1 : 0) + (matchCorners ? 1 : 0) + (matchIconStyle ? 1 : 0) + (matchIconWeight ? 1 : 0) + (matchIconColor ? 1 : 0) + (matchTopBar ? 1 : 0) + (matchMenus ? 1 : 0) + (matchSidebar ? 1 : 0) + (matchFileTypeIcons ? 1 : 0))
         : 0
 
     property string iconsJson: "{}"
@@ -56,7 +56,10 @@ ColumnLayout {
         if (typeof core !== "undefined" && core)
             root.iconsJson = core.file_type_icons_json();
     }
-    Component.onCompleted: reloadFileTypeIcons()
+    Component.onCompleted: {
+        reloadFileTypeIcons();
+        window.menus.normalize();
+    }
 
     readonly property var fileTypes: [
         { key: "folder",       label: qsTr("Folders"),       icon: "folder",       systemIcon: "folder",                   thumbable: false, desc: qsTr("Folder icons") },
@@ -89,6 +92,37 @@ ColumnLayout {
         if (v === "thumbnail") return qsTr("Thumbnail");
         if (v.length > 0) return qsTr("Custom icon");
         return thumbable ? qsTr("Thumbnail") : qsTr("Default");
+    }
+
+    readonly property bool hasCustomMenu: theme.contextMenuMode === "custom"
+        || Object.keys(theme.disabledMenuItems || {}).length > 0
+        || theme.contextMenuOrder.length > 0
+
+    // Submenus opened in the list below.
+    property var openSubmenus: ({})
+
+    // Every catalog entry under its menu, in the saved order, submenus indented.
+    readonly property var menuRows: {
+        var catalog = window.menus;
+        var out = [];
+        function add(entries, group, depth) {
+            entries.slice().sort(function(a, b) { return catalog.rank(a.key) - catalog.rank(b.key); }).forEach(function(entry) {
+                var open = root.openSubmenus[entry.key] === true;
+                out.push({
+                    key: entry.key, label: entry.label, icon: entry.icon, group: group, depth: depth,
+                    shown: !catalog.entryHidden(entry.key),
+                    expandable: !!entry.children, expanded: open,
+                    shortcut: entry.shortcutId ? catalog.shortcutText(entry.shortcutId) : ""
+                });
+                if (open)
+                    add(entry.children || [], entry.key, depth + 1);
+            });
+        }
+        catalog.sections.forEach(function(section) {
+            out.push({ header: true, label: section.label });
+            add(section.entries, section.id, 0);
+        });
+        return out;
     }
 
     Layout.fillWidth: true
@@ -235,21 +269,13 @@ ColumnLayout {
                     border.color: theme.outlineAlpha(theme.outlineVariant)
                 }
 
-                TextField {
+                LoafTextField {
                     id: customHexInput
                     Layout.preferredWidth: 96
                     text: theme.customAccentColor
                     maximumLength: 7
-                    selectByMouse: true
-                    color: theme.textMain
                     font.family: theme.monoFontFamily
                     font.pixelSize: theme.fs(12)
-                    background: Rectangle {
-                        radius: theme.scaledRadius(8)
-                        color: theme.surfaceContainerHigh
-                        border.width: customHexInput.activeFocus ? 2 : 1
-                        border.color: customHexInput.activeFocus ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
-                    }
                     onEditingFinished: {
                         var v = text.trim();
                         if (/^#[0-9a-fA-F]{6}$/.test(v))
@@ -264,18 +290,8 @@ ColumnLayout {
                     text: qsTr("Pick color")
                     icon: "eyedropper"
                     variant: "tonal"
-                    onClicked: accentColorDialog.open()
+                    onClicked: accentColorPicker.openWith(theme.customAccentColor)
                 }
-            }
-        }
-
-        ColorDialog {
-            id: accentColorDialog
-            title: qsTr("Choose accent color")
-            selectedColor: theme.customAccentColor
-            onAccepted: {
-                theme.customAccentColor = selectedColor.toString();
-                theme.accentName = "custom";
             }
         }
 
@@ -341,7 +357,7 @@ ColumnLayout {
             title: qsTr("Panel backing opacity")
             subtitle: theme.lowPower
                 ? qsTr("Disabled in low-power mode")
-                : qsTr("Also used for menus")
+                : ""
 
             LoafSlider {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
@@ -353,6 +369,38 @@ ColumnLayout {
                 formatPercent: true
                 accessibleName: qsTr("Panel backing opacity")
                 onMoved: function(v) { theme.panelOpacity = v; }
+            }
+        }
+
+        SettingDivider { visible: root.matchOpacity }
+
+        SettingRow {
+            visible: root.matchOpacity
+            icon: "drop-half"
+            title: qsTr("Menu opacity")
+            subtitle: theme.lowPower ? qsTr("Solid in low power mode")
+                : theme.menuOpacity < 0 ? qsTr("Follows panel backing until you change it")
+                : ""
+
+            LoafButton {
+                visible: theme.menuOpacity >= 0
+                icon: "arrow-counter-clockwise"
+                variant: "text"
+                accessibleName: qsTr("Follow panel backing opacity")
+                onClicked: theme.menuOpacity = -1
+            }
+
+            LoafSlider {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
+                from: 0.3
+                to: 1.0
+                stepSize: 0.01
+                value: theme.lowPower ? 1.0
+                    : theme.menuOpacity < 0 ? Math.max(0.3, theme.effectivePanelOpacity) : theme.menuOpacity
+                enabled: !theme.lowPower
+                formatPercent: true
+                accessibleName: qsTr("Menu opacity")
+                onMoved: function(v) { theme.menuOpacity = v; }
             }
         }
 
@@ -402,13 +450,13 @@ ColumnLayout {
 
     // Icons
     SettingCard {
-        visible: (theme.showExperimentalIcons && root.matchIconStyle) || (theme.iconSource === "phosphor" && root.matchIconWeight) || root.matchIconColor
+        visible: root.matchIconStyle || (theme.iconSource === "phosphor" && root.matchIconWeight) || root.matchIconColor
         title: qsTr("Icons")
         subtitle: qsTr("Choose icon style, stroke weight, colorize scope and tint color")
         icon: "shapes"
 
         SettingRow {
-            visible: theme.showExperimentalIcons && root.matchIconStyle
+            visible: root.matchIconStyle
             icon: "app-window"
             title: qsTr("Icon set")
 
@@ -431,7 +479,7 @@ ColumnLayout {
         }
 
         SettingRow {
-            visible: theme.showExperimentalIcons && theme.iconSource === "custom" && root.matchIconStyle
+            visible: theme.iconSource === "custom" && root.matchIconStyle
             icon: "folder-simple"
             title: qsTr("Icon theme")
 
@@ -448,7 +496,7 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { visible: theme.showExperimentalIcons && root.matchIconStyle && theme.iconSource === "phosphor" && root.matchIconWeight }
+        SettingDivider { visible: root.matchIconStyle && theme.iconSource === "phosphor" && root.matchIconWeight }
 
         // Icon weight only shows when Phosphor is active (system icons do not have variable weight)
         SettingRow {
@@ -577,17 +625,29 @@ ColumnLayout {
                         cursorShape: Qt.PointingHandCursor
                         onEntered: if (typeof tooltip !== "undefined") tooltip.show(customIconMouse, qsTr("Custom color"))
                         onExited: if (typeof tooltip !== "undefined") tooltip.hide(customIconMouse)
-                        onClicked: iconColorDialog.open()
+                        onClicked: iconColorPicker.openWith(theme.iconColor.indexOf("#") === 0 ? theme.iconColor : theme.primary)
                     }
                 }
-
-                ColorDialog {
-                    id: iconColorDialog
-                    title: qsTr("Choose icon color")
-                    selectedColor: theme.iconColor.indexOf("#") === 0 ? theme.iconColor : theme.primary
-                    onAccepted: theme.iconColor = selectedColor.toString()
-                }
             }
+        }
+    }
+
+    // Shared color picker for the custom accent and the custom icon tint.
+    LoafColorPicker {
+        id: accentColorPicker
+        onAccepted: function(hex) {
+            if (hex.length === 0)
+                return;
+            theme.customAccentColor = hex;
+            theme.accentName = "custom";
+        }
+    }
+
+    LoafColorPicker {
+        id: iconColorPicker
+        onAccepted: function(hex) {
+            if (hex.length > 0)
+                theme.iconColor = hex;
         }
     }
 
@@ -636,6 +696,7 @@ ColumnLayout {
                                 visible: parent.useThumb || (!parent.customThemeIcon && (theme.iconSource === "phosphor" || parent.customGlyph))
                                 anchors.centerIn: parent
                                 name: parent.useThumb ? "image" : (parent.customGlyph ? parent.spec.name : modelData.icon)
+                                keepGlyph: parent.customGlyph
                                 weight: parent.customGlyph ? (parent.spec.weight || "") : ""
                                 size: 22
                                 color: parent.customGlyph && parent.spec.color ? parent.spec.color
@@ -677,154 +738,93 @@ ColumnLayout {
     SettingCard {
         visible: root.matchTopBar
         title: qsTr("Top Bar")
-        subtitle: qsTr("Toolbar buttons and path display")
+        subtitle: qsTr("Drag to reorder, or hide what you don't use")
         icon: "browser"
 
-        SettingRow {
-            icon: "arrow-u-up-left"
-            title: qsTr("Back and forward buttons")
-
-            LoafSegmented {
-                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
-                options: [
-                    //: Short label for Automatic toolbar buttons. Must stay short.
-                    { value: "auto", label: qsTr("Automatic"), icon: "arrows-clockwise", shortLabel: qsTr("Auto") },
-                    //: Short label for Always toolbar buttons. Must stay short.
-                    { value: "always", label: qsTr("Always"), icon: "arrow-left", shortLabel: qsTr("Show") },
-                    //: Short label for Hidden toolbar buttons. Must stay short.
-                    { value: "hidden", label: qsTr("Hidden"), icon: "eye-slash", shortLabel: qsTr("Hide") }
-                ]
-                value: theme.toolbarOperations
-                onSelected: function(v) { theme.toolbarOperations = v; }
-            }
-        }
-
-        SettingDivider {}
-
-        SettingRow {
-            icon: "arrow-clockwise"
-            title: qsTr("Refresh button")
-
-            LoafSwitch {
-                checked: theme.showRefreshButton
-                onToggled: function(c) { theme.showRefreshButton = c; }
-            }
-        }
-
-        SettingDivider {}
-
-        SettingRow {
-            icon: "tabs"
-            title: qsTr("New tab button")
-
-            LoafSwitch {
-                checked: theme.showNewTabButton
-                onToggled: function(c) { theme.showNewTabButton = c; }
-            }
-        }
-
-        SettingDivider {}
-
-        SettingRow {
-            icon: "app-window"
-            title: qsTr("New window button")
-
-            LoafSwitch {
-                checked: theme.showNewWindowButton
-                onToggled: function(c) { theme.showNewWindowButton = c; }
-            }
-        }
-
-        SettingDivider {}
-
-        SettingRow {
-            icon: "bread"
-            title: qsTr("Path bar display")
-
-            LoafSegmented {
-                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
-                options: [
-                    //: Short label for Breadcrumbs path bar mode. Must stay short.
-                    { value: "chips", label: qsTr("Breadcrumbs"), icon: "bread", shortLabel: qsTr("Chips") },
-                    //: Short label for Text Only path bar mode. Must stay short.
-                    { value: "text", label: qsTr("Text Only"), icon: "text-t", shortLabel: qsTr("Text") }
-                ]
-                value: theme.pathBarMode
-                onSelected: function(v) { theme.pathBarMode = v; }
-            }
-        }
+        TopBarEditor {}
     }
 
-    // Sidebar & menus
+    // Sidebar
+    SettingCard {
+        visible: root.matchSidebar
+        title: qsTr("Sidebar")
+        subtitle: qsTr("Places, tabs, drives and network")
+        icon: "sidebar-simple"
+
+        SidebarEditor {}
+    }
+
+    // Right-click menus: preset, opacity and every entry, inline
     SettingCard {
         visible: root.matchMenus
-        title: qsTr("Sidebar & Menus")
-        subtitle: qsTr("Sidebar contents and context menus")
-        icon: "sliders"
+        title: qsTr("Context Menus")
+        subtitle: qsTr("What the right-click menus show")
+        icon: "list-bullets"
 
         SettingRow {
-            visible: root.matchMenus
-            icon: "list-bullets"
-            title: qsTr("Context menu layout")
-            subtitle: qsTr("Minimal hides cut, copy and delete")
+            icon: "list-checks"
+            title: qsTr("Preset")
+            subtitle: theme.contextMenuMode === "minimal" ? qsTr("Hides what is rarely needed")
+                : theme.contextMenuMode === "keyboard" ? qsTr("Hides what has a keyboard shortcut")
+                : theme.contextMenuMode === "custom" ? qsTr("Your own choice")
+                : qsTr("Every entry")
 
-            RowLayout {
-                spacing: 8
-                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-
-                LoafSegmented {
-                    segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
-                    options: [
-                        { value: "full", label: qsTr("Full"), shortLabel: qsTr("Full"), icon: "list-bullets" },
-                        //: Short label for Minimal context menu mode. Must stay short.
-                        { value: "minimal", label: qsTr("Minimal"), shortLabel: qsTr("Min"), icon: "minus" },
-                        //: Short label for Custom context menu mode. Must stay short.
-                        { value: "custom", label: qsTr("Custom"), shortLabel: qsTr("Edit"), icon: "pencil-simple" }
-                    ]
-                    value: theme.contextMenuMode
-                    onSelected: function(v) {
-                        theme.contextMenuMode = v;
-                        if (v === "custom" && typeof customizeContextMenuDialogLoader !== "undefined") {
-                            window.openLazy(customizeContextMenuDialogLoader, "open", []);
-                        }
-                    }
+            LoafSegmented {
+                id: menuPreset
+                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
+                options: [
+                    { value: "full", label: qsTr("Full"), shortLabel: qsTr("Full"), icon: "list-bullets" },
+                    //: Short label for Minimal context menu mode. Must stay short.
+                    { value: "minimal", label: qsTr("Minimal"), shortLabel: qsTr("Min"), icon: "minus" },
+                    //: Short label for Keyboard context menu preset. Must stay short.
+                    { value: "keyboard", label: qsTr("Keyboard"), shortLabel: qsTr("Keys"), icon: "keyboard" }
+                ].concat(root.hasCustomMenu
+                    //: Short label for Custom context menu mode. Must stay short.
+                    ? [{ value: "custom", label: qsTr("Custom"), shortLabel: qsTr("Own"), icon: "pencil-simple" }]
+                    : [])
+                onSelected: function(v) {
+                    theme.contextMenuMode = v;
+                    window.menus.normalize();
                 }
+            }
 
-                LoafButton {
-                    visible: theme.contextMenuMode === "custom"
-                    text: qsTr("Edit…")
-                    icon: "sliders"
-                    variant: "tonal"
-                    onClicked: if (typeof customizeContextMenuDialogLoader !== "undefined") window.openLazy(customizeContextMenuDialogLoader, "open", [])
-                }
+            // A click writes the control's value, which would end a plain binding.
+            Binding {
+                target: menuPreset
+                property: "value"
+                value: theme.contextMenuMode
             }
         }
 
-        SettingDivider { visible: root.matchMenus }
+        SettingDivider {}
+
+        ArrangeList {
+            rows: root.menuRows
+            onMoved: function(key, beforeKey, group) {
+                window.menus.move(key, beforeKey, root.menuRows.filter(function(row) {
+                    return !row.header && row.group === group;
+                }).map(function(row) { return row.key; }));
+            }
+            onToggled: function(key, shown, group) { window.menus.setShown(key, shown); }
+            onExpandToggled: function(key) {
+                var open = Object.assign({}, root.openSubmenus);
+                open[key] = !open[key];
+                root.openSubmenus = open;
+            }
+        }
+
+        SettingDivider { Layout.topMargin: 12 }
 
         SettingRow {
-            visible: root.matchMenus
-            icon: "sidebar-simple"
-            title: qsTr("Navigation sidebar")
+            title: qsTr("Menu order")
+            subtitle: qsTr("Put every entry back in its original place")
 
             LoafButton {
-                text: qsTr("Customize Sidebar…")
-                icon: "sliders-horizontal"
+                text: qsTr("Reset order")
+                icon: "arrow-counter-clockwise"
                 variant: "tonal"
-                onClicked: if (typeof customizePlacesLoader !== "undefined") window.openLazy(customizePlacesLoader, "open", [])
-            }
-        }
-
-        SettingDivider { visible: root.matchMenus }
-
-        SettingRow {
-            visible: root.matchMenus
-            icon: "hard-drive"
-            title: qsTr("Show internal drives")
-
-            LoafSwitch {
-                checked: theme.sidebarShowInternalDrives
-                onToggled: function(c) { theme.sidebarShowInternalDrives = c; }
+                enabled: theme.contextMenuMode === "custom" && theme.contextMenuOrder.length > 0
+                onClicked: window.menus.resetOrder()
             }
         }
     }

@@ -47,7 +47,7 @@ Timer { interval: 180; running: true; onTriggered: {
         var action;
         adminWait(function() {
             action = adminFind(menu.contentItem, function(n) {
-                return n.text === qsTr("Open as Administrator") && typeof n.triggered === "function";
+                return n.text === qsTr("Open as Admin") && typeof n.triggered === "function";
             });
             return !!action;
         }, "Administrator action missing for non-root user");

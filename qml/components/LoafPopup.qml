@@ -13,6 +13,8 @@ Popup {
     property color surfaceColor: theme.submenuEffects ? theme.backdropSurface(theme.menuSurface) : theme.menuSurface
     property color borderColor: theme.outlineAlpha(theme.borderSubtle)
     property real surfaceRadius: theme.radiusL
+    // The filled shadow overlaps the surface and would darken a translucent backing.
+    property bool castShadow: !theme.submenuEffects || theme.effectivePanelOpacity >= 1.0
 
     // Children land in the host ColumnLayout.
     default property alias content: hostColumn.data
@@ -47,13 +49,14 @@ Popup {
 
     background: Item {
         id: bgItem
+        HoverHandler { id: surfaceHoverHandler }
+
         Rectangle {
             anchors.fill: parent
             anchors.topMargin: 3
             anchors.bottomMargin: -3
             radius: popup.surfaceRadius
-            // The filled shadow overlaps the surface and would darken a translucent backing.
-            visible: !theme.submenuEffects || theme.effectivePanelOpacity >= 1.0
+            visible: popup.castShadow
             color: theme.shadow
         }
         Rectangle {
@@ -79,6 +82,8 @@ Popup {
 
     // True while the pointer is over the popup content (used for submenu lifetime).
     property alias contentHovered: contentHoverHandler.hovered
+    // The same, counting the padding around the content.
+    readonly property bool surfaceHovered: contentHovered || surfaceHoverHandler.hovered
 
     function winWidth() {
         if (Overlay.overlay && Overlay.overlay.width > 0) return Overlay.overlay.width;

@@ -11,8 +11,11 @@ pub mod complete;
 pub mod core;
 pub mod custom_icons;
 pub mod device_page;
+pub mod diagnostics;
 pub mod disk_usage;
 pub mod drives;
+pub mod editor;
+pub mod epub;
 pub mod fsops;
 pub mod games;
 pub mod git;
@@ -22,6 +25,7 @@ mod inplace;
 pub mod kdeconnect;
 pub mod listing;
 pub mod localsend;
+pub mod markdown;
 pub mod message;
 pub mod metadata;
 pub mod mtp;
@@ -30,8 +34,11 @@ pub mod native;
 pub mod nectarlink;
 pub mod netaddr;
 pub mod network;
+pub mod office;
 mod opened;
 pub mod pane;
+pub mod pdfcontent;
+pub mod pdfedit;
 pub mod portal;
 pub mod portal_bridge;
 pub mod qr;
@@ -39,18 +46,23 @@ pub mod rclone;
 pub mod search;
 pub mod selfupdate;
 pub mod share;
+pub mod share_relay;
 pub mod share_server;
 pub mod size_totals;
 pub mod smb;
 pub mod ssh;
+pub mod startup;
 pub mod state;
 pub mod syncthing;
 pub mod theme;
 mod transfer;
+pub mod translations;
 pub mod trash;
 pub mod util;
+pub mod video;
 pub mod watcher;
 pub mod xdg;
+pub mod zip;
 mod zipedit;
 mod zipfile;
 
@@ -63,12 +75,13 @@ const HELP: &str = "Loaf - a Material 3 file manager
 Usage: loaf [OPTIONS] [PATH...]
 
 Opens each PATH (a folder, a file to show in its folder, or a file:// URI or Loaf MTP address).
-By default each launch opens a new window. Disable \"Open in new window\" in
+By default each launch opens a new window. Disable \"New window for each launch\" in
 Settings > Behavior to open in a tab of the running instance instead.
 
 Options:
   -p, --path <DIR>   Start in DIR
   -m, --mini         Start in the compact (mini) layout
+  -e, --edit         Open each file PATH inside Loaf (editor or viewer)
       --new-window   Always open a separate window
       --class <NAME> Use NAME as the window class (Wayland app id / WM_CLASS)
       --portal       Serve the xdg-desktop-portal file chooser (D-Bus
@@ -102,6 +115,7 @@ pub(crate) fn resolve_language(env_value: Option<&str>, stored_value: Option<&st
 struct Args {
     paths: Vec<String>,
     mini: bool,
+    edit: bool,
     new_window: bool,
     portal: bool,
     class: String,
@@ -111,6 +125,7 @@ fn parse_args() -> Result<Args, String> {
     let mut out = Args {
         paths: Vec::new(),
         mini: false,
+        edit: false,
         new_window: false,
         portal: false,
         class: DEFAULT_CLASS.to_string(),
@@ -128,6 +143,7 @@ fn parse_args() -> Result<Args, String> {
             }
             "-v" | "--verbose" => std::env::set_var("LOAF_VERBOSE", "1"),
             "-m" | "--mini" => out.mini = true,
+            "-e" | "--edit" => out.edit = true,
             "--new-window" => out.new_window = true,
             "--portal" => out.portal = true,
             "--class" => {
@@ -383,6 +399,8 @@ fn main() {
             (Vec::new(), "portal")
         } else if args.paths.is_empty() {
             (Vec::new(), "window")
+        } else if args.edit {
+            (args.paths.clone(), "edit")
         } else {
             (args.paths.clone(), "tab")
         };
@@ -390,12 +408,21 @@ fn main() {
             return;
         }
     }
+    if !admin {
+        translations::refresh_in_background(std::time::Duration::from_secs(24 * 60 * 60));
+    }
     let mut engine = QQmlApplicationEngine::new();
     let url = match std::env::var("LOAF_QML") {
         Ok(path) if !path.is_empty() => QUrl::from(&format!("file://{path}")),
         _ => QUrl::from("qrc:/qt/qml/app/loaf/qml/main.qml"),
     };
-    let mut modes = vec![if args.mini { "mini" } else { "tab" }];
+    let mut modes = vec![if args.edit && !args.paths.is_empty() {
+        "edit"
+    } else if args.mini {
+        "mini"
+    } else {
+        "tab"
+    }];
     if no_dbus_service {
         modes.push("new-window");
     }
@@ -409,6 +436,7 @@ fn main() {
     }
     if let Some(app) = app.as_mut() {
         app.exec();
+        pdfedit::remove_previews();
     }
 }
 

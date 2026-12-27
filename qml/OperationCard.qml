@@ -61,16 +61,16 @@ Rectangle {
                 icon: card.op.paused ? "play" : "pause"
                 variant: "tonal"
                 checked: card.op.paused
-                accessibleName: card.op.paused ? qsTr("Resume") : qsTr("Pause")
-                tooltipText: accessibleName
+                accessibleName: card.op.paused ? qsTr("Resume operation") : qsTr("Pause operation")
+                tooltipText: card.op.paused ? qsTr("Resume") : qsTr("Pause")
                 onClicked: card.op.paused ? core.resume_operation(card.op.id) : core.pause_operation(card.op.id)
             }
             LoafButton {
                 visible: !card.op.resetting
                 icon: "x"
                 variant: "text"
-                accessibleName: qsTr("Cancel")
-                tooltipText: card.op.can_reset ? qsTr("Cancel and Keep What's Done") : accessibleName
+                accessibleName: qsTr("Cancel operation")
+                tooltipText: card.op.can_reset ? qsTr("Cancel and Keep What's Done") : qsTr("Cancel")
                 onClicked: core.cancel_operation(card.op.id)
             }
         }

@@ -62,6 +62,18 @@ LoafPopup {
         }
     }
 
+    // The bell can be set to always show, so the list can be opened empty.
+    Text {
+        visible: popup.count === 0
+        Layout.alignment: Qt.AlignHCenter
+        Layout.topMargin: 16
+        Layout.bottomMargin: 12
+        text: qsTr("No notifications")
+        color: theme.textMuted
+        font.family: theme.fontFamily
+        font.pixelSize: theme.fs(12)
+    }
+
     ListView {
         id: list
         visible: popup.count > 0

@@ -12,8 +12,13 @@ Item {
     property string variant: "text"
     property bool checked: false
     property string accessibleName: ""
-    // Hover label shown after the shared tooltip delay; empty keeps it silent.
+    // Small status dot after the label; transparent draws none.
+    property color dotColor: "transparent"
+    // Hover label shown after the shared tooltip delay; empty keeps it silent
+    // unless the button is icon-only, where accessibleName doubles as the label.
     property string tooltipText: ""
+    readonly property string effectiveTooltipText: tooltipText.length > 0
+        ? tooltipText : (iconOnly ? accessibleName : "")
     Accessible.name: accessibleName.length > 0 ? accessibleName : (text.length > 0 ? text : icon)
     Accessible.role: Accessible.Button
     Accessible.onPressAction: root.clicked()
@@ -146,6 +151,14 @@ Item {
             font.weight: theme.fw(root.variant === "filled" || root.variant === "tonal")
             font.family: theme.fontFamily
         }
+
+        Rectangle {
+            visible: root.dotColor.a > 0
+            Layout.preferredWidth: 6
+            Layout.preferredHeight: 6
+            radius: 3
+            color: root.dotColor
+        }
     }
 
     MouseArea {
@@ -156,8 +169,8 @@ Item {
         cursorShape: Qt.PointingHandCursor
         onEntered: {
             root.hoverEntered();
-            if (root.tooltipText.length > 0 && typeof tooltip !== "undefined")
-                tooltip.show(root, root.tooltipText)
+            if (root.effectiveTooltipText.length > 0 && typeof tooltip !== "undefined")
+                tooltip.show(root, root.effectiveTooltipText)
         }
         onExited: {
             root.hoverExited();
