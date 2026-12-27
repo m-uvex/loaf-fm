@@ -450,13 +450,13 @@ ColumnLayout {
 
     // Icons
     SettingCard {
-        visible: (theme.showExperimentalIcons && root.matchIconStyle) || (theme.iconSource === "phosphor" && root.matchIconWeight) || root.matchIconColor
+        visible: root.matchIconStyle || (theme.iconSource === "phosphor" && root.matchIconWeight) || root.matchIconColor
         title: qsTr("Icons")
         subtitle: qsTr("Choose icon style, stroke weight, colorize scope and tint color")
         icon: "shapes"
 
         SettingRow {
-            visible: theme.showExperimentalIcons && root.matchIconStyle
+            visible: root.matchIconStyle
             icon: "app-window"
             title: qsTr("Icon set")
 
@@ -479,7 +479,7 @@ ColumnLayout {
         }
 
         SettingRow {
-            visible: theme.showExperimentalIcons && theme.iconSource === "custom" && root.matchIconStyle
+            visible: theme.iconSource === "custom" && root.matchIconStyle
             icon: "folder-simple"
             title: qsTr("Icon theme")
 
@@ -496,7 +496,7 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { visible: theme.showExperimentalIcons && root.matchIconStyle && theme.iconSource === "phosphor" && root.matchIconWeight }
+        SettingDivider { visible: root.matchIconStyle && theme.iconSource === "phosphor" && root.matchIconWeight }
 
         // Icon weight only shows when Phosphor is active (system icons do not have variable weight)
         SettingRow {

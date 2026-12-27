@@ -103,7 +103,6 @@ Item {
     }
     // Per-filetype icon overrides: category -> "thumbnail" or a JSON icon spec.
     property string fileTypeIcons: "{}"
-    property bool showExperimentalIcons: false
     property bool showAdvancedArchives: false
     property bool smbAutoDiscovery: true
     property string shareProvider: "local" // "local" (Cloudflare Tunnel), "cloud" (Loaf Cloud - coming soon)
@@ -2959,8 +2958,6 @@ Item {
         if (value.length > 0) showExtensions = (value === "true");
         value = readSetting("fileTypeIcons");
         if (value.length > 0) fileTypeIcons = value;
-        value = readSetting("showExperimentalIcons");
-        if (value.length > 0) showExperimentalIcons = (value === "true");
         value = readSetting("showAdvancedArchives");
         if (value.length > 0) showAdvancedArchives = (value === "true");
 
@@ -3356,7 +3353,6 @@ Item {
     onThumbnailShapeChanged: writeSetting("thumbnailShape", thumbnailShape)
     onShowExtensionsChanged: writeSetting("showExtensions", showExtensions)
     onFileTypeIconsChanged: writeSetting("fileTypeIcons", fileTypeIcons)
-    onShowExperimentalIconsChanged: writeSetting("showExperimentalIcons", showExperimentalIcons)
     onShowAdvancedArchivesChanged: writeSetting("showAdvancedArchives", showAdvancedArchives)
     onSmbAutoDiscoveryChanged: {
         writeSetting("smbAutoDiscovery", smbAutoDiscovery);
