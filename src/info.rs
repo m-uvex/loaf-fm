@@ -19,13 +19,16 @@ pub struct QuickLookEntry {
     pub icon: String,
     pub thumb_id: String,
     pub image_url: String,
+    /// Inside an archive: the folder it is in ("" at the top) and its size.
+    pub dir: String,
+    pub size_str: String,
 }
 
 #[derive(Serialize, Default)]
 pub struct QuickLook {
     pub name: String,
     pub path: String,
-    /// image | gif | video | audio | text | media | thumbnail | archive | folder | none
+    /// image | gif | video | audio | text | office | epub | media | thumbnail | archive | folder | none
     pub kind: String,
     pub language: String,
     pub text: String,
@@ -66,7 +69,7 @@ pub fn preview_language(ext: &str) -> &'static str {
         "md" | "markdown" | "mdown" | "mkd" | "mkdn" | "mdwn" | "mdx" | "rmd" | "qmd" => "markdown",
         "rs" => "rust",
         "py" | "pyw" => "python",
-        "js" | "mjs" | "cjs" | "ts" | "jsx" | "tsx" => "javascript",
+        "js" | "mjs" | "cjs" | "ts" | "mts" | "cts" | "jsx" | "tsx" => "javascript",
         "c" | "h" => "c",
         "cpp" | "cc" | "cxx" | "hpp" | "hh" | "hxx" => "cpp",
         "java" | "kt" | "kts" | "scala" | "groovy" | "gradle" => "java",
@@ -269,7 +272,10 @@ pub fn document_page(path: &Path, page: u32, width: u32) -> String {
     );
     let dir = std::env::temp_dir().join("loaf-doc-preview");
     let _ = fs::create_dir_all(&dir);
-    let mtime = fs::metadata(path).ok().map(|m| m.mtime()).unwrap_or(0);
+    // Nanoseconds: a file saved twice in one second still gets fresh pages.
+    let mtime = fs::metadata(path)
+        .map(|m| m.mtime() * 1_000_000_000 + m.mtime_nsec())
+        .unwrap_or(0);
     let base = format!(
         "{}-{}-{}",
         crate::pane::hex_path(&path.to_string_lossy()),
@@ -282,7 +288,11 @@ pub fn document_page(path: &Path, page: u32, width: u32) -> String {
     }
 
     let lock = dir.join(format!("{}-{}.lock", base, page));
-    if lock.exists() {
+    // A lock left behind by a crash stops counting after half a minute.
+    let busy = fs::metadata(&lock)
+        .and_then(|m| m.modified())
+        .is_ok_and(|t| t.elapsed().is_ok_and(|e| e.as_secs() < 30));
+    if busy {
         return String::new();
     }
     let _ = fs::write(&lock, b"1");
@@ -298,6 +308,7 @@ pub fn document_page(path: &Path, page: u32, width: u32) -> String {
             let _ = std::process::Command::new("pdftoppm")
                 .args([
                     "-png",
+                    "-cropbox",
                     "-f",
                     &page_s,
                     "-l",
@@ -329,6 +340,14 @@ pub fn document_page(path: &Path, page: u32, width: u32) -> String {
         let _ = fs::remove_file(&lock);
     });
     String::new()
+}
+
+/// Size of every PDF page as shown, in points.
+pub fn document_page_sizes(path: &Path) -> Vec<[f64; 2]> {
+    let mut cmd = std::process::Command::new("pdfinfo");
+    cmd.args(["-f", "1", "-l", "1000000"]).arg(path);
+    let (_, out, _) = crate::util::run_capture(cmd, None);
+    crate::pdfedit::parse_page_sizes(&out)
 }
 
 pub fn document_page_count(path: &Path) -> u32 {
@@ -399,6 +418,7 @@ pub fn quick_look(path: &Path) -> QuickLook {
                     icon: icon.to_string(),
                     thumb_id,
                     image_url,
+                    ..Default::default()
                 });
             }
         }
@@ -446,20 +466,8 @@ pub fn quick_look(path: &Path) -> QuickLook {
         match archive::list(path, "") {
             Ok(entries) => {
                 let total = entries.iter().filter(|e| !e.is_dir).count();
-                let mut lines: Vec<String> = entries
-                    .iter()
-                    .take(400)
-                    .map(|e| {
-                        if e.is_dir {
-                            format!("{}/", e.path)
-                        } else {
-                            format!("{}  ({})", e.path, util::format_size(e.size))
-                        }
-                    })
-                    .collect();
-                lines.sort();
-                q.text = lines.join("\n");
-                q.truncated = entries.len() > 400;
+                q.truncated = entries.len() > ARCHIVE_ENTRIES;
+                q.entries = archive_entries(path, entries);
                 q.note = Message::key(MessageKey::InfoArchiveFiles)
                     .count(total)
                     .to_string();
@@ -471,14 +479,25 @@ pub fn quick_look(path: &Path) -> QuickLook {
         }
         return q;
     }
-    let is_document = matches!(ext.as_str(), "pdf" | "epub");
-    if is_document {
+    if ext == "epub" {
+        q.kind = "epub".into();
+        q.note.clear();
+        return q;
+    }
+    if ext == "pdf" {
         q.kind = "document".into();
         q.page_count = document_page_count(path);
         q.note.clear();
         return q;
     }
-    let is_video = listing::is_video_ext(&ext) || q.mime.starts_with("video/");
+    if crate::office::supported(path) {
+        q.kind = "office".into();
+        q.note.clear();
+        return q;
+    }
+    // MIME detection goes by the name, so it calls TypeScript a video.
+    let is_video = listing::is_video_file(path)
+        || (q.mime.starts_with("video/") && !matches!(ext.as_str(), "ts" | "mts"));
     if is_video {
         q.kind = "video".into();
         q.media_url = format!("file://{}", crate::trash::encode_path(path));
@@ -517,6 +536,69 @@ pub fn quick_look(path: &Path) -> QuickLook {
     q.note.clear();
     q
 }
+
+/// How much of an archive Quick Look lists.
+const ARCHIVE_ENTRIES: usize = 5000;
+
+/// Everything inside an archive, folders first, each with the folder it is in
+/// so Quick Look can go through it one level at a time.
+fn archive_entries(file: &Path, mut entries: Vec<archive::Entry>) -> Vec<QuickLookEntry> {
+    entries.sort_by_cached_key(|e| (!e.is_dir, e.path.to_lowercase()));
+    entries
+        .into_iter()
+        .take(ARCHIVE_ENTRIES)
+        .map(|e| {
+            let (dir, name) = e.path.rsplit_once('/').unwrap_or(("", &e.path));
+            QuickLookEntry {
+                name: name.to_string(),
+                path: format!(
+                    "{}{}#{}",
+                    crate::pane::ARCHIVE_SCHEME,
+                    file.to_string_lossy(),
+                    e.path
+                ),
+                is_dir: e.is_dir,
+                icon: listing::classify(name, e.is_dir).0.to_string(),
+                dir: dir.to_string(),
+                size_str: if e.is_dir {
+                    String::new()
+                } else {
+                    util::format_size(e.size)
+                },
+                ..Default::default()
+            }
+        })
+        .collect()
+}
+
+/// Preview of a file inside an archive, unpacked into `target` first.
+pub fn quick_look_member(url: &str, target: &Path, password: &str) -> QuickLook {
+    let rest = url.strip_prefix(crate::pane::ARCHIVE_SCHEME).unwrap_or(url);
+    let (file, member) = crate::pane::split_archive_url(rest);
+    let unpacked = target.join(&member);
+    let inside = !member.is_empty() && !member.split('/').any(|part| part == "..");
+    let found = if inside && unpacked.exists() {
+        Ok(unpacked)
+    } else {
+        archive::extract_member(&file, &member, target, password)
+    };
+    match found {
+        Ok(path) => quick_look(&path),
+        Err(e) => QuickLook {
+            name: member.rsplit('/').next().unwrap_or("").to_string(),
+            path: url.to_string(),
+            kind: "none".into(),
+            note: match e {
+                archive::ArchiveError::NeedPassword => {
+                    Message::key(MessageKey::InfoEncryptedArchive).to_string()
+                }
+                e => e.to_string(),
+            },
+            ..Default::default()
+        },
+    }
+}
+
 fn user_name(uid: u32) -> String {
     let mut buf = vec![0i8; 4096];
     let mut pw: libc::passwd = unsafe { std::mem::zeroed() };
@@ -773,6 +855,38 @@ mod tests {
         assert_eq!(m("sub"), 0o750);
         assert_eq!(m("sub/a.txt"), 0o640);
         assert_eq!(m("sub/run.sh"), 0o750);
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn archives_open_level_by_level() {
+        let d = std::env::temp_dir().join(format!("loaf-look-zip-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        let zip = d.join("a.zip");
+        fs::write(
+            &zip,
+            crate::epub::tests::stored_zip(&[("notes.txt", "hello"), ("docs/in/x.md", "# Hi")]),
+        )
+        .unwrap();
+        let look = quick_look(&zip);
+        assert_eq!(look.kind, "archive");
+        let level = |dir: &str| -> Vec<&str> {
+            let inside = look.entries.iter().filter(|e| e.dir == dir);
+            inside.map(|e| e.name.as_str()).collect()
+        };
+        assert_eq!(level(""), ["docs", "notes.txt"]);
+        assert_eq!(level("docs"), ["in"]);
+        assert_eq!(level("docs/in"), ["x.md"]);
+
+        let url = &look.entries.iter().find(|e| e.name == "x.md").unwrap().path;
+        let member = quick_look_member(url, &d.join("out"), "");
+        assert_eq!(
+            (member.kind.as_str(), member.text.as_str()),
+            ("text", "# Hi")
+        );
+        let bad = format!("archive://{}#../a.zip", zip.display());
+        assert_eq!(quick_look_member(&bad, &d.join("out"), "").kind, "none");
         fs::remove_dir_all(&d).unwrap();
     }
 }

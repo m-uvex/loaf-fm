@@ -49,27 +49,11 @@ LoafDialog {
         Layout.fillWidth: true
     }
 
-    TextField {
+    LoafTextField {
         id: field
         Layout.fillWidth: true
         placeholderText: prompt.placeholder
-        color: theme.textMain
-        placeholderTextColor: theme.textMuted
         font.pixelSize: theme.fs(14)
-        selectByMouse: true
-        leftPadding: 12
-        rightPadding: 12
-        topPadding: 9
-        bottomPadding: 9
-
-        background: Rectangle {
-            radius: theme.radiusS
-            color: theme.surfaceContainerHighest
-            border.width: field.activeFocus ? 2 : 1
-            border.color: field.activeFocus ? theme.primary : theme.outlineAlpha(theme.borderSubtle)
-
-            Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: 120 } }
-        }
 
         onAccepted: prompt.accept()
 

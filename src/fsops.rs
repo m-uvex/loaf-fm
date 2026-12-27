@@ -636,12 +636,29 @@ fn replace_error(err: io::Error, staged: &Path, old: &Path, problems: &[String])
 /// one deleted. A failure before the final rename restores the original;
 /// deleting the old copy afterwards is only a warning because the new data
 /// is already in place.
+///
+/// Tests only: an operation uses `replace_keeping`, so it can be reset.
+#[cfg(test)]
 pub fn replace(src: &Path, dst: &Path, is_move: bool, mon: &dyn Monitor) -> io::Result<()> {
+    if let Some(old) = replace_keeping(src, dst, is_move, mon)? {
+        drop_old(dst, &old);
+    }
+    Ok(())
+}
+
+/// Like `replace`, but leaves the old item set aside and returns where it is.
+/// None when there was nothing to do.
+pub fn replace_keeping(
+    src: &Path,
+    dst: &Path,
+    is_move: bool,
+    mon: &dyn Monitor,
+) -> io::Result<Option<PathBuf>> {
     if mon.cancelled() {
         return Err(cancelled_err());
     }
     if src == dst {
-        return Ok(());
+        return Ok(None);
     }
     if is_inside(dst, src) || is_inside(src, dst) {
         return Err(io::Error::new(
@@ -664,9 +681,13 @@ pub fn replace(src: &Path, dst: &Path, is_move: bool, mon: &dyn Monitor) -> io::
         let problems = restore_staging(&staged, &old, dst, src, is_move, true);
         return Err(replace_error(e, &staged, &old, &problems));
     }
-    // The new data is at dst now. A stale old copy is recoverable, not a
-    // failed transfer: report it and keep the successful result.
-    if let Err(e) = injected_failure("old-delete").and_then(|_| remove_tree(&old)) {
+    Ok(Some(old))
+}
+
+/// Deletes an item set aside by `replace_keeping`. The new data is at `dst`
+/// by then, so a stale old copy is recoverable and not a failed transfer.
+pub fn drop_old(dst: &Path, old: &Path) {
+    if let Err(e) = injected_failure("old-delete").and_then(|_| remove_tree(old)) {
         eprintln!(
             "loaf: replaced {} but could not remove old copy {}: {}",
             dst.display(),
@@ -674,13 +695,13 @@ pub fn replace(src: &Path, dst: &Path, is_move: bool, mon: &dyn Monitor) -> io::
             e
         );
     }
-    Ok(())
 }
 
 /// Replaces `dst` with a symlink to `src`. Refuses when `dst` already is
 /// `src` (e.g. reached through a linked folder), which would otherwise
 /// delete the source and leave a link pointing at itself.
-pub fn replace_with_link(src: &Path, dst: &Path) -> io::Result<()> {
+/// Returns where the old item was set aside.
+pub fn replace_with_link(src: &Path, dst: &Path) -> io::Result<PathBuf> {
     if let (Ok(a), Ok(b)) = (fs::canonicalize(src), fs::canonicalize(dst)) {
         if a == b {
             return Err(io::Error::new(
@@ -701,7 +722,7 @@ pub fn replace_with_link(src: &Path, dst: &Path) -> io::Result<()> {
         let _ = fs::remove_file(&staged);
         return Err(e);
     }
-    remove_tree(&old)
+    Ok(old)
 }
 
 /// Renames without ever replacing an existing `to` (fails with

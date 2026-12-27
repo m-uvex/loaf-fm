@@ -25,12 +25,24 @@ Each format is its own viewer component so 0.6 can reuse it.
 - [~] **Archives** (zip, tar, 7z, rar, ...): browse the contents without extracting. (Basic contents preview in Quick Look; richer browser polish still possible.)
 - [ ] **`.excalidraw`**: render the drawing.
 - [ ] **`.git` folders / repos**: branch, remotes, status, and a commit history graph.
-- [ ] **EPUB**: render ebook pages. (Detected, not rendered yet.)
-- [ ] More formats as they come up (fonts, 3D models, ebooks, office documents, ...).
+- [~] **EPUB**: render ebook pages. (Reads in a Loaf tab; Quick Look still shows it as a document only.)
+- [ ] More formats as they come up (fonts, 3D models, ebooks, ...).
 
 ### 0.6 — Open files inside Loaf
-- [ ] Anything Quick View can show opens in a Loaf tab or window, using the same viewer components.
-- [ ] Text-based files are editable (plain text, code with syntax highlighting, Markdown with preview), with save, undo and unsaved-change prompts.
+- [x] Loaf opens files itself by default, in a tab: Open, double-click and Enter all use it. "Open With" lists Loaf and "Loaf in a New Window" first, and "Set Default Application" can hand a file type back to another app. Archives keep browsing as folders.
+- [x] Desktop entry ("Loaf Editor", `loaf --edit FILE`) so other apps can open files in Loaf.
+- [x] Text-based files are editable (plain text, code with syntax highlighting, Markdown with a themed preview), with save, undo, find and unsaved-change prompts.
+- [x] PDF: one or two pages side by side, pen, highlighter, text, shapes, eraser, and rotating or deleting pages. Text lines and pictures already on a page can be moved, retyped or deleted. Markup is saved as standard PDF annotations and can be edited again later.
+- [x] Images: crop, rotate, flip and the same markup tools, saved in place or as a copy.
+- [x] Light video editing: a gapless timeline with split, trim, cut to the playhead, snapping, drag to reorder, duplicate, per-clip volume, undo/redo, and export to a new file through ffmpeg (shown in the operations panel). The original is never changed.
+- [x] Audio: player in the style of Quick Look (turning cover, wavy seek bar, volume).
+- [x] Viewers for fonts (sample sizes, install) and EPUB books (chapters, text size).
+- [x] Zoom in file tabs and Quick Look for images, PDFs and text (Ctrl+scroll, pinch, buttons).
+- [x] Office files in tabs and Quick Look: Word, Excel, PowerPoint, OpenDocument and RTF, read by Loaf itself. View only. The old binary doc, xls and ppt need LibreOffice.
+- [ ] Charts and SmartArt in office files (shown as a placeholder).
+- [ ] Edit office files.
+- [ ] Edit text inside PDF form objects (some exporters wrap whole pages in one).
+- [ ] Fill in PDF forms.
 
 ---
 

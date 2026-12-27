@@ -5,13 +5,13 @@
 //! window keeps its old image; the new build starts on the next launch.
 //! Nothing is compiled and no git checkout is touched.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -26,9 +26,31 @@ const REPO: &str = "m-uvex/loaf-fm";
 const BUILD_CHANNEL: &str = env!("LOAF_CHANNEL");
 /// Short commit the binary was built from, or "unknown".
 const BUILD_COMMIT: &str = env!("LOAF_BUILD_COMMIT");
+/// Set to "1" by release.yml only, so a hand build never passes as a release.
+const OFFICIAL_MARKER: Option<&str> = option_env!("LOAF_OFFICIAL");
 const CHANNEL_KEY: &str = "updateChannel";
+/// The version whose notes were last shown; written by qml/main.qml too.
+const SEEN_KEY: &str = "seenUpdateNotes";
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static LAUNCHED: OnceLock<u64> = OnceLock::new();
+static NOTES: Mutex<NotesFetch> = Mutex::new(NotesFetch {
+    state: "",
+    message: String::new(),
+});
+static NOTES_CHECKED: AtomicBool = AtomicBool::new(false);
+
+struct NotesFetch {
+    /// "", loading, ready, none or error
+    state: &'static str,
+    message: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+struct Notes {
+    notes: String,
+    url: String,
+}
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default)]
@@ -43,8 +65,18 @@ pub struct Status {
     pub remote: String,
     /// Who manages this install when Loaf can't update it itself, e.g. "Nix".
     pub manager: String,
+    /// Release notes of the running build, never of a newer one.
     pub notes: String,
     pub notes_version: String,
+    pub notes_url: String,
+    /// "", loading, ready, none or error
+    pub notes_state: String,
+    pub notes_message: String,
+    /// How this binary was made: release, nightly, debug or local.
+    pub build_kind: String,
+    pub version: String,
+    /// Empty when the source had no git history.
+    pub commit: String,
     pub updated_at: u64,
 }
 
@@ -57,8 +89,26 @@ pub fn build_label() -> String {
     }
 }
 
+fn build_kind(debug: bool, channel: &str, official: Option<&str>) -> &'static str {
+    if debug {
+        "debug"
+    } else if channel == "nightly" {
+        "nightly"
+    } else if official == Some("1") {
+        "release"
+    } else {
+        "local"
+    }
+}
+
+/// git may print more than seven characters and GitHub sends forty, so both
+/// sides of a comparison are cut to the same length.
+fn short_commit(commit: &str) -> String {
+    commit.trim().chars().take(7).collect()
+}
+
 fn nightly_label(commit: &str) -> String {
-    let commit = commit.trim();
+    let commit = short_commit(commit);
     if commit.is_empty() || commit == "unknown" {
         "Nightly latest".to_string()
     } else {
@@ -133,10 +183,6 @@ fn set_outcome(outcome: Outcome) {
     if !outcome.remote.is_empty() {
         status.remote = outcome.remote;
     }
-    if !outcome.notes_version.is_empty() {
-        status.notes = outcome.notes;
-        status.notes_version = outcome.notes_version;
-    }
     status.updated_at = now();
     write_status(&status);
 }
@@ -162,7 +208,176 @@ pub fn status_json() -> String {
     }
     status.channel = channel();
     status.label = build_label();
+    status.build_kind =
+        build_kind(cfg!(debug_assertions), BUILD_CHANNEL, OFFICIAL_MARKER).to_string();
+    status.version = env!("CARGO_PKG_VERSION").to_string();
+    status.commit = if BUILD_COMMIT == "unknown" {
+        String::new()
+    } else {
+        short_commit(BUILD_COMMIT)
+    };
+    check_notes_once(&status.label);
+    fill_notes(&mut status);
     serde_json::to_string(&status).unwrap_or_else(|_| "{}".to_string())
+}
+
+fn notes_path() -> PathBuf {
+    util::config_home().join("loaf").join("release-notes.json")
+}
+
+fn read_notes() -> BTreeMap<String, Notes> {
+    fs::read_to_string(notes_path())
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+/// Keeps only the running build's notes and the ones being added, which are
+/// those of an update waiting for a restart.
+fn store_notes(label: &str, notes: Notes) {
+    let running = build_label();
+    let mut all = read_notes();
+    all.retain(|key, _| *key == running);
+    all.insert(label.to_string(), notes);
+    if let Ok(text) = serde_json::to_string(&all) {
+        let _ = util::write_atomic(&notes_path(), text.as_bytes());
+    }
+}
+
+fn fill_notes(status: &mut Status) {
+    let cached = read_notes().remove(&status.label);
+    let fetch = util::lock(&NOTES);
+    status.notes_state = fetch.state.to_string();
+    status.notes_message = fetch.message.clone();
+    status.notes = String::new();
+    status.notes_version = String::new();
+    status.notes_url = String::new();
+    if let Some(found) = cached {
+        status.notes_state = "ready".to_string();
+        status.notes = found.notes;
+        status.notes_url = found.url;
+        status.notes_version = status.label.clone();
+    }
+}
+
+/// A first run has nothing that changed since the last one.
+fn is_fresh_install(seen: Option<&str>, session: Option<&str>) -> bool {
+    seen.unwrap_or("").is_empty() && session.unwrap_or("").is_empty()
+}
+
+/// Once per process, gets the notes the dialog will want to show by itself:
+/// those of a version the user has not seen yet.
+fn check_notes_once(label: &str) {
+    if NOTES_CHECKED.swap(true, Ordering::SeqCst) || state::is_effective_root() {
+        return;
+    }
+    let seen = state::get(SEEN_KEY);
+    if is_fresh_install(seen.as_deref(), state::get("session").as_deref()) {
+        state::set(SEEN_KEY, label);
+    } else if seen.as_deref() != Some(label) {
+        fetch_notes();
+    }
+}
+
+/// Fetches the running build's notes on a worker thread, whatever installed it.
+/// Does nothing when they are cached or already on the way.
+pub fn fetch_notes() {
+    let label = build_label();
+    if read_notes().contains_key(&label) {
+        return;
+    }
+    {
+        let mut fetch = util::lock(&NOTES);
+        if fetch.state == "loading" {
+            return;
+        }
+        fetch.state = "loading";
+        fetch.message.clear();
+    }
+    std::thread::spawn(move || {
+        let (state_name, message) = match running_notes() {
+            Ok(Some(notes)) => {
+                store_notes(&label, notes);
+                ("ready", String::new())
+            }
+            Ok(None) => ("none", String::new()),
+            Err(message) => ("error", message),
+        };
+        let mut fetch = util::lock(&NOTES);
+        fetch.state = state_name;
+        fetch.message = message;
+    });
+}
+
+/// None when GitHub has nothing published for this build.
+fn running_notes() -> Result<Option<Notes>, String> {
+    let api = format!("https://api.github.com/repos/{REPO}");
+    let web = format!("https://github.com/{REPO}");
+    let nightly = BUILD_CHANNEL == "nightly";
+    let tag = if nightly {
+        "nightly".to_string()
+    } else {
+        format!("v{}", env!("CARGO_PKG_VERSION"))
+    };
+    if let Some(body) = http_get(&format!("{api}/releases/tags/{tag}"))? {
+        let release = parse_release(&body)?;
+        // The rolling release describes only the newest nightly.
+        if !nightly || release.commit == short_commit(BUILD_COMMIT) {
+            return Ok((!release.notes.is_empty()).then(|| Notes {
+                notes: release.notes,
+                url: format!("{web}/releases/tag/{tag}"),
+            }));
+        }
+    }
+    if !nightly || BUILD_COMMIT == "unknown" {
+        return Ok(None);
+    }
+    // An older nightly is described by the commit it was built from.
+    let Some(body) = http_get(&format!("{api}/commits/{BUILD_COMMIT}"))? else {
+        return Ok(None);
+    };
+    Ok(commit_notes(&body).map(|notes| Notes {
+        notes,
+        url: format!("{web}/commit/{BUILD_COMMIT}"),
+    }))
+}
+
+fn commit_notes(body: &str) -> Option<String> {
+    let value: Value = serde_json::from_str(body).ok()?;
+    let message = release_notes(value["commit"]["message"].as_str()?);
+    (!message.is_empty()).then(|| format!("## What changed\n\n{message}"))
+}
+
+/// Splits curl's output from the status code appended by `-w`.
+fn split_status(out: &str) -> Option<(&str, u16)> {
+    let (body, code) = out.rsplit_once('\n')?;
+    Some((body, code.trim().parse().ok()?))
+}
+
+/// Ok(None) for a 404, which is an answer rather than a failure.
+fn http_get(url: &str) -> Result<Option<String>, String> {
+    let unreachable = "Could not reach GitHub. Check your connection and try again.";
+    let out = Command::new("curl")
+        .args([
+            "-sSL",
+            "--max-time",
+            "30",
+            "-H",
+            "Accept: application/vnd.github+json",
+            "-A",
+            "loaf-updater",
+            "-w",
+            "\n%{http_code}",
+            url,
+        ])
+        .output()
+        .map_err(|e| format!("Updates need curl: {e}"))?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    match split_status(&text) {
+        Some((body, 200)) if out.status.success() => Ok(Some(body.to_string())),
+        Some((_, 404)) => Ok(None),
+        _ => Err(unreachable.to_string()),
+    }
 }
 
 /// Where the running build lives and whether it can be replaced in place.
@@ -299,8 +514,6 @@ struct Outcome {
     state: String,
     message: String,
     remote: String,
-    notes: String,
-    notes_version: String,
 }
 
 impl Outcome {
@@ -309,15 +522,11 @@ impl Outcome {
             state: state.to_string(),
             message,
             remote: String::new(),
-            notes: String::new(),
-            notes_version: String::new(),
         }
     }
 
-    fn with_notes(mut self, release: &Release, remote: &str, notes_version: &str) -> Self {
+    fn with_remote(mut self, remote: &str) -> Self {
         self.remote = remote.to_string();
-        self.notes = release.notes.clone();
-        self.notes_version = notes_version.to_string();
         self
     }
 }
@@ -400,26 +609,35 @@ fn parse_release(body: &str) -> Result<Release, String> {
     })
 }
 
-/// Picks this install's asset for the channel.
-fn wanted(kind: Kind, channel: &str, name: &str) -> bool {
+/// The release jobs for other CPUs publish their checksums separately.
+fn sums_name(arch: &str) -> String {
+    if arch == "x86_64" {
+        "SHA256SUMS".to_string()
+    } else {
+        format!("SHA256SUMS-{arch}")
+    }
+}
+
+/// Picks this install's asset for the channel and CPU.
+fn wanted(kind: Kind, channel: &str, arch: &str, name: &str) -> bool {
     let nightly = channel == "nightly";
     match kind {
         Kind::Standalone => {
             if nightly {
-                name == "loaf-nightly-linux-x86_64"
+                name == format!("loaf-nightly-linux-{arch}")
             } else {
-                name.starts_with("loaf-v") && name.ends_with("-linux-x86_64")
+                name.starts_with("loaf-v") && name.ends_with(&format!("-linux-{arch}"))
             }
         }
         Kind::AppImage => {
             name.starts_with("Loaf-")
-                && name.ends_with("-x86_64.AppImage")
+                && name.ends_with(&format!("-{arch}.AppImage"))
                 && nightly == name.contains("nightly")
         }
     }
 }
 
-fn parse_checksums(text: &str) -> HashMap<String, String> {
+pub(crate) fn parse_checksums(text: &str) -> HashMap<String, String> {
     text.lines()
         .filter_map(|line| {
             let mut parts = line.split_whitespace();
@@ -430,7 +648,7 @@ fn parse_checksums(text: &str) -> HashMap<String, String> {
         .collect()
 }
 
-fn sha256_of(path: &Path) -> Result<String, String> {
+pub(crate) fn sha256_of(path: &Path) -> Result<String, String> {
     let out = Command::new("sha256sum")
         .arg(path)
         .output()
@@ -504,10 +722,11 @@ fn run(apply: bool) -> Result<Outcome, String> {
         }
     };
     let release = fetch_release(&channel)?;
+    let arch = std::env::consts::ARCH;
     let (name, url) = release
         .assets
         .iter()
-        .find(|(name, _)| wanted(target.kind, &channel, name))
+        .find(|(name, _)| wanted(target.kind, &channel, arch, name))
         .cloned()
         .ok_or_else(|| {
             format!(
@@ -515,30 +734,25 @@ fn run(apply: bool) -> Result<Outcome, String> {
                 release.tag
             )
         })?;
+    let sums_file = sums_name(arch);
     let sums_url = release
         .assets
         .iter()
-        .find(|(n, _)| n == "SHA256SUMS")
+        .find(|(n, _)| *n == sums_file)
         .map(|(_, u)| u.clone())
-        .ok_or("The release has no SHA256SUMS file.")?;
+        .ok_or_else(|| format!("The release has no {sums_file} file."))?;
     let sums = parse_checksums(&curl(&sums_url)?);
     let expected = sums
         .get(&name)
         .cloned()
         .ok_or_else(|| format!("SHA256SUMS does not list {name}."))?;
 
-    let (remote, notes_version) = if channel == "nightly" {
+    let (remote, installed_label) = if channel == "nightly" {
         let label = nightly_label(&release.commit);
         (label.clone(), label)
     } else {
-        (
-            release.tag.clone(),
-            release
-                .tag
-                .strip_prefix('v')
-                .unwrap_or(&release.tag)
-                .to_string(),
-        )
+        let version = release.tag.strip_prefix('v').unwrap_or(&release.tag);
+        (release.tag.clone(), version.to_string())
     };
     let local = sha256_of(&target.path)?;
     if local == expected {
@@ -549,20 +763,26 @@ fn run(apply: bool) -> Result<Outcome, String> {
     }
     if !apply {
         return Ok(
-            Outcome::new("available", format!("{remote} is available.")).with_notes(
-                &release,
-                &remote,
-                &notes_version,
-            ),
+            Outcome::new("available", format!("{remote} is available.")).with_remote(&remote)
         );
     }
     set_state("downloading", &format!("Downloading {remote}…"));
     install_file(target, &url, &expected)?;
+    // Kept now so the new build can show them without asking GitHub again.
+    if !release.notes.is_empty() {
+        store_notes(
+            &installed_label,
+            Notes {
+                notes: release.notes,
+                url: format!("https://github.com/{REPO}/releases/tag/{}", release.tag),
+            },
+        );
+    }
     Ok(Outcome::new(
         "ready",
         format!("Updated to {remote}. Restart Loaf to use it."),
     )
-    .with_notes(&release, &remote, &notes_version))
+    .with_remote(&remote))
 }
 
 /// Starts a check on a worker thread. With `apply`, a newer build is downloaded
@@ -589,37 +809,86 @@ mod tests {
     use super::*;
 
     #[test]
-    fn picks_the_right_asset_per_channel() {
-        assert!(wanted(
+    fn picks_the_right_asset_per_channel_and_cpu() {
+        let pick = |kind, channel, name| wanted(kind, channel, "x86_64", name);
+        assert!(pick(
             Kind::Standalone,
             "nightly",
             "loaf-nightly-linux-x86_64"
         ));
-        assert!(!wanted(
+        assert!(!pick(
             Kind::Standalone,
             "stable",
+            "loaf-nightly-linux-x86_64"
+        ));
+        assert!(pick(Kind::Standalone, "stable", "loaf-v0.5.1-linux-x86_64"));
+        assert!(pick(
+            Kind::AppImage,
+            "nightly",
+            "Loaf-nightly-x86_64.AppImage"
+        ));
+        assert!(!pick(
+            Kind::AppImage,
+            "stable",
+            "Loaf-nightly-x86_64.AppImage"
+        ));
+        assert!(pick(Kind::AppImage, "stable", "Loaf-0.5.1-x86_64.AppImage"));
+
+        assert!(!wanted(
+            Kind::Standalone,
+            "nightly",
+            "aarch64",
             "loaf-nightly-linux-x86_64"
         ));
         assert!(wanted(
             Kind::Standalone,
             "stable",
-            "loaf-v0.5.1-linux-x86_64"
+            "aarch64",
+            "loaf-v0.5.1-linux-aarch64"
         ));
         assert!(wanted(
             Kind::AppImage,
             "nightly",
-            "Loaf-nightly-x86_64.AppImage"
+            "aarch64",
+            "Loaf-nightly-aarch64.AppImage"
         ));
-        assert!(!wanted(
-            Kind::AppImage,
-            "stable",
-            "Loaf-nightly-x86_64.AppImage"
-        ));
-        assert!(wanted(
-            Kind::AppImage,
-            "stable",
-            "Loaf-0.5.1-x86_64.AppImage"
-        ));
+        assert_eq!(sums_name("x86_64"), "SHA256SUMS");
+        assert_eq!(sums_name("aarch64"), "SHA256SUMS-aarch64");
+    }
+
+    #[test]
+    fn labels_the_kind_of_build() {
+        assert_eq!(build_kind(true, "nightly", Some("1")), "debug");
+        assert_eq!(build_kind(false, "nightly", None), "nightly");
+        assert_eq!(build_kind(false, "stable", Some("1")), "release");
+        assert_eq!(build_kind(false, "stable", None), "local");
+        assert_eq!(build_kind(false, "stable", Some("")), "local");
+    }
+
+    #[test]
+    fn nightly_labels_ignore_hash_length() {
+        assert_eq!(nightly_label("abcdef123456"), nightly_label("abcdef1"));
+        assert_eq!(nightly_label("abcdef1"), "Nightly (abcdef1)");
+        assert_eq!(nightly_label("unknown"), "Nightly latest");
+    }
+
+    #[test]
+    fn reads_http_replies_and_commit_messages() {
+        assert_eq!(split_status("{\n}\n200"), Some(("{\n}", 200)));
+        assert_eq!(split_status("\n404"), Some(("", 404)));
+        assert_eq!(split_status(""), None);
+        assert_eq!(
+            commit_notes(r#"{"commit":{"message":"Fix things"}}"#).as_deref(),
+            Some("## What changed\n\nFix things")
+        );
+        assert_eq!(commit_notes("{}"), None);
+    }
+
+    #[test]
+    fn only_a_first_run_skips_the_notes() {
+        assert!(is_fresh_install(None, None));
+        assert!(!is_fresh_install(None, Some("{}")));
+        assert!(!is_fresh_install(Some("0.5.0"), None));
     }
 
     #[test]

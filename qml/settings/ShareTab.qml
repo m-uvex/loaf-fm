@@ -21,7 +21,7 @@ ColumnLayout {
         return true;
     }
 
-    readonly property bool matchProvider: matches("hosting provider own machine cloud p2p")
+    readonly property bool matchProvider: matches("hosting provider own machine cloud p2p share via link cloudflare tunnel host")
     readonly property bool matchActive: matches("active shares running hosted links tunnels streams")
     readonly property bool matchCompression: matches("compression archive format zip 7z tar gz password folders files")
     readonly property bool matchAdvanced: matches("advanced cloudflare tunnel agent daemon expiration throttle bandwidth rate limit")
@@ -186,7 +186,7 @@ ColumnLayout {
                         visible: modelData.url && modelData.url.length > 0
                         icon: "copy"
                         variant: "ghost"
-                        Accessible.name: qsTr("Copy URL")
+                        accessibleName: qsTr("Copy URL")
                         onClicked: if (typeof core !== "undefined" && core) core.copy_text(modelData.url)
                     }
 

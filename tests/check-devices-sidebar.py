@@ -21,7 +21,15 @@ def save():
     temporary = state_file.with_suffix(".tmp")
     temporary.write_text(json.dumps(state))
     temporary.replace(state_file)
-if Path(sys.argv[0]).name == "secret-tool":
+if Path(sys.argv[0]).name == "rclone":
+    # A slow provider must not prevent the first local mount request.
+    if sys.argv[1:] == ["listremotes", "--long"]:
+        (root / "provider-started").touch()
+        parent = os.getppid()
+        while os.getppid() == parent and root.exists() and not (root / "calls.jsonl").exists():
+            time.sleep(0.1)
+    sys.exit(0)
+if Path(sys.argv[0]).name in ("secret-tool", "adb"):
     sys.exit(1)
 if Path(sys.argv[0]).name == "lsblk":
     children = []
@@ -78,7 +86,7 @@ def main():
         (sandbox / "state.json").write_text(json.dumps({"mounted": ["mounted"], "unlocked": [], "removed": []}))
         tools = sandbox / "bin"
         tools.mkdir()
-        for tool in ["lsblk", "udisksctl", "secret-tool"]:
+        for tool in ["lsblk", "udisksctl", "secret-tool", "adb", "rclone"]:
             path = tools / tool
             path.write_text(FAKE_TOOL)
             path.chmod(0o755)
@@ -100,6 +108,7 @@ def main():
         output = result.stdout + result.stderr
         if result.returncode or "DEVICES_UI_TEST_ALL_PASS" not in output or "DEVICES_UI_TEST_FAIL" in output or "ReferenceError:" in output:
             raise AssertionError(output)
+        assert (sandbox / "provider-started").exists()
         calls = [json.loads(line) for line in (sandbox / "calls.jsonl").read_text().splitlines()]
         assert sum(c["device"] == "/dev/loaf-test-success" and c["command"] == "mount" for c in calls) == 1, calls
         print("\n".join(line for line in output.splitlines() if "DEVICES_" in line))

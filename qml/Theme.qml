@@ -1,4 +1,5 @@
 import QtQuick
+import M3Shapes
 
 Item {
     id: theme
@@ -14,13 +15,14 @@ Item {
     // and settings cards. Text, icons, menus and dialogs stay out of this, so
     // this only fades the backing behind them.
     property real panelOpacity: 0.65
-    // Menus follow panel translucency; no separate setting.
+    // Translucent panels and their hover effects.
     readonly property bool submenuEffects: effectivePanelOpacity < 1.0
 
     readonly property real effectiveBackgroundOpacity: lowPower ? 1.0
         : (isFinite(backgroundOpacity) ? Math.max(0.0, Math.min(1.0, backgroundOpacity)) : 1.0)
     readonly property real effectivePanelOpacity: lowPower ? 1.0
         : (isFinite(panelOpacity) ? Math.max(0.0, Math.min(1.0, panelOpacity)) : 1.0)
+    readonly property real effectiveMenuOpacity: lowPower || menuOpacity < 0 ? effectivePanelOpacity : menuOpacity
 
     // Window background RGB is premultiplied by alpha for Wayland compositors.
     readonly property color windowBackground: {
@@ -54,11 +56,54 @@ Item {
     property bool showStatusDots: true
     // "square": thumbnails cropped to the icon box; "original": their own aspect ratio.
     property string thumbnailShape: "square"
+    readonly property var thumbnailShapes: ["square", "original", "circle", "arch", "cookie", "sunny", "clover", "random"]
+    readonly property var thumbnailMasks: ({
+        circle: MaterialShape.Circle,
+        arch: MaterialShape.Arch,
+        cookie: MaterialShape.Cookie9Sided,
+        sunny: MaterialShape.Sunny,
+        clover: MaterialShape.Clover4Leaf
+    })
+    // Random draws only from shapes that leave most of a photo visible.
+    readonly property var randomMasks: [
+        MaterialShape.Circle, MaterialShape.Square, MaterialShape.Slanted, MaterialShape.Arch,
+        MaterialShape.Cookie4Sided, MaterialShape.Cookie6Sided, MaterialShape.Cookie7Sided,
+        MaterialShape.Cookie9Sided, MaterialShape.Cookie12Sided, MaterialShape.Sunny, MaterialShape.Clover4Leaf
+    ]
+    property bool showExtensions: false
+
+    // MaterialShape for the thumbnail of `path`, or -1 for a plain rectangle.
+    function thumbnailMask(path) {
+        if (thumbnailShape === "random") {
+            // Hashed from the path so a file keeps its shape between visits.
+            var hash = 0;
+            for (var i = 0; i < path.length; ++i)
+                hash = (Math.imul(hash, 31) + path.charCodeAt(i)) | 0;
+            return randomMasks[(hash >>> 0) % randomMasks.length];
+        }
+        var mask = thumbnailMasks[thumbnailShape];
+        return mask === undefined ? -1 : mask;
+    }
+
+    // Flags after the id of an image://thumb/ URL.
+    function thumbnailSuffix(path, cover) {
+        var mask = thumbnailMask(path);
+        if (mask >= 0)
+            return "/cover/shape-" + mask;
+        return (cover ? "/cover" : "") + "/round";
+    }
+
+    // Name as listed. Dot files keep theirs, and a tail that is all digits or
+    // has spaces is part of the name rather than an extension.
+    function displayName(name, isDir) {
+        if (showExtensions || isDir)
+            return name;
+        var match = /^(.+?)(\.tar)?\.(?=[0-9]*[A-Za-z_~])[A-Za-z0-9_~-]{1,10}$/.exec(name);
+        return match && match[1] !== "." ? match[1] : name;
+    }
     // Per-filetype icon overrides: category -> "thumbnail" or a JSON icon spec.
     property string fileTypeIcons: "{}"
-    property bool showExperimentalIcons: false
     property bool showAdvancedArchives: false
-    property bool shareViaLinkEnabled: false
     property bool smbAutoDiscovery: true
     property string shareProvider: "local" // "local" (Cloudflare Tunnel), "cloud" (Loaf Cloud - coming soon)
     property bool shareCompressFolders: true
@@ -69,6 +114,9 @@ Item {
     property int shareThrottleKbps: 0 // 0 for unlimited
     property string contextMenuMode: "full" // "full", "minimal", "custom"
     property var disabledMenuItems: ({})
+    property var contextMenuOrder: [] // saved entry keys; empty is the default order
+    property bool contextMenuOrderScoped: false // the saved order belongs to the Custom preset
+    property real menuOpacity: -1 // every menu; -1 follows the panel opacity
     property bool hideTrashWhenEmpty: true
     property bool sidebarShowInternalDrives: true
     property var sidebarHiddenDrives: ({})
@@ -76,10 +124,26 @@ Item {
     property var sidebarCollapsedSections: ({})
     property var sidebarCustomTabs: []
     property string toolbarOperations: "auto" // "auto", "always", "hidden" -- back/forward buttons
+    property string gestureSwipe: "history" // "history", "tabs", "off"
+    property string gestureCircle: "reload" // a gesture action id, or "off"
+    property string gestureCircleBack: "parent" // a gesture action id, or "off"
+    property string gestureShake: "hidden" // a gesture action id, or "off"
+    property string gesturePinch: "zoom" // "zoom", "off"
     property bool showNewTabButton: true
     property bool showNewWindowButton: true
     property string pathBarMode: "chips" // "chips", "text"
+    property bool showRefreshButton: true
+    property bool showPathBar: true
+    property bool showSearchBar: true
+    property string notificationsButton: "auto" // "auto", "always", "off"
+    property var topBarOrder: []
     property string openFolderMode: "current" // "current", "split", "tab"
+    // What a launch opens with; src/startup.rs acts on both.
+    property string startupMode: "continue" // "continue", "current", "addFolder", "folder"
+    property string startupFolder: "" // empty = Home, "pc://" = This PC
+    property string openFilesMode: "loaf" // "app": default app, "loaf": inside Loaf when it can
+    // MIME types set to open in their own app even so (JSON list).
+    property string openFilesOutside: "[]"
     property string archiveOpenAction: "browse" // "browse", "extract", "open"
     property string quickLookMode: "floating" // "floating", "fixed"
     property string clickToOpen: "double" // "double", "single"
@@ -94,7 +158,6 @@ Item {
     // with an intensity slider that scales their alpha.
     property bool showOutlines: true
     property int outlineIntensity: 100
-    property bool showBackgroundShapes: true
 
     property var keybindings: ({})
     readonly property var defaultKeybindings: ({
@@ -333,12 +396,15 @@ Item {
         return parts.join("+");
     }
 
-    // Low-power mode turns on by itself with software rendering or on low-end hardware.
+    // Dev Options tab in Settings; unlocked by clicking About five times.
+    property bool devOptionsUnlocked: false
+    // Auto turns on with software rendering, low-end hardware or the system's power-saver profile.
     property string lowPowerSetting: "auto" // "auto", "on", "off"
     property bool reduceMotionSetting: false
     readonly property bool softwareRendering: GraphicsInfo.api === GraphicsInfo.Software
     readonly property bool lowPower: lowPowerSetting === "on"
-        || (lowPowerSetting === "auto" && (softwareRendering || (typeof core !== "undefined" && core && core.low_end_hardware)))
+        || (lowPowerSetting === "auto" && (softwareRendering || (typeof core !== "undefined" && core && core.low_end_hardware)
+            || (typeof nativeBridge !== "undefined" && !!nativeBridge && nativeBridge.powerSaver === true)))
     // Every Behavior / transition checks this; false makes changes instant.
     readonly property bool animate: !reduceMotionSetting && !lowPower
 
@@ -420,6 +486,60 @@ Item {
     function number(n) {
         return Number(n).toLocaleString(Qt.locale(), "f", 0);
     }
+
+    // The share page is read by other people in either scheme, so both sets
+    // are sent no matter which one this window is using.
+    readonly property string sharePageColors: JSON.stringify({
+        light: shareScheme(false),
+        dark: shareScheme(true)
+    })
+    function shareScheme(dark) {
+        var p = activePalette;
+        function c(name) { return p[(dark ? "dark" : "light") + name]; }
+        // Qt prints translucent colours as #aarrggbb, which CSS reads differently.
+        function hex(v) {
+            var k = Qt.lighter(v, 1.0);
+            return "#" + [k.r, k.g, k.b].map(function(n) {
+                return ("0" + Math.round(n * 255).toString(16)).slice(-2);
+            }).join("");
+        }
+        var primary = hex(c("Primary"));
+        var onPrimary = c("Fg");
+        if (contrast(onPrimary, primary) < 4)
+            onPrimary = contrast("#ffffff", primary) >= contrast("#101014", primary) ? "#ffffff" : "#101014";
+        return {
+            "bg": hex(c("Bg")),
+            "panel": hex(c("SurfaceLow")),
+            "item": hex(dark ? c("Surface") : c("SurfaceLowest")),
+            "item-hover": hex(dark ? c("SurfaceHigh") : c("Surface")),
+            "field": hex(c("SurfaceHigh")),
+            "field-hover": hex(c("SurfaceHighest")),
+            "raised": hex(dark ? c("SurfaceHigh") : c("SurfaceLowest")),
+            "primary": primary,
+            "on-primary": hex(onPrimary),
+            "primary-container": hex(c("Container")),
+            "on-primary-container": hex(c("ContainerFg")),
+            "secondary-container": hex(c("SecondaryContainer")),
+            "on-secondary-container": hex(c("SecondaryContainerFg")),
+            "text": hex(c("TextMain")),
+            "text-muted": hex(c("TextMuted")),
+            "outline": hex(c("Outline")),
+            "outline-variant": hex(c("OutlineVariant")),
+            "state-hover": primary + "14",
+            "state-press": primary + "24",
+            "folder-bg": hex(c("Container")),
+            "folder-fg": hex(c("ContainerFg")),
+            "misc-bg": hex(c("SecondaryContainer")),
+            "misc-fg": hex(c("SecondaryContainerFg")),
+            "viewer-accent": hex(p.darkPrimary),
+            "viewer-on-accent": hex(p.darkFg)
+        };
+    }
+    function pushShareColors() {
+        if (typeof core !== "undefined" && core && typeof core.set_share_colors === "function")
+            core.set_share_colors(sharePageColors);
+    }
+    onSharePageColorsChanged: pushShareColors()
 
     function relativeTime(timestampSeconds) {
         var ts = Number(timestampSeconds) || 0;
@@ -927,6 +1047,191 @@ Item {
 
     // Phosphor glyph codepoints (generated from the bundled font's ligature
     // table), shared by every LoafIcon: one copy instead of one per icon.
+    function systemIcon(name) {
+        if (typeof core === "undefined" || !core)
+            return "";
+        // Read here so every icon binding re-resolves once the real system
+        // theme is known (it is detected off the UI thread at startup).
+        void core.icon_theme;
+        var source = iconSource === "adwaita" ? "adwaita"
+                   : iconSource === "custom" ? customIconTheme
+                   : "system";
+        return core.resolve_icon(source, name);
+    }
+
+    // The icon theme's symbolic name for each glyph that has a counterpart.
+    // Glyphs without one stay Phosphor in every icon set.
+    readonly property var systemGlyphNames: ({
+        "app-window": "window-new",
+        "archive": "package-x-generic",
+        "arrow-circle-down": "software-update-available",
+        "arrow-clockwise": "view-refresh",
+        "arrow-counter-clockwise": "edit-undo",
+        "arrow-down": "go-down",
+        "arrow-left": "go-previous",
+        "arrow-line-left": "go-first",
+        "arrow-line-right": "go-last",
+        "arrow-right": "go-next",
+        "arrow-u-up-left": "edit-undo",
+        "arrow-up": "go-up",
+        "arrows-clockwise": "view-refresh",
+        "arrows-counter-clockwise": "view-refresh",
+        "arrows-down-up": "view-sort-descending",
+        "arrows-out-cardinal": "view-fullscreen",
+        "bell": "preferences-system-notifications",
+        "bell-ringing": "preferences-system-notifications",
+        "bookmark": "user-bookmarks",
+        "bookmark-simple": "user-bookmarks",
+        "bookmarks": "user-bookmarks",
+        "books": "user-bookmarks",
+        "calendar-blank": "x-office-calendar",
+        "caret-down": "pan-down",
+        "caret-left": "pan-start",
+        "caret-right": "pan-end",
+        "caret-up": "pan-up",
+        "check": "object-select",
+        "check-circle": "object-select",
+        "check-square": "checkbox-checked",
+        "chat-circle-dots": "chat-message-new",
+        "chat-teardrop-text": "chat-message-new",
+        "circle-half": "night-light",
+        "clipboard": "edit-paste",
+        "clipboard-text": "edit-paste",
+        "clock": "document-open-recent",
+        "clock-counter-clockwise": "document-open-recent",
+        "copy": "edit-copy",
+        "copy-simple": "edit-copy",
+        "corners-in": "view-restore",
+        "corners-out": "view-fullscreen",
+        "desktop": "user-desktop",
+        "device-mobile": "phone",
+        "devices": "phone",
+        "dots-six-vertical": "list-drag-handle",
+        "dots-three": "view-more-horizontal",
+        "download": "folder-download",
+        "download-simple": "folder-download",
+        "drop": "color-select",
+        "eject": "media-eject",
+        "eraser": "edit-clear",
+        "export": "send-to",
+        "eye": "view-reveal",
+        "eye-slash": "view-conceal",
+        "eyedropper": "color-select",
+        "fast-forward": "media-seek-forward",
+        "file": "text-x-generic",
+        "file-archive": "package-x-generic",
+        "file-audio": "audio-x-generic",
+        "file-code": "text-x-generic",
+        "file-doc": "x-office-document",
+        "file-image": "image-x-generic",
+        "file-pdf": "x-office-document",
+        "file-plus": "document-new",
+        "file-text": "text-x-generic",
+        "file-video": "video-x-generic",
+        "file-zip": "package-x-generic",
+        "files": "edit-copy",
+        "film-strip": "video-x-generic",
+        "fingerprint": "auth-fingerprint",
+        "flip-horizontal": "object-flip-horizontal",
+        "flip-vertical": "object-flip-vertical",
+        "floppy-disk": "document-save",
+        "folder": "folder",
+        "folder-open": "folder-open",
+        "folder-plus": "folder-new",
+        "folder-simple": "folder",
+        "folder-simple-plus": "folder-new",
+        "folders": "folder",
+        "game-controller": "input-gaming",
+        "gear": "emblem-system",
+        "globe": "web-browser",
+        "hard-drive": "drive-harddisk",
+        "hard-drives": "drive-multidisk",
+        "house": "user-home",
+        "image": "image-x-generic",
+        "info": "help-about",
+        "key": "dialog-password",
+        "keyboard": "input-keyboard",
+        "laptop": "computer",
+        "link": "insert-link",
+        "link-simple": "insert-link",
+        "list": "view-list",
+        "list-bullets": "view-list-bullet",
+        "list-checks": "selection-mode",
+        "lock": "system-lock-screen",
+        "lock-key": "system-lock-screen",
+        "lock-simple": "system-lock-screen",
+        "lock-open": "changes-allow",
+        "magnifying-glass": "system-search",
+        "magnifying-glass-minus": "zoom-out",
+        "magnifying-glass-plus": "zoom-in",
+        "minus": "list-remove",
+        "monitor": "video-display",
+        "moon": "weather-clear-night",
+        "music-note": "audio-x-generic",
+        "network": "network-workgroup",
+        "package": "package-x-generic",
+        "paint-brush": "preferences-desktop-appearance",
+        "palette": "preferences-color",
+        "paper-plane-tilt": "mail-send",
+        "pause": "media-playback-pause",
+        "pen": "document-edit",
+        "pencil-simple": "document-edit",
+        "pencil-simple-line": "document-edit",
+        "person-arms-spread": "preferences-desktop-accessibility",
+        "play": "media-playback-start",
+        "plus": "list-add",
+        "printer": "printer",
+        "prohibit": "action-unavailable",
+        "push-pin": "view-pin",
+        "question": "help-faq",
+        "rectangle": "view-continuous",
+        "rewind": "media-seek-backward",
+        "rows": "view-list",
+        "scissors": "edit-cut",
+        "selection": "edit-select",
+        "selection-all": "edit-select-all",
+        "share": "send-to",
+        "share-network": "preferences-system-sharing",
+        "shield-check": "security-high",
+        "shield-warning": "security-low",
+        "shuffle": "media-playlist-shuffle",
+        "sidebar": "sidebar-show",
+        "sidebar-simple": "sidebar-show",
+        "skip-back": "media-skip-backward",
+        "skip-forward": "media-skip-forward",
+        "sliders": "preferences-other",
+        "sliders-horizontal": "preferences-other",
+        "sort-ascending": "view-sort-ascending",
+        "sort-descending": "view-sort-descending",
+        "speaker-high": "audio-volume-high",
+        "speaker-low": "audio-volume-low",
+        "speaker-slash": "audio-volume-muted",
+        "speaker-x": "audio-volume-muted",
+        "squares-four": "view-grid",
+        "star": "starred",
+        "sun": "weather-clear",
+        "tabs": "tab-new",
+        "terminal": "utilities-terminal",
+        "terminal-window": "utilities-terminal",
+        "text-aa": "font-select",
+        "text-align-left": "format-justify-left",
+        "text-b": "format-text-bold",
+        "trash": "user-trash",
+        "upload-simple": "send-to",
+        "usb": "drive-removable-media",
+        "user": "avatar-default",
+        "user-circle": "avatar-default",
+        "users": "system-users",
+        "users-three": "system-users",
+        "video": "camera-video",
+        "warning": "dialog-warning",
+        "warning-circle": "dialog-warning",
+        "warning-octagon": "dialog-error",
+        "wifi-slash": "network-wireless-offline",
+        "x": "window-close",
+        "x-circle": "edit-clear"
+    })
+
     readonly property var glyphs: ({
         "acorn": "\ueb9a",
         "address-book": "\ue6f8",
@@ -2648,16 +2953,14 @@ Item {
         value = readSetting("showThumbnails");
         if (value.length > 0) showThumbnails = (value === "true");
         value = readSetting("thumbnailShape");
-        if (value === "square" || value === "original") thumbnailShape = value;
+        if (thumbnailShapes.indexOf(value) >= 0) thumbnailShape = value;
+        value = readSetting("showExtensions");
+        if (value.length > 0) showExtensions = (value === "true");
         value = readSetting("fileTypeIcons");
         if (value.length > 0) fileTypeIcons = value;
-        value = readSetting("showExperimentalIcons");
-        if (value.length > 0) showExperimentalIcons = (value === "true");
         value = readSetting("showAdvancedArchives");
         if (value.length > 0) showAdvancedArchives = (value === "true");
 
-        value = readSetting("shareViaLinkEnabled");
-        if (value.length > 0) shareViaLinkEnabled = (value === "true");
         value = readSetting("smbAutoDiscovery");
         if (value.length > 0) smbAutoDiscovery = (value !== "false");
 
@@ -2684,6 +2987,8 @@ Item {
         if (value.length > 0) shareThrottleKbps = parseInt(value) || 0;
         value = readSetting("lowPower");
         if (value.length > 0) lowPowerSetting = value;
+        value = readSetting("devOptionsUnlocked");
+        if (value.length > 0) devOptionsUnlocked = (value === "true");
         value = readSetting("reduceMotion");
         if (value.length > 0) reduceMotionSetting = (value === "true");
         value = readSetting("zoomIndex");
@@ -2698,14 +3003,35 @@ Item {
         if (value.length > 0) searchSubfolders = (value === "true");
         value = readSetting("contextMenuMode");
         if (value.length > 0) contextMenuMode = value;
+        value = readSetting("contextMenuOrderScoped");
+        if (value.length > 0) contextMenuOrderScoped = (value === "true");
+        value = readSetting("contextMenuOrder");
+        if (value.length > 0) {
+            try { contextMenuOrder = JSON.parse(value); } catch (e) { contextMenuOrder = []; }
+        }
+        value = readSetting("menuOpacity");
+        if (value.trim().length > 0 && isFinite(Number(value)))
+            menuOpacity = Number(value) < 0 ? -1 : Math.min(1.0, Number(value));
         value = readSetting("disabledMenuItems");
         if (value.length > 0) {
             try { disabledMenuItems = JSON.parse(value); } catch (e) { disabledMenuItems = {}; }
         }
         value = readSetting("hideTrashWhenEmpty");
         if (value.length > 0) hideTrashWhenEmpty = (value === "true");
+        value = readSetting("gestureSwipe");
+        if (value.length > 0) gestureSwipe = value;
+        value = readSetting("gestureCircle");
+        if (value.length > 0) gestureCircle = value;
+        value = readSetting("gestureCircleBack");
+        if (value.length > 0) gestureCircleBack = value;
+        value = readSetting("gestureShake");
+        if (value.length > 0) gestureShake = value;
+        value = readSetting("gesturePinch");
+        if (value.length > 0) gesturePinch = value;
         value = readSetting("toolbarOperations");
         if (value.length > 0) toolbarOperations = value;
+        value = readSetting("showRefreshButton");
+        if (value.length > 0) showRefreshButton = (value === "true");
         value = readSetting("showNewTabButton");
         if (value.length > 0) showNewTabButton = (value === "true");
         value = readSetting("showNewWindowButton");
@@ -2718,8 +3044,27 @@ Item {
         }
         value = readSetting("pathBarMode");
         if (value.length > 0) pathBarMode = value;
+        value = readSetting("showPathBar");
+        if (value.length > 0) showPathBar = (value === "true");
+        value = readSetting("showSearchBar");
+        if (value.length > 0) showSearchBar = (value === "true");
+        value = readSetting("notificationsButton");
+        if (value.length > 0) notificationsButton = value;
+        value = readSetting("topBarOrder");
+        if (value.length > 0) {
+            try { topBarOrder = JSON.parse(value); } catch (e) { topBarOrder = []; }
+        }
         value = readSetting("openFolderMode");
         if (value.length > 0) openFolderMode = value;
+        value = readSetting("startupMode");
+        if (value.length > 0) startupMode = value;
+        else if (readSetting("restoreSession") === "false") startupMode = "folder";
+        value = readSetting("startupFolder");
+        if (value.length > 0) startupFolder = value;
+        value = readSetting("openFilesOutside");
+        if (value.length > 0) openFilesOutside = value;
+        value = readSetting("openFilesMode");
+        if (value.length > 0) openFilesMode = value;
         value = readSetting("archiveOpenAction");
         if (value === "browse" || value === "extract" || value === "open") archiveOpenAction = value;
         value = readSetting("quickLookMode");
@@ -2749,7 +3094,8 @@ Item {
             iconColorMode = value;
         value = readSetting("iconColor");
         if (value === "primary" || value === "secondary" || value === "tertiary"
-            || value === "danger" || value === "textMain" || value === "textMuted")
+            || value === "danger" || value === "textMain" || value === "textMuted"
+            || /^#[0-9a-fA-F]{6,8}$/.test(value))
             iconColor = value;
         value = readSetting("showOutlines");
         if (value.length > 0) showOutlines = (value !== "false");
@@ -2761,8 +3107,6 @@ Item {
             cornerRadius = Math.max(0, Math.min(24, parseInt(value)));
         value = readSetting("showTooltips");
         if (value.length > 0) showTooltips = (value !== "false");
-        value = readSetting("showBackgroundShapes");
-        if (value.length > 0) showBackgroundShapes = (value !== "false");
         value = readSetting("fontChoice");
         if (value.length > 0) fontChoice = value;
         value = readSetting("customFontFamily");
@@ -2850,6 +3194,49 @@ Item {
         sidebarCollapsedSections = copy;
     }
 
+    readonly property var topBarDefaultOrder: ["nav", "refresh", "newTab", "newWindow", "pathBar", "search", "view", "notifications"]
+
+    // The saved order, with anything it lacks put back after its usual neighbour.
+    function topBarKeys() {
+        var def = topBarDefaultOrder;
+        var keys = (Array.isArray(topBarOrder) ? topBarOrder : []).filter(function(k, i, all) {
+            return def.indexOf(k) >= 0 && all.indexOf(k) === i;
+        });
+        for (var i = 0; i < def.length; ++i)
+            if (keys.indexOf(def[i]) < 0)
+                keys.splice(i === 0 ? 0 : keys.indexOf(def[i - 1]) + 1, 0, def[i]);
+        return keys;
+    }
+
+    // beforeKey "" moves to the end.
+    function moveTopBar(key, beforeKey) {
+        var keys = topBarKeys().filter(function(k) { return k !== key; });
+        var at = beforeKey ? keys.indexOf(beforeKey) : -1;
+        keys.splice(at < 0 ? keys.length : at, 0, key);
+        topBarOrder = keys;
+    }
+
+    function movedById(list, id, beforeId) {
+        var moving = list.filter(function(e) { return e && e.id === id; });
+        var rest = list.filter(function(e) { return e && e.id !== id; });
+        var at = rest.findIndex(function(e) { return e.id === beforeId; });
+        rest.splice.apply(rest, [at < 0 ? rest.length : at, 0].concat(moving));
+        return rest;
+    }
+
+    function moveCustomTab(tabId, beforeId) {
+        sidebarCustomTabs = movedById(sidebarCustomTabs || [], tabId, beforeId);
+    }
+
+    function moveCustomTabItem(tabId, itemId, beforeId) {
+        sidebarCustomTabs = (sidebarCustomTabs || []).map(function(t) {
+            if (!t || t.id !== tabId) return t;
+            var copy = Object.assign({}, t);
+            copy.items = movedById(copy.items || [], itemId, beforeId);
+            return copy;
+        });
+    }
+
     function addCustomTab(name, icon) {
         var n = String(name || "").trim();
         if (n.length === 0) return "";
@@ -2928,7 +3315,10 @@ Item {
     // Writes are skipped until the stored values have been read.
     property bool loaded: false
 
-    Component.onCompleted: loadSettings()
+    Component.onCompleted: {
+        loadSettings();
+        pushShareColors();
+    }
 
     onThemeModeChanged: writeSetting("themeMode", themeMode)
     onBackgroundOpacityChanged: writeSetting("backgroundOpacity", backgroundOpacity)
@@ -2961,10 +3351,9 @@ Item {
     onShowThumbnailsChanged: writeSetting("showThumbnails", showThumbnails)
     onShowStatusDotsChanged: writeSetting("showStatusDots", showStatusDots)
     onThumbnailShapeChanged: writeSetting("thumbnailShape", thumbnailShape)
+    onShowExtensionsChanged: writeSetting("showExtensions", showExtensions)
     onFileTypeIconsChanged: writeSetting("fileTypeIcons", fileTypeIcons)
-    onShowExperimentalIconsChanged: writeSetting("showExperimentalIcons", showExperimentalIcons)
     onShowAdvancedArchivesChanged: writeSetting("showAdvancedArchives", showAdvancedArchives)
-    onShareViaLinkEnabledChanged: writeSetting("shareViaLinkEnabled", shareViaLinkEnabled)
     onSmbAutoDiscoveryChanged: {
         writeSetting("smbAutoDiscovery", smbAutoDiscovery);
         if (typeof core !== "undefined" && core)
@@ -2978,6 +3367,7 @@ Item {
     onShareExpirationHoursChanged: writeSetting("shareExpirationHours", shareExpirationHours)
     onShareThrottleKbpsChanged: writeSetting("shareThrottleKbps", shareThrottleKbps)
     onLowPowerSettingChanged: writeSetting("lowPower", lowPowerSetting)
+    onDevOptionsUnlockedChanged: writeSetting("devOptionsUnlocked", devOptionsUnlocked ? "true" : "false")
     onReduceMotionSettingChanged: writeSetting("reduceMotion", reduceMotionSetting)
     onZoomIndexChanged: writeSetting("zoomIndex", zoomIndex)
     onFontScaleSettingChanged: writeSetting("fontScale", fontScaleSetting)
@@ -2986,12 +3376,29 @@ Item {
     onSearchSubfoldersChanged: writeSetting("searchSubfolders", searchSubfolders)
     onContextMenuModeChanged: writeSetting("contextMenuMode", contextMenuMode)
     onDisabledMenuItemsChanged: writeSetting("disabledMenuItems", JSON.stringify(disabledMenuItems))
+    onContextMenuOrderScopedChanged: writeSetting("contextMenuOrderScoped", contextMenuOrderScoped ? "true" : "false")
+    onContextMenuOrderChanged: writeSetting("contextMenuOrder", JSON.stringify(contextMenuOrder))
+    onMenuOpacityChanged: writeSetting("menuOpacity", menuOpacity)
     onHideTrashWhenEmptyChanged: writeSetting("hideTrashWhenEmpty", hideTrashWhenEmpty)
     onToolbarOperationsChanged: writeSetting("toolbarOperations", toolbarOperations)
+    onGestureSwipeChanged: writeSetting("gestureSwipe", gestureSwipe)
+    onGestureCircleChanged: writeSetting("gestureCircle", gestureCircle)
+    onGestureCircleBackChanged: writeSetting("gestureCircleBack", gestureCircleBack)
+    onGestureShakeChanged: writeSetting("gestureShake", gestureShake)
+    onGesturePinchChanged: writeSetting("gesturePinch", gesturePinch)
     onShowNewTabButtonChanged: writeSetting("showNewTabButton", showNewTabButton ? "true" : "false")
     onShowNewWindowButtonChanged: writeSetting("showNewWindowButton", showNewWindowButton ? "true" : "false")
     onPathBarModeChanged: writeSetting("pathBarMode", pathBarMode)
+    onShowRefreshButtonChanged: writeSetting("showRefreshButton", showRefreshButton ? "true" : "false")
+    onShowPathBarChanged: writeSetting("showPathBar", showPathBar ? "true" : "false")
+    onShowSearchBarChanged: writeSetting("showSearchBar", showSearchBar ? "true" : "false")
+    onNotificationsButtonChanged: writeSetting("notificationsButton", notificationsButton)
+    onTopBarOrderChanged: writeSetting("topBarOrder", JSON.stringify(topBarOrder))
     onOpenFolderModeChanged: writeSetting("openFolderMode", openFolderMode)
+    onStartupModeChanged: writeSetting("startupMode", startupMode)
+    onStartupFolderChanged: writeSetting("startupFolder", startupFolder)
+    onOpenFilesOutsideChanged: writeSetting("openFilesOutside", openFilesOutside)
+    onOpenFilesModeChanged: writeSetting("openFilesMode", openFilesMode)
     onArchiveOpenActionChanged: writeSetting("archiveOpenAction", archiveOpenAction)
     onQuickLookModeChanged: writeSetting("quickLookMode", quickLookMode)
     onKeybindingsChanged: writeSetting("keybindings", JSON.stringify(keybindings))
@@ -3002,7 +3409,6 @@ Item {
     onOutlineIntensityChanged: writeSetting("outlineIntensity", String(outlineIntensity))
     onCornerRadiusChanged: writeSetting("cornerRadius", String(cornerRadius))
     onShowTooltipsChanged: writeSetting("showTooltips", showTooltips ? "true" : "false")
-    onShowBackgroundShapesChanged: writeSetting("showBackgroundShapes", showBackgroundShapes ? "true" : "false")
     onFontChoiceChanged: { writeSetting("fontChoice", fontChoice); syncAppFont(); }
     onCustomFontFamilyChanged: { writeSetting("customFontFamily", customFontFamily); syncAppFont(); }
     onMonoFontFamilyChanged: writeSetting("monoFontFamily", monoFontFamily)

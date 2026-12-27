@@ -35,7 +35,9 @@ Item {
     readonly property bool hasCover: itemCover.length > 0
     readonly property bool coverReady: artMode === "cover" && hasCover && coverImage.status === Image.Ready
     readonly property bool hasLaunch: itemLaunch !== null && itemLaunch !== undefined
-    readonly property string title: itemDisplayName || itemName
+    // A title taken from metadata is not a file name and keeps its dots.
+    readonly property string title: itemDisplayName && itemDisplayName !== itemName ? itemDisplayName
+        : theme.displayName(itemName, itemIsDir)
     readonly property bool hovered: mouseArea.containsMouse || playMouse.containsMouse
 
     readonly property int seed: {

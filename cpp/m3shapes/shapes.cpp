@@ -1,6 +1,7 @@
 #include "m3shapes/shapes.h"
 
 #include <cmath>
+#include <mutex>
 #include <unordered_map>
 
 namespace m3shapes {
@@ -379,6 +380,9 @@ RoundedPolygon buildShape(ShapeType shape)
 const RoundedPolygon &MaterialShapes::get(ShapeType shape)
 {
     static std::unordered_map<int, RoundedPolygon> cache;
+    // Thumbnail workers mask with these shapes while the GUI thread draws them.
+    static std::mutex mutex;
+    const std::lock_guard<std::mutex> lock(mutex);
     const int key = static_cast<int>(shape);
     auto it = cache.find(key);
     if (it == cache.end()) {

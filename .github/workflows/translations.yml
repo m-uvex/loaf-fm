@@ -1,0 +1,77 @@
+name: "Translations"
+
+# Puts the compiled catalogues on the website, where installed copies poll for
+# them (src/translations.rs), so languages ship without an app release.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "translations/**"
+      - ".github/workflows/translations.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  # Needed to start the website's deploy workflow.
+  actions: write
+
+concurrency:
+  group: translations
+
+jobs:
+  publish:
+    name: Publish Catalogues
+    # A manual run from another branch must not publish unmerged strings.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+
+      - name: Checkout website
+        uses: actions/checkout@v4
+        with:
+          ref: website
+          path: site
+
+      - name: Install lrelease
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qt6-l10n-tools
+
+      - name: Compile catalogues
+        run: |
+          # Vite copies public/ to the site root, which serves these at /i18n/.
+          out=site/public/i18n
+          rm -rf "$out"
+          mkdir -p "$out"
+          for ts in translations/loaf_*.ts; do
+            name=$(basename "$ts" .ts)
+            report=$(/usr/lib/qt6/bin/lrelease "$ts" -qm "$out/$name.qm")
+            echo "$report"
+            # A language nobody has started would only clutter the picker.
+            case "$report" in
+              *"Generated 0 translation"*) rm "$out/$name.qm" ;;
+            esac
+          done
+          cd "$out"
+          printf '%s\n' *.qm | jq -R . | jq -s '{files: .}' > manifest.json
+          sha256sum manifest.json *.qm > SHA256SUMS
+
+      - name: Commit and deploy
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git add -A public/i18n
+          if git diff --cached --quiet; then
+            echo "Catalogues are unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update translation catalogues from ${GITHUB_SHA::7}"
+          git push origin HEAD:website
+          # A push made with GITHUB_TOKEN does not trigger the deploy by itself.
+          gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref website

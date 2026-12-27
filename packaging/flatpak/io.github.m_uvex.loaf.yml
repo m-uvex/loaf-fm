@@ -33,7 +33,9 @@ modules:
       - cargo build --release
       - install -Dm755 target/release/loaf /app/bin/loaf
       - install -Dm644 packaging/assets/loaf.desktop /app/share/applications/io.github.m_uvex.loaf.desktop
+      - install -Dm644 packaging/assets/loaf-editor.desktop /app/share/applications/io.github.m_uvex.loaf.editor.desktop
       - sed -i 's/^Icon=loaf/Icon=io.github.m_uvex.loaf/' /app/share/applications/io.github.m_uvex.loaf.desktop
+      - sed -i 's/^Icon=loaf/Icon=io.github.m_uvex.loaf/' /app/share/applications/io.github.m_uvex.loaf.editor.desktop
       - install -Dm644 packaging/flatpak/io.github.m_uvex.loaf.metainfo.xml /app/share/metainfo/io.github.m_uvex.loaf.metainfo.xml
       - install -Dm644 packaging/assets/icons/hicolor/scalable/apps/loaf.svg /app/share/icons/hicolor/scalable/apps/io.github.m_uvex.loaf.svg
       - |

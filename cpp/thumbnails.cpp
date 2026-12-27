@@ -1,5 +1,7 @@
 #include "loaf/thumbnails.h"
 
+#include "m3shapes/shapes.h"
+
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -10,6 +12,7 @@
 #include <QMimeDatabase>
 #include <QMutex>
 #include <QPainter>
+#include <QPainterPath>
 #include <QProcess>
 #include <QQuickImageResponse>
 #include <QRunnable>
@@ -19,6 +22,7 @@
 #include <QUrl>
 
 #include <QThread>
+#include <QTransform>
 #include <QWaitCondition>
 
 #include <cstring>
@@ -239,10 +243,10 @@ private:
 class ThumbWork
 {
 public:
-    ThumbWork(const QByteArray &rawPath, const QSize &requested, bool cover, bool round,
+    ThumbWork(const QByteArray &rawPath, const QSize &requested, bool cover, bool round, int shape,
               const std::atomic<bool> &cancelled)
         : m_raw(rawPath), m_path(QFile::decodeName(rawPath)), m_requested(requested), m_cover(cover),
-          m_round(round), m_cancelled(cancelled) {}
+          m_round(round), m_shape(shape), m_cancelled(cancelled) {}
 
     bool stopped() const { return m_cancelled.load() || g_shutdown.load(); }
 
@@ -503,11 +507,44 @@ public:
             m_image = rounded(img);
     }
 
+    // Cuts the image to a Material shape, fitted to its short side.
+    QImage masked(const QImage &img) const
+    {
+        const auto &cubics = m3shapes::MaterialShapes::get(static_cast<m3shapes::ShapeType>(m_shape)).cubics();
+        if (cubics.empty())
+            return img;
+        QPainterPath path;
+        path.moveTo(cubics.front().anchor0X(), cubics.front().anchor0Y());
+        for (const m3shapes::Cubic &c : cubics)
+            path.cubicTo(c.control0X(), c.control0Y(), c.control1X(), c.control1Y(), c.anchor1X(), c.anchor1Y());
+        path.closeSubpath();
+        const QRectF bounds = path.boundingRect();
+        const qreal scale = qMin(img.width(), img.height()) / qMax(bounds.width(), bounds.height());
+        // The path is mapped, not the painter, so the image brush stays put.
+        QTransform fit;
+        fit.translate(img.width() / 2.0, img.height() / 2.0);
+        fit.scale(scale, scale);
+        fit.translate(-bounds.center().x(), -bounds.center().y());
+
+        QImage out(img.size(), QImage::Format_ARGB32_Premultiplied);
+        out.fill(Qt::transparent);
+        QPainter p(&out);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QBrush(img));
+        p.drawPath(fit.map(path));
+        return out;
+    }
+
     // Corner radius ~1/6 of the short side, matching the frame drawn in QML.
     // Drawn with an image brush: unlike a clip path, it is antialiased.
     QImage rounded(const QImage &img) const
     {
-        if (!m_round || img.isNull())
+        if (img.isNull())
+            return img;
+        if (m_shape >= 0)
+            return masked(img);
+        if (!m_round)
             return img;
         QImage out(img.size(), QImage::Format_ARGB32_Premultiplied);
         out.fill(Qt::transparent);
@@ -525,6 +562,7 @@ public:
     QSize m_requested;
     bool m_cover;
     bool m_round;
+    int m_shape;
     const std::atomic<bool> &m_cancelled;
 };
 
@@ -546,26 +584,39 @@ ThumbnailProvider::~ThumbnailProvider()
     m_pool.waitForDone();
 }
 
-ThumbRunnable::ThumbRunnable(const QByteArray &path, const QSize &requested, bool cover, bool round,
+ThumbRunnable::ThumbRunnable(const QByteArray &path, const QSize &requested, bool cover, bool round, int shape,
                              std::shared_ptr<std::atomic<bool>> cancelled)
-    : m_path(path), m_requested(requested), m_cover(cover), m_round(round), m_cancelled(std::move(cancelled))
+    : m_path(path), m_requested(requested), m_cover(cover), m_round(round), m_shape(shape),
+      m_cancelled(std::move(cancelled))
 {
     setAutoDelete(true);
 }
 
 void ThumbRunnable::run()
 {
-    ThumbWork work(m_path, m_requested, m_cover, m_round, *m_cancelled);
+    ThumbWork work(m_path, m_requested, m_cover, m_round, m_shape, *m_cancelled);
     if (!m_cancelled->load() && !g_shutdown.load())
         work.produce();
     Q_EMIT done(work.m_image, work.m_error);
 }
 
-// id = hex(UTF-8/raw path bytes) "-" mtime ["/cover"]["/round"]; hex keeps any
+// id = hex(UTF-8/raw path bytes) "-" mtime ["/cover"]["/round" | "/shape-<n>"]; hex keeps any
 // byte sequence (spaces, '%', '#', non-UTF-8) unambiguous inside an image URL.
 // "/cover" asks for an image that fills the requested size (cropped tiles)
 // instead of fitting inside it. "/round" rounds the corners here, once, so
-// QML needs no offscreen mask layer per thumbnail.
+// QML needs no offscreen mask layer per thumbnail. "/shape-<n>" cuts them to
+// the Material shape numbered n instead.
+static int shapeFromId(const QString &id)
+{
+    const QLatin1String flag("/shape-");
+    const int at = id.indexOf(flag);
+    if (at < 0)
+        return -1;
+    bool ok = false;
+    const int shape = id.mid(at + flag.size()).toInt(&ok);
+    return ok && shape >= 0 && shape <= static_cast<int>(m3shapes::ShapeType::Heart) ? shape : -1;
+}
+
 static QByteArray pathFromId(const QString &id)
 {
     const int dash = id.indexOf(QLatin1Char('-'));
@@ -579,7 +630,7 @@ QQuickImageResponse *ThumbnailProvider::requestImageResponse(const QString &id, 
     auto *response = new ThumbResponse(cancelled);
     const bool cover = id.contains(QLatin1String("/cover"));
     const bool round = id.endsWith(QLatin1String("/round"));
-    auto *runnable = new ThumbRunnable(pathFromId(id), requestedSize, cover, round, cancelled);
+    auto *runnable = new ThumbRunnable(pathFromId(id), requestedSize, cover, round, shapeFromId(id), cancelled);
     QObject::connect(runnable, &ThumbRunnable::done, response, &ThumbResponse::handleDone, Qt::QueuedConnection);
     m_pool.start(runnable);
     return response;
