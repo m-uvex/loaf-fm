@@ -105,6 +105,7 @@ Item {
                 anchors.centerIn: parent
                 name: card.customGlyph ? card.customIcon.name
                     : (card.isCut ? (card.itemIsDir ? "folder-dashed" : "file-dashed") : (card.itemIcon || "file"))
+                keepGlyph: card.customGlyph
                 weight: card.customGlyph ? (card.customIcon.weight || "") : ""
                 size: viewPane ? viewPane.iconSize : 24
                 color: card.customGlyph && card.customIcon.color ? card.customIcon.color

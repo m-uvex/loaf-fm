@@ -895,23 +895,14 @@ Rectangle {
             }
 
             LoafIcon {
-                visible: (theme.iconSource === "phosphor" || btn.systemIcon.length === 0) && !btn.showBroom
+                visible: !btn.showBroom
                 anchors.centerIn: parent
                 name: btn.iconName
+                systemName: btn.systemIcon
                 weight: btn.iconWeight
                 size: 20
                 color: btn.iconTint.length > 0 ? btn.iconTint
                     : btn.selected ? theme.primaryContainerFg : (mouse.containsMouse ? theme.textMain : theme.textMuted)
-            }
-            Image {
-                visible: theme.iconSource !== "phosphor" && btn.systemIcon.length > 0 && !btn.showBroom
-                anchors.centerIn: parent
-                source: visible ? window.systemIcon(btn.systemIcon) : ""
-                width: 20
-                height: 20
-                sourceSize.width: 40
-                sourceSize.height: 40
-                fillMode: Image.PreserveAspectFit
             }
         }
 

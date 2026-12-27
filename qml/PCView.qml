@@ -28,12 +28,15 @@ Item {
         }
     }
 
+    // Cover art comes from SteamGridDB, so the choice needs a key.
+    property bool hasArtKey: core.get_setting("sgdbApiKey").length > 0
+
     function setGameArt(mode) {
         pcView.gameArt = mode;
         theme.writeSetting("bookshelfArt", mode);
     }
 
-    onVisibleChanged: if (visible) { reloadRecentGames(); gameArt = theme.readSetting("bookshelfArt") === "icon" ? "icon" : "cover"; }
+    onVisibleChanged: if (visible) { hasArtKey = core.get_setting("sgdbApiKey").length > 0; reloadRecentGames(); gameArt = theme.readSetting("bookshelfArt") === "icon" ? "icon" : "cover"; }
     property var sectionConfig: pcView.defaultConfig()
     property bool isCustomizing: false
 
@@ -771,6 +774,7 @@ Item {
                             visible: !themeIcon.visible
                             anchors.centerIn: parent
                             name: pcView.pcIcon
+                            keepGlyph: !!pcView.pcIconSpec && pcView.pcIconSpec.kind === "glyph"
                             weight: pcView.pcIconSpec && pcView.pcIconSpec.kind === "glyph" ? (pcView.pcIconSpec.weight || "") : ""
                             size: 52
                             color: (pcView.pcIconSpec && pcView.pcIconSpec.color) || theme.primaryContainerFg
@@ -1064,19 +1068,6 @@ Item {
                                             variant: "tonal"
                                             onClicked: window.openSmbEditor({})
                                         }
-                                        LoafSegmented {
-                                            visible: sectionDelegate.secKey === "games"
-                                            Layout.fillWidth: false
-                                            Layout.preferredWidth: 96
-                                            iconOnly: true
-                                            value: pcView.gameArt
-                                            options: [
-                                                { value: "cover", icon: "image", label: qsTr("Covers") },
-                                                { value: "icon", icon: "shapes", label: qsTr("Icons") }
-                                            ]
-                                            onSelected: function(v) { pcView.setGameArt(v); }
-                                            Accessible.name: qsTr("Game art")
-                                        }
                                     }
 
                                     RowLayout {
@@ -1088,7 +1079,23 @@ Item {
                                         enabled: pcView.customizing
 
                                         LoafSegmented {
-                                            visible: pcView.sectionHasViews(sectionDelegate.secKey)
+                                            visible: sectionDelegate.secKey === "games" && pcView.hasArtKey
+                                            enabled: sectionDelegate.shown
+                                            opacity: sectionDelegate.part(0)
+                                            scale: 0.6 + 0.4 * sectionDelegate.part(0)
+                                            Layout.fillWidth: false
+                                            Layout.preferredWidth: 96
+                                            iconOnly: true
+                                            value: pcView.gameArt
+                                            options: [
+                                                { value: "cover", icon: "image", label: qsTr("Covers") },
+                                                { value: "icon", icon: "shapes", label: qsTr("Icons") }
+                                            ]
+                                            onSelected: function(v) { pcView.setGameArt(v); }
+                                            Accessible.name: qsTr("Game art")
+                                        }
+                                        LoafSegmented {
+                                            visible: sectionDelegate.secKey !== "games" && pcView.sectionHasViews(sectionDelegate.secKey)
                                             enabled: sectionDelegate.shown
                                             opacity: sectionDelegate.part(0)
                                             scale: 0.6 + 0.4 * sectionDelegate.part(0)

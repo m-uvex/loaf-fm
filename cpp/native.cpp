@@ -37,6 +37,8 @@
 #include <QGuiApplication>
 #include <QImage>
 #include <QImageReader>
+#include <QPainter>
+#include <QQuickImageProvider>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -705,6 +707,34 @@ void LoafNative::computeChecksums(const QString &path)
     }).detach();
 }
 
+// Symbolic theme icons painted in one colour, on any render backend.
+// The id is "<colour without #>/<percent-encoded file path>".
+class TintProvider : public QQuickImageProvider
+{
+public:
+    TintProvider() : QQuickImageProvider(QQuickImageProvider::Image) {}
+
+    QImage requestImage(const QString &id, QSize *size, const QSize &requested) override
+    {
+        const qsizetype slash = id.indexOf(QLatin1Char('/'));
+        const QColor color(QLatin1Char('#') + id.left(slash));
+        QImageReader reader(QUrl::fromPercentEncoding(id.mid(slash + 1).toUtf8()));
+        const QSize target = requested.isValid() && !requested.isEmpty() ? requested : QSize(48, 48);
+        reader.setScaledSize(reader.size().isValid()
+                                 ? reader.size().scaled(target, Qt::KeepAspectRatio)
+                                 : target);
+        QImage image = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        if (!image.isNull()) {
+            QPainter painter(&image);
+            painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            painter.fillRect(image.rect(), color);
+        }
+        if (size)
+            *size = image.size();
+        return image;
+    }
+};
+
 class WheelEventFilter : public QObject
 {
 public:
@@ -1162,6 +1192,7 @@ void setup_engine(QQmlApplicationEngine &engine, const rust::Vec<rust::String> &
 
     engine.rootContext()->setContextProperty(QStringLiteral("nativeBridge"), native);
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbnailProvider);
+    engine.addImageProvider(QStringLiteral("tint"), new TintProvider);
 
     auto *wheelFilter = new WheelEventFilter(native, &engine);
     QCoreApplication::instance()->installEventFilter(wheelFilter);

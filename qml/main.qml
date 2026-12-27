@@ -808,13 +808,7 @@ ApplicationWindow {
     }
 
     function systemIcon(name) {
-        // Read here so every icon binding re-resolves once the real system
-        // theme is known (it is detected off the UI thread at startup).
-        void core.icon_theme;
-        var source = theme.iconSource === "adwaita" ? "adwaita"
-                   : theme.iconSource === "custom" ? theme.customIconTheme
-                   : "system";
-        return core.resolve_icon(source, name);
+        return theme.systemIcon(name);
     }
 
     function urlsToPaths(urls) {
@@ -4667,22 +4661,20 @@ ApplicationWindow {
             } catch (e) {}
             {
                 var shareSub = [];
-                if (theme.shareViaLinkEnabled) {
-                    shareSub.push({
-                        itemKey: "share.link",
-                        text: qsTr("Share via Link"),
-                        icon: "link",
-                        action: function() {
-                            if (!core.is_cloudflared_installed()) {
-                                window.toast("info", qsTr("Installing Cloudflare Tunnel agent..."));
-                                core.install_cloudflared();
-                            }
-                            shareDialogLoader.active = true;
-                            shareDialogLoader.item.showLoading();
-                            core.start_share(JSON.stringify(paths));
+                shareSub.push({
+                    itemKey: "share.link",
+                    text: qsTr("Share via Link"),
+                    icon: "link",
+                    action: function() {
+                        if (!core.is_cloudflared_installed()) {
+                            window.toast("info", qsTr("Installing Cloudflare Tunnel agent..."));
+                            core.install_cloudflared();
                         }
-                    });
-                }
+                        shareDialogLoader.active = true;
+                        shareDialogLoader.item.showLoading();
+                        core.start_share(JSON.stringify(paths));
+                    }
+                });
                 shareSub.push({
                     itemKey: "share.localsend",
                     text: qsTr("Send with LocalSend…"),

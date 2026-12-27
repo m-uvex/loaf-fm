@@ -3023,6 +3023,7 @@ Item {
                                     anchors.centerIn: parent
                                     name: row.customGlyph ? row.customIcon.name
                                         : (row.isCut ? (row.is_dir ? "folder-dashed" : "file-dashed") : (row.icon || "file"))
+                                    keepGlyph: row.customGlyph
                                     weight: row.customGlyph ? (row.customIcon.weight || "") : ""
                                     size: 18
                                     color: row.customGlyph && row.customIcon.color ? row.customIcon.color

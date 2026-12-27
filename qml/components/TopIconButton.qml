@@ -42,21 +42,11 @@ Item {
     }
 
     LoafIcon {
-        visible: theme.iconSource === "phosphor" || button.systemIcon.length === 0
         anchors.centerIn: parent
         name: button.iconName
+        systemName: button.systemIcon
         size: button.small ? 12 : 18
         color: button.fg
-    }
-
-    Image {
-        visible: theme.iconSource !== "phosphor" && button.systemIcon.length > 0
-        anchors.centerIn: parent
-        source: visible ? theme.systemIcon(button.systemIcon) : ""
-        width: 18
-        height: 18
-        sourceSize.width: 36
-        sourceSize.height: 36
     }
 
     MouseArea {

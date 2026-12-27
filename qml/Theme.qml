@@ -105,7 +105,6 @@ Item {
     property string fileTypeIcons: "{}"
     property bool showExperimentalIcons: false
     property bool showAdvancedArchives: false
-    property bool shareViaLinkEnabled: false
     property bool smbAutoDiscovery: true
     property string shareProvider: "local" // "local" (Cloudflare Tunnel), "cloud" (Loaf Cloud - coming soon)
     property bool shareCompressFolders: true
@@ -1049,6 +1048,191 @@ Item {
 
     // Phosphor glyph codepoints (generated from the bundled font's ligature
     // table), shared by every LoafIcon: one copy instead of one per icon.
+    function systemIcon(name) {
+        if (typeof core === "undefined" || !core)
+            return "";
+        // Read here so every icon binding re-resolves once the real system
+        // theme is known (it is detected off the UI thread at startup).
+        void core.icon_theme;
+        var source = iconSource === "adwaita" ? "adwaita"
+                   : iconSource === "custom" ? customIconTheme
+                   : "system";
+        return core.resolve_icon(source, name);
+    }
+
+    // The icon theme's symbolic name for each glyph that has a counterpart.
+    // Glyphs without one stay Phosphor in every icon set.
+    readonly property var systemGlyphNames: ({
+        "app-window": "window-new",
+        "archive": "package-x-generic",
+        "arrow-circle-down": "software-update-available",
+        "arrow-clockwise": "view-refresh",
+        "arrow-counter-clockwise": "edit-undo",
+        "arrow-down": "go-down",
+        "arrow-left": "go-previous",
+        "arrow-line-left": "go-first",
+        "arrow-line-right": "go-last",
+        "arrow-right": "go-next",
+        "arrow-u-up-left": "edit-undo",
+        "arrow-up": "go-up",
+        "arrows-clockwise": "view-refresh",
+        "arrows-counter-clockwise": "view-refresh",
+        "arrows-down-up": "view-sort-descending",
+        "arrows-out-cardinal": "view-fullscreen",
+        "bell": "preferences-system-notifications",
+        "bell-ringing": "preferences-system-notifications",
+        "bookmark": "user-bookmarks",
+        "bookmark-simple": "user-bookmarks",
+        "bookmarks": "user-bookmarks",
+        "books": "user-bookmarks",
+        "calendar-blank": "x-office-calendar",
+        "caret-down": "pan-down",
+        "caret-left": "pan-start",
+        "caret-right": "pan-end",
+        "caret-up": "pan-up",
+        "check": "object-select",
+        "check-circle": "object-select",
+        "check-square": "checkbox-checked",
+        "chat-circle-dots": "chat-message-new",
+        "chat-teardrop-text": "chat-message-new",
+        "circle-half": "night-light",
+        "clipboard": "edit-paste",
+        "clipboard-text": "edit-paste",
+        "clock": "document-open-recent",
+        "clock-counter-clockwise": "document-open-recent",
+        "copy": "edit-copy",
+        "copy-simple": "edit-copy",
+        "corners-in": "view-restore",
+        "corners-out": "view-fullscreen",
+        "desktop": "user-desktop",
+        "device-mobile": "phone",
+        "devices": "phone",
+        "dots-six-vertical": "list-drag-handle",
+        "dots-three": "view-more-horizontal",
+        "download": "folder-download",
+        "download-simple": "folder-download",
+        "drop": "color-select",
+        "eject": "media-eject",
+        "eraser": "edit-clear",
+        "export": "send-to",
+        "eye": "view-reveal",
+        "eye-slash": "view-conceal",
+        "eyedropper": "color-select",
+        "fast-forward": "media-seek-forward",
+        "file": "text-x-generic",
+        "file-archive": "package-x-generic",
+        "file-audio": "audio-x-generic",
+        "file-code": "text-x-generic",
+        "file-doc": "x-office-document",
+        "file-image": "image-x-generic",
+        "file-pdf": "x-office-document",
+        "file-plus": "document-new",
+        "file-text": "text-x-generic",
+        "file-video": "video-x-generic",
+        "file-zip": "package-x-generic",
+        "files": "edit-copy",
+        "film-strip": "video-x-generic",
+        "fingerprint": "auth-fingerprint",
+        "flip-horizontal": "object-flip-horizontal",
+        "flip-vertical": "object-flip-vertical",
+        "floppy-disk": "document-save",
+        "folder": "folder",
+        "folder-open": "folder-open",
+        "folder-plus": "folder-new",
+        "folder-simple": "folder",
+        "folder-simple-plus": "folder-new",
+        "folders": "folder",
+        "game-controller": "input-gaming",
+        "gear": "emblem-system",
+        "globe": "web-browser",
+        "hard-drive": "drive-harddisk",
+        "hard-drives": "drive-multidisk",
+        "house": "user-home",
+        "image": "image-x-generic",
+        "info": "help-about",
+        "key": "dialog-password",
+        "keyboard": "input-keyboard",
+        "laptop": "computer",
+        "link": "insert-link",
+        "link-simple": "insert-link",
+        "list": "view-list",
+        "list-bullets": "view-list-bullet",
+        "list-checks": "selection-mode",
+        "lock": "system-lock-screen",
+        "lock-key": "system-lock-screen",
+        "lock-simple": "system-lock-screen",
+        "lock-open": "changes-allow",
+        "magnifying-glass": "system-search",
+        "magnifying-glass-minus": "zoom-out",
+        "magnifying-glass-plus": "zoom-in",
+        "minus": "list-remove",
+        "monitor": "video-display",
+        "moon": "weather-clear-night",
+        "music-note": "audio-x-generic",
+        "network": "network-workgroup",
+        "package": "package-x-generic",
+        "paint-brush": "preferences-desktop-appearance",
+        "palette": "preferences-color",
+        "paper-plane-tilt": "mail-send",
+        "pause": "media-playback-pause",
+        "pen": "document-edit",
+        "pencil-simple": "document-edit",
+        "pencil-simple-line": "document-edit",
+        "person-arms-spread": "preferences-desktop-accessibility",
+        "play": "media-playback-start",
+        "plus": "list-add",
+        "printer": "printer",
+        "prohibit": "action-unavailable",
+        "push-pin": "view-pin",
+        "question": "help-faq",
+        "rectangle": "view-continuous",
+        "rewind": "media-seek-backward",
+        "rows": "view-list",
+        "scissors": "edit-cut",
+        "selection": "edit-select",
+        "selection-all": "edit-select-all",
+        "share": "send-to",
+        "share-network": "preferences-system-sharing",
+        "shield-check": "security-high",
+        "shield-warning": "security-low",
+        "shuffle": "media-playlist-shuffle",
+        "sidebar": "sidebar-show",
+        "sidebar-simple": "sidebar-show",
+        "skip-back": "media-skip-backward",
+        "skip-forward": "media-skip-forward",
+        "sliders": "preferences-other",
+        "sliders-horizontal": "preferences-other",
+        "sort-ascending": "view-sort-ascending",
+        "sort-descending": "view-sort-descending",
+        "speaker-high": "audio-volume-high",
+        "speaker-low": "audio-volume-low",
+        "speaker-slash": "audio-volume-muted",
+        "speaker-x": "audio-volume-muted",
+        "squares-four": "view-grid",
+        "star": "starred",
+        "sun": "weather-clear",
+        "tabs": "tab-new",
+        "terminal": "utilities-terminal",
+        "terminal-window": "utilities-terminal",
+        "text-aa": "font-select",
+        "text-align-left": "format-justify-left",
+        "text-b": "format-text-bold",
+        "trash": "user-trash",
+        "upload-simple": "send-to",
+        "usb": "drive-removable-media",
+        "user": "avatar-default",
+        "user-circle": "avatar-default",
+        "users": "system-users",
+        "users-three": "system-users",
+        "video": "camera-video",
+        "warning": "dialog-warning",
+        "warning-circle": "dialog-warning",
+        "warning-octagon": "dialog-error",
+        "wifi-slash": "network-wireless-offline",
+        "x": "window-close",
+        "x-circle": "edit-clear"
+    })
+
     readonly property var glyphs: ({
         "acorn": "\ueb9a",
         "address-book": "\ue6f8",
@@ -2780,8 +2964,6 @@ Item {
         value = readSetting("showAdvancedArchives");
         if (value.length > 0) showAdvancedArchives = (value === "true");
 
-        value = readSetting("shareViaLinkEnabled");
-        if (value.length > 0) shareViaLinkEnabled = (value === "true");
         value = readSetting("smbAutoDiscovery");
         if (value.length > 0) smbAutoDiscovery = (value !== "false");
 
@@ -3176,7 +3358,6 @@ Item {
     onFileTypeIconsChanged: writeSetting("fileTypeIcons", fileTypeIcons)
     onShowExperimentalIconsChanged: writeSetting("showExperimentalIcons", showExperimentalIcons)
     onShowAdvancedArchivesChanged: writeSetting("showAdvancedArchives", showAdvancedArchives)
-    onShareViaLinkEnabledChanged: writeSetting("shareViaLinkEnabled", shareViaLinkEnabled)
     onSmbAutoDiscoveryChanged: {
         writeSetting("smbAutoDiscovery", smbAutoDiscovery);
         if (typeof core !== "undefined" && core)

@@ -184,6 +184,7 @@ LoafDialog {
                     anchors.centerIn: parent
                     name: picker.selected || picker.fallbackIcon
                     weight: picker.selected ? picker.weight : ""
+                    keepGlyph: picker.usesGlyphs
                     size: 72
                     color: picker.colorValue || theme.textMain
                 }
@@ -247,7 +248,7 @@ LoafDialog {
                     spacing: 10
                     opacity: picker.style === "outline" ? 1 : 0.4
                     enabled: picker.style === "outline"
-                    LoafIcon { name: "line-segment"; size: 16; weight: "thin"; color: theme.textMuted }
+                    LoafIcon { name: "line-segment"; size: 16; keepGlyph: true; weight: "thin"; color: theme.textMuted }
                     LoafSlider {
                         Layout.fillWidth: true
                         from: 0
@@ -258,7 +259,7 @@ LoafDialog {
                         accessibleName: qsTr("Weight")
                         onMoved: function(v) { picker.weightIndex = Math.round(v); }
                     }
-                    LoafIcon { name: "line-segment"; size: 16; weight: "bold"; color: theme.textMuted }
+                    LoafIcon { name: "line-segment"; size: 16; keepGlyph: true; weight: "bold"; color: theme.textMuted }
                 }
 
                 RowLayout {
@@ -385,6 +386,7 @@ LoafDialog {
                             visible: picker.usesGlyphs
                             anchors.centerIn: parent
                             name: cell.modelData
+                            keepGlyph: true
                             size: 26
                             color: cell.current ? theme.primaryContainerFg : theme.textMain
                         }

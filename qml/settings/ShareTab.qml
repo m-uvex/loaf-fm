@@ -21,14 +21,13 @@ ColumnLayout {
         return true;
     }
 
-    readonly property bool matchShareLink: matches("share via link enable cloudflare tunnel p2p host local send")
-    readonly property bool matchProvider: matches("hosting provider own machine cloud p2p")
+    readonly property bool matchProvider: matches("hosting provider own machine cloud p2p share via link cloudflare tunnel host")
     readonly property bool matchActive: matches("active shares running hosted links tunnels streams")
     readonly property bool matchCompression: matches("compression archive format zip 7z tar gz password folders files")
     readonly property bool matchAdvanced: matches("advanced cloudflare tunnel agent daemon expiration throttle bandwidth rate limit")
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchShareLink ? 1 : 0) + (matchProvider ? 1 : 0) + (matchActive ? 1 : 0)
+        ? ((matchProvider ? 1 : 0) + (matchActive ? 1 : 0)
             + (matchCompression ? 1 : 0) + (matchAdvanced ? 1 : 0))
         : 0
 
@@ -40,37 +39,6 @@ ColumnLayout {
 
     Layout.fillWidth: true
     spacing: 16
-
-    SettingCard {
-        visible: root.matchShareLink
-
-        SettingRow {
-            icon: "broadcast"
-            title: qsTr("P2P share via link")
-            subtitle: qsTr("Share files from your machine over a Cloudflare tunnel")
-
-            LoafSwitch {
-                id: shareViaLinkSwitch
-                checked: theme.shareViaLinkEnabled
-                onToggled: function(checked) {
-                    theme.shareViaLinkEnabled = checked;
-                    if (checked && typeof core !== "undefined" && core) {
-                        if (!core.is_cloudflared_installed()) {
-                            core.install_cloudflared();
-                        }
-                    }
-                }
-            }
-        }
-
-        Connections {
-            target: theme
-            function onShareViaLinkEnabledChanged() {
-                if (shareViaLinkSwitch.checked !== theme.shareViaLinkEnabled)
-                    shareViaLinkSwitch.checked = theme.shareViaLinkEnabled
-            }
-        }
-    }
 
     // 1. Hosting Provider Card
     SettingCard {

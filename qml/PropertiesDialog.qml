@@ -394,6 +394,7 @@ LoafDialog {
                     anchors.centerIn: parent
                     name: dlg.multiple ? "files"
                         : (dlg.iconSpec && dlg.iconSpec.kind === "glyph" ? dlg.iconSpec.name : (dlg.info.icon || "file"))
+                    keepGlyph: !!dlg.iconSpec && dlg.iconSpec.kind === "glyph"
                     weight: dlg.iconSpec && dlg.iconSpec.kind === "glyph" ? (dlg.iconSpec.weight || "") : ""
                     size: 48
                     color: dlg.iconSpec && dlg.iconSpec.color ? dlg.iconSpec.color

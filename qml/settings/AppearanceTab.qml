@@ -696,6 +696,7 @@ ColumnLayout {
                                 visible: parent.useThumb || (!parent.customThemeIcon && (theme.iconSource === "phosphor" || parent.customGlyph))
                                 anchors.centerIn: parent
                                 name: parent.useThumb ? "image" : (parent.customGlyph ? parent.spec.name : modelData.icon)
+                                keepGlyph: parent.customGlyph
                                 weight: parent.customGlyph ? (parent.spec.weight || "") : ""
                                 size: 22
                                 color: parent.customGlyph && parent.spec.color ? parent.spec.color

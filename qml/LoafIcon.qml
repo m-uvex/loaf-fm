@@ -8,6 +8,23 @@ Item {
     // Phosphor weight for this icon only; empty follows the theme setting.
     property string weight: ""
 
+    // A freedesktop name to use in place of the one mapped from `name`.
+    property string systemName: ""
+    // For glyphs the user picked themselves: never swap in the icon theme.
+    property bool keepGlyph: false
+
+    readonly property string themeSource: {
+        if (keepGlyph || typeof theme === "undefined" || !theme || theme.iconSource === "phosphor")
+            return "";
+        var wanted = systemName || (theme.systemGlyphNames[name] || "");
+        if (!wanted)
+            return "";
+        var url = String(theme.systemIcon(wanted.replace(/-symbolic$/, "") + "-symbolic"));
+        // Only symbolic art can be tinted like a glyph.
+        return url.indexOf("-symbolic") > 0 ? url : "";
+    }
+    readonly property bool themed: themeSource.length > 0
+
     width: size
     height: size
 
@@ -26,16 +43,31 @@ Item {
         font.family: iconRoot.fontFamily
         font.pixelSize: iconRoot.size
         color: iconRoot.color
-        visible: !(iconRoot.isDuotone && iconRoot.plain)
+        visible: !iconRoot.themed && !(iconRoot.isDuotone && iconRoot.plain)
         opacity: iconRoot.isDuotone ? 0.32 : 1.0
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
     }
 
     Loader {
-        active: iconRoot.isDuotone
+        active: iconRoot.isDuotone && !iconRoot.themed
         anchors.centerIn: parent
         sourceComponent: duotoneOverlay
+    }
+
+    Loader {
+        active: iconRoot.themed
+        anchors.centerIn: parent
+        sourceComponent: Component {
+            Image {
+                width: iconRoot.size
+                height: iconRoot.size
+                source: "image://tint/" + String(iconRoot.color).slice(1) + "/"
+                    + encodeURIComponent(decodeURIComponent(iconRoot.themeSource.replace("file://", "")))
+                sourceSize: Qt.size(Math.ceil(iconRoot.size * 2), Math.ceil(iconRoot.size * 2))
+                fillMode: Image.PreserveAspectFit
+            }
+        }
     }
 
     Component {

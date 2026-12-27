@@ -24,6 +24,7 @@ Item {
         anchors.centerIn: parent
         visible: !root.hasThumb && !themed.visible
         name: root.customGlyph ? root.custom.name : (root.spec.icon || "file")
+        keepGlyph: root.customGlyph
         weight: root.customGlyph ? (root.custom.weight || "") : ""
         size: root.size
         color: root.customGlyph && root.custom.color ? root.custom.color : root.color

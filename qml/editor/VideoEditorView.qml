@@ -567,7 +567,7 @@ Item {
                             Accessible.role: Accessible.Button
                             Accessible.name: on ? qsTr("Pause") : qsTr("Play")
                             Accessible.onPressAction: root.togglePlay()
-                            LoafIcon { anchors.centerIn: parent; name: playButton.on ? "pause" : "play"; weight: "fill"; size: 22; color: theme.primaryFg }
+                            LoafIcon { anchors.centerIn: parent; name: playButton.on ? "pause" : "play"; size: 22; color: theme.primaryFg }
                             MouseArea {
                                 id: playArea
                                 anchors.fill: parent
