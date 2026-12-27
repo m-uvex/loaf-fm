@@ -6,13 +6,13 @@ import app.loaf
 
 ColumnLayout {
     id: root
+    signal logoClicked()
 
     property string searchQuery: ""
 
     property string repoDescription: qsTr("A beautiful and fast Rust-based Material 3 Expressive file manager for Linux.")
     property var contributors: []
     property bool contributorsLoading: false
-    property string contributorsError: ""
 
     // Refresh the live data at most once every five minutes.
     property double lastRefreshMs: 0
@@ -60,6 +60,18 @@ ColumnLayout {
         refreshUpdateStatus();
     }
 
+    readonly property string versionText: {
+        var s = updateStatus;
+        var version = s.version || Qt.application.version;
+        if (s.build_kind === "nightly")
+            return s.label;
+        if (s.build_kind === "debug")
+            return s.commit ? qsTr("Debug build %1 (%2)").arg(version).arg(s.commit) : qsTr("Debug build %1").arg(version);
+        if (s.build_kind === "local")
+            return s.commit ? qsTr("Local build %1 (%2)").arg(version).arg(s.commit) : qsTr("Local build %1").arg(version);
+        return qsTr("Version %1").arg(version);
+    }
+
     Timer {
         interval: 1000
         repeat: true
@@ -70,7 +82,7 @@ ColumnLayout {
 
     readonly property bool matchAbout: matches("about loaf version credits github contributors license repo description website discord community issue bug report")
     readonly property bool matchUpdates: matches("update updates version nightly channel automatic auto release build")
-    readonly property bool matchContributors: matches("contributors people team authors credits github")
+    readonly property bool matchContributors: contributors.length > 0 && matches("contributors people team authors credits github")
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
         ? ((matchAbout ? 1 : 0) + (matchUpdates ? 1 : 0) + (matchContributors ? 1 : 0))
         : 0
@@ -85,7 +97,6 @@ ColumnLayout {
             root.contributorsLoading = false;
             if (root.contributors.length === 0 && root.pendingList.length > 0)
                 root.contributors = root.pendingList;
-            root.contributorsError = qsTr("Could not reach GitHub. Check your connection.");
         }
     }
 
@@ -105,7 +116,6 @@ ColumnLayout {
         if (root.contributorsLoading)
             return;
         root.contributorsLoading = true;
-        root.contributorsError = "";
         root.lastRefreshMs = Date.now();
         requestTimeout.restart();
 
@@ -132,7 +142,6 @@ ColumnLayout {
             if (people.status !== 200) {
                 requestTimeout.stop();
                 root.contributorsLoading = false;
-                root.contributorsError = qsTr("Contributors need an internet connection.");
                 return;
             }
             var list = [];
@@ -154,7 +163,6 @@ ColumnLayout {
             } catch (e) {
                 requestTimeout.stop();
                 root.contributorsLoading = false;
-                root.contributorsError = qsTr("Could not read the contributor list.");
                 return;
             }
             root.resolveNames(list);
@@ -264,6 +272,12 @@ ColumnLayout {
                         size: Math.round(parent.width * 0.52)
                         color: theme.primaryContainerFg
                     }
+
+                    // Five quick clicks reveal Dev Options.
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.logoClicked()
+                    }
                 }
 
                 ColumnLayout {
@@ -290,9 +304,7 @@ ColumnLayout {
                         Text {
                             id: verTxt
                             anchors.centerIn: parent
-                            text: root.updateStatus.label.indexOf("Nightly") === 0
-                                ? root.updateStatus.label
-                                : qsTr("Version %1").arg(root.updateStatus.label || Qt.application.version)
+                            text: root.versionText
                             color: theme.secondaryContainerFg
                             font.pixelSize: theme.fs(11)
                             font.bold: true
@@ -335,6 +347,14 @@ ColumnLayout {
                     ][index]);
                 }
             }
+
+            LoafButton {
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("What's new")
+                icon: "sparkle"
+                variant: "text"
+                onClicked: window.openLazy(updateNotesLoader, "showCurrent", [])
+            }
         }
     }
 
@@ -375,7 +395,7 @@ ColumnLayout {
 
         SettingRow {
             icon: "download-simple"
-            title: root.updateStatus.label || qsTr("Loaf")
+            title: root.versionText
             subtitle: root.updateStatus.message || qsTr("Not checked yet")
 
             LoafButton {
@@ -397,7 +417,7 @@ ColumnLayout {
 
             LoafSwitch {
                 checked: typeof core !== "undefined" && core ? core.get_setting("autoUpdate") !== "false" : true
-                onToggled: if (typeof core !== "undefined" && core) core.set_setting("autoUpdate", checked ? "true" : "false")
+                onToggled: function(checked) { if (typeof core !== "undefined" && core) core.set_setting("autoUpdate", checked ? "true" : "false") }
             }
         }
 
@@ -410,7 +430,7 @@ ColumnLayout {
 
             LoafSwitch {
                 checked: root.updateStatus.channel === "nightly"
-                onToggled: {
+                onToggled: function(checked) {
                     core.set_setting("updateChannel", checked ? "nightly" : "stable");
                     root.checkForUpdates(false);
                 }
@@ -424,18 +444,6 @@ ColumnLayout {
         title: qsTr("Contributors")
         subtitle: qsTr("Everyone who has landed code in the repository, pulled live from GitHub")
         icon: "users"
-
-        Text {
-            Layout.fillWidth: true
-            text: root.contributorsLoading
-                ? qsTr("Loading contributors…")
-                : (root.contributors.length > 0
-                    ? qsTr("%n contributor(s)", "", root.contributors.length)
-                    : (root.contributorsError.length > 0 ? root.contributorsError : qsTr("No contributors listed yet.")))
-            color: theme.textMuted
-            font.pixelSize: theme.fs(12)
-            wrapMode: Text.Wrap
-        }
 
         Flow {
             Layout.fillWidth: true

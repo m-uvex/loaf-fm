@@ -15,6 +15,7 @@ ApplicationWindow {
         ? qsTr("Settings")
         : activeView === "pc" ? (core.pc_name || core.hostname || qsTr("This PC"))
         : activeView === "device" ? deviceTitle
+        : activeView === "file" ? currentFileTitle()
         : (engine.is_searching_everywhere ? qsTr("Search") : engine.current_dir_name))
     color: theme.windowBackground
     font.family: theme.defaultFontFamily
@@ -27,7 +28,7 @@ ApplicationWindow {
     // Mirror the whole layout for right-to-left languages.
     LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
-    property string activeView: "files" // "files", "settings", "pc", "device"
+    property string activeView: "files" // "files", "settings", "pc", "device", "file"
     // Settings and This PC are created the first time they're shown.
     property bool settingsOpened: false
     property bool pcOpened: false
@@ -332,7 +333,7 @@ ApplicationWindow {
     property bool emptyingSearch: false
     readonly property bool searchMenuOpen: lazyVisible(searchSettingsMenuLoader)
     function searchTyped() {
-        if (activeView === "settings")
+        if (activeView === "settings" || activeView === "file")
             return;
         if (activeView === "pc" || activeView === "device") {
             // These pages have no files of their own to filter.
@@ -358,16 +359,77 @@ ApplicationWindow {
             applySearch();
         // The search menu keeps the focus while it is open.
         if (!searchMenuOpen)
-            searchInput.forceActiveFocus();
+            window.focusSearchInput();
     }
     // The same words in more places, for this search only.
     function searchFurther(scope) {
         searchScope = scope;
         applySearch();
+        window.focusSearchInput();
+    }
+    // A hidden search or path bar shows only while it is in use.
+    property bool searchRevealed: false
+    readonly property bool searchBarShown: activeView !== "file"
+        && (theme.showSearchBar || searchRevealed || searchActive || searchInput.text.length > 0)
+    readonly property bool pathBarShown: theme.showPathBar || isEditingPath
+    function focusSearchInput() {
+        searchRevealed = true;
         searchInput.forceActiveFocus();
     }
+    function releaseSearchBar() {
+        if (!searchInput.activeFocus && !searchMenuOpen && window.active)
+            searchRevealed = false;
+    }
+
+    // Where each top bar part sits. Neighbouring buttons of one family share a pill.
+    readonly property var topBarLayout: {
+        var hidden = {
+            nav: theme.toolbarOperations === "hidden",
+            refresh: !theme.showRefreshButton,
+            newTab: !theme.showNewTabButton,
+            newWindow: !theme.showNewWindowButton
+        };
+        var family = { nav: "nav", refresh: "nav", newTab: "tabs", newWindow: "tabs" };
+        var out = { pills: [], columns: {} };
+        var keys = theme.topBarKeys();
+        var column = 0;
+        var last = "";
+        for (var i = 0; i < keys.length; ++i) {
+            var key = keys[i];
+            if (family[key]) {
+                if (hidden[key])
+                    continue;
+                if (family[key] === last) {
+                    out.pills[out.pills.length - 1].buttons.push(key);
+                } else {
+                    out.pills.push({ column: ++column, buttons: [key] });
+                    last = family[key];
+                }
+            } else {
+                out.columns[key] = ++column;
+                // A hidden part takes no room, so its neighbours can join up.
+                if (!((key === "pathBar" && !theme.showPathBar) || (key === "search" && !theme.showSearchBar)
+                        || (key === "notifications" && theme.notificationsButton === "off")))
+                    last = "";
+            }
+        }
+        return out;
+    }
+
+    function topBarAction(key) {
+        var dir = (engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "";
+        if (key === "nav")
+            goBack();
+        else if (key === "refresh")
+            refreshCurrentView();
+        else if (key === "newTab")
+            newTab(dir);
+        else
+            core.open_new_window(dir);
+    }
+
     function focusSearch() {
-        searchInput.forceActiveFocus();
+        window.focusSearchInput();
         searchInput.selectAll();
     }
     function resetSearch() {
@@ -389,6 +451,12 @@ ApplicationWindow {
         keep = keep.filter(function(p) { return p.substring(0, p.lastIndexOf("/")) === (folder === "/" ? "" : folder); });
         if (keep.length > 0)
             pane.pendingSelect = keep;
+    }
+    // The set shortcut plus its fixed extras. Qt runs neither of two equal
+    // sequences, so none may be listed twice.
+    function keysFor(id, extra) {
+        var key = theme.shortcutFor(id);
+        return [key].concat(extra.filter(function(k) { return k !== key; }));
     }
     function goBack() {
         if (isAuxView)
@@ -644,7 +712,12 @@ ApplicationWindow {
     function lazyVisible(loader) { return !!(loader.item && loader.item.visible); }
     function askConfirm(t, msg, action, fn) { openLazy(confirmDialogLoader, "ask", [t, msg, action, fn]); }
     function openPassword(req) { openLazy(passwordModalLoader, "openFor", [req]); }
+    // Filters and orders every right-click menu by the user's settings.
+    readonly property MenuCatalog menus: MenuCatalog {}
     function openContextMenu(items, mx, my) {
+        items = menus.apply(items);
+        if (items.length === 0)
+            return;
         contextMenuLoader.active = true;
         var m = contextMenuLoader.item;
         if (!m) return;
@@ -665,11 +738,12 @@ ApplicationWindow {
     function openBatchRename(items) { batchRenameLoader.active = true; batchRenameLoader.item.showFor(items); }
     function openConflictDialog(conflicts, paths, dest, mode, fromCut) { conflictDialogLoader.active = true; conflictDialogLoader.item.showFor(conflicts, paths, dest, mode, fromCut); }
 
-    readonly property bool isAuxView: activeView === "settings" || activeView === "pc" || activeView === "device"
+    readonly property bool isAuxView: activeView === "settings" || activeView === "pc" || activeView === "device" || activeView === "file"
     readonly property bool anyModalOpen: !!(inputModalLoader.item && inputModalLoader.item.visible)
         || !!(propsDialog && propsDialog.visible) || !!(conflictDialog && conflictDialog.visible)
         || !!(passwordModalLoader.item && passwordModalLoader.item.visible)
         || !!(commandModalLoader.item && commandModalLoader.item.visible)
+        || !!(openWithDialogLoader.item && openWithDialogLoader.item.visible)
         || !!(batchRename && batchRename.visible)
         || !!(confirmDialogLoader.item && confirmDialogLoader.item.visible)
         || !!(updateNotesLoader.item && updateNotesLoader.item.visible)
@@ -682,12 +756,10 @@ ApplicationWindow {
         || !!(newCustomTabPromptLoader.item && newCustomTabPromptLoader.item.visible)
         || !!(renameCustomTabPromptLoader.item && renameCustomTabPromptLoader.item.visible)
         || !!(addFolderToTabPromptLoader.item && addFolderToTabPromptLoader.item.visible)
-        || !!(customizeContextMenuDialogLoader.item && customizeContextMenuDialogLoader.item.visible)
         || window.isEditingPath
-    readonly property bool gridKeyboardReady: !terminalLoader.activeFocus && activeView === "files" && !searchInput.activeFocus
+    readonly property bool gridKeyboardReady: !(terminalLoader.visible && terminalLoader.activeFocus) && activeView === "files" && !searchInput.activeFocus
         && !sidebar.keyboardHasFocus
-        && !newTabToolbarButton.activeFocus && !newWindowToolbarButton.activeFocus
-        && !refreshToolbarButton.activeFocus
+        && !(activeFocusItem && activeFocusItem.topBarButton === true)
         && !pathInput.activeFocus && !anyModalOpen && !!activePane && activePane.renamingPath === ""
     // helpers used by the panes and dialogs
 
@@ -700,21 +772,23 @@ ApplicationWindow {
 
     // Persistent record of errors and undo offers. Toasts are transient; a
     // long copy can produce several failures that would otherwise vanish.
-    property var notifications: []
+    ListModel { id: notificationLog }
+    // How many arrived since the list was last open.
+    property int unseenNotifications: 0
 
     function toast(kind, text) {
         toastItem.show(kind, text);
         if (kind !== "error" && kind !== "undo")
             return;
-        var entries = window.notifications.slice();
-        entries.unshift({
+        notificationLog.insert(0, {
             kind: kind,
             text: theme.resolveRustMessage(text),
             when: new Date().toLocaleTimeString(Qt.locale(), "hh:mm")
         });
-        if (entries.length > 40)
-            entries.length = 40;
-        window.notifications = entries;
+        if (notificationLog.count > 40)
+            notificationLog.remove(40, notificationLog.count - 40);
+        if (!notificationPopup.visible)
+            window.unseenNotifications++;
     }
 
     function openNetworkEditor(profile) {
@@ -736,13 +810,7 @@ ApplicationWindow {
     }
 
     function systemIcon(name) {
-        // Read here so every icon binding re-resolves once the real system
-        // theme is known (it is detected off the UI thread at startup).
-        void core.icon_theme;
-        var source = theme.iconSource === "adwaita" ? "adwaita"
-                   : theme.iconSource === "custom" ? theme.customIconTheme
-                   : "system";
-        return core.resolve_icon(source, name);
+        return theme.systemIcon(name);
     }
 
     function urlsToPaths(urls) {
@@ -759,6 +827,8 @@ ApplicationWindow {
 
     function showFiles() {
         if (activeView === "files")
+            return;
+        if (activeView === "file" && !leaveFileTab())
             return;
         activeView = "files";
         // The tab has to forget it was a PC / Settings tab, otherwise the
@@ -789,6 +859,13 @@ ApplicationWindow {
     }
 
     function refreshCurrentView() {
+        if (window.activeView === "file") {
+            for (var i = 0; i < fileTabsRepeater.count; ++i) {
+                var view = fileTabsRepeater.itemAt(i);
+                if (view && view.active) view.refresh();
+            }
+            return;
+        }
         if (window.activeView === "pc") {
             core.load_places();
             core.load_drives();
@@ -840,7 +917,7 @@ ApplicationWindow {
         function onPickerRequested(handle, spec) { window.openPicker(handle, spec); }
         function onPickerDismissed(handle) { window.closePicker(handle); }
         function onCtrlScroll(delta) {
-            if (window.activeView === "files")
+            if (window.activeView === "files" && !(quickLook && quickLook.visible && quickLook.pointerInside))
                 viewPrefs.zoom(delta);
         }
         function onSpacePressed() {
@@ -899,6 +976,33 @@ ApplicationWindow {
     }
 
 
+    // Whether Loaf is what opens this file: it can show it, and neither the
+    // setting nor the type's own default says otherwise.
+    function opensInLoaf(path) {
+        if (theme.openFilesMode !== "loaf" || core.editor_kind(path) === "")
+            return false;
+        return outsideTypes().indexOf(nativeBridge.mimeType(path)) < 0;
+    }
+    function outsideTypes() {
+        try {
+            return JSON.parse(theme.openFilesOutside) || [];
+        } catch (e) {
+            return [];
+        }
+    }
+    function setOpensInLoaf(path, on) {
+        var mime = nativeBridge.mimeType(path);
+        var types = outsideTypes().filter(function(t) { return t !== mime; });
+        if (on) {
+            theme.openFilesMode = "loaf";
+            toast("info", qsTr("Files like this now open in Loaf"));
+        } else {
+            types.push(mime);
+        }
+        theme.openFilesOutside = JSON.stringify(types);
+    }
+    function isLoafApp(app) { return /^(loaf|loaf-editor|io\.github\.m_uvex\.loaf(\.editor)?)(\.desktop)?$/.test(app.id); }
+
     // Opens an item from a view: folders navigate, archives open as
     // folders when browsing is enabled, files launch their app.
     function openItem(pane, item) {
@@ -928,6 +1032,11 @@ ApplicationWindow {
             core.extract(item.path, true, "");
         } else if (theme.browseArchives && theme.archiveOpenAction === "browse" && core.is_archive_file(item.path)) {
             pane.engine.set_path("archive://" + item.path + "#");
+        } else if (pane.engine.location_kind !== "archive" && opensInLoaf(item.path)) {
+            if (theme.openFolderMode === "tab")
+                window.openFileInTab(item.path);
+            else
+                window.openFileHere(item.path);
         } else {
             core.open_item(item.path);
         }
@@ -1136,6 +1245,8 @@ ApplicationWindow {
         t.states = [pane0.engine.get_state(), splitView && pane1Loader.item ? pane1Loader.item.engine.get_state() : (t.states[1] || "")];
         t.split = splitView;
         t.active = activePane === pane0 ? 0 : 1;
+        if (window.activeView === "file")
+            return; // keeps its file name as the title
         if (window.activeView === "settings")
             t.title = qsTr("Settings");
         else if (window.activeView === "pc")
@@ -1173,6 +1284,8 @@ ApplicationWindow {
             window.activeView = "settings";
         else if (t.view === "pc")
             window.activeView = "pc";
+        else if (t.view === "file")
+            window.activeView = "file";
         else if (t.view === "device" && t.device) {
             window.pageDevice = window.liveDevice(t.device) || t.device;
             window.activeView = "device";
@@ -1248,7 +1361,7 @@ ApplicationWindow {
             return (lk === "dir" || lk === "mtp") ? lEngine.current_path : "";
         }
         var t = tabs[tabIndex];
-        if (!t || t.view === "settings" || t.view === "pc" || t.view === "device")
+        if (!t || t.view === "settings" || t.view === "pc" || t.view === "device" || t.view === "file")
             return "";
         var paneIdx = (splitRight && t.split) ? 1 : 0;
         var stateStr = (t.states && t.states.length > paneIdx) ? t.states[paneIdx] : "";
@@ -1292,6 +1405,20 @@ ApplicationWindow {
         } catch (e) {
             return "";
         }
+    }
+
+    function duplicateTab(index) {
+        saveCurrentTab();
+        var source = tabs[index];
+        // An open file stays in one tab, so its edits have one owner.
+        if (!source || source.view === "settings" || source.view === "pc" || source.view === "file")
+            return;
+        var list = tabs.slice();
+        // The copy gets its own id from syncTabKeys.
+        list.splice(index + 1, 0, Object.assign({}, source, { uid: 0, states: source.states.slice() }));
+        tabs = list;
+        restoreTab(index + 1);
+        Qt.callLater(function() { tabStrip.positionViewAtIndex(window.currentTab, ListView.Contain); });
     }
 
     function newTab(path) {
@@ -1415,7 +1542,207 @@ ApplicationWindow {
         newTab(path);
     }
 
+    // ---- File tabs (v0.6): files open in a Loaf tab as editors/viewers ----
+    // A file tab is a tab with view "file", a filePath and a fileId. Its pane
+    // state points at the file's folder, so leaving the file (Back) lands
+    // there. Each open file has one FileTabView in fileTabsRepeater, kept
+    // alive while the tab exists so undo history survives tab switches.
+    property int nextFileId: 1
+    // One row per tab, keyed so the strip can animate tabs opening, closing
+    // and moving. A plain count would rebuild every tab on each change.
+    property int nextTabUid: 1
+    ListModel { id: tabKeys }
+    onTabsChanged: syncTabKeys()
+    function syncTabKeys() {
+        var want = tabs.map(function(t) {
+            if (!t.uid)
+                t.uid = window.nextTabUid++;
+            return t.uid;
+        });
+        for (var i = tabKeys.count - 1; i >= 0; --i) {
+            if (want.indexOf(tabKeys.get(i).uid) < 0)
+                tabKeys.remove(i);
+        }
+        for (var j = 0; j < want.length; ++j) {
+            var at = -1;
+            for (var k = j; k < tabKeys.count && at < 0; ++k) {
+                if (tabKeys.get(k).uid === want[j])
+                    at = k;
+            }
+            if (at < 0)
+                tabKeys.insert(j, { uid: want[j] });
+            else if (at !== j)
+                tabKeys.move(at, j, 1);
+        }
+    }
+    function tabByUid(uid) {
+        for (var i = 0; i < tabs.length; ++i) {
+            if (tabs[i] && tabs[i].uid === uid)
+                return tabs[i];
+        }
+        return null;
+    }
+    property int fileDirtyRev: 0
+    property bool quitDiscardOk: false
+    ListModel { id: openFilesModel }
+
+    function parentDirOf(path) {
+        var i = path.lastIndexOf("/");
+        return i > 0 ? path.substring(0, i) : "/";
+    }
+
+    function makeFileTab(path, folderState) {
+        var fid = nextFileId++;
+        openFilesModel.append({ fid: fid, path: path });
+        return {
+            states: [folderState || JSON.stringify({ location: parentDirOf(path), back: [], forward: [] }), ""],
+            split: false,
+            active: 0,
+            title: path.split("/").pop(),
+            view: "file",
+            filePath: path,
+            fileId: fid
+        };
+    }
+
+    // Two editors of one file would overwrite each other's changes.
+    function focusFileTab(path) {
+        for (var i = 0; i < tabs.length; ++i) {
+            if (tabs[i] && tabs[i].view === "file" && tabs[i].filePath === path) {
+                switchTab(i);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Opens a file in the current tab, the way a folder opens. The tab keeps
+    // its folder and goes back to it.
+    function openFileHere(path) {
+        if (focusFileTab(path))
+            return;
+        var t = tabs[currentTab];
+        if (!t || activeView === "file") {
+            openFileInTab(path);
+            return;
+        }
+        saveCurrentTab();
+        var fid = nextFileId++;
+        openFilesModel.append({ fid: fid, path: path });
+        t.view = "file";
+        t.filePath = path;
+        t.fileId = fid;
+        t.title = path.split("/").pop();
+        delete t.discardOk;
+        activeView = "file";
+        tabsChanged();
+    }
+
+    function openFileInTab(path) {
+        if (focusFileTab(path))
+            return;
+        saveCurrentTab();
+        var list = tabs.slice();
+        list.splice(currentTab + 1, 0, makeFileTab(path, ""));
+        tabs = list;
+        restoreTab(currentTab + 1);
+    }
+
+    function fileViewFor(fid) {
+        for (var i = 0; i < fileTabsRepeater.count; ++i) {
+            var it = fileTabsRepeater.itemAt(i);
+            if (it && it.fileId === fid)
+                return it;
+        }
+        return null;
+    }
+
+    function dropFileView(fid) {
+        for (var i = 0; i < openFilesModel.count; ++i) {
+            if (openFilesModel.get(i).fid === fid) {
+                openFilesModel.remove(i);
+                return;
+            }
+        }
+    }
+
+    function currentFileTitle() {
+        var t = tabs[currentTab];
+        return t && t.view === "file" ? (t.title || "") : "";
+    }
+
+    function isFileTabDirty(i) {
+        var _ = fileDirtyRev;
+        var t = tabs[i];
+        if (!t || t.view !== "file")
+            return false;
+        var v = fileViewFor(t.fileId);
+        return !!(v && v.dirty);
+    }
+
+    function dirtyFileViews() {
+        var out = [];
+        for (var i = 0; i < fileTabsRepeater.count; ++i) {
+            var it = fileTabsRepeater.itemAt(i);
+            if (it && it.dirty)
+                out.push(it);
+        }
+        return out;
+    }
+
+    // Back from a file tab: the tab turns into its folder with the file
+    // selected. Returns false (and asks) when there are unsaved changes.
+    function leaveFileTab() {
+        var t = tabs[currentTab];
+        if (!t || t.view !== "file")
+            return true;
+        var v = fileViewFor(t.fileId);
+        if (v && v.dirty) {
+            askUnsaved([v], function(ok) {
+                if (!ok) return;
+                v.discardChanges();
+                window.showFiles();
+            });
+            return false;
+        }
+        var path = t.filePath;
+        var fid = t.fileId;
+        t.view = "files";
+        delete t.filePath;
+        delete t.fileId;
+        t.title = engine.current_dir_name;
+        Qt.callLater(window.dropFileView, fid);
+        activePane.pendingSelect = [path];
+        tabsChanged();
+        return true;
+    }
+
+    // Save / Don't Save / Cancel for one or more editors. done(true) means
+    // go ahead (saved or discarded), done(false) means stay.
+    function askUnsaved(views, done) {
+        unsavedDialogLoader.active = true;
+        unsavedDialogLoader.item.ask(views, done);
+    }
+
     function closeTab(i) {
+        var ft = tabs[i];
+        if (ft && ft.view === "file" && !ft.discardOk) {
+            var fv = fileViewFor(ft.fileId);
+            if (fv && fv.dirty) {
+                if (i !== currentTab)
+                    switchTab(i);
+                askUnsaved([fv], function(ok) {
+                    if (!ok) return;
+                    var j = window.tabs.indexOf(ft);
+                    if (j < 0) return;
+                    ft.discardOk = true;
+                    window.closeTab(j);
+                });
+                return;
+            }
+        }
+        if (ft && ft.view === "file")
+            Qt.callLater(window.dropFileView, ft.fileId);
         if (tabs.length <= 1) {
             window.close();
             return;
@@ -1484,21 +1811,21 @@ ApplicationWindow {
             return JSON.stringify(s);
         }
         var session = {
-            tabs: tabs.map(function(t) { return { states: t.states.map(withoutSearch), split: t.split, active: t.active }; }),
+            tabs: tabs.map(function(t) { return t.view === "file"
+                ? { states: t.states.map(withoutSearch), split: false, active: 0, file: t.filePath }
+                : { states: t.states.map(withoutSearch), split: t.split, active: t.active }; }),
             current: currentTab,
             width: window.width,
             height: window.height,
             maximized: window.visibility === Window.Maximized,
-            sidebar: sidebar.expanded
+            sidebar: slideShow.playing ? slideShow.sidebarWas : sidebar.expanded
         };
-        core.set_setting("session", JSON.stringify(session));
+        if (window.visible) core.save_session(JSON.stringify(session));
     }
 
     // geometryOnly: started with explicit paths, so open just those.
-    function restoreSession(geometryOnly) {
-        if (core.get_setting("restoreSession") === "false" || nativeBridge.isAdmin)
-            return false;
-        var raw = core.get_setting("session");
+    function restoreSession(geometryOnly, hasPaths) {
+        var raw = core.startup_session(geometryOnly, hasPaths, portalOnly);
         if (!raw)
             return false;
         try {
@@ -1512,8 +1839,13 @@ ApplicationWindow {
                 window.showMaximized();
             sidebar.expanded = s.sidebar === true;
             if (!geometryOnly && s.tabs && s.tabs.length > 0) {
-                tabs = s.tabs.map(function(t) { return { states: t.states || ["", ""], split: !!t.split, active: t.active || 0, title: window.titleFromState(t.states ? t.states[0] : "") }; });
+                tabs = s.tabs.map(function(t) {
+                    if (t.file && nativeBridge.fileExists(t.file))
+                        return window.makeFileTab(t.file, t.states ? t.states[0] : "");
+                    return { states: t.states || ["", ""], split: !!t.split, active: t.active || 0, title: window.titleFromState(t.states ? t.states[0] : "") };
+                });
                 restoreTab(Math.max(0, Math.min(s.current || 0, tabs.length - 1)));
+                if (s.pc) openPc();
                 return true;
             }
         } catch (e) {
@@ -1575,6 +1907,7 @@ ApplicationWindow {
         var dirs = [];
         var picks = {};
         var props = [];
+        var edits = [];
         for (var i = 0; i < paths.length; ++i) {
             var p = paths[i];
             if (p.indexOf("mtp://") === 0) {
@@ -1591,6 +1924,10 @@ ApplicationWindow {
                 props.push(p);
                 continue;
             }
+            if (mode === "edit" && !info.is_dir) {
+                edits.push(p);
+                continue;
+            }
             var dir = (info.is_dir && mode !== "select") ? p : (info.parent || "/");
             if (!picks[dir]) {
                 picks[dir] = [];
@@ -1605,6 +1942,15 @@ ApplicationWindow {
             var d = dirs[j];
             openOrFocusDir(d, picks[d], replaceInitial);
             replaceInitial = false;
+        }
+        for (var k = 0; k < edits.length; ++k) {
+            if (replaceInitial) {
+                tabs = [makeFileTab(edits[k], "")];
+                restoreTab(0);
+                replaceInitial = false;
+            } else {
+                openFileInTab(edits[k]);
+            }
         }
     }
 
@@ -1636,7 +1982,19 @@ ApplicationWindow {
         window.requestActivate();
     }
 
-    onClosing: if (!skipSessionSave) saveSession()
+    onClosing: function(close) {
+        var dirty = window.dirtyFileViews();
+        if (dirty.length > 0 && !window.quitDiscardOk) {
+            close.accepted = false;
+            askUnsaved(dirty, function(ok) {
+                if (!ok) return;
+                window.quitDiscardOk = true;
+                window.close();
+            });
+            return;
+        }
+        if (!skipSessionSave) saveSession();
+    }
 
     Connections {
         target: pane0.engine
@@ -1653,18 +2011,19 @@ ApplicationWindow {
         var pending = nativeBridge.takePendingOpen();
         // Explicit new-window launches with target paths stay single-tab without overwriting the main session.
         skipSessionSave = nativeBridge.newWindowOnly && pending.length > 0;
-        var restored = restoreSession(skipSessionSave);
+        var restored = restoreSession(skipSessionSave, pending.length > 0);
         if (nativeBridge.startupMode === "mini") {
             sidebar.expanded = false;
             viewPrefs.setZoom(1);
         }
         if (pending.length > 0)
-            applyOpenPaths(pending, "", !restored);
+            applyOpenPaths(pending, nativeBridge.startupMode === "edit" ? "edit" : "", !restored);
         globalKeyHandler.forceActiveFocus();
     }
-    Shortcut { sequence: "F4"; enabled: !nativeBridge.isAdmin && !theme.conflictsFor("embeddedTerminal", "F4").length && (window.gridKeyboardReady || terminalLoader.activeFocus); onActivated: window.toggleTerminal() }
+    Shortcut { sequence: "F4"; enabled: window.activeView === "files" && !window.anyModalOpen && !nativeBridge.isAdmin && !theme.conflictsFor("embeddedTerminal", "F4").length && (window.gridKeyboardReady || (terminalLoader.visible && terminalLoader.activeFocus)); onActivated: window.toggleTerminal() }
 
     function toggleTerminal() {
+        if (window.activeView !== "files" || nativeBridge.isAdmin) return;
         if (terminalLoader.visible) {
             terminalLoader.shown = false;
             window.defocusInputs();
@@ -1681,8 +2040,8 @@ ApplicationWindow {
         terminalLoader.active = false;
     }
 
-    Shortcut { sequence: theme.shortcutFor("undo"); enabled: core.can_undo && !window.anyModalOpen && !searchInput.activeFocus; onActivated: core.undo() }
-    Shortcut { sequences: [theme.shortcutFor("redo"), "Ctrl+Y"]; enabled: core.can_redo && !window.anyModalOpen && !searchInput.activeFocus; onActivated: core.redo() }
+    Shortcut { sequence: theme.shortcutFor("undo"); enabled: core.can_undo && !window.anyModalOpen && !searchInput.activeFocus && window.activeView !== "file" && !(terminalLoader.visible && terminalLoader.activeFocus); onActivated: core.undo() }
+    Shortcut { sequences: [theme.shortcutFor("redo"), "Ctrl+Y"]; enabled: core.can_redo && !window.anyModalOpen && !searchInput.activeFocus && window.activeView !== "file" && !(terminalLoader.visible && terminalLoader.activeFocus); onActivated: core.redo() }
     Shortcut { sequence: theme.shortcutFor("copy"); enabled: window.gridKeyboardReady; onActivated: window.copySelection(false) }
     Shortcut { sequence: theme.shortcutFor("cut"); enabled: window.gridKeyboardReady; onActivated: window.copySelection(true) }
     Shortcut { sequence: theme.shortcutFor("paste"); enabled: window.gridKeyboardReady && (engine.location_kind === "dir" || (engine.location_kind === "mtp" && !engine.read_only)); onActivated: window.pasteInto(engine.current_path) }
@@ -1694,8 +2053,8 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("openTerminal"); enabled: engine.location_kind === "dir" && window.gridKeyboardReady; onActivated: core.open_terminal(engine.current_path) }
     Shortcut { sequence: theme.shortcutFor("propertiesAlt"); enabled: window.activeView === "files" && !window.anyModalOpen && !searchInput.activeFocus; onActivated: window.showProperties(window.selectedPaths().length > 0 ? window.selectedPaths() : [engine.current_path]) }
     Shortcut { sequences: [theme.shortcutFor("editPath"), "Alt+D"]; onActivated: window.startEditingPath() }
-    Shortcut { sequence: theme.shortcutFor("search"); onActivated: window.focusSearch() }
-    Shortcut { sequence: theme.shortcutFor("searchEverywhere"); onActivated: { window.showFiles(); window.setSearchScope("home"); searchInput.selectAll(); } }
+    Shortcut { sequence: theme.shortcutFor("search"); enabled: window.activeView !== "file"; onActivated: window.focusSearch() }
+    Shortcut { sequence: theme.shortcutFor("searchEverywhere"); enabled: window.activeView !== "file"; onActivated: { window.showFiles(); window.setSearchScope("home"); searchInput.selectAll(); } }
     Shortcut {
         sequence: theme.shortcutFor("rename")
         enabled: window.gridKeyboardReady && (engine.location_kind !== "mtp" || (!engine.read_only && window.selectedPaths().length === 1))
@@ -1724,12 +2083,12 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("trash"); enabled: window.gridKeyboardReady; onActivated: window.trashSelection() }
     Shortcut { sequence: theme.shortcutFor("deletePermanent"); enabled: window.gridKeyboardReady; onActivated: window.deleteSelection() }
     Shortcut {
-        sequences: [theme.shortcutFor("back"), StandardKey.Back]
+        sequences: window.keysFor("back", ["Back"])
         enabled: !window.anyModalOpen && (engine.can_go_back || window.isAuxView || window.searchActive)
         onActivated: window.goBack()
     }
     Shortcut {
-        sequences: [theme.shortcutFor("forward"), StandardKey.Forward]
+        sequences: window.keysFor("forward", ["Forward"])
         enabled: !window.anyModalOpen && engine.can_go_forward && !window.isAuxView
         onActivated: engine.go_forward()
     }
@@ -1742,7 +2101,7 @@ ApplicationWindow {
             // Letters typed over the files go to the search box, so Backspace
             // has to take them back out rather than leave the folder.
             if (window.searchActive && sequence === "Backspace" && searchInput.text.length > 0) {
-                searchInput.forceActiveFocus();
+                window.focusSearchInput();
                 searchInput.text = searchInput.text.slice(0, -1);
                 window.searchTyped();
             } else {
@@ -1758,10 +2117,73 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("newWindow"); onActivated: core.open_new_window((engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "") }
     Shortcut { sequence: theme.shortcutFor("newFolder"); enabled: !window.anyModalOpen; onActivated: window.startNewFolder() }
     Shortcut { sequence: theme.shortcutFor("toggleSplit"); onActivated: window.toggleSplit() }
+
+    // Two-finger gestures, set up under Settings > Shortcuts.
+    readonly property bool gesturesLive: !anyModalOpen && (activeView === "files" || activeView === "pc" || activeView === "device")
+        && !(quickLook && quickLook.visible && quickLook.pointerInside)
+    GestureRecognizer {
+        id: gestures
+        onSwiped: function(direction) {
+            // A view that scrolls sideways keeps the swipe for itself.
+            if (window.activeView === "files" && window.activePane.scrollsSideways)
+                return;
+            if (theme.gestureSwipe === "history") {
+                if (direction > 0)
+                    window.goBack();
+                else if (engine.can_go_forward && !window.isAuxView)
+                    engine.go_forward();
+            } else if (theme.gestureSwipe === "tabs" && window.tabs.length > 1) {
+                window.switchTab((window.currentTab + window.tabs.length - direction) % window.tabs.length);
+            }
+        }
+        onCircled: function(clockwise) { window.runGestureAction(clockwise ? theme.gestureCircle : theme.gestureCircleBack); }
+        onShaken: window.runGestureAction(theme.gestureShake)
+    }
+    function runGestureAction(action) {
+        var inFolder = activeView === "files";
+        if (action === "reload")
+            refreshCurrentView();
+        else if (action === "new_tab")
+            newTab("");
+        else if (action === "close_tab")
+            closeTab(currentTab);
+        else if (!inFolder)
+            return;
+        else if (action === "parent")
+            engine.navigate_up();
+        else if (action === "hidden")
+            engine.toggle_show_hidden();
+        else if (action === "view_toggle")
+            viewPrefs.toggleView();
+        else if (action === "search")
+            focusSearch();
+        else if (action === "split")
+            toggleSplit();
+        else if (action === "new_folder" && engine.location_kind === "dir")
+            openLazy(inputModalLoader, "showNewFolder", []);
+    }
+    // Stands in for a lifted finger when the platform sends no end phase.
+    Timer { id: gestureIdle; interval: 200; onTriggered: gestures.end() }
+    Connections {
+        target: nativeBridge
+        function onTouchpadScroll(dx, dy, phase) {
+            if (!window.gesturesLive || phase === Qt.ScrollMomentum)
+                return;
+            if (phase === Qt.ScrollBegin)
+                gestures.begin();
+            if (phase === Qt.ScrollEnd) {
+                gestureIdle.stop();
+                gestures.end();
+                return;
+            }
+            gestures.feed(dx, dy);
+            gestureIdle.restart();
+        }
+    }
     Shortcut { sequence: theme.shortcutFor("toggleSidebar"); onActivated: sidebar.expanded = !sidebar.expanded }
-    Shortcut { sequences: [theme.shortcutFor("zoomIn"), "Ctrl++", StandardKey.ZoomIn]; onActivated: viewPrefs.zoom(1) }
-    Shortcut { sequences: [theme.shortcutFor("zoomOut"), StandardKey.ZoomOut]; onActivated: viewPrefs.zoom(-1) }
-    Shortcut { sequence: theme.shortcutFor("zoomReset"); onActivated: viewPrefs.setZoom(2) }
+    Shortcut { sequences: window.keysFor("zoomIn", ["Ctrl++"]); enabled: window.activeView !== "file"; onActivated: quickLook && quickLook.visible && quickLook.zoomable ? quickLook.zoomBy(1.25) : viewPrefs.zoom(1) }
+    Shortcut { sequences: window.keysFor("zoomOut", ["Ctrl+-"]); enabled: window.activeView !== "file"; onActivated: quickLook && quickLook.visible && quickLook.zoomable ? quickLook.zoomBy(0.8) : viewPrefs.zoom(-1) }
+    Shortcut { sequence: theme.shortcutFor("zoomReset"); enabled: window.activeView !== "file"; onActivated: quickLook && quickLook.visible && quickLook.zoomable ? quickLook.resetZoom() : viewPrefs.setZoom(2) }
     Shortcut { sequence: theme.shortcutFor("viewGrid"); onActivated: viewPrefs.setView("grid") }
     Shortcut { sequence: theme.shortcutFor("viewList"); onActivated: viewPrefs.setView("list") }
     Shortcut { sequence: theme.shortcutFor("viewBookshelf"); onActivated: viewPrefs.setView("bookshelf") }
@@ -1802,15 +2224,20 @@ ApplicationWindow {
         if ((core.get_setting("seenUpdateNotes") || "") === version)
             return;
         core.set_setting("seenUpdateNotes", version);
-        var remote = status.remote || "";
-        var url = remote.length === 0 ? "" : "https://github.com/m-uvex/loaf-fm/releases/tag/"
-            + (status.channel === "nightly" ? "nightly" : remote);
+        var url = status.notes_url || "";
         openLazy(updateNotesLoader, "showFor", [version, notes, url]);
     }
     property string lastUpdateState: ""
     Timer { interval: 15000; running: true; onTriggered: window.checkForUpdates() }
     Timer { interval: 6 * 60 * 60 * 1000; running: true; repeat: true; onTriggered: window.checkForUpdates() }
-    Timer { interval: 3000; running: true; onTriggered: window.maybeShowUpdateNotes() }
+    Timer {
+        interval: 3000; running: true; repeat: true
+        onTriggered: {
+            window.maybeShowUpdateNotes();
+            // Notes for this version may still be on their way.
+            if (JSON.parse(core.update_status_json() || "{}").notes_state !== "loading") stop();
+        }
+    }
     Timer {
         interval: 5000
         running: true
@@ -1901,7 +2328,7 @@ ApplicationWindow {
                 window.startEditingPath(event.text === "/" ? "/" : "~/");
                 event.accepted = true;
             } else if (event.text.length > 0 && event.text.charCodeAt(0) > 32 && event.key !== Qt.Key_Delete) {
-                searchInput.forceActiveFocus();
+                window.focusSearchInput();
                 searchInput.text += event.text;
                 searchInput.cursorPosition = searchInput.text.length;
                 window.searchTyped();
@@ -2041,27 +2468,10 @@ ApplicationWindow {
     }
 
 
-    // Decorative background blobs (skipped in low-power mode, when background is translucent, or when disabled).
-    Item {
-        anchors.fill: parent
-        visible: !theme.lowPower && theme.showBackgroundShapes && theme.effectiveBackgroundOpacity >= 0.98
-        Rectangle {
-            width: 420; height: 220; radius: theme.pillRadius(width, height); x: -40; y: -50
-            color: theme.primaryContainer
-            opacity: theme.isDark ? 0.22 : 0.35
-        }
-        Rectangle {
-            width: 380; height: 380; radius: theme.scaledRadius(190)
-            x: parent.width - 280; y: parent.height - 300
-            color: theme.secondaryContainer
-            opacity: theme.isDark ? 0.18 : 0.28
-        }
-    }
-
     // The settings tab is part of the URL: settings://behavior and friends.
     // Order matches the `index` ids in SettingsView.mainTabsModel.
     readonly property var settingsSlugs: ["appearance", "text", "files", "behavior", "apps",
-        "accessibility", "network", "share", "shortcuts", "experimental", "about", "sync"]
+        "accessibility", "network", "share", "shortcuts", "experimental", "about", "sync", "devoptions"]
 
     // A folder the Sync settings page should offer to add, set from
     // "Sync with Syncthing…" and taken (cleared) by the page.
@@ -2077,7 +2487,8 @@ ApplicationWindow {
     function settingsTabName() {
         var names = [qsTr("Appearance"), qsTr("Text & Language"), qsTr("Files & Views"), qsTr("Behavior"),
                      qsTr("Default Apps"), qsTr("Accessibility"), qsTr("Network"), qsTr("Share"),
-                     qsTr("Shortcuts"), qsTr("Experimental"), qsTr("About Loaf")];
+                     qsTr("Shortcuts"), qsTr("Experimental"), qsTr("About Loaf"), qsTr("Sync"),
+                     qsTr("Dev Options")];
         return names[window.settingsTab] || names[0];
     }
 
@@ -2166,15 +2577,18 @@ ApplicationWindow {
         anchors.fill: parent
         spacing: 10
         z: 1
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.topMargin: 14
             Layout.leftMargin: 20
             Layout.rightMargin: 20
-            spacing: window.width < 760 ? 8 : 10
+            columnSpacing: window.width < 760 ? 8 : 10
+            rows: 1
 
             Rectangle {
+                Layout.row: 0
+                Layout.column: 0
                 id: adminBadge
                 visible: nativeBridge.isAdmin
                 Layout.preferredWidth: adminRow.implicitWidth + 24
@@ -2189,107 +2603,85 @@ ApplicationWindow {
                     Text { text: qsTr("Admin"); color: theme.danger; font.pixelSize: theme.fs(14); font.bold: true }
                 }
             }
-            Rectangle {
-                id: navChip
-                Layout.preferredHeight: 42
-                radius: theme.pillRadius(width, height)
-                color: theme.backdropSurface(theme.surfaceContainer)
-                // Ruleset: every floating pill carries a 1px outlineVariant
-                // border at rest; focus/active upgrades to 2px primary.
-                border.width: 1
-                border.color: theme.outlineAlpha(theme.outlineVariant)
-                Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                readonly property bool canBack: engine.can_go_back || window.isAuxView || window.searchActive
-                readonly property bool canForward: engine.can_go_forward && !window.isAuxView
-                readonly property bool showBack: theme.toolbarOperations !== "hidden"
-                readonly property bool showForward: theme.toolbarOperations === "always"
-                    || (theme.toolbarOperations === "auto" && canForward)
-                readonly property bool showRefresh: window.activeView !== "settings"
-                readonly property int actionCount: (showBack ? 1 : 0) + (showForward ? 1 : 0) + (showRefresh ? 1 : 0)
-                visible: actionCount > 0
-                Layout.preferredWidth: actionCount === 1 ? 44 : (36 * actionCount + 10)
-                Layout.minimumWidth: Layout.preferredWidth
-                opacity: (canBack || canForward || showRefresh) ? 1.0 : 0.45
+            Repeater {
+                model: window.topBarLayout.pills
+                delegate: Rectangle {
+                    id: pill
+                    required property var modelData
+                    readonly property bool canBack: engine.can_go_back || window.isAuxView || window.searchActive
+                    readonly property bool canForward: engine.can_go_forward && !window.isAuxView
+                    readonly property bool showForward: modelData.buttons.indexOf("nav") >= 0
+                        && (theme.toolbarOperations === "always"
+                            || (theme.toolbarOperations === "auto" && canForward))
+                    readonly property bool showRefresh: window.activeView !== "settings"
+                    readonly property int actionCount: modelData.buttons.length + (showForward ? 1 : 0)
+                        - (!showRefresh && modelData.buttons.indexOf("refresh") >= 0 ? 1 : 0)
+                    Layout.row: 0
+                    Layout.column: modelData.column
+                    visible: actionCount > 0
+                    Layout.preferredHeight: 42
+                    Layout.preferredWidth: actionCount === 1 ? 44 : (36 * actionCount + 10)
+                    Layout.minimumWidth: Layout.preferredWidth
+                    radius: theme.pillRadius(width, height)
+                    color: theme.backdropSurface(theme.surfaceContainer)
+                    // Ruleset: every floating pill carries a 1px outlineVariant
+                    // border at rest; focus/active upgrades to 2px primary.
+                    border.width: 1
+                    border.color: theme.outlineAlpha(theme.outlineVariant)
+                    opacity: (modelData.buttons.join() !== "nav" || canBack || canForward) ? 1.0 : 0.45
+                    Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
 
-                RowLayout {
-                    anchors.centerIn: parent
-                    spacing: 2
-                    TopIconButton {
-                        visible: navChip.showBack
-                        iconName: "caret-left"
-                        systemIcon: "go-previous-symbolic"
-                        enabled: navChip.canBack
-                        accessibleName: qsTr("Back")
-                        onClicked: window.goBack()
-                    }
-                    TopIconButton {
-                        visible: navChip.showForward
-                        enabled: navChip.canForward
-                        iconName: "caret-right"
-                        systemIcon: "go-next-symbolic"
-                        accessibleName: qsTr("Forward")
-                        onClicked: engine.go_forward()
-                    }
-                    TopIconButton {
-                        id: refreshToolbarButton
-                        visible: navChip.showRefresh
-                        iconName: "arrow-clockwise"
-                        systemIcon: "view-refresh-symbolic"
-                        accessibleName: qsTr("Refresh")
-                        activeFocusOnTab: true
-                        Keys.onSpacePressed: clicked()
-                        Keys.onReturnPressed: clicked()
-                        Keys.onEnterPressed: clicked()
-                        onClicked: window.refreshCurrentView()
-                    }
-                }
-            }
-
-            Rectangle {
-                id: windowTabsChip
-                visible: theme.showNewTabButton || theme.showNewWindowButton
-                Layout.preferredHeight: 42
-                Layout.preferredWidth: (theme.showNewTabButton && theme.showNewWindowButton) ? 82 : 44
-                Layout.minimumWidth: Layout.preferredWidth
-                radius: theme.pillRadius(width, height)
-                color: theme.backdropSurface(theme.surfaceContainer)
-                border.width: 1
-                border.color: theme.outlineAlpha(theme.outlineVariant)
-                Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-
-                RowLayout {
-                    anchors.centerIn: parent
-                    spacing: 2
-                    TopIconButton {
-                        id: newTabToolbarButton
-                        visible: theme.showNewTabButton
-                        iconName: "tabs"
-                        systemIcon: "tab-new-symbolic"
-                        accessibleName: qsTr("New tab (Ctrl+T)")
-                        activeFocusOnTab: true
-                        Keys.onSpacePressed: clicked()
-                        Keys.onReturnPressed: clicked()
-                        Keys.onEnterPressed: clicked()
-                        onClicked: window.newTab((engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "")
-                    }
-                    TopIconButton {
-                        id: newWindowToolbarButton
-                        visible: theme.showNewWindowButton
-                        iconName: "app-window"
-                        systemIcon: "window-new-symbolic"
-                        accessibleName: qsTr("New window (Ctrl+N)")
-                        activeFocusOnTab: true
-                        Keys.onSpacePressed: clicked()
-                        Keys.onReturnPressed: clicked()
-                        Keys.onEnterPressed: clicked()
-                        onClicked: core.open_new_window((engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "")
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 2
+                        Repeater {
+                            model: pill.modelData.buttons
+                            delegate: RowLayout {
+                                id: slot
+                                required property string modelData
+                                readonly property bool history: modelData === "nav"
+                                spacing: 2
+                                visible: modelData !== "refresh" || pill.showRefresh
+                                TopIconButton {
+                                    // Back and forward leave the file grid its keys.
+                                    property bool topBarButton: !slot.history
+                                    iconName: ({ nav: "caret-left", refresh: "arrow-clockwise", newTab: "tabs", newWindow: "app-window" })[slot.modelData]
+                                    systemIcon: ({ nav: "go-previous-symbolic", refresh: "view-refresh-symbolic", newTab: "tab-new-symbolic", newWindow: "window-new-symbolic" })[slot.modelData]
+                                    accessibleName: ({ nav: qsTr("Back"), refresh: qsTr("Refresh"), newTab: qsTr("New tab (Ctrl+T)"), newWindow: qsTr("New window (Ctrl+N)") })[slot.modelData]
+                                    enabled: !slot.history || pill.canBack
+                                    activeFocusOnTab: !slot.history
+                                    Keys.onSpacePressed: clicked()
+                                    Keys.onReturnPressed: clicked()
+                                    Keys.onEnterPressed: clicked()
+                                    onClicked: window.topBarAction(slot.modelData)
+                                }
+                                TopIconButton {
+                                    visible: slot.history && pill.showForward
+                                    enabled: pill.canForward
+                                    iconName: "caret-right"
+                                    systemIcon: "go-next-symbolic"
+                                    accessibleName: qsTr("Forward")
+                                    onClicked: engine.go_forward()
+                                }
+                            }
+                        }
                     }
                 }
             }
 
             // Path bar: breadcrumbs, or a text field (Ctrl+L) with Tab completion.
+            // Keeps the other parts in place while the path bar is hidden.
+            Item {
+                visible: !window.pathBarShown
+                Layout.row: 0
+                Layout.column: window.topBarLayout.columns.pathBar
+                Layout.fillWidth: true
+            }
             Rectangle {
                 id: pathBar
+                visible: window.pathBarShown
+                Layout.row: 0
+                Layout.column: window.topBarLayout.columns.pathBar
                 Layout.fillWidth: true
                 Layout.minimumWidth: 140
                 Layout.preferredHeight: 42
@@ -2328,7 +2720,7 @@ ApplicationWindow {
 
                     LoafIcon {
                         name: window.activeView === "pc"
-                            ? (core.device_type === "laptop" ? "laptop" : "desktop")
+                            ? core.pc_icon
                             : window.activeView === "device" ? (window.pageDevice.icon || "device-mobile")
                             : (window.activeView === "settings"
                                 ? "gear"
@@ -2531,6 +2923,12 @@ ApplicationWindow {
                             readonly property bool dropHover: crumbDrop.containsDrag && crumbDrop.path === crumbDelegate.modelData.path
                             Accessible.role: Accessible.Button
                             Accessible.name: crumbDelegate.modelData.name
+                            Accessible.onPressAction: {
+                                if (chip.isCurrent && !window.searchActive)
+                                    window.startEditingPath();
+                                else
+                                    engine.set_path(crumbDelegate.modelData.path);
+                            }
 
                             Rectangle {
                                 anchors.fill: parent
@@ -2709,8 +3107,14 @@ ApplicationWindow {
                             LoafIcon {
                                 visible: window.activeView === "pc" || window.activeView === "device"
                                 name: window.activeView === "device" ? (window.pageDevice.icon || "device-mobile")
-                                    : core.device_type === "laptop" ? "laptop" : "desktop"
+                                    : core.pc_icon
                                 size: 15
+                                color: theme.secondaryContainerFg
+                            }
+                            FileIcon {
+                                visible: window.activeView === "file"
+                                path: visible && window.tabs[window.currentTab] ? (window.tabs[window.currentTab].filePath || "") : ""
+                                size: 16
                                 color: theme.secondaryContainerFg
                             }
                             Text {
@@ -2719,6 +3123,7 @@ ApplicationWindow {
                                 text: window.activeView === "pc"
                                     ? (core.pc_name || core.hostname || qsTr("This PC"))
                                     : window.activeView === "device" ? window.deviceTitle
+                                    : window.activeView === "file" ? window.currentFileTitle()
                                     : window.settingsTabName()
                                 color: theme.secondaryContainerFg
                                 font.pixelSize: theme.fs(12)
@@ -2734,6 +3139,9 @@ ApplicationWindow {
             // this folder or the whole home folder in the background.
             Rectangle {
                 id: searchBar
+                visible: window.searchBarShown
+                Layout.row: 0
+                Layout.column: window.topBarLayout.columns.search
                 Layout.fillWidth: true
                 Layout.preferredHeight: 42
                 Layout.preferredWidth: (searchInput.activeFocus || engine.is_searching_everywhere)
@@ -2772,6 +3180,7 @@ ApplicationWindow {
                         verticalAlignment: TextInput.AlignVCenter
                         Accessible.role: Accessible.EditableText
                         Accessible.name: qsTr("Search")
+                        onActiveFocusChanged: if (!activeFocus) Qt.callLater(window.releaseSearchBar)
 
                         Text {
                             text: window.activeView === "settings" ? qsTr("Search settings…")
@@ -2923,154 +3332,97 @@ ApplicationWindow {
             Rectangle {
                 id: viewBtnGroup
                 visible: window.activeView === "files"
+                Layout.row: 0
+                Layout.column: window.topBarLayout.columns.view
                 Layout.preferredHeight: 42
-                Layout.preferredWidth: 42 + 1 + viewTextRow.implicitWidth + 20
-                Layout.minimumWidth: 42 + 1 + viewTextRow.implicitWidth + 20
+                Layout.preferredWidth: viewBtnRow.implicitWidth + 8
+                Layout.minimumWidth: Layout.preferredWidth
                 radius: theme.pillRadius(width, height)
                 color: theme.backdropSurface(theme.surfaceContainer)
-                readonly property bool ringed: nativeBridge.keyboardNav && (viewIconBtn.activeFocus || viewTextView.activeFocus)
-                border.width: ringed ? 2 : 1
-                border.color: ringed
-                    ? theme.primary
-                    : theme.outlineAlpha(theme.outlineVariant)
-                clip: true
+                border.width: 1
+                border.color: theme.outlineAlpha(theme.outlineVariant)
 
                 RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    spacing: 0
+                    id: viewBtnRow
+                    anchors.centerIn: parent
+                    spacing: 2
 
-                    Rectangle {
-                        id: viewIconBtn
-                        Layout.fillHeight: true
-                        Layout.preferredWidth: 42
-                        Layout.minimumWidth: 42
-                        color: "transparent"
+                    TopIconButton {
+                        iconName: engine.view_mode === "list" ? "list" : (engine.view_mode === "bookshelf" ? "books" : "squares-four")
+                        accessibleName: qsTr("Toggle view mode")
                         activeFocusOnTab: true
-                        Accessible.role: Accessible.Button
-                        Accessible.name: qsTr("Toggle view mode")
-                        Accessible.onPressAction: viewIconBtn.toggleView()
-                        Keys.onReturnPressed: viewIconBtn.toggleView()
-                        Keys.onEnterPressed: viewIconBtn.toggleView()
-                        Keys.onSpacePressed: function(event) { viewIconBtn.toggleView(); event.accepted = true; }
-
-                        function toggleView() {
-                            viewPrefs.toggleView();
-                        }
-
-                        SideRoundedRect {
-                            anchors.fill: parent
-                            leftRadius: theme.pillRadius(width, height)
-                            rightRadius: Math.min(height / 2, theme.radiusS)
-                            color: viewIconArea.containsMouse || viewIconArea.pressed
-                                ? theme.secondaryContainer
-                                : "transparent"
-                        }
-
-                        LoafIcon {
-                            anchors.centerIn: parent
-                            name: engine.view_mode === "list" ? "list" : (engine.view_mode === "bookshelf" ? "books" : "squares-four")
-                            size: 16
-                            color: viewIconArea.containsMouse || viewIconArea.pressed
-                                ? theme.secondaryContainerFg
-                                : theme.primary
-                        }
-
-                        MouseArea {
-                            id: viewIconArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onEntered: if (typeof tooltip !== "undefined") tooltip.show(viewIconBtn, viewIconBtn.accessibleName)
-                            onExited: if (typeof tooltip !== "undefined") tooltip.hide(viewIconBtn)
-                            onClicked: viewIconBtn.toggleView()
-                        }
+                        Keys.onSpacePressed: clicked()
+                        Keys.onReturnPressed: clicked()
+                        Keys.onEnterPressed: clicked()
+                        onClicked: viewPrefs.toggleView()
                     }
-
-                    Rectangle {
-                        id: viewSeam
-                        Layout.fillHeight: true
-                        Layout.preferredWidth: 1
-                        color: theme.outlineAlpha(theme.outlineVariant)
-                    }
-
-                    Rectangle {
+                    LoafButton {
                         id: viewTextView
-                        Layout.fillHeight: true
-                        Layout.preferredWidth: viewTextRow.implicitWidth + 20
-                        Layout.minimumWidth: viewTextRow.implicitWidth + 20
-                        color: "transparent"
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.Button
-                        Accessible.name: qsTr("View options")
-                        Accessible.onPressAction: viewTextView.toggleMenu()
-                        Keys.onReturnPressed: viewTextView.toggleMenu()
-                        Keys.onEnterPressed: viewTextView.toggleMenu()
-                        Keys.onSpacePressed: function(event) { viewTextView.toggleMenu(); event.accepted = true; }
-
                         readonly property bool viewMenuOpen: !!(viewMenuLoader.item && viewMenuLoader.item.visible)
-
-                        function toggleMenu() {
+                        text: window.width >= 900 ? qsTr("View") : ""
+                        icon: window.width >= 900 ? "" : "sliders-horizontal"
+                        variant: viewMenuOpen ? "tonal" : "text"
+                        accessibleName: qsTr("View options")
+                        onClicked: {
                             if (viewMenuOpen)
                                 viewMenuLoader.item.close();
                             else
                                 window.openLazy(viewMenuLoader, "openViewMenu", []);
                         }
-
-                        SideRoundedRect {
-                            anchors.fill: parent
-                            leftRadius: Math.min(height / 2, theme.radiusS)
-                            rightRadius: theme.pillRadius(width, height)
-                            color: viewTextArea.containsMouse || viewTextArea.pressed || viewTextView.viewMenuOpen
-                                ? theme.secondaryContainer
-                                : "transparent"
-                        }
-
-                        RowLayout {
-                            id: viewTextRow
-                            anchors.centerIn: parent
-                            spacing: 6
-                            Text {
-                                visible: window.width >= 900
-                                text: qsTr("View")
-                                font.pixelSize: theme.fs(12)
-                                font.bold: true
-                                color: viewTextArea.containsMouse || viewTextArea.pressed || viewTextView.viewMenuOpen
-                                    ? theme.secondaryContainerFg
-                                    : theme.textMain
-                            }
-                            LoafIcon {
-                                name: "caret-down"
-                                size: 11
-                                color: viewTextArea.containsMouse || viewTextArea.pressed || viewTextView.viewMenuOpen
-                                    ? theme.secondaryContainerFg
-                                    : theme.outline
-                                rotation: viewTextView.viewMenuOpen ? 180 : 0
-                                Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: 160 } }
-                            }
-                        }
-
-                        MouseArea {
-                            id: viewTextArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onEntered: if (typeof tooltip !== "undefined") tooltip.show(viewTextView, viewTextView.accessibleName)
-                            onExited: if (typeof tooltip !== "undefined") tooltip.hide(viewTextView)
-                            onClicked: viewTextView.toggleMenu()
-                        }
                     }
                 }
             }
-            TopIconButton {
-                id: notificationsButton
-                iconName: "bell"
-                accessibleName: qsTr("Notifications")
-                visible: window.notifications.length > 0
-                onClicked: notificationPopup.open()
+            Rectangle {
+                id: notificationsChip
+                visible: theme.notificationsButton === "always"
+                    || (theme.notificationsButton !== "off" && notificationLog.count > 0)
+                Layout.row: 0
+                Layout.column: window.topBarLayout.columns.notifications
+                Layout.preferredHeight: 42
+                Layout.preferredWidth: 44
+                Layout.minimumWidth: 44
+                radius: theme.pillRadius(width, height)
+                color: theme.backdropSurface(theme.surfaceContainer)
+                border.width: 1
+                border.color: theme.outlineAlpha(theme.outlineVariant)
+
+                TopIconButton {
+                    id: notificationsButton
+                    anchors.centerIn: parent
+                    iconName: "bell"
+                    systemIcon: "preferences-system-notifications-symbolic"
+                    accessibleName: qsTr("Notifications")
+                    activeFocusOnTab: true
+                    Keys.onSpacePressed: clicked()
+                    Keys.onReturnPressed: clicked()
+                    Keys.onEnterPressed: clicked()
+                    onClicked: notificationPopup.toggle(notificationsChip)
+                }
+                Rectangle {
+                    x: parent.width / 2 + 3
+                    y: 6
+                    width: Math.max(16, unseenCount.implicitWidth + 8)
+                    height: 16
+                    radius: 8
+                    color: theme.danger
+                    scale: window.unseenNotifications > 0 ? 1 : 0
+                    visible: scale > 0
+                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Text {
+                        id: unseenCount
+                        anchors.centerIn: parent
+                        text: Math.max(1, window.unseenNotifications)
+                        color: theme.surface
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fs(10)
+                        font.weight: Font.Bold
+                    }
+                }
             }
             Rectangle {
                 id: mainEmptyTrashChip
+                Layout.row: 0
+                Layout.column: 99
                 visible: window.activeView === "files" && engine.location_kind === "trash" && engine.item_count > 0
                 Layout.preferredHeight: 42
                 Layout.preferredWidth: emptyTrashRow.implicitWidth + 24
@@ -3111,6 +3463,12 @@ ApplicationWindow {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
+                    Accessible.role: Accessible.Button
+                    Accessible.name: window.emptyTrashArmed ? qsTr("Click again to confirm") : qsTr("Empty Trash")
+                    Accessible.onPressAction: window.confirmEmptyTrash(true)
+                    onEntered: if (window.width < 900 && typeof tooltip !== "undefined")
+                        tooltip.show(emptyTrashMouse, window.emptyTrashArmed ? qsTr("Click again to confirm") : qsTr("Empty Trash"))
+                    onExited: if (typeof tooltip !== "undefined") tooltip.hide(emptyTrashMouse)
                     onClicked: window.confirmEmptyTrash(true)
                 }
             }
@@ -3234,13 +3592,18 @@ ApplicationWindow {
                 // Tab strip sits to the right of the sidebar, moving only mainStage down!
                 ListView {
                     id: tabStrip
-                    visible: window.tabs.length > 1
+                    readonly property bool wanted: window.tabs.length > 1 && !slideShow.running
+                    visible: wanted || Layout.preferredHeight > 0.5
+                    opacity: wanted ? 1 : 0
+                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180 } }
                     Layout.fillWidth: true
-                    Layout.preferredHeight: visible ? 36 : 0
+                    Layout.preferredHeight: wanted ? 36 : 0
+                    Behavior on Layout.preferredHeight { enabled: theme.animate; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                     orientation: ListView.Horizontal
                     spacing: 8
                     clip: true
-                    model: window.tabs.length
+                    model: tabKeys
+                    Component.onCompleted: window.syncTabKeys()
                     Accessible.role: Accessible.PageTabList
                     // The native wheel filter scrolls this strip; pointer drags reorder tabs.
                     interactive: false
@@ -3303,11 +3666,18 @@ ApplicationWindow {
                         return 0;
                     }
                     function finishReorder() {
+                        var to = -1;
                         if (reordering && pointerY >= -12 && pointerY <= height + 12) {
-                            var to = insertionIndex > pressedTab ? insertionIndex - 1 : insertionIndex;
+                            to = insertionIndex > pressedTab ? insertionIndex - 1 : insertionIndex;
                             window.moveTab(pressedTab, to);
                         }
                         cancelReorder();
+                        // The strip follows the tabs around the moved one, which
+                        // can leave the dropped tab itself out of view.
+                        if (to >= 0) {
+                            forceLayout();
+                            positionViewAtIndex(to, ListView.Contain);
+                        }
                     }
                     // Keep itemAtIndex lookups in JS; Qt 6.4 qmlcachegen miscompiles QQuickItem* QVariant bindings.
                     function insertionEdge() {
@@ -3349,42 +3719,88 @@ ApplicationWindow {
                         x: visible ? Math.max(0, Math.min(tabStrip.width - width, tabStrip.insertionEdge() - tabStrip.contentX)) : 0
                     }
 
+                    // One highlight that travels to the open tab, stretching to
+                    // its width, instead of each tab lighting up on its own.
+                    property Item currentDelegate: null
+                    Rectangle {
+                        id: tabHighlight
+                        parent: tabStrip.contentItem
+                        readonly property Item target: tabStrip.currentDelegate
+                        property bool settled: false
+                        visible: target !== null
+                        z: -1
+                        x: target ? target.x + target.shift : 0
+                        width: target ? target.width : 0
+                        height: 34
+                        radius: theme.pillRadius(width, height)
+                        color: theme.backdropSurface(theme.secondaryContainer)
+                        border.width: 1
+                        border.color: theme.primary
+                        onTargetChanged: if (target && !settled) Qt.callLater(function() { tabHighlight.settled = true; })
+                        Behavior on x { enabled: theme.animate && tabHighlight.settled && !tabStrip.reordering; SpringAnimation { spring: theme.springFast; damping: 0.36; epsilon: 0.25 } }
+                        Behavior on width { enabled: theme.animate && tabHighlight.settled && !tabStrip.reordering; SpringAnimation { spring: theme.springFast; damping: 0.4; epsilon: 0.25 } }
+                    }
+
                     add: Transition {
                         enabled: theme.animate
-                        ParallelAnimation {
-                            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 200 }
-                            NumberAnimation { property: "scale"; from: 0.7; to: 1.0; duration: 220; easing.type: Easing.OutBack }
-                        }
+                        NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 200 }
+                        NumberAnimation { property: "scale"; from: 0.6; to: 1.0; duration: 320; easing.type: Easing.OutBack }
                     }
+                    remove: Transition {
+                        enabled: theme.animate
+                        NumberAnimation { property: "opacity"; to: 0.0; duration: 140 }
+                        NumberAnimation { property: "scale"; to: 0.6; duration: 180; easing.type: Easing.InCubic }
+                    }
+                    // Also settles tabs that were still opening when they got moved.
                     displaced: Transition {
                         enabled: theme.animate
-                        NumberAnimation { properties: "x,y"; duration: 200; easing.type: Easing.OutCubic }
+                        NumberAnimation { properties: "x,y"; duration: 320; easing.type: Easing.OutQuint }
+                        NumberAnimation { properties: "opacity,scale"; to: 1.0; duration: 160 }
                     }
 
                     delegate: Rectangle {
                         id: tabDelegate
                         required property int index
+                        required property int uid
+                        // Kept while the tab fades out, after it left the list.
+                        property var tab: null
+                        Binding on tab { value: window.tabByUid(tabDelegate.uid); when: window.tabByUid(tabDelegate.uid) !== null; restoreMode: Binding.RestoreNone }
+                        readonly property bool closing: window.tabByUid(uid) === null
+                        readonly property real shift: slide.x
+                        onCurrentChanged: if (current) tabStrip.currentDelegate = tabDelegate
+                        Component.onCompleted: if (current) tabStrip.currentDelegate = tabDelegate
+                        Component.onDestruction: if (tabStrip.currentDelegate === tabDelegate) tabStrip.currentDelegate = null
                         readonly property bool visualDragSource: tabStrip.visualReorder && tabStrip.pressedTab === index
                         opacity: tabStrip.reordering && !tabStrip.visualReorder && tabStrip.pressedTab === index ? 0.55 : 1
                         z: visualDragSource ? 2 : 0
                         transform: Translate {
+                            id: slide
                             x: tabStrip.dragOffset(tabDelegate.index, tabDelegate.x, tabDelegate.width)
                             Behavior on x {
                                 enabled: theme.animate && tabStrip.visualReorder && !tabDelegate.visualDragSource
                                 NumberAnimation { duration: theme.durationFast; easing.type: Easing.OutCubic }
                             }
                         }
-                        readonly property bool current: index === window.currentTab
-                        readonly property bool isSplit: current ? window.splitView
-                            : !!(window.tabs[index] && window.tabs[index].split)
+                        readonly property bool current: !closing && index === window.currentTab
+                        readonly property bool isSplit: view !== "file" && (current ? window.splitView
+                            : !!(tab && tab.split))
+                        readonly property bool hovered: !tabStrip.reordering
+                            && (tabMouse.containsMouse || leadClose.hovered || trailClose.hovered)
+                        Accessible.role: Accessible.Button
+                        Accessible.name: leftName + (isSplit ? " / " + rightName : "")
+                        Accessible.onPressAction: window.switchTab(tabDelegate.index)
 
+                        readonly property string view: current ? window.activeView : (tab ? tab.view || "files" : "files")
                         readonly property string leftName: current
-                            ? (window.activeView === "settings" ? qsTr("Settings") : (window.activeView === "pc" ? (core.pc_name || core.hostname || qsTr("This PC")) : window.activeView === "device" ? window.deviceTitle : pane0.engine.current_dir_name))
-                            : (window.tabs[index] && window.tabs[index].view === "pc"
+                            ? (window.activeView === "settings" ? qsTr("Settings") : (window.activeView === "pc" ? (core.pc_name || core.hostname || qsTr("This PC"))
+                                : window.activeView === "device" ? window.deviceTitle : (window.activeView === "file" ? window.currentFileTitle() + (window.isFileTabDirty(index) ? " •" : "") : pane0.engine.current_dir_name)))
+                            : (tab && tab.view === "file")
+                                ? (tab.title + (!closing && window.isFileTabDirty(index) ? " •" : ""))
+                            : (tab && tab.view === "pc"
                                 ? (core.pc_name || core.hostname || qsTr("This PC"))
-                                : (window.tabs[index] ? (window.tabs[index].title || qsTr("Tab")) : ""))
-                        readonly property string rightName: current ? (pane1Loader.item ? pane1Loader.item.engine.current_dir_name : (window.tabs[index] ? window.tabs[index].rightTitle || qsTr("Split") : qsTr("Split")))
-                            : (window.tabs[index] ? (window.tabs[index].rightTitle || qsTr("Split")) : qsTr("Split"))
+                                : (tab ? (tab.title || qsTr("Tab")) : ""))
+                        readonly property string rightName: current ? (pane1Loader.item ? pane1Loader.item.engine.current_dir_name : (tab ? tab.rightTitle || qsTr("Split") : qsTr("Split")))
+                            : (tab ? (tab.rightTitle || qsTr("Split")) : qsTr("Split"))
 
                         TextMetrics {
                             id: tabLeftMetrics
@@ -3401,11 +3817,11 @@ ApplicationWindow {
                             : Math.min(240, Math.max(120, tabLeftMetrics.advanceWidth + 84))
                         height: 34
                         radius: theme.pillRadius(width, height)
-                        border.width: 1
-                        border.color: (current || visualDragSource) ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
+                        border.width: current ? 0 : 1
+                        border.color: visualDragSource ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
                         Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
                         color: visualDragSource ? (current ? theme.secondaryContainer : theme.surfaceContainerHigh)
-                            : (current ? theme.backdropSurface(theme.secondaryContainer) : (tabMouse.containsMouse ? theme.hoverOverlay : theme.backdropSurface(theme.surfaceContainer)))
+                            : (current ? "transparent" : (tabMouse.containsMouse ? theme.hoverOverlay : theme.backdropSurface(theme.surfaceContainer)))
                         Behavior on width { enabled: theme.animate && !tabStrip.reordering; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                         Behavior on color { enabled: theme.animate && !tabStrip.reordering; ColorAnimation { duration: theme.durationFast } }
 
@@ -3435,6 +3851,10 @@ ApplicationWindow {
                                 if (m.button === Qt.LeftButton) tabStrip.finishReorder();
                             }
                             onCanceled: { suppressClick = true; tabStrip.cancelReorder(); }
+                            onDoubleClicked: function(m) {
+                                if (m.button === Qt.LeftButton && !suppressClick)
+                                    window.duplicateTab(tabDelegate.index);
+                            }
                             onClicked: function(m) {
                                 if (suppressClick) return;
                                 if (m.button === Qt.MiddleButton) {
@@ -3482,15 +3902,48 @@ ApplicationWindow {
                             anchors.rightMargin: 6
                             spacing: 6
 
+                            // The icon turns into the close button under the mouse.
+                            // The open tab has its own at the other end.
+                            Item {
+                                id: lead
+                                implicitWidth: 16
+                                implicitHeight: 24
+                                property real close: tabDelegate.hovered && !tabDelegate.current ? 1 : 0
+                                Behavior on close { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                            FileIcon {
+                                anchors.centerIn: parent
+                                visible: tabDelegate.view === "file" && opacity > 0
+                                opacity: 1 - lead.close
+                                scale: 1 - 0.5 * lead.close
+                                rotation: 90 * lead.close
+                                path: tabDelegate.view === "file" && tabDelegate.tab ? (tabDelegate.tab.filePath || "") : ""
+                                size: 16
+                                color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMuted
+                            }
                             LoafIcon {
-                                name: tabDelegate.current
-                                    ? (window.activeView === "settings" ? "gear" : (window.activeView === "pc" ? "desktop" : window.activeView === "device" ? (window.pageDevice.icon || "device-mobile") : (tabDelegate.isSplit ? "columns" : "folder")))
-                                    : (window.tabs[tabDelegate.index] && window.tabs[tabDelegate.index].view === "settings" ? "gear"
-                                        : (window.tabs[tabDelegate.index] && window.tabs[tabDelegate.index].view === "pc" ? "desktop"
-                                            : window.tabs[tabDelegate.index] && window.tabs[tabDelegate.index].view === "device" ? "device-mobile"
-                                            : (tabDelegate.isSplit ? "columns" : "folder")))
+                                anchors.centerIn: parent
+                                visible: tabDelegate.view !== "file" && opacity > 0
+                                opacity: 1 - lead.close
+                                scale: 1 - 0.5 * lead.close
+                                rotation: 90 * lead.close
+                                name: tabDelegate.view === "settings" ? "gear" : (tabDelegate.view === "pc" ? core.pc_icon
+                                    : tabDelegate.view === "device" ? (tabDelegate.current && window.pageDevice.icon || "device-mobile")
+                                    : (tabDelegate.isSplit ? "columns" : "folder"))
                                 size: 14
                                 color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMuted
+                            }
+                            TopIconButton {
+                                id: leadClose
+                                anchors.centerIn: parent
+                                iconName: "x"
+                                small: true
+                                visible: opacity > 0
+                                opacity: lead.close
+                                scale: 0.5 + 0.5 * lead.close
+                                rotation: 90 * (lead.close - 1)
+                                accessibleName: qsTr("Close tab")
+                                onClicked: window.closeTab(tabDelegate.index)
+                            }
                             }
                             Item {
                                 Layout.fillWidth: true
@@ -3533,11 +3986,24 @@ ApplicationWindow {
                                 }
                             }
 
-                            TopIconButton {
-                                iconName: "x"
-                                small: true
-                                accessibleName: qsTr("Close tab")
-                                onClicked: window.closeTab(tabDelegate.index)
+                            Item {
+                                property real shown: tabDelegate.current ? 1 : 0
+                                Behavior on shown { enabled: theme.animate; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                Layout.preferredWidth: 24 * shown
+                                Layout.preferredHeight: 24
+                                TopIconButton {
+                                    id: trailClose
+                                    anchors.centerIn: parent
+                                    iconName: "x"
+                                    small: true
+                                    tonal: true
+                                    visible: opacity > 0
+                                    enabled: tabDelegate.current
+                                    opacity: parent.shown
+                                    scale: 0.4 + 0.6 * parent.shown
+                                    accessibleName: qsTr("Close tab")
+                                    onClicked: window.closeTab(tabDelegate.index)
+                                }
                             }
                         }
                     }
@@ -3640,6 +4106,7 @@ ApplicationWindow {
                                     isActive: window.activePane === pane1
                                     Keys.forwardTo: [globalKeyHandler]
                                     onActivated: window.setActivePane(pane1)
+                                    // Breaks the binding to the app-wide default.
                                     opacity: !isActive ? 0.90 : 1.0
                                 }
                             }
@@ -3714,6 +4181,35 @@ ApplicationWindow {
                             }
                         }
                     }
+
+                    // File tabs (v0.6): one editor/viewer per open file.
+                    Rectangle {
+                        id: fileContainer
+                        anchors.fill: parent
+                        radius: theme.radiusXl
+                        color: theme.backdropSurface(theme.surfaceContainerLow)
+                        clip: true
+                        visible: opacity > 0.01
+                        opacity: window.activeView === "file" ? 1.0 : 0.0
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+                        Repeater {
+                            id: fileTabsRepeater
+                            model: openFilesModel
+                            delegate: FileTabView {
+                                required property int fid
+                                required property string path
+                                readonly property int fileId: fid
+                                anchors.fill: parent
+                                anchors.margins: 22
+                                filePath: path
+                                active: window.activeView === "file" && !!window.tabs[window.currentTab]
+                                    && window.tabs[window.currentTab].fileId === fid
+                                visible: active
+                                onDirtyChanged: window.fileDirtyRev++
+                            }
+                        }
+                    }
                 }
 
                 Loader {
@@ -3733,6 +4229,31 @@ ApplicationWindow {
         }
     }
 
+    // `home` says where the slide sits in `area`; `ended` gets the last slide.
+    function playSlides(office, from, area, home, ended, closed) {
+        slideShow.office = office;
+        slideShow.area = area;
+        slideShow.home = home;
+        slideShow.onDone = ended;
+        slideShow.onClosed = closed;
+        slideShow.sidebarWas = sidebar.expanded;
+        slideShow.start(from);
+        sidebar.expanded = false;
+    }
+    SlideShow {
+        id: slideShow
+        // Off as soon as it starts to close, so everything comes back with it.
+        readonly property bool running: playing && !closing
+        property bool sidebarWas: false
+        property var onDone: null
+        property var onClosed: null
+        onEnded: function(index) {
+            sidebar.expanded = sidebarWas;
+            if (onDone) onDone(index);
+        }
+        onPlayingChanged: if (!playing && onClosed) onClosed()
+    }
+
     OperationsPanel {
         id: opsPanel
         z: 50
@@ -3750,82 +4271,10 @@ ApplicationWindow {
         anchors.bottomMargin: 34 + (terminalLoader.visible ? terminalLoader.height : 0)
     }
 
-    Popup {
+    NotificationsPopup {
         id: notificationPopup
-        width: Math.min(420, window.width - 40)
-        height: Math.min(360, window.height - 80)
-        anchors.centerIn: Overlay.overlay
-        padding: 12
-        modal: false
-        background: Rectangle {
-            radius: theme.radiusL
-            color: theme.surfaceContainerHigh
-            border.width: 1
-            border.color: theme.outlineAlpha(theme.outlineVariant)
-        }
-        contentItem: ColumnLayout {
-            spacing: 8
-            RowLayout {
-                Layout.fillWidth: true
-                Text {
-                    text: qsTr("Notifications")
-                    color: theme.textMain
-                    font.pixelSize: theme.fs(14)
-                    font.bold: true
-                    Layout.fillWidth: true
-                }
-                LoafButton {
-                    text: qsTr("Clear all")
-                    variant: "text"
-                    enabled: window.notifications.length > 0
-                    onClicked: window.notifications = []
-                }
-            }
-            ListView {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                model: window.notifications
-                delegate: Item {
-                    width: ListView.view.width
-                    height: row.implicitHeight + 12
-                    RowLayout {
-                        id: row
-                        anchors.fill: parent
-                        anchors.margins: 6
-                        spacing: 8
-                        LoafIcon {
-                            name: modelData.kind === "error" ? "warning-circle" : "info"
-                            size: 18
-                            color: modelData.kind === "error" ? theme.danger : theme.primary
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            Text {
-                                Layout.fillWidth: true
-                                text: modelData.text
-                                color: theme.textMain
-                                font.pixelSize: theme.fs(12)
-                                wrapMode: Text.Wrap
-                            }
-                            Text {
-                                text: modelData.when
-                                color: theme.textMuted
-                                font.pixelSize: theme.fs(10)
-                            }
-                        }
-                    }
-                }
-                Text {
-                    anchors.centerIn: parent
-                    visible: window.notifications.length === 0
-                    text: qsTr("No notifications")
-                    color: theme.textMuted
-                    font.pixelSize: theme.fs(12)
-                }
-            }
-        }
+        entries: notificationLog
+        onAboutToShow: window.unseenNotifications = 0
     }
     QtObject {
         id: dragManager
@@ -4000,138 +4449,128 @@ ApplicationWindow {
         }
     }
 
-    function appRow(app, paths, defaultId, icon) {
+    // Ticked in the Open With submenu: the app picked next becomes the default.
+    property bool openWithAsDefault: false
+
+    function openWithLoaf(paths, asDefault) {
+        if (asDefault)
+            setOpensInLoaf(paths[0], true);
+        paths.filter(function(p) { return core.editor_kind(p) !== ""; })
+             .forEach(function(p) { window.openFileInTab(p); });
+    }
+
+    function openWithExternal(paths, appId, asDefault) {
+        if (asDefault) {
+            core.set_default_app(paths[0], appId);
+            if (core.editor_kind(paths[0]) !== "") setOpensInLoaf(paths[0], false);
+        }
+        core.open_with_app(JSON.stringify(paths), appId);
+    }
+
+    function appRow(app, paths, defaultId) {
         return {
+            block: "apps",
             text: app.name,
-            icon: icon || "",
-            iconUrl: icon ? "" : (app.icon || ""),
+            icon: app.icon ? "" : "app-window",
+            iconUrl: app.icon || "",
             checkable: app.id === defaultId,
             checked: app.id === defaultId,
-            action: function() { core.open_with_app(JSON.stringify(paths), app.id); }
+            action: function() { window.openWithExternal(paths, app.id, window.openWithAsDefault); }
         };
     }
 
     function openWithMenu(paths, data) {
-        var recommended = data.recommended || [];
-        var recent = data.recent || [];
-        var defaultId = data.defaultId || "";
-        var used = {};
+        // Loaf's own row comes first, so its desktop entries are left out.
+        var viewable = paths.filter(function(p) { return core.editor_kind(p) !== ""; });
+        var inLoaf = viewable.length > 0 && opensInLoaf(paths[0]);
+        var notLoaf = function(app) { return viewable.length === 0 || !isLoafApp(app); };
+        var defaultId = inLoaf ? "" : (data.defaultId || "");
+        openWithAsDefault = false;
         var sub = [];
-        for (var r = 0; r < recent.length; ++r) {
-            used[recent[r].id] = true;
-            sub.push(appRow(recent[r], paths, defaultId, "clock-counter-clockwise"));
-        }
-        var suggested = [];
-        for (var i = 0; i < recommended.length; ++i) {
-            if (used[recommended[i].id])
-                continue;
-            used[recommended[i].id] = true;
-            suggested.push(recommended[i]);
-        }
-        if (suggested.length > 0) {
-            if (sub.length > 0)
-                sub.push({ text: qsTr("Suggested for this file"), icon: "sparkle", separatorBefore: true, enabled: false });
-            for (var s = 0; s < suggested.length; ++s)
-                sub.push(appRow(suggested[s], paths, defaultId));
-        }
-        if (data.hasOthers) {
-            sub.push({ text: qsTr("Other Applications…"), icon: "list", separatorBefore: sub.length > 0, submenu: function() {
-                var others = JSON.parse(core.all_open_with_apps() || "[]");
-                var out = [];
-                for (var o = 0; o < others.length; ++o) {
-                    if (!used[others[o].id])
-                        out.push(appRow(others[o], paths, defaultId));
-                }
-                return out;
+        if (viewable.length > 0)
+            sub.push({ itemKey: "open_with.loaf", text: qsTr("Loaf"), icon: "tabs", checkable: inLoaf, checked: inLoaf,
+                action: function() { window.openWithLoaf(paths, window.openWithAsDefault); } });
+        var capable = (data.recommended || []).filter(notLoaf);
+        for (var i = 0; i < capable.length; ++i)
+            sub.push(appRow(capable[i], paths, defaultId));
+        sub.push({ itemKey: "open_with.other", text: qsTr("Other Apps…"), icon: "list", separatorBefore: sub.length > 0,
+            action: function() { window.showOpenWithDialog(paths, window.openWithAsDefault); } });
+        sub.push({ itemKey: "open_with.default", text: qsTr("Use as Default"), icon: "square", stayOpen: true, checkable: true,
+            checked: function() { return window.openWithAsDefault; },
+            action: function() { window.openWithAsDefault = !window.openWithAsDefault; } });
+        return sub;
+    }
+
+    function showOpenWithDialog(paths, asDefault) {
+        var rows = [];
+        var viewable = paths.filter(function(p) { return core.editor_kind(p) !== ""; });
+        if (viewable.length > 0) {
+            rows.push({ name: qsTr("Loaf"), icon: "tabs", run: function(d) { window.openWithLoaf(paths, d); } });
+            rows.push({ name: qsTr("Loaf in a New Window"), icon: "app-window", run: function(d) {
+                if (d) window.setOpensInLoaf(paths[0], true);
+                viewable.forEach(function(p) { core.open_file_window(p); });
             } });
         }
-        sub.push({ text: qsTr("Run Custom Command…"), icon: "terminal", separatorBefore: sub.length > 0, action: function() { window.openLazy(commandModalLoader, "showFor", [paths[0]]); } });
-        return sub;
-    }
-
-    function defaultAppRow(app, paths, defaultId, icon) {
-        return {
-            text: app.name,
-            icon: icon || "",
-            iconUrl: icon ? "" : (app.icon || ""),
-            checkable: true,
-            checked: app.id === defaultId,
-            action: function() { core.set_default_app(paths[0], app.id); }
-        };
-    }
-
-    function setDefaultMenu(paths, data) {
-        var recommended = data.recommended || [];
-        var recent = data.recent || [];
-        var defaultId = data.defaultId || "";
-        var used = {};
-        var sub = [];
-        for (var r = 0; r < recent.length; ++r) {
-            used[recent[r].id] = true;
-            sub.push(defaultAppRow(recent[r], paths, defaultId, "clock-counter-clockwise"));
-        }
-        for (var i = 0; i < recommended.length; ++i) {
-            if (used[recommended[i].id])
-                continue;
-            used[recommended[i].id] = true;
-            sub.push(defaultAppRow(recommended[i], paths, defaultId));
-        }
-        return sub;
+        var others = JSON.parse(core.all_open_with_apps() || "[]");
+        others.forEach(function(app) {
+            if (viewable.length > 0 && window.isLoafApp(app))
+                return;
+            rows.push({ name: app.name, iconUrl: app.icon || "", run: function(d) { window.openWithExternal(paths, app.id, d); } });
+        });
+        openLazy(openWithDialogLoader, "showFor", [paths, rows, asDefault]);
     }
 
     function compressSubmenu(paths) {
         function go(fmt) { core.compress(JSON.stringify(paths), fmt, ""); }
         var sub = [
-            { text: qsTr(".zip Archive"), icon: "file-zip", action: function() { go("zip"); } },
-            { text: qsTr("Encrypted .zip…"), icon: "lock", action: function() { window.openPassword({ kind: "compress", paths: paths, format: "zip_encrypted" }); } },
-            { text: qsTr(".tar.gz Archive"), icon: "archive", separatorBefore: true, action: function() { go("tar.gz"); } },
-            { text: qsTr(".7z Archive"), icon: "file-archive", action: function() { go("7z"); } },
-            { text: qsTr("Encrypted .7z…"), icon: "lock", action: function() { window.openPassword({ kind: "compress", paths: paths, format: "7z" }); } }
+            { itemKey: "compress.zip", text: qsTr(".zip Archive"), icon: "file-zip", action: function() { go("zip"); } },
+            { itemKey: "compress.zip_encrypted", text: qsTr("Encrypted .zip…"), icon: "lock", action: function() { window.openPassword({ kind: "compress", paths: paths, format: "zip_encrypted" }); } },
+            { itemKey: "compress.tar_gz", text: qsTr(".tar.gz Archive"), icon: "archive", separatorBefore: true, action: function() { go("tar.gz"); } },
+            { itemKey: "compress.7z", text: qsTr(".7z Archive"), icon: "file-archive", action: function() { go("7z"); } },
+            { itemKey: "compress.7z_encrypted", text: qsTr("Encrypted .7z…"), icon: "lock", action: function() { window.openPassword({ kind: "compress", paths: paths, format: "7z" }); } }
         ];
         if (theme.showAdvancedArchives) {
-            sub.push({ text: ".tar.xz", icon: "archive", separatorBefore: true, action: function() { go("tar.xz"); } });
-            sub.push({ text: ".tar.zst", icon: "archive", action: function() { go("tar.zst"); } });
-            sub.push({ text: ".tar.bz2", icon: "archive", action: function() { go("tar.bz2"); } });
-            sub.push({ text: ".cpio", icon: "package", action: function() { go("cpio"); } });
+            sub.push({ itemKey: "compress.tar_xz", text: ".tar.xz", icon: "archive", separatorBefore: true, action: function() { go("tar.xz"); } });
+            sub.push({ itemKey: "compress.tar_zst", text: ".tar.zst", icon: "archive", action: function() { go("tar.zst"); } });
+            sub.push({ itemKey: "compress.tar_bz2", text: ".tar.bz2", icon: "archive", action: function() { go("tar.bz2"); } });
+            sub.push({ itemKey: "compress.cpio", text: ".cpio", icon: "package", action: function() { go("cpio"); } });
         }
         return sub;
     }
 
-    function sortMenuItems(items) {
-        var savedOrder = [];
-        try {
-            var raw = core.get_setting("contextMenuOrder");
-            if (raw && raw.length > 0) savedOrder = JSON.parse(raw);
-        } catch (e) {}
-        if (savedOrder.length === 0)
-            return items;
-        var copy = items.slice();
-        copy.sort(function(a, b) {
-            var ia = a.itemKey ? savedOrder.indexOf(a.itemKey) : -1;
-            var ib = b.itemKey ? savedOrder.indexOf(b.itemKey) : -1;
-            if (ia === -1 && ib === -1) return 0;
-            if (ia === -1) return 1;
-            if (ib === -1) return -1;
-            return ia - ib;
-        });
-        return copy;
+    // Copy file, name and path under one row. copyFile is null where the
+    // files themselves cannot go on the clipboard.
+    function copySubmenu(paths, copyFile) {
+        var rows = [];
+        if (copyFile)
+            rows.push({ itemKey: "copy.file", text: qsTr("Copy File"), icon: "copy", action: copyFile });
+        rows.push({ itemKey: "copy.name", text: qsTr("Copy Name"), icon: "text-aa", action: function() {
+            nativeBridge.setClipboardText(paths.map(function(p) {
+                return p.replace(/\/+$/, "").split("/").pop();
+            }).join("\n"));
+            window.toast("info", qsTr("Name copied"));
+        } });
+        rows.push({ itemKey: "copy.path", text: qsTr("Copy Path"), icon: "copy-simple", action: function() {
+            nativeBridge.setClipboardText(paths.join("\n"));
+            window.toast("info", qsTr("Path copied"));
+        } });
+        return rows;
     }
 
     function openBookshelfMenu(pane, item, mx, my) {
         setActivePane(pane);
         var paths = [item.path];
         var m = [];
-        m.push({ text: qsTr("Open"), icon: item.is_dir ? "folder-open" : "arrow-square-out", action: function() { window.openItem(pane, { path: item.path, is_dir: item.is_dir, name: item.name }); } });
+        m.push({ itemKey: "open", text: qsTr("Open"), icon: item.is_dir ? "folder-open" : "arrow-square-out", action: function() { window.openItem(pane, { path: item.path, is_dir: item.is_dir, name: item.name }); } });
         if (item.launch && item.launch.target) {
-            m.push({ text: item.launch.label || qsTr("Play"), icon: "play", action: function() { core.launch_action(item.launch.kind, item.launch.target); } });
+            m.push({ itemKey: "play", text: item.launch.label || qsTr("Play"), icon: "play", action: function() { core.launch_action(item.launch.kind, item.launch.target); } });
         }
         if (item.is_dir) {
-            m.push({ text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(item.path); } });
+            m.push({ itemKey: "new_tab", text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(item.path); } });
         }
-        m.push({ text: qsTr("Copy Location"), icon: "link", separatorBefore: true, action: function() { nativeBridge.setClipboardText(paths.join("\n")); } });
-        m.push({ text: qsTr("Properties"), icon: "info", action: function() { window.showProperties(paths); } });
-        contextMenu.model = m;
-        contextMenu.openAt(mx, my);
+        m.push({ itemKey: "copy", text: qsTr("Copy"), icon: "copy", submenu: copySubmenu(paths, null) });
+        m.push({ itemKey: "properties", text: qsTr("Properties"), icon: "info", action: function() { window.showProperties(paths); } });
+        window.openContextMenu(m, mx, my);
     }
 
     function openItemMenu(pane, row, mx, my) {
@@ -4145,28 +4584,25 @@ ApplicationWindow {
         var m = [];
 
         if (kind === "mtp") {
-            m.push({ text: qsTr("Open"), icon: "folder-open", action: function() { pane.openSelected(); } });
-            if (item.is_dir) m.push({ text: qsTr("Open in New Tab"), icon: "tabs", action: function() {
+            m.push({ itemKey: "open", text: qsTr("Open"), icon: "folder-open", action: function() { pane.openSelected(); } });
+            if (item.is_dir) m.push({ itemKey: "new_tab", text: qsTr("Open in New Tab"), icon: "tabs", action: function() {
                 pane.selectedItems().filter(function(entry) { return entry.is_dir; }).forEach(function(entry) { window.newTab(entry.path); });
             } });
-            if (!item.is_dir) m.push({ text: qsTr("Quick Look"), icon: "eye", action: function() { window.previewItem(item.path); } });
-            m.push({ text: qsTr("Copy"), icon: "copy", shortcut: "Ctrl+C", action: function() { window.copySelection(false); } });
+            if (!item.is_dir) m.push({ itemKey: "quick_look", shortcutId: "quickLook", text: qsTr("Quick Look"), icon: "eye", action: function() { window.previewItem(item.path); } });
+            m.push({ itemKey: "copy", text: qsTr("Copy"), icon: "copy", submenu: copySubmenu(paths, function() { window.copySelection(false); }) });
             if (!pane.engine.read_only) {
-                m.push({ text: qsTr("Cut"), icon: "scissors", shortcut: "Ctrl+X", action: function() { window.copySelection(true); } });
-                if (single) m.push({ text: qsTr("Rename…"), icon: "pencil-simple", shortcut: "F2", action: function() { pane.startRename(); } });
-                m.push({ text: qsTr("Delete Permanently"), icon: "trash", danger: true, action: function() { window.deleteSelection(); } });
+                m.push({ itemKey: "cut", shortcutId: "cut", text: qsTr("Cut"), icon: "scissors", action: function() { window.copySelection(true); } });
+                if (single) m.push({ itemKey: "rename", shortcutId: "rename", text: qsTr("Rename…"), icon: "pencil-simple", action: function() { pane.startRename(); } });
+                m.push({ itemKey: "delete", shortcutId: "trash", text: qsTr("Delete Permanently"), icon: "trash", danger: true, action: function() { window.deleteSelection(); } });
             }
-            m.push({ text: qsTr("Copy Location"), icon: "link", action: function() { nativeBridge.setClipboardText(paths.join("\n")); } });
             window.openContextMenu(m, mx, my);
             return;
         }
         if (kind === "trash") {
-            m.push({ text: qsTr("Restore"), icon: "arrow-counter-clockwise", action: function() { core.restore_items(JSON.stringify(paths)); pane.clearSelection(); } });
-            m.push({ text: qsTr("Preview"), icon: "eye", shortcut: "Space", action: function() { openQuickLook(item.path, window.currentPreviewAnchor()); } });
-            m.push({ text: qsTr("Delete Permanently"), icon: "trash", danger: true, separatorBefore: true, shortcut: "Del", action: function() { window.deleteSelection(); } });
-            m.push({ text: qsTr("Properties"), icon: "info", separatorBefore: true, action: function() { window.showProperties(paths); } });
-            if (m.length === 0)
-                return;
+            m.push({ itemKey: "restore", text: qsTr("Restore"), icon: "arrow-counter-clockwise", action: function() { core.restore_items(JSON.stringify(paths)); pane.clearSelection(); } });
+            m.push({ itemKey: "quick_look", shortcutId: "quickLook", text: qsTr("Preview"), icon: "eye", action: function() { openQuickLook(item.path, window.currentPreviewAnchor()); } });
+            m.push({ itemKey: "trash_delete", shortcutId: "trash", text: qsTr("Delete Permanently"), icon: "trash", danger: true, action: function() { window.deleteSelection(); } });
+            m.push({ itemKey: "properties", shortcutId: "properties", text: qsTr("Properties"), icon: "info", action: function() { window.showProperties(paths); } });
             window.openContextMenu(m, mx, my);
             return;
         }
@@ -4192,8 +4628,8 @@ ApplicationWindow {
             if (!item.is_dir && single && kind === "dir" && /\.(iso|img|raw|bin)$/i.test(item.name || "")) {
                 m.push({
                     text: qsTr("Flash to USB…"),
+                    itemKey: "flash",
                     icon: "usb",
-                    separatorBefore: true,
                     action: function() {
                         flashImageDialogLoader.active = true;
                         flashImageDialogLoader.item.showFor(item.path);
@@ -4209,37 +4645,26 @@ ApplicationWindow {
                     return openWithMenu(paths, openData);
                 }
             });
-            m.push({
-                text: qsTr("Set Default Application"),
-                icon: "check-square",
-                itemKey: "set_default",
-                submenu: function() {
-                    var openData = preloadedOpenData || openWithData(paths);
-                    return setDefaultMenu(paths, openData);
-                }
-            });
             if (!item.is_dir && core.is_archive_file(item.path)) {
-                m.push({ text: qsTr("Browse Archive"), icon: "folder-open", itemKey: "browse_archive", action: function() { pane.engine.set_path("archive://" + item.path + "#"); } });
                 m.push({ text: qsTr("Extract Here"), icon: "archive", itemKey: "extract", action: function() { core.extract(item.path, false, ""); } });
                 m.push({ text: qsTr("Extract to Folder"), icon: "folder-plus", itemKey: "extract", action: function() { core.extract(item.path, true, ""); } });
             }
         }
-        m.push({ text: qsTr("Quick Look"), icon: "eye", shortcut: "Space", itemKey: "quick_look", action: function() { openQuickLook(item.path, window.currentPreviewAnchor()); } });
+        m.push({ text: qsTr("Quick Look"), icon: "eye", itemKey: "quick_look", shortcutId: "quickLook", action: function() { openQuickLook(item.path, window.currentPreviewAnchor()); } });
         if (!inArchive) {
-            var termDir = item.is_dir ? item.path : (item.parent_path || pane.engine.current_path);
-            m.push({ text: qsTr("Open in Terminal"), icon: "terminal", itemKey: "terminal", action: function() { core.open_terminal(termDir); } });
+            if (item.is_dir)
+                m.push({ text: qsTr("Open in Terminal"), icon: "terminal", itemKey: "terminal", action: function() { core.open_terminal(item.path); } });
             if (single && !item.is_dir && core.is_runnable(item.path))
-                m.push({ text: qsTr("Run Executable"), icon: "play", itemKey: "run", action: function() { core.run_executable(item.path); } });
+                m.push({ text: qsTr("Run"), icon: "play", itemKey: "run", action: function() { core.run_executable(item.path); } });
 
-            m.push({ text: qsTr("Cut"), icon: "scissors", shortcut: "Ctrl+X", itemKey: "cut", separatorBefore: true, action: function() { window.copySelection(true); } });
-            m.push({ text: qsTr("Copy"), icon: "copy", shortcut: "Ctrl+C", itemKey: "copy", action: function() { window.copySelection(false); } });
+            m.push({ text: qsTr("Cut"), icon: "scissors", itemKey: "cut", shortcutId: "cut", action: function() { window.copySelection(true); } });
+            m.push({ text: qsTr("Copy"), icon: "copy", itemKey: "copy", submenu: copySubmenu(paths, function() { window.copySelection(false); }) });
             if (item.is_dir && single && nativeBridge.clipboardHasFiles())
-                m.push({ text: qsTr("Paste Into Folder"), icon: "clipboard", itemKey: "paste", action: function() { window.pasteInto(item.path); } });
-            m.push({ text: qsTr("Copy Path"), icon: "copy-simple", shortcut: theme.shortcutFor("copyPath"), itemKey: "copy_path", action: function() { window.copyPathOfSelection(); } });
+                m.push({ text: qsTr("Paste Into Folder"), icon: "clipboard", itemKey: "paste_into", action: function() { window.pasteInto(item.path); } });
             if (single)
-                m.push({ text: qsTr("Rename…"), icon: "pencil-simple", shortcut: "F2", itemKey: "rename", action: function() { pane.startRename(); } });
+                m.push({ text: qsTr("Rename…"), icon: "pencil-simple", itemKey: "rename", shortcutId: "rename", action: function() { pane.startRename(); } });
             else
-                m.push({ text: qsTr("Rename %n item(s)…", "", paths.length), icon: "pencil-simple", shortcut: "F2", itemKey: "rename", action: function() { openBatchRename(pane.selectedItems()); } });
+                m.push({ text: qsTr("Rename %n item(s)…", "", paths.length), icon: "pencil-simple", itemKey: "rename", shortcutId: "rename", action: function() { openBatchRename(pane.selectedItems()); } });
             if (kind === "dir") {
                 m.push({ text: qsTr("Duplicate"), icon: "copy-simple", itemKey: "duplicate", action: function() { core.transfer(JSON.stringify(paths), pane.engine.current_path, "copy", "rename"); } });
                 m.push({ text: qsTr("Make Link"), icon: "link", itemKey: "make_link", action: function() { core.transfer(JSON.stringify(paths), pane.engine.current_path, "link", "rename"); } });
@@ -4255,29 +4680,29 @@ ApplicationWindow {
             } catch (e) {}
             {
                 var shareSub = [];
-                if (theme.shareViaLinkEnabled) {
-                    shareSub.push({
-                        text: qsTr("Share via Link"),
-                        icon: "link",
-                        action: function() {
-                            if (!core.is_cloudflared_installed()) {
-                                window.toast("info", qsTr("Installing Cloudflare Tunnel agent..."));
-                                core.install_cloudflared();
-                            }
-                            shareDialogLoader.active = true;
-                            shareDialogLoader.item.showLoading();
-                            core.start_share(JSON.stringify(paths));
-                        }
-                    });
-                }
                 shareSub.push({
+                    itemKey: "share.link",
+                    text: qsTr("Share via Link"),
+                    icon: "link",
+                    action: function() {
+                        if (!core.is_cloudflared_installed()) {
+                            window.toast("info", qsTr("Installing Cloudflare Tunnel agent..."));
+                            core.install_cloudflared();
+                        }
+                        shareDialogLoader.active = true;
+                        shareDialogLoader.item.showLoading();
+                        core.start_share(JSON.stringify(paths));
+                    }
+                });
+                shareSub.push({
+                    itemKey: "share.localsend",
                     text: qsTr("Send with LocalSend…"),
                     icon: "broadcast",
                     action: function() { window.openLazy(localSendDialogLoader, "openFor", [paths]); }
                 });
                 if (single && item.is_dir && core.syncthing_installed()) {
                     var syncPath = item.path;
-                    shareSub.push({ text: qsTr("Sync with Syncthing…"), icon: "arrows-clockwise", action: function() { window.syncWithSyncthing(syncPath); } });
+                    shareSub.push({ itemKey: "share.syncthing", text: qsTr("Sync with Syncthing…"), icon: "arrows-clockwise", action: function() { window.syncWithSyncthing(syncPath); } });
                 }
                 var firstDevice = true;
                 for (var kdj = 0; kdj < shareDevices.length; ++kdj) {
@@ -4286,6 +4711,7 @@ ApplicationWindow {
                         shareSub.push({
                             text: qsTr("Send to %1").arg(devName),
                             icon: dev.icon || "device-mobile",
+                            block: "devices",
                             separatorBefore: firstDevice,
                             action: function() {
                                 core.share_to_device("auto", String(dev.device), JSON.stringify(paths));
@@ -4302,7 +4728,7 @@ ApplicationWindow {
                 var webLink = pane.gitWebLink(item.path, !!item.is_dir);
                 if (webLink.length > 0) {
                     m.push({ text: pane.gitWebLabel(), icon: "arrow-square-out", itemKey: "git_web", action: function() { core.open_uri(webLink); } });
-                    m.push({ text: qsTr("Copy %1 Link").arg(pane.gitInfo.host || qsTr("Web")), icon: "link", itemKey: "git_web_copy", action: function() {
+                    m.filter(function(row) { return row.itemKey === "copy"; })[0].submenu.push({ itemKey: "copy.web_link", text: qsTr("Copy %1 Link").arg(pane.gitInfo.host || qsTr("Web")), icon: "link", action: function() {
                         nativeBridge.setClipboardText(webLink);
                         window.toast("info", qsTr("Link copied"));
                     } });
@@ -4315,6 +4741,7 @@ ApplicationWindow {
                     var rcItems = [];
                     if (rcCtx.in_mount) {
                         rcItems.push({
+                            itemKey: "rclone.copy_link",
                             text: qsTr("Copy Public Link"),
                             icon: "link",
                             action: function() {
@@ -4323,6 +4750,7 @@ ApplicationWindow {
                             }
                         });
                         rcItems.push({
+                            itemKey: "rclone.open_link",
                             text: qsTr("Open Link in Browser"),
                             icon: "globe",
                             action: function() {
@@ -4331,6 +4759,7 @@ ApplicationWindow {
                             }
                         });
                         rcItems.push({
+                            itemKey: "rclone.remote_path",
                             text: qsTr("Copy Remote Path (%1)").arg(rcCtx.remote),
                             icon: "copy-simple",
                             action: function() {
@@ -4340,15 +4769,16 @@ ApplicationWindow {
                         });
                         if (rcCtx.has_rc) {
                             rcItems.push({
+                                itemKey: "rclone.refresh_cache",
                                 text: qsTr("Refresh Folder Cache"),
                                 icon: "arrow-clockwise",
-                                separatorBefore: true,
                                 action: function() {
                                     core.rclone_action("refresh_vfs", item.path, "");
                                 }
                             });
                         }
                         rcItems.push({
+                            itemKey: "rclone.size",
                             text: qsTr("Remote Size"),
                             icon: "hard-drive",
                             separatorBefore: !rcCtx.has_rc,
@@ -4358,6 +4788,7 @@ ApplicationWindow {
                             }
                         });
                         rcItems.push({
+                            itemKey: "rclone.about",
                             text: qsTr("Remote Quota / Info"),
                             icon: "info",
                             action: function() {
@@ -4384,12 +4815,14 @@ ApplicationWindow {
                             })(rcCtx.remotes[ri]);
                         }
                         rcItems.push({
+                            itemKey: "rclone.copy_to",
                             text: qsTr("Copy to Remote"),
                             icon: "upload-simple",
                             separatorBefore: rcItems.length > 0,
                             submenu: copyTargets
                         });
                         rcItems.push({
+                            itemKey: "rclone.move_to",
                             text: qsTr("Move to Remote"),
                             icon: "arrow-right",
                             submenu: moveTargets
@@ -4401,7 +4834,7 @@ ApplicationWindow {
             }
 
             var starred = item.starred === true;
-            m.push({ text: starred ? qsTr("Unstar") : qsTr("Star"), icon: "star", itemKey: "star", separatorBefore: true, action: function() { core.set_starred(JSON.stringify(paths), !starred); } });
+            m.push({ text: starred ? qsTr("Unstar") : qsTr("Star"), icon: "star", itemKey: "star", action: function() { core.set_starred(JSON.stringify(paths), !starred); } });
             if (item.is_dir && single) {
                 var marked = core.is_bookmarked(item.path);
                 m.push({ text: marked ? qsTr("Remove from Sidebar") : qsTr("Add to Sidebar"), icon: "push-pin", itemKey: "pin", action: function() {
@@ -4417,27 +4850,14 @@ ApplicationWindow {
                     core.run_script(script, kind === "dir" ? pane.engine.current_path : item.parent_path, JSON.stringify(paths));
                 }) });
             if (!nativeBridge.isAdmin && item.is_dir && single)
-                m.push({ text: qsTr("Open as Administrator"), icon: "shield-check", itemKey: "admin", action: function() { core.open_as_admin(item.path, theme.fontFamily, theme.systemFontFactor); } });
+                m.push({ text: qsTr("Open as Admin"), icon: "shield-check", itemKey: "admin", action: function() { core.open_as_admin(item.path, theme.fontFamily, theme.systemFontFactor); } });
 
-            m.push({ text: qsTr("Move to Trash"), icon: "trash", shortcut: "Del", danger: true, itemKey: "delete", separatorBefore: true, action: function() { window.trashSelection(); } });
-            m.push({ text: qsTr("Delete Permanently"), icon: "x-circle", shortcut: "Shift+Del", itemKey: "permanent_delete", danger: true, action: function() { window.deleteSelection(); } });
+            m.push({ text: qsTr("Move to Trash"), icon: "trash", danger: true, itemKey: "delete", shortcutId: "trash", action: function() { window.trashSelection(); } });
+            m.push({ text: qsTr("Delete Permanently"), icon: "x-circle", itemKey: "permanent_delete", shortcutId: "deletePermanent", danger: true, action: function() { window.deleteSelection(); } });
         }
-        m.push({ text: qsTr("Properties"), icon: "info", shortcut: "Alt+Enter", itemKey: "properties", separatorBefore: true, enabled: !inArchive, action: function() { window.showProperties(paths); } });
-        if (single && item.is_dir && !item.is_symlink && !inArchive && core.is_disk_usage_supported(item.path))
-            m.push({ text: qsTr("Analyze Disk Usage"), icon: "chart-donut", itemKey: "disk_usage", action: function() { window.showProperties(paths, true); } });
+        m.push({ text: qsTr("Properties"), icon: "info", itemKey: "properties", shortcutId: "properties", enabled: !inArchive, action: function() { window.showProperties(paths); } });
 
-        function shouldIncludeItem(row) {
-            if (!row || !row.itemKey) return true;
-            if (theme.contextMenuMode === "minimal") {
-                if (["open", "cut", "copy", "paste", "delete", "permanent_delete", "select_all"].indexOf(row.itemKey) !== -1)
-                    return false;
-            } else if (theme.contextMenuMode === "custom") {
-                if (theme.disabledMenuItems && theme.disabledMenuItems[row.itemKey])
-                    return false;
-            }
-            return true;
-        }
-        window.openContextMenu(sortMenuItems(m.filter(shouldIncludeItem)), mx, my);
+        window.openContextMenu(m, mx, my);
     }
 
     function openEmptyMenu(pane, mx, my) {
@@ -4448,68 +4868,59 @@ ApplicationWindow {
         m.push({
             text: qsTr("Refresh"),
             icon: "arrow-clockwise",
-            shortcut: "Ctrl+R",
             itemKey: "refresh",
+            shortcutId: "refresh",
             action: function() { window.refreshCurrentView(); }
         });
         if (kind === "trash") {
             if (e.item_count > 0) {
                 m.push({ text: qsTr("Empty Trash"), icon: "trash", danger: true, itemKey: "empty_trash", action: function() { core.empty_trash(); } });
-                m.push({ text: qsTr("Select All"), icon: "selection-all", shortcut: "Ctrl+A", itemKey: "select_all", separatorBefore: true, action: function() { pane.selectAll(); } });
+                m.push({ text: qsTr("Select All"), icon: "selection-all", itemKey: "select_all", shortcutId: "selectAll", action: function() { pane.selectAll(); } });
             }
-            if (m.length === 0)
-                return;
             window.openContextMenu(m, mx, my);
             return;
         }
         if (kind === "dir" || (kind === "mtp" && !e.read_only)) {
             var newSub = [
-                { text: qsTr("Folder"), icon: "folder-plus", shortcut: "Ctrl+Shift+N", action: function() { window.openLazy(inputModalLoader, "showNewFolder", []); } },
-                { text: qsTr("Empty File"), icon: "file-plus", action: function() { window.openLazy(inputModalLoader, "showNewFile", []); } },
-                { text: qsTr("Symlink…"), icon: "link", action: function() { window.openLazy(symlinkModalLoader, "openFor", [e.current_path]); } }
+                { itemKey: "new.folder", shortcutId: "newFolder", text: qsTr("Folder"), icon: "folder-plus", action: function() { window.openLazy(inputModalLoader, "showNewFolder", []); } },
+                { itemKey: "new.file", text: qsTr("Empty File"), icon: "file-plus", action: function() { window.openLazy(inputModalLoader, "showNewFile", []); } },
+                { itemKey: "new.symlink", text: qsTr("Symlink…"), icon: "link", action: function() { window.openLazy(symlinkModalLoader, "openFor", [e.current_path]); } }
             ];
             if (kind === "dir")
-                newSub.push({ text: qsTr("Clone Repository…"), icon: "git-branch", action: function() { window.openLazy(cloneModalLoader, "openFor", [e.current_path]); } });
+                newSub.push({ itemKey: "new.clone", text: qsTr("Clone Repository…"), icon: "git-branch", action: function() { window.openLazy(cloneModalLoader, "openFor", [e.current_path]); } });
             if (kind === "mtp") newSub = newSub.filter(function(row) { return row.icon !== "link"; });
             var templates = kind === "dir" ? JSON.parse(core.templates_json() || "[]") : [];
-            if (templates.length > 0) {
-                newSub.push({ text: qsTr("From Template"), icon: "file-doc", submenu: menuFromTree(templates, function(tpl) {
-                    var created = core.create_from_template(tpl, e.current_path);
-                    if (created.length > 0) {
-                        pane.pendingSelect = [created];
-                        pane.pendingRename = true;
-                    }
-                }) });
-            }
+            // Templates sit at the bottom, under a divider.
+            var rows = menuFromTree(templates, function(tpl) {
+                var created = core.create_from_template(tpl, e.current_path);
+                if (created.length > 0) {
+                    pane.pendingSelect = [created];
+                    pane.pendingRename = true;
+                }
+            });
+            for (var t = 0; t < rows.length; ++t)
+                newSub.push(Object.assign(rows[t], { itemKey: "new.template", separatorBefore: t === 0 }));
             m.push({ text: qsTr("New…"), icon: "plus-circle", itemKey: "new", submenu: newSub });
             if (nativeBridge.clipboardHasFiles() || window.mtpClipboardPaths.length > 0)
-                m.push({ text: qsTr("Paste"), icon: "clipboard", shortcut: "Ctrl+V", itemKey: "paste", separatorBefore: true, action: function() { window.pasteInto(e.current_path); } });
+                m.push({ text: qsTr("Paste"), icon: "clipboard", itemKey: "paste", shortcutId: "paste", action: function() { window.pasteInto(e.current_path); } });
         }
         if (e.item_count > 0) {
-            m.push({ text: qsTr("Select All"), icon: "selection-all", shortcut: "Ctrl+A", itemKey: "select_all", separatorBefore: kind !== "dir", action: function() { pane.selectAll(); } });
-            m.push({ text: qsTr("Select by Pattern…"), icon: "selection", shortcut: "Ctrl+S", itemKey: "select_pattern", action: function() { window.openLazy(patternModalLoader, "openFor", []); } });
+            m.push({ text: qsTr("Select All"), icon: "selection-all", itemKey: "select_all", shortcutId: "selectAll", action: function() { pane.selectAll(); } });
+            m.push({ text: qsTr("Select by Pattern…"), icon: "selection", itemKey: "select_pattern", shortcutId: "selectPattern", action: function() { window.openLazy(patternModalLoader, "openFor", []); } });
         }
         if (kind === "dir") {
-            m.push({ text: qsTr("Open Terminal Here"), icon: "terminal", itemKey: "terminal", separatorBefore: true, action: function() { core.open_terminal(e.current_path); } });
+            m.push({ text: qsTr("Open Terminal Here"), icon: "terminal", itemKey: "terminal_here", shortcutId: "openTerminal", action: function() { core.open_terminal(e.current_path); } });
             var openPaths = [e.current_path];
             m.push({
                 text: qsTr("Open With"),
                 icon: "app-window",
-                itemKey: "open_with",
+                itemKey: "folder_open_with",
                 submenu: function() {
                     return openWithMenu(openPaths, openWithData(openPaths));
                 }
             });
-            m.push({
-                text: qsTr("Set Default Application"),
-                icon: "check-square",
-                itemKey: "set_default",
-                submenu: function() {
-                    return setDefaultMenu(openPaths, openWithData(openPaths));
-                }
-            });
             var marked = core.is_bookmarked(e.current_path);
-            m.push({ text: marked ? qsTr("Remove from Sidebar") : qsTr("Add to Sidebar"), icon: "push-pin", shortcut: "Ctrl+D", itemKey: "pin", action: function() {
+            m.push({ text: marked ? qsTr("Remove from Sidebar") : qsTr("Add to Sidebar"), icon: "push-pin", itemKey: "folder_pin", shortcutId: marked ? "" : "bookmark", action: function() {
                 if (marked)
                     core.remove_bookmark(e.current_path);
                 else
@@ -4517,26 +4928,13 @@ ApplicationWindow {
             } });
             var scripts = JSON.parse(core.scripts_json() || "[]");
             if (scripts.length > 0)
-                m.push({ text: qsTr("Scripts"), icon: "scroll", itemKey: "scripts", submenu: menuFromTree(scripts, function(script) { core.run_script(script, e.current_path, "[]"); }) });
+                m.push({ text: qsTr("Scripts"), icon: "scroll", itemKey: "folder_scripts", submenu: menuFromTree(scripts, function(script) { core.run_script(script, e.current_path, "[]"); }) });
             if (!nativeBridge.isAdmin)
-                m.push({ text: qsTr("Open as Administrator"), icon: "shield-check", itemKey: "admin", action: function() { core.open_as_admin(e.current_path, theme.fontFamily, theme.systemFontFactor); } });
-            m.push({ text: qsTr("Properties"), icon: "info", itemKey: "properties", separatorBefore: true, action: function() { window.showProperties([e.current_path]); } });
-            if (core.is_disk_usage_supported(e.current_path))
-                m.push({ text: qsTr("Analyze Disk Usage"), icon: "chart-donut", itemKey: "disk_usage", action: function() { window.showProperties([e.current_path], true); } });
+                m.push({ text: qsTr("Open as Admin"), icon: "shield-check", itemKey: "folder_admin", action: function() { core.open_as_admin(e.current_path, theme.fontFamily, theme.systemFontFactor); } });
+            m.push({ text: qsTr("Properties"), icon: "info", itemKey: "folder_properties", shortcutId: "properties", action: function() { window.showProperties([e.current_path]); } });
         }
 
-        function shouldIncludeEmpty(row) {
-            if (!row || !row.itemKey) return true;
-            if (theme.contextMenuMode === "minimal") {
-                if (["open", "cut", "copy", "paste", "delete", "permanent_delete", "select_all"].indexOf(row.itemKey) !== -1)
-                    return false;
-            } else if (theme.contextMenuMode === "custom") {
-                if (theme.disabledMenuItems && theme.disabledMenuItems[row.itemKey])
-                    return false;
-            }
-            return true;
-        }
-        window.openContextMenu(sortMenuItems(m.filter(shouldIncludeEmpty)), mx, my);
+        window.openContextMenu(m, mx, my);
     }
 
     Loader {
@@ -4560,22 +4958,25 @@ ApplicationWindow {
         id: crumbMenu
         menuMinWidth: 200
         function showFor(path, x, y) {
-            var tab = { text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(path); } };
+            var tab = { itemKey: "path_new_tab", text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(path); } };
             // Phones and archives: not a path other actions could use.
             if (path.indexOf("/") !== 0) {
-                model = [tab];
-                openAt(x, y);
+                model = window.menus.apply([tab]);
+                if (model.length > 0)
+                    openAt(x, y);
                 return;
             }
             model = [
                 tab,
-                { text: qsTr("Open in New Window"), icon: "app-window", action: function() { core.open_new_window(path); } },
-                { text: qsTr("Paste Into Folder"), icon: "clipboard", enabled: nativeBridge.clipboardHasFiles(), action: function() { window.pasteInto(path); } },
-                { text: qsTr("Copy Path"), icon: "copy-simple", action: function() { nativeBridge.setClipboardText(path); window.toast("info", qsTr("Path copied")); } },
-                { text: qsTr("Add to Sidebar"), icon: "push-pin", action: function() { core.add_bookmark(path); } },
-                { text: qsTr("Properties"), icon: "info", separatorBefore: true, action: function() { window.showProperties([path]); } }
+                { itemKey: "path_new_window", text: qsTr("Open in New Window"), icon: "app-window", action: function() { core.open_new_window(path); } },
+                { itemKey: "path_paste", text: qsTr("Paste Into Folder"), icon: "clipboard", enabled: nativeBridge.clipboardHasFiles(), action: function() { window.pasteInto(path); } },
+                { itemKey: "path_copy", text: qsTr("Copy Path"), icon: "copy-simple", action: function() { nativeBridge.setClipboardText(path); window.toast("info", qsTr("Path copied")); } },
+                { itemKey: "path_pin", text: qsTr("Add to Sidebar"), icon: "push-pin", action: function() { core.add_bookmark(path); } },
+                { itemKey: "path_properties", text: qsTr("Properties"), icon: "info", action: function() { window.showProperties([path]); } }
             ];
-            openAt(x, y);
+            model = window.menus.apply(model);
+            if (model.length > 0)
+                openAt(x, y);
         }
     }
         }
@@ -4593,45 +4994,52 @@ ApplicationWindow {
         function showAt(px, py) {
             model = [
                 {
+                    itemKey: "sidebar_toggle", shortcutId: "toggleSidebar",
                     text: sidebar.expanded ? qsTr("Collapse Sidebar") : qsTr("Expand Sidebar"),
                     icon: sidebar.expanded ? "sidebar-simple" : "sidebar",
                     action: function() { sidebar.expanded = !sidebar.expanded; }
                 },
                 {
+                    itemKey: "sidebar_customize",
                     text: qsTr("Customize Sidebar…"),
                     icon: "sliders-horizontal",
-                    separatorBefore: true,
                     action: function() { window.openLazy(customizePlacesLoader, "open", []); }
                 },
                 {
+                    itemKey: "add_share",
                     text: qsTr("Add Network Share…"),
                     icon: "network",
                     action: function() { window.openNetworkEditor({}); }
                 },
                 {
+                    itemKey: "add_cloud",
                     text: qsTr("Add Cloud Account…"),
                     icon: "cloud",
                     action: function() { window.openLazy(cloudAccountsLoader, "openFor", []); }
                 },
                 {
+                    itemKey: "sidebar_scan",
                     text: qsTr("Scan for Network Shares"),
                     icon: "arrows-clockwise",
                     enabled: theme.smbAutoDiscovery,
                     action: function() { core.refresh_smb_discovery(); }
                 },
                 {
+                    itemKey: "sidebar_new_tab",
                     text: qsTr("New Custom Tab…"),
                     icon: "plus",
-                    separatorBefore: true,
                     action: function() { window.openLazy(newCustomTabPromptLoader, "open", []); }
                 },
                 {
+                    itemKey: "sidebar_expand",
                     text: qsTr("Expand All Sections"),
                     icon: "arrows-out-line-vertical",
                     action: function() { theme.sidebarCollapsedSections = {}; }
                 }
             ];
-            openAt(px, py);
+            model = window.menus.apply(model);
+            if (model.length > 0)
+                openAt(px, py);
         }
     }
         }
@@ -4702,7 +5110,7 @@ ApplicationWindow {
             ];
             tooltip.hide(searchSettingsBtn);
             // Closing gives the focus back to the item that had it.
-            searchInput.forceActiveFocus();
+            window.focusSearchInput();
             openBelowRight(searchBar);
         }
     }
@@ -4853,19 +5261,20 @@ ApplicationWindow {
             var m = [];
             if (place.kind === "network" || place.kind === "smb") {
                 if (place.path && place.connected)
-                    m.push({ text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(place.path); } });
+                    m.push({ itemKey: "place_new_tab", text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(place.path); } });
                 if (!place.connected)
-                    m.push({ text: qsTr("Connect"), icon: "plug", action: function() { core.connect_network(place.profile_id, "", false); } });
+                    m.push({ itemKey: "place_connect", text: qsTr("Connect"), icon: "plug", action: function() { core.connect_network(place.profile_id, "", false); } });
                 if (place.connected)
-                    m.push({ text: qsTr("Disconnect"), icon: "plug-slash", action: function() { core.disconnect_network(place.profile_id); } });
-                m.push({ text: qsTr("Edit Drive…"), icon: "pencil-simple", separatorBefore: true, action: function() { window.openNetworkEditor(place); } });
-                m.push({ text: qsTr("Remove Drive"), icon: "x", danger: true, action: function() { window.removeNetworkDrive(place.profile_id, place.name); } });
-                m.push({ text: qsTr("Move Up"), icon: "arrow-up", separatorBefore: true, enabled: idx > 0, action: function() { core.move_place(place.id, idx - 1); } });
-                m.push({ text: qsTr("Move Down"), icon: "arrow-down", enabled: idx >= 0 && idx < all.length - 1, action: function() { core.move_place(place.id, idx + 1); } });
-                m.push({ text: qsTr("Add Network Share…"), icon: "plus", separatorBefore: true, action: function() { window.openNetworkEditor({}); } });
-                m.push({ text: qsTr("Add Cloud Account…"), icon: "cloud", action: function() { window.openLazy(cloudAccountsLoader, "openFor", []); } });
-                model = m;
-                openAt(x, y);
+                    m.push({ itemKey: "place_disconnect", text: qsTr("Disconnect"), icon: "plug-slash", action: function() { core.disconnect_network(place.profile_id); } });
+                m.push({ itemKey: "place_edit_drive", text: qsTr("Edit Drive…"), icon: "pencil-simple", action: function() { window.openNetworkEditor(place); } });
+                m.push({ itemKey: "place_remove_drive", text: qsTr("Remove Drive"), icon: "x", danger: true, action: function() { window.removeNetworkDrive(place.profile_id, place.name); } });
+                m.push({ itemKey: "place_move_up", text: qsTr("Move Up"), icon: "arrow-up", enabled: idx > 0, action: function() { core.move_place(place.id, idx - 1); } });
+                m.push({ itemKey: "place_move_down", text: qsTr("Move Down"), icon: "arrow-down", enabled: idx >= 0 && idx < all.length - 1, action: function() { core.move_place(place.id, idx + 1); } });
+                m.push({ itemKey: "add_share", text: qsTr("Add Network Share…"), icon: "plus", action: function() { window.openNetworkEditor({}); } });
+                m.push({ itemKey: "add_cloud", text: qsTr("Add Cloud Account…"), icon: "cloud", action: function() { window.openLazy(cloudAccountsLoader, "openFor", []); } });
+                model = window.menus.apply(m);
+                if (model.length > 0)
+                    openAt(x, y);
                 return;
             }
             if (place.kind === "smb-discovery") {
@@ -4875,58 +5284,61 @@ ApplicationWindow {
                 };
                 for (var si = 0; si < shares.length; ++si) {
                     m.push({
+                        itemKey: "place_shares",
                         text: qsTr("Connect to %1").arg(shares[si]),
                         icon: "plug",
-                        separatorBefore: si === 0,
                         action: connectTo(place.server, shares[si])
                     });
                 }
                 m.push({
+                    itemKey: "place_add_found",
                     text: qsTr("Add Share…"),
                     icon: "plus",
-                    separatorBefore: shares.length === 0,
                     action: function() { window.openSmbEditor({ server: place.server, name: place.name, share: "" }); }
                 });
                 m.push({
+                    itemKey: "place_scan_again",
                     text: qsTr("Scan Again"),
                     icon: "arrows-clockwise",
                     action: function() { core.refresh_smb_discovery(); }
                 });
                 m.push({
+                    itemKey: "place_hide_server",
                     text: qsTr("Hide Server"),
                     icon: "eye-slash",
                     danger: true,
-                    separatorBefore: true,
                     action: function() { core.ignore_smb_server(place.server); }
                 });
-                model = m;
-                openAt(x, y);
+                model = window.menus.apply(m);
+                if (model.length > 0)
+                    openAt(x, y);
                 return;
             }
             if (place.path && place.path.indexOf("/") === 0)
-                m.push({ text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(place.path); } });
+                m.push({ itemKey: "place_new_tab", text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(place.path); } });
             if (place.kind === "pc")
-                m.push({ text: qsTr("Rename This PC…"), icon: "pencil-simple", action: function() {
+                m.push({ itemKey: "pc_rename", text: qsTr("Rename This PC…"), icon: "pencil-simple", action: function() {
                     if (!window.pcOpened) window.pcOpened = true;
                     if (window.pcView) window.pcView.requestPcRename();
                 } });
             if (place.kind === "trash")
-                m.push({ text: qsTr("Empty Trash"), icon: "trash", danger: true, enabled: !core.trash_empty, action: function() { core.empty_trash(); } });
+                m.push({ itemKey: "place_empty_trash", text: qsTr("Empty Trash"), icon: "trash", danger: true, enabled: !core.trash_empty, action: function() { core.empty_trash(); } });
             if (place.kind === "place" || place.kind === "bookmark")
-                m.push({ text: qsTr("Rename / Change Folder…"), icon: "pencil-simple", action: function() { window.openLazy(placeEditLoader, "openFor", [place]); } });
-            m.push({ text: qsTr("Move Up"), icon: "arrow-up", separatorBefore: true, enabled: idx > 0, action: function() { core.move_place(place.id, idx - 1); } });
-            m.push({ text: qsTr("Move Down"), icon: "arrow-down", enabled: idx >= 0 && idx < all.length - 1, action: function() { core.move_place(place.id, idx + 1); } });
+                m.push({ itemKey: "place_rename", text: qsTr("Rename / Change Folder…"), icon: "pencil-simple", action: function() { window.openLazy(placeEditLoader, "openFor", [place]); } });
+            m.push({ itemKey: "place_move_up", text: qsTr("Move Up"), icon: "arrow-up", enabled: idx > 0, action: function() { core.move_place(place.id, idx - 1); } });
+            m.push({ itemKey: "place_move_down", text: qsTr("Move Down"), icon: "arrow-down", enabled: idx >= 0 && idx < all.length - 1, action: function() { core.move_place(place.id, idx + 1); } });
             if (place.kind === "custom_place") {
-                m.push({ text: qsTr("Remove from Tab"), icon: "trash", danger: true, separatorBefore: true, action: function() {
+                m.push({ itemKey: "place_remove", text: qsTr("Remove from Tab"), icon: "trash", danger: true, action: function() {
                     theme.removeCustomTabItem(place.customTabId, place.customItemId);
                 } });
             } else if (place.kind === "bookmark")
-                m.push({ text: qsTr("Remove from Sidebar"), icon: "x", danger: true, separatorBefore: true, action: function() { core.remove_bookmark(place.path); } });
+                m.push({ itemKey: "place_remove", text: qsTr("Remove from Sidebar"), icon: "x", danger: true, action: function() { core.remove_bookmark(place.path); } });
             else
-                m.push({ text: qsTr("Hide from Sidebar"), icon: "eye-slash", separatorBefore: true, action: function() { core.set_place_hidden(place.id, true); } });
-            m.push({ text: qsTr("Customize Sidebar…"), icon: "sliders-horizontal", action: function() { window.openLazy(customizePlacesLoader, "open", []); } });
-            model = m;
-            openAt(x, y);
+                m.push({ itemKey: "place_remove", text: qsTr("Hide from Sidebar"), icon: "eye-slash", action: function() { core.set_place_hidden(place.id, true); } });
+            m.push({ itemKey: "sidebar_customize", text: qsTr("Customize Sidebar…"), icon: "sliders-horizontal", action: function() { window.openLazy(customizePlacesLoader, "open", []); } });
+            model = window.menus.apply(m);
+            if (model.length > 0)
+                openAt(x, y);
         }
     }
         }
@@ -4963,25 +5375,27 @@ ApplicationWindow {
             dropSupported = (supported !== undefined) ? supported : (Qt.CopyAction | Qt.MoveAction | Qt.LinkAction);
             if (dest === "trash") {
                 model = [
-                    { text: qsTr("Move to Trash"), icon: "trash", danger: true, action: function() { core.trash_items(JSON.stringify(rmbDropMenu.dropPaths)); } },
-                    { text: qsTr("Cancel"), icon: "x", separatorBefore: true, action: function() {} }
+                    { itemKey: "drop_trash", text: qsTr("Move to Trash"), icon: "trash", danger: true, action: function() { core.trash_items(JSON.stringify(rmbDropMenu.dropPaths)); } },
+                    { itemKey: "drop_cancel", text: qsTr("Cancel"), icon: "x", action: function() {} }
                 ];
             } else {
                 var canLink = window.canLinkDrop(rmbDropMenu.dropPaths, dest);
                 var items = [];
                 if (dropSupported & Qt.CopyAction) {
-                    items.push({ text: qsTr("Copy Here"), icon: "copy", action: function() { window.transfer(rmbDropMenu.dropPaths, rmbDropMenu.dropDest, "copy"); } });
+                    items.push({ itemKey: "drop_copy", text: qsTr("Copy Here"), icon: "copy", action: function() { window.transfer(rmbDropMenu.dropPaths, rmbDropMenu.dropDest, "copy"); } });
                 }
                 if (dropSupported & Qt.MoveAction) {
-                    items.push({ text: qsTr("Move Here"), icon: "arrows-out-cardinal", action: function() { window.transfer(rmbDropMenu.dropPaths, rmbDropMenu.dropDest, "move"); } });
+                    items.push({ itemKey: "drop_move", text: qsTr("Move Here"), icon: "arrows-out-cardinal", action: function() { window.transfer(rmbDropMenu.dropPaths, rmbDropMenu.dropDest, "move"); } });
                 }
                 if (canLink) {
-                    items.push({ text: qsTr("Link Here"), icon: "link", action: function() { core.transfer(JSON.stringify(rmbDropMenu.dropPaths), rmbDropMenu.dropDest, "link", "rename"); } });
+                    items.push({ itemKey: "drop_link", text: qsTr("Link Here"), icon: "link", action: function() { core.transfer(JSON.stringify(rmbDropMenu.dropPaths), rmbDropMenu.dropDest, "link", "rename"); } });
                 }
-                items.push({ text: qsTr("Cancel"), icon: "x", danger: true, separatorBefore: true, action: function() {} });
+                items.push({ itemKey: "drop_cancel", text: qsTr("Cancel"), icon: "x", danger: true, action: function() {} });
                 model = items;
             }
-            openAt(px, py);
+            model = window.menus.apply(model);
+            if (model.length > 0)
+                openAt(px, py);
         }
     }
         }
@@ -5043,6 +5457,7 @@ ApplicationWindow {
             }) });
             m.push({ text: qsTr("Reverse Group Order"), icon: "arrows-down-up", checkable: true, enabled: engine.group_by !== "none", checked: !engine.group_ascending, action: function() { viewPrefs.set("groupAsc", !engine.group_ascending); } });
             m.push({ text: qsTr("Show Hidden Files"), icon: "eye", separatorBefore: true, checkable: true, checked: window.showHidden, shortcut: theme.shortcutFor("toggleHidden"), action: function() { viewPrefs.setHidden(!window.showHidden); } });
+            m.push({ text: qsTr("Show File Extensions"), icon: "file", checkable: true, checked: theme.showExtensions, action: function() { theme.showExtensions = !theme.showExtensions; } });
             if (!nativeBridge.isAdmin)
                 m.push({ text: qsTr("Terminal"), icon: "terminal-window", checkable: true, checked: terminalLoader.visible, shortcut: "F4", action: function() { window.toggleTerminal(); } });
             m.push({ text: qsTr("Split View"), icon: "columns", checkable: true, checked: window.splitView, shortcut: theme.shortcutFor("toggleSplit"), action: function() { window.toggleSplit(); } });
@@ -5200,6 +5615,15 @@ ApplicationWindow {
         Timer { id: inputModalUnload; interval: 1500; onTriggered: if (inputModalLoader.item && !inputModalLoader.item.visible) inputModalLoader.active = false }
     }
 
+    Loader {
+        id: openWithDialogLoader
+        active: false
+        sourceComponent: Component {
+            OpenWithDialog {
+                onCustomCommand: function(path) { window.openLazy(commandModalLoader, "showFor", [path]); }
+            }
+        }
+    }
     Loader {
         id: commandModalLoader
         active: false
@@ -5745,657 +6169,19 @@ ApplicationWindow {
         id: customizePlaces
         title: qsTr("Customize Sidebar")
         dialogWidth: Math.max(280, Math.min(560, window.width - 32))
-        property var all: []
-        property var allDrives: []
-        property string activeTab: "places"
-        onOpened: {
-            all = JSON.parse(core.all_places_json() || "[]");
-            try { allDrives = JSON.parse(core.drives_json || "[]"); } catch (e) { allDrives = []; }
-            activeTab = "places";
-        }
-        Connections {
-            target: core
-            function onPlaces_jsonChanged() {
-                if (customizePlaces.visible)
-                    customizePlaces.all = JSON.parse(core.all_places_json() || "[]");
-            }
-            function onDrives_jsonChanged() {
-                if (customizePlaces.visible) {
-                    try { customizePlaces.allDrives = JSON.parse(core.drives_json || "[]"); } catch (e) { customizePlaces.allDrives = []; }
-                }
-            }
-        }
 
-        LoafSegmented {
+        SidebarEditor {
+            id: customizeSidebarEditor
+            onLeaving: customizePlaces.close()
+        }
+        onClosed: customizeSidebarEditor.resetTrashConfirm()
+        RowLayout {
             Layout.fillWidth: true
-            options: [
-                { value: "places", label: qsTr("Places"), shortLabel: qsTr("Places"), icon: "folder" },
-                { value: "custom", label: qsTr("Custom"), shortLabel: qsTr("Custom"), icon: "tag" },
-                { value: "drives", label: qsTr("Drives"), shortLabel: qsTr("Drives"), icon: "hard-drives" },
-                { value: "network", label: qsTr("Network"), shortLabel: qsTr("Network"), icon: "network" }
-            ]
-            value: customizePlaces.activeTab
-            onSelected: function(v) { customizePlaces.activeTab = v; }
-        }
-
-        // 1. PLACES & BOOKMARKS
-        ColumnLayout {
-            visible: customizePlaces.activeTab === "places"
-            Layout.fillWidth: true
-            spacing: 8
-
-            ListView {
-                id: customizePlacesList
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(380, window.height * 0.42, contentHeight)
-                clip: true
-                model: customizePlaces.all
-                ScrollBar.vertical: ScrollBar {}
-                spacing: 4
-
-                delegate: Rectangle {
-                    id: placeRow
-                    required property var modelData
-                    required property int index
-                    width: ListView.view.width
-                    height: 40
-                    radius: theme.radiusM
-                    color: dragHandleArea.containsMouse ? theme.hoverOverlay : "transparent"
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 8
-                    anchors.rightMargin: 8
-                    spacing: 10
-                    Item {
-                        width: 20; height: 32
-                        LoafIcon {
-                            anchors.centerIn: parent
-                            name: "dots-six-vertical"
-                            size: 16
-                            color: dragHandleArea.containsMouse ? theme.primary : theme.outline
-                        }
-                            MouseArea {
-                                id: dragHandleArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.SizeVerCursor
-                                property int startY: 0
-                                property int startIdx: -1
-                                onPressed: function(mouse) {
-                                    startY = mouse.y;
-                                    startIdx = placeRow.index;
-                                }
-                                onPositionChanged: function(mouse) {
-                                    if (pressed) {
-                                        var pt = mapToItem(customizePlacesList.contentItem, mouse.x, mouse.y);
-                                        var targetIdx = Math.max(0, Math.min(customizePlaces.all.length - 1, Math.floor(pt.y / 44)));
-                                        if (targetIdx !== placeRow.index) {
-                                            core.move_place(placeRow.modelData.id, targetIdx);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                    LoafIcon {
-                        name: placeRow.modelData.icon || "folder"
-                        size: 16
-                        color: placeRow.modelData.hidden ? theme.outline : theme.primary
-                    }
-
-                    Text {
-                        text: theme.resolveRustMessage(placeRow.modelData.name || "")
-                        color: placeRow.modelData.hidden ? theme.textMuted : theme.textMain
-                        font.pixelSize: theme.fs(13)
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        opacity: placeRow.modelData.hidden ? 0.55 : 1.0
-                    }
-                    LoafButton {
-                        icon: placeRow.modelData.hidden ? "eye-slash" : "eye"
-                        variant: "text"
-                        Accessible.name: placeRow.modelData.hidden ? qsTr("Show in sidebar") : qsTr("Hide from sidebar")
-                        tooltipText: Accessible.name
-                        onClicked: core.set_place_hidden(placeRow.modelData.id, !placeRow.modelData.hidden)
-                    }
-                    LoafButton {
-                        icon: "trash"
-                        variant: "text"
-                        enabled: placeRow.modelData.kind === "bookmark" || (placeRow.modelData.id && placeRow.modelData.id.indexOf("bookmark:") === 0)
-                        Accessible.name: qsTr("Remove bookmark")
-                        tooltipText: Accessible.name
-                        onClicked: {
-                            if (placeRow.modelData.path)
-                                core.remove_bookmark(placeRow.modelData.path);
-                            else
-                                core.set_place_hidden(placeRow.modelData.id, true);
-                        }
-                    }
-                }
-            }
-            }
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
-            LoafSwitch {
-                label: qsTr("Hide Trash when empty (shows when dragging)")
-                checked: theme.hideTrashWhenEmpty
-                onToggled: function(c) { theme.hideTrashWhenEmpty = c; }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                LoafButton {
-                    text: qsTr("Add Place…")
-                    icon: "plus"
-                    variant: "tonal"
-                    onClicked: window.openLazy(addPlacePromptLoader, "open", [])
-                }
-                LoafButton {
-                    text: qsTr("Reset")
-                    variant: "text"
-                    onClicked: core.reset_places()
-                }
-                Item { Layout.fillWidth: true }
-                LoafButton {
-                    text: qsTr("Done")
-                    variant: "filled"
-                    onClicked: customizePlaces.close()
-                }
-            }
-        }
-        // 2. CUSTOM TABS
-        ColumnLayout {
-            visible: customizePlaces.activeTab === "custom"
-            Layout.fillWidth: true
-            spacing: 8
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                Text {
-                    text: qsTr("Create your own sidebar tabs to group folders")
-                    color: theme.textMuted
-                    font.pixelSize: theme.fs(12)
-                    Layout.fillWidth: true
-                }
-
-                LoafButton {
-                    text: qsTr("New Tab…")
-                    icon: "plus"
-                    variant: "tonal"
-                    onClicked: window.openLazy(newCustomTabPromptLoader, "open", [])
-                }
-            }
-
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
-
-            Item {
-                visible: !theme.sidebarCustomTabs || theme.sidebarCustomTabs.length === 0
-                Layout.fillWidth: true
-                Layout.preferredHeight: 160
-
-                ColumnLayout {
-                    anchors.centerIn: parent
-                    spacing: 8
-
-                    LoafIcon {
-                        Layout.alignment: Qt.AlignHCenter
-                        name: "folder-plus"
-                        size: 34
-                        color: theme.outline
-                    }
-
-                    Text {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: qsTr("No custom tabs created yet")
-                        color: theme.textMuted
-                        font.pixelSize: theme.fs(13)
-                    }
-
-                    LoafButton {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: qsTr("Create New Tab…")
-                        icon: "plus"
-                        variant: "filled"
-                        onClicked: window.openLazy(newCustomTabPromptLoader, "open", [])
-                    }
-                }
-            }
-
-            ListView {
-                id: customTabsList
-                visible: theme.sidebarCustomTabs && theme.sidebarCustomTabs.length > 0
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(320, window.height * 0.42, contentHeight)
-                clip: true
-                model: theme.sidebarCustomTabs
-                ScrollBar.vertical: ScrollBar {}
-                spacing: 8
-
-                delegate: Rectangle {
-                    id: tabCard
-                    required property var modelData
-                    required property int index
-                    width: ListView.view.width
-                    height: tabCol.implicitHeight
-                    color: "transparent"
-
-                    ColumnLayout {
-                        id: tabCol
-                        anchors.fill: parent
-                        spacing: 0
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 40
-                            spacing: 10
-
-                            LoafIcon {
-                                name: tabCard.modelData.icon || "tag"
-                                size: 16
-                                color: theme.primary
-                            }
-
-                            Text {
-                                text: tabCard.modelData.name || ""
-                                color: theme.textMain
-                                font.pixelSize: theme.fs(13)
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                            }
-
-                            Text {
-                                text: qsTr("%1 items").arg(tabCard.modelData.items ? tabCard.modelData.items.length : 0)
-                                color: theme.textMuted
-                                font.pixelSize: theme.fs(11)
-                            }
-
-                            LoafButton {
-                                icon: "plus"
-                                variant: "text"
-                                Accessible.name: qsTr("Add folder to tab")
-                                ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Add Folder")
-                                onClicked: window.openLazy(addFolderToTabPromptLoader, "openFor", [tabCard.modelData.id])
-                            }
-
-                            LoafButton {
-                                icon: "pencil-simple"
-                                variant: "text"
-                                Accessible.name: qsTr("Rename tab")
-                                ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Rename")
-                                onClicked: window.openLazy(renameCustomTabPromptLoader, "openFor", [tabCard.modelData.id])
-                            }
-
-                            LoafButton {
-                                icon: "trash"
-                                variant: "danger"
-                                Accessible.name: qsTr("Delete tab")
-                                ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Delete")
-                                onClicked: theme.removeCustomTab(tabCard.modelData.id)
-                            }
-                        }
-
-                        Repeater {
-                            model: tabCard.modelData.items || []
-
-                            delegate: Rectangle {
-                                id: folderRow
-                                required property var modelData
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 40
-                                radius: theme.radiusM
-                                color: itemHover.containsMouse ? theme.hoverOverlay : "transparent"
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 8
-                                    anchors.rightMargin: 8
-                                    spacing: 10
-
-                                    LoafIcon {
-                                        name: folderRow.modelData.icon || "folder"
-                                        size: 16
-                                        color: theme.secondary
-                                    }
-
-                                    Text {
-                                        text: folderRow.modelData.name || ""
-                                        color: theme.textMain
-                                        font.pixelSize: theme.fs(13)
-                                        Layout.fillWidth: true
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Text {
-                                        text: folderRow.modelData.path || ""
-                                        color: theme.textMuted
-                                        font.pixelSize: theme.fs(10)
-                                        font.family: "monospace"
-                                        elide: Text.ElideMiddle
-                                        Layout.maximumWidth: 140
-                                    }
-
-                                    LoafButton {
-                                        icon: "x"
-                                        variant: "text"
-                                        Accessible.name: qsTr("Remove folder")
-                                        onClicked: theme.removeCustomTabItem(tabCard.modelData.id, folderRow.modelData.id)
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: itemHover
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    acceptedButtons: Qt.NoButton
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Item { Layout.fillWidth: true }
-                LoafButton {
-                    text: qsTr("Done")
-                    variant: "filled"
-                    onClicked: customizePlaces.close()
-                }
-            }
-        }
-
-        // 3. STORAGE DRIVES
-        ColumnLayout {
-            visible: customizePlaces.activeTab === "drives"
-            Layout.fillWidth: true
-            spacing: 8
-
-            LoafSwitch {
-                Layout.fillWidth: true
-                label: qsTr("Show internal drives in sidebar")
-                checked: theme.sidebarShowInternalDrives
-                onToggled: function(c) { theme.sidebarShowInternalDrives = c; }
-            }
-
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
-
-            Text {
-                visible: customizePlaces.allDrives.length === 0
-                Layout.fillWidth: true
-                Layout.topMargin: 8
-                Layout.bottomMargin: 8
-                text: qsTr("No drives are currently available.")
-                color: theme.textMuted
-                font.pixelSize: theme.fs(12)
-                wrapMode: Text.Wrap
-            }
-
-            ListView {
-                id: customizeDrivesList
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(320, window.height * 0.42, contentHeight)
-                clip: true
-                model: customizePlaces.allDrives
-                ScrollBar.vertical: ScrollBar {}
-                spacing: 4
-
-                delegate: Rectangle {
-                    id: driveRow
-                    required property var modelData
-                    required property int index
-                    width: ListView.view.width
-                    height: 40
-                    radius: theme.radiusM
-                    color: driveRowHover.containsMouse ? theme.hoverOverlay : "transparent"
-
-                    readonly property string driveId: (modelData && (modelData.device || modelData.name)) || ""
-                    readonly property bool isInternal: modelData && !modelData.is_external && modelData.provider !== "mtp"
-                    readonly property bool isIndividuallyHidden: theme.isDriveHiddenInSidebar(driveId)
-                    readonly property bool isEffectivelyHidden: isIndividuallyHidden || (!theme.sidebarShowInternalDrives && isInternal)
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        spacing: 10
-
-                        Item { width: 20; height: 32 }
-
-                        LoafIcon {
-                            name: modelData.icon || (modelData.provider === "mtp" ? "device-mobile" : (modelData.is_external ? "usb" : "hard-drive"))
-                            size: 16
-                            color: driveRow.isEffectivelyHidden ? theme.outline : theme.primary
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 1
-
-                            Text {
-                                text: theme.resolveRustMessage((modelData.name && String(modelData.name).length > 0 ? modelData.name : modelData.device) || "")
-                                color: driveRow.isEffectivelyHidden ? theme.textMuted : theme.textMain
-                                font.pixelSize: theme.fs(13)
-                                font.bold: true
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                                opacity: driveRow.isEffectivelyHidden ? 0.6 : 1.0
-                            }
-
-                            Text {
-                                text: (driveRow.isInternal ? qsTr("Internal") : qsTr("External"))
-                                    + (modelData.device ? " • " + modelData.device : "")
-                                    + (modelData.mount_point ? " • " + modelData.mount_point : "")
-                                    + (!theme.sidebarShowInternalDrives && driveRow.isInternal ? " (" + qsTr("hidden by setting") + ")" : "")
-                                color: theme.textMuted
-                                font.pixelSize: theme.fs(11)
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                            }
-                        }
-
-                        LoafButton {
-                            icon: driveRow.isEffectivelyHidden ? "eye-slash" : "eye"
-                            variant: "text"
-                            Accessible.name: driveRow.isEffectivelyHidden ? qsTr("Show in sidebar") : qsTr("Hide from sidebar")
-                            tooltipText: Accessible.name
-                            onClicked: {
-                                if (driveRow.isInternal && !theme.sidebarShowInternalDrives) {
-                                    theme.sidebarShowInternalDrives = true;
-                                    if (driveRow.isIndividuallyHidden)
-                                        theme.setDriveHiddenInSidebar(driveRow.driveId, false);
-                                } else {
-                                    theme.setDriveHiddenInSidebar(driveRow.driveId, !driveRow.isIndividuallyHidden);
-                                }
-                            }
-                        }
-
-                        MouseArea {
-                            id: driveRowHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            acceptedButtons: Qt.NoButton
-                        }
-                    }
-                }
-            }
-
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                LoafButton {
-                    text: qsTr("Unhide All Drives")
-                    icon: "arrow-counter-clockwise"
-                    variant: "tonal"
-                    enabled: Object.keys(theme.sidebarHiddenDrives).length > 0 || !theme.sidebarShowInternalDrives
-                    onClicked: {
-                        theme.sidebarHiddenDrives = {};
-                        theme.sidebarShowInternalDrives = true;
-                    }
-                }
-
-                Item { Layout.fillWidth: true }
-
-                LoafButton {
-                    text: qsTr("Done")
-                    variant: "filled"
-                    onClicked: customizePlaces.close()
-                }
-            }
-        }
-
-        // 4. NETWORK DRIVES
-        ColumnLayout {
-            visible: customizePlaces.activeTab === "network"
-            Layout.fillWidth: true
-            spacing: 8
-
-            Text {
-                visible: customizeNetworkList.count === 0
-                Layout.fillWidth: true
-                Layout.topMargin: 8
-                Layout.bottomMargin: 8
-                text: qsTr("No network locations are currently available.")
-                color: theme.textMuted
-                font.pixelSize: theme.fs(12)
-                wrapMode: Text.Wrap
-            }
-
-            ListView {
-                id: customizeNetworkList
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(320, window.height * 0.42, contentHeight)
-                clip: true
-                model: {
-                    var np = [];
-                    for (var i = 0; i < customizePlaces.all.length; ++i) {
-                        var p = customizePlaces.all[i];
-                        if (p.kind === "network" || p.kind === "smb" || p.kind === "smb-discovery")
-                            np.push(p);
-                    }
-                    return np;
-                }
-                ScrollBar.vertical: ScrollBar {}
-                spacing: 4
-
-                delegate: Rectangle {
-                    id: netRow
-                    required property var modelData
-                    required property int index
-                    width: ListView.view.width
-                    height: 40
-                    radius: theme.radiusM
-                    color: netRowHover.containsMouse ? theme.hoverOverlay : "transparent"
-
-                    readonly property string netId: (modelData && (modelData.id || modelData.path || modelData.name)) || ""
-                    readonly property bool isHidden: theme.isDriveHiddenInSidebar(netId)
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        spacing: 10
-
-                        Item { width: 20; height: 32 }
-
-                        LoafIcon {
-                            name: modelData.icon || "network"
-                            size: 16
-                            color: netRow.isHidden ? theme.outline : theme.primary
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 1
-
-                            Text {
-                                text: theme.resolveRustMessage(modelData.name || modelData.label || modelData.server || "")
-                                color: netRow.isHidden ? theme.textMuted : theme.textMain
-                                font.pixelSize: theme.fs(13)
-                                font.bold: true
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                                opacity: netRow.isHidden ? 0.6 : 1.0
-                            }
-
-                            Text {
-                                text: modelData.path || modelData.server || qsTr("Network share")
-                                color: theme.textMuted
-                                font.pixelSize: theme.fs(11)
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                            }
-                        }
-
-                        LoafButton {
-                            icon: netRow.isHidden ? "eye-slash" : "eye"
-                            variant: "text"
-                            Accessible.name: netRow.isHidden ? qsTr("Show in sidebar") : qsTr("Hide from sidebar")
-                            tooltipText: Accessible.name
-                            onClicked: theme.setDriveHiddenInSidebar(netRow.netId, !netRow.isHidden)
-                        }
-
-                        LoafButton {
-                            icon: "trash"
-                            variant: "text"
-                            enabled: !!modelData.profile_id
-                                || modelData.kind === "smb-discovery"
-                                || (modelData.kind === "network" && !!modelData.path)
-                            Accessible.name: qsTr("Remove network share")
-                            tooltipText: enabled ? Accessible.name : ""
-                            onClicked: {
-                                if (modelData.profile_id) {
-                                    window.removeNetworkDrive(modelData.profile_id, modelData.name);
-                                } else if (modelData.kind === "smb-discovery") {
-                                    core.ignore_smb_server(modelData.server);
-                                } else if (modelData.kind === "network" && modelData.path) {
-                                    core.remove_bookmark(modelData.path);
-                                }
-                            }
-                        }
-                    }
-
-                    MouseArea {
-                        id: netRowHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        acceptedButtons: Qt.NoButton
-                    }
-                }
-            }
-
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: theme.separator }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                LoafButton {
-                    text: qsTr("Add Network Share…")
-                    icon: "plus"
-                    variant: "tonal"
-                    onClicked: {
-                        customizePlaces.close();
-                        window.openNetworkEditor({});
-                    }
-                }
-
-                Item { Layout.fillWidth: true }
-
-                LoafButton {
-                    text: qsTr("Done")
-                    variant: "filled"
-                    onClicked: customizePlaces.close()
-                }
+            Item { Layout.fillWidth: true }
+            LoafButton {
+                text: qsTr("Done")
+                variant: "filled"
+                onClicked: customizePlaces.close()
             }
         }
     }
@@ -6496,193 +6282,9 @@ ApplicationWindow {
         Timer { id: addPlacePromptUnload; interval: 1500; onTriggered: if (addPlacePromptLoader.item && !addPlacePromptLoader.item.visible) addPlacePromptLoader.active = false }
     }
     Loader {
-        id: customizeContextMenuDialogLoader
+        id: unsavedDialogLoader
         active: false
-        sourceComponent: Component {
-    LoafDialog {
-        id: customizeContextMenuDialog
-        title: qsTr("Customize Context Menu Actions")
-        dialogWidth: 440
-
-        readonly property var baseActions: [
-            { id: "open", name: qsTr("Open"), icon: "arrow-square-out", shortcut: "Enter" },
-            { id: "new_tab", name: qsTr("Open in New Tab"), icon: "tabs", shortcut: "" },
-            { id: "open_with", name: qsTr("Open With"), icon: "app-window", shortcut: "" },
-            { id: "open_containing", name: qsTr("Open Containing Folder"), icon: "folder-open", shortcut: "" },
-            { id: "quick_look", name: qsTr("Quick Look"), icon: "eye", shortcut: "Space" },
-            { id: "terminal", name: qsTr("Open in Terminal"), icon: "terminal", shortcut: "" },
-            { id: "run", name: qsTr("Run Executable"), icon: "play", shortcut: "" },
-            { id: "cut", name: qsTr("Cut"), icon: "scissors", shortcut: "Ctrl+X" },
-            { id: "copy", name: qsTr("Copy"), icon: "copy", shortcut: "Ctrl+C" },
-            { id: "copy_path", name: qsTr("Copy Path"), icon: "copy-simple", shortcut: theme.shortcutFor("copyPath") },
-            { id: "paste", name: qsTr("Paste"), icon: "clipboard", shortcut: "Ctrl+V" },
-            { id: "rename", name: qsTr("Rename"), icon: "pencil-simple", shortcut: "F2" },
-            { id: "duplicate", name: qsTr("Duplicate"), icon: "copy-simple", shortcut: "" },
-            { id: "make_link", name: qsTr("Make Link"), icon: "link", shortcut: "" },
-            { id: "share", name: qsTr("Share…"), icon: "share-network", shortcut: "" },
-            { id: "compress", name: qsTr("Compress"), icon: "file-archive", shortcut: "" },
-            { id: "extract", name: qsTr("Extract"), icon: "archive", shortcut: "" },
-            { id: "browse_archive", name: qsTr("Browse Archive"), icon: "folder-open", shortcut: "" },
-            { id: "star", name: qsTr("Star / Unstar"), icon: "star", shortcut: "" },
-            { id: "pin", name: qsTr("Add / Remove from Sidebar"), icon: "push-pin", shortcut: "Ctrl+D" },
-            { id: "scripts", name: qsTr("Scripts"), icon: "scroll", shortcut: "" },
-            { id: "admin", name: qsTr("Open as Administrator"), icon: "shield-check", shortcut: "" },
-            { id: "delete", name: qsTr("Move to Trash"), icon: "trash", shortcut: "Del" },
-            { id: "permanent_delete", name: qsTr("Delete Permanently"), icon: "x-circle", shortcut: "Shift+Del" },
-            { id: "properties", name: qsTr("Properties"), icon: "info", shortcut: "Alt+Enter" },
-            { id: "disk_usage", name: qsTr("Analyze Disk Usage"), icon: "chart-donut", shortcut: "" },
-            { id: "new", name: qsTr("New…"), icon: "plus-circle", shortcut: "" },
-            { id: "select_all", name: qsTr("Select All"), icon: "selection-all", shortcut: "Ctrl+A" },
-            { id: "select_pattern", name: qsTr("Select by Pattern…"), icon: "selection", shortcut: "Ctrl+S" }
-        ]
-
-        property var orderedActions: []
-
-        function refreshActions() {
-            var savedOrder = [];
-            try {
-                var raw = core.get_setting("contextMenuOrder");
-                if (raw && raw.length > 0) savedOrder = JSON.parse(raw);
-            } catch (e) {}
-
-            var list = baseActions.slice();
-            if (savedOrder.length > 0) {
-                list.sort(function(a, b) {
-                    var ia = savedOrder.indexOf(a.id);
-                    var ib = savedOrder.indexOf(b.id);
-                    if (ia === -1 && ib === -1) return 0;
-                    if (ia === -1) return 1;
-                    if (ib === -1) return -1;
-                    return ia - ib;
-                });
-            }
-            orderedActions = list;
-        }
-
-        onOpened: refreshActions()
-
-        function moveAction(fromIdx, toIdx) {
-            if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= orderedActions.length || toIdx >= orderedActions.length)
-                return;
-            var list = orderedActions.slice();
-            var item = list.splice(fromIdx, 1)[0];
-            list.splice(toIdx, 0, item);
-            orderedActions = list;
-            var orderIds = list.map(function(x) { return x.id; });
-            core.set_setting("contextMenuOrder", JSON.stringify(orderIds));
-        }
-
-        ListView {
-            id: customizeContextMenuList
-            Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(380, contentHeight)
-            clip: true
-            model: customizeContextMenuDialog.orderedActions
-            ScrollBar.vertical: ScrollBar {}
-            spacing: 4
-
-            delegate: Rectangle {
-                id: actionRow
-                required property var modelData
-                required property int index
-                width: ListView.view.width
-                height: 40
-                radius: theme.radiusM
-                color: actionDragHandle.containsMouse ? theme.hoverOverlay : "transparent"
-
-                readonly property bool isHidden: !!(theme.disabledMenuItems && theme.disabledMenuItems[modelData.id])
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 8
-                    anchors.rightMargin: 8
-                    spacing: 10
-                    Item {
-                        width: 20; height: 32
-                        LoafIcon {
-                            anchors.centerIn: parent
-                            name: "dots-six-vertical"
-                            size: 16
-                            color: actionDragHandle.containsMouse ? theme.primary : theme.outline
-                        }
-                        MouseArea {
-                            id: actionDragHandle
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.SizeVerCursor
-                            onPositionChanged: function(mouse) {
-                                if (pressed) {
-                                    var pt = mapToItem(customizeContextMenuList.contentItem, mouse.x, mouse.y);
-                                    var targetIdx = Math.max(0, Math.min(customizeContextMenuDialog.orderedActions.length - 1, Math.floor(pt.y / 44)));
-                                    if (targetIdx !== actionRow.index) {
-                                        customizeContextMenuDialog.moveAction(actionRow.index, targetIdx);
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    LoafIcon {
-                        name: actionRow.modelData.icon || "circle"
-                        size: 16
-                        color: actionRow.isHidden ? theme.outline : theme.primary
-                    }
-
-                    Text {
-                        text: actionRow.modelData.name || ""
-                        color: actionRow.isHidden ? theme.textMuted : theme.textMain
-                        font.pixelSize: theme.fs(13)
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        opacity: actionRow.isHidden ? 0.55 : 1.0
-                    }
-
-                    Text {
-                        visible: actionRow.modelData.shortcut && actionRow.modelData.shortcut.length > 0
-                        text: actionRow.modelData.shortcut || ""
-                        color: theme.textMuted
-                        font.pixelSize: theme.fs(11)
-                    }
-                    LoafButton {
-                        icon: actionRow.isHidden ? "eye-slash" : "eye"
-                        variant: "text"
-                        Accessible.name: actionRow.isHidden ? qsTr("Show in context menu") : qsTr("Hide from context menu")
-                        onClicked: {
-                            var map = Object.assign({}, theme.disabledMenuItems || {});
-                            if (actionRow.isHidden) {
-                                delete map[actionRow.modelData.id];
-                            } else {
-                                map[actionRow.modelData.id] = true;
-                            }
-                            theme.disabledMenuItems = map;
-                        }
-                    }
-                }
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            LoafButton {
-                text: qsTr("Reset to Default")
-                variant: "text"
-                onClicked: {
-                    theme.disabledMenuItems = {};
-                    theme.contextMenuMode = "full";
-                    core.set_setting("contextMenuOrder", "[]");
-                    customizeContextMenuDialog.refreshActions();
-                }
-            }
-            Item { Layout.fillWidth: true }
-            LoafButton {
-                text: qsTr("Done")
-                variant: "filled"
-                onClicked: customizeContextMenuDialog.close()
-            }
-        }
+        sourceComponent: UnsavedChangesDialog {}
     }
-        }
-        Connections { target: customizeContextMenuDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { customizeContextMenuDialogUnload.restart(); } }
-        Timer { id: customizeContextMenuDialogUnload; interval: 1500; onTriggered: if (customizeContextMenuDialogLoader.item && !customizeContextMenuDialogLoader.item.visible) customizeContextMenuDialogLoader.active = false }
-    }
+
 }

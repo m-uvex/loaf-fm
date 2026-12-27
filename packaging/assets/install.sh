@@ -17,10 +17,12 @@ mkdir -p "$PREFIX/share/icons/hicolor"
 
 install -m 755 "$DIR/bin/loaf" "$PREFIX/bin/loaf"
 install -m 644 "$DIR/share/applications/loaf.desktop" "$PREFIX/share/applications/loaf.desktop"
+install -m 644 "$DIR/share/applications/loaf-editor.desktop" "$PREFIX/share/applications/loaf-editor.desktop"
 
 # Fix Exec path if installed in custom prefix
 if [ "$PREFIX" != "/usr" ]; then
     sed -i "s|^Exec=loaf|Exec=$PREFIX/bin/loaf|" "$PREFIX/share/applications/loaf.desktop"
+    sed -i "s|^Exec=loaf|Exec=$PREFIX/bin/loaf|" "$PREFIX/share/applications/loaf-editor.desktop"
 fi
 
 # xdg-desktop-portal backend (file chooser) + D-Bus activation.

@@ -80,7 +80,7 @@ LoafDialog {
     Text {
         Layout.fillWidth: true
         visible: dlg.conflicts.length > 0
-        text: qsTr("Replacing permanently deletes the existing item(s). This cannot be undone.")
+        text: qsTr("Replacing permanently deletes the existing %n item(s). This cannot be undone.", "", conflicts.length)
         color: theme.danger
         font.pixelSize: theme.fs(11)
         wrapMode: Text.Wrap

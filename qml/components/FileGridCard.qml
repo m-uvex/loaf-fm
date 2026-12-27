@@ -105,6 +105,7 @@ Item {
                 anchors.centerIn: parent
                 name: card.customGlyph ? card.customIcon.name
                     : (card.isCut ? (card.itemIsDir ? "folder-dashed" : "file-dashed") : (card.itemIcon || "file"))
+                keepGlyph: card.customGlyph
                 weight: card.customGlyph ? (card.customIcon.weight || "") : ""
                 size: viewPane ? viewPane.iconSize : 24
                 color: card.customGlyph && card.customIcon.color ? card.customIcon.color
@@ -131,6 +132,7 @@ Item {
                 anchors.centerIn: parent
                 visible: card.hasThumb
                 readonly property bool square: theme.thumbnailShape !== "original"
+                readonly property bool shaped: theme.thumbnailMask(card.itemPath) >= 0
                 readonly property real fit: (square || thumbImg.implicitWidth <= 0 || thumbImg.implicitHeight <= 0)
                     ? 0 : Math.min(parent.width / thumbImg.implicitWidth, parent.height / thumbImg.implicitHeight)
                 width: fit > 0 ? Math.round(thumbImg.implicitWidth * fit) : parent.width
@@ -140,7 +142,7 @@ Item {
                     id: thumbImg
                     anchors.fill: parent
                     source: theme.showThumbnails && card.itemThumbable && card.itemThumbId.length > 0
-                        ? ("image://thumb/" + card.itemThumbId + (thumbFrame.square ? "/cover" : "") + "/round") : ""
+                        ? ("image://thumb/" + card.itemThumbId + theme.thumbnailSuffix(card.itemPath, thumbFrame.square)) : ""
                     fillMode: thumbFrame.square ? Image.PreserveAspectCrop : Image.Stretch
                     sourceSize.width: viewPane ? viewPane.thumbBox : 64
                     sourceSize.height: viewPane ? viewPane.thumbBox : 64
@@ -151,6 +153,7 @@ Item {
                 }
 
                 Rectangle {
+                    visible: !thumbFrame.shaped
                     anchors.fill: parent
                     radius: theme.scaledRadius(Math.min(width, height) / 6)
                     color: "transparent"
@@ -202,7 +205,9 @@ Item {
                 id: nameLabel
                 Text {
                     id: gridNameLabel
-                    text: (engineModel && engineModel.is_searching_everywhere) ? (card.itemDisplayName || card.itemName) : card.itemName
+                    readonly property string shownName: theme.displayName((engineModel && engineModel.is_searching_everywhere) ? (card.itemDisplayName || card.itemName) : card.itemName, card.itemIsDir)
+                    // Qt does not break at "_" or ".", so zero-width spaces give it somewhere to.
+                    text: shownName.replace(/([_.])(?=.)/g, "$1\u200b")
                     color: card.isSelected ? theme.secondaryContainerFg : theme.textMain
                     font.pixelSize: theme.fs(11)
                     font.bold: card.itemIsDir || card.isSelected
@@ -210,7 +215,7 @@ Item {
                     font.family: theme.fontFamily
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignTop
-                    wrapMode: Text.WrapAnywhere
+                    wrapMode: Text.Wrap
                     maximumLineCount: 2
                     elide: Text.ElideRight
 
@@ -218,7 +223,7 @@ Item {
                         anchors.fill: parent
                         acceptedButtons: Qt.NoButton
                         hoverEnabled: true
-                        onEntered: if (gridNameLabel.truncated && typeof tooltip !== "undefined") tooltip.show(gridNameLabel, gridNameLabel.text)
+                        onEntered: if (gridNameLabel.truncated && typeof tooltip !== "undefined") tooltip.show(gridNameLabel, gridNameLabel.shownName)
                         onExited: if (typeof tooltip !== "undefined") tooltip.hide(gridNameLabel)
                     }
                 }

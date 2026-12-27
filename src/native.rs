@@ -35,6 +35,13 @@ pub mod ffi {
         /// Qt can't read the format).
         fn image_dimensions(path: &str) -> String;
 
+        include!("loaf/annotations.h");
+        /// Draws markup into a PDF with one page per entry ([{w, h, items}],
+        /// in points). Returns an error message, empty on success.
+        fn annotation_pdf(dest: &str, pages_json: &str) -> String;
+        /// Whether Qt can write this file's image format.
+        fn image_writable(path: &str) -> bool;
+
         /// Sets the application name / desktop file id (Wayland app id, X11
         /// WM_CLASS) to `window_class`.
         fn set_application_identity(version: &str, window_class: &str);

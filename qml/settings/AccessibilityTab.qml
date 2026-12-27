@@ -23,11 +23,10 @@ ColumnLayout {
     readonly property bool matchHighContrast: matches("high contrast contrast visibility accessibility wcag theme legibility")
     readonly property bool matchTooltips: matches("tooltips tooltip hover hint label help discoverability")
     readonly property bool matchMotion: matches("reduce motion animations transitions springs accessibility")
-    readonly property bool matchShapes: matches("decorative background shapes blobs ambient bubbles")
     readonly property bool matchLowPower: matches("performance low power mode battery old slow computer gpu")
 
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchHighContrast ? 1 : 0) + (matchTooltips ? 1 : 0) + (matchMotion ? 1 : 0) + (matchShapes ? 1 : 0) + (matchLowPower ? 1 : 0))
+        ? ((matchHighContrast ? 1 : 0) + (matchTooltips ? 1 : 0) + (matchMotion ? 1 : 0) + (matchLowPower ? 1 : 0))
         : 0
 
     Layout.fillWidth: true
@@ -68,9 +67,9 @@ ColumnLayout {
 
     // Motion
     SettingCard {
-        visible: root.matchMotion || root.matchShapes
+        visible: root.matchMotion
         title: qsTr("Motion")
-        subtitle: qsTr("Animations and moving background effects")
+        subtitle: qsTr("Animations and transitions")
         icon: "sparkle"
 
         SettingRow {
@@ -81,19 +80,6 @@ ColumnLayout {
             LoafSwitch {
                 checked: theme.reduceMotionSetting
                 onToggled: function(c) { theme.reduceMotionSetting = c; }
-            }
-        }
-
-        SettingDivider { visible: root.matchMotion && root.matchShapes }
-
-        SettingRow {
-            visible: root.matchShapes
-            icon: "shapes"
-            title: qsTr("Background decorative shapes")
-
-            LoafSwitch {
-                checked: theme.showBackgroundShapes
-                onToggled: function(c) { theme.showBackgroundShapes = c; }
             }
         }
     }
@@ -111,7 +97,9 @@ ColumnLayout {
             title: qsTr("Low-power mode")
             subtitle: (theme.softwareRendering || (typeof core !== "undefined" && core && core.low_end_hardware))
                 ? qsTr("Low-end hardware detected (software rendering or constrained resources). Auto keeps performance mode active.")
-                : qsTr("Disables background effects, blur masks, and complex transitions for older machines and battery savings")
+                : (typeof nativeBridge !== "undefined" && nativeBridge && nativeBridge.powerSaver === true
+                    ? qsTr("The system is in power-saver mode, so Auto keeps low-power mode on")
+                    : qsTr("Disables background effects, blur masks, and complex transitions for older machines and battery savings"))
 
             LoafSegmented {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)

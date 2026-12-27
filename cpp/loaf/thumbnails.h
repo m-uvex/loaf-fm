@@ -1,4 +1,4 @@
-// Asynchronous thumbnail image provider: image://thumb/<hex path>-<mtime>[/cover][/round]
+// Asynchronous thumbnail image provider: image://thumb/<hex path>-<mtime>[/cover][/round|/shape-<n>]
 //
 // Follows the freedesktop.org Thumbnail Managing Standard so thumbnails are
 // shared with Nautilus, Dolphin, etc.:
@@ -25,7 +25,7 @@ class ThumbRunnable : public QObject, public QRunnable
 {
     Q_OBJECT
 public:
-    ThumbRunnable(const QByteArray &path, const QSize &requested, bool cover, bool round,
+    ThumbRunnable(const QByteArray &path, const QSize &requested, bool cover, bool round, int shape,
                   std::shared_ptr<std::atomic<bool>> cancelled);
     void run() override;
 
@@ -37,6 +37,7 @@ private:
     QSize m_requested;
     bool m_cover;
     bool m_round;
+    int m_shape; // m3shapes::ShapeType to mask with, or -1
     std::shared_ptr<std::atomic<bool>> m_cancelled;
 };
 

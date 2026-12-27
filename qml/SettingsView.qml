@@ -21,6 +21,32 @@ Item {
     // Tab order in the rail. `index` is the stable tab id used by
     // window.settingsTab and the settings:// URL slugs in main.qml.
     readonly property int aboutIndex: 10
+    // Dev Options is appended after About and Sync, only while unlocked.
+    readonly property int devOptionsIndex: 12
+    readonly property bool devOptionsAvailable: theme.devOptionsUnlocked === true
+    // Five quick clicks on the About entry reveal Dev Options.
+    readonly property int aboutUnlockClicksNeeded: 5
+    readonly property int aboutUnlockClickGapMs: 1200
+    property int aboutUnlockClicks: 0
+    property double aboutUnlockLastMs: 0
+    function registerAboutClick() {
+        if (theme.devOptionsUnlocked)
+            return false;
+        var now = Date.now();
+        if (now - aboutUnlockLastMs > aboutUnlockClickGapMs)
+            aboutUnlockClicks = 0;
+        aboutUnlockLastMs = now;
+        aboutUnlockClicks += 1;
+        if (aboutUnlockClicks < aboutUnlockClicksNeeded)
+            return false;
+        aboutUnlockClicks = 0;
+        aboutUnlockLastMs = 0;
+        theme.devOptionsUnlocked = true;
+        if (typeof window !== "undefined" && window && typeof window.toast === "function")
+            window.toast("info", qsTr("Dev Options unlocked"));
+        activeTab = devOptionsIndex;
+        return true;
+    }
     readonly property var mainTabsModel: {
         var t = [
             { id: "appearance", index: 0, name: qsTr("Appearance"), iconName: "palette", subtitle: qsTr("Theme, surfaces, icons, top bar and sidebar") },
@@ -32,9 +58,7 @@ Item {
             { id: "network", index: 6, name: qsTr("Network"), iconName: "network", subtitle: qsTr("Cloud accounts, saved network drives and auto discovery") },
             { id: "sync", index: 11, name: qsTr("Sync"), iconName: "arrows-clockwise", subtitle: qsTr("Folders Syncthing keeps the same on your devices") }
         ];
-        if (theme.shareViaLinkEnabled) {
-            t.push({ id: "share", index: 7, name: qsTr("Share"), iconName: "share-network", subtitle: qsTr("Cloudflare tunnel file hosting and active streams") });
-        }
+        t.push({ id: "share", index: 7, name: qsTr("Share"), iconName: "share-network", subtitle: qsTr("Cloudflare tunnel file hosting and active streams") });
         t.push({ id: "shortcuts", index: 8, name: qsTr("Shortcuts"), iconName: "keyboard", subtitle: qsTr("Customize keyboard shortcuts across Loaf") });
         t.push({ id: "experimental", index: 9, name: qsTr("Experimental"), iconName: "sparkle", subtitle: qsTr("Preview features that unlock extra settings") });
         return t;
@@ -43,6 +67,8 @@ Item {
     readonly property var allTabsModel: {
         var all = [].concat(mainTabsModel);
         all.push({ id: "about", index: aboutIndex, name: qsTr("About Loaf"), iconName: "bread", subtitle: qsTr("Version info, credits, and links") });
+        if (devOptionsAvailable)
+            all.push({ id: "devoptions", index: devOptionsIndex, name: qsTr("Dev Options"), iconName: "terminal-window", subtitle: qsTr("Build details, diagnostics and the component gallery") });
         return all;
     }
 
@@ -90,14 +116,16 @@ Item {
     readonly property var tabLoaders: ({
         appearance: tabAppearance, text: tabText, files: tabFiles, behavior: tabBehavior,
         apps: tabApps, accessibility: tabAccessibility, network: tabNetwork, sync: tabSync,
-        share: tabShare, shortcuts: tabShortcuts, experimental: tabExperimental, about: tabAbout
+        share: tabShare, shortcuts: tabShortcuts, experimental: tabExperimental, about: tabAbout,
+        devoptions: tabDevOptions
     })
 
     readonly property int totalMatches: countOf(tabAppearance) + countOf(tabText)
         + countOf(tabFiles) + countOf(tabBehavior) + countOf(tabApps)
         + countOf(tabAccessibility) + countOf(tabNetwork) + countOf(tabSync)
-        + (theme.shareViaLinkEnabled ? countOf(tabShare) : 0)
+        + countOf(tabShare)
         + countOf(tabShortcuts) + countOf(tabExperimental) + countOf(tabAbout)
+        + countOf(tabDevOptions)
 
     // Pages still being built have not been counted yet.
     readonly property bool allCounted: {
@@ -128,9 +156,15 @@ Item {
             selectionHighlight.targetY = ptAbout.y;
             return;
         }
+        if (settingsView.activeTab === settingsView.devOptionsIndex) {
+            selectionHighlight.targetY = devNavBtn.mapToItem(navRail, 0, 0).y;
+            return;
+        }
         var m = mainTabsModel || [];
         for (var i = 0; i < m.length; ++i) {
             if (m[i].index === settingsView.activeTab) {
+                // A short window can leave the current tab scrolled out.
+                tabNavList.positionViewAtIndex(i, ListView.Contain);
                 var it = tabNavList.itemAtIndex(i);
                 if (it) {
                     var p = it.mapToItem(navRail, 0, 0);
@@ -142,7 +176,19 @@ Item {
         selectionHighlight.targetY = -100;
     }
 
-    onActiveTabChanged: { ensureLoaded(activeTab); Qt.callLater(updateHighlight); }
+    onActiveTabChanged: {
+        if (activeTab === devOptionsIndex && !devOptionsAvailable) {
+            activeTab = aboutIndex;
+            return;
+        }
+        ensureLoaded(activeTab);
+        Qt.callLater(updateHighlight);
+    }
+    onDevOptionsAvailableChanged: {
+        if (!devOptionsAvailable && activeTab === devOptionsIndex)
+            activeTab = aboutIndex;
+        Qt.callLater(updateHighlight);
+    }
     onIsCompactChanged: Qt.callLater(updateHighlight)
 
     Connections {
@@ -274,6 +320,13 @@ Item {
                         readonly property bool isCurrent: modelData.index === settingsView.activeTab
                         readonly property bool isHovered: tabMouse.containsMouse && settingsView.hoveredTab === modelData.id
                         readonly property int tabMatches: settingsView.getTabMatchCount(modelData.id)
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: modelData.name
+                        Accessible.onPressAction: settingsView.activeTab = modelData.index
+                        Keys.onReturnPressed: settingsView.activeTab = modelData.index
+                        Keys.onEnterPressed: settingsView.activeTab = modelData.index
+                        Keys.onSpacePressed: settingsView.activeTab = modelData.index
 
 
                         Rectangle {
@@ -282,8 +335,7 @@ Item {
                             height: 44
                             radius: theme.scaledRadius(tabMouse.pressed ? 14 : 22)
                             Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                            color: tabMouse.pressed && !tabItem.isCurrent ? theme.secondaryContainer
-                                : ((tabItem.isHovered && !tabItem.isCurrent) ? theme.hoverOverlay : "transparent")
+                            color: tabItem.isHovered && !tabItem.isCurrent ? theme.hoverOverlay : "transparent"
                             // Fade in only; drop instantly so it never overlaps the travelling highlight.
                             Behavior on color { enabled: theme.animate && tabItem.isHovered && !tabItem.isCurrent; ColorAnimation { duration: theme.durationFast } }
                             Behavior on width { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
@@ -381,6 +433,99 @@ Item {
                     color: theme.outlineAlpha(theme.separator)
                 }
 
+                // Dev Options, once unlocked, sits right above About.
+                Item {
+                    id: devNavBtn
+                    visible: settingsView.devOptionsAvailable
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 44
+                    height: 44
+
+                    readonly property bool isCurrent: settingsView.activeTab === settingsView.devOptionsIndex
+                    readonly property bool isHovered: devMouse.containsMouse && settingsView.hoveredTab === "devoptions"
+                    readonly property int devMatches: settingsView.getTabMatchCount("devoptions")
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Dev Options")
+                    Accessible.onPressAction: settingsView.activeTab = settingsView.devOptionsIndex
+                    Keys.onReturnPressed: settingsView.activeTab = settingsView.devOptionsIndex
+                    Keys.onEnterPressed: settingsView.activeTab = settingsView.devOptionsIndex
+                    Keys.onSpacePressed: settingsView.activeTab = settingsView.devOptionsIndex
+
+
+                    Rectangle {
+                        x: 12
+                        width: settingsView.isCompact ? 44 : (devNavBtn.width - 24)
+                        height: 44
+                        radius: theme.scaledRadius(devMouse.pressed ? 14 : 22)
+                        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        color: (devNavBtn.isHovered && !devNavBtn.isCurrent) ? theme.hoverOverlay : "transparent"
+                        Behavior on color { enabled: theme.animate && devNavBtn.isHovered && !devNavBtn.isCurrent; ColorAnimation { duration: theme.durationFast } }
+                        Behavior on width { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                    }
+
+                    Item {
+                        id: devIconBox
+                        x: 12
+                        width: 44
+                        height: 44
+                        scale: devMouse.pressed ? 0.88 : (devNavBtn.isHovered ? 1.08 : 1.0)
+                        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+
+                        LoafIcon {
+                            anchors.centerIn: parent
+                            name: "terminal-window"
+                            size: 20
+                            color: devNavBtn.isCurrent ? theme.primaryContainerFg : (devMouse.containsMouse ? theme.textMain : theme.textMuted)
+                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                        }
+
+                        // Search match count.
+                        Rectangle {
+                            visible: settingsView.isCompact && settingsView.searchQuery.length > 0 && devNavBtn.devMatches > 0
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            anchors.topMargin: 4
+                            anchors.rightMargin: 4
+                            width: 8
+                            height: 8
+                            radius: theme.scaledRadius(4)
+                            color: devNavBtn.isCurrent ? theme.textMain : theme.primary
+                        }
+                    }
+
+                    Text {
+                        anchors.left: devIconBox.right
+                        anchors.leftMargin: 8
+                        anchors.right: parent.right
+                        anchors.rightMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !settingsView.isCompact
+                        text: qsTr("Dev Options")
+                        color: devNavBtn.isCurrent ? theme.primaryContainerFg : (devMouse.containsMouse ? theme.textMain : theme.textMuted)
+                        font.pixelSize: theme.fs(13)
+                        font.bold: devNavBtn.isCurrent
+                        elide: Text.ElideRight
+                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    }
+
+                    MouseArea {
+                        id: devMouse
+                        objectName: "devNavMouse"
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: { settingsView.hoveredTab = "devoptions"; if (settingsView.isCompact) tooltip.show(devMouse, qsTr("Dev Options")); }
+                        onExited: { if (settingsView.hoveredTab === "devoptions") settingsView.hoveredTab = ""; tooltip.hide(devMouse); }
+                        onClicked: {
+                            if (settingsView.searchQuery.length > 0) {
+                                settingsView.searchCleared();
+                            }
+                            settingsView.activeTab = settingsView.devOptionsIndex;
+                        }
+                    }
+                }
+
                 // About Loaf, pinned to the bottom like Settings in the sidebar.
                 Item {
                     id: aboutNavBtn
@@ -391,6 +536,13 @@ Item {
                     readonly property bool isCurrent: settingsView.activeTab === settingsView.aboutIndex
                     readonly property bool isHovered: aboutMouse.containsMouse && settingsView.hoveredTab === "about"
                     readonly property int aboutMatches: settingsView.getTabMatchCount("about")
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("About Loaf")
+                    Accessible.onPressAction: settingsView.activeTab = settingsView.aboutIndex
+                    Keys.onReturnPressed: settingsView.activeTab = settingsView.aboutIndex
+                    Keys.onEnterPressed: settingsView.activeTab = settingsView.aboutIndex
+                    Keys.onSpacePressed: settingsView.activeTab = settingsView.aboutIndex
 
 
                     Rectangle {
@@ -451,6 +603,7 @@ Item {
 
                     MouseArea {
                         id: aboutMouse
+                        objectName: "aboutNavMouse"
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
@@ -460,7 +613,8 @@ Item {
                             if (settingsView.searchQuery.length > 0) {
                                 settingsView.searchCleared();
                             }
-                            settingsView.activeTab = settingsView.aboutIndex;
+                            if (!settingsView.registerAboutClick())
+                                settingsView.activeTab = settingsView.aboutIndex;
                         }
                     }
                 }
@@ -644,7 +798,7 @@ Item {
                         Layout.fillWidth: true
                         asynchronous: true
                         active: settingsView.wantTab(7)
-                        visible: theme.shareViaLinkEnabled && settingsView.tabShown(7, settingsView.countOf(tabShare))
+                        visible: settingsView.tabShown(7, settingsView.countOf(tabShare))
                         sourceComponent: Component { ShareTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(7) ? 1.0 : 0.0
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
@@ -680,6 +834,22 @@ Item {
                         visible: settingsView.tabShown(settingsView.aboutIndex, settingsView.countOf(tabAbout))
                         sourceComponent: Component { AboutTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(settingsView.aboutIndex) ? 1.0 : 0.0
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Connections {
+                            target: tabAbout.item
+                            ignoreUnknownSignals: true
+                            function onLogoClicked() { settingsView.registerAboutClick(); }
+                        }
+                    }
+
+                    Loader {
+                        id: tabDevOptions
+                        Layout.fillWidth: true
+                        asynchronous: true
+                        active: settingsView.devOptionsAvailable && settingsView.wantTab(settingsView.devOptionsIndex)
+                        visible: settingsView.devOptionsAvailable && settingsView.tabShown(settingsView.devOptionsIndex, settingsView.countOf(tabDevOptions))
+                        sourceComponent: Component { DevOptionsTab { searchQuery: settingsView.searchQuery } }
+                        opacity: settingsView.devOptionsAvailable && settingsView.tabRevealed(settingsView.devOptionsIndex) ? 1.0 : 0.0
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
                 }

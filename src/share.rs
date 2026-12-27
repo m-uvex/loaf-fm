@@ -1,6 +1,7 @@
 use crate::archive;
 use crate::message::{Message, MessageKey};
 use crate::netaddr;
+use crate::share_relay;
 use crate::share_server;
 use crate::util;
 use std::collections::HashMap;
@@ -56,6 +57,7 @@ struct ActiveShareHandle {
     bytes_sent: Arc<AtomicU64>,
     child_process: Option<Child>,
     temp_file: Option<PathBuf>,
+    short_link: Option<share_relay::Registration>,
 }
 
 /// Ports tried first for local network shares.
@@ -222,6 +224,9 @@ impl ShareManager {
             }
             if let Some(tmp) = handle.temp_file.take() {
                 let _ = std::fs::remove_file(tmp);
+            }
+            if let Some(link) = handle.short_link.take() {
+                link.delete();
             }
         }
 
@@ -460,14 +465,20 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
     let mut links: Vec<ShareLink> = Vec::new();
     let mut child = None;
     let mut tunnel_error = None;
+    let mut short_link = None;
     match cloudflared_bin {
         Some(bin) => match start_tunnel(&bin, local_port, &stop_flag) {
             Ok((c, base)) => {
                 child = Some(c);
+                let tunnel_url = format!("{}/{}/", base, public_token);
+                short_link = share_relay::register(&tunnel_url, expires_at);
+                if let Some(link) = &short_link {
+                    link.keep_alive(expires_at, stop_flag.clone());
+                }
                 links.push(ShareLink {
                     label: "Internet".into(),
                     kind: "internet".into(),
-                    url: format!("{}/{}/", base, public_token),
+                    url: short_link.as_ref().map_or(tunnel_url, |l| l.url.clone()),
                 });
             }
             Err(e) => tunnel_error = Some(e),
@@ -497,6 +508,7 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
                 bytes_sent: bytes_sent.clone(),
                 child_process: child,
                 temp_file,
+                short_link,
             },
         );
     }

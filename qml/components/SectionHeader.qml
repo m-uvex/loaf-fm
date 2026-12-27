@@ -10,6 +10,9 @@ Item {
     property string title: ""
     property string subtitle: ""
     property string icon: ""
+    // Fades the heading only; the controls stay at full strength.
+    property bool dimmed: false
+    readonly property real headingOpacity: dimmed ? 0.45 : 1
 
     default property alias controls: rightRow.data
 
@@ -27,11 +30,13 @@ Item {
             name: root.icon
             size: 20
             color: theme.primary
+            opacity: root.headingOpacity
         }
 
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 0
+            opacity: root.headingOpacity
 
             Text {
                 text: root.title

@@ -97,6 +97,7 @@ cargo build --release --locked
 %install
 install -Dm755 target/release/loaf %{buildroot}%{_bindir}/loaf
 install -Dm644 packaging/assets/loaf.desktop %{buildroot}%{_datadir}/applications/loaf.desktop
+install -Dm644 packaging/assets/loaf-editor.desktop %{buildroot}%{_datadir}/applications/loaf-editor.desktop
 install -Dm644 packaging/assets/loaf.portal %{buildroot}%{_datadir}/xdg-desktop-portal/portals/loaf.portal
 install -Dm644 packaging/assets/org.freedesktop.impl.portal.desktop.loaf.service %{buildroot}%{_datadir}/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service
 for sz in 16 32 48 64 128 256 512; do
@@ -110,12 +111,14 @@ install -Dm644 THIRD-PARTY-LICENSES.md %{buildroot}%{_datadir}/licenses/%{name}/
 
 %check
 desktop-file-validate %{buildroot}%{_datadir}/applications/loaf.desktop
+desktop-file-validate %{buildroot}%{_datadir}/applications/loaf-editor.desktop
 
 %files
 %license LICENSE
 %doc README.md THIRD-PARTY-LICENSES.md
 %{_bindir}/loaf
 %{_datadir}/applications/loaf.desktop
+%{_datadir}/applications/loaf-editor.desktop
 %{_datadir}/xdg-desktop-portal/portals/loaf.portal
 %{_datadir}/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service
 %{_datadir}/icons/hicolor/*/apps/loaf.*

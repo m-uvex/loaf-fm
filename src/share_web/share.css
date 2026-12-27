@@ -217,15 +217,9 @@ a {
 }
 
 .brand-mark {
-  display: grid;
-  place-items: center;
   flex: none;
   width: 52px;
   height: 52px;
-  border-radius: var(--radius-md);
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  font-size: 26px;
 }
 
 .brand-text {
@@ -1220,9 +1214,10 @@ a {
   transition: border-radius var(--dur-slow) var(--ease-spring), transform var(--dur-slow) var(--ease-spring);
 }
 
+/* The viewer is dark in both schemes, so the light container would glare. */
 :root[data-theme="light"] .audio-art {
-  background: #4f378b;
-  color: #eaddff;
+  background: var(--viewer-accent);
+  color: var(--viewer-on-accent);
 }
 
 .audio-card.playing .audio-art {
@@ -1507,7 +1502,6 @@ a {
   .brand-mark {
     width: 44px;
     height: 44px;
-    font-size: 22px;
   }
 
   .top-actions .filled-button span,

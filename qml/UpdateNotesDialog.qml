@@ -10,16 +10,53 @@ LoafDialog {
     property string version: ""
     property string notes: ""
     property string releaseUrl: ""
+    // Opened by hand, as opposed to by itself after an update.
+    property bool requested: false
+    property string fetchState: "ready"
+    property string fetchMessage: ""
 
     title: qsTr("What's new")
-    dialogWidth: Math.min(window.width - 80, 560)
+    dialogWidth: Math.min(window.width - 48, 1100)
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     function showFor(newVersion, changes, url) {
+        requested = false;
+        fetchState = "ready";
         version = newVersion;
         notes = changes;
         releaseUrl = url || "";
         open();
+    }
+
+    function showCurrent() {
+        requested = true;
+        notes = "";
+        releaseUrl = "";
+        fetchState = "loading";
+        core.fetch_release_notes();
+        refresh();
+        open();
+    }
+
+    function refresh() {
+        var status = {};
+        try {
+            status = JSON.parse(core.update_status_json() || "{}");
+        } catch (e) {
+            return;
+        }
+        version = status.label || Qt.application.version;
+        fetchState = status.notes_state || "loading";
+        fetchMessage = status.notes_message || "";
+        notes = status.notes || "";
+        releaseUrl = status.notes_url || "";
+    }
+
+    Timer {
+        interval: 500
+        repeat: true
+        running: dlg.visible && dlg.fetchState === "loading"
+        onTriggered: dlg.refresh()
     }
 
     RowLayout {
@@ -64,7 +101,9 @@ LoafDialog {
             }
             Text {
                 Layout.fillWidth: true
-                text: qsTr("The update is installed. Here is what changed.")
+                text: dlg.requested
+                    ? qsTr("What changed in the version you are running")
+                    : qsTr("The update is installed. Here is what changed.")
                 color: theme.textMuted
                 font.pixelSize: theme.fs(12)
                 font.family: theme.fontFamily
@@ -73,30 +112,44 @@ LoafDialog {
         }
     }
 
-    LoafCard {
+    LoafShapeLoader {
+        visible: dlg.fetchState === "loading"
+        running: visible
+        Layout.alignment: Qt.AlignHCenter
+    }
+
+    Text {
+        visible: dlg.fetchState === "none" || dlg.fetchState === "error"
         Layout.fillWidth: true
-        padding: 16
+        horizontalAlignment: Text.AlignHCenter
+        text: dlg.fetchState === "error" ? dlg.fetchMessage : qsTr("No notes were published for this version.")
+        color: theme.textMuted
+        font.pixelSize: theme.fs(13)
+        font.family: theme.fontFamily
+        wrapMode: Text.Wrap
+    }
 
-        ScrollView {
-            id: notesScroll
-            Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(notesText.implicitHeight, Math.max(160, window.height * 0.46))
-            contentWidth: availableWidth
-            clip: true
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded; width: 4 }
+    Flickable {
+        id: notesFlick
+        visible: dlg.fetchState === "ready"
+        Layout.fillWidth: true
+        // Leaves room for the title, the header and the buttons.
+        Layout.preferredHeight: Math.min(notesView.implicitHeight, Math.max(160, dlg.maximumHeight - 240))
+        contentWidth: width
+        contentHeight: notesView.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded; width: 4 }
 
-            Text {
-                id: notesText
-                width: notesScroll.availableWidth
-                text: dlg.notes
-                textFormat: Text.MarkdownText
-                color: theme.textMain
-                linkColor: theme.primary
-                font.pixelSize: theme.fs(13)
-                font.family: theme.fontFamily
-                lineHeight: 1.35
-                wrapMode: Text.Wrap
-                onLinkActivated: function(link) { Qt.openUrlExternally(link); }
+        ReleaseNotesView {
+            id: notesView
+            width: notesFlick.width - 10
+            notes: dlg.notes
+            flick: notesFlick
+            onNotesChanged: notesFlick.contentY = 0
+            onLinkActivated: function(link) {
+                if (/^(https?:|mailto:)/i.test(link))
+                    Qt.openUrlExternally(link);
             }
         }
     }

@@ -113,6 +113,9 @@ LoafPopup {
     property real resizeStartHeight: 0
     // Rendered once per open so scrolling never re-runs the highlighter.
     property string previewHtml: ""
+    // Line numbers, apart from the code so copying leaves them out.
+    property string previewGutter: ""
+    property string previewMarkdown: ""
     property var previewProperties: []
 
     readonly property bool fixedMode: theme.quickLookMode === "fixed"
@@ -129,8 +132,79 @@ LoafPopup {
     readonly property bool isGif: info.kind === "gif"
     readonly property bool isPlayableMedia: isVideo || isGif || isAudio
     readonly property bool isFolder: info.kind === "folder"
+    readonly property bool isArchive: info.kind === "archive" && (info.entries || []).length > 0
+    readonly property bool isEpub: info.kind === "epub"
     readonly property bool isDocument: info.kind === "document"
-    property int documentPageMode: 1
+    readonly property bool isOffice: info.kind === "office"
+    // Zoom for images, documents and text; 1 fits the window.
+    property real zoom: 1
+    readonly property bool zoomable: info.kind === "image" || hasThumb || isDocument || isOffice || isEpub || info.kind === "text"
+    readonly property bool pointerInside: zoomHover.hovered
+    // The folder shown inside an archive, and the archive a file was opened from.
+    property string archiveDir: ""
+    property var archiveHome: null
+    readonly property var archiveLevel: isArchive ? info.entries.filter(function(e) { return e.dir === archiveDir; }) : []
+    function openEntry(entry) {
+        if (!isArchive) {
+            showFor(entry.path, 0);
+        } else if (entry.is_dir) {
+            goToArchiveDir((archiveDir.length > 0 ? archiveDir + "/" : "") + entry.name);
+        } else {
+            archiveHome = { path: sourcePath, dir: archiveDir };
+            showFor(entry.path, 0);
+        }
+    }
+    function goToArchiveDir(dir) {
+        var deeper = dir.length > archiveDir.length;
+        archiveDir = dir;
+        folderGrid.positionViewAtBeginning();
+        if (theme.animate) {
+            levelIn.way = deeper ? 1 : -1;
+            levelIn.restart();
+        }
+    }
+    function backToArchive() {
+        var h = archiveHome;
+        showFor(h.path, 0);
+        archiveDir = h.dir;
+    }
+    readonly property Flickable zoomView: isDocument ? docList : (info.kind === "text" || isOffice ? null : imageFlick)
+    function zoomBy(factor, mx, my) {
+        if (isEpub) {
+            if (epubLoader.item) {
+                epubLoader.item.zoomBy(factor);
+                zoom = epubLoader.item.textScale;
+            }
+            return;
+        }
+        if (isOffice) {
+            if (officeLoader.item) {
+                officeLoader.item.zoomBy(factor, mx, my);
+                zoom = officeLoader.item.zoom;
+            }
+            return;
+        }
+        var old = zoom;
+        var next = Math.max(info.kind === "text" ? 0.5 : 1, Math.min(8, old * factor));
+        if (Math.abs(next - 1) < 0.04) next = 1;
+        if (next === old) return;
+        var v = zoomView;
+        if (!v) { zoom = next; return; }
+        if (mx === undefined) { mx = v.width / 2; my = v.height / 2; }
+        // Pages scale but the gaps between them don't.
+        var row = isDocument ? Math.max(0, docList.indexAt(1, v.contentY + my)) : 0;
+        var gap = row * (isDocument ? docList.spacing : 0);
+        var x = (v.contentX + mx) * next / old - mx;
+        var y = (v.contentY - v.originY + my - gap) * next / old + gap - my;
+        zoom = next;
+        if (isDocument) docList.forceLayout();
+        v.contentX = Math.max(0, Math.min(v.contentWidth - v.width, x));
+        v.contentY = v.originY + Math.max(0, Math.min(v.contentHeight - v.height, y));
+    }
+    function resetZoom() { zoomBy(1 / zoom); }
+    onSourcePathChanged: zoom = 1
+    property int documentPagesAcross: 1 // as chosen
+    readonly property int documentPageMode: (info.page_count || 0) > 1 ? documentPagesAcross : 1
     property int docTick: 0
     property real docPageAspect: 0.707
     property bool docAspectLocked: false
@@ -437,6 +511,8 @@ LoafPopup {
         stopMedia();
         imageFailed = false;
         previewHtml = "";
+        previewGutter = "";
+        previewMarkdown = "";
         previewProperties = [];
         info = ({});
         mediaAspect = 16 / 9;
@@ -480,7 +556,7 @@ LoafPopup {
             docPageAspect = 0.707;
             fitDocumentWindow();
         }
-        if (isFolder)
+        if (isFolder || isArchive)
             folderGrid.positionViewAtBeginning();
         loading = false;
         if (!openAnim.running) {
@@ -495,6 +571,9 @@ LoafPopup {
     function loadPath(path) {
         loadToken += 1;
         sourcePath = path;
+        archiveDir = "";
+        if (archiveHome && path.indexOf("archive://" + archiveHome.path + "#") !== 0)
+            archiveHome = null;
         clearPreviewState();
         loading = true;
         core.request_quick_look(path);
@@ -536,10 +615,14 @@ LoafPopup {
             if (["mp4", "webm", "mkv", "mov", "avi", "flv", "wmv", "m4v"].includes(ext)) return "video";
             if (["gif"].includes(ext)) return "gif";
             if (["pdf"].includes(ext)) return "document";
+            if (["pptx", "pptm", "ppsx", "potx", "odp", "otp"].includes(ext)) return "slides";
+            if (["xlsx", "xlsm", "xltx", "ods", "ots"].includes(ext)) return "sheet";
+            if (["epub"].includes(ext)) return "document";
+            if (["docx", "docm", "dotx", "odt", "ott", "rtf"].includes(ext)) return "document";
             return "unknown";
         }
         var kind = guessKind(path);
-        var needsSizeCalc = (kind === "audio" || kind === "document" || kind === "video" || kind === "gif");
+        var needsSizeCalc = (kind === "audio" || kind === "document" || kind === "video" || kind === "gif" || kind === "slides" || kind === "sheet");
         if (needsSizeCalc) {
             if (kind === "audio") {
                 var aspectA = 1;
@@ -555,6 +638,9 @@ LoafPopup {
                     contentWA = (h - chromeHA) * aspectA;
                     w = Math.round(contentWA + paddingA);
                 }
+            } else if (kind === "slides" || kind === "sheet") {
+                w = Math.min(winW - 120, 980);
+                h = Math.min(winH - 140, kind === "slides" ? Math.round((w - 20) * 9 / 16 + 80) : 640);
             } else if (kind === "document") {
                 var maxWD = Math.min(winW - 160, 1200);
                 var maxHD = Math.min(winH - 140, 860);
@@ -899,76 +985,6 @@ LoafPopup {
         return out;
     }
 
-    function escapeForMd(text) {
-        var s = String(text);
-        s = s.replace(/&(?!(?:amp|lt|gt|quot|nbsp|#\d+|#x[0-9a-fA-F]+);)/g, "&amp;");
-        // Allow HTML tags through, but escape stray angle brackets.
-        s = s.replace(/<(?!\/?[A-Za-z][A-Za-z0-9-]*(?:\s[^>]*)?\/?>)/g, "&lt;");
-        return s;
-    }
-
-    function mdInline(text) {
-        var out = escapeForMd(text);
-        out = out.replace(/!\[\[([^\]|#]+)(#[^\]|]+)?(?:\|([^\]]+))?\]\]/g, function(_, target, anchor, alias) {
-            var name = alias || (target + (anchor || ""));
-            return "<font color=\"" + theme.primary + "\">" + escapeHtml(name) + "</font>";
-        });
-        out = out.replace(/\[\[([^\]|#]+)(#[^\]|]+)?(?:\|([^\]]+))?\]\]/g, function(_, target, anchor, alias) {
-            var name = alias || (target + (anchor || ""));
-            var href = "obsidian://" + encodeURIComponent(String(target)) + (anchor ? encodeURIComponent(String(anchor)) : "");
-            return "<a href=\"" + href + "\" style=\"color:" + theme.primary + "; text-decoration:underline;\">" + escapeHtml(name) + "</a>";
-        });
-        out = out.replace(/`([^`\n]+)`/g, function(_, code) {
-            return "<font face=\"" + theme.monoFont + "\" color=\"" + theme.primary + "\">" + escapeHtml(code) + "</font>";
-        });
-        out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function(_, alt) {
-            return "<font color=\"" + theme.textMuted + "\">[" + escapeHtml(alt || "image") + "]</font>";
-        });
-        out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function(_, label, url) {
-            var safeUrl = escapeHtml(url);
-            return "<a href=\"" + safeUrl + "\" style=\"color:" + theme.primary + "; text-decoration:underline;\">" + escapeForMd(label) + "</a>";
-        });
-        out = out.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
-        out = out.replace(/__([^_\n]+)__/g, "<b>$1</b>");
-        out = out.replace(/~~([^~\n]+)~~/g, "<s>$1</s>");
-        out = out.replace(/==([^=\n]+)==/g, "<font color=\"" + theme.primary + "\"><u>$1</u></font>");
-        out = out.replace(/(^|[^\*])\*([^*\n]+)\*(?!\*)/g, "$1<i>$2</i>");
-        out = out.replace(/(^|[^_])_([^_\n]+)_(?!_)/g, "$1<i>$2</i>");
-        out = out.replace(/(^|[\s(])#([A-Za-z0-9_\-\/]+)/g, "$1<font color=\"" + theme.secondary + "\">#$2</font>");
-        return out;
-    }
-
-    function mdHeadingSize(level) {
-        var sizes = [24, 20, 17, 15, 14, 13];
-        var idx = Math.max(1, Math.min(6, level)) - 1;
-        return theme.fs(sizes[idx]);
-    }
-
-    function mdTableRow(line) {
-        var cells = String(line).trim();
-        if (cells.charAt(0) === "|") cells = cells.substring(1);
-        if (cells.charAt(cells.length - 1) === "|") cells = cells.substring(0, cells.length - 1);
-        return cells.split("|").map(function(c) { return c.trim(); });
-    }
-
-    function mdIsTableSep(line) {
-        var trimmed = String(line).trim();
-        if (trimmed.indexOf("|") === -1 || trimmed.indexOf("-") === -1) return false;
-        var cells = mdTableRow(trimmed);
-        if (cells.length === 0) return false;
-        var ok = 0;
-        for (var i = 0; i < cells.length; i++) {
-            if (/^:?-+:?$/.test(cells[i]))
-                ok++;
-        }
-        return ok > 0 && ok === cells.length;
-    }
-
-    function mdIsTableLine(line) {
-        var t = String(line).trim();
-        return t.indexOf("|") !== -1;
-    }
-
     function parseFrontmatterLines(lines, from, to) {
         var props = [];
         var current = null;
@@ -1038,221 +1054,6 @@ LoafPopup {
         };
     }
 
-    function renderMarkdown(src) {
-        var text = String(src).replace(/\r\n/g, "\n");
-        // Strip Obsidian comments.
-        text = text.replace(/%%[\s\S]*?%%/g, "");
-        var lines = text.split("\n");
-        var start = 0;
-        var html = "";
-        var inCode = false;
-        var codeLang = "";
-        var codeLines = [];
-        var inList = false;
-        var listType = "";
-
-        function closeList() {
-            if (!inList) return;
-            html += listType === "ol" ? "</ol>" : "</ul>";
-            inList = false;
-            listType = "";
-        }
-
-        function openList(type) {
-            if (inList && listType === type) return;
-            closeList();
-            listType = type;
-            inList = true;
-            html += type === "ol" ? "<ol style=\"margin-top:4px; margin-bottom:4px;\">" : "<ul style=\"margin-top:4px; margin-bottom:4px;\">";
-        }
-
-        function flushCode() {
-            var rendered = [];
-            for (var ci = 0; ci < codeLines.length; ci++) {
-                var cl = escapeHtml(codeLines[ci]);
-                var lead = cl.match(/^ */);
-                if (lead && lead[0].length > 0)
-                    cl = "&nbsp;".repeat(lead[0].length) + cl.substring(lead[0].length);
-                rendered.push(cl);
-            }
-            var langLabel = codeLang ? ("<tr><td bgcolor=\"" + theme.surfaceContainerHigh + "\" cellpadding=\"6\">"
-                + "<font color=\"" + theme.textMuted + "\" size=\"" + theme.fs(10) + "\" face=\"" + theme.monoFont + "\">"
-                + escapeHtml(codeLang) + "</font></td></tr>") : "";
-            html += "<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-top:6px; margin-bottom:8px;\">"
-                + langLabel
-                + "<tr><td bgcolor=\"" + theme.surfaceContainer + "\">"
-                + "<table width=\"100%\" cellpadding=\"10\" cellspacing=\"0\"><tr><td>"
-                + "<font face=\"" + theme.monoFont + "\" color=\"" + theme.textMain + "\" size=\"" + theme.fs(12) + "\">"
-                + rendered.join("<br>") + "</font></td></tr></table>"
-                + "</td></tr></table>";
-            codeLines = [];
-            codeLang = "";
-        }
-
-        for (var i = start; i < lines.length; ++i) {
-            var line = lines[i];
-            var trimmed = line.trim();
-
-            if (/^(```|~~~)/.test(trimmed)) {
-                if (inCode) {
-                    inCode = false;
-                    flushCode();
-                } else {
-                    closeList();
-                    inCode = true;
-                    codeLang = trimmed.replace(/^(```|~~~)\s*/, "");
-                    codeLines = [];
-                }
-                continue;
-            }
-            if (inCode) {
-                codeLines.push(line);
-                continue;
-            }
-
-            // Table
-            if (mdIsTableLine(trimmed) && i + 1 < lines.length && mdIsTableSep(lines[i + 1])) {
-                closeList();
-                var headers = mdTableRow(line);
-                i += 2; // skip header + separator
-                html += "<table cellpadding=\"5\" cellspacing=\"0\" border=\"1\" style=\"margin-top:6px; margin-bottom:6px;\">";
-                html += "<tr>";
-                for (var h = 0; h < headers.length; h++)
-                    html += "<th align=\"left\"><font color=\"" + theme.textMuted + "\"><b>" + mdInline(headers[h]) + "</b></font></th>";
-                html += "</tr>";
-                while (i < lines.length && mdIsTableLine(lines[i]) && !mdIsTableSep(lines[i])) {
-                    var row = mdTableRow(lines[i]);
-                    html += "<tr>";
-                    for (var c = 0; c < headers.length; c++) {
-                        var cell = c < row.length ? row[c] : "";
-                        html += "<td valign=\"top\"><font color=\"" + theme.textMain + "\">" + mdInline(cell) + "</font></td>";
-                    }
-                    html += "</tr>";
-                    i++;
-                }
-                i--;
-                html += "</table>";
-                continue;
-            }
-
-            if (trimmed.length === 0) {
-                closeList();
-                html += "<div style=\"margin-top:6px;\"></div>";
-                continue;
-            }
-
-            var heading = /^(#{1,6})\s+(.*)$/.exec(trimmed);
-            if (heading) {
-                closeList();
-                var level = heading[1].length;
-                var headingText = heading[2].replace(/\s+#+\s*$/, "");
-                html += "<div style=\"margin-top:" + (level <= 2 ? 10 : 6) + "px; margin-bottom:4px;\">"
-                    + "<font color=\"" + theme.primary + "\" size=\"" + mdHeadingSize(level) + "\"><b>"
-                    + mdInline(headingText) + "</b></font></div>";
-                continue;
-            }
-
-            if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
-                closeList();
-                html += "<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-top:10px; margin-bottom:10px;\">"
-                    + "<tr><td bgcolor=\"" + theme.outlineAlpha(theme.separator) + "\" height=\"1\">"
-                    + "<font size=\"1\">&nbsp;</font></td></tr></table>";
-                continue;
-            }
-
-            // Obsidian callout / blockquote
-            var quote = /^>\s?(.*)$/.exec(line);
-            if (quote) {
-                closeList();
-                var qtext = quote[1];
-                var callout = /^\[!([A-Za-z]+)\]([+-]?)\s*(.*)$/.exec(qtext.trim());
-                if (callout) {
-                    var kind = callout[1].toLowerCase();
-                    var title = callout[3] || (kind.charAt(0).toUpperCase() + kind.slice(1));
-                    var cColor = theme.primary;
-                    if (kind === "warning" || kind === "caution" || kind === "attention") cColor = theme.warning;
-                    if (kind === "danger" || kind === "error" || kind === "bug" || kind === "failure") cColor = theme.danger;
-                    if (kind === "success" || kind === "tip" || kind === "done" || kind === "check") cColor = theme.success;
-                    if (kind === "note" || kind === "info" || kind === "abstract" || kind === "summary" || kind === "tldr") cColor = theme.primary;
-                    if (kind === "example" || kind === "question" || kind === "quote") cColor = theme.secondary;
-                    html += "<table width=\"100%\" cellpadding=\"8\" cellspacing=\"0\" style=\"margin-top:6px; margin-bottom:6px;\"><tr>"
-                        + "<td width=\"4\" bgcolor=\"" + cColor + "\"></td>"
-                        + "<td bgcolor=\"" + theme.surfaceContainer + "\"><font color=\"" + cColor + "\"><b>" + escapeHtml(title) + "</b></font>";
-                    // consume following quote lines
-                    while (i + 1 < lines.length && /^>\s?/.test(lines[i + 1])) {
-                        i++;
-                        var nextQ = lines[i].replace(/^>\s?/, "");
-                        if (nextQ.trim().length === 0)
-                            html += "<div style=\"margin-top:4px;\"></div>";
-                        else
-                            html += "<div><font color=\"" + theme.textMain + "\">" + mdInline(nextQ) + "</font></div>";
-                    }
-                    html += "</td></tr></table>";
-                    continue;
-                }
-                var quoteLines = [mdInline(qtext)];
-                while (i + 1 < lines.length && /^>\s?/.test(lines[i + 1])) {
-                    i++;
-                    var nq = lines[i].replace(/^>\s?/, "");
-                    if (nq.trim().length === 0)
-                        quoteLines.push("");
-                    else
-                        quoteLines.push(mdInline(nq));
-                }
-                var quoteBody = "";
-                for (var qi = 0; qi < quoteLines.length; qi++) {
-                    if (quoteLines[qi].length === 0)
-                        quoteBody += "<div style=\"margin-top:4px;\"></div>";
-                    else
-                        quoteBody += "<div><font color=\"" + theme.textMuted + "\">" + quoteLines[qi] + "</font></div>";
-                }
-                html += "<table width=\"100%\" cellpadding=\"6\" cellspacing=\"0\" style=\"margin-top:4px; margin-bottom:4px;\"><tr>"
-                    + "<td width=\"3\" bgcolor=\"" + theme.outline + "\"></td>"
-                    + "<td>" + quoteBody + "</td></tr></table>";
-                continue;
-            }
-
-            // Task list
-            var task = /^(\s*)[-*+]\s+\[([ xX])\]\s+(.*)$/.exec(line);
-            if (task) {
-                openList("ul");
-                var checked = task[2].toLowerCase() === "x";
-                var box = checked ? "☑" : "☐";
-                var taskText = mdInline(task[3]);
-                if (checked)
-                    taskText = "<s><font color=\"" + theme.textMuted + "\">" + taskText + "</font></s>";
-                html += "<li><font color=\"" + (checked ? theme.success : theme.textMuted) + "\">" + box + "</font> " + taskText + "</li>";
-                continue;
-            }
-
-            // Unordered list
-            var bullet = /^(\s*)[-*+]\s+(.*)$/.exec(line);
-            if (bullet) {
-                openList("ul");
-                var indent = Math.floor(bullet[1].length / 2);
-                var pad = indent > 0 ? " style=\"margin-left:" + (indent * 14) + "px;\"" : "";
-                html += "<li" + pad + ">" + mdInline(bullet[2]) + "</li>";
-                continue;
-            }
-
-            // Ordered list
-            var ordered = /^(\s*)\d+[.)]\s+(.*)$/.exec(line);
-            if (ordered) {
-                openList("ol");
-                html += "<li>" + mdInline(ordered[2]) + "</li>";
-                continue;
-            }
-
-            closeList();
-            html += "<p style=\"margin-top:2px; margin-bottom:6px;\">" + mdInline(line) + "</p>";
-        }
-
-        closeList();
-        if (inCode)
-            flushCode();
-        return html;
-    }
-
     function splitHighlightedLines(html) {
         var parts = String(html).split("\n");
         var openTag = "";
@@ -1313,21 +1114,15 @@ LoafPopup {
             code.push("<font color=\"" + theme.textMuted + "\">preview truncated</font>");
         }
 
-        if (!showLineNumbers)
-            return "<pre style=\"margin:0; font-family:'" + theme.monoFont + "';\">"
-                + code.join("<br>") + "</pre>";
-
-        return "<table cellpadding=\"0\" cellspacing=\"0\">"
-            + "<tr>"
-            + "<td valign=\"top\" align=\"right\" style=\"padding-right:12px;\">"
-            + "<font color=\"" + theme.textMuted + "\" face=\"" + theme.monoFont + "\">" + gutter.join("<br>") + "</font></td>"
-            + "<td valign=\"top\">"
-            + "<font color=\"" + theme.textMain + "\" face=\"" + theme.monoFont + "\">" + code.join("<br>") + "</font></td>"
-            + "</tr></table>";
+        if (showLineNumbers)
+            previewGutter = "<div style=\"line-height:120%;\">" + gutter.join("<br>") + "</div>";
+        return "<div style=\"line-height:120%;\">" + code.join("<br>") + "</div>";
     }
 
     function buildPreviewHtml() {
-        if (!info || (info.kind !== "text" && info.kind !== "archive")) {
+        previewGutter = "";
+        previewMarkdown = "";
+        if (!info || info.kind !== "text") {
             previewProperties = [];
             return "";
         }
@@ -1335,11 +1130,10 @@ LoafPopup {
         if (info.language === "markdown") {
             var parsed = parseFrontmatter(text);
             previewProperties = parsed.properties || [];
-            return renderMarkdown(parsed.body);
+            previewMarkdown = parsed.body;
+            return "";
         }
         previewProperties = [];
-        if (info.kind === "archive")
-            return codeToHtml(text, "text", false);
         if (isCode)
             return codeToHtml(text, info.language, true);
         return escapeHtml(text).replace(/\n/g, "<br>");
@@ -1403,10 +1197,33 @@ LoafPopup {
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onPressedChanged: if (pressed) quickLook.raiseToFront()
         }
+        HoverHandler { id: zoomHover }
+        PinchHandler {
+            target: null
+            enabled: quickLook.zoomable
+            property real last: 1
+            onActiveChanged: last = 1
+            onActiveScaleChanged: if (active) { quickLook.zoomBy(activeScale / last); last = activeScale; }
+        }
+        Connections {
+            target: typeof nativeBridge !== "undefined" ? nativeBridge : null
+            enabled: quickLook.visible && quickLook.zoomable && zoomHover.hovered
+            function onCtrlScroll(delta) {
+                var v = quickLook.isOffice ? officeLoader : quickLook.zoomView;
+                var p = v ? contentColumn.mapToItem(v, zoomHover.point.position) : Qt.point(0, 0);
+                quickLook.zoomBy(delta > 0 ? 1.15 : 1 / 1.15, p.x, p.y);
+            }
+        }
 
         RowLayout {
             Layout.fillWidth: true
             spacing: 10
+
+            ToolGroup {
+                visible: quickLook.archiveHome !== null
+                implicitHeight: 38
+                TopIconButton { iconName: "arrow-left"; accessibleName: qsTr("Back to Archive"); onClicked: quickLook.backToArchive() }
+            }
 
             LoafIcon {
                 name: quickLook.mediaIcon()
@@ -1430,7 +1247,7 @@ LoafPopup {
                     Layout.fillWidth: true
                     text: (quickLook.info.size_str || "-") + "  ·  "
                         + theme.relativeTime(quickLook.info.modified || 0) + "  ·  "
-                        + (quickLook.info.path || "")
+                        + (quickLook.archiveHome ? quickLook.archiveHome.path : (quickLook.info.path || ""))
                     color: theme.textMuted
                     font.pixelSize: theme.fs(11)
                     elide: Text.ElideMiddle
@@ -1455,8 +1272,17 @@ LoafPopup {
                 HoverHandler { cursorShape: quickLook.fixedMode ? Qt.ArrowCursor : Qt.SizeAllCursor }
             }
 
+            ZoomGroup {
+                visible: quickLook.zoomable
+                implicitHeight: 38
+                zoom: quickLook.zoom
+                onZoomOut: quickLook.zoomBy(0.8)
+                onZoomIn: quickLook.zoomBy(1.25)
+                onReset: quickLook.resetZoom()
+            }
+
             LoafSegmented {
-                visible: quickLook.isDocument
+                visible: quickLook.isDocument && (quickLook.info.page_count || 0) > 1
                 Layout.alignment: Qt.AlignVCenter
                 Layout.preferredWidth: 96
                 Layout.maximumWidth: 96
@@ -1466,30 +1292,16 @@ LoafPopup {
                 iconOnly: true
                 options: [{ value: 1, label: qsTr("Single page"), icon: "file-text" }, { value: 2, label: qsTr("Two pages"), icon: "book-open" }]
                 value: quickLook.documentPageMode
-                onSelected: function(v) { quickLook.documentPageMode = v; }
+                onSelected: function(v) { quickLook.documentPagesAcross = v; }
             }
 
-            Item {
-                Layout.preferredWidth: 28
-                Layout.preferredHeight: 28
-                Rectangle {
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: closeMouse.containsMouse ? theme.hoverOverlay : "transparent"
-                }
-                LoafIcon {
-                    anchors.centerIn: parent
-                    name: "x"
-                    size: 14
-                    color: theme.textMuted
-                }
-                MouseArea {
-                    id: closeMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: quickLook.close()
-                }
+            TopIconButton {
+                iconName: "x"
+                small: true
+                implicitWidth: 28
+                implicitHeight: 28
+                accessibleName: qsTr("Close")
+                onClicked: quickLook.close()
             }
         }
 
@@ -1504,20 +1316,34 @@ LoafPopup {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            Image {
-                id: quickLookImage
+            Flickable {
+                id: imageFlick
                 anchors.fill: parent
                 anchors.margins: 4
+                clip: true
+                contentWidth: width * quickLook.zoom
+                contentHeight: height * quickLook.zoom
+                interactive: quickLook.zoom > 1
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { policy: quickLook.zoom > 1 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
+                ScrollBar.horizontal: ScrollBar { policy: quickLook.zoom > 1 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
+
+            Image {
+                id: quickLookImage
+                width: imageFlick.contentWidth
+                height: imageFlick.contentHeight
                 source: quickLook.info.kind === "image"
                     ? ((quickLook.imageFailed && quickLook.info.thumb_id) ? ("image://thumb/" + quickLook.info.thumb_id) : (quickLook.info.image_url || ""))
                     : ((quickLook.info.kind === "thumbnail" || quickLook.info.kind === "media") && quickLook.info.thumb_id ? ("image://thumb/" + quickLook.info.thumb_id) : "")
-                sourceSize.width: 1024
-                sourceSize.height: 1024
+                sourceSize.width: 2560
+                sourceSize.height: 2560
+                mipmap: true
                 onStatusChanged: if (status === Image.Error && quickLook.info.kind === "image") quickLook.imageFailed = true
                 fillMode: Image.PreserveAspectFit
                 smooth: true
                 asynchronous: true
                 cache: true
+            }
             }
 
             Text {
@@ -1530,6 +1356,44 @@ LoafPopup {
             }
         }
 
+        Loader {
+            id: epubLoader
+            visible: active
+            active: quickLook.isEpub
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            sourceComponent: Rectangle {
+                property alias textScale: epubPages.textScale
+                function zoomBy(f) { epubPages.zoomBy(f); }
+                radius: theme.radiusM
+                color: theme.surfaceContainerLow
+                clip: true
+                EpubPages { id: epubPages; anchors.fill: parent; path: quickLook.info.path || ""; compact: true }
+            }
+        }
+
+        Loader {
+            id: officeLoader
+            visible: active
+            active: quickLook.isOffice
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            sourceComponent: Rectangle {
+                property alias zoom: officeView.zoom
+                function zoomBy(f, x, y) { officeView.zoomBy(f, x, y); }
+                radius: theme.radiusM
+                color: theme.surfaceContainerLow
+                clip: true
+                OfficeView {
+                    id: officeView
+                    anchors.fill: parent
+                    path: quickLook.info.path || ""
+                    compact: true
+                    active: quickLook.visible
+                }
+            }
+        }
+
         ListView {
             id: docList
             visible: quickLook.isDocument
@@ -1539,12 +1403,15 @@ LoafPopup {
             spacing: 12
             boundsBehavior: Flickable.StopAtBounds
             model: quickLook.isDocument ? Math.ceil((quickLook.info.page_count || 0) / quickLook.documentPageMode) : 0
+            contentWidth: width * quickLook.zoom
+            flickableDirection: Flickable.AutoFlickIfNeeded
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+            ScrollBar.horizontal: ScrollBar { policy: quickLook.zoom > 1 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
 
             delegate: Item {
                 required property int index
-                width: docList.width
-                height: docList.height
+                width: docList.width * quickLook.zoom
+                height: docList.height * quickLook.zoom
 
                 property int leftPage: index * quickLook.documentPageMode + 1
                 property int rightPage: leftPage + 1
@@ -1577,12 +1444,15 @@ LoafPopup {
                                 smooth: true
                                 asynchronous: true
                                 cache: true
-                                property int renderWidth: quickLook.documentPageMode === 2 ? 900 : 1200
+                                property int renderWidth: (quickLook.documentPageMode === 2 ? 900 : 1200) * Math.min(3, Math.ceil(quickLook.zoom))
                                 property string renderPath: {
                                     quickLook.docTick;
-                                    return quickLook.isDocument ? core.document_page(quickLook.sourcePath, leftPage, renderWidth) : "";
+                                    return quickLook.isDocument ? core.document_page(quickLook.info.path, leftPage, renderWidth) : "";
                                 }
-                                source: renderPath.length > 0 ? ("file://" + renderPath) : ""
+                                property string lastPath: ""
+                                onRenderPathChanged: if (renderPath.length > 0) lastPath = renderPath
+                                Component.onCompleted: lastPath = renderPath
+                                source: lastPath.length > 0 ? ("file://" + lastPath) : ""
                                 onStatusChanged: {
                                     if (status === Image.Ready && implicitWidth > 0 && implicitHeight > 0 && !quickLook.docAspectLocked) {
                                         quickLook.docPageAspect = implicitWidth / implicitHeight;
@@ -1626,13 +1496,16 @@ LoafPopup {
                                 smooth: true
                                 asynchronous: true
                                 cache: true
-                                property int renderWidth: 900
+                                property int renderWidth: 900 * Math.min(3, Math.ceil(quickLook.zoom))
                                 property string renderPath: {
                                     quickLook.docTick;
                                     return (quickLook.isDocument && quickLook.documentPageMode === 2 && rightPage <= (quickLook.info.page_count || 0))
-                                        ? core.document_page(quickLook.sourcePath, rightPage, renderWidth) : "";
+                                        ? core.document_page(quickLook.info.path, rightPage, renderWidth) : "";
                                 }
-                                source: renderPath.length > 0 ? ("file://" + renderPath) : ""
+                                property string lastPath: ""
+                                onRenderPathChanged: if (renderPath.length > 0) lastPath = renderPath
+                                Component.onCompleted: lastPath = renderPath
+                                source: lastPath.length > 0 ? ("file://" + lastPath) : ""
                             }
 
                             Rectangle {
@@ -1719,7 +1592,8 @@ LoafPopup {
                                 width: audioShape.width * 0.86
                                 height: width
                                 rotation: audioShape.rotation
-                                visible: quickLook.info.thumb_id !== undefined && quickLook.info.thumb_id !== ""
+                                // Tracks without a cover give a blank 1x1 picture.
+                                visible: audioCover.status === Image.Ready && audioCover.implicitWidth > 1
                                 layer.enabled: true
                                 layer.effect: OpacityMask {
                                     maskSource: MaterialShape {
@@ -1731,6 +1605,7 @@ LoafPopup {
                                 }
 
                                 Image {
+                                    id: audioCover
                                     anchors.fill: parent
                                     source: quickLook.info.thumb_id ? ("image://thumb/" + quickLook.info.thumb_id) : ""
                                     fillMode: Image.PreserveAspectCrop
@@ -1825,6 +1700,9 @@ LoafPopup {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
+                        Accessible.role: Accessible.Button
+                        Accessible.name: quickLook.playingNow ? qsTr("Pause") : qsTr("Play")
+                        Accessible.onPressAction: quickLook.togglePlayback()
                         onClicked: quickLook.togglePlayback()
                     }
 
@@ -2079,6 +1957,8 @@ LoafPopup {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
+                            Accessible.role: Accessible.Slider
+                            Accessible.name: qsTr("Seek")
                             onPressed: function(mouse) {
                                 seekBar.seeking = true;
                                 seekBar.hoverBucket = -1;
@@ -2119,7 +1999,7 @@ LoafPopup {
                         implicitWidth: volumeLayout.implicitWidth
 
                         readonly property bool hasAudio: mediaPlayer.hasAudio
-                        property bool expanded: hasAudio && (volumeHover.containsMouse || muteButton.hovered || muteButton.containsMouse || volumeSliderMouse.pressed || volumeSliderMouse.containsMouse)
+                        property bool expanded: hasAudio && (volumeHover.containsMouse || muteButton.hovered || volumeSliderMouse.pressed || volumeSliderMouse.containsMouse)
 
                         MouseArea {
                             id: volumeHover
@@ -2185,6 +2065,8 @@ LoafPopup {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
+                                    Accessible.role: Accessible.Slider
+                                    Accessible.name: qsTr("Volume")
                                     function setVolume(mouseX) {
                                         var track = volumeTrack;
                                         var localX = mapToItem(track, mouseX, 0).x;
@@ -2200,48 +2082,19 @@ LoafPopup {
                                 }
                             }
 
-                            Item {
+                            TopIconButton {
                                 id: muteButton
-                                implicitWidth: 36
-                                implicitHeight: 36
-                                Layout.preferredWidth: 36
-                                Layout.preferredHeight: 36
+                                enabled: volumeArea.hasAudio
                                 opacity: volumeArea.hasAudio ? 1.0 : 0.45
-
-                                property bool hovered: muteMouse.containsMouse
-                                property bool containsMouse: muteMouse.containsMouse
-                                property bool pressedDown: muteMouse.pressed
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: muteMouse.pressed ? theme.scaledRadius(10) : theme.pillRadius(width, height)
-                                    color: muteMouse.pressed ? theme.secondaryContainer
-                                         : (muteMouse.containsMouse ? theme.hoverOverlay : "transparent")
-                                    Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                                }
-
-                                LoafIcon {
-                                    anchors.centerIn: parent
-                                    name: volumeArea.hasAudio ? ((audioOutput.muted || audioOutput.volume === 0) ? "speaker-slash" : (audioOutput.volume < 0.5 ? "speaker-low" : "speaker-high")) : "speaker-slash"
-                                    size: 18
-                                    color: theme.textMain
-                                }
-
-                                MouseArea {
-                                    id: muteMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: volumeArea.hasAudio ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                    enabled: volumeArea.hasAudio
-                                    onClicked: {
-                                        if (audioOutput.muted) {
-                                            audioOutput.muted = false;
-                                            if (audioOutput.volume <= 0)
-                                                audioOutput.volume = 0.6;
-                                        } else {
-                                            audioOutput.muted = true;
-                                        }
+                                iconName: volumeArea.hasAudio ? ((audioOutput.muted || audioOutput.volume === 0) ? "speaker-slash" : (audioOutput.volume < 0.5 ? "speaker-low" : "speaker-high")) : "speaker-slash"
+                                accessibleName: (audioOutput.muted || audioOutput.volume === 0) ? qsTr("Unmute") : qsTr("Mute")
+                                onClicked: {
+                                    if (audioOutput.muted) {
+                                        audioOutput.muted = false;
+                                        if (audioOutput.volume <= 0)
+                                            audioOutput.volume = 0.6;
+                                    } else {
+                                        audioOutput.muted = true;
                                     }
                                 }
                             }
@@ -2253,11 +2106,11 @@ LoafPopup {
 
         Flickable {
             id: previewFlick
-            visible: quickLook.info.kind === "text" || quickLook.info.kind === "archive"
+            visible: quickLook.info.kind === "text"
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            readonly property bool codeLike: (quickLook.isCode || quickLook.info.kind === "archive") && !quickLook.isMarkdown
+            readonly property bool codeLike: quickLook.isCode && !quickLook.isMarkdown
             contentWidth: codeLike ? Math.max(width, contentCol.implicitWidth + 24) : width
             contentHeight: Math.max(height, contentCol.implicitHeight + 24)
             boundsBehavior: Flickable.StopAtBounds
@@ -2269,7 +2122,7 @@ LoafPopup {
                 id: contentCol
                 x: 12
                 y: 12
-                width: previewFlick.codeLike ? Math.max(previewFlick.width - 24, previewText.implicitWidth) : (previewFlick.width - 24)
+                width: previewFlick.codeLike ? Math.max(previewFlick.width - 24, previewText.implicitWidth + (gutterText.visible ? gutterText.implicitWidth + 12 : 0)) : (previewFlick.width - 24)
                 spacing: 10
 
                 Rectangle {
@@ -2424,29 +2277,81 @@ LoafPopup {
                     }
                 }
 
-                Text {
-                    id: previewText
-                    width: previewFlick.codeLike ? Math.max(parent.width, implicitWidth) : parent.width
-                    visible: quickLook.previewHtml.length > 0
-                    text: quickLook.previewHtml
-                    textFormat: Text.RichText
-                    color: theme.textMain
-                    font.pixelSize: theme.fs(13)
-                    font.family: previewFlick.codeLike ? theme.monoFont : theme.fontFamily
-                    wrapMode: previewFlick.codeLike ? Text.NoWrap : Text.Wrap
-                    lineHeight: quickLook.isMarkdown ? 1.35 : 1.2
-                    onLinkActivated: function(link) { quickLook.openLink(link) }
+                MarkdownView {
+                    id: markdownPreview
+                    visible: quickLook.isMarkdown
+                    width: parent.width
+                    text: visible ? quickLook.previewMarkdown : ""
+                    basePath: quickLook.info.path || ""
+                    zoom: quickLook.zoom
+                    flick: previewFlick
+                    onLinkActivated: function(link) { quickLook.openLink(link); }
+                }
 
-                    HoverHandler {
-                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                        cursorShape: previewText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                // Text and code: selectable for copying, never editable.
+                Row {
+                    visible: quickLook.previewHtml.length > 0
+                    spacing: 12
+
+                    Text {
+                        id: gutterText
+                        visible: text.length > 0
+                        text: quickLook.previewGutter
+                        textFormat: Text.RichText
+                        horizontalAlignment: Text.AlignRight
+                        color: theme.textMuted
+                        font: previewText.font
+                    }
+
+                    TextEdit {
+                        id: previewText
+                        width: previewFlick.codeLike ? implicitWidth : contentCol.width
+                        text: quickLook.previewHtml
+                        readOnly: true
+                        selectByMouse: true
+                        textFormat: TextEdit.RichText
+                        color: theme.textMain
+                        selectionColor: theme.primaryContainer
+                        selectedTextColor: theme.primaryContainerFg
+                        font.pixelSize: Math.round(theme.fs(13) * quickLook.zoom)
+                        font.family: previewFlick.codeLike ? theme.monoFont : theme.fontFamily
+                        wrapMode: previewFlick.codeLike ? TextEdit.NoWrap : TextEdit.Wrap
+                        // Copies plain text: the colours belong to this theme.
+                        Keys.onShortcutOverride: function(e) { e.accepted = (e.matches(StandardKey.Copy) && selectedText.length > 0) || e.matches(StandardKey.SelectAll); }
+                        Keys.onPressed: function(e) {
+                            if (!e.matches(StandardKey.Copy) || selectedText.length === 0)
+                                return;
+                            nativeBridge.setClipboardText(getText(selectionStart, selectionEnd)
+                                .replace(/[\u2028\u2029]/g, "\n").replace(/\u00a0/g, " "));
+                            e.accepted = true;
+                        }
                     }
                 }
             }
         }
 
+        // Where you are inside an archive; each part leads back there.
+        Row {
+            id: crumbs
+            visible: quickLook.isArchive && quickLook.archiveDir.length > 0
+            Layout.fillWidth: true
+            spacing: 4
+            readonly property var parts: quickLook.archiveDir.length > 0 ? quickLook.archiveDir.split("/") : []
+            Repeater {
+                model: crumbs.parts.length + 1
+                delegate: LoafButton {
+                    required property int index
+                    readonly property bool last: index === crumbs.parts.length
+                    text: index === 0 ? (quickLook.info.name || "") : (crumbs.parts[index - 1] || "")
+                    icon: index === 0 ? "file-zip" : "caret-right"
+                    variant: last ? "filled" : "tonal"
+                    onClicked: if (!last) quickLook.goToArchiveDir(crumbs.parts.slice(0, index).join("/"))
+                }
+            }
+        }
+
         Item {
-            visible: quickLook.isFolder
+            visible: quickLook.isFolder || quickLook.isArchive
             Layout.fillWidth: true
             Layout.fillHeight: true
 
@@ -2457,7 +2362,14 @@ LoafPopup {
                 clip: true
                 cellWidth: 112
                 cellHeight: 112
-                model: quickLook.info.entries || []
+                model: quickLook.isArchive ? quickLook.archiveLevel : (quickLook.info.entries || [])
+                transform: Translate { id: levelShift }
+                ParallelAnimation {
+                    id: levelIn
+                    property int way: 1
+                    NumberAnimation { target: levelShift; property: "x"; from: 60 * levelIn.way; to: 0; duration: 360; easing.type: Easing.OutQuint }
+                    NumberAnimation { target: folderGrid; property: "opacity"; from: 0; to: 1; duration: 200 }
+                }
                 boundsBehavior: Flickable.StopAtBounds
 
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
@@ -2539,15 +2451,20 @@ LoafPopup {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: quickLook.showFor(entry.path, 0)
+                        Accessible.role: Accessible.Button
+                        Accessible.name: entry.name || ""
+                        Accessible.onPressAction: quickLook.openEntry(entry)
+                        onEntered: if (quickLook.isArchive && entry.size_str) tooltip.show(folderMouse, entry.name + " · " + entry.size_str)
+                        onExited: tooltip.hide(folderMouse)
+                        onClicked: { tooltip.hide(folderMouse); quickLook.openEntry(entry); }
                     }
                 }
             }
         }
 
         ColumnLayout {
-            visible: quickLook.info.kind !== "image" && quickLook.info.kind !== "text" && quickLook.info.kind !== "archive"
-                && !quickLook.hasThumb && !quickLook.isPlayableMedia && !quickLook.isFolder && !quickLook.isDocument
+            visible: quickLook.info.kind !== "image" && quickLook.info.kind !== "text"
+                && !quickLook.isArchive && !quickLook.isEpub && !quickLook.hasThumb && !quickLook.isPlayableMedia && !quickLook.isFolder && !quickLook.isDocument && !quickLook.isOffice
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 8

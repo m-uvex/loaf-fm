@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import M3Shapes
 import app.loaf
+import "components"
 
 // The page of a phone or other device: what it is and how it's connected,
 // battery and storage, its folders and newest files. One page for every
@@ -33,15 +34,6 @@ Item {
     readonly property var places: deviceView.content ? deviceView.content.places : []
     readonly property var recent: deviceView.content ? deviceView.content.recent : []
     readonly property bool canSend: deviceView.online && (deviceView.drive.routes || []).length > 0
-
-    readonly property string kindName: {
-        switch (deviceView.drive.icon) {
-        case "device-tablet": return qsTr("Tablet");
-        case "laptop": return qsTr("Computer");
-        case "television": return qsTr("TV");
-        default: return qsTr("Phone");
-        }
-    }
 
     function reload(withContent) {
         if (deviceView.deviceKey.length === 0)
@@ -302,9 +294,9 @@ Item {
 
     function openRecentMenu(file, x, y) {
         window.openContextMenu([
-            { text: qsTr("Open"), icon: "folder-open", action: function() { core.open_item(file.path); } },
-            { text: qsTr("Quick Look"), icon: "eye", action: function() { window.previewItem(file.path); } },
-            { text: qsTr("Open Its Folder"), icon: "folder", separatorBefore: true,
+            { itemKey: "recent_open", text: qsTr("Open"), icon: "folder-open", action: function() { core.open_item(file.path); } },
+            { itemKey: "recent_quick_look", text: qsTr("Quick Look"), icon: "eye", action: function() { window.previewItem(file.path); } },
+            { itemKey: "recent_folder", text: qsTr("Open Its Folder"), icon: "folder",
               action: function() { deviceView.openPlace(file.path.substring(0, file.path.lastIndexOf("/"))); } }
         ], x, y);
     }
@@ -335,7 +327,7 @@ Item {
         color: tileMouse.containsMouse ? theme.surfaceContainerHigh : theme.surfaceContainer
         scale: tile.pill ? (tileMouse.pressed ? 0.95 : 1.0)
             : (tileMouse.containsMouse && !tileMouse.pressed ? 1.02 : 1.0)
-        border.width: tile.activeFocus ? 2 : 0
+        border.width: nativeBridge.keyboardNav && tile.activeFocus ? 2 : 0
         border.color: theme.primary
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
@@ -404,7 +396,7 @@ Item {
                 anchors.fill: parent
                 radius: theme.radiusM
                 color: infoMouse.containsMouse ? theme.menuItemHover : "transparent"
-                border.width: infoMouse.activeFocus ? 2 : 0
+                border.width: nativeBridge.keyboardNav && infoMouse.activeFocus ? 2 : 0
                 border.color: theme.primary
                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
             }
@@ -522,20 +514,6 @@ Item {
                         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
                         Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
                     }
-                    MaterialShape {
-                        width: 30; height: 30
-                        x: parent.width - 22; y: -4
-                        shape: heroMouse.containsMouse ? MaterialShape.VerySunny : MaterialShape.Sunny
-                        color: theme.tertiaryContainer
-                        animationDuration: theme.animate ? 350 : 0
-                        rotation: heroMouse.containsMouse ? -45 : 0
-                        Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
-                    }
-                    Rectangle {
-                        width: 14; height: 14; radius: theme.scaledRadius(7)
-                        x: 2; y: parent.height - 16
-                        color: theme.secondaryContainer
-                    }
                     LoafIcon {
                         anchors.centerIn: parent
                         name: deviceView.drive.icon || "device-mobile"
@@ -564,21 +542,6 @@ Item {
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                     }
-                    Text {
-                        text: {
-                            var parts = [deviceView.kindName, deviceView.stateName(deviceView.deviceState)];
-                            var total = 0, used = 0;
-                            deviceView.storages.forEach(function(s) { total += s.total; used += s.used; });
-                            if (total > 0 && deviceFlick.width >= 640)
-                                parts.push(qsTr("%1 free of %2").arg(theme.formatBytes(total - used)).arg(theme.formatBytes(total)));
-                            return parts.join("  ·  ");
-                        }
-                        color: theme.textMuted
-                        font.pixelSize: theme.fs(14)
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                    }
-
                     Flow {
                         Layout.fillWidth: true
                         Layout.topMargin: 6
@@ -616,33 +579,9 @@ Item {
                     }
                 }
 
-                // The same decoration as on This PC; hidden on narrow windows.
-                Item {
+                PageDecoration {
                     visible: deviceFlick.width > 720
-                    Layout.preferredWidth: 132
-                    Layout.preferredHeight: 96
-
-                    MaterialShape {
-                        width: 72; height: 72
-                        x: 0; y: 14
-                        shape: MaterialShape.Flower
-                        color: theme.tertiaryContainer
-                        animationDuration: theme.animate ? 350 : 0
-                        rotation: 12
-                    }
-                    MaterialShape {
-                        width: 48; height: 48
-                        x: 64; y: 0
-                        shape: MaterialShape.Clover4Leaf
-                        color: theme.primaryContainer
-                        animationDuration: theme.animate ? 350 : 0
-                        rotation: 45
-                    }
-                    Rectangle {
-                        width: 18; height: 18; radius: theme.scaledRadius(9)
-                        x: 100; y: 66
-                        color: theme.primary
-                    }
+                    muted: !deviceView.online
                 }
 
                 RowLayout {
@@ -932,8 +871,8 @@ Item {
                             onActivated: deviceView.openPlace(placeTile.modelData.path)
                             onContextRequested: function(x, y) {
                                 window.openContextMenu([
-                                    { text: qsTr("Open"), icon: "folder-open", action: function() { deviceView.openPlace(placeTile.modelData.path); } },
-                                    { text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(placeTile.modelData.path); } }
+                                    { itemKey: "recent_open", text: qsTr("Open"), icon: "folder-open", action: function() { deviceView.openPlace(placeTile.modelData.path); } },
+                                    { itemKey: "recent_new_tab", text: qsTr("Open in New Tab"), icon: "tabs", action: function() { window.newTab(placeTile.modelData.path); } }
                                 ], x, y);
                             }
 

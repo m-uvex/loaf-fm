@@ -612,6 +612,16 @@ pub fn with_implied_dirs(mut entries: Vec<Entry>) -> Vec<Entry> {
     entries
 }
 
+/// A ZIP read without 7-Zip, for systems that don't have it. Encrypted ones
+/// still need it.
+fn plain_zip(archive: &Path) -> Result<crate::zip::Zip, ArchiveError> {
+    crate::zip::Zip::open(archive)
+        .ok()
+        .flatten()
+        .filter(|zip| !zip.encrypted())
+        .ok_or(ArchiveError::MissingTool("7z (p7zip / 7zip)"))
+}
+
 /// Lists everything inside an archive.
 pub fn list(archive: &Path, password: &str) -> Result<Vec<Entry>, ArchiveError> {
     let never = || false;
@@ -632,6 +642,16 @@ pub fn list(archive: &Path, password: &str) -> Result<Vec<Entry>, ArchiveError> 
             }
             parse_tar_listing(&text)
         }
+        Kind::Zip if seven_zip().is_none() => plain_zip(archive)?
+            .sizes()
+            .map(|(name, size)| Entry {
+                path: clean_member(name),
+                is_dir: name.ends_with('/'),
+                size,
+                modified: String::new(),
+            })
+            .filter(|e| !e.path.is_empty())
+            .collect(),
         _ => {
             let bin = seven_zip().ok_or(ArchiveError::MissingTool("7z (p7zip / 7zip)"))?;
             let mut cmd = Command::new(bin);
@@ -663,6 +683,12 @@ pub fn extract_member(
     target_dir: &Path,
     password: &str,
 ) -> Result<PathBuf, ArchiveError> {
+    // A member never leaves the target folder, whichever tool unpacks it.
+    if member.starts_with('/') || member.split(['/', '\\']).any(|c| c == "..") {
+        return Err(ArchiveError::Failed(
+            Message::key(MessageKey::ArchiveErrorNotFound).to_string(),
+        ));
+    }
     let never = || false;
     let kind = kind_of(archive).ok_or_else(|| {
         ArchiveError::Failed(Message::key(MessageKey::ArchiveErrorNotArchive).to_string())
@@ -692,6 +718,20 @@ pub fn extract_member(
                 }
             }
             last
+        }
+        Kind::Zip if seven_zip().is_none() => {
+            let out = target_dir.join(member);
+            let bytes = plain_zip(archive)?.read(member);
+            let Some(bytes) = bytes else {
+                return Err(ArchiveError::Failed(
+                    Message::key(MessageKey::ArchiveErrorNotFound).to_string(),
+                ));
+            };
+            let parent = out.parent().unwrap_or(target_dir);
+            fs::create_dir_all(parent)
+                .and_then(|_| fs::write(&out, bytes))
+                .map_err(|e| ArchiveError::Failed(e.to_string()))?;
+            return Ok(out);
         }
         _ => {
             let bin = seven_zip().ok_or(ArchiveError::MissingTool("7z (p7zip / 7zip)"))?;

@@ -6,19 +6,107 @@ use crate::archive;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::{IpAddr, TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const MAX_MISSES_PER_MINUTE: u32 = 30;
+const MAX_PASSWORD_FAILS_PER_MINUTE: u32 = 10;
 
 const PAGE_HTML: &str = include_str!("share_web/index.html");
 const PAGE_CSS: &str = include_str!("share_web/share.css");
 const PAGE_JS: &str = include_str!("share_web/share.js");
 const PAGE_FONT: &[u8] = include_bytes!("../assets/fonts/GoogleSansFlex-Regular.ttf");
+const APP_ICON: &str = include_str!("../packaging/assets/icons/hicolor/scalable/apps/loaf.svg");
+/// The icon's own tile and glyph fills, swapped for theme colours.
+const ICON_TILE: &str = "#282a2b";
+const ICON_GLYPH: &str = "#cfc6ab";
+
+/// Page tokens the app may override. Anything else is dropped.
+const THEME_TOKENS: &[&str] = &[
+    "bg",
+    "panel",
+    "item",
+    "item-hover",
+    "field",
+    "field-hover",
+    "raised",
+    "primary",
+    "on-primary",
+    "primary-container",
+    "on-primary-container",
+    "secondary-container",
+    "on-secondary-container",
+    "text",
+    "text-muted",
+    "outline",
+    "outline-variant",
+    "state-hover",
+    "state-press",
+    "folder-bg",
+    "folder-fg",
+    "misc-bg",
+    "misc-fg",
+    "viewer-accent",
+    "viewer-on-accent",
+];
+
+struct PageTheme {
+    css: String,
+    icon: String,
+}
+
+/// Shared by every running share, so a theme change reaches open links on
+/// their next load.
+static PAGE_THEME: RwLock<Option<PageTheme>> = RwLock::new(None);
+
+/// Takes `{"light": {token: colour}, "dark": {...}}` from the app.
+pub fn set_theme(json: &str) {
+    let value: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
+    *PAGE_THEME.write().unwrap() = Some(PageTheme {
+        css: theme_css(&value),
+        icon: theme_icon(&value),
+    });
+}
+
+/// Only `#rrggbb` and `#rrggbbaa`, so no value can close the rule or load a URL.
+fn hex_colour(v: Option<&serde_json::Value>) -> Option<&str> {
+    let s = v?.as_str()?;
+    let digits = s.strip_prefix('#')?;
+    (matches!(digits.len(), 6 | 8) && digits.bytes().all(|b| b.is_ascii_hexdigit())).then_some(s)
+}
+
+fn theme_css(theme: &serde_json::Value) -> String {
+    let mut css = String::new();
+    for (scheme, selector) in [("light", ":root"), ("dark", ":root[data-theme=\"dark\"]")] {
+        let rules: String = THEME_TOKENS
+            .iter()
+            .filter_map(|t| {
+                let colour = hex_colour(theme.get(scheme)?.get(t))?;
+                Some(format!("  --{t}: {colour};\n"))
+            })
+            .collect();
+        if !rules.is_empty() {
+            css.push_str(&format!("{selector} {{\n{rules}}}\n"));
+        }
+    }
+    css
+}
+
+/// The app icon is a dark tile, so it takes the dark scheme's colours.
+fn theme_icon(theme: &serde_json::Value) -> String {
+    let dark = theme.get("dark");
+    match (
+        hex_colour(dark.and_then(|d| d.get("field"))),
+        hex_colour(dark.and_then(|d| d.get("primary"))),
+    ) {
+        (Some(tile), Some(glyph)) => APP_ICON.replace(ICON_TILE, tile).replace(ICON_GLYPH, glyph),
+        _ => APP_ICON.to_string(),
+    }
+}
 
 /// What the share exposes. `roots` are the shared paths; when the share is a
 /// single folder its contents are the top level, otherwise each root is a
@@ -45,6 +133,7 @@ pub struct ServerContext {
     jobs: Mutex<HashMap<String, PackJob>>,
     job_counter: AtomicU64,
     misses: Mutex<(Instant, u32)>,
+    password_fails: Mutex<HashMap<String, (Instant, u32)>>,
 }
 
 #[derive(Clone)]
@@ -77,6 +166,7 @@ impl ServerContext {
             jobs: Mutex::new(HashMap::new()),
             job_counter: AtomicU64::new(0),
             misses: Mutex::new((Instant::now(), 0)),
+            password_fails: Mutex::new(HashMap::new()),
         }
     }
 
@@ -90,6 +180,36 @@ impl ServerContext {
         }
         m.1 += 1;
         m.1 > MAX_MISSES_PER_MINUTE
+    }
+
+    /// Checks the password a request carries. A client that keeps getting it
+    /// wrong is refused even when right, or guessing would still succeed.
+    fn check_password(&self, req: &Request, client: &str) -> Password {
+        let pw = self.tree.password.as_str();
+        if pw.is_empty() || self.tree.is_archive {
+            return Password::Accepted;
+        }
+        let cookie = req.cookie("loaf_key");
+        let given: Vec<&str> = cookie.as_deref().into_iter().chain(req.q("k")).collect();
+        if given.iter().all(|g| g.is_empty()) {
+            return Password::Missing;
+        }
+        let mut fails = self.password_fails.lock().unwrap();
+        fails.retain(|_, (since, _)| since.elapsed() < Duration::from_secs(60));
+        if fails
+            .get(client)
+            .is_some_and(|(_, n)| *n >= MAX_PASSWORD_FAILS_PER_MINUTE)
+        {
+            return Password::Throttled;
+        }
+        if given.contains(&pw) {
+            return Password::Accepted;
+        }
+        fails
+            .entry(client.to_string())
+            .or_insert((Instant::now(), 0))
+            .1 += 1;
+        Password::Missing
     }
 
     /// Deletes every archive packed for visitors.
@@ -123,6 +243,33 @@ pub fn run(listener: TcpListener, ctx: Arc<ServerContext>, stop_flag: Arc<Atomic
         }
     }
     ctx.cleanup();
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Password {
+    Accepted,
+    Missing,
+    Throttled,
+}
+
+/// Who password failures are counted against. Tunnel visitors all arrive from
+/// loopback, so only there is the forwarded address believed. IPv6 is grouped
+/// by /64 because one visitor holds the whole block.
+fn client_key(peer: Option<IpAddr>, forwarded: Option<&str>) -> String {
+    let addr = match peer {
+        Some(p) if p.to_canonical().is_loopback() => {
+            forwarded.and_then(|f| f.parse().ok()).or(peer)
+        }
+        _ => peer,
+    };
+    match addr.map(|a| a.to_canonical()) {
+        Some(IpAddr::V6(v6)) => {
+            let s = v6.segments();
+            format!("{:x}:{:x}:{:x}:{:x}::/64", s[0], s[1], s[2], s[3])
+        }
+        Some(v4) => v4.to_string(),
+        None => String::new(),
+    }
 }
 
 struct Request {
@@ -260,32 +407,75 @@ fn handle_client(mut stream: TcpStream, ctx_arc: Arc<ServerContext>) {
             head_only,
         ),
         "font.ttf" => asset(&mut stream, "font/ttf", PAGE_FONT, head_only),
-        "api/info" => api_info(&mut stream, ctx, &req),
-        _ if !authorized(ctx, &req) => simple(&mut stream, 401, "text/plain", b"Locked"),
-        "api/list" => api_list(&mut stream, ctx, &req),
-        "api/pack" => api_pack(&mut stream, &ctx_arc, &req),
-        "api/job" => api_job(&mut stream, ctx, &req),
-        "all" => serve_whole_share(&mut stream, ctx, head_only),
-        _ => {
-            if let Some(rel) = sub.strip_prefix("raw/") {
-                serve_path(&mut stream, ctx, &req, &url_decode(rel), false, head_only);
-            } else if let Some(rel) = sub.strip_prefix("dl/") {
-                serve_path(&mut stream, ctx, &req, &url_decode(rel), true, head_only);
-            } else if let Some(id) = sub.strip_prefix("pack/") {
-                serve_pack(&mut stream, ctx, &req, id, head_only);
-            } else {
-                simple(&mut stream, 404, "text/plain", b"Not Found");
-            }
+        "theme.css" => {
+            let css = PAGE_THEME
+                .read()
+                .unwrap()
+                .as_ref()
+                .map(|t| t.css.clone())
+                .unwrap_or_default();
+            asset(
+                &mut stream,
+                "text/css; charset=utf-8",
+                css.as_bytes(),
+                head_only,
+            )
         }
+        "icon.svg" => {
+            let icon = PAGE_THEME
+                .read()
+                .unwrap()
+                .as_ref()
+                .map(|t| t.icon.clone())
+                .unwrap_or_else(|| APP_ICON.to_string());
+            asset(&mut stream, "image/svg+xml", icon.as_bytes(), head_only)
+        }
+        _ => serve_protected(&mut stream, &ctx_arc, &req, sub, head_only),
     }
 }
 
-fn authorized(ctx: &ServerContext, req: &Request) -> bool {
-    let pw = &ctx.tree.password;
-    if pw.is_empty() || ctx.tree.is_archive {
-        return true;
+fn serve_protected(
+    stream: &mut TcpStream,
+    ctx_arc: &Arc<ServerContext>,
+    req: &Request,
+    sub: &str,
+    head_only: bool,
+) {
+    let ctx = &**ctx_arc;
+    let client = client_key(
+        stream.peer_addr().ok().map(|a| a.ip()),
+        req.headers.get("cf-connecting-ip").map(String::as_str),
+    );
+    let password = ctx.check_password(req, &client);
+    if password == Password::Throttled {
+        simple(
+            stream,
+            429,
+            "text/plain",
+            b"Too many attempts, try again later",
+        );
+        return;
     }
-    req.cookie("loaf_key").as_deref() == Some(pw.as_str()) || req.q("k") == Some(pw.as_str())
+    let unlocked = password == Password::Accepted;
+    match sub {
+        "api/info" => api_info(stream, ctx, unlocked),
+        _ if !unlocked => simple(stream, 401, "text/plain", b"Locked"),
+        "api/list" => api_list(stream, ctx, req),
+        "api/pack" => api_pack(stream, ctx_arc, req),
+        "api/job" => api_job(stream, ctx, req),
+        "all" => serve_whole_share(stream, ctx, head_only),
+        _ => {
+            if let Some(rel) = sub.strip_prefix("raw/") {
+                serve_path(stream, ctx, req, &url_decode(rel), false, head_only);
+            } else if let Some(rel) = sub.strip_prefix("dl/") {
+                serve_path(stream, ctx, req, &url_decode(rel), true, head_only);
+            } else if let Some(id) = sub.strip_prefix("pack/") {
+                serve_pack(stream, ctx, req, id, head_only);
+            } else {
+                simple(stream, 404, "text/plain", b"Not Found");
+            }
+        }
+    }
 }
 
 fn now_secs() -> u64 {
@@ -295,12 +485,12 @@ fn now_secs() -> u64 {
         .as_secs()
 }
 
-fn api_info(stream: &mut TcpStream, ctx: &ServerContext, req: &Request) {
+fn api_info(stream: &mut TcpStream, ctx: &ServerContext, unlocked: bool) {
     let t = &ctx.tree;
     let body = serde_json::json!({
         "title": t.title,
         "isArchive": t.is_archive,
-        "locked": !authorized(ctx, req),
+        "locked": !unlocked,
         "expiresAt": t.expires_at,
         "now": now_secs(),
         "totalSize": t.total_size,
@@ -680,6 +870,7 @@ fn status_text(code: u16) -> &'static str {
         403 => "Forbidden",
         404 => "Not Found",
         405 => "Method Not Allowed",
+        429 => "Too Many Requests",
         _ => "Internal Server Error",
     }
 }
@@ -791,5 +982,107 @@ pub fn mime_for(name: &str) -> &'static str {
         | "toml" | "yaml" | "yml" | "ini" | "conf" | "cfg" | "log" | "csv" | "nix" | "lua"
         | "rb" | "php" | "sql" | "srt" | "vtt" => "text/plain; charset=utf-8",
         _ => "application/octet-stream",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn context(password: &str) -> ServerContext {
+        ServerContext::new(
+            ServedTree {
+                title: String::new(),
+                roots: Vec::new(),
+                flatten_single_dir: false,
+                is_archive: false,
+                password: password.into(),
+                expires_at: 0,
+                total_size: 0,
+                archive_format: "zip".into(),
+            },
+            "short".into(),
+            "long".into(),
+            0,
+            Arc::new(AtomicU64::new(0)),
+            Box::new(|| {}),
+        )
+    }
+
+    fn attempt(password: &str) -> Request {
+        Request {
+            method: "GET".into(),
+            path: String::new(),
+            query: HashMap::from([("k".to_string(), vec![password.to_string()])]),
+            headers: HashMap::new(),
+        }
+    }
+
+    #[test]
+    fn theme_values_other_than_hex_colours_are_dropped() {
+        let css = theme_css(&json!({
+            "light": {
+                "bg": "#aabbcc",
+                "panel": "red;} body{display:none",
+                "item": "url(https://example.com/x)",
+                "field": "#abc",
+                "text": "#gggggg",
+                "unknown-token": "#000000",
+            },
+            "dark": { "state-hover": "#11223344" },
+        }));
+        assert_eq!(
+            css,
+            ":root {\n  --bg: #aabbcc;\n}\n:root[data-theme=\"dark\"] {\n  --state-hover: #11223344;\n}\n"
+        );
+        assert_eq!(theme_css(&json!(null)), "");
+    }
+
+    #[test]
+    fn icon_takes_theme_colours_only_when_both_are_valid() {
+        let tinted = theme_icon(&json!({ "dark": { "field": "#102030", "primary": "#405060" } }));
+        assert!(tinted.contains("#102030") && tinted.contains("#405060"));
+        assert!(!tinted.contains(ICON_TILE) && !tinted.contains(ICON_GLYPH));
+        let kept = theme_icon(&json!({ "dark": { "field": "\"/><script>" } }));
+        assert_eq!(kept, APP_ICON);
+    }
+
+    #[test]
+    fn wrong_passwords_lock_out_only_the_guesser() {
+        let ctx = context("secret");
+        assert_eq!(
+            ctx.check_password(&attempt("secret"), "a"),
+            Password::Accepted
+        );
+        assert_eq!(ctx.check_password(&attempt(""), "a"), Password::Missing);
+        for _ in 0..MAX_PASSWORD_FAILS_PER_MINUTE {
+            assert_eq!(ctx.check_password(&attempt("nope"), "a"), Password::Missing);
+        }
+        assert_eq!(
+            ctx.check_password(&attempt("secret"), "a"),
+            Password::Throttled
+        );
+        assert_eq!(
+            ctx.check_password(&attempt("secret"), "b"),
+            Password::Accepted
+        );
+    }
+
+    #[test]
+    fn forwarded_address_is_trusted_from_loopback_only() {
+        let ip = |s: &str| Some(s.parse::<IpAddr>().unwrap());
+        assert_eq!(
+            client_key(ip("127.0.0.1"), Some("203.0.113.9")),
+            "203.0.113.9"
+        );
+        assert_eq!(
+            client_key(ip("192.168.1.5"), Some("203.0.113.9")),
+            "192.168.1.5"
+        );
+        assert_eq!(
+            client_key(ip("127.0.0.1"), Some("2001:db8:1:2:3:4:5:6")),
+            "2001:db8:1:2::/64"
+        );
     }
 }

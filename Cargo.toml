@@ -16,6 +16,8 @@ serde_json = "1.0"
 libc = "0.2"
 strum = { version = "0.26", features = ["derive"] }
 qrcode = { version = "0.15.0", default-features = false }
+miniz_oxide = "0.8"
+lopdf = { version = "0.48", default-features = false, features = ["rayon"] }
 
 [build-dependencies]
 cxx-qt-build = "0.10.0"
