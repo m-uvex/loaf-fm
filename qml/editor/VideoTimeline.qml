@@ -444,13 +444,13 @@ Rectangle {
                 id: clipItem
                 required property int index
                 required property int cid
-                readonly property var clip: root.clips[index] || { start: 0, end: 0, volume: 1, speed: 1, crop: null }
+                readonly property var seg: root.clips[index] || { start: 0, end: 0, volume: 1, speed: 1, crop: null }
                 readonly property bool sel: root.editor.selected === index
                 readonly property bool dragged: root.dragIndex === index
                 readonly property bool trimming: root.trimIndex === index
-                property real from: trimming ? root.liveStart : clip.start
-                property real to: trimming ? root.liveEnd : clip.end
-                property real speed: clip.speed
+                property real from: trimming ? root.liveStart : seg.start
+                property real to: trimming ? root.liveEnd : seg.end
+                property real speed: seg.speed
                 // Pixels per millisecond of the source.
                 readonly property real px: root.px / speed
                 Behavior on speed { enabled: theme.animate && root.settling; NumberAnimation { duration: 260; easing.type: Easing.OutQuint } }
@@ -459,7 +459,7 @@ Rectangle {
 
                 // While the left edge is trimmed the right one stays still;
                 // the gap closes on release.
-                x: dragged ? root.dragX : root.slotX(index) + (trimming ? (from - clip.start) * px : 0)
+                x: dragged ? root.dragX : root.slotX(index) + (trimming ? (from - seg.start) * px : 0)
                 y: root.trackY
                 z: dragged ? 10 : (sel || trimming ? 2 : 1)
                 width: Math.max(4, (to - from) * px - 2)
@@ -484,9 +484,9 @@ Rectangle {
                     px: clipItem.px
                     from: clipItem.from
                     to: clipItem.to
-                    volume: clipItem.clip.volume
-                    speed: clipItem.clip.speed
-                    cropped: !!clipItem.clip.crop
+                    volume: clipItem.seg.volume
+                    speed: clipItem.seg.speed
+                    cropped: !!clipItem.seg.crop
                     trimming: clipItem.trimming
                     hiddenLeft: Math.max(0, strip.contentX - clipItem.x)
                     viewWidth: strip.width
