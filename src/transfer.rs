@@ -386,6 +386,8 @@ mod tests {
     /// Stops after `left` checks, like a cancel part way in.
     struct After(std::sync::atomic::AtomicUsize);
     impl Monitor for After {
+        // `try_update` replaces this from Rust 1.99, newer than some builders.
+        #[allow(deprecated)]
         fn cancelled(&self) -> bool {
             use std::sync::atomic::Ordering::Relaxed;
             self.0

@@ -819,6 +819,19 @@ mod tests {
         d
     }
 
+    /// The cut-off jobs, once their locks are free: a program another test
+    /// is starting shares a lock until it has started.
+    fn cut_off(jobs: &Path) -> Vec<Job> {
+        for _ in 0..200 {
+            let found = interrupted(jobs);
+            if !found.is_empty() {
+                return found;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        Vec::new()
+    }
+
     /// Files too random to shrink, so freed space is measurable.
     fn fill(folder: &Path, count: u32) {
         fs::create_dir_all(folder).unwrap();
@@ -855,6 +868,13 @@ mod tests {
         assert!(fs::metadata(&arch).unwrap().blocks() < before);
         assert!(interrupted(&jobs).is_empty(), "cancelled jobs stay put");
 
+        // The next run has to find the job, so wait for its lock (see cut_off).
+        for _ in 0..200 {
+            if !all_jobs(&jobs).is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
         let paths = extract(&jobs, &arch, false, "", &|| false).unwrap();
         assert_eq!(paths.paths, [d.join("demo")]);
         assert!(!arch.exists());
@@ -932,7 +952,7 @@ mod tests {
         // Half an append: the central directory is gone.
         fs::write(&arch, b"PK\x03\x04 half written").unwrap();
         drop(job);
-        let mut left = interrupted(&jobs);
+        let mut left = cut_off(&jobs);
         assert_eq!(left.len(), 1);
         resume_compress(left.remove(0), "", &|| false).unwrap();
         assert_eq!(zipfile::list(&arch).unwrap().len(), 4);
@@ -973,7 +993,7 @@ mod tests {
         // Cut off after the batch was committed, before its files went.
         save_tail(&job, &arch).unwrap();
         drop(job);
-        resume_compress(interrupted(&jobs).remove(0), "", &|| false).unwrap();
+        resume_compress(cut_off(&jobs).remove(0), "", &|| false).unwrap();
         assert!(src.join("f0001").exists(), "the newer file stays");
         assert!(!src.join("f0000").exists());
         fs::remove_dir_all(&d).unwrap();

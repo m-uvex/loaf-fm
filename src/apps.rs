@@ -1484,10 +1484,19 @@ mv "$tmp" "$out"
             .expect("must resolve configured fake terminal");
 
         let (bin, args) = resolved.for_open_in(&target_dir);
-        let mut cmd = Command::new(&bin);
-        cmd.args(&args).current_dir(&target_dir);
-
-        let spawn_res = util::spawn_detached(cmd);
+        // The script can be "busy" for a moment: a program another test is
+        // starting still holds the handle it was written through.
+        let mut tries = 0;
+        let spawn_res = loop {
+            let mut cmd = Command::new(&bin);
+            cmd.args(&args).current_dir(&target_dir);
+            let res = util::spawn_detached(cmd);
+            tries += 1;
+            if res.is_ok() || tries == 100 {
+                break res;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        };
         assert!(spawn_res.is_ok(), "spawn_detached failed: {:?}", spawn_res);
 
         // Wait bounded time for DONE marker in atomically published capture log
