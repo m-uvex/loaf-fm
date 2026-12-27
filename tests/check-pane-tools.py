@@ -73,6 +73,14 @@ Timer { interval: 350; running: true; onTriggered: {
         until(() => !paneTools.busy && paneTools.dialogOpen, "single pane duplicates");
         paneTools.reveal(left + "/sub/twin.txt", pane0);
         until(() => pane0.selectedPaths().includes(left + "/sub/twin.txt"), "reveal match");
+        window.toggleSplit(right);
+        const second = pane1Loader.item;
+        until(() => second && !second.engine.loading && !pane0.engine.loading, "reopen split");
+        window.setActivePane(second);
+        window.defocusInputs();
+        test.wait(600);
+        test.keyClick(Qt.Key_F3);
+        until(() => !window.splitView && pane0.engine.current_path === right, "F3 keeps focused pane");
         console.log("PANE_TOOLS_PASS");
     } catch (e) { console.error("PANE_TOOLS_FAILURE", e, e.stack); }
     Qt.quit();

@@ -1461,6 +1461,14 @@ ApplicationWindow {
         if (window.activeView !== "files")
             return;
         if (splitView) {
+            // The focused pane survives, so the left one takes over its folder and history.
+            if (activePane !== pane0) {
+                paneTools.linked = false;
+                pane0.clearSelection();
+                pane0.renamingPath = "";
+                pane0.pendingSelect = activePane.selectedPaths();
+                pane0.engine.restore_state(activePane.engine.get_state());
+            }
             activePane = pane0;
             splitView = false;
             splitSeedPath = "";
