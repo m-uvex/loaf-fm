@@ -4234,6 +4234,7 @@ impl qobject::LoafCore {
             &html,
             Path::new(&path),
             width.max(100) as u32,
+            crate::epub::image_width,
         ))
     }
 

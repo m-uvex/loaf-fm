@@ -290,8 +290,19 @@ pub fn chapter_html(path: &Path) -> String {
     out
 }
 
+/// A picture's width as Qt reads it, 0 when it can't tell.
+pub fn image_width(file: &Path) -> u32 {
+    crate::native::ffi::image_dimensions(&file.to_string_lossy())
+        .split(|c: char| !c.is_ascii_digit())
+        .next()
+        .and_then(|w| w.parse().ok())
+        .unwrap_or(0)
+}
+
 /// Rich text draws pictures at their own size, so wide ones get a width.
-pub fn fit_images(html: &str, chapter: &Path, width: u32) -> String {
+/// `width_of` is `image_width`; tests pass their own, because Qt's image
+/// plugins crash on exit without an application object.
+pub fn fit_images(html: &str, chapter: &Path, width: u32, width_of: fn(&Path) -> u32) -> String {
     let dir = chapter.parent().unwrap_or(Path::new("/"));
     let mut out = String::with_capacity(html.len());
     let mut rest = html;
@@ -301,12 +312,7 @@ pub fn fit_images(html: &str, chapter: &Path, width: u32) -> String {
         out.push_str(&rest[..at]);
         let src = attr(tag, "src").unwrap_or_default();
         let file = dir.join(percent_decode(&src));
-        let own = crate::native::ffi::image_dimensions(&file.to_string_lossy())
-            .split(|c: char| !c.is_ascii_digit())
-            .next()
-            .and_then(|w| w.parse::<u32>().ok())
-            .unwrap_or(0);
-        if own > width {
+        if width_of(&file) > width {
             out.push_str(&format!("<img src=\"{src}\" width=\"{width}\"/>"));
         } else {
             out.push_str(tag);
@@ -433,8 +439,16 @@ pub(crate) mod tests {
             fs::write(base.join(format!("{name}.ppm")), data).unwrap();
         }
         let html = r#"<p>a</p><img src="wide.ppm" alt="x"/><img src="small.ppm"/><p>b</p>"#;
+        fn ppm_width(file: &Path) -> u32 {
+            let data = fs::read(file).unwrap_or_default();
+            let head = String::from_utf8_lossy(&data[..data.len().min(32)]).into_owned();
+            head.split_ascii_whitespace()
+                .nth(1)
+                .and_then(|w| w.parse().ok())
+                .unwrap_or(0)
+        }
         assert_eq!(
-            fit_images(html, &base.join("c.xhtml"), 300),
+            fit_images(html, &base.join("c.xhtml"), 300, ppm_width),
             r#"<p>a</p><img src="wide.ppm" width="300"/><img src="small.ppm"/><p>b</p>"#
         );
         let _ = fs::remove_dir_all(&base);
