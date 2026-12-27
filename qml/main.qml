@@ -772,21 +772,23 @@ ApplicationWindow {
 
     // Persistent record of errors and undo offers. Toasts are transient; a
     // long copy can produce several failures that would otherwise vanish.
-    property var notifications: []
+    ListModel { id: notificationLog }
+    // How many arrived since the list was last open.
+    property int unseenNotifications: 0
 
     function toast(kind, text) {
         toastItem.show(kind, text);
         if (kind !== "error" && kind !== "undo")
             return;
-        var entries = window.notifications.slice();
-        entries.unshift({
+        notificationLog.insert(0, {
             kind: kind,
             text: theme.resolveRustMessage(text),
             when: new Date().toLocaleTimeString(Qt.locale(), "hh:mm")
         });
-        if (entries.length > 40)
-            entries.length = 40;
-        window.notifications = entries;
+        if (notificationLog.count > 40)
+            notificationLog.remove(40, notificationLog.count - 40);
+        if (!notificationPopup.visible)
+            window.unseenNotifications++;
     }
 
     function openNetworkEditor(profile) {
@@ -3336,15 +3338,52 @@ ApplicationWindow {
                     }
                 }
             }
-            TopIconButton {
-                id: notificationsButton
-                iconName: "bell"
-                accessibleName: qsTr("Notifications")
+            Rectangle {
+                id: notificationsChip
                 visible: theme.notificationsButton === "always"
-                    || (theme.notificationsButton !== "off" && window.notifications.length > 0)
+                    || (theme.notificationsButton !== "off" && notificationLog.count > 0)
                 Layout.row: 0
                 Layout.column: window.topBarLayout.columns.notifications
-                onClicked: notificationPopup.open()
+                Layout.preferredHeight: 42
+                Layout.preferredWidth: 44
+                Layout.minimumWidth: 44
+                radius: theme.pillRadius(width, height)
+                color: theme.backdropSurface(theme.surfaceContainer)
+                border.width: 1
+                border.color: theme.outlineAlpha(theme.outlineVariant)
+
+                TopIconButton {
+                    id: notificationsButton
+                    anchors.centerIn: parent
+                    iconName: "bell"
+                    systemIcon: "preferences-system-notifications-symbolic"
+                    accessibleName: qsTr("Notifications")
+                    activeFocusOnTab: true
+                    Keys.onSpacePressed: clicked()
+                    Keys.onReturnPressed: clicked()
+                    Keys.onEnterPressed: clicked()
+                    onClicked: notificationPopup.toggle(notificationsChip)
+                }
+                Rectangle {
+                    x: parent.width / 2 + 3
+                    y: 6
+                    width: Math.max(16, unseenCount.implicitWidth + 8)
+                    height: 16
+                    radius: 8
+                    color: theme.danger
+                    scale: window.unseenNotifications > 0 ? 1 : 0
+                    visible: scale > 0
+                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Text {
+                        id: unseenCount
+                        anchors.centerIn: parent
+                        text: Math.max(1, window.unseenNotifications)
+                        color: theme.surface
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fs(10)
+                        font.weight: Font.Bold
+                    }
+                }
             }
             Rectangle {
                 id: mainEmptyTrashChip
@@ -4180,82 +4219,10 @@ ApplicationWindow {
         anchors.bottomMargin: 34
     }
 
-    Popup {
+    NotificationsPopup {
         id: notificationPopup
-        width: Math.min(420, window.width - 40)
-        height: Math.min(360, window.height - 80)
-        anchors.centerIn: Overlay.overlay
-        padding: 12
-        modal: false
-        background: Rectangle {
-            radius: theme.radiusL
-            color: theme.surfaceContainerHigh
-            border.width: 1
-            border.color: theme.outlineAlpha(theme.outlineVariant)
-        }
-        contentItem: ColumnLayout {
-            spacing: 8
-            RowLayout {
-                Layout.fillWidth: true
-                Text {
-                    text: qsTr("Notifications")
-                    color: theme.textMain
-                    font.pixelSize: theme.fs(14)
-                    font.bold: true
-                    Layout.fillWidth: true
-                }
-                LoafButton {
-                    text: qsTr("Clear all")
-                    variant: "text"
-                    enabled: window.notifications.length > 0
-                    onClicked: window.notifications = []
-                }
-            }
-            ListView {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                model: window.notifications
-                delegate: Item {
-                    width: ListView.view.width
-                    height: row.implicitHeight + 12
-                    RowLayout {
-                        id: row
-                        anchors.fill: parent
-                        anchors.margins: 6
-                        spacing: 8
-                        LoafIcon {
-                            name: modelData.kind === "error" ? "warning-circle" : "info"
-                            size: 18
-                            color: modelData.kind === "error" ? theme.danger : theme.primary
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            Text {
-                                Layout.fillWidth: true
-                                text: modelData.text
-                                color: theme.textMain
-                                font.pixelSize: theme.fs(12)
-                                wrapMode: Text.Wrap
-                            }
-                            Text {
-                                text: modelData.when
-                                color: theme.textMuted
-                                font.pixelSize: theme.fs(10)
-                            }
-                        }
-                    }
-                }
-                Text {
-                    anchors.centerIn: parent
-                    visible: window.notifications.length === 0
-                    text: qsTr("No notifications")
-                    color: theme.textMuted
-                    font.pixelSize: theme.fs(12)
-                }
-            }
-        }
+        entries: notificationLog
+        onAboutToShow: window.unseenNotifications = 0
     }
     QtObject {
         id: dragManager

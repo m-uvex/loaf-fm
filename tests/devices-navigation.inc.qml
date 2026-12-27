@@ -68,6 +68,22 @@ Timer {
             window.width = 640; window.height = 420;
             deviceNavigate("stay");
             deviceWait(function() { return sidebar.drives.length >= 10; }, "Drives not loaded");
+            // This PC stays loaded after switching back to files.
+            theme.lowPowerSetting = "off";
+            theme.reduceMotionSetting = false;
+            window.width = 1080;
+            window.openPc();
+            deviceWait(function() { return pcView && pcView.visible; }, "This PC did not open");
+            var bar = deviceFind(pcView, function(item) { return item.visible && item.phase !== undefined && item.wavy; });
+            deviceCheck(bar, "Mounted drive usage bar missing");
+            deviceWait(function() { return bar.phase > 0; }, "Visible usage bar did not animate");
+            window.showFiles();
+            deviceWait(function() { return !bar.visible; }, "Usage bar did not hide");
+            var phase = bar.phase;
+            deviceEvents.wait(150);
+            deviceCheck(bar.phase === phase, "Hidden usage bar still animating");
+            theme.reduceMotionSetting = true;
+            window.width = 640;
             sidebar.expanded = true;
             deviceEvents.wait(300);
             deviceCheck(sidebar.width === 200, "Expanded sidebar width");

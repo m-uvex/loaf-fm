@@ -10,9 +10,14 @@ on:
       - .readme/readme.json
       - .readme/icons.json
       - .github/workflows/update-readme.yml
+      - "**/TODO*"
+      - "**/ROADMAP*"
+      - "**/todo*"
+      - "**/roadmap*"
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   update:
@@ -30,13 +35,41 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node .readme/render.mjs
       - name: Commit
+        env:
+          DEPLOY_KEY: ${{ secrets.README_DEPLOY_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.ref_name }}
+          MESSAGE: Update README stats
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A README.md .readme
-          if ! git diff --cached --quiet; then
-            git commit -m "Update README stats"
-            git push
-          else
+          if git diff --cached --quiet; then
             echo "No changes to commit."
+            exit 0
+          fi
+          REMOTE=origin
+          SKIP=""
+          if [ -n "$DEPLOY_KEY" ]; then
+            install -m 700 -d ~/.ssh
+            (umask 077; printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/readme_key")
+            curl -fsSL https://api.github.com/meta | jq -r '.ssh_keys[] | "github.com " + .' >> ~/.ssh/known_hosts
+            export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/readme_key -o IdentitiesOnly=yes"
+            REMOTE="git@github.com:$GITHUB_REPOSITORY.git"
+            SKIP=" [skip ci]"
+          fi
+          git commit -m "$MESSAGE$SKIP"
+          if git push "$REMOTE" "HEAD:refs/heads/$BRANCH"; then exit 0; fi
+          # Somebody else may have pushed in the meantime.
+          if git pull --rebase origin "$BRANCH" && git push "$REMOTE" "HEAD:refs/heads/$BRANCH"; then exit 0; fi
+          git rebase --abort 2>/dev/null || true
+          echo "The rules of $BRANCH do not allow this push, so the update goes into a pull request."
+          git commit --amend -m "$MESSAGE"
+          UPDATE=expressive-readme/update
+          git push --force origin "HEAD:refs/heads/$UPDATE"
+          if [ -n "$(gh pr list --head "$UPDATE" --base "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            echo "The open pull request is up to date."
+          elif ! gh pr create --head "$UPDATE" --base "$BRANCH" --title "$MESSAGE" --body "New figures for the README. This pull request is kept up to date until it is merged."; then
+            echo "::error title=README not updated::The rules of $BRANCH block the push and workflows may not open pull requests. Turn on 'Allow GitHub Actions to create and approve pull requests' under Settings, Actions, General, or install again from the site and choose a deploy key."
+            exit 1
           fi

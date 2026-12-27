@@ -8,7 +8,6 @@
 .grow{transform-box:fill-box;transform-origin:left center;animation:grow 1.1s cubic-bezier(.2,0,0,1) both}
 .wght{animation:wght 1.6s cubic-bezier(.2,0,0,1) .2s both}
 .wave{animation:wave 2.4s linear infinite}
-.zig{animation:zig .8s linear infinite}
 .blink{animation:blink 1s step-end infinite}
 @keyframes blink{50%{opacity:0}}
 @keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
@@ -19,5 +18,4 @@
 @keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes wght{from{font-variation-settings:'ROND' 100,'wght' 400}to{font-variation-settings:'ROND' 100,'wght' 760}}
 @keyframes wave{from{transform:translateX(0)}to{transform:translateX(-48px)}}
-@keyframes zig{from{transform:translateX(0)}to{transform:translateX(-16px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}*{animation:none!important}</style><text x="2.0" y="13.0" fill="#d2c5b3" text-anchor="start" style="font-size:12px;font-weight:500;" opacity=".7">Made with Expressive Readme</text></svg>

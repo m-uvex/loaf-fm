@@ -208,6 +208,7 @@ pub const ADMIN_SETTINGS_ALLOWLIST: &[&str] = &[
     "notificationsButton",
     "topBarOrder",
     "showNewTabButton",
+    "showRefreshButton",
     "showNewTabWindowButtons",
     "showNewWindowButton",
     "toolbarOperations",

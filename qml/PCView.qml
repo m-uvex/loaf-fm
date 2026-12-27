@@ -26,17 +26,16 @@ Item {
         } catch (e) {
             pcView.recentGames = [];
         }
+        if (pcView.recentGames.length > 0)
+            core.check_sgdb_key(false);
     }
-
-    // Cover art comes from SteamGridDB, so the choice needs a key.
-    property bool hasArtKey: core.get_setting("sgdbApiKey").length > 0
 
     function setGameArt(mode) {
         pcView.gameArt = mode;
         theme.writeSetting("bookshelfArt", mode);
     }
 
-    onVisibleChanged: if (visible) { hasArtKey = core.get_setting("sgdbApiKey").length > 0; reloadRecentGames(); gameArt = theme.readSetting("bookshelfArt") === "icon" ? "icon" : "cover"; }
+    onVisibleChanged: if (visible) { reloadRecentGames(); gameArt = theme.readSetting("bookshelfArt") === "icon" ? "icon" : "cover"; }
     property var sectionConfig: pcView.defaultConfig()
     property bool isCustomizing: false
 
@@ -1079,7 +1078,7 @@ Item {
                                         enabled: pcView.customizing
 
                                         LoafSegmented {
-                                            visible: sectionDelegate.secKey === "games" && pcView.hasArtKey
+                                            visible: sectionDelegate.secKey === "games" && core.sgdb_status === "ok"
                                             enabled: sectionDelegate.shown
                                             opacity: sectionDelegate.part(0)
                                             scale: 0.6 + 0.4 * sectionDelegate.part(0)
@@ -1174,7 +1173,7 @@ Item {
                                             itemSubtitle: game.last_played ? theme.relativeTime(game.last_played) : ""
                                             itemSource: game.source || ""
                                             itemLaunch: game.launch || null
-                                            artMode: pcView.gameArt
+                                            artMode: core.sgdb_status === "ok" ? pcView.gameArt : "icon"
                                             onClicked: function(mouse) {
                                                 if (mouse.button === Qt.RightButton) {
                                                     var pt = mapToItem(window.contentItem, mouse.x, mouse.y);

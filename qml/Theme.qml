@@ -3030,6 +3030,8 @@ Item {
         if (value.length > 0) gesturePinch = value;
         value = readSetting("toolbarOperations");
         if (value.length > 0) toolbarOperations = value;
+        value = readSetting("showRefreshButton");
+        if (value.length > 0) showRefreshButton = (value === "true");
         value = readSetting("showNewTabButton");
         if (value.length > 0) showNewTabButton = (value === "true");
         value = readSetting("showNewWindowButton");
@@ -3042,8 +3044,6 @@ Item {
         }
         value = readSetting("pathBarMode");
         if (value.length > 0) pathBarMode = value;
-        value = readSetting("showRefreshButton");
-        if (value.length > 0) showRefreshButton = (value === "true");
         value = readSetting("showPathBar");
         if (value.length > 0) showPathBar = (value === "true");
         value = readSetting("showSearchBar");

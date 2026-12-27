@@ -335,8 +335,13 @@ fn disambiguate_drive_names(drives: &mut [Drive]) {
 /// All drives (runs `lsblk` and checks for MTP/KDE Connect/NectarLink devices; call from a worker thread).
 pub fn list() -> Vec<Drive> {
     let mut drives = list_block();
+    drives.extend(list_remote());
+    drives
+}
+
+pub fn list_remote() -> Vec<Drive> {
     let mtp_json = crate::native::list_kmtp_devices_json();
-    drives.extend(parse_mtp_devices(&mtp_json));
+    let mut drives = parse_mtp_devices(&mtp_json);
     drives.extend(adb_drives());
     drives.extend(crate::kdeconnect::to_drives());
     drives.extend(crate::nectarlink::to_drives());
