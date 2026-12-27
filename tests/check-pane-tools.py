@@ -81,6 +81,26 @@ Timer { interval: 350; running: true; onTriggered: {
         test.wait(600);
         test.keyClick(Qt.Key_F3);
         until(() => !window.splitView && pane0.engine.current_path === right, "F3 keeps focused pane");
+        const settled = () => pane1Loader.item && !pane1Loader.item.engine.loading && !pane0.engine.loading;
+        // The right pane was kept, so the next split opens on the left.
+        until(() => pane1Loader.item === null, "unload after close");
+        window.toggleSplit();
+        until(settled, "reopen on the left");
+        check(window.activePane === pane0, "new pane not on the left");
+        check(pane0.engine.current_path === right && pane1Loader.item.engine.current_path === right, "folder lost on reopen");
+        // Keeping the right pane again, then opening somewhere else.
+        window.setActivePane(pane1Loader.item);
+        window.toggleSplit();
+        until(() => pane1Loader.item === null && !pane0.engine.loading, "unload after second close");
+        window.toggleSplit(left);
+        until(settled, "reopen with a folder");
+        check(pane0.engine.current_path === left && pane1Loader.item.engine.current_path === right, "wrong sides");
+        // Keeping the left pane puts the next one back on the right.
+        window.toggleSplit();
+        until(() => pane1Loader.item === null && !pane0.engine.loading, "unload after keeping left");
+        window.toggleSplit(right);
+        until(settled, "reopen on the right");
+        check(window.activePane === pane1Loader.item && pane0.engine.current_path === left, "new pane not on the right");
         console.log("PANE_TOOLS_PASS");
     } catch (e) { console.error("PANE_TOOLS_FAILURE", e, e.stack); }
     Qt.quit();

@@ -1271,6 +1271,10 @@ ApplicationWindow {
             pane1Loader.item.clearSelection();
             pane1Loader.item.renamingPath = "";
         }
+        paneRow.mirrored = false;
+        paneRow.openingLeft = false;
+        keptGlowFade.stop();
+        keptGlow.opacity = 0;
         splitView = !!t.split;
         if (t.states && t.states[0])
             pane0.engine.restore_state(t.states[0]);
@@ -1764,6 +1768,8 @@ ApplicationWindow {
     }
 
     property string splitSeedPath: ""
+    // Side of the last closed pane; the next split opens there.
+    property bool newPaneOnLeft: false
     // Saved state for the right pane, applied when its Loader creates the item.
     property string splitSeedState: ""
 
@@ -1788,13 +1794,24 @@ ApplicationWindow {
         if (window.activeView !== "files")
             return;
         if (splitView) {
-            // The focused pane survives, so the left one takes over its folder and history.
+            newPaneOnLeft = activePane !== pane0;
+            keptGlowFade.stop();
+            keptGlow.opacity = theme.animate ? 1 : 0;
+            paneRow.openingLeft = false;
+            // The focused pane survives. When it is the right one, the two trade folders
+            // and sides, so pane0 takes over and grows from where the focused pane was.
             if (activePane !== pane0) {
                 paneTools.linked = false;
+                var kept = activePane.engine.get_state();
+                var dropped = pane0.engine.get_state();
+                var keptSelection = activePane.selectedPaths();
+                activePane.clearSelection();
                 pane0.clearSelection();
                 pane0.renamingPath = "";
-                pane0.pendingSelect = activePane.selectedPaths();
-                pane0.engine.restore_state(activePane.engine.get_state());
+                paneRow.mirrored = true;
+                activePane.engine.restore_state(dropped);
+                pane0.pendingSelect = keptSelection;
+                pane0.engine.restore_state(kept);
             }
             activePane = pane0;
             splitView = false;
@@ -1804,6 +1821,25 @@ ApplicationWindow {
         splitSeedPath = (typeof seedPath === "string" && seedPath.length > 0)
             ? seedPath
             : (engine.location_kind === "dir" ? engine.current_path : core.user_dir("HOME"));
+        paneRow.mirrored = false;
+        keptGlowFade.stop();
+        keptGlow.opacity = 0;
+        if (newPaneOnLeft) {
+            // pane0 is always the left one, so what is on screen moves over to
+            // pane1 and pane0 becomes the new pane.
+            var seed = splitSeedPath;
+            splitSeedPath = "";
+            splitSeedState = pane0.engine.get_state();
+            pane0.clearSelection();
+            pane0.renamingPath = "";
+            // Set only now: this shows pane1, which loads and takes the seed at once.
+            paneRow.openingLeft = true;
+            splitView = true;
+            seedSplit();
+            pane0.engine.restore_state(JSON.stringify({ location: seed }));
+            activePane = pane0;
+            return;
+        }
         splitView = true;
         seedSplit();
     }
@@ -4030,17 +4066,27 @@ ApplicationWindow {
                         anchors.fill: parent
                         visible: window.activeView === "files"
                         readonly property real gap: 14
+                        // Set while closing onto the right pane: pane0 is drawn on the right.
+                        property bool mirrored: false
+                        // Set while the left pane is the one sliding in.
+                        property bool openingLeft: false
+                        // Once the kept pane has all but filled the row, its highlight fades.
+                        onSplitChanged: if (!window.splitView && split < 0.04 && keptGlow.opacity === 1) keptGlowFade.start()
                         // 0 = single pane, 1 = two equal panes
                         property real split: window.splitView ? 1 : 0
                         Behavior on split { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping; epsilon: 0.002 } }
-                        readonly property real rightWidth: Math.max(0, Math.round((width - gap) / 2 * split))
-                        readonly property real leftWidth: width - (rightWidth > 0 ? rightWidth + gap * Math.min(1, split) : 0)
+                        readonly property real newWidth: Math.max(0, Math.round((width - gap) / 2 * split))
+                        readonly property real oldWidth: width - (newWidth > 0 ? newWidth + gap * Math.min(1, split) : 0)
+                        readonly property real leftWidth: openingLeft ? newWidth : oldWidth
+                        readonly property real rightWidth: openingLeft ? oldWidth : newWidth
 
                         Rectangle {
                             id: pane0Container
-                            x: 0
+                            x: paneRow.mirrored ? paneRow.width - width : 0
                             width: paneRow.leftWidth
                             height: parent.height
+                            visible: width > 2
+                            opacity: paneRow.openingLeft ? Math.min(1, paneRow.split * 1.6) : 1
                             radius: theme.radiusXl
                             color: theme.backdropSurface(theme.surfaceContainerLow)
                             clip: true
@@ -4058,22 +4104,42 @@ ApplicationWindow {
                                 onActivated: window.setActivePane(pane0)
                                 opacity: window.splitView && !isActive ? 0.90 : 1.0
                             }
+
+                            // Focus highlight that rides along while the kept pane expands.
+                            Rectangle {
+                                id: keptGlow
+                                anchors.fill: parent
+                                radius: parent.radius
+                                color: "transparent"
+                                border.width: 2
+                                border.color: theme.primary
+                                opacity: 0
+                                visible: opacity > 0
+                                NumberAnimation {
+                                    id: keptGlowFade
+                                    target: keptGlow
+                                    property: "opacity"
+                                    to: 0
+                                    duration: 450
+                                    easing.type: Easing.InOutQuad
+                                }
+                            }
                         }
 
                         Rectangle {
                             id: pane1Container
-                            x: paneRow.width - width
+                            x: paneRow.mirrored ? 0 : paneRow.width - width
                             width: paneRow.rightWidth
                             height: parent.height
                             visible: width > 2
-                            opacity: Math.min(1, paneRow.split * 1.6)
+                            opacity: paneRow.openingLeft ? 1 : Math.min(1, paneRow.split * 1.6)
                             radius: theme.radiusXl
                             color: theme.backdropSurface(theme.surfaceContainerLow)
                             clip: true
                             border.width: (window.splitView && pane1Loader.item && window.activePane === pane1Loader.item) ? 2 : 1
                             border.color: (window.splitView && pane1Loader.item && window.activePane === pane1Loader.item) ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
-                            Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                            Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                            Behavior on border.color { enabled: theme.animate && keptGlow.opacity === 0; ColorAnimation { duration: theme.durationFast } }
+                            Behavior on border.width { enabled: theme.animate && keptGlow.opacity === 0; NumberAnimation { duration: theme.durationFast } }
 
                             Loader {
                                 id: pane1Loader
@@ -4081,7 +4147,7 @@ ApplicationWindow {
                                 // the contents slide in rather than reflow.
                                 x: 14
                                 y: 14
-                                width: Math.max(0, Math.round((paneRow.width - paneRow.gap) / 2) - 28)
+                                width: Math.max(0, Math.round(paneRow.openingLeft ? pane1Container.width : (paneRow.width - paneRow.gap) / 2) - 28)
                                 height: parent.height - 28
                                 readonly property bool wantPane: window.splitView || pane1Container.visible
                                 active: false
