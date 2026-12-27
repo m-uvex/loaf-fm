@@ -82,6 +82,7 @@ QtObject {
         case "outcome.archive-create-err": return qsTr("Could not create the archive: %1");
         case "outcome.archive-updated": return qsTr("Updated “%1”");
         case "outcome.archive-update-err": return qsTr("Could not change “%1”: %2");
+        case "outcome.archive-edit-aside": return qsTr("“%1” changed, so your edit was saved beside it as “%2”");
         case "outcome.extracted": return qsTr("Extracted “%1”");
         case "outcome.extracted-partly": return qsTr("Extracted “%1” only partly: %2");
         case "outcome.extract-err": return qsTr("Could not extract “%1”: %2");

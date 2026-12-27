@@ -668,6 +668,7 @@ use crate::archive::{self, ArchiveError};
 use crate::fsops::{self, Monitor};
 use crate::inplace;
 use crate::message::{Message, MessageKey};
+use crate::opened;
 use crate::share;
 use crate::transfer;
 use crate::{
@@ -3097,7 +3098,8 @@ impl qobject::LoafCore {
             file.hash(&mut h);
             format!("{:016x}", h.finish())
         };
-        let target = runtime.join("loaf-archives").join(key);
+        let runtime = runtime.join("loaf-archives");
+        let target = runtime.join(key);
         let thread = self.qt_thread();
         let mem_name = Path::new(&member)
             .file_name()
@@ -3110,11 +3112,19 @@ impl qobject::LoafCore {
                 .to_string(),
             move |_op| {
                 let pw = secret_get(&format!("archive:{}", file.to_string_lossy()));
-                match archive::extract_member(&file, &member, &target, &pw) {
+                let found = if crate::zipedit::editable(&file) {
+                    opened::open(&opened::dir(), &runtime, &file, &member, &pw).and_then(|record| {
+                        let saved = opened::Opened::load(&record).ok_or_else(|| {
+                            ArchiveError::Failed("the opened copy was not recorded".into())
+                        })?;
+                        save_back(thread.clone(), record);
+                        Ok(saved.local)
+                    })
+                } else {
+                    archive::extract_member(&file, &member, &target, &pw)
+                };
+                match found {
                     Ok(out) => {
-                        if crate::zipedit::editable(&file) {
-                            save_back(thread.clone(), file.clone(), member.clone(), out.clone());
-                        }
                         let out_s = out.to_string_lossy().to_string();
                         let _ = thread.queue(move |core| core.open_item(&q(&out_s)));
                         Outcome::ok("")
@@ -4467,6 +4477,10 @@ impl qobject::LoafCore {
 
     /// Continues delete-as-you-go jobs that a crash or shutdown cut off.
     pub fn resume_jobs(mut self: Pin<&mut Self>) {
+        // Copies saved while Loaf was closed, and ones still open elsewhere.
+        for record in opened::pending(&opened::dir()) {
+            save_back(self.qt_thread(), record);
+        }
         for job in inplace::interrupted(&inplace::jobs_dir()) {
             // Waits for a missing drive until a later launch.
             if !job.still_matches() {
@@ -5809,79 +5823,58 @@ fn extract_safely(
     Ok((created, failed))
 }
 
-/// Opened members by their temporary path, with the state last seen there.
-type Stamp = (i64, i64, u64);
-
-static OPENED: std::sync::LazyLock<Mutex<std::collections::HashMap<PathBuf, Stamp>>> =
-    std::sync::LazyLock::new(Default::default);
-
-fn edit_stamp(path: &Path) -> Option<Stamp> {
-    use std::os::unix::fs::MetadataExt;
-    let m = std::fs::metadata(path).ok()?;
-    Some((m.mtime(), m.mtime_nsec(), m.len()))
-}
-
 /// Watches an opened member and writes it back into the archive when the
 /// program it was opened with saves it.
-fn save_back(
-    thread: cxx_qt::CxxQtThread<qobject::LoafCore>,
-    archive: PathBuf,
-    member: String,
-    local: PathBuf,
-) {
-    let Some(now) = edit_stamp(&local) else {
+fn save_back(thread: cxx_qt::CxxQtThread<qobject::LoafCore>, record: PathBuf) {
+    // One watcher per copy, across windows too.
+    let Some(lock) = inplace::lock(&record) else {
         return;
     };
-    let watched = OPENED
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(local.clone(), now)
-        .is_some();
-    if watched {
-        return;
-    }
     std::thread::spawn(move || {
+        let _lock = lock;
         let mut previous = None;
-        while archive.is_file() {
-            std::thread::sleep(std::time::Duration::from_secs(1));
-            let current = edit_stamp(&local);
+        let mut tried = None;
+        while let Some(saved) = opened::Opened::load(&record) {
+            let archive = saved.archive;
+            // Gone or on a drive that left: picked up again later.
+            if !archive.is_file() {
+                break;
+            }
+            let current = opened::stamp(&saved.local);
             // Wait until a save has stopped changing the file.
             let settled = current.is_some() && current == previous;
             previous = current;
-            let Some(current) = current.filter(|_| settled) else {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            if !settled || current == Some(saved.stamp) || current == tried {
                 continue;
-            };
-            {
-                let mut opened = OPENED.lock().unwrap_or_else(|e| e.into_inner());
-                if opened.insert(local.clone(), current) == Some(current) {
-                    continue;
-                }
             }
+            tried = current;
             let password = secret_get(&format!("archive:{}", archive.to_string_lossy()));
-            let (kind, message) =
-                match crate::zipedit::replace(&archive, &member, &local, &password) {
-                    Ok(()) => (
-                        "info",
-                        Message::key(MessageKey::OutcomeArchiveUpdated).text(file_name(&archive)),
-                    ),
-                    Err(e) => (
-                        "error",
-                        Message::key(MessageKey::OutcomeArchiveUpdateErr)
-                            .text(file_name(&archive))
-                            .text(e.to_string()),
-                    ),
-                };
+            let (kind, message) = match opened::sync(&record, &password) {
+                Ok(opened::Synced::Unchanged) => continue,
+                Ok(opened::Synced::Written) => (
+                    "info",
+                    Message::key(MessageKey::OutcomeArchiveUpdated).text(file_name(&archive)),
+                ),
+                Ok(opened::Synced::Aside(path)) => (
+                    "error",
+                    Message::key(MessageKey::OutcomeArchiveEditAside)
+                        .text(file_name(&archive))
+                        .text(file_name(&path)),
+                ),
+                Err(e) => (
+                    "error",
+                    Message::key(MessageKey::OutcomeArchiveUpdateErr)
+                        .text(file_name(&archive))
+                        .text(e.to_string()),
+                ),
+            };
             let message = message.to_string();
             let _ = thread.queue(move |mut core| {
                 core.as_mut().notify(q(kind), q(&message));
                 core.operation_finished(q("archive-edit"), kind == "info", q("null"));
             });
         }
-        // Opening it again starts a new watcher.
-        OPENED
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .remove(&local);
     });
 }
 

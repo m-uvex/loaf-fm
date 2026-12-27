@@ -242,6 +242,9 @@ pub enum MessageKey {
     #[serde(rename = "outcome.archive-update-err")]
     #[strum(serialize = "outcome.archive-update-err")]
     OutcomeArchiveUpdateErr,
+    #[serde(rename = "outcome.archive-edit-aside")]
+    #[strum(serialize = "outcome.archive-edit-aside")]
+    OutcomeArchiveEditAside,
     #[serde(rename = "outcome.extracted-partly")]
     #[strum(serialize = "outcome.extracted-partly")]
     OutcomeExtractedPartly,

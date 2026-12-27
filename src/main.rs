@@ -30,6 +30,7 @@ pub mod native;
 pub mod nectarlink;
 pub mod netaddr;
 pub mod network;
+mod opened;
 pub mod pane;
 pub mod portal;
 pub mod portal_bridge;
