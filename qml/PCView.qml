@@ -26,13 +26,29 @@ Item {
         } catch (e) {
             pcView.recentGames = [];
         }
-        if (pcView.recentGames.length > 0)
+        if (pcView.recentGames.length > 0) {
             core.check_sgdb_key(false);
+            if (core.sgdb_status === "ok" && pcView.gameArt === "cover")
+                core.refresh_recent_games_metadata(20);
+        }
     }
 
     function setGameArt(mode) {
         pcView.gameArt = mode;
         theme.writeSetting("bookshelfArt", mode);
+        if (mode === "cover" && core.sgdb_status === "ok" && pcView.recentGames.length > 0)
+            core.refresh_recent_games_metadata(20);
+    }
+
+    Connections {
+        target: core
+        function onRecent_games_changed() {
+            pcView.reloadRecentGames();
+        }
+        function onSgdb_statusChanged() {
+            if (core.sgdb_status === "ok" && pcView.gameArt === "cover" && pcView.recentGames.length > 0)
+                core.refresh_recent_games_metadata(20);
+        }
     }
 
     onVisibleChanged: if (visible) { reloadRecentGames(); gameArt = theme.readSetting("bookshelfArt") === "icon" ? "icon" : "cover"; }
