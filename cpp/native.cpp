@@ -492,7 +492,6 @@ void LoafNative::readRenderer(QQuickWindow *window)
         case QSGRendererInterface::Vulkan: name = QStringLiteral("Vulkan"); break;
         case QSGRendererInterface::Metal: name = QStringLiteral("Metal"); break;
         case QSGRendererInterface::Direct3D11: name = QStringLiteral("Direct3D 11"); break;
-        case QSGRendererInterface::Direct3D12: name = QStringLiteral("Direct3D 12"); break;
         case QSGRendererInterface::OpenVG: name = QStringLiteral("OpenVG"); break;
         case QSGRendererInterface::Null: name = QStringLiteral("Null"); break;
         default: break;

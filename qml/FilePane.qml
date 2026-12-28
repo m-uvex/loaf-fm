@@ -645,6 +645,9 @@ Item {
                 }
                 pendingSelect = [];
                 pendingRename = false;
+            } else {
+                // The new name is not listed yet: don't keep the old one selected.
+                trimSelection();
             }
         } else {
             // Drop paths that vanished (deleted / renamed elsewhere).
@@ -981,15 +984,16 @@ Item {
         // The editor took keyboard focus; give it back to the window's key
         // handler so arrows and type-to-filter keep working.
         window.defocusInputs();
-        var oldName = path.substring(path.lastIndexOf("/") + 1);
+        // A top-level archive member starts after '#', not after a slash.
+        var cut = Math.max(path.lastIndexOf("/"), path.startsWith("archive://") ? path.indexOf("#") : -1);
+        var oldName = path.substring(cut + 1);
         if (newName.trim().length === 0 || newName === oldName)
             return;
         var err = core.rename_item(path, newName);
         if (err.length > 0) {
             window.toast("error", err);
         } else if (paneEngine.location_kind !== "mtp") {
-            var parent = path.substring(0, path.lastIndexOf("/"));
-            pendingSelect = [parent + "/" + newName.trim()];
+            pendingSelect = [path.substring(0, cut + 1) + newName.trim()];
         }
     }
 
@@ -1062,7 +1066,7 @@ Item {
     }
 
     function dropTargetDir() {
-        return paneEngine.location_kind === "dir" || (paneEngine.location_kind === "mtp" && !paneEngine.read_only) ? paneEngine.current_path : "";
+        return paneEngine.location_kind === "dir" || ((paneEngine.location_kind === "mtp" || paneEngine.location_kind === "archive") && !paneEngine.read_only) ? paneEngine.current_path : "";
     }
 
     property real animZoom: theme.zoom

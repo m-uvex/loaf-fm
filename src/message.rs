@@ -188,6 +188,9 @@ pub enum MessageKey {
     #[serde(rename = "op.extracting")]
     #[strum(serialize = "op.extracting")]
     OpExtracting,
+    #[serde(rename = "op.archive-updating")]
+    #[strum(serialize = "op.archive-updating")]
+    OpArchiveUpdating,
     #[serde(rename = "op.mtp-creating")]
     #[strum(serialize = "op.mtp-creating")]
     OpMtpCreating,
@@ -233,6 +236,15 @@ pub enum MessageKey {
     #[serde(rename = "outcome.extracted")]
     #[strum(serialize = "outcome.extracted")]
     OutcomeExtracted,
+    #[serde(rename = "outcome.archive-updated")]
+    #[strum(serialize = "outcome.archive-updated")]
+    OutcomeArchiveUpdated,
+    #[serde(rename = "outcome.archive-update-err")]
+    #[strum(serialize = "outcome.archive-update-err")]
+    OutcomeArchiveUpdateErr,
+    #[serde(rename = "outcome.archive-edit-aside")]
+    #[strum(serialize = "outcome.archive-edit-aside")]
+    OutcomeArchiveEditAside,
     #[serde(rename = "outcome.extracted-partly")]
     #[strum(serialize = "outcome.extracted-partly")]
     OutcomeExtractedPartly,
@@ -281,6 +293,12 @@ pub enum MessageKey {
     #[serde(rename = "archive.error-not-found")]
     #[strum(serialize = "archive.error-not-found")]
     ArchiveErrorNotFound,
+    #[serde(rename = "archive.error-changed")]
+    #[strum(serialize = "archive.error-changed")]
+    ArchiveErrorChanged,
+    #[serde(rename = "archive.error-into-itself")]
+    #[strum(serialize = "archive.error-into-itself")]
+    ArchiveErrorIntoItself,
     #[serde(rename = "share.error-tool-missing")]
     #[strum(serialize = "share.error-tool-missing")]
     ShareErrorToolMissing,
@@ -521,6 +539,12 @@ pub enum MessageKey {
     #[serde(rename = "undo.extract")]
     #[strum(serialize = "undo.extract")]
     UndoExtract,
+    #[serde(rename = "undo.archive-add")]
+    #[strum(serialize = "undo.archive-add")]
+    UndoArchiveAdd,
+    #[serde(rename = "undo.archive-rename")]
+    #[strum(serialize = "undo.archive-rename")]
+    UndoArchiveRename,
     #[serde(rename = "undo.new-folder")]
     #[strum(serialize = "undo.new-folder")]
     UndoNewFolder,

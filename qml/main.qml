@@ -1091,6 +1091,14 @@ ApplicationWindow {
     // Starts a copy/move, asking first when names clash. `fromCut` is set
     // only when pasting a cut, which is when the clipboard gets used up.
     function transfer(paths, dest, mode, fromCut) {
+        if (dest.indexOf("archive://") === 0) {
+            // Adding always copies, and only real files can be added.
+            if (paths.every(function(path) { return path.indexOf("/") === 0; }))
+                core.transfer(JSON.stringify(paths), dest, "copy", "rename");
+            else
+                window.toast("error", qsTr("Extract these first to add them to an archive"));
+            return;
+        }
         if (dest.indexOf("mtp:") === 0 || paths.some(function(path) { return path.indexOf("mtp:") === 0; })) {
             core.transfer(JSON.stringify(paths), dest, mode, "rename");
             return;
@@ -1171,19 +1179,22 @@ ApplicationWindow {
             window.deleteSelection();
             return;
         }
-        if (engine.location_kind === "archive")
+        if (engine.location_kind === "archive") {
+            // There is no trash inside an archive.
+            window.deleteSelection();
             return;
+        }
         core.trash_items(JSON.stringify(paths));
         activePane.clearSelection();
     }
 
     function deleteSelection() {
         var paths = selectedPaths();
-        if (paths.length === 0 || engine.location_kind === "archive" || (engine.location_kind === "mtp" && engine.read_only))
+        if (paths.length === 0 || ((engine.location_kind === "archive" || engine.location_kind === "mtp") && engine.read_only))
             return;
         var pane = activePane;
         window.askConfirm(
-            paths.length === 1 ? qsTr("Permanently delete “%1”?").arg(paths[0].split("/").pop())
+            paths.length === 1 ? qsTr("Permanently delete “%1”?").arg(paths[0].split(paths[0].startsWith("archive://") ? /[\/#]/ : "/").pop())
                                : qsTr("Permanently delete %n item(s)?", "", paths.length),
             qsTr("Deleted items can't be restored."),
             qsTr("Delete"),
@@ -1198,7 +1209,7 @@ ApplicationWindow {
     }
 
     function startNewFolder() {
-        if (engine.location_kind !== "dir" && !(engine.location_kind === "mtp" && !engine.read_only))
+        if (engine.location_kind !== "dir" && !((engine.location_kind === "mtp" || engine.location_kind === "archive") && !engine.read_only))
             return;
         window.openLazy(inputModalLoader, "showNewFolder", []);
     }
@@ -1352,13 +1363,13 @@ ApplicationWindow {
                 var rk = rEngine.location_kind;
                 if (rEngine.read_only)
                     return "";
-                return (rk === "dir" || rk === "mtp") ? rEngine.current_path : "";
+                return (rk === "dir" || rk === "mtp" || rk === "archive") ? rEngine.current_path : "";
             }
             var lEngine = pane0.engine;
             var lk = lEngine.location_kind;
             if (lEngine.read_only)
                 return "";
-            return (lk === "dir" || lk === "mtp") ? lEngine.current_path : "";
+            return (lk === "dir" || lk === "mtp" || lk === "archive") ? lEngine.current_path : "";
         }
         var t = tabs[tabIndex];
         if (!t || t.view === "settings" || t.view === "pc" || t.view === "device" || t.view === "file")
@@ -2007,6 +2018,7 @@ ApplicationWindow {
 
     Component.onCompleted: {
         viewPrefs.load();
+        Qt.callLater(core.resume_jobs);
         refreshCutSet();
         var pending = nativeBridge.takePendingOpen();
         // Explicit new-window launches with target paths stay single-tab without overwriting the main session.
@@ -2044,7 +2056,7 @@ ApplicationWindow {
     Shortcut { sequences: [theme.shortcutFor("redo"), "Ctrl+Y"]; enabled: core.can_redo && !window.anyModalOpen && !searchInput.activeFocus && window.activeView !== "file" && !(terminalLoader.visible && terminalLoader.activeFocus); onActivated: core.redo() }
     Shortcut { sequence: theme.shortcutFor("copy"); enabled: window.gridKeyboardReady; onActivated: window.copySelection(false) }
     Shortcut { sequence: theme.shortcutFor("cut"); enabled: window.gridKeyboardReady; onActivated: window.copySelection(true) }
-    Shortcut { sequence: theme.shortcutFor("paste"); enabled: window.gridKeyboardReady && (engine.location_kind === "dir" || (engine.location_kind === "mtp" && !engine.read_only)); onActivated: window.pasteInto(engine.current_path) }
+    Shortcut { sequence: theme.shortcutFor("paste"); enabled: window.gridKeyboardReady && (engine.location_kind === "dir" || ((engine.location_kind === "mtp" || engine.location_kind === "archive") && !engine.read_only)); onActivated: window.pasteInto(engine.current_path) }
     Shortcut { sequence: theme.shortcutFor("selectAll"); enabled: window.gridKeyboardReady; onActivated: window.activePane.selectAll() }
     Shortcut { sequence: theme.shortcutFor("invertSelection"); enabled: window.gridKeyboardReady; onActivated: window.activePane.invertSelection() }
     Shortcut { sequence: theme.shortcutFor("selectPattern"); enabled: window.gridKeyboardReady; onActivated: window.openLazy(patternModalLoader, "openFor", []) }
@@ -2057,7 +2069,7 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("searchEverywhere"); enabled: window.activeView !== "file"; onActivated: { window.showFiles(); window.setSearchScope("home"); searchInput.selectAll(); } }
     Shortcut {
         sequence: theme.shortcutFor("rename")
-        enabled: window.gridKeyboardReady && (engine.location_kind !== "mtp" || (!engine.read_only && window.selectedPaths().length === 1))
+        enabled: window.gridKeyboardReady && ((engine.location_kind !== "mtp" && engine.location_kind !== "archive") || (!engine.read_only && window.selectedPaths().length === 1))
         onActivated: {
             if (window.selectedPaths().length > 1)
                 openBatchRename(window.activePane.selectedItems());
@@ -4615,6 +4627,15 @@ ApplicationWindow {
             });
         }
         m.push({ text: qsTr("Open"), icon: "arrow-square-out", itemKey: "open", action: function() { pane.openSelected(); } });
+        if (inArchive)
+            m.push({ text: qsTr("Extract Selected"), icon: "archive", itemKey: "extract", action: function() { core.extract_selected(JSON.stringify(paths), ""); } });
+        if (inArchive && !pane.engine.read_only) {
+            if (item.is_dir && single && nativeBridge.clipboardHasFiles())
+                m.push({ text: qsTr("Paste Into Folder"), icon: "clipboard", itemKey: "paste", action: function() { window.pasteInto(item.path); } });
+            if (single)
+                m.push({ text: qsTr("Rename…"), icon: "pencil-simple", shortcut: "F2", itemKey: "rename", separatorBefore: true, action: function() { pane.startRename(); } });
+            m.push({ text: qsTr("Delete Permanently"), icon: "x-circle", shortcut: "Del", itemKey: "permanent_delete", danger: true, action: function() { window.deleteSelection(); } });
+        }
         if (item.is_dir && !inArchive)
             m.push({ text: qsTr("Open in New Tab"), icon: "tabs", itemKey: "new_tab", action: function() { for (var i = 0; i < paths.length; ++i) window.newTab(paths[i]); } });
         if ((kind === "search" || kind === "recent" || kind === "starred") && item.parent_path)
@@ -4880,7 +4901,7 @@ ApplicationWindow {
             window.openContextMenu(m, mx, my);
             return;
         }
-        if (kind === "dir" || (kind === "mtp" && !e.read_only)) {
+        if (kind === "dir" || ((kind === "mtp" || kind === "archive") && !e.read_only)) {
             var newSub = [
                 { itemKey: "new.folder", shortcutId: "newFolder", text: qsTr("Folder"), icon: "folder-plus", action: function() { window.openLazy(inputModalLoader, "showNewFolder", []); } },
                 { itemKey: "new.file", text: qsTr("Empty File"), icon: "file-plus", action: function() { window.openLazy(inputModalLoader, "showNewFile", []); } },
@@ -4888,7 +4909,7 @@ ApplicationWindow {
             ];
             if (kind === "dir")
                 newSub.push({ itemKey: "new.clone", text: qsTr("Clone Repository…"), icon: "git-branch", action: function() { window.openLazy(cloneModalLoader, "openFor", [e.current_path]); } });
-            if (kind === "mtp") newSub = newSub.filter(function(row) { return row.icon !== "link"; });
+            if (kind !== "dir") newSub = newSub.filter(function(row) { return row.icon !== "link"; });
             var templates = kind === "dir" ? JSON.parse(core.templates_json() || "[]") : [];
             // Templates sit at the bottom, under a divider.
             var rows = menuFromTree(templates, function(tpl) {
@@ -5740,6 +5761,10 @@ ApplicationWindow {
                 core.compress(JSON.stringify(r.paths), r.format, pw);
             else if (r.kind === "archive")
                 core.extract(r.archive, r.into_subfolder, pw);
+            else if (r.kind === "archive_add")
+                core.add_to_archive_with_password(JSON.stringify(r.paths), r.dest, pw);
+            else if (r.kind === "archive_members")
+                core.extract_selected(JSON.stringify(r.paths), pw);
             else if (r.kind === "luks")
                 core.unlock_drive(r.device, pw, rememberBox.checked);
             else if (r.kind === "network" || r.kind === "smb")

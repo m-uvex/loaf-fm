@@ -1,5 +1,6 @@
-//! Archive creation, extraction and listing through the usual command line
-//! tools (7-Zip, tar, cpio, unzip/unrar/python3 as fallbacks).
+//! Archive creation, extraction and listing. Zip is handled by `zipfile`; other
+//! formats go through the usual command line tools (7-Zip, tar, cpio, unrar),
+//! as do zips it cannot decode.
 //!
 //! Safety rules:
 //! * member names are always passed as `./name`, so a file called
@@ -10,6 +11,7 @@
 
 use crate::message::{Message, MessageKey};
 use crate::util::{which, which_any};
+use crate::zipfile;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -276,39 +278,19 @@ pub fn compress(
     };
 
     let result = match format {
-        "7z" | "zip_encrypted" | "zip"
-            if format == "7z" || pw.is_some() || which("zip").is_none() =>
-        {
+        "zip" => return zipfile::compress(archive, &parent, items, "", cancelled),
+        "zip_encrypted" => return zipfile::compress(archive, &parent, items, password, cancelled),
+        "7z" => {
             let bin = seven_zip().ok_or(ArchiveError::MissingTool("7z (p7zip / 7zip)"))?;
             let mut cmd = Command::new(bin);
             cmd.current_dir(&parent).args(["a", "-y", "-bd"]);
-            if format != "7z" {
-                cmd.args(["-tzip"]);
-                if pw.is_some() {
-                    cmd.arg("-mem=AES256");
-                }
-            }
             if pw.is_some() {
                 // `-p` without a value makes 7-Zip read the password from stdin.
-                cmd.arg("-p");
-                if format == "7z" {
-                    cmd.arg("-mhe=on");
-                }
+                cmd.args(["-p", "-mhe=on"]);
             }
             cmd.arg("--").arg(archive).args(&members);
             run(cmd, pw.clone(), cancelled)?
         }
-        "zip" => {
-            let mut cmd = Command::new(which("zip").unwrap());
-            // zip wants `--` after the archive name (the archive path is absolute).
-            cmd.current_dir(&parent)
-                .args(["-r", "-q", "-y"])
-                .arg(archive)
-                .arg("--")
-                .args(&members);
-            run(cmd, None, cancelled)?
-        }
-        "zip_encrypted" => return Err(ArchiveError::MissingTool("7z (p7zip / 7zip)")),
         "tar.gz" | "tar.xz" | "tar.bz2" | "tar" => {
             let flag = match format {
                 "tar.gz" => "-czf",
@@ -400,6 +382,9 @@ pub fn extract(
     let kind = kind_of(archive).ok_or_else(|| {
         ArchiveError::Failed(Message::key(MessageKey::ArchiveErrorNotArchive).to_string())
     })?;
+    if kind == Kind::Zip && zipfile::can_read(archive) {
+        return zipfile::extract(archive, target, None, password, cancelled);
+    }
     fs::create_dir_all(target).map_err(|e| ArchiveError::Failed(e.to_string()))?;
     let (ok, output) = match kind {
         Kind::Tar | Kind::TarGz | Kind::TarXz | Kind::TarBz2 | Kind::TarZst => {
@@ -496,7 +481,7 @@ pub struct Entry {
     pub modified: String,
 }
 
-fn clean_member(p: &str) -> String {
+pub(crate) fn clean_member(p: &str) -> String {
     let mut s = p.trim();
     while let Some(rest) = s.strip_prefix("./") {
         s = rest;
@@ -612,16 +597,6 @@ pub fn with_implied_dirs(mut entries: Vec<Entry>) -> Vec<Entry> {
     entries
 }
 
-/// A ZIP read without 7-Zip, for systems that don't have it. Encrypted ones
-/// still need it.
-fn plain_zip(archive: &Path) -> Result<crate::zip::Zip, ArchiveError> {
-    crate::zip::Zip::open(archive)
-        .ok()
-        .flatten()
-        .filter(|zip| !zip.encrypted())
-        .ok_or(ArchiveError::MissingTool("7z (p7zip / 7zip)"))
-}
-
 /// Lists everything inside an archive.
 pub fn list(archive: &Path, password: &str) -> Result<Vec<Entry>, ArchiveError> {
     let never = || false;
@@ -629,6 +604,7 @@ pub fn list(archive: &Path, password: &str) -> Result<Vec<Entry>, ArchiveError> 
         ArchiveError::Failed(Message::key(MessageKey::ArchiveErrorNotArchive).to_string())
     })?;
     let entries = match kind {
+        Kind::Zip if zipfile::can_read(archive) => zipfile::list(archive)?,
         Kind::Tar | Kind::TarGz | Kind::TarXz | Kind::TarBz2 | Kind::TarZst => {
             let tar = which("tar").ok_or(ArchiveError::MissingTool("tar"))?;
             let mut cmd = Command::new(tar);
@@ -642,16 +618,6 @@ pub fn list(archive: &Path, password: &str) -> Result<Vec<Entry>, ArchiveError> 
             }
             parse_tar_listing(&text)
         }
-        Kind::Zip if seven_zip().is_none() => plain_zip(archive)?
-            .sizes()
-            .map(|(name, size)| Entry {
-                path: clean_member(name),
-                is_dir: name.ends_with('/'),
-                size,
-                modified: String::new(),
-            })
-            .filter(|e| !e.path.is_empty())
-            .collect(),
         _ => {
             let bin = seven_zip().ok_or(ArchiveError::MissingTool("7z (p7zip / 7zip)"))?;
             let mut cmd = Command::new(bin);
@@ -683,24 +649,51 @@ pub fn extract_member(
     target_dir: &Path,
     password: &str,
 ) -> Result<PathBuf, ArchiveError> {
+    extract_members(
+        archive,
+        &[member.to_string()],
+        target_dir,
+        password,
+        &|| false,
+    )?;
+    Ok(target_dir.join(member))
+}
+
+/// Extracts the given members (files or folders) into `target_dir`, keeping
+/// their paths inside the archive.
+pub fn extract_members(
+    archive: &Path,
+    members: &[String],
+    target_dir: &Path,
+    password: &str,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(), ArchiveError> {
     // A member never leaves the target folder, whichever tool unpacks it.
-    if member.starts_with('/') || member.split(['/', '\\']).any(|c| c == "..") {
+    if members
+        .iter()
+        .any(|m| m.starts_with('/') || m.split(['/', '\\']).any(|c| c == ".."))
+    {
         return Err(ArchiveError::Failed(
             Message::key(MessageKey::ArchiveErrorNotFound).to_string(),
         ));
     }
-    let never = || false;
     let kind = kind_of(archive).ok_or_else(|| {
         ArchiveError::Failed(Message::key(MessageKey::ArchiveErrorNotArchive).to_string())
     })?;
+    if kind == Kind::Zip && zipfile::can_read(archive) {
+        return zipfile::extract(archive, target_dir, Some(members), password, cancelled);
+    }
     fs::create_dir_all(target_dir).map_err(|e| ArchiveError::Failed(e.to_string()))?;
     let (ok, text) = match kind {
         Kind::Tar | Kind::TarGz | Kind::TarXz | Kind::TarBz2 | Kind::TarZst => {
             let tar = which("tar").ok_or(ArchiveError::MissingTool("tar"))?;
             // Members may have been stored with or without a leading "./".
-            let try_names = [member.to_string(), format!("./{}", member)];
+            let try_names = [
+                members.to_vec(),
+                members.iter().map(|m| format!("./{}", m)).collect(),
+            ];
             let mut last = (false, String::new());
-            for name in try_names {
+            for names in try_names {
                 let mut cmd = Command::new(&tar);
                 if kind == Kind::TarZst {
                     cmd.arg("--zstd");
@@ -711,27 +704,13 @@ pub fn extract_member(
                     .arg(target_dir)
                     .arg("--no-same-owner")
                     .arg("--")
-                    .arg(&name);
-                last = run(cmd, None, &never)?;
+                    .args(&names);
+                last = run(cmd, None, cancelled)?;
                 if last.0 {
                     break;
                 }
             }
             last
-        }
-        Kind::Zip if seven_zip().is_none() => {
-            let out = target_dir.join(member);
-            let bytes = plain_zip(archive)?.read(member);
-            let Some(bytes) = bytes else {
-                return Err(ArchiveError::Failed(
-                    Message::key(MessageKey::ArchiveErrorNotFound).to_string(),
-                ));
-            };
-            let parent = out.parent().unwrap_or(target_dir);
-            fs::create_dir_all(parent)
-                .and_then(|_| fs::write(&out, bytes))
-                .map_err(|e| ArchiveError::Failed(e.to_string()))?;
-            return Ok(out);
         }
         _ => {
             let bin = seven_zip().ok_or(ArchiveError::MissingTool("7z (p7zip / 7zip)"))?;
@@ -743,8 +722,8 @@ pub fn extract_member(
             } else {
                 Some(format!("{}\n", password))
             };
-            cmd.arg("--").arg(archive).arg(member);
-            run(cmd, stdin, &never)?
+            cmd.arg("--").arg(archive).args(members);
+            run(cmd, stdin, cancelled)?
         }
     };
     if !ok {
@@ -753,9 +732,11 @@ pub fn extract_member(
         }
         return Err(ArchiveError::Failed(last_error_line(&text)));
     }
-    let out = target_dir.join(member);
-    if fs::symlink_metadata(&out).is_ok() {
-        Ok(out)
+    let found = members
+        .iter()
+        .all(|m| fs::symlink_metadata(target_dir.join(m)).is_ok());
+    if found {
+        Ok(())
     } else {
         Err(ArchiveError::Failed(
             Message::key(MessageKey::ArchiveErrorNotFound).to_string(),

@@ -22,7 +22,7 @@ ColumnLayout {
 
     readonly property bool matchOpenDirs: matches("open folders directories navigation split view new tab current view files editor viewer")
     readonly property bool matchClickToOpen: matches("click to open single click double click behavior folder file")
-    readonly property bool matchArchives: matches("open archives zip tar 7z enter extract browse default app")
+    readonly property bool matchArchives: matches("open archives zip tar 7z enter extract browse default app delete as you go space")
     readonly property bool matchQuickLook: matches("quick look preview space floating fixed window single popup position")
     readonly property bool matchNewWindow: matches("new window for each launch again instance running tab other apps folders")
     readonly property bool matchDrag: matches("left click drag action selection box pan scroll view rubberband marquee mouse")
@@ -120,6 +120,20 @@ ColumnLayout {
                 ]
                 value: theme.archiveOpenAction
                 onSelected: function(v) { theme.archiveOpenAction = v; }
+            }
+        }
+
+        SettingDivider { visible: root.matchArchives }
+
+        SettingRow {
+            visible: root.matchArchives
+            icon: "archive"
+            title: qsTr("Delete as you go")
+            subtitle: qsTr("Zip and unzip free each part once it is done, and delete the originals")
+
+            LoafSwitch {
+                checked: typeof core !== "undefined" && core ? core.get_setting("deleteAsYouGo") === "true" : false
+                onToggled: if (typeof core !== "undefined" && core) core.set_setting("deleteAsYouGo", checked ? "true" : "false")
             }
         }
 

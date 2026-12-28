@@ -452,6 +452,24 @@ fn copy_tree_inner(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> 
     Ok(())
 }
 
+/// Lets a folder be filled before its real mode is applied.
+pub fn keep_writable(dir: &Path) -> io::Result<()> {
+    ignore_unsupported_perm(
+        dir,
+        fs::set_permissions(dir, fs::Permissions::from_mode(0o700)),
+    )
+}
+
+/// Gives a copied folder the mode and times of its source.
+pub fn copy_folder_meta(source: &fs::Metadata, dst: &Path) -> io::Result<()> {
+    ignore_unsupported_perm(
+        dst,
+        fs::set_permissions(dst, fs::Permissions::from_mode(source.mode() & 0o7777)),
+    )?;
+    let _ = set_path_times(dst, source);
+    Ok(())
+}
+
 /// Deletes `path` without following symlinks (a link to a folder removes the
 /// link, never the folder it points at). Missing paths are not an error.
 pub fn remove_tree(path: &Path) -> io::Result<()> {
@@ -775,8 +793,14 @@ pub fn place_unique(from: &Path, dir: &Path, name: &str) -> io::Result<PathBuf> 
 /// `dest/name`, or `dest/name (N).ext` when that is taken. Multi-part
 /// extensions like `.tar.gz` stay together.
 pub fn unique_name(dest: &Path, name: &str) -> PathBuf {
+    unique_name_avoiding(dest, name, &|_| false)
+}
+
+/// `unique_name` that also skips names `taken` says are spoken for.
+pub fn unique_name_avoiding(dest: &Path, name: &str, taken: &dyn Fn(&Path) -> bool) -> PathBuf {
+    let used = |p: &Path| taken(p) || fs::symlink_metadata(p).is_ok();
     let first = dest.join(name);
-    if fs::symlink_metadata(&first).is_err() {
+    if !used(&first) {
         return first;
     }
     let lower = name.to_lowercase();
@@ -793,7 +817,7 @@ pub fn unique_name(dest: &Path, name: &str) -> PathBuf {
     let (stem, ext) = name.split_at(split_at);
     for n in 2u32.. {
         let cand = dest.join(format!("{} ({}){}", stem, n, ext));
-        if fs::symlink_metadata(&cand).is_err() {
+        if !used(&cand) {
             return cand;
         }
     }
