@@ -739,7 +739,7 @@ ApplicationWindow {
     function openConflictDialog(conflicts, paths, dest, mode, fromCut) { conflictDialogLoader.active = true; conflictDialogLoader.item.showFor(conflicts, paths, dest, mode, fromCut); }
 
     readonly property bool isAuxView: activeView === "settings" || activeView === "pc" || activeView === "device" || activeView === "file"
-    readonly property bool anyModalOpen: !!(inputModalLoader.item && inputModalLoader.item.visible)
+    readonly property bool anyModalOpen: paneTools.dialogOpen || !!(inputModalLoader.item && inputModalLoader.item.visible)
         || !!(propsDialog && propsDialog.visible) || !!(conflictDialog && conflictDialog.visible)
         || !!(passwordModalLoader.item && passwordModalLoader.item.visible)
         || !!(commandModalLoader.item && commandModalLoader.item.visible)
@@ -1270,6 +1270,7 @@ ApplicationWindow {
     }
 
     function restoreTab(i) {
+        paneTools.linked = false;
         window.cancelDriveOpen();
         var t = tabs[i];
         if (!t) return;
@@ -1281,6 +1282,10 @@ ApplicationWindow {
             pane1Loader.item.clearSelection();
             pane1Loader.item.renamingPath = "";
         }
+        paneRow.mirrored = false;
+        paneRow.openingLeft = false;
+        keptGlowFade.stop();
+        keptGlow.opacity = 0;
         splitView = !!t.split;
         if (t.states && t.states[0])
             pane0.engine.restore_state(t.states[0]);
@@ -1774,6 +1779,8 @@ ApplicationWindow {
     }
 
     property string splitSeedPath: ""
+    // Side of the last closed pane; the next split opens there.
+    property bool newPaneOnLeft: false
     // Saved state for the right pane, applied when its Loader creates the item.
     property string splitSeedState: ""
 
@@ -1798,6 +1805,25 @@ ApplicationWindow {
         if (window.activeView !== "files")
             return;
         if (splitView) {
+            newPaneOnLeft = activePane !== pane0;
+            keptGlowFade.stop();
+            keptGlow.opacity = theme.animate ? 1 : 0;
+            paneRow.openingLeft = false;
+            // The focused pane survives. When it is the right one, the two trade folders
+            // and sides, so pane0 takes over and grows from where the focused pane was.
+            if (activePane !== pane0) {
+                paneTools.linked = false;
+                var kept = activePane.engine.get_state();
+                var dropped = pane0.engine.get_state();
+                var keptSelection = activePane.selectedPaths();
+                activePane.clearSelection();
+                pane0.clearSelection();
+                pane0.renamingPath = "";
+                paneRow.mirrored = true;
+                activePane.engine.restore_state(dropped);
+                pane0.pendingSelect = keptSelection;
+                pane0.engine.restore_state(kept);
+            }
             activePane = pane0;
             splitView = false;
             splitSeedPath = "";
@@ -1806,6 +1832,25 @@ ApplicationWindow {
         splitSeedPath = (typeof seedPath === "string" && seedPath.length > 0)
             ? seedPath
             : (engine.location_kind === "dir" ? engine.current_path : core.user_dir("HOME"));
+        paneRow.mirrored = false;
+        keptGlowFade.stop();
+        keptGlow.opacity = 0;
+        if (newPaneOnLeft) {
+            // pane0 is always the left one, so what is on screen moves over to
+            // pane1 and pane0 becomes the new pane.
+            var seed = splitSeedPath;
+            splitSeedPath = "";
+            splitSeedState = pane0.engine.get_state();
+            pane0.clearSelection();
+            pane0.renamingPath = "";
+            // Set only now: this shows pane1, which loads and takes the seed at once.
+            paneRow.openingLeft = true;
+            splitView = true;
+            seedSplit();
+            pane0.engine.restore_state(JSON.stringify({ location: seed }));
+            activePane = pane0;
+            return;
+        }
         splitView = true;
         seedSplit();
     }
@@ -2101,7 +2146,12 @@ ApplicationWindow {
             }
         }
     }
-    Shortcut { sequences: [theme.shortcutFor("refresh"), "Ctrl+R"]; onActivated: window.refreshCurrentView() }
+    Shortcut {
+        sequences: [theme.shortcutFor("refresh"), "Ctrl+R"].filter(key => key !== "F5" || !paneTools.canTransfer)
+        onActivated: window.refreshCurrentView()
+    }
+    Shortcut { sequence: "F5"; enabled: paneTools.canTransfer && !theme.conflictsFor("refresh", "F5").length; onActivated: paneTools.transfer("copy") }
+    Shortcut { sequence: "F6"; enabled: paneTools.canTransfer && !theme.conflictsFor("moveToPane", "F6").length; onActivated: paneTools.transfer("move") }
     Shortcut { sequence: theme.shortcutFor("newTab"); onActivated: window.newTab((engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "") }
     Shortcut { sequence: theme.shortcutFor("closeTab"); onActivated: window.closeTab(window.currentTab) }
     Shortcut { sequences: [theme.shortcutFor("nextTab"), "Ctrl+PgDown"]; onActivated: window.switchTab((window.currentTab + 1) % window.tabs.length) }
@@ -4022,17 +4072,33 @@ ApplicationWindow {
                         anchors.fill: parent
                         visible: window.activeView === "files"
                         readonly property real gap: 14
-                        // 0 = single pane, 1 = two equal panes
+                        // Set while closing onto the right pane: pane0 is drawn on the right.
+                        property bool mirrored: false
+                        // Set while the left pane is the one sliding in.
+                        property bool openingLeft: false
+                        // Once the kept pane has all but filled the row, its highlight fades.
+                        onSplitChanged: if (!window.splitView && split < 0.04 && keptGlow.opacity === 1) keptGlowFade.start()
+                        // Where the panes meet (left share of the row) and how far down the toolbar sits.
+                        property real ratio: 0.5
+                        property real toolPosition: 0.5
+                        property real dragRatio
+                        property real dragPosition
+                        readonly property real fullNewWidth: (width - gap) * (openingLeft || mirrored ? ratio : 1 - ratio)
+                        // 0 = single pane, 1 = both panes at their share
                         property real split: window.splitView ? 1 : 0
                         Behavior on split { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping; epsilon: 0.002 } }
-                        readonly property real rightWidth: Math.max(0, Math.round((width - gap) / 2 * split))
-                        readonly property real leftWidth: width - (rightWidth > 0 ? rightWidth + gap * Math.min(1, split) : 0)
+                        readonly property real newWidth: Math.max(0, Math.round(fullNewWidth * split))
+                        readonly property real oldWidth: width - (newWidth > 0 ? newWidth + gap * Math.min(1, split) : 0)
+                        readonly property real leftWidth: openingLeft ? newWidth : oldWidth
+                        readonly property real rightWidth: openingLeft ? oldWidth : newWidth
 
                         Rectangle {
                             id: pane0Container
-                            x: 0
+                            x: paneRow.mirrored ? paneRow.width - width : 0
                             width: paneRow.leftWidth
                             height: parent.height
+                            visible: width > 2
+                            opacity: paneRow.openingLeft ? Math.min(1, paneRow.split * 1.6) : 1
                             radius: theme.radiusXl
                             color: theme.backdropSurface(theme.surfaceContainerLow)
                             clip: true
@@ -4050,22 +4116,42 @@ ApplicationWindow {
                                 onActivated: window.setActivePane(pane0)
                                 opacity: window.splitView && !isActive ? 0.90 : 1.0
                             }
+
+                            // Focus highlight that rides along while the kept pane expands.
+                            Rectangle {
+                                id: keptGlow
+                                anchors.fill: parent
+                                radius: parent.radius
+                                color: "transparent"
+                                border.width: 2
+                                border.color: theme.primary
+                                opacity: 0
+                                visible: opacity > 0
+                                NumberAnimation {
+                                    id: keptGlowFade
+                                    target: keptGlow
+                                    property: "opacity"
+                                    to: 0
+                                    duration: 450
+                                    easing.type: Easing.InOutQuad
+                                }
+                            }
                         }
 
                         Rectangle {
                             id: pane1Container
-                            x: paneRow.width - width
+                            x: paneRow.mirrored ? 0 : paneRow.width - width
                             width: paneRow.rightWidth
                             height: parent.height
                             visible: width > 2
-                            opacity: Math.min(1, paneRow.split * 1.6)
+                            opacity: paneRow.openingLeft ? 1 : Math.min(1, paneRow.split * 1.6)
                             radius: theme.radiusXl
                             color: theme.backdropSurface(theme.surfaceContainerLow)
                             clip: true
                             border.width: (window.splitView && pane1Loader.item && window.activePane === pane1Loader.item) ? 2 : 1
                             border.color: (window.splitView && pane1Loader.item && window.activePane === pane1Loader.item) ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
-                            Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                            Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                            Behavior on border.color { enabled: theme.animate && keptGlow.opacity === 0; ColorAnimation { duration: theme.durationFast } }
+                            Behavior on border.width { enabled: theme.animate && keptGlow.opacity === 0; NumberAnimation { duration: theme.durationFast } }
 
                             Loader {
                                 id: pane1Loader
@@ -4073,7 +4159,7 @@ ApplicationWindow {
                                 // the contents slide in rather than reflow.
                                 x: 14
                                 y: 14
-                                width: Math.max(0, Math.round((paneRow.width - paneRow.gap) / 2) - 28)
+                                width: Math.max(0, Math.round(paneRow.openingLeft ? pane1Container.width : paneRow.fullNewWidth) - 28)
                                 height: parent.height - 28
                                 readonly property bool wantPane: window.splitView || pane1Container.visible
                                 active: false
@@ -4102,6 +4188,24 @@ ApplicationWindow {
                                     opacity: !isActive ? 0.90 : 1.0
                                 }
                             }
+                        }
+
+                        PaneTools {
+                            id: paneTools
+                            x: Math.round(paneRow.leftWidth + paneRow.gap / 2 - width / 2)
+                            y: Math.round(Math.max(0, Math.min(paneRow.height - height, paneRow.toolPosition * paneRow.height - height / 2)))
+                            onDragStarted: {
+                                paneRow.dragRatio = paneRow.ratio;
+                                paneRow.dragPosition = paneRow.toolPosition;
+                            }
+                            onDragMoved: (dx, dy) => {
+                                const space = paneRow.width - paneRow.gap;
+                                const least = Math.min(260, space / 2) / space;
+                                const edge = 36 / paneRow.height;
+                                paneRow.ratio = Math.max(least, Math.min(1 - least, paneRow.dragRatio + dx / space));
+                                paneRow.toolPosition = Math.max(edge, Math.min(1 - edge, paneRow.dragPosition + dy / paneRow.height));
+                            }
+                            visible: window.activeView === "files" && window.splitView && !!pane1Loader.item
                         }
                     }
 
@@ -5446,6 +5550,8 @@ ApplicationWindow {
             m.push({ text: qsTr("Show Hidden Files"), icon: "eye", separatorBefore: true, checkable: true, checked: window.showHidden, shortcut: theme.shortcutFor("toggleHidden"), action: function() { viewPrefs.setHidden(!window.showHidden); } });
             m.push({ text: qsTr("Show File Extensions"), icon: "file", checkable: true, checked: theme.showExtensions, action: function() { theme.showExtensions = !theme.showExtensions; } });
             m.push({ text: qsTr("Split View"), icon: "columns", checkable: true, checked: window.splitView, shortcut: theme.shortcutFor("toggleSplit"), action: function() { window.toggleSplit(); } });
+            m.push({ text: qsTr("Find Duplicates"), icon: "files", enabled: paneTools.localFolders, action: function() { paneTools.scan("duplicates"); } });
+            m.push({ text: qsTr("Compare Files"), icon: "git-diff", enabled: paneTools.localFolders, action: function() { paneTools.compareFiles(); } });
             model = m;
             openBelowRight(viewTextView);
         }
