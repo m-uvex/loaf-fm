@@ -16,9 +16,6 @@ ColumnLayout {
 
     // Refresh the live data at most once every five minutes.
     property double lastRefreshMs: 0
-    // login -> { name, ts }: display names change rarely, so cache them longer.
-    property var profileCache: ({})
-    property var pendingList: []
 
     readonly property bool isCompact: (typeof settingsView !== "undefined" && settingsView.isCompact) || root.width < 560
     readonly property string repoUrl: "https://github.com/m-uvex/loaf-fm"
@@ -95,8 +92,6 @@ ColumnLayout {
             if (!root.contributorsLoading)
                 return;
             root.contributorsLoading = false;
-            if (root.contributors.length === 0 && root.pendingList.length > 0)
-                root.contributors = root.pendingList;
         }
     }
 
@@ -110,8 +105,7 @@ ColumnLayout {
         refreshRepository();
     }
 
-    // Pulls the live repository description, the contributor list and each
-    // contributor's GitHub display name.
+    // Pulls the live repository description and contributor list.
     function refreshRepository() {
         if (root.contributorsLoading)
             return;
@@ -165,65 +159,14 @@ ColumnLayout {
                 root.contributorsLoading = false;
                 return;
             }
-            root.resolveNames(list);
+            requestTimeout.stop();
+            root.contributors = list;
+            root.lastRefreshMs = Date.now();
+            root.contributorsLoading = false;
         };
         people.open("GET", "https://api.github.com/repos/m-uvex/loaf-fm/contributors?per_page=100");
         people.setRequestHeader("Accept", "application/vnd.github+json");
         people.send();
-    }
-
-    // Looks up each contributor's profile to get their display name. Falls
-    // back to the login when the profile has no name or the request fails.
-    function resolveNames(list) {
-        if (list.length === 0) {
-            requestTimeout.stop();
-            root.contributors = [];
-            root.contributorsLoading = false;
-            return;
-        }
-        root.pendingList = list;
-        var remaining = list.length;
-        var now = Date.now();
-
-        function complete() {
-            if (--remaining > 0)
-                return;
-            requestTimeout.stop();
-            root.contributorsLoading = false;
-            root.contributors = list;
-            root.pendingList = [];
-            root.lastRefreshMs = Date.now();
-        }
-
-        for (var i = 0; i < list.length; ++i) {
-            (function(entry) {
-                var cached = root.profileCache[entry.login];
-                if (cached && now - cached.ts < 60 * 60 * 1000) {
-                    entry.name = cached.name;
-                    complete();
-                    return;
-                }
-                var req = new XMLHttpRequest();
-                req.onreadystatechange = function() {
-                    if (req.readyState !== XMLHttpRequest.DONE)
-                        return;
-                    var display = entry.login;
-                    if (req.status === 200) {
-                        try {
-                            var user = JSON.parse(req.responseText);
-                            if (user && typeof user.name === "string" && user.name.trim().length > 0)
-                                display = user.name.trim();
-                        } catch (e) { /* keep the login */ }
-                    }
-                    entry.name = display;
-                    root.profileCache[entry.login] = { name: display, ts: Date.now() };
-                    complete();
-                };
-                req.open("GET", "https://api.github.com/users/" + encodeURIComponent(entry.login));
-                req.setRequestHeader("Accept", "application/vnd.github+json");
-                req.send();
-            })(list[i]);
-        }
     }
 
     // Only when the About tab is shown: no network requests just for opening Settings.
@@ -363,7 +306,7 @@ ColumnLayout {
         title: qsTr("Updates")
         subtitle: root.updateUnsupported
             ? qsTr("Updated outside Loaf")
-            : qsTr("Loaf checks GitHub for new builds and installs them for the next launch")
+            : qsTr("Loaf checks GitHub and lets you review release notes before updating")
         icon: "arrow-clockwise"
 
         // Shown instead of the controls when another tool owns this install.
@@ -412,11 +355,11 @@ ColumnLayout {
 
         SettingRow {
             icon: "arrow-circle-down"
-            title: qsTr("Update automatically")
-            subtitle: qsTr("Download new builds in the background and use them on the next launch")
+            title: qsTr("Download updates automatically")
+            subtitle: qsTr("Download new builds in the background without asking")
 
             LoafSwitch {
-                checked: typeof core !== "undefined" && core ? core.get_setting("autoUpdate") !== "false" : true
+                checked: typeof core !== "undefined" && core ? core.get_setting("autoUpdate") === "true" : false
                 onToggled: function(checked) { if (typeof core !== "undefined" && core) core.set_setting("autoUpdate", checked ? "true" : "false") }
             }
         }

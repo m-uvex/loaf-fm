@@ -2195,10 +2195,34 @@ ApplicationWindow {
     }
     Shortcut { sequence: theme.shortcutFor("quit"); onActivated: window.close() }
 
-    // In-app updates: check at startup and every six hours. With auto-update
-    // on (the default), a newer build is downloaded for the next launch.
+    // In-app updates: check at startup and every six hours. By default, offer
+    // the release notes and let the user choose whether to install.
+    property string lastPromptedUpdateVersion: ""
+    property string deferredUpdateVersion: ""
     function checkForUpdates() {
-        core.start_update(core.get_setting("autoUpdate") !== "false");
+        core.start_update(core.get_setting("autoUpdate") === "true");
+    }
+    function maybeShowAvailableUpdate() {
+        if (typeof core === "undefined" || !core)
+            return;
+        var status = {};
+        try {
+            status = JSON.parse(core.update_status_json() || "{}");
+        } catch (e) {
+            return;
+        }
+        if (status.state !== "available")
+            return;
+        var version = status.remote || "";
+        if (!version
+                || version === (core.get_setting("ignoredUpdateVersion") || "")
+                || version === window.deferredUpdateVersion
+                || version === window.lastPromptedUpdateVersion)
+            return;
+        window.lastPromptedUpdateVersion = version;
+        openLazy(updateAvailableLoader, "showFor", [
+            version, status.update_notes || "", status.update_url || ""
+        ]);
     }
     function maybeShowUpdateNotes() {
         if (typeof core === "undefined" || !core)
@@ -2220,7 +2244,7 @@ ApplicationWindow {
         openLazy(updateNotesLoader, "showFor", [version, notes, url]);
     }
     property string lastUpdateState: ""
-    Timer { interval: 15000; running: true; onTriggered: window.checkForUpdates() }
+    Timer { interval: 15000; running: true; triggeredOnStart: true; onTriggered: window.checkForUpdates() }
     Timer { interval: 6 * 60 * 60 * 1000; running: true; repeat: true; onTriggered: window.checkForUpdates() }
     Timer {
         interval: 3000; running: true; repeat: true
@@ -2240,6 +2264,7 @@ ApplicationWindow {
             // toast is for an update finished while this window is open.
             if (window.lastUpdateState !== "" && status.state === "ready" && window.lastUpdateState !== "ready")
                 window.toast("info", status.message);
+            window.maybeShowAvailableUpdate();
             window.lastUpdateState = status.state;
         }
     }
@@ -5552,6 +5577,19 @@ ApplicationWindow {
         sourceComponent: UpdateNotesDialog {}
         Connections { target: updateNotesLoader.item; ignoreUnknownSignals: true; function onClosed() { updateNotesUnload.restart(); } }
         Timer { id: updateNotesUnload; interval: 1500; onTriggered: if (updateNotesLoader.item && !updateNotesLoader.item.visible) updateNotesLoader.active = false }
+    }
+    Loader {
+        id: updateAvailableLoader
+        active: false
+        sourceComponent: UpdateAvailableDialog {}
+        Connections {
+            target: updateAvailableLoader.item
+            ignoreUnknownSignals: true
+            function onIgnoreRequested(version) { core.set_setting("ignoredUpdateVersion", version); }
+            function onLaterRequested(version) { window.deferredUpdateVersion = version; }
+            function onClosed() { updateAvailableUnload.restart(); }
+        }
+        Timer { id: updateAvailableUnload; interval: 1500; onTriggered: if (updateAvailableLoader.item && !updateAvailableLoader.item.visible) updateAvailableLoader.active = false }
     }
 
     Loader {

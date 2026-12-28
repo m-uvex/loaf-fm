@@ -69,6 +69,9 @@ pub struct Status {
     pub notes: String,
     pub notes_version: String,
     pub notes_url: String,
+    /// Notes and release page for a newer version waiting to be installed.
+    pub update_notes: String,
+    pub update_url: String,
     /// "", loading, ready, none or error
     pub notes_state: String,
     pub notes_message: String,
@@ -183,6 +186,8 @@ fn set_outcome(outcome: Outcome) {
     if !outcome.remote.is_empty() {
         status.remote = outcome.remote;
     }
+    status.update_notes = outcome.update_notes;
+    status.update_url = outcome.update_url;
     status.updated_at = now();
     write_status(&status);
 }
@@ -354,9 +359,16 @@ fn split_status(out: &str) -> Option<(&str, u16)> {
     Some((body, code.trim().parse().ok()?))
 }
 
+fn github_request_error(status: Option<u16>) -> String {
+    match status {
+        Some(403) => "GitHub refused the API request (HTTP 403). Its public API limit may be exhausted; try again later.".to_string(),
+        Some(429) => "GitHub API rate limit reached. Try again later.".to_string(),
+        _ => "Could not reach GitHub. Check your connection and try again.".to_string(),
+    }
+}
+
 /// Ok(None) for a 404, which is an answer rather than a failure.
 fn http_get(url: &str) -> Result<Option<String>, String> {
-    let unreachable = "Could not reach GitHub. Check your connection and try again.";
     let out = Command::new("curl")
         .args([
             "-sSL",
@@ -376,7 +388,8 @@ fn http_get(url: &str) -> Result<Option<String>, String> {
     match split_status(&text) {
         Some((body, 200)) if out.status.success() => Ok(Some(body.to_string())),
         Some((_, 404)) => Ok(None),
-        _ => Err(unreachable.to_string()),
+        Some((_, status)) => Err(github_request_error(Some(status))),
+        None => Err(github_request_error(None)),
     }
 }
 
@@ -448,8 +461,33 @@ fn package_owner(exe: &Path) -> Option<(&'static str, &'static str)> {
 /// Err describes an install this updater leaves alone.
 fn locate() -> Result<Target, Unsupported> {
     if let Some(path) = std::env::var_os("APPIMAGE").filter(|p| !p.is_empty()) {
+        let path = PathBuf::from(path);
+        let path = fs::canonicalize(&path).map_err(|e| Unsupported {
+            state: "managed",
+            manager: "AppImage".to_string(),
+            message: format!(
+                "Loaf could not find its AppImage at {}: {e}",
+                path.display()
+            ),
+        })?;
+        if !path.is_file() {
+            return Err(managed(
+                "AppImage",
+                format!("{} is not a regular file.", path.display()),
+            ));
+        }
+        let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+        if !writable(&dir) {
+            return Err(managed(
+                "your system",
+                format!(
+                    "{} is not writable, so Loaf can't replace this AppImage.",
+                    dir.display()
+                ),
+            ));
+        }
         return Ok(Target {
-            path: PathBuf::from(path),
+            path,
             kind: Kind::AppImage,
         });
     }
@@ -459,14 +497,13 @@ fn locate() -> Result<Target, Unsupported> {
         message: format!("Loaf could not find its own file: {e}"),
     })?;
     let exe = fs::canonicalize(&exe).unwrap_or(exe);
-    let text = exe.to_string_lossy().into_owned();
-    if text.starts_with("/nix/store/") {
+    if exe.starts_with("/nix/store") {
         return Err(managed(
             "Nix",
             "Loaf is managed by Nix. Update it through your Nix profile or flake.".to_string(),
         ));
     }
-    if text.contains("/target/") {
+    if is_build_output(&exe) {
         return Err(Unsupported {
             state: "source",
             manager: String::new(),
@@ -495,6 +532,21 @@ fn locate() -> Result<Target, Unsupported> {
     })
 }
 
+fn is_build_output(exe: &Path) -> bool {
+    let Some(profile) = exe.parent() else {
+        return false;
+    };
+    let Some(target) = profile.parent() else {
+        return false;
+    };
+    exe.file_name() == Some(std::ffi::OsStr::new("loaf"))
+        && matches!(
+            profile.file_name().and_then(std::ffi::OsStr::to_str),
+            Some("debug" | "release")
+        )
+        && target.file_name() == Some(std::ffi::OsStr::new("target"))
+}
+
 fn writable(dir: &Path) -> bool {
     let Ok(c) = std::ffi::CString::new(dir.to_string_lossy().as_bytes()) else {
         return false;
@@ -514,6 +566,8 @@ struct Outcome {
     state: String,
     message: String,
     remote: String,
+    update_notes: String,
+    update_url: String,
 }
 
 impl Outcome {
@@ -522,11 +576,19 @@ impl Outcome {
             state: state.to_string(),
             message,
             remote: String::new(),
+            update_notes: String::new(),
+            update_url: String::new(),
         }
     }
 
     fn with_remote(mut self, remote: &str) -> Self {
         self.remote = remote.to_string();
+        self
+    }
+
+    fn with_update_notes(mut self, notes: &str, url: &str) -> Self {
+        self.update_notes = notes.to_string();
+        self.update_url = url.to_string();
         self
     }
 }
@@ -560,14 +622,18 @@ fn curl(url: &str) -> Result<String, String> {
             "Accept: application/vnd.github+json",
             "-A",
             "loaf-updater",
+            "-w",
+            "\n%{http_code}",
             url,
         ])
         .output()
         .map_err(|e| format!("Updates need curl: {e}"))?;
-    if !out.status.success() {
-        return Err("Could not reach GitHub. Check your connection and try again.".to_string());
+    let text = String::from_utf8_lossy(&out.stdout);
+    match split_status(&text) {
+        Some((body, 200)) if out.status.success() => Ok(body.to_string()),
+        Some((_, status)) => Err(github_request_error(Some(status))),
+        None => Err(github_request_error(None)),
     }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 fn fetch_release(channel: &str) -> Result<Release, String> {
@@ -761,10 +827,11 @@ fn run(apply: bool) -> Result<Outcome, String> {
             format!("You have the latest {remote}."),
         ));
     }
+    let release_url = format!("https://github.com/{REPO}/releases/tag/{}", release.tag);
     if !apply {
-        return Ok(
-            Outcome::new("available", format!("{remote} is available.")).with_remote(&remote)
-        );
+        return Ok(Outcome::new("available", format!("{remote} is available."))
+            .with_remote(&remote)
+            .with_update_notes(&release.notes, &release_url));
     }
     set_state("downloading", &format!("Downloading {remote}…"));
     install_file(target, &url, &expected)?;
@@ -773,8 +840,8 @@ fn run(apply: bool) -> Result<Outcome, String> {
         store_notes(
             &installed_label,
             Notes {
-                notes: release.notes,
-                url: format!("https://github.com/{REPO}/releases/tag/{}", release.tag),
+                notes: release.notes.clone(),
+                url: release_url.clone(),
             },
         );
     }
@@ -782,7 +849,8 @@ fn run(apply: bool) -> Result<Outcome, String> {
         "ready",
         format!("Updated to {remote}. Restart Loaf to use it."),
     )
-    .with_remote(&remote))
+    .with_remote(&remote)
+    .with_update_notes(&release.notes, &release_url))
 }
 
 /// Starts a check on a worker thread. With `apply`, a newer build is downloaded
@@ -873,10 +941,29 @@ mod tests {
     }
 
     #[test]
+    fn only_cargo_output_binaries_are_classified_as_source_builds() {
+        assert!(is_build_output(Path::new(
+            "/home/user/loaf-fm/target/release/loaf"
+        )));
+        assert!(is_build_output(Path::new(
+            "/home/user/loaf-fm/target/debug/loaf"
+        )));
+        assert!(!is_build_output(Path::new(
+            "/home/user/target/portable/bin/loaf"
+        )));
+        assert!(!is_build_output(Path::new(
+            "/home/user/loaf-fm/target/custom/loaf"
+        )));
+    }
+
+    #[test]
     fn reads_http_replies_and_commit_messages() {
         assert_eq!(split_status("{\n}\n200"), Some(("{\n}", 200)));
         assert_eq!(split_status("\n404"), Some(("", 404)));
         assert_eq!(split_status(""), None);
+        assert!(github_request_error(Some(403)).contains("limit may be exhausted"));
+        assert!(github_request_error(Some(429)).contains("rate limit"));
+        assert!(github_request_error(None).contains("connection"));
         assert_eq!(
             commit_notes(r#"{"commit":{"message":"Fix things"}}"#).as_deref(),
             Some("## What changed\n\nFix things")
@@ -984,5 +1071,7 @@ mod tests {
         assert_eq!(status.state, "ready");
         assert_eq!(status.notes, "");
         assert_eq!(status.notes_version, "");
+        assert_eq!(status.update_notes, "");
+        assert_eq!(status.update_url, "");
     }
 }
