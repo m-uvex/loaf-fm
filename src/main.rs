@@ -37,6 +37,7 @@ pub mod network;
 pub mod office;
 mod opened;
 pub mod pane;
+mod pane_tools;
 pub mod pdfcontent;
 pub mod pdfedit;
 pub mod portal;
