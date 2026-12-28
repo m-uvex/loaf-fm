@@ -175,17 +175,50 @@ Item {
     }
 
     // The handle is these two pieces joined; opening stretches them apart.
-    component Bubble: Rectangle {
+    component Bubble: Item {
+        id: bubble
         property real openHeight
+        property bool outerOnTop: true
         property real outer: Math.max(0, tools.blend(2.5, theme.radiusXl))
         property real inner: Math.max(0, tools.blend(0, theme.scaledRadius(5)))
         x: (tools.width - width) / 2
         width: Math.max(5, tools.blend(5, tools.bubbleWidth))
         height: Math.max(22, tools.blend(22, openHeight))
-        color: tools.blendColor(tools.linked || drag.active ? theme.primary : theme.outlineVariant, theme.surfaceContainerHigh)
-        border.width: tools.morph > 0.05 ? 1 : 0
-        border.color: theme.outlineAlpha(theme.outlineVariant)
+        readonly property color fillColor: tools.blendColor(tools.linked || drag.active ? theme.primary : theme.outlineVariant, theme.surfaceContainerHigh)
+        readonly property real outlineWidth: tools.morph > 0.05 ? 1 : 0
+        readonly property color outlineColor: theme.outlineAlpha(theme.outlineVariant)
         clip: true
+
+        // Clip two full-size rectangles to keep independent corner radii on Qt 6.4.
+        Item {
+            id: topHalf
+            width: bubble.width
+            height: Math.ceil(bubble.height / 2)
+            clip: true
+            Rectangle {
+                width: bubble.width
+                height: bubble.height
+                radius: bubble.outerOnTop ? bubble.outer : bubble.inner
+                color: bubble.fillColor
+                border.width: bubble.outlineWidth
+                border.color: bubble.outlineColor
+            }
+        }
+        Item {
+            y: topHalf.height
+            width: bubble.width
+            height: Math.max(0, bubble.height - y)
+            clip: true
+            Rectangle {
+                y: -topHalf.height
+                width: bubble.width
+                height: bubble.height
+                radius: bubble.outerOnTop ? bubble.inner : bubble.outer
+                color: bubble.fillColor
+                border.width: bubble.outlineWidth
+                border.color: bubble.outlineColor
+            }
+        }
     }
 
     // Swallows clicks so they do not reach the pane under the open rail.
@@ -199,10 +232,6 @@ Item {
         id: topBubble
         y: tools.shapeTop
         openHeight: transferGroup.implicitHeight + 12
-        topLeftRadius: outer
-        topRightRadius: outer
-        bottomLeftRadius: inner
-        bottomRightRadius: inner
 
         ColumnLayout {
             id: transferGroup
@@ -233,10 +262,7 @@ Item {
         id: bottomBubble
         y: tools.shapeTop + topBubble.height + tools.splitGap
         openHeight: folderGroup.implicitHeight + 12
-        topLeftRadius: inner
-        topRightRadius: inner
-        bottomLeftRadius: outer
-        bottomRightRadius: outer
+        outerOnTop: false
 
         ColumnLayout {
             id: folderGroup
