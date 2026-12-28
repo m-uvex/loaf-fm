@@ -2200,6 +2200,12 @@ ApplicationWindow {
     property string lastPromptedUpdateVersion: ""
     property string deferredUpdateVersion: ""
     function checkForUpdates() {
+        var now = Date.now();
+        var last = Number(core.get_setting("updateCheckedAt") || "0");
+        // Opening several windows in a row only asks GitHub once.
+        if (now - last < 15 * 60 * 1000)
+            return;
+        core.set_setting("updateCheckedAt", String(now));
         core.start_update(core.get_setting("autoUpdate") === "true");
     }
     function maybeShowAvailableUpdate() {

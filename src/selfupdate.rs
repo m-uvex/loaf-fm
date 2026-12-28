@@ -10,7 +10,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -32,7 +32,10 @@ const OFFICIAL_MARKER: Option<&str> = option_env!("LOAF_OFFICIAL");
 const CHANNEL_KEY: &str = "updateChannel";
 /// The version whose notes were last shown; written by qml/main.qml too.
 const SEEN_KEY: &str = "seenUpdateNotes";
+/// Epoch second before which GitHub told us not to ask again.
+const RATE_LIMIT_KEY: &str = "githubBlockedUntil";
 static RUNNING: AtomicBool = AtomicBool::new(false);
+static REQUEST_COUNT: AtomicU64 = AtomicU64::new(0);
 static LAUNCHED: OnceLock<u64> = OnceLock::new();
 static NOTES: Mutex<NotesFetch> = Mutex::new(NotesFetch {
     state: "",
@@ -342,6 +345,48 @@ fn split_status(out: &str) -> Option<(&str, u16)> {
     Some((body, code.trim().parse().ok()?))
 }
 
+/// Last value of a response header, ignoring case; a redirect adds its own copy.
+fn header_value(headers: &str, name: &str) -> Option<String> {
+    headers.lines().rev().find_map(|line| {
+        let (key, value) = line.split_once(':')?;
+        key.trim()
+            .eq_ignore_ascii_case(name)
+            .then(|| value.trim().to_string())
+    })
+}
+
+/// When a rate-limited reply says the limit lifts, as an epoch second.
+fn rate_limit_reset(status: u16, headers: &str, now_secs: u64) -> Option<u64> {
+    if status != 403 && status != 429 {
+        return None;
+    }
+    if let Some(wait) = header_value(headers, "retry-after").and_then(|v| v.parse::<u64>().ok()) {
+        return Some(now_secs + wait.max(1));
+    }
+    let exhausted = header_value(headers, "x-ratelimit-remaining").as_deref() == Some("0");
+    if !exhausted && status != 429 {
+        return None;
+    }
+    let reset = header_value(headers, "x-ratelimit-reset").and_then(|v| v.parse::<u64>().ok());
+    Some(reset.map_or(now_secs + 60, |at| at.max(now_secs + 1)))
+}
+
+fn wait_words(reset: u64, now_secs: u64) -> String {
+    let minutes = reset.saturating_sub(now_secs).div_ceil(60).max(1);
+    if minutes == 1 {
+        "1 minute".to_string()
+    } else {
+        format!("{minutes} minutes")
+    }
+}
+
+fn rate_limit_message(reset: u64, now_secs: u64) -> String {
+    format!(
+        "GitHub rate limit reached. Try again in {}.",
+        wait_words(reset, now_secs)
+    )
+}
+
 fn github_request_error(status: Option<u16>) -> String {
     match status {
         Some(403) => "GitHub refused the request (HTTP 403). Try again later.".to_string(),
@@ -353,7 +398,19 @@ fn github_request_error(status: Option<u16>) -> String {
     }
 }
 
+/// When a reply says the limit is hit, its reset time is stored so later
+/// checks wait instead of asking again, and the message says how long.
 fn fetch_text(url: &str, accept: &str) -> Result<String, String> {
+    let now_secs = now();
+    let blocked = state::get(RATE_LIMIT_KEY).and_then(|v| v.parse::<u64>().ok());
+    if let Some(until) = blocked.filter(|until| *until > now_secs) {
+        return Err(rate_limit_message(until, now_secs));
+    }
+    let headers_file = std::env::temp_dir().join(format!(
+        "loaf-http-{}-{}.hdr",
+        std::process::id(),
+        REQUEST_COUNT.fetch_add(1, Ordering::Relaxed)
+    ));
     let out = Command::new("curl")
         .args([
             "-sSL",
@@ -363,17 +420,26 @@ fn fetch_text(url: &str, accept: &str) -> Result<String, String> {
             &format!("Accept: {accept}"),
             "-A",
             "loaf-updater",
-            "-w",
-            "\n%{http_code}",
-            url,
+            "-D",
         ])
+        .arg(&headers_file)
+        .args(["-w", "\n%{http_code}", url])
         .output()
         .map_err(|e| format!("Updates need curl: {e}"))?;
+    let headers = fs::read_to_string(&headers_file).unwrap_or_default();
+    let _ = fs::remove_file(&headers_file);
     let text = String::from_utf8_lossy(&out.stdout);
-    match split_status(&text) {
-        Some((body, 200)) if out.status.success() => Ok(body.to_string()),
-        Some((_, status)) => Err(github_request_error(Some(status))),
-        None => Err(github_request_error(None)),
+    let Some((body, status)) = split_status(&text) else {
+        return Err(github_request_error(None));
+    };
+    if let Some(reset) = rate_limit_reset(status, &headers, now()) {
+        state::set(RATE_LIMIT_KEY, &reset.to_string());
+        return Err(rate_limit_message(reset, now()));
+    }
+    match (status, out.status.success()) {
+        (200, true) => Ok(body.to_string()),
+        (200, false) => Err(github_request_error(None)),
+        (status, _) => Err(github_request_error(Some(status))),
     }
 }
 
@@ -1210,6 +1276,30 @@ mod tests {
         assert!(github_request_error(Some(429)).contains("rate limit"));
         assert!(github_request_error(Some(404)).contains("not found"));
         assert!(github_request_error(None).contains("connection"));
+    }
+
+    #[test]
+    fn reads_rate_limit_headers_and_waits() {
+        let exhausted = "HTTP/2 403\r\nX-RateLimit-Limit: 60\r\nX-RateLimit-Remaining: 0\r\nX-RateLimit-Reset: 1000\r\n\r\n";
+        assert_eq!(
+            header_value(exhausted, "x-ratelimit-remaining").as_deref(),
+            Some("0")
+        );
+        assert_eq!(rate_limit_reset(403, exhausted, 940), Some(1000));
+        assert_eq!(rate_limit_reset(403, exhausted, 2000), Some(2001));
+        assert_eq!(rate_limit_reset(200, exhausted, 940), None);
+        let retry = "HTTP/2 429\r\nretry-after: 30\r\n\r\n";
+        assert_eq!(rate_limit_reset(429, retry, 100), Some(130));
+        assert_eq!(rate_limit_reset(403, "HTTP/2 403\r\n\r\n", 100), None);
+        assert_eq!(rate_limit_reset(429, "HTTP/2 429\r\n\r\n", 100), Some(160));
+        assert_eq!(
+            rate_limit_message(1000, 940),
+            "GitHub rate limit reached. Try again in 1 minute."
+        );
+        assert_eq!(
+            rate_limit_message(1181, 940),
+            "GitHub rate limit reached. Try again in 5 minutes."
+        );
     }
 
     #[test]
