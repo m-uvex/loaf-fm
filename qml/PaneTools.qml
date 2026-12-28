@@ -4,12 +4,27 @@ import QtQuick.Layouts
 import app.loaf
 import "components"
 
-RowLayout {
+// Handle where the two panes meet. Drag it to resize them or to move it up and
+// down; press it or rest on it to open the tools.
+Item {
     id: tools
-    spacing: 4
+    property bool open: false
+    signal dragStarted()
+    signal dragMoved(real dx, real dy)
+    // 0 = handle, 1 = open tools. Every part of the shape follows this.
+    property real morph: open ? 1 : 0
+    Behavior on morph { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping; epsilon: 0.002 } }
+    readonly property real bubbleWidth: transferGroup.implicitWidth + 12
+    function blend(from, to) { return from + (to - from) * morph; }
+    function blendColor(from, to) {
+        const k = Math.max(0, Math.min(1, morph));
+        return Qt.rgba(from.r + (to.r - from.r) * k, from.g + (to.g - from.g) * k,
+                       from.b + (to.b - from.b) * k, from.a + (to.a - from.a) * k);
+    }
+    width: Math.max(14, blend(14, bubbleWidth))
+    height: Math.max(72, blend(72, transferGroup.implicitHeight + folderGroup.implicitHeight + 27))
     readonly property var secondPane: window.splitView ? pane1Loader.item : null
     readonly property bool fromLeft: window.activePane === pane0
-    readonly property bool compact: width < theme.fs(680)
     readonly property bool localFolders: pane0.engine.location_kind === "dir"
         && (!window.splitView || (!!secondPane && secondPane.engine.location_kind === "dir"))
     readonly property bool canTransfer: visible && localFolders && window.gridKeyboardReady
@@ -65,7 +80,7 @@ RowLayout {
         linked = false;
         window.toast("info", qsTr("Folders unlinked. No matching folder under the linked roots."));
     }
-    onVisibleChanged: if (!visible) linked = false
+    onVisibleChanged: if (!visible) { linked = false; open = false; }
     onLocalFoldersChanged: if (!localFolders) linked = false
     Connections {
         target: pane0.engine
@@ -125,57 +140,142 @@ RowLayout {
         pane.pendingSelect = [path];
     }
 
-    LoafButton {
-        icon: tools.fromLeft ? "arrow-right" : "arrow-left"
-        text: tools.compact ? "" : qsTr("Copy  F5")
-        accessibleName: qsTr("Copy to the other pane (F5)")
-        tooltipText: accessibleName
-        enabled: tools.canTransfer
-        variant: "tonal"
-        onClicked: tools.transfer("copy")
+    HoverHandler {
+        cursorShape: tools.open ? Qt.ArrowCursor : Qt.SizeAllCursor
+        onHoveredChanged: {
+            if (hovered) {
+                closeDelay.stop();
+                if (!tools.open && !drag.active) openDelay.restart();
+            } else {
+                openDelay.stop();
+                closeDelay.restart();
+            }
+        }
     }
-    LoafButton {
-        icon: "arrows-left-right"
-        text: tools.compact ? "" : qsTr("Move  F6")
-        accessibleName: qsTr("Move to the other pane (F6)")
-        tooltipText: accessibleName
-        enabled: tools.canTransfer && !window.engine.read_only
-        onClicked: tools.transfer("move")
+    Timer { id: openDelay; interval: 500; onTriggered: tools.open = true }
+    Timer { id: closeDelay; interval: 300; onTriggered: tools.open = false }
+    TapHandler {
+        enabled: !tools.open
+        onTapped: {
+            openDelay.stop();
+            tools.open = true;
+        }
     }
-    Item { Layout.fillWidth: true }
-    LoafButton {
-        icon: "link"
-        text: tools.compact ? "" : tools.linked ? qsTr("Linked") : qsTr("Link")
-        accessibleName: tools.linked ? qsTr("Unlink folders") : qsTr("Navigate matching subfolders together")
-        tooltipText: accessibleName
-        checked: tools.linked
-        variant: checked ? "filled" : "text"
-        enabled: tools.localFolders
-        onClicked: tools.toggleLink()
+    DragHandler {
+        id: drag
+        target: null
+        onActiveChanged: {
+            if (!active) return;
+            openDelay.stop();
+            tools.open = false;
+            tools.dragStarted();
+        }
+        onCentroidChanged: if (active) tools.dragMoved(centroid.scenePosition.x - centroid.scenePressPosition.x,
+                                                       centroid.scenePosition.y - centroid.scenePressPosition.y)
     }
-    LoafButton {
-        icon: "columns"
-        text: tools.compact ? "" : qsTr("Compare")
-        accessibleName: qsTr("Compare folders by name, type, size and modification time")
-        tooltipText: accessibleName
-        enabled: tools.localFolders
-        onClicked: tools.scan("compare")
+
+    // The handle is these two pieces joined; opening stretches them apart.
+    component Bubble: Rectangle {
+        property real openHeight
+        property real outer: Math.max(0, tools.blend(2.5, theme.radiusXl))
+        property real inner: Math.max(0, tools.blend(0, theme.scaledRadius(5)))
+        x: (tools.width - width) / 2
+        width: Math.max(5, tools.blend(5, tools.bubbleWidth))
+        height: Math.max(22, tools.blend(22, openHeight))
+        color: tools.blendColor(tools.linked || drag.active ? theme.primary : theme.outlineVariant, theme.surfaceContainerHigh)
+        border.width: tools.morph > 0.05 ? 1 : 0
+        border.color: theme.outlineAlpha(theme.outlineVariant)
+        clip: true
     }
-    LoafButton {
-        icon: "files"
-        text: tools.compact ? "" : qsTr("Duplicates")
-        accessibleName: qsTr("Find duplicates in both folders and subfolders")
-        tooltipText: accessibleName
-        enabled: tools.localFolders
-        onClicked: tools.scan("duplicates")
+
+    // Swallows clicks so they do not reach the pane under the open rail.
+    MouseArea { anchors.fill: parent; enabled: tools.open; acceptedButtons: Qt.AllButtons }
+
+    readonly property real splitGap: Math.max(0, 3 * morph)
+    readonly property real shapeTop: (height - topBubble.height - splitGap - bottomBubble.height) / 2
+    readonly property real iconOpacity: Math.max(0, Math.min(1, (morph - 0.4) / 0.6))
+
+    Bubble {
+        id: topBubble
+        y: tools.shapeTop
+        openHeight: transferGroup.implicitHeight + 12
+        topLeftRadius: outer
+        topRightRadius: outer
+        bottomLeftRadius: inner
+        bottomRightRadius: inner
+
+        ColumnLayout {
+            id: transferGroup
+            anchors.centerIn: parent
+            spacing: 4
+            opacity: tools.iconOpacity
+            enabled: tools.open
+
+            LoafButton {
+                icon: tools.fromLeft ? "arrow-right" : "arrow-left"
+                accessibleName: qsTr("Copy to the other pane (F5)")
+                tooltipText: accessibleName
+                enabled: tools.canTransfer
+                variant: "tonal"
+                onClicked: tools.transfer("copy")
+            }
+            LoafButton {
+                icon: "arrows-left-right"
+                accessibleName: qsTr("Move to the other pane (F6)")
+                tooltipText: accessibleName
+                enabled: tools.canTransfer && !window.engine.read_only
+                onClicked: tools.transfer("move")
+            }
+        }
     }
-    LoafButton {
-        icon: "git-diff"
-        text: tools.compact ? "" : qsTr("Diff")
-        accessibleName: qsTr("Compare selected text files")
-        tooltipText: accessibleName
-        enabled: tools.localFolders
-        onClicked: tools.compareFiles()
+
+    Bubble {
+        id: bottomBubble
+        y: tools.shapeTop + topBubble.height + tools.splitGap
+        openHeight: folderGroup.implicitHeight + 12
+        topLeftRadius: inner
+        topRightRadius: inner
+        bottomLeftRadius: outer
+        bottomRightRadius: outer
+
+        ColumnLayout {
+            id: folderGroup
+            anchors.centerIn: parent
+            spacing: 4
+            opacity: tools.iconOpacity
+            enabled: tools.open
+
+            LoafButton {
+                icon: "link"
+                accessibleName: tools.linked ? qsTr("Unlink folders") : qsTr("Navigate matching subfolders together")
+                tooltipText: accessibleName
+                checked: tools.linked
+                variant: checked ? "filled" : "text"
+                enabled: tools.localFolders
+                onClicked: tools.toggleLink()
+            }
+            LoafButton {
+                icon: "columns"
+                accessibleName: qsTr("Compare folders by name, type, size and modification time")
+                tooltipText: accessibleName
+                enabled: tools.localFolders
+                onClicked: tools.scan("compare")
+            }
+            LoafButton {
+                icon: "files"
+                accessibleName: qsTr("Find duplicates in both folders and subfolders")
+                tooltipText: accessibleName
+                enabled: tools.localFolders
+                onClicked: tools.scan("duplicates")
+            }
+            LoafButton {
+                icon: "git-diff"
+                accessibleName: qsTr("Compare selected text files")
+                tooltipText: accessibleName
+                enabled: tools.localFolders
+                onClicked: tools.compareFiles()
+            }
+        }
     }
 
     LoafDialog {

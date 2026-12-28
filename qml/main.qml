@@ -4050,12 +4050,6 @@ ApplicationWindow {
                     }
                 }
 
-                PaneTools {
-                    id: paneTools
-                    Layout.fillWidth: true
-                    visible: window.activeView === "files" && window.splitView && !!pane1Loader.item
-                }
-
                 Item {
                     id: mainStage
                     Layout.fillWidth: true
@@ -4072,10 +4066,16 @@ ApplicationWindow {
                         property bool openingLeft: false
                         // Once the kept pane has all but filled the row, its highlight fades.
                         onSplitChanged: if (!window.splitView && split < 0.04 && keptGlow.opacity === 1) keptGlowFade.start()
-                        // 0 = single pane, 1 = two equal panes
+                        // Where the panes meet (left share of the row) and how far down the toolbar sits.
+                        property real ratio: 0.5
+                        property real toolPosition: 0.5
+                        property real dragRatio
+                        property real dragPosition
+                        readonly property real fullNewWidth: (width - gap) * (openingLeft || mirrored ? ratio : 1 - ratio)
+                        // 0 = single pane, 1 = both panes at their share
                         property real split: window.splitView ? 1 : 0
                         Behavior on split { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping; epsilon: 0.002 } }
-                        readonly property real newWidth: Math.max(0, Math.round((width - gap) / 2 * split))
+                        readonly property real newWidth: Math.max(0, Math.round(fullNewWidth * split))
                         readonly property real oldWidth: width - (newWidth > 0 ? newWidth + gap * Math.min(1, split) : 0)
                         readonly property real leftWidth: openingLeft ? newWidth : oldWidth
                         readonly property real rightWidth: openingLeft ? oldWidth : newWidth
@@ -4147,7 +4147,7 @@ ApplicationWindow {
                                 // the contents slide in rather than reflow.
                                 x: 14
                                 y: 14
-                                width: Math.max(0, Math.round(paneRow.openingLeft ? pane1Container.width : (paneRow.width - paneRow.gap) / 2) - 28)
+                                width: Math.max(0, Math.round(paneRow.openingLeft ? pane1Container.width : paneRow.fullNewWidth) - 28)
                                 height: parent.height - 28
                                 readonly property bool wantPane: window.splitView || pane1Container.visible
                                 active: false
@@ -4176,6 +4176,24 @@ ApplicationWindow {
                                     opacity: !isActive ? 0.90 : 1.0
                                 }
                             }
+                        }
+
+                        PaneTools {
+                            id: paneTools
+                            x: Math.round(paneRow.leftWidth + paneRow.gap / 2 - width / 2)
+                            y: Math.round(Math.max(0, Math.min(paneRow.height - height, paneRow.toolPosition * paneRow.height - height / 2)))
+                            onDragStarted: {
+                                paneRow.dragRatio = paneRow.ratio;
+                                paneRow.dragPosition = paneRow.toolPosition;
+                            }
+                            onDragMoved: (dx, dy) => {
+                                const space = paneRow.width - paneRow.gap;
+                                const least = Math.min(260, space / 2) / space;
+                                const edge = 36 / paneRow.height;
+                                paneRow.ratio = Math.max(least, Math.min(1 - least, paneRow.dragRatio + dx / space));
+                                paneRow.toolPosition = Math.max(edge, Math.min(1 - edge, paneRow.dragPosition + dy / paneRow.height));
+                            }
+                            visible: window.activeView === "files" && window.splitView && !!pane1Loader.item
                         }
                     }
 
