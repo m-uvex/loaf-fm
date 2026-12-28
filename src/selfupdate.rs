@@ -15,8 +15,9 @@ use std::sync::{Mutex, OnceLock};
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use quick_xml::events::Event;
+use quick_xml::Reader;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::{state, util};
 
@@ -316,41 +317,23 @@ pub fn fetch_notes() {
 
 /// None when GitHub has nothing published for this build.
 fn running_notes() -> Result<Option<Notes>, String> {
-    let api = format!("https://api.github.com/repos/{REPO}");
-    let web = format!("https://github.com/{REPO}");
-    let nightly = BUILD_CHANNEL == "nightly";
-    let tag = if nightly {
+    let tag = if BUILD_CHANNEL == "nightly" {
         "nightly".to_string()
     } else {
         format!("v{}", env!("CARGO_PKG_VERSION"))
     };
-    if let Some(body) = http_get(&format!("{api}/releases/tags/{tag}"))? {
-        let release = parse_release(&body)?;
-        // The rolling release describes only the newest nightly.
-        if !nightly || release.commit == short_commit(BUILD_COMMIT) {
-            return Ok((!release.notes.is_empty()).then(|| Notes {
-                notes: release.notes,
-                url: format!("{web}/releases/tag/{tag}"),
-            }));
-        }
-    }
-    if !nightly || BUILD_COMMIT == "unknown" {
-        return Ok(None);
-    }
-    // An older nightly is described by the commit it was built from.
-    let Some(body) = http_get(&format!("{api}/commits/{BUILD_COMMIT}"))? else {
-        return Ok(None);
-    };
-    Ok(commit_notes(&body).map(|notes| Notes {
-        notes,
-        url: format!("{web}/commit/{BUILD_COMMIT}"),
-    }))
-}
-
-fn commit_notes(body: &str) -> Option<String> {
-    let value: Value = serde_json::from_str(body).ok()?;
-    let message = release_notes(value["commit"]["message"].as_str()?);
-    (!message.is_empty()).then(|| format!("## What changed\n\n{message}"))
+    let releases = fetch_releases()?;
+    Ok(releases
+        .into_iter()
+        .find(|release| {
+            release.tag == tag
+                && (BUILD_CHANNEL != "nightly" || release.commit == short_commit(BUILD_COMMIT))
+        })
+        .filter(|release| !release.notes.is_empty())
+        .map(|release| Notes {
+            notes: release.notes,
+            url: release.url,
+        }))
 }
 
 /// Splits curl's output from the status code appended by `-w`.
@@ -361,21 +344,23 @@ fn split_status(out: &str) -> Option<(&str, u16)> {
 
 fn github_request_error(status: Option<u16>) -> String {
     match status {
-        Some(403) => "GitHub refused the API request (HTTP 403). Its public API limit may be exhausted; try again later.".to_string(),
-        Some(429) => "GitHub API rate limit reached. Try again later.".to_string(),
+        Some(403) => "GitHub refused the request (HTTP 403). Try again later.".to_string(),
+        Some(429) => "GitHub rate limit reached. Try again later.".to_string(),
+        Some(404) => {
+            "The GitHub release or one of its assets was not found (HTTP 404).".to_string()
+        }
         _ => "Could not reach GitHub. Check your connection and try again.".to_string(),
     }
 }
 
-/// Ok(None) for a 404, which is an answer rather than a failure.
-fn http_get(url: &str) -> Result<Option<String>, String> {
+fn fetch_text(url: &str, accept: &str) -> Result<String, String> {
     let out = Command::new("curl")
         .args([
             "-sSL",
             "--max-time",
-            "30",
+            "60",
             "-H",
-            "Accept: application/vnd.github+json",
+            &format!("Accept: {accept}"),
             "-A",
             "loaf-updater",
             "-w",
@@ -386,8 +371,7 @@ fn http_get(url: &str) -> Result<Option<String>, String> {
         .map_err(|e| format!("Updates need curl: {e}"))?;
     let text = String::from_utf8_lossy(&out.stdout);
     match split_status(&text) {
-        Some((body, 200)) if out.status.success() => Ok(Some(body.to_string())),
-        Some((_, 404)) => Ok(None),
+        Some((body, 200)) if out.status.success() => Ok(body.to_string()),
         Some((_, status)) => Err(github_request_error(Some(status))),
         None => Err(github_request_error(None)),
     }
@@ -559,7 +543,7 @@ struct Release {
     tag: String,
     commit: String,
     notes: String,
-    assets: Vec<(String, String)>,
+    url: String,
 }
 
 struct Outcome {
@@ -612,67 +596,340 @@ fn release_notes(body: &str) -> String {
     short
 }
 
-fn curl(url: &str) -> Result<String, String> {
-    let out = Command::new("curl")
-        .args([
-            "-fsSL",
-            "--max-time",
-            "60",
-            "-H",
-            "Accept: application/vnd.github+json",
-            "-A",
-            "loaf-updater",
-            "-w",
-            "\n%{http_code}",
-            url,
-        ])
-        .output()
-        .map_err(|e| format!("Updates need curl: {e}"))?;
-    let text = String::from_utf8_lossy(&out.stdout);
-    match split_status(&text) {
-        Some((body, 200)) if out.status.success() => Ok(body.to_string()),
-        Some((_, status)) => Err(github_request_error(Some(status))),
-        None => Err(github_request_error(None)),
+#[derive(Default)]
+struct AtomEntry {
+    title: String,
+    content: String,
+    url: String,
+}
+
+#[derive(Clone, Copy)]
+enum AtomField {
+    Title,
+    Content,
+}
+
+fn parse_atom_feed(xml: &str) -> Result<Vec<Release>, String> {
+    let mut reader = Reader::from_str(xml);
+    reader.config_mut().trim_text(false);
+    let mut entries = Vec::new();
+    let mut entry: Option<AtomEntry> = None;
+    let mut field: Option<AtomField> = None;
+    let mut text = String::new();
+
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(event)) => {
+                let name = event.local_name();
+                match name.as_ref() {
+                    b"entry" => entry = Some(AtomEntry::default()),
+                    b"title" if entry.is_some() => {
+                        field = Some(AtomField::Title);
+                        text.clear();
+                    }
+                    b"content" if entry.is_some() => {
+                        field = Some(AtomField::Content);
+                        text.clear();
+                    }
+                    b"link" if entry.is_some() => {
+                        if let Some(href) = event
+                            .attributes()
+                            .flatten()
+                            .find(|attribute| attribute.key.local_name().as_ref() == b"href")
+                            .and_then(|attribute| {
+                                attribute.decode_and_unescape_value(reader.decoder()).ok()
+                            })
+                        {
+                            if let Some(entry) = entry.as_mut() {
+                                entry.url = href.into_owned();
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Ok(Event::Empty(event))
+                if event.local_name().as_ref() == b"link" && entry.is_some() =>
+            {
+                if let Some(href) = event
+                    .attributes()
+                    .flatten()
+                    .find(|attribute| attribute.key.local_name().as_ref() == b"href")
+                    .and_then(|attribute| {
+                        attribute.decode_and_unescape_value(reader.decoder()).ok()
+                    })
+                {
+                    if let Some(entry) = entry.as_mut() {
+                        entry.url = href.into_owned();
+                    }
+                }
+            }
+            Ok(Event::Text(event)) if field.is_some() => {
+                let decoded = event
+                    .decode()
+                    .map_err(|error| format!("Invalid GitHub release feed: {error}"))?;
+                let unescaped = quick_xml::escape::unescape(&decoded)
+                    .map_err(|error| format!("Invalid GitHub release feed: {error}"))?;
+                text.push_str(&unescaped);
+            }
+            Ok(Event::CData(event)) if field.is_some() => {
+                text.push_str(
+                    &event
+                        .decode()
+                        .map_err(|error| format!("Invalid GitHub release feed: {error}"))?,
+                );
+            }
+            Ok(Event::GeneralRef(event)) if field.is_some() => {
+                let reference = event
+                    .decode()
+                    .map_err(|error| format!("Invalid GitHub release feed: {error}"))?;
+                if let Some(character) = quick_xml::escape::resolve_xml_entity(&reference)
+                    .and_then(|entity| entity.chars().next())
+                    .or_else(|| event.resolve_char_ref().ok().flatten())
+                {
+                    text.push(character);
+                } else {
+                    return Err("GitHub release feed contains an unsupported entity.".to_string());
+                }
+            }
+            Ok(Event::End(event)) => match event.local_name().as_ref() {
+                b"title" if matches!(field, Some(AtomField::Title)) => {
+                    if let Some(entry) = entry.as_mut() {
+                        entry.title = std::mem::take(&mut text);
+                    }
+                    field = None;
+                }
+                b"content" if matches!(field, Some(AtomField::Content)) => {
+                    if let Some(entry) = entry.as_mut() {
+                        entry.content = std::mem::take(&mut text);
+                    }
+                    field = None;
+                }
+                b"entry" => {
+                    if let Some(entry) = entry.take() {
+                        entries.push(entry);
+                    }
+                }
+                _ => {}
+            },
+            Ok(Event::Eof) => break,
+            Ok(_) => {}
+            Err(error) => return Err(format!("Invalid GitHub release feed: {error}")),
+        }
     }
+
+    Ok(entries
+        .into_iter()
+        .filter_map(|entry| {
+            let prefix = format!("https://github.com/{REPO}/releases/tag/");
+            let tag = entry.url.strip_prefix(&prefix)?;
+            let is_nightly = tag == "nightly";
+            let is_stable = tag.starts_with('v')
+                && tag[1..]
+                    .chars()
+                    .all(|character| character.is_ascii_digit() || character == '.')
+                && tag[1..].contains('.');
+            if !is_nightly && !is_stable {
+                return None;
+            }
+            let commit = if is_nightly {
+                entry
+                    .title
+                    .split_once('(')
+                    .and_then(|(_, suffix)| suffix.split_once(')'))
+                    .map(|(commit, _)| short_commit(commit))
+                    .unwrap_or_default()
+            } else {
+                String::new()
+            };
+            let notes = release_notes(&html_to_markdown(&entry.content));
+            Some(Release {
+                tag: tag.to_string(),
+                commit,
+                notes,
+                url: entry.url,
+            })
+        })
+        .collect())
+}
+
+fn fetch_releases() -> Result<Vec<Release>, String> {
+    let url = format!("https://github.com/{REPO}/releases.atom");
+    let body = fetch_text(&url, "application/atom+xml")?;
+    parse_atom_feed(&body)
 }
 
 fn fetch_release(channel: &str) -> Result<Release, String> {
-    let url = if channel == "nightly" {
-        format!("https://api.github.com/repos/{REPO}/releases/tags/nightly")
-    } else {
-        format!("https://api.github.com/repos/{REPO}/releases/latest")
-    };
-    let body = curl(&url)?;
-    parse_release(&body)
+    fetch_releases()?
+        .into_iter()
+        .find(|release| {
+            if channel == "nightly" {
+                release.tag == "nightly"
+            } else {
+                release.tag.starts_with('v')
+            }
+        })
+        .ok_or_else(|| format!("No {channel} release was found in the GitHub release feed."))
 }
 
-fn parse_release(body: &str) -> Result<Release, String> {
-    let v: Value =
-        serde_json::from_str(body).map_err(|_| "GitHub sent an unexpected reply.".to_string())?;
-    let assets = v["assets"]
-        .as_array()
-        .map(|list| {
-            list.iter()
-                .filter_map(|a| {
-                    Some((
-                        a["name"].as_str()?.to_string(),
-                        a["browser_download_url"].as_str()?.to_string(),
-                    ))
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    Ok(Release {
-        tag: v["tag_name"].as_str().unwrap_or("").to_string(),
-        commit: v["target_commitish"]
-            .as_str()
-            .unwrap_or("")
-            .chars()
-            .take(7)
-            .collect(),
-        notes: release_notes(v["body"].as_str().unwrap_or("")),
-        assets,
-    })
+fn html_to_markdown(html: &str) -> String {
+    let mut output = String::new();
+    let mut remaining = html;
+    let mut in_pre = false;
+    let mut link = None::<String>;
+
+    while !remaining.is_empty() {
+        if let Some(open) = remaining.find('<') {
+            output.push_str(&decode_html_entities(&remaining[..open]));
+            remaining = &remaining[open + 1..];
+            let Some(close) = remaining.find('>') else {
+                break;
+            };
+            let raw_tag = remaining[..close].trim();
+            remaining = &remaining[close + 1..];
+            let closing = raw_tag.starts_with('/');
+            let tag = raw_tag
+                .trim_start_matches('/')
+                .split(|character: char| character.is_ascii_whitespace() || character == '/')
+                .next()
+                .unwrap_or("")
+                .to_ascii_lowercase();
+
+            match (tag.as_str(), closing) {
+                ("h1" | "h2" | "h3" | "h4" | "h5" | "h6", false) => {
+                    output.push_str("\n\n");
+                    output.push_str(&"#".repeat(tag[1..].parse().unwrap_or(2)));
+                    output.push(' ');
+                }
+                ("h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "div" | "blockquote", true) => {
+                    output.push_str("\n\n")
+                }
+                ("br", _) => output.push('\n'),
+                ("hr", _) => output.push_str("\n\n---\n\n"),
+                ("ul" | "ol", _) => output.push('\n'),
+                ("li", false) => output.push_str("\n- "),
+                ("li", true) => output.push('\n'),
+                ("strong" | "b", false) => output.push_str("**"),
+                ("strong" | "b", true) => output.push_str("**"),
+                ("em" | "i", false) => output.push('*'),
+                ("em" | "i", true) => output.push('*'),
+                ("pre", false) => {
+                    in_pre = true;
+                    output.push_str("\n```\n");
+                }
+                ("pre", true) => {
+                    in_pre = false;
+                    output.push_str("\n```\n");
+                }
+                ("code", false) if !in_pre => output.push('`'),
+                ("code", true) if !in_pre => output.push('`'),
+                ("a", false) => {
+                    if let Some(href) = html_attribute(raw_tag, "href") {
+                        if !href.contains("user-images.githubusercontent.com") {
+                            output.push('[');
+                            link = Some(href);
+                        }
+                    }
+                }
+                ("a", true) => {
+                    if let Some(href) = link.take() {
+                        output.push_str("](");
+                        output.push_str(&href);
+                        output.push(')');
+                    }
+                }
+                ("img", false) => {
+                    if let Some(src) = html_attribute(raw_tag, "src") {
+                        if !src.contains("user-images.githubusercontent.com") {
+                            let alt = html_attribute(raw_tag, "alt").unwrap_or_default();
+                            output.push_str("![");
+                            output.push_str(&alt);
+                            output.push_str("](");
+                            output.push_str(&src);
+                            output.push(')');
+                        }
+                    }
+                }
+                _ => {}
+            }
+        } else {
+            output.push_str(&decode_html_entities(remaining));
+            break;
+        }
+    }
+
+    let mut normalized = String::new();
+    let mut newlines = 0;
+    for character in output.trim().chars() {
+        if character == '\n' {
+            newlines += 1;
+            if newlines <= 2 {
+                normalized.push(character);
+            }
+        } else {
+            newlines = 0;
+            normalized.push(character);
+        }
+    }
+    normalized
+}
+
+fn html_attribute(tag: &str, name: &str) -> Option<String> {
+    let name_start = tag.find(name)?;
+    let rest = tag[name_start + name.len()..].trim_start();
+    let rest = rest.strip_prefix('=')?.trim_start();
+    let quote = rest.chars().next()?;
+    if quote == '"' || quote == '\'' {
+        let value = &rest[1..];
+        let end = value.find(quote)?;
+        Some(decode_html_entities(&value[..end]))
+    } else {
+        Some(
+            rest.split_ascii_whitespace()
+                .next()?
+                .trim_end_matches('/')
+                .to_string(),
+        )
+    }
+}
+
+fn decode_html_entities(text: &str) -> String {
+    let mut output = String::with_capacity(text.len());
+    let mut remaining = text;
+    while let Some(start) = remaining.find('&') {
+        output.push_str(&remaining[..start]);
+        remaining = &remaining[start..];
+        let Some(end) = remaining.find(';') else {
+            output.push_str(remaining);
+            return output;
+        };
+        let entity = &remaining[1..end];
+        let decoded = match entity {
+            "amp" => Some('&'),
+            "lt" => Some('<'),
+            "gt" => Some('>'),
+            "quot" => Some('"'),
+            "apos" | "#39" => Some('\''),
+            "nbsp" => Some(' '),
+            _ if entity.starts_with("#x") || entity.starts_with("#X") => {
+                u32::from_str_radix(&entity[2..], 16)
+                    .ok()
+                    .and_then(char::from_u32)
+            }
+            _ if entity.starts_with('#') => {
+                entity[1..].parse::<u32>().ok().and_then(char::from_u32)
+            }
+            _ => None,
+        };
+        if let Some(character) = decoded {
+            output.push(character);
+        } else {
+            output.push_str(&remaining[..=end]);
+        }
+        remaining = &remaining[end + 1..];
+    }
+    output.push_str(remaining);
+    output
 }
 
 /// The release jobs for other CPUs publish their checksums separately.
@@ -684,25 +941,25 @@ fn sums_name(arch: &str) -> String {
     }
 }
 
-/// Picks this install's asset for the channel and CPU.
-fn wanted(kind: Kind, channel: &str, arch: &str, name: &str) -> bool {
-    let nightly = channel == "nightly";
+fn asset_name(kind: Kind, channel: &str, arch: &str, tag: &str) -> String {
+    let release = if channel == "nightly" { "nightly" } else { tag };
     match kind {
         Kind::Standalone => {
-            if nightly {
-                name == format!("loaf-nightly-linux-{arch}")
+            if channel == "nightly" {
+                format!("loaf-nightly-linux-{arch}")
             } else {
-                name.starts_with("loaf-v") && name.ends_with(&format!("-linux-{arch}"))
+                format!("loaf-{release}-linux-{arch}")
             }
         }
-        Kind::AppImage => {
-            name.starts_with("Loaf-")
-                && name.ends_with(&format!("-{arch}.AppImage"))
-                && nightly == name.contains("nightly")
-        }
+        Kind::AppImage => format!("Loaf-{release}-{arch}.AppImage"),
     }
 }
 
+fn release_asset_url(tag: &str, name: &str) -> String {
+    format!("https://github.com/{REPO}/releases/download/{tag}/{name}")
+}
+
+/// Picks this install's asset for the channel and CPU.
 pub(crate) fn parse_checksums(text: &str) -> HashMap<String, String> {
     text.lines()
         .filter_map(|line| {
@@ -789,25 +1046,12 @@ fn run(apply: bool) -> Result<Outcome, String> {
     };
     let release = fetch_release(&channel)?;
     let arch = std::env::consts::ARCH;
-    let (name, url) = release
-        .assets
-        .iter()
-        .find(|(name, _)| wanted(target.kind, &channel, arch, name))
-        .cloned()
-        .ok_or_else(|| {
-            format!(
-                "Release {} has no {channel} build for this install.",
-                release.tag
-            )
-        })?;
+    let name = asset_name(target.kind, &channel, arch, &release.tag);
+    let url = release_asset_url(&release.tag, &name);
     let sums_file = sums_name(arch);
-    let sums_url = release
-        .assets
-        .iter()
-        .find(|(n, _)| *n == sums_file)
-        .map(|(_, u)| u.clone())
-        .ok_or_else(|| format!("The release has no {sums_file} file."))?;
-    let sums = parse_checksums(&curl(&sums_url)?);
+    let sums_url = release_asset_url(&release.tag, &sums_file);
+    let sums_text = fetch_text(&sums_url, "text/plain")?;
+    let sums = parse_checksums(&sums_text);
     let expected = sums
         .get(&name)
         .cloned()
@@ -827,7 +1071,7 @@ fn run(apply: bool) -> Result<Outcome, String> {
             format!("You have the latest {remote}."),
         ));
     }
-    let release_url = format!("https://github.com/{REPO}/releases/tag/{}", release.tag);
+    let release_url = release.url;
     if !apply {
         return Ok(Outcome::new("available", format!("{remote} is available."))
             .with_remote(&remote)
@@ -878,50 +1122,94 @@ mod tests {
 
     #[test]
     fn picks_the_right_asset_per_channel_and_cpu() {
-        let pick = |kind, channel, name| wanted(kind, channel, "x86_64", name);
-        assert!(pick(
-            Kind::Standalone,
-            "nightly",
+        assert_eq!(
+            asset_name(Kind::Standalone, "nightly", "x86_64", "nightly"),
             "loaf-nightly-linux-x86_64"
-        ));
-        assert!(!pick(
-            Kind::Standalone,
-            "stable",
-            "loaf-nightly-linux-x86_64"
-        ));
-        assert!(pick(Kind::Standalone, "stable", "loaf-v0.5.1-linux-x86_64"));
-        assert!(pick(
-            Kind::AppImage,
-            "nightly",
+        );
+        assert_eq!(
+            asset_name(Kind::Standalone, "stable", "x86_64", "v0.5.1"),
+            "loaf-v0.5.1-linux-x86_64"
+        );
+        assert_eq!(
+            asset_name(Kind::AppImage, "nightly", "x86_64", "nightly"),
             "Loaf-nightly-x86_64.AppImage"
-        ));
-        assert!(!pick(
-            Kind::AppImage,
-            "stable",
-            "Loaf-nightly-x86_64.AppImage"
-        ));
-        assert!(pick(Kind::AppImage, "stable", "Loaf-0.5.1-x86_64.AppImage"));
-
-        assert!(!wanted(
-            Kind::Standalone,
-            "nightly",
-            "aarch64",
-            "loaf-nightly-linux-x86_64"
-        ));
-        assert!(wanted(
-            Kind::Standalone,
-            "stable",
-            "aarch64",
+        );
+        assert_eq!(
+            asset_name(Kind::AppImage, "stable", "x86_64", "v0.5.1"),
+            "Loaf-v0.5.1-x86_64.AppImage"
+        );
+        assert_eq!(
+            asset_name(Kind::Standalone, "stable", "aarch64", "v0.5.1"),
             "loaf-v0.5.1-linux-aarch64"
-        ));
-        assert!(wanted(
-            Kind::AppImage,
-            "nightly",
-            "aarch64",
+        );
+        assert_eq!(
+            asset_name(Kind::AppImage, "nightly", "aarch64", "nightly"),
             "Loaf-nightly-aarch64.AppImage"
-        ));
+        );
+        assert_eq!(
+            release_asset_url("v0.5.1", "SHA256SUMS"),
+            format!("https://github.com/{REPO}/releases/download/v0.5.1/SHA256SUMS")
+        );
         assert_eq!(sums_name("x86_64"), "SHA256SUMS");
         assert_eq!(sums_name("aarch64"), "SHA256SUMS-aarch64");
+    }
+
+    #[test]
+    fn parses_release_atom_feed_and_selects_release_channels() {
+        assert_eq!(
+            html_to_markdown("<h2>What changed</h2><p>Fixed &amp; improved.</p><hr/>"),
+            "## What changed\n\nFixed & improved.\n\n---"
+        );
+        assert_eq!(
+            html_to_markdown(
+                r#"<a href="https://private-user-images.githubusercontent.com/image?jwt=expired"><img src="https://private-user-images.githubusercontent.com/image?jwt=expired" alt="Screenshot"></a>"#
+            ),
+            ""
+        );
+        let feed = r#"<?xml version="1.0"?>
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry>
+                <link rel="alternate" href="https://github.com/m-uvex/loaf-fm/releases/tag/v0.5.4-rc1"/>
+                <title>Loaf v0.5.4-rc1</title>
+                <content type="html">&lt;p&gt;Pre-release&lt;/p&gt;</content>
+              </entry>
+              <entry>
+                <link rel="alternate" href="https://github.com/m-uvex/loaf-fm/releases/tag/nightly"/>
+                <title>Loaf Nightly (abcdef123456)</title>
+                <content type="html">&lt;h2&gt;What changed&lt;/h2&gt;&lt;p&gt;Fixed &amp;amp; improved.&lt;/p&gt;&lt;hr/&gt;&lt;h2&gt;Install&lt;/h2&gt;</content>
+              </entry>
+              <entry>
+                <link rel="alternate" href="https://github.com/m-uvex/loaf-fm/releases/tag/v0.5.3"/>
+                <title>Loaf v0.5.3</title>
+                <content type="html">&lt;h1&gt;Loaf 0.5.3&lt;/h1&gt;&lt;p&gt;Stable notes.&lt;/p&gt;</content>
+              </entry>
+            </feed>"#;
+        let releases = parse_atom_feed(feed).unwrap();
+        assert_eq!(releases.len(), 2);
+
+        let nightly = releases
+            .iter()
+            .find(|release| release.tag == "nightly")
+            .unwrap();
+        assert_eq!(nightly.commit, "abcdef1");
+        assert_eq!(nightly.notes, "## What changed\n\nFixed & improved.");
+
+        let stable = releases
+            .iter()
+            .find(|release| release.tag == "v0.5.3")
+            .unwrap();
+        assert_eq!(stable.notes, "# Loaf 0.5.3\n\nStable notes.");
+    }
+
+    #[test]
+    fn reads_http_replies_and_github_errors() {
+        assert_eq!(split_status("{\n}\n200"), Some(("{\n}", 200)));
+        assert_eq!(split_status("\n404"), Some(("", 404)));
+        assert_eq!(split_status(""), None);
+        assert!(github_request_error(Some(403)).contains("HTTP 403"));
+        assert!(github_request_error(Some(429)).contains("rate limit"));
+        assert!(github_request_error(Some(404)).contains("not found"));
+        assert!(github_request_error(None).contains("connection"));
     }
 
     #[test]
@@ -954,21 +1242,6 @@ mod tests {
         assert!(!is_build_output(Path::new(
             "/home/user/loaf-fm/target/custom/loaf"
         )));
-    }
-
-    #[test]
-    fn reads_http_replies_and_commit_messages() {
-        assert_eq!(split_status("{\n}\n200"), Some(("{\n}", 200)));
-        assert_eq!(split_status("\n404"), Some(("", 404)));
-        assert_eq!(split_status(""), None);
-        assert!(github_request_error(Some(403)).contains("limit may be exhausted"));
-        assert!(github_request_error(Some(429)).contains("rate limit"));
-        assert!(github_request_error(None).contains("connection"));
-        assert_eq!(
-            commit_notes(r#"{"commit":{"message":"Fix things"}}"#).as_deref(),
-            Some("## What changed\n\nFix things")
-        );
-        assert_eq!(commit_notes("{}"), None);
     }
 
     #[test]
@@ -1051,17 +1324,6 @@ mod tests {
         );
         assert_eq!(release_notes(""), "");
         assert_eq!(release_notes("---\nTop"), "---\nTop");
-    }
-
-    #[test]
-    fn parses_release_notes_from_github() {
-        let release = parse_release(
-            "{\"tag_name\":\"v0.5.4\",\"target_commitish\":\"abcdef1234\",\"body\":\"## What changed\\n\\nFaster listings.\",\"assets\":[]}",
-        )
-        .unwrap();
-        assert_eq!(release.tag, "v0.5.4");
-        assert_eq!(release.commit, "abcdef1");
-        assert_eq!(release.notes, "## What changed\n\nFaster listings.");
     }
 
     #[test]
