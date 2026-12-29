@@ -22,6 +22,7 @@
             rev = "8913504fa2ebd220ebe7c680c32954e1b3c035c5";
             hash = "sha256-Tm4ABLH4dquCNyee8vrlWN5S5ehtZBFU2rseW6IA/dw=";
           };
+          patches = [ ./packaging/qmltermwidget/patches/0001-add-smooth-scrolling-and-text-fade.patch ];
           nativeBuildInputs = [ pkgs.qt6.qmake ];
           buildInputs = [ pkgs.qt6.qtbase pkgs.qt6.qtdeclarative ];
           dontWrapQtApps = true;

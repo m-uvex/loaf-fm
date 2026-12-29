@@ -1,0 +1,430 @@
+diff --git a/lib/TerminalDisplay.cpp b/lib/TerminalDisplay.cpp
+index d6c1edf..c61b81d 100644
+--- a/lib/TerminalDisplay.cpp
++++ b/lib/TerminalDisplay.cpp
+@@ -33,6 +33,7 @@
+ #include <QQuickWindow>
+ #include <QBoxLayout>
+ #include <QClipboard>
++#include <QElapsedTimer>
+ #include <QKeyEvent>
+ #include <QEvent>
+ #include <QTime>
+@@ -363,6 +364,11 @@ void TerminalDisplay::setFont(const QFont &f)
+ /*                                                                           */
+ /* ------------------------------------------------------------------------- */
+ 
++// Text fades in over this long; scrolling eases toward its target with this
++// time constant (seconds).
++static const int kTextFadeMs = 120;
++static const qreal kScrollEaseSeconds = 0.075;
++
+ TerminalDisplay::TerminalDisplay(QQuickItem *parent)
+ :QQuickPaintedItem(parent)
+ ,_screenWindow(nullptr)
+@@ -459,6 +465,17 @@ TerminalDisplay::TerminalDisplay(QQuickItem *parent)
+   _blinkCursorTimer   = new QTimer(this);
+   connect(_blinkCursorTimer, SIGNAL(timeout()), this, SLOT(blinkCursorEvent()));
+ 
++  _scrollStripRows = 0;
++  _scrollPos = 0;
++  _scrollTarget = 0;
++  _smoothScroll = false;
++  _fadeText = false;
++  _textFadeUntil = 0;
++  _frameClock.start();
++  _motionTimer = new QTimer(this);
++  _motionTimer->setInterval(16);
++  connect(_motionTimer, SIGNAL(timeout()), this, SLOT(stepMotion()));
++
+   setUsesMouse(true);
+   setBracketedPasteMode(false);
+   setColorTable(base_color_table);
+@@ -493,6 +510,7 @@ TerminalDisplay::~TerminalDisplay()
+ {
+   disconnect(_blinkTimer);
+   disconnect(_blinkCursorTimer);
++  disconnect(_motionTimer);
+   if (_hideMouseTimer)
+     disconnect(_hideMouseTimer.get());
+   qApp->removeEventFilter( this );
+@@ -1205,6 +1223,66 @@ void TerminalDisplay::updateImage()
+   const int linesToUpdate = qMin(this->_lines, qMax(0,lines  ));
+   const int columnsToUpdate = qMin(this->_columns,qMax(0,columns));
+ 
++  const int scrollDelta = _screenWindow->scrollCount();
++  _screenWindow->resetScrollCount();
++
++  if (_cellBirth.size() != _lines * _columns) {
++      _cellBirth.fill(0, _lines * _columns);
++  }
++
++  bool animatingScroll = false;
++  if (_smoothScroll && _image && linesToUpdate == _lines && columnsToUpdate == _columns
++      && scrollDelta != 0 && std::abs(scrollDelta) < _lines
++      && scrollMatchesShift(_image, newimg, _lines, _columns, scrollDelta)) {
++      if (_scrollStrip.isEmpty()) {
++          _scrollStrip = QVector<Character>(_image, _image + _lines * _columns);
++          _scrollStripRows = _lines;
++          _scrollPos = 0;
++          _scrollTarget = 0;
++      }
++      if (scrollDelta > 0) {
++          const int k = scrollDelta;
++          const int nextRows = _scrollStripRows + k;
++          _scrollStrip.resize(nextRows * _columns);
++          memcpy(_scrollStrip.data() + _scrollStripRows * _columns,
++                 newimg + (_lines - k) * _columns,
++                 size_t(k) * _columns * sizeof(Character));
++          _scrollStripRows = nextRows;
++          _scrollTarget += k;
++      } else {
++          const int k = -scrollDelta;
++          const int at = qBound(0, int(std::lround(_scrollTarget)), _scrollStripRows);
++          const int nextRows = _scrollStripRows + k;
++          _scrollStrip.resize(nextRows * _columns);
++          memmove(_scrollStrip.data() + (at + k) * _columns,
++                  _scrollStrip.data() + at * _columns,
++                  size_t(_scrollStripRows - at) * _columns * sizeof(Character));
++          memcpy(_scrollStrip.data() + at * _columns,
++                 newimg,
++                 size_t(k) * _columns * sizeof(Character));
++          _scrollStripRows = nextRows;
++          _scrollPos += k;
++      }
++      // Rows inside the overlap can differ by the cursor bit; the destination
++      // rows must match the fresh image exactly once the slide gets there.
++      const int target = int(std::lround(_scrollTarget));
++      if (target >= 0 && target + _lines <= _scrollStripRows) {
++          memcpy(_scrollStrip.data() + target * _columns,
++                 newimg, size_t(_lines) * _columns * sizeof(Character));
++      }
++      _cellBirth.fill(0);
++      _textFadeUntil = 0;
++      if (!_motionTimer->isActive()) {
++          _motionClock.restart();
++          _motionTimer->start();
++      }
++      animatingScroll = true;
++  }
++  if (!animatingScroll && !_scrollStrip.isEmpty()) {
++      releaseScrollAnimation();
++      update();
++  }
++
+   wchar_t *disstrU = new wchar_t[columnsToUpdate];
+   char *dirtyMask = new char[columnsToUpdate+2];
+   QRegion dirtyRegion;
+@@ -1323,6 +1401,16 @@ void TerminalDisplay::updateImage()
+         dirtyRegion |= dirtyRect;
+     }
+ 
++    if (_fadeText && !animatingScroll && _cellBirth.size() == _lines * _columns) {
++        const qint64 stamp = _frameClock.elapsed();
++        for (x = 0; x < columnsToUpdate; ++x) {
++            if (!sameCellContent(currentLine[x], newLine[x])) {
++                _cellBirth[y * _columns + x] = stamp;
++                _textFadeUntil = qMax(_textFadeUntil, stamp + kTextFadeMs);
++            }
++        }
++    }
++
+     // replace the line of characters in the old _image with the
+     // current line of the new _image
+     memcpy((void*)currentLine,(const void*)newLine,columnsToUpdate*sizeof(Character));
+@@ -1353,6 +1441,11 @@ void TerminalDisplay::updateImage()
+   // update the parts of the display which have changed
+   update(dirtyRegion);
+ 
++  if (_textFadeUntil > 0 && !_motionTimer->isActive()) {
++      _motionClock.restart();
++      _motionTimer->start();
++  }
++
+   if ( _hasBlinker && !_blinkTimer->isActive()) _blinkTimer->start( TEXT_BLINK_DELAY );
+   if (!_hasBlinker && _blinkTimer->isActive()) { _blinkTimer->stop(); _blinking = false; }
+   delete[] dirtyMask;
+@@ -1365,6 +1458,112 @@ void TerminalDisplay::showResizeNotification()
+     // Disabled for QMLTermWidget: QWidget-based resize notification is not applicable.
+ }
+ 
++bool TerminalDisplay::sameCellContent(const Character& left, const Character& right)
++{
++    return left.character == right.character
++        && left.foregroundColor == right.foregroundColor
++        && left.backgroundColor == right.backgroundColor
++        && ((left.rendition ^ right.rendition) & ~RE_CURSOR) == 0;
++}
++
++bool TerminalDisplay::sameRowContent(const Character* left, const Character* right, int columns)
++{
++    for (int x = 0; x < columns; ++x) {
++        if (!sameCellContent(left[x], right[x]))
++            return false;
++    }
++    return true;
++}
++
++bool TerminalDisplay::scrollMatchesShift(const Character* oldImage, const Character* newImage,
++                                         int lines, int columns, int shift)
++{
++    if (shift > 0) {
++        for (int y = 0; y < lines - shift; ++y) {
++            if (!sameRowContent(oldImage + (y + shift) * columns, newImage + y * columns, columns))
++                return false;
++        }
++    } else {
++        const int k = -shift;
++        for (int y = 0; y < lines - k; ++y) {
++            if (!sameRowContent(oldImage + y * columns, newImage + (y + k) * columns, columns))
++                return false;
++        }
++    }
++    return true;
++}
++
++void TerminalDisplay::releaseScrollAnimation()
++{
++    _scrollStrip.clear();
++    _scrollStripRows = 0;
++    _scrollPos = 0;
++    _scrollTarget = 0;
++}
++
++void TerminalDisplay::setSmoothScroll(bool enabled)
++{
++    if (_smoothScroll == enabled)
++        return;
++    _smoothScroll = enabled;
++    if (!enabled) {
++        releaseScrollAnimation();
++        update();
++    }
++}
++
++void TerminalDisplay::setFadeText(bool enabled)
++{
++    if (_fadeText == enabled)
++        return;
++    _fadeText = enabled;
++    if (!enabled) {
++        _cellBirth.fill(0);
++        _textFadeUntil = 0;
++    }
++    update();
++}
++
++void TerminalDisplay::stepMotion()
++{
++    const qint64 now = _frameClock.elapsed();
++    bool repaint = false;
++
++    if (!_scrollStrip.isEmpty()) {
++        const qreal dt = qMax<qreal>(0.001, _motionClock.restart() / 1000.0);
++        const qreal factor = 1.0 - std::exp(-dt / kScrollEaseSeconds);
++        _scrollPos += (_scrollTarget - _scrollPos) * factor;
++        if (std::abs(_scrollTarget - _scrollPos) < 0.01) {
++            releaseScrollAnimation();
++        } else {
++            // Rows above the viewport and the destination are never seen again.
++            const int keepFrom = int(std::floor(qMin(_scrollPos, _scrollTarget)));
++            if (keepFrom > 16) {
++                const int drop = keepFrom - 8;
++                if (drop > 0 && drop < _scrollStripRows) {
++                    memmove(_scrollStrip.data(), _scrollStrip.data() + drop * _columns,
++                            size_t(_scrollStripRows - drop) * _columns * sizeof(Character));
++                    _scrollStripRows -= drop;
++                    _scrollPos -= drop;
++                    _scrollTarget -= drop;
++                }
++            }
++        }
++        repaint = true;
++    } else {
++        _motionClock.restart();
++        if (_textFadeUntil > now)
++            repaint = true;
++    }
++
++    if (_scrollStrip.isEmpty() && now >= _textFadeUntil) {
++        _textFadeUntil = 0;
++        _motionTimer->stop();
++    }
++    if (repaint)
++        update();
++}
++
+ void TerminalDisplay::setBlinkingCursor(bool blink)
+ {
+   if (_hasBlinkingCursor != blink)
+@@ -1549,17 +1748,38 @@ void TerminalDisplay::paint(QPainter *painter)
+         calDrawTextAdditionHeight(*painter);
+     }
+ 
+-    QRegion regToDraw = painter->clipRegion();
+-    if (regToDraw.isEmpty())
+-        regToDraw = QRegion(cr);
+-    else
+-        regToDraw &= cr;
++    if (!_scrollStrip.isEmpty() && _scrollStripRows >= _lines) {
++        painter->save();
++        painter->setClipRect(cr);
++        drawBackground(*painter, cr, palette().window().color(), true /* use opacity setting */);
++        const int row = qBound(0, int(std::floor(_scrollPos)), qMax(0, _scrollStripRows - _lines));
++        const qreal fraction = _scrollPos - row;
++        painter->translate(0, -fraction * _fontHeight);
++        Character* savedImage = _image;
++        const int savedUsedLines = _usedLines;
++        const int savedUsedColumns = _usedColumns;
++        _image = _scrollStrip.data() + row * _columns;
++        _usedLines = qMin(_lines + 1, _scrollStripRows - row);
++        _usedColumns = _columns;
++        // The extra row covers the fractional strip left at the bottom.
++        drawContents(*painter, cr.adjusted(0, 0, 0, int(_fontHeight)));
++        _image = savedImage;
++        _usedLines = savedUsedLines;
++        _usedColumns = savedUsedColumns;
++        painter->restore();
++    } else {
++        QRegion regToDraw = painter->clipRegion();
++        if (regToDraw.isEmpty())
++            regToDraw = QRegion(cr);
++        else
++            regToDraw &= cr;
+ 
+-    for (auto rect = regToDraw.begin(); rect != regToDraw.end(); rect++)
+-    {
+-        drawBackground(*painter,*rect,palette().window().color(),
+-                       true /* use opacity setting */);
+-        drawContents(*painter, *rect);
++        for (auto rect = regToDraw.begin(); rect != regToDraw.end(); rect++)
++        {
++            drawBackground(*painter,*rect,palette().window().color(),
++                           true /* use opacity setting */);
++            drawContents(*painter, *rect);
++        }
+     }
+     drawInputMethodPreeditString(*painter,preeditRect());
+     paintFilters(*painter);
+@@ -1877,6 +2097,7 @@ void TerminalDisplay::drawContents(QPainter &paint, const QRect &rect)
+ 
+   QFontMetrics fm(m_font);
+   const int numberOfColumns = _usedColumns;
++  const bool fadeActive = _textFadeUntil > 0 && _cellBirth.size() == _lines * _columns;
+   std::wstring unistr;
+   unistr.reserve(numberOfColumns);
+   for (int y = luy; y <= rly; y++)
+@@ -1938,6 +2159,7 @@ void TerminalDisplay::drawContents(QPainter &paint, const QRect &rect)
+       bool nxtDoubleWidth = false;
+       int nxtCharWidth = 0;
+       while (x+len <= rlx &&
++             (!fadeActive || _cellBirth[loc(x+len,y)] == _cellBirth[loc(x,y)]) &&
+              _image[loc(x+len,y)].foregroundColor == currentForeground &&
+              _image[loc(x+len,y)].backgroundColor == currentBackground &&
+              _image[loc(x+len,y)].rendition == currentRendition &&
+@@ -2014,12 +2236,27 @@ void TerminalDisplay::drawContents(QPainter &paint, const QRect &rect)
+          //(instead of textArea.topLeft() * painter-scale)
+          textArea.moveTopLeft( textScale.inverted().map(textArea.topLeft()) );
+ 
++         qreal fadeOpacity = 1.0;
++         if (fadeActive) {
++            const qint64 birth = _cellBirth[loc(x,y)];
++            if (birth > 0) {
++                const qint64 age = _frameClock.elapsed() - birth;
++                if (age < kTextFadeMs) {
++                   const qreal t = qBound<qreal>(0.0, qreal(age) / kTextFadeMs, 1.0);
++                   fadeOpacity = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
++                }
++            }
++         }
++         const qreal savedOpacity = paint.opacity();
++         paint.setOpacity(savedOpacity * fadeOpacity);
++
+          //paint text fragment
+          drawTextFragment(paint,
+                           textArea,
+                           unistr,
+                           &_image[loc(x,y)],
+                           tooWide);
++         paint.setOpacity(savedOpacity);
+ 
+          _fixedFont = save__fixedFont;
+ 
+diff --git a/lib/TerminalDisplay.h b/lib/TerminalDisplay.h
+index 6f10aef..5aaaeef 100644
+--- a/lib/TerminalDisplay.h
++++ b/lib/TerminalDisplay.h
+@@ -23,6 +23,7 @@
+ 
+ // Qt
+ #include <QColor>
++#include <QElapsedTimer>
+ #include <QPointer>
+ #include <QQuickPaintedItem>
+ #include <QString>
+@@ -113,6 +114,8 @@ class KONSOLEPRIVATE_EXPORT TerminalDisplay : public QQuickPaintedItem
+    Q_PROPERTY(bool antialiasText        READ antialias       WRITE setAntialias)
+    Q_PROPERTY(QStringList availableColorSchemes READ availableColorSchemes NOTIFY availableColorSchemesChanged)
+    Q_PROPERTY(bool useFBORendering      READ useFBORendering WRITE setUseFBORendering)
++   Q_PROPERTY(bool smoothScroll          READ smoothScroll     WRITE setSmoothScroll)
++   Q_PROPERTY(bool fadeText              READ fadeText         WRITE setFadeText)
+ 
+ public:
+     /** Constructs a new terminal display widget with the specified parent. */
+@@ -216,6 +219,14 @@ public:
+     /** Specifies whether or not the cursor blinks. */
+     void setBlinkingCursor(bool blink);
+ 
++    /** Slides the output when it scrolls instead of jumping to the next frame. */
++    bool smoothScroll() const { return _smoothScroll; }
++    void setSmoothScroll(bool enabled);
++
++    /** Fades newly printed cells in instead of showing them at full strength. */
++    bool fadeText() const { return _fadeText; }
++    void setFadeText(bool enabled);
++
+     /** Specifies whether or not text can blink. */
+     void setBlinkingTextEnabled(bool blink);
+ 
+@@ -750,6 +761,7 @@ private slots:
+ 
+     void swapColorTable();
+     void tripleClickTimeout();  // resets possibleTripleClick
++    void stepMotion();
+ 
+ private:
+ 
+@@ -757,6 +769,11 @@ private:
+ 
+     // determine the width of this text
+     int textWidth(int startColumn, int length, int line) const;
++    static bool sameCellContent(const Character& left, const Character& right);
++    static bool sameRowContent(const Character* left, const Character* right, int columns);
++    static bool scrollMatchesShift(const Character* oldImage, const Character* newImage,
++                                   int lines, int columns, int shift);
++    void releaseScrollAnimation();
+     // determine the area that encloses this series of characters
+     QRect calculateTextArea(int topLeftX, int topLeftY, int startColumn, int line, int length);
+ 
+@@ -877,6 +894,21 @@ private:
+     int _imageSize;
+     QVector<LineProperty> _lineProperties;
+ 
++    // Rows gathered around the viewport while a scroll glides to its new
++    // position. The viewport shows _scrollStrip at _scrollPos when non-empty.
++    QVector<Character> _scrollStrip;
++    int _scrollStripRows;
++    qreal _scrollPos;
++    qreal _scrollTarget;
++    bool _smoothScroll;
++    bool _fadeText;
++    // Per-cell timestamps for the text fade; zero means already settled.
++    QVector<qint64> _cellBirth;
++    qint64 _textFadeUntil;
++    QElapsedTimer _frameClock;
++    QElapsedTimer _motionClock;
++    QTimer* _motionTimer;
++
+     ColorEntry _colorTable[TABLE_COLORS];
+     uint _randomSeed;
+ 

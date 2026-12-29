@@ -151,6 +151,8 @@ Rectangle {
             focus: true
             clip: true
             blinkingCursor: true
+            smoothScroll: theme.animate
+            fadeText: theme.animate
             layer.enabled: theme.effectivePanelOpacity < 1
             layer.effect: ShaderEffect {
                 property color keyColor: theme.surfaceContainerLow
