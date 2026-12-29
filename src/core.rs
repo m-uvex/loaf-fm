@@ -114,6 +114,8 @@ pub mod qobject {
         fn syncthing_status_ready(self: Pin<&mut LoafCore>, path: QString, json: QString);
         #[qsignal]
         fn quick_look_ready(self: Pin<&mut LoafCore>, path: QString, json: QString);
+        #[qsignal]
+        fn recent_games_changed(self: Pin<&mut LoafCore>);
         /// An archive or encrypted drive needs a password: {kind, ...}.
         #[qsignal]
         fn password_required(self: Pin<&mut LoafCore>, request_json: QString);
@@ -448,6 +450,9 @@ pub mod qobject {
         /// Recently played games (Steam, Heroic, Loaf launches), newest first.
         #[qinvokable]
         fn recent_games_json(self: &LoafCore, limit: i32) -> QString;
+        /// Fetches missing SteamGridDB covers for recent games; emits `recent_games_changed`.
+        #[qinvokable]
+        fn refresh_recent_games_metadata(self: Pin<&mut LoafCore>, limit: i32);
         /// Asks SteamGridDB whether the saved key works; `sgdb_status` follows.
         /// Once per session, unless the key has `changed`.
         #[qinvokable]
@@ -3937,6 +3942,18 @@ impl qobject::LoafCore {
 
     pub fn recent_games_json(&self, limit: i32) -> QString {
         q(&crate::games::recent_games_json(limit.max(1) as usize))
+    }
+
+    pub fn refresh_recent_games_metadata(self: Pin<&mut Self>, limit: i32) {
+        let limit = limit.max(1) as usize;
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            if crate::games::refresh_recent_games_metadata(limit) {
+                let _ = thread.queue(move |mut core| {
+                    core.as_mut().recent_games_changed();
+                });
+            }
+        });
     }
 
     pub fn launch_action(mut self: Pin<&mut Self>, kind: &QString, target: &QString) {

@@ -24,6 +24,16 @@ fn sgdb_entry_fresh(e: &SgdbCacheEntry, now: u64) -> bool {
     now.saturating_sub(e.fetched_at) < ttl
 }
 
+fn sgdb_entry_usable(e: &SgdbCacheEntry, now: u64) -> bool {
+    if !sgdb_entry_fresh(e, now) {
+        return false;
+    }
+    match &e.cover {
+        Some(c) => Path::new(c).is_file(),
+        None => true,
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 pub struct SgdbCacheEntry {
     pub title: Option<String>,
@@ -461,6 +471,11 @@ fn steam_library_paths() -> Vec<PathBuf> {
             libs.push(root.join("steamapps"));
         }
     }
+    for p in &mut libs {
+        if let Ok(canon) = fs::canonicalize(&*p) {
+            *p = canon;
+        }
+    }
     libs.sort();
     libs.dedup();
     libs.into_iter().filter(|p| p.is_dir()).collect()
@@ -668,14 +683,27 @@ fn clean_name(raw: &str) -> String {
     s.trim().to_string()
 }
 
-fn sgdb_key(path: &Path, steam_appid: Option<&str>) -> String {
+fn sgdb_query_name(
+    is_dir: bool,
+    base_name: &str,
+    steam: Option<&SteamInstall>,
+    heroic: Option<&(String, String)>,
+) -> String {
+    let raw = steam
+        .map(|s| s.name.as_str())
+        .or_else(|| heroic.map(|h| h.0.as_str()));
+    match raw {
+        Some(name) => clean_name(name),
+        None if is_dir => clean_name(base_name),
+        None => clean_name(&rom_title(base_name)),
+    }
+}
+
+fn sgdb_cache_key(query: &str, steam_appid: Option<&str>) -> String {
     if let Some(id) = steam_appid {
         return format!("steam:{id}");
     }
-    format!(
-        "name:{}",
-        clean_name(path.file_name().and_then(|n| n.to_str()).unwrap_or("")).to_lowercase()
-    )
+    format!("name:{}", query.to_lowercase())
 }
 
 pub fn sgdb_api_key() -> String {
@@ -751,15 +779,11 @@ fn fetch_sgdb_cover(query: &str, steam_appid: Option<&str>) -> Option<SgdbCacheE
         return None;
     }
     let now = now_secs();
-    let cache_key = if let Some(id) = steam_appid {
-        format!("steam:{id}")
-    } else {
-        format!("name:{}", query.to_lowercase())
-    };
+    let cache_key = sgdb_cache_key(query, steam_appid);
     {
         let g = sgdb_cache().lock().unwrap_or_else(|e| e.into_inner());
         if let Some(e) = g.by_key.get(&cache_key) {
-            if sgdb_entry_fresh(e, now) {
+            if sgdb_entry_usable(e, now) {
                 return Some(e.clone());
             }
         }
@@ -904,7 +928,8 @@ fn enrich_disc(path: &Path, is_dir: bool, base_name: &str) -> (String, String, S
     let mut cover = String::new();
 
     let appid = steam.as_ref().map(|s| s.appid.as_str());
-    let cache_key = sgdb_key(path, appid);
+    let query = sgdb_query_name(is_dir, base_name, steam.as_ref(), heroic.as_ref());
+    let cache_key = sgdb_cache_key(&query, appid);
     let g = sgdb_cache().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(e) = g.by_key.get(&cache_key) {
         if now_secs().saturating_sub(e.fetched_at) < SGDB_TTL_SECS {
@@ -914,11 +939,40 @@ fn enrich_disc(path: &Path, is_dir: bool, base_name: &str) -> (String, String, S
                 }
             }
             if let Some(c) = &e.cover {
-                cover = c.clone();
+                if Path::new(c).is_file() {
+                    cover = c.clone();
+                }
             }
         }
     }
     (display, cover, source.to_string())
+}
+
+fn refresh_disc_sgdb(path: &Path, is_dir: bool, base_name: &str) -> bool {
+    let steam = if is_dir {
+        find_steam_install(path)
+    } else {
+        None
+    };
+    let heroic = if steam.is_none() && is_dir {
+        find_heroic_install(path)
+    } else {
+        None
+    };
+    let appid = steam.as_ref().map(|s| s.appid.as_str());
+    let query = sgdb_query_name(is_dir, base_name, steam.as_ref(), heroic.as_ref());
+    let cache_key = sgdb_cache_key(&query, appid);
+    let needs = {
+        let g = sgdb_cache().lock().unwrap_or_else(|e| e.into_inner());
+        match g.by_key.get(&cache_key) {
+            Some(e) => !sgdb_entry_usable(e, now_secs()),
+            None => true,
+        }
+    };
+    if !needs {
+        return false;
+    }
+    fetch_sgdb_cover(&query, appid).is_some()
 }
 
 pub fn refresh_bookshelf_metadata(dir: &Path) {
@@ -929,45 +983,12 @@ pub fn refresh_bookshelf_metadata(dir: &Path) {
     // A ROM set can hold thousands: fetch some each visit, not all at once.
     let mut fetches = 0;
     for (path, is_dir, base_name) in data {
-        let steam = if is_dir {
-            find_steam_install(&path)
-        } else {
-            None
-        };
-        let heroic = if steam.is_none() && is_dir {
-            find_heroic_install(&path)
-        } else {
-            None
-        };
-        let appid = steam.as_ref().map(|s| s.appid.as_str());
-        let cache_key = sgdb_key(&path, appid);
-        let needs = {
-            let g = sgdb_cache().lock().unwrap_or_else(|e| e.into_inner());
-            match g.by_key.get(&cache_key) {
-                Some(e) => !sgdb_entry_fresh(e, now_secs()),
-                None => true,
+        if refresh_disc_sgdb(&path, is_dir, &base_name) {
+            fetches += 1;
+            if fetches >= 200 {
+                break;
             }
-        };
-        if !needs {
-            continue;
         }
-        fetches += 1;
-        if fetches > 200 {
-            break;
-        }
-        let display = steam
-            .as_ref()
-            .map(|s| s.name.clone())
-            .or_else(|| heroic.as_ref().map(|h| h.0.clone()))
-            .unwrap_or_else(|| {
-                if is_dir {
-                    base_name.clone()
-                } else {
-                    rom_title(&base_name)
-                }
-            });
-        let query = clean_name(&display);
-        let _ = fetch_sgdb_cover(&query, appid);
     }
 }
 
@@ -1708,7 +1729,7 @@ pub fn record_launch(kind: &str, target: &str) {
     );
 }
 
-pub fn recent_games(limit: usize) -> Vec<RecentGame> {
+fn recent_game_paths(limit: usize) -> Vec<(String, u64)> {
     let mut by_path: HashMap<String, u64> = HashMap::new();
     let mut bump = |p: String, ts: u64| {
         let e = by_path.entry(p).or_insert(0);
@@ -1735,12 +1756,36 @@ pub fn recent_games(limit: usize) -> Vec<RecentGame> {
         .collect();
     v.sort_by_key(|x| std::cmp::Reverse(x.1));
     v.truncate(limit);
-    v.into_iter()
+    v
+}
+
+pub fn recent_games(limit: usize) -> Vec<RecentGame> {
+    recent_game_paths(limit)
+        .into_iter()
         .map(|(p, ts)| RecentGame {
             disc: make_disc(Path::new(&p), true),
             last_played: ts,
         })
         .collect()
+}
+
+pub fn refresh_recent_games_metadata(limit: usize) -> bool {
+    if sgdb_api_key().is_empty() {
+        return false;
+    }
+    let mut changed = false;
+    for (p, _) in recent_game_paths(limit) {
+        let path = Path::new(&p);
+        let base_name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+        if refresh_disc_sgdb(path, true, &base_name) {
+            changed = true;
+        }
+    }
+    changed
 }
 
 pub fn recent_games_json(limit: usize) -> String {
@@ -1845,5 +1890,43 @@ mod tests {
         assert!(!is_home_games(Path::new("/home/u/Documents/Games"), home));
         assert!(!is_home_games(Path::new("/home/u/Library"), home));
         assert!(!is_home_games(home, home));
+    }
+
+    #[test]
+    fn sgdb_cache_key_matches_query_for_roms_and_launchers() {
+        let rom_q = sgdb_query_name(false, "Super_Mario_World (USA) [!].sfc", None, None);
+        assert_eq!(rom_q, "Super Mario World");
+        assert_eq!(sgdb_cache_key(&rom_q, None), "name:super mario world");
+
+        let heroic = ("Cyberpunk 2077".to_string(), "cyberpunk".to_string());
+        let heroic_q = sgdb_query_name(true, "Cyberpunk2077", None, Some(&heroic));
+        assert_eq!(heroic_q, "Cyberpunk 2077");
+        assert_eq!(sgdb_cache_key(&heroic_q, None), "name:cyberpunk 2077");
+
+        let steam = SteamInstall {
+            appid: "620".to_string(),
+            name: "Portal 2".to_string(),
+            installdir: "Portal 2".to_string(),
+        };
+        let steam_q = sgdb_query_name(true, "Portal 2", Some(&steam), None);
+        assert_eq!(sgdb_cache_key(&steam_q, Some("620")), "steam:620");
+    }
+
+    #[test]
+    fn sgdb_entry_with_missing_cover_file_is_not_usable() {
+        let now = now_secs();
+        let missing = std::env::temp_dir().join(format!("loaf-missing-{}.png", std::process::id()));
+        let _ = fs::remove_file(&missing);
+        let entry = SgdbCacheEntry {
+            title: Some("Portal 2".to_string()),
+            cover: Some(missing.to_string_lossy().to_string()),
+            fetched_at: now,
+            miss: false,
+        };
+        assert!(!sgdb_entry_usable(&entry, now));
+
+        fs::write(&missing, b"png").unwrap();
+        assert!(sgdb_entry_usable(&entry, now));
+        let _ = fs::remove_file(&missing);
     }
 }
