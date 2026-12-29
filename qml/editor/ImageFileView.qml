@@ -321,6 +321,7 @@ Item {
             HoverHandler { id: hover }
             PinchHandler {
                 target: null
+                enabled: root.active && theme.gesturePinch === "zoom"
                 property real from: 1
                 onActiveChanged: if (active) from = root.shownScale
                 onActiveScaleChanged: if (active) root.zoomTo(from * activeScale, centroid.position.x, centroid.position.y)

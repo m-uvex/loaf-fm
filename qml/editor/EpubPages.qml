@@ -71,6 +71,17 @@ FocusScope {
     }
     function zoomBy(f) { textScale = Math.max(0.7, Math.min(2, textScale * f)); }
 
+    PinchHandler {
+        target: null
+        enabled: theme.gesturePinch === "zoom"
+        property real from: 1
+        onActiveChanged: if (active) from = root.textScale
+        onActiveScaleChanged: {
+            if (active)
+                root.textScale = Math.max(0.7, Math.min(2, from * activeScale));
+        }
+    }
+
     ParallelAnimation {
         id: appear
         NumberAnimation { target: sheet; property: "opacity"; from: 0; to: 1; duration: theme.animate ? 260 : 1 }
