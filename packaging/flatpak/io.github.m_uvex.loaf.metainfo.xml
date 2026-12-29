@@ -21,6 +21,11 @@
   <url type="bugtracker">https://github.com/m-uvex/loaf-fm/issues</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.6.0" date="2026-12-30">
+      <description>
+        <p>Loaf 0.6.0: an embedded terminal that follows the current folder; open and edit files inside Loaf, with tabs for text, code, Markdown, PDF markup, images, video editing, audio, fonts, EPUB and office files; phones and nearby devices through NectarLink, KDE Connect, Syncthing and LocalSend; cloud accounts, SFTP and USB phones; Git and GitHub actions; a rebuilt interface with customizable sidebar, top bar, context menus and gestures; linked split panes, file comparison, duplicate tabs, and an expanded Share via Link with short links.</p>
+      </description>
+    </release>
     <release version="0.5.0" date="2026-11-29">
       <description>
         <p>Loaf 0.5.0: bookshelf view for games folders, recently played games and a customizable PC tab, file sharing with share links, QR codes and short codes, KDE Connect devices, sortable metadata columns, wallpaper-based themes, M3 Expressive motion and controls, reorganized settings, drag-to-reorder tabs, custom terminal, Qt 6.4 support, and faster lazy-loaded views.</p>
