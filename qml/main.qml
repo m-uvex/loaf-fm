@@ -2161,7 +2161,7 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("toggleSplit"); onActivated: window.toggleSplit() }
 
     // Two-finger gestures, set up under Settings > Shortcuts.
-    readonly property bool gesturesLive: !anyModalOpen && (activeView === "files" || activeView === "pc" || activeView === "device")
+    readonly property bool gesturesLive: !anyModalOpen && (activeView === "files" || activeView === "pc" || activeView === "device" || activeView === "file")
         && !(quickLook && quickLook.visible && quickLook.pointerInside)
     GestureRecognizer {
         id: gestures
@@ -2170,6 +2170,12 @@ ApplicationWindow {
             if (window.activeView === "files" && window.activePane.scrollsSideways)
                 return;
             if (theme.gestureSwipe === "history") {
+                if (window.activeView === "file") {
+                    var tab = window.tabs[window.currentTab];
+                    var fileView = tab ? window.fileViewFor(tab.fileId) : null;
+                    if (fileView && fileView.navigateWithAltArrow(direction > 0 ? -1 : 1))
+                        return;
+                }
                 if (direction > 0)
                     window.goBack();
                 else if (engine.can_go_forward && !window.isAuxView)

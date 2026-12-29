@@ -15,11 +15,15 @@ Item {
     function focusEditor() { pages.forceActiveFocus(); }
     function save() { return true; }
     function reload() { pages.load(); }
+    function navigateWithAltArrow(direction) {
+        pages.showChapter(pages.chapter + direction);
+        return true;
+    }
 
     Shortcut { enabled: root.active; sequences: [StandardKey.ZoomIn, "Ctrl+="]; onActivated: pages.zoomBy(1.1) }
     Shortcut { enabled: root.active; sequence: StandardKey.ZoomOut; onActivated: pages.zoomBy(1 / 1.1) }
-    Shortcut { enabled: root.active; sequences: ["Ctrl+Right", "Alt+Right"]; onActivated: pages.showChapter(pages.chapter + 1) }
-    Shortcut { enabled: root.active; sequences: ["Ctrl+Left", "Alt+Left"]; onActivated: pages.showChapter(pages.chapter - 1) }
+    Shortcut { enabled: root.active; sequences: ["Ctrl+Right", "Alt+Right"]; onActivated: root.navigateWithAltArrow(1) }
+    Shortcut { enabled: root.active; sequences: ["Ctrl+Left", "Alt+Left"]; onActivated: root.navigateWithAltArrow(-1) }
 
     ColumnLayout {
         anchors.fill: parent
