@@ -8,9 +8,35 @@
 
   outputs = { self, nixpkgs, flake-utils }:
     let
+      # QMLTermWidget 2.0 for Qt 6, the terminal widget behind the F4 panel.
+      # Upstream only ships a qmake project and a Qt 5 build in nixpkgs.
+      mkQmltermwidget = system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in pkgs.stdenv.mkDerivation {
+          pname = "qmltermwidget-qt6";
+          version = "0-unstable-2026-05-31";
+          src = pkgs.fetchFromGitHub {
+            owner = "Swordfish90";
+            repo = "qmltermwidget";
+            rev = "8913504fa2ebd220ebe7c680c32954e1b3c035c5";
+            hash = "sha256-Tm4ABLH4dquCNyee8vrlWN5S5ehtZBFU2rseW6IA/dw=";
+          };
+          nativeBuildInputs = [ pkgs.qt6.qmake ];
+          buildInputs = [ pkgs.qt6.qtbase pkgs.qt6.qtdeclarative ];
+          dontWrapQtApps = true;
+          installPhase = ''
+            runHook preInstall
+            install -d $out/QMLTermWidget
+            cp -r QMLTermWidget/. $out/QMLTermWidget/
+            runHook postInstall
+          '';
+        };
+
       packageBuilder = system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
+          qmltermwidget = mkQmltermwidget system;
           qtEnv = pkgs.qt6.env "qt6-env" [
             pkgs.qt6.qtbase
             pkgs.qt6.qtdeclarative
@@ -60,6 +86,7 @@
             pkgs.p7zip
             pkgs.zip
             pkgs.shared-mime-info
+            qmltermwidget
           ];
           QMAKE = "${qtEnv}/bin/qmake";
           postPatch = ''
@@ -78,12 +105,15 @@
               --replace-fail "Exec=/usr/bin/loaf" "Exec=$out/bin/loaf"
             mkdir -p $out/share/icons
             cp -r packaging/assets/icons/hicolor $out/share/icons/
+            install -d $out/lib/loaf/qml
+            cp -r ${qmltermwidget}/QMLTermWidget $out/lib/loaf/qml/
           '';
         };
     in
     (flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
+        qmltermwidget = mkQmltermwidget system;
         qtEnv = pkgs.qt6.env "qt6-env" [
           pkgs.qt6.qtbase
           pkgs.qt6.qtdeclarative
@@ -94,6 +124,7 @@
         ];
       in {
         packages.default = packageBuilder system;
+        packages.qmltermwidget = qmltermwidget;
 
         apps.default = {
           type = "app";
@@ -120,6 +151,7 @@
             pkgs.p7zip
             pkgs.zip
             pkgs.shared-mime-info
+            qmltermwidget
           ];
 
           QMAKE = "${qtEnv}/bin/qmake";
@@ -135,7 +167,7 @@
             esac
           '';
           QT_PLUGIN_PATH = "${qtEnv}/lib/qt-6/plugins";
-          QML2_IMPORT_PATH = "${qtEnv}/lib/qt-6/qml";
+          QML2_IMPORT_PATH = "${qmltermwidget}:${qtEnv}/lib/qt-6/qml";
           LD_LIBRARY_PATH = "${pkgs.lib.makeLibraryPath [ qtEnv pkgs.libGL ]}:$LD_LIBRARY_PATH";
           LIBRARY_PATH = "${pkgs.lib.makeLibraryPath [ qtEnv pkgs.libGL ]}:$LIBRARY_PATH";
           XDG_DATA_DIRS = "${pkgs.shared-mime-info}/share:$XDG_DATA_DIRS";

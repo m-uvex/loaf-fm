@@ -30,6 +30,7 @@ BuildRequires:  pkgconfig
 BuildRequires:  qt6-qtbase-devel
 BuildRequires:  qt6-qtbase-private-devel
 BuildRequires:  qt6-qtdeclarative-devel
+BuildRequires:  git
 %endif
 BuildRequires:  desktop-file-utils
 
@@ -91,6 +92,7 @@ install -Dm755 "%{_sourcedir}/target/release/loaf" target/release/loaf
 %build
 %if 0%{!?_prebuilt:1}
 export QMAKE=%{_libdir}/qt6/bin/qmake
+bash packaging/build-qmltermwidget.sh
 cargo build --release --locked
 %endif
 
@@ -108,6 +110,8 @@ install -Dm644 packaging/assets/icons/hicolor/scalable/apps/loaf.svg \
     %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/loaf.svg
 install -Dm644 LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE
 install -Dm644 THIRD-PARTY-LICENSES.md %{buildroot}%{_datadir}/licenses/%{name}/THIRD-PARTY-LICENSES.md
+install -d %{buildroot}%{_libdir}/loaf/qml
+cp -r packaging/.qmltermwidget/QMLTermWidget %{buildroot}%{_libdir}/loaf/qml/
 
 %check
 desktop-file-validate %{buildroot}%{_datadir}/applications/loaf.desktop
@@ -123,6 +127,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/loaf-editor.desktop
 %{_datadir}/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service
 %{_datadir}/icons/hicolor/*/apps/loaf.*
 %{_datadir}/licenses/%{name}/
+%{_libdir}/loaf/qml/
 
 %changelog
 * Mon Oct 26 2026 Loaf contributors - 0.2.0-1

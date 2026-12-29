@@ -1305,6 +1305,8 @@ void setup_engine(QQmlApplicationEngine &engine, const rust::Vec<rust::String> &
     qmlRegisterType<LoafSyntaxHighlighter>("LoafEditor", 1, 0, "SyntaxHighlighter");
     qmlRegisterType<AnnotationCanvas>("LoafEditor", 1, 0, "AnnotationCanvas");
     engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+    // QMLTermWidget ships inside the install prefix beside the binary.
+    engine.addImportPath(QDir(QCoreApplication::applicationDirPath() + QStringLiteral("/../lib/loaf/qml")).absolutePath());
     for (const char *p : {"/usr/lib/x86_64-linux-gnu/qt6/qml", "/usr/lib/qt6/qml", "/usr/lib64/qt6/qml"}) {
         if (QDir(QString::fromLatin1(p)).exists()) {
             engine.addImportPath(QString::fromLatin1(p));

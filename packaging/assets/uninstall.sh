@@ -10,6 +10,8 @@ fi
 echo "Uninstalling Loaf from $PREFIX..."
 
 rm -f "$PREFIX/bin/loaf"
+rm -rf "$PREFIX/lib/loaf/qml"
+rmdir "$PREFIX/lib/loaf" 2>/dev/null || true
 rm -f "$PREFIX/share/applications/loaf.desktop"
 rm -f "$PREFIX/share/applications/loaf-editor.desktop"
 rm -f "$PREFIX/share/xdg-desktop-portal/portals/loaf.portal"

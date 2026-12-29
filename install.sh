@@ -320,6 +320,10 @@ install_from_tree() {
     mkdir -p "$PREFIX/bin" "$PREFIX/share/applications" "$PREFIX/share/icons/hicolor"
 
     install -m 755 "$tree/bin/loaf" "$PREFIX/bin/loaf"
+    if [ -d "$tree/lib/loaf/qml" ]; then
+        mkdir -p "$PREFIX/lib/loaf/qml"
+        cp -r "$tree/lib/loaf/qml/." "$PREFIX/lib/loaf/qml/"
+    fi
 
     if [ -f "$tree/share/applications/loaf.desktop" ]; then
         install -m 644 "$tree/share/applications/loaf.desktop" "$PREFIX/share/applications/loaf.desktop"
@@ -383,6 +387,8 @@ remove_native_package() {
 remove_tarball_files() {
     echo -e "${CYAN}[*] Removing Loaf files from $PREFIX...${RESET}"
     rm -f "$PREFIX/bin/loaf"
+    rm -rf "$PREFIX/lib/loaf/qml"
+    rmdir "$PREFIX/lib/loaf" 2>/dev/null || true
     rm -f "$PREFIX/share/applications/loaf.desktop"
     rm -f "$PREFIX/share/xdg-desktop-portal/portals/loaf.portal"
     rm -f "$PREFIX/share/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service"

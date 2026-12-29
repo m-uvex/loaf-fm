@@ -20,12 +20,15 @@ sha256sums=('SKIP')
 
 build() {
     cd "$pkgname-$pkgver"
+    bash packaging/build-qmltermwidget.sh
     cargo build --release --locked
 }
 
 package() {
     cd "$pkgname-$pkgver"
     install -Dm755 "target/release/loaf" "$pkgdir/usr/bin/loaf"
+    install -d "$pkgdir/usr/lib/loaf/qml"
+    cp -r "packaging/.qmltermwidget/QMLTermWidget" "$pkgdir/usr/lib/loaf/qml/"
     install -Dm644 "packaging/assets/loaf.desktop" "$pkgdir/usr/share/applications/loaf.desktop"
     install -Dm644 "packaging/assets/loaf-editor.desktop" "$pkgdir/usr/share/applications/loaf-editor.desktop"
     install -Dm644 "packaging/assets/loaf.portal" "$pkgdir/usr/share/xdg-desktop-portal/portals/loaf.portal"

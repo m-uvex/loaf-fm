@@ -82,7 +82,19 @@ The Loaf binary compiles Rust crates statically from crates.io. All direct and t
 
 ---
 
-## 4. External Runtime Utilities
+## 5. QMLTermWidget (Embedded Terminal)
+
+The optional embedded terminal (F4) uses [QMLTermWidget](https://github.com/Swordfish90/qmltermwidget) 2.0, a Qt Quick port of Konsole's terminal display.
+
+- Copyright (c) The QMLTermWidget contributors and the Konsole developers
+- License: GNU General Public License version 2 (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html)
+- Source: https://github.com/Swordfish90/qmltermwidget (commit `8913504fa2ebd220ebe7c680c32954e1b3c035c5`)
+
+Loaf's distribution packages build QMLTermWidget from that source, apply the patches in `packaging/qmltermwidget/patches/`, and install the resulting QML module under `lib/loaf/qml/QMLTermWidget`. The module is loaded at runtime only when the terminal panel is opened.
+
+---
+
+## 6. External Runtime Utilities
 
 Loaf integrates with several standard Linux command-line utilities if installed on the host system:
 - `7zip` / `p7zip`: archive browsing and extraction (LGPL / GPL with unRAR restriction)
