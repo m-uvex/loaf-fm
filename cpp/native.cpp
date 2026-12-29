@@ -1008,6 +1008,11 @@ protected:
             break;
         }
         case QEvent::Wheel: {
+            // Wheel input starts at the QQuickWindow with window coordinates.
+            // Item-level copies use item-local coordinates and belong to the
+            // item (the embedded terminal handles its own wheel scrolling).
+            if (!qobject_cast<QQuickWindow *>(watched))
+                break;
             auto *we = static_cast<QWheelEvent *>(event);
             if (we->modifiers() & Qt::ControlModifier) {
                 cancelAnimation();
@@ -1048,12 +1053,8 @@ protected:
                 cancelAnimation();
             }
 
-            auto *window = qobject_cast<QQuickWindow *>(watched);
-            if (!window) {
-                if (auto *item = qobject_cast<QQuickItem *>(watched))
-                    window = item->window();
-            }
-            if (window && window->contentItem()) {
+            auto *window = static_cast<QQuickWindow *>(watched);
+            if (window->contentItem()) {
                 QQuickItem *flickable = findScrollableAt(window->contentItem(), we->position());
                 if (flickable) {
                     int lines = m_native->systemScrollLines();
