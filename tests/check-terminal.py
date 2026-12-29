@@ -62,7 +62,7 @@ Timer { interval: 350; running: true; onTriggered: {
         else
             until(() => !shell.hasActiveProcess, "command finished");
         test.keyClick(Qt.Key_F4);
-        check(!terminalLoader.visible && !panel.typing, "hide");
+        check(!terminalLoader.open && !panel.typing, "hide");
         test.keyClick(Qt.Key_F4);
         check(panel === terminalLoader.item && panel.typing, "resume");
         shell.sendText("exit\r");
