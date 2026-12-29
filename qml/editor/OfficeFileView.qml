@@ -32,6 +32,18 @@ Item {
     Shortcut { enabled: root.active; sequence: StandardKey.ZoomOut; onActivated: view.zoomBy(0.8) }
     Shortcut { enabled: root.active; sequence: "Ctrl+0"; onActivated: view.zoomBy(1 / view.zoom) }
     HoverHandler { id: hover }
+    PinchHandler {
+        target: null
+        enabled: root.active && theme.gesturePinch === "zoom"
+        property real from: 1
+        onActiveChanged: if (active) from = view.zoom
+        onActiveScaleChanged: {
+            if (active) {
+                var point = root.mapToItem(view, centroid.position.x, centroid.position.y);
+                view.zoomBy(from * activeScale / view.zoom, point.x, point.y);
+            }
+        }
+    }
     Connections {
         target: nativeBridge
         enabled: root.active && hover.hovered

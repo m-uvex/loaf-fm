@@ -22,6 +22,10 @@ Item {
             view.item.load(file);
     }
     function save(force) { return view.item ? view.item.save(force) : true; }
+    function navigateWithAltArrow(direction) {
+        return view.item && view.item.navigateWithAltArrow
+            ? view.item.navigateWithAltArrow(direction) : false;
+    }
     // Throws away unsaved edits (reloads from disk).
     function discardChanges() { if (view.item && view.item.reload) view.item.reload(); }
     // F5. Slides start their show, as in other office apps. A file with
