@@ -595,6 +595,11 @@ QString LoafNative::terminalScheme(const QStringList &palette, const QColor &bac
     return name;
 }
 
+QRectF LoafNative::cursorRect(QQuickItem *item) const
+{
+    return item ? item->inputMethodQuery(Qt::ImCursorRectangle).toRectF() : QRectF();
+}
+
 QVariantMap LoafNative::terminalLaunch(const QString &shellPath, const QString &targetFile) const
 {
     if (isAdmin() || shellPath.isEmpty())

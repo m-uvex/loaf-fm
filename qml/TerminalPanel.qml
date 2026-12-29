@@ -150,10 +150,47 @@ Rectangle {
             Layout.fillHeight: true
             focus: true
             clip: true
+            blinkingCursor: true
             layer.enabled: theme.effectivePanelOpacity < 1
             layer.effect: ShaderEffect {
                 property color keyColor: theme.surfaceContainerLow
                 fragmentShader: "qrc:/loaf/shaders/terminal.frag.qsb"
+            }
+
+            // kitty's cursor trail: a tail that catches up with the cursor after it jumps.
+            Rectangle {
+                id: trail
+                property rect head
+                property real tailX: head.x
+                property real tailY: head.y
+                readonly property real dx: head.x - tailX
+                readonly property real dy: head.y - tailY
+                readonly property real length: Math.hypot(dx, dy)
+                readonly property real angle: Math.atan2(dy, dx)
+                Behavior on tailX { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                Behavior on tailY { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                visible: theme.animate && term.activeFocus && length > 1
+                width: length
+                height: Math.abs(Math.cos(angle)) * head.height + Math.abs(Math.sin(angle)) * head.width
+                x: tailX + head.width / 2
+                y: tailY + head.height / 2 - height / 2
+                transformOrigin: Item.Left
+                rotation: angle * 180 / Math.PI
+                radius: 2
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: "transparent" }
+                    GradientStop { position: 1; color: theme.primary }
+                }
+            }
+            Timer {
+                interval: 16
+                repeat: true
+                running: panel.visible && term.activeFocus && theme.animate
+                onTriggered: {
+                    const now = nativeBridge.cursorRect(term);
+                    if (now !== trail.head) trail.head = now;
+                }
             }
             // kitty sizes are in points.
             font: Qt.font({family: panel.style.fontFamily || theme.monoFontFamily || "Noto Sans Mono",
