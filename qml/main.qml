@@ -2505,6 +2505,10 @@ ApplicationWindow {
             shareDialogLoader.active = true;
             shareDialogLoader.item.showReady(shareId);
         }
+        onShare_links_changed: function(shareId) {
+            if (shareDialogLoader.item && shareDialogLoader.item.visible)
+                shareDialogLoader.item.refreshLinks(shareId);
+        }
         onShare_link_error: function(message) {
             var text = theme.resolveRustMessage(message);
             if (shareDialogLoader.item && shareDialogLoader.item.visible)
