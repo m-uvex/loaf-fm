@@ -7,7 +7,7 @@ import "components"
 Rectangle {
     id: panel
     radius: theme.radiusXl
-    color: theme.surfaceContainerLow
+    color: theme.backdropSurface(theme.surfaceContainerLow)
     border.color: term.activeFocus ? theme.primary : theme.outlineAlpha(theme.borderSubtle)
     readonly property string folder: window.engine.location_kind === "dir" ? window.engine.current_path : ""
     property string pending: ""
@@ -150,6 +150,11 @@ Rectangle {
             Layout.fillHeight: true
             focus: true
             clip: true
+            layer.enabled: theme.effectivePanelOpacity < 1
+            layer.effect: ShaderEffect {
+                property color keyColor: theme.surfaceContainerLow
+                fragmentShader: "qrc:/loaf/shaders/terminal.frag.qsb"
+            }
             // kitty sizes are in points.
             font: Qt.font({family: panel.style.fontFamily || theme.monoFontFamily || "Noto Sans Mono",
                            pixelSize: theme.fs(panel.style.fontSize ? Math.round(panel.style.fontSize * 4 / 3) : 13)})
