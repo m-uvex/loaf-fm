@@ -2160,7 +2160,7 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("newFolder"); enabled: !window.anyModalOpen; onActivated: window.startNewFolder() }
     Shortcut { sequence: theme.shortcutFor("toggleSplit"); onActivated: window.toggleSplit() }
 
-    // Two-finger gestures, set up under Settings > Shortcuts.
+    // Two-finger gestures, set up under Settings > Behavior.
     readonly property bool gesturesLive: !anyModalOpen && (activeView === "files" || activeView === "pc" || activeView === "device" || activeView === "file")
         && !(quickLook && quickLook.visible && quickLook.pointerInside)
     GestureRecognizer {

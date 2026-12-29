@@ -28,6 +28,7 @@ ColumnLayout {
     readonly property bool matchDrag: matches("left click drag action selection box pan scroll view rubberband marquee mouse")
     readonly property bool matchScrollStrength: matches("scroll scrolling speed strength wheel touchpad mouse sensitivity")
     readonly property bool matchRename: matches("click rename inline single click")
+    readonly property bool matchTrackpad: matches("trackpad touchpad gestures swipe pinch circle shake back forward tabs zoom icons reload parent hidden view switch reset")
     readonly property bool matchDrives: matches("show internal drives sidebar disks hard drive")
     readonly property bool matchSession: matches("session restore continue tabs remember last folder window startup start launch home this pc")
 
@@ -35,8 +36,33 @@ ColumnLayout {
     // Which of the three places is selected; a folder is any stored path.
     property string startPlace: theme.startupFolder === "" ? "home" : (theme.startupFolder === "pc://" ? "pc" : "folder")
 
+    readonly property var swipeOptions: [
+        { value: "history", label: qsTr("Back / Forward") },
+        { value: "tabs", label: qsTr("Switch tabs") },
+        { value: "off", label: qsTr("Off") }
+    ]
+    readonly property var pinchOptions: [
+        { value: "zoom", label: qsTr("Zoom") },
+        { value: "off", label: qsTr("Off") }
+    ]
+    readonly property var circleOptions: [
+        { value: "off", label: qsTr("Off") },
+        { value: "reload", label: qsTr("Reload") },
+        { value: "parent", label: qsTr("Parent folder") },
+        { value: "new_tab", label: qsTr("New tab") },
+        { value: "close_tab", label: qsTr("Close tab") },
+        { value: "hidden", label: qsTr("Show hidden files") },
+        { value: "view_toggle", label: qsTr("Switch view") }
+    ]
+    readonly property var shakeOptions: [
+        { value: "off", label: qsTr("Off") },
+        { value: "hidden", label: qsTr("Show hidden files") },
+        { value: "view_toggle", label: qsTr("Switch view") },
+        { value: "reload", label: qsTr("Reload") }
+    ]
+
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchOpenDirs ? 1 : 0) + (matchClickToOpen ? 1 : 0) + (matchArchives ? 1 : 0) + (matchQuickLook ? 1 : 0) + (matchNewWindow ? 1 : 0) + (matchDrag ? 1 : 0) + (matchScrollStrength ? 1 : 0) + (matchRename ? 1 : 0) + (matchSession ? 1 : 0) + (matchDrives ? 1 : 0))
+        ? ((matchOpenDirs ? 1 : 0) + (matchClickToOpen ? 1 : 0) + (matchArchives ? 1 : 0) + (matchQuickLook ? 1 : 0) + (matchNewWindow ? 1 : 0) + (matchDrag ? 1 : 0) + (matchScrollStrength ? 1 : 0) + (matchRename ? 1 : 0) + (matchTrackpad ? 1 : 0) + (matchSession ? 1 : 0) + (matchDrives ? 1 : 0))
         : 0
 
     Layout.fillWidth: true
@@ -227,6 +253,107 @@ ColumnLayout {
             LoafSwitch {
                 checked: theme.clickToRename
                 onToggled: function(c) { theme.clickToRename = c; }
+            }
+        }
+    }
+
+    // Trackpad: two-finger gestures
+    SettingCard {
+        visible: root.matchTrackpad
+        title: qsTr("Trackpad")
+        subtitle: qsTr("Two-finger gestures on a touchpad")
+        icon: "hand"
+
+        SettingRow {
+            icon: "arrows-left-right"
+            title: qsTr("Swipe left or right")
+            subtitle: qsTr("Two fingers, sideways")
+
+            LoafSelect {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 200 : 300
+                accessibleName: qsTr("Swipe left or right")
+                options: root.swipeOptions
+                value: theme.gestureSwipe
+                onSelected: function(v) { theme.gestureSwipe = v; }
+            }
+        }
+
+        SettingDivider { }
+
+        SettingRow {
+            icon: "magnifying-glass"
+            title: qsTr("Pinch")
+            subtitle: qsTr("Two fingers, together or apart")
+
+            LoafSelect {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 200 : 300
+                accessibleName: qsTr("Pinch")
+                options: root.pinchOptions
+                value: theme.gesturePinch
+                onSelected: function(v) { theme.gesturePinch = v; }
+            }
+        }
+
+        SettingDivider { }
+
+        SettingRow {
+            icon: "arrows-clockwise"
+            title: qsTr("Circle clockwise")
+            subtitle: qsTr("Draw a circle with two fingers")
+
+            LoafSelect {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 200 : 300
+                accessibleName: qsTr("Circle clockwise")
+                options: root.circleOptions
+                value: theme.gestureCircle
+                onSelected: function(v) { theme.gestureCircle = v; }
+            }
+        }
+
+        SettingDivider { }
+
+        SettingRow {
+            icon: "arrows-counter-clockwise"
+            title: qsTr("Circle counterclockwise")
+            subtitle: qsTr("Draw a circle the other way")
+
+            LoafSelect {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 200 : 300
+                accessibleName: qsTr("Circle counterclockwise")
+                options: root.circleOptions
+                value: theme.gestureCircleBack
+                onSelected: function(v) { theme.gestureCircleBack = v; }
+            }
+        }
+
+        SettingDivider { }
+
+        SettingRow {
+            icon: "vibrate"
+            title: qsTr("Shake left and right")
+            subtitle: qsTr("Two fingers, quickly side to side")
+
+            LoafSelect {
+                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 200 : 300
+                accessibleName: qsTr("Shake left and right")
+                options: root.shakeOptions
+                value: theme.gestureShake
+                onSelected: function(v) { theme.gestureShake = v; }
+            }
+        }
+
+        SettingDivider { }
+
+        SettingRow {
+            icon: "arrow-counter-clockwise"
+            title: qsTr("Reset gestures")
+            subtitle: qsTr("Restore every trackpad gesture to its default action")
+
+            LoafButton {
+                text: qsTr("Reset Defaults")
+                icon: "arrow-counter-clockwise"
+                variant: "tonal"
+                onClicked: theme.resetGestureSettings()
             }
         }
     }

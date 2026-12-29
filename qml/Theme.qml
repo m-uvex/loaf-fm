@@ -350,6 +350,14 @@ Item {
         keybindings = ({});
     }
 
+    function resetGestureSettings() {
+        gestureSwipe = "history";
+        gestureCircle = "reload";
+        gestureCircleBack = "parent";
+        gestureShake = "hidden";
+        gesturePinch = "zoom";
+    }
+
     function keyEventToSequence(event) {
         var k = event.key;
         if (k === Qt.Key_Control || k === Qt.Key_Shift || k === Qt.Key_Alt || k === Qt.Key_Meta || k === Qt.Key_AltGr)
