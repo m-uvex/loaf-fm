@@ -73,7 +73,7 @@ FocusScope {
 
     PinchHandler {
         target: null
-        enabled: theme.gesturePinch === "zoom"
+        enabled: !root.compact && theme.gesturePinch === "zoom"
         property real from: 1
         onActiveChanged: if (active) from = root.textScale
         onActiveScaleChanged: {

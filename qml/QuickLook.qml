@@ -1200,7 +1200,7 @@ LoafPopup {
         HoverHandler { id: zoomHover }
         PinchHandler {
             target: null
-            enabled: quickLook.zoomable
+            enabled: quickLook.visible && quickLook.zoomable && theme.gesturePinch === "zoom"
             property real last: 1
             onActiveChanged: last = 1
             onActiveScaleChanged: if (active) { quickLook.zoomBy(activeScale / last); last = activeScale; }
