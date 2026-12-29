@@ -117,7 +117,7 @@ fn compile_translations() -> Option<PathBuf> {
 
 fn main() {
     // Channel and commit shown in About and used by the in-app updater.
-    // The nightly workflow sets LOAF_CHANNEL=nightly; everything else is stable.
+    // Nightly release and source-package builds set LOAF_CHANNEL=nightly.
     println!("cargo:rerun-if-env-changed=LOAF_CHANNEL");
     println!("cargo:rerun-if-env-changed=LOAF_BUILD_COMMIT");
     println!("cargo:rerun-if-changed=.git/HEAD");
@@ -163,6 +163,7 @@ fn main() {
             .qml_file("qml/LocalSendDialog.qml")
             .qml_file("qml/SyncthingDialog.qml")
             .qml_file("qml/UpdateNotesDialog.qml")
+            .qml_file("qml/UpdateAvailableDialog.qml")
             .qml_file("qml/OperationsPanel.qml")
             .qml_file("qml/OperationCard.qml")
             .qml_file("qml/NotificationsPopup.qml")

@@ -117,11 +117,18 @@ fi
 export LDAI_RUNTIME_FILE="$APPIMAGE_RUNTIME"
 export QML_SOURCES_PATHS="$DIR/qml"
 export LDA_NO_COPY_COPYRIGHT_FILES=1
+if [ -z "${QMAKE:-}" ] && command -v qmake6 >/dev/null 2>&1; then
+    QMAKE="$(command -v qmake6)"
+    export QMAKE
+fi
+# linuxdeploy's bundled strip cannot handle RELR sections from some distros.
+export NO_STRIP=1
 
 OUTPUT_NAME="Loaf-v${VERSION}-${BINARY_ARCH}.AppImage"
 
 echo "Running linuxdeploy to bundle Qt6 libraries and generate AppImage..."
-"$LINUXDEPLOY" --appimage-extract-and-run \
+PATH="/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/sbin:/bin" \
+    "$LINUXDEPLOY" --appimage-extract-and-run \
     --appdir "$APPDIR" \
     -e "$BIN" \
     -d "$APPDIR/loaf.desktop" \
@@ -136,4 +143,4 @@ elif [ -f "Loaf-${BINARY_ARCH}.AppImage" ]; then
 fi
 
 echo "AppImage created at $DIST/$OUTPUT_NAME"
-(cd "$DIST" && sha256sum "$OUTPUT_NAME" >> SHA256SUMS 2>/dev/null || true)
+(cd "$DIST" && sha256sum "$OUTPUT_NAME")
