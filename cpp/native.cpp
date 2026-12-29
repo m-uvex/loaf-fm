@@ -556,6 +556,45 @@ QString LoafNative::terminalTarget(const QString &path) const
     return target;
 }
 
+QString LoafNative::terminalScheme(const QStringList &palette, const QColor &background,
+                                   const QColor &foreground) const
+{
+    auto *dir = terminalTempDir();
+    if (!dir || palette.size() != 16)
+        return {};
+    QByteArray text;
+    const auto add = [&text](const QString &section, const QColor &color) {
+        for (const char *suffix : {"", "Intense", "Faint"})
+            text += QStringLiteral("[%1%2]\nColor=%3,%4,%5\n\n")
+                        .arg(section, QLatin1String(suffix))
+                        .arg(color.red())
+                        .arg(color.green())
+                        .arg(color.blue())
+                        .toUtf8();
+    };
+    add(QStringLiteral("Background"), background);
+    add(QStringLiteral("Foreground"), foreground);
+    for (int i = 0; i < 8; ++i) {
+        const QString section = QStringLiteral("Color%1").arg(i);
+        const QColor normal(palette.at(i));
+        const QColor intense(palette.at(i + 8));
+        for (const auto &[suffix, color] : {std::pair{"", normal}, {"Intense", intense}, {"Faint", normal}})
+            text += QStringLiteral("[%1%2]\nColor=%3,%4,%5\n\n")
+                        .arg(section, QLatin1String(suffix))
+                        .arg(color.red())
+                        .arg(color.green())
+                        .arg(color.blue())
+                        .toUtf8();
+    }
+    // The widget caches schemes by name, so a new palette needs a new one.
+    const QString name = QStringLiteral("loaf-%1").arg(qHash(text), 0, 16);
+    text += "[General]\nDescription=" + name.toUtf8() + "\nOpacity=1\n";
+    if (!writePrivateFile(dir->filePath(name + QStringLiteral(".colorscheme")), text))
+        return {};
+    qputenv("COLORSCHEMES_DIR", QFile::encodeName(dir->path()));
+    return name;
+}
+
 QVariantMap LoafNative::terminalLaunch(const QString &shellPath, const QString &targetFile) const
 {
     if (isAdmin() || shellPath.isEmpty())

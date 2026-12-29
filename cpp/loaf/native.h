@@ -4,6 +4,7 @@
 
 #include <QDBusAbstractAdaptor>
 #include <QObject>
+#include <QColor>
 #include <QStringList>
 #include <QVariantMap>
 #include <QWindow>
@@ -83,6 +84,9 @@ public:
     Q_INVOKABLE bool fileExists(const QString &path) const;
     Q_INVOKABLE QString canonicalPath(const QString &path) const;
     Q_INVOKABLE QString terminalTarget(const QString &path) const;
+    // Writes a colour scheme for the terminal widget and returns its name.
+    Q_INVOKABLE QString terminalScheme(const QStringList &palette, const QColor &background,
+                                       const QColor &foreground) const;
     Q_INVOKABLE QVariantMap terminalLaunch(const QString &shellPath, const QString &targetFile) const;
     Q_INVOKABLE bool isDirectory(const QString &path) const;
     Q_INVOKABLE bool isWritable(const QString &path) const;

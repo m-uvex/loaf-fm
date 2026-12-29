@@ -19,7 +19,11 @@ Rectangle {
     readonly property alias session: shell
     readonly property alias typing: term.activeFocus
 
+    readonly property var style: JSON.parse(core.terminal_style())
     function applyColors() {
+        const scheme = theme.isDark
+            ? nativeBridge.terminalScheme(style.colors, theme.surfaceContainerLow, theme.textMain) : "";
+        term.colorScheme = scheme || (theme.isDark ? "BreezeModified" : "BlackOnWhite");
         term.setBackgroundColor(theme.surfaceContainerLow);
         term.setForegroundColor(theme.textMain);
     }
@@ -94,28 +98,37 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 8
-        spacing: 4
+        anchors.margins: 14
+        spacing: 8
         RowLayout {
             Layout.fillWidth: true
-            Layout.leftMargin: 8
             spacing: 8
-            LoafIcon { name: "terminal-window"; size: 18; color: theme.primary }
-            Text {
-                text: qsTr("Terminal")
-                font.family: theme.fontFamily
-                font.pixelSize: theme.fs(13)
-                font.weight: Font.DemiBold
-                color: theme.textMain
-            }
             Text {
                 Layout.fillWidth: true
-                text: panel.cwd || panel.pending
+                text: (panel.cwd || panel.pending).split("/").pop() || "/"
                 textFormat: Text.PlainText
-                font.family: theme.monoFont
-                font.pixelSize: theme.fs(12)
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fs(17)
+                font.bold: true
                 elide: Text.ElideMiddle
-                color: theme.textMuted
+                color: theme.textMain
+            }
+            Rectangle {
+                visible: panel.shellName !== ""
+                Layout.preferredHeight: 28
+                Layout.preferredWidth: shellLabel.implicitWidth + 18
+                radius: theme.pillRadius(width, height)
+                color: theme.surfaceContainerHigh
+                Text {
+                    id: shellLabel
+                    anchors.centerIn: parent
+                    text: panel.shellName
+                    textFormat: Text.PlainText
+                    color: theme.textMuted
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fs(11)
+                    font.bold: true
+                }
             }
             LoafButton {
                 icon: "minus"
@@ -137,8 +150,9 @@ Rectangle {
             Layout.fillHeight: true
             focus: true
             clip: true
-            font: Qt.font({family: theme.monoFontFamily || "Noto Sans Mono", pixelSize: theme.fs(13)})
-            colorScheme: theme.isDark ? "BreezeModified" : "BlackOnWhite"
+            // kitty sizes are in points.
+            font: Qt.font({family: panel.style.fontFamily || theme.monoFontFamily || "Noto Sans Mono",
+                           pixelSize: theme.fs(panel.style.fontSize ? Math.round(panel.style.fontSize * 4 / 3) : 13)})
             session: QMLTermSession {
                 id: shell
                 onFinished: if (panel.started) Qt.callLater(window.closeTerminal)
