@@ -1,6 +1,8 @@
 #include "loaf/sharetray.h"
 
+#include <QBuffer>
 #include <QClipboard>
+#include <QColor>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDBusConnection>
@@ -8,10 +10,15 @@
 #include <QDBusInterface>
 #include <QDBusMetaType>
 #include <QDBusReply>
+#include <QFont>
+#include <QFontDatabase>
 #include <QGuiApplication>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPainter>
+#include <QPalette>
 #include <QPointer>
 #include <QProcess>
 #include <QStandardPaths>
@@ -79,15 +86,59 @@ QString copyLabelFor(const QString &kind, const QString &label)
     return ShareTray::tr("Copy %1").arg(name);
 }
 
+// Phosphor icon names, rendered from the bundled font. The tray host only
+// reads icon-data, not a font, so each icon is drawn once into a PNG.
 QString linkIconFor(const QString &kind)
 {
     if (kind == QLatin1String("internet"))
-        return QStringLiteral("web-browser");
+        return QStringLiteral("globe");
     if (kind == QLatin1String("lan"))
-        return QStringLiteral("network-wired");
+        return QStringLiteral("network");
     if (kind == QLatin1String("public"))
-        return QStringLiteral("network-transmit-receive");
-    return QStringLiteral("network-vpn");
+        return QStringLiteral("arrows-left-right");
+    return QStringLiteral("lock");
+}
+
+QString phosphorFamily()
+{
+    static QString family;
+    if (family.isEmpty()) {
+        const int id = QFontDatabase::addApplicationFont(QStringLiteral(":/loaf/fonts/Phosphor.ttf"));
+        const QStringList families = QFontDatabase::applicationFontFamilies(id);
+        if (!families.isEmpty())
+            family = families.first();
+    }
+    return family;
+}
+
+QByteArray phosphorPng(const QString &name)
+{
+    const QColor color = QGuiApplication::palette().color(QPalette::WindowText);
+    const QString key = name + QLatin1Char(':') + color.name();
+    static QHash<QString, QByteArray> cache;
+    const auto cached = cache.constFind(key);
+    if (cached != cache.constEnd())
+        return *cached;
+
+    QByteArray png;
+    const QString family = phosphorFamily();
+    if (!family.isEmpty()) {
+        constexpr int size = 32;
+        QImage image(size, size, QImage::Format_ARGB32);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        QFont font(family);
+        font.setPixelSize(24);
+        painter.setFont(font);
+        painter.setPen(color);
+        painter.drawText(image.rect(), Qt::AlignCenter, name);
+        painter.end();
+        QBuffer buffer(&png);
+        buffer.open(QIODevice::WriteOnly);
+        image.save(&buffer, "PNG");
+    }
+    cache.insert(key, png);
+    return png;
 }
 
 QString timeLeft(qint64 expiresAt)
@@ -109,10 +160,12 @@ QVariantMap labelItem(const QString &label)
     return {{QStringLiteral("label"), label}};
 }
 
-QVariantMap actionItem(const QString &label, const QString &icon)
+QVariantMap actionItem(const QString &label, const QString &phosphorName)
 {
     QVariantMap props = labelItem(label);
-    props.insert(QStringLiteral("icon-name"), icon);
+    const QByteArray png = phosphorPng(phosphorName);
+    if (!png.isEmpty())
+        props.insert(QStringLiteral("icon-data"), png);
     return props;
 }
 
@@ -460,7 +513,9 @@ void ShareTray::rebuildMenu()
         entry.props = labelItem(left.isEmpty() ? link.name
                                                : tr("%1 · %2").arg(link.name, left));
         entry.props.insert(QStringLiteral("children-display"), QStringLiteral("submenu"));
-        entry.props.insert(QStringLiteral("icon-name"), QStringLiteral("emblem-shared"));
+        const QByteArray sharePng = phosphorPng(QStringLiteral("share-network"));
+        if (!sharePng.isEmpty())
+            entry.props.insert(QStringLiteral("icon-data"), sharePng);
 
         auto addChild = [&](const Item &item) {
             if (nextId >= base + kIdsPerShare)
@@ -489,8 +544,8 @@ void ShareTray::rebuildMenu()
             Item status;
             status.props = actionItem(loading ? tr("Internet link opening…")
                                               : tr("Internet link unavailable"),
-                                      loading ? QStringLiteral("network-transmit-receive")
-                                              : QStringLiteral("dialog-warning"));
+                                      loading ? QStringLiteral("arrow-clockwise")
+                                              : QStringLiteral("warning"));
             status.props.insert(QStringLiteral("enabled"), false);
             addChild(status);
         }
@@ -511,13 +566,13 @@ void ShareTray::rebuildMenu()
         addChild(sep);
 
         Item qr;
-        qr.props = actionItem(tr("Show QR code"), QStringLiteral("view-barcode"));
+        qr.props = actionItem(tr("Show QR code"), QStringLiteral("qr-code"));
         qr.action = QStringLiteral("qr");
         qr.linkId = link.id;
         addChild(qr);
 
         Item stop;
-        stop.props = actionItem(tr("Stop sharing"), QStringLiteral("process-stop"));
+        stop.props = actionItem(tr("Stop sharing"), QStringLiteral("stop-circle"));
         stop.action = QStringLiteral("stop");
         stop.linkId = link.id;
         addChild(stop);
@@ -532,14 +587,14 @@ void ShareTray::rebuildMenu()
     root.children.append(2);
 
     Item open;
-    open.props = actionItem(tr("Open Loaf"), QStringLiteral("window-new"));
+    open.props = actionItem(tr("Open Loaf"), QStringLiteral("app-window"));
     open.action = QStringLiteral("open");
     m_items.insert(kOpenId, open);
     root.children.append(kOpenId);
 
     Item stopAll;
     stopAll.props = actionItem(m_links.size() == 1 ? tr("Stop sharing") : tr("Stop all links"),
-                               QStringLiteral("process-stop"));
+                               QStringLiteral("stop-circle"));
     stopAll.action = QStringLiteral("stop-all");
     m_items.insert(kStopAllId, stopAll);
     root.children.append(kStopAllId);
