@@ -33,17 +33,36 @@ ColumnLayout {
     readonly property bool matchSidebar: matches(qsTr("sidebar customize places bookmarks tabs folders drives network trash navigation order hide"))
     readonly property bool matchMenus: matches(qsTr("context menu menus right click preset full minimal keyboard custom buttons entries submenu reorder drag hide show"))
 
-    readonly property var paletteOptions: [
-        { id: "wallpaper", label: qsTr("Wallpaper") },
-        { id: "lavender", label: qsTr("Loaf Violet") },
-        { id: "amber", label: qsTr("Loaf Amber") },
-        { id: "catppuccin", label: qsTr("Catppuccin") },
-        { id: "nord", label: qsTr("Nord") },
-        { id: "tokyonight", label: qsTr("Tokyo Night") },
-        { id: "gruvbox", label: qsTr("Gruvbox") },
-        { id: "rosepine", label: qsTr("Rosé Pine") },
-        { id: "custom", label: qsTr("Custom") }
-    ]
+    // Translated names of the built-ins; a user's file shows its own.
+    readonly property var builtinPaletteNames: ({
+        "lavender": qsTr("Loaf Violet"),
+        "amber": qsTr("Loaf Amber"),
+        "catppuccin": qsTr("Catppuccin"),
+        "nord": qsTr("Nord"),
+        "tokyonight": qsTr("Tokyo Night"),
+        "gruvbox": qsTr("Gruvbox"),
+        "rosepine": qsTr("Rosé Pine")
+    })
+    readonly property var paletteOptions: {
+        var options = [{ id: "wallpaper", label: qsTr("Wallpaper") }];
+        var files = theme.paletteCatalog.palettes;
+        for (var i = 0; i < files.length; ++i) {
+            var file = files[i];
+            if (!theme.paletteFits(file.id, theme.isDark))
+                continue;
+            options.push({ id: file.id, label: file.builtin && !file.shadows && builtinPaletteNames[file.id]
+                ? builtinPaletteNames[file.id] : file.name });
+        }
+        options.push({ id: "custom", label: qsTr("Custom") });
+        return options;
+    }
+    readonly property string selectedPaletteName: {
+        var entry = theme.paletteEntry(theme.accentName);
+        if (entry)
+            return entry.builtin && !entry.shadows && builtinPaletteNames[entry.id]
+                ? builtinPaletteNames[entry.id] : entry.name;
+        return theme.accentName === "custom" ? qsTr("Custom") : qsTr("Wallpaper");
+    }
 
     readonly property bool matchFileTypeIcons: matches("file type icons thumbnail images videos documents folders audio archives code text fonts applications")
 
@@ -160,22 +179,17 @@ ColumnLayout {
             visible: root.matchPalette
             icon: "paint-brush"
             title: qsTr("Accent palette")
-            subtitle: {
-                for (var i = 0; i < root.paletteOptions.length; ++i)
-                    if (root.paletteOptions[i].id === theme.accentName) return root.paletteOptions[i].label;
-                return "";
-            }
+            subtitle: theme.shownPalette === theme.accentName ? root.selectedPaletteName
+                : qsTr("%1 has no colours for this mode, showing the wallpaper palette").arg(root.selectedPaletteName)
 
             Flow {
                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                 Layout.maximumWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 5 * 40 : 9 * 40
                 Layout.preferredWidth: Layout.maximumWidth
                 spacing: 8
-                layoutDirection: Qt.RightToLeft
 
                 Repeater {
-                    // Reversed so the right-to-left flow reads left to right.
-                    model: root.paletteOptions.slice().reverse()
+                    model: root.paletteOptions
 
                     delegate: Item {
                         id: palSwatch
@@ -245,6 +259,11 @@ ColumnLayout {
                     }
                 }
             }
+        }
+
+        PaletteFiles {
+            visible: root.matchPalette
+            selectedName: root.selectedPaletteName
         }
 
         SettingDivider { visible: paletteRow.visible && (wallpaperSourceRow.visible || customAccentRow.visible) }

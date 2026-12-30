@@ -286,11 +286,11 @@ Item {
             readonly property string kind: root.block.kind
             readonly property var look: {
                 if (/^(warning|attention)$/.test(kind))
-                    return { icon: "warning", shape: MaterialShape.Triangle, bg: theme.isDark ? "#4a3b12" : "#f8e8bd", fg: theme.isDark ? "#f3d27a" : "#6b4e00" };
+                    return { icon: "warning", shape: MaterialShape.Triangle, bg: theme.tertiaryContainer, fg: theme.textMain };
                 if (/^(caution|danger|error|bug|failure|fail)$/.test(kind))
                     return { icon: kind === "bug" ? "bug" : "warning-octagon", shape: MaterialShape.SoftBurst, bg: theme.dangerContainer, fg: theme.danger };
                 if (/^(tip|hint|success|check|done)$/.test(kind))
-                    return { icon: /tip|hint/.test(kind) ? "lightbulb" : "check-circle", shape: MaterialShape.Sunny, bg: theme.isDark ? "#1f4030" : "#d3efdd", fg: theme.isDark ? "#8fd9ae" : "#14603a" };
+                    return { icon: /tip|hint/.test(kind) ? "lightbulb" : "check-circle", shape: MaterialShape.Sunny, bg: theme.primaryContainer, fg: theme.primaryContainerFg };
                 if (/^(question|help|faq)$/.test(kind))
                     return { icon: "question", shape: MaterialShape.Cookie9Sided, bg: theme.secondaryContainer, fg: theme.secondaryContainerFg };
                 if (kind === "important")

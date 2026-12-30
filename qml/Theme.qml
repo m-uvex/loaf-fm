@@ -40,7 +40,8 @@ Item {
             return color;
         return Qt.rgba(color.r, color.g, color.b, effectivePanelOpacity);
     }
-    property string accentName: "wallpaper" // "wallpaper", "lavender", "amber", "catppuccin", "nord", "tokyonight", "gruvbox", "rosepine", "custom"
+    // "wallpaper", "custom" or the id of a .loaf palette.
+    property string accentName: "wallpaper"
     property string customAccentColor: "#8b5cf6"
     // Which wallpaper palette source to extract colors from when accentName is "wallpaper".
     // "auto" uses the first detected generated palette or KDE accent source.
@@ -768,6 +769,10 @@ Item {
             darkTextMuted: wp("on_surface_variant", "#cac6c1", true, d),
             darkOutline: wp("outline", "#92908a", true, d),
             darkOutlineVariant: wp("outline_variant", "#484742", true, d),
+            darkError: wp("error", "#e8a191", true, d),
+            darkOnError: wp("on_error", "#690005", true, d),
+            darkErrorContainer: wp("error_container", "#4d211a", true, d),
+            darkOnErrorContainer: wp("on_error_container", "#ffdad6", true, d),
 
             lightBg: wp("background", "#fcf8f4", false, d),
             lightSurfaceLowest: wp("surface_container_lowest", "#ffffff", false, d),
@@ -785,273 +790,85 @@ Item {
             lightTextMain: wp("on_surface", "#1d1c16", false, d),
             lightTextMuted: wp("on_surface_variant", "#525048", false, d),
             lightOutline: wp("outline", "#7a7770", false, d),
-            lightOutlineVariant: wp("outline_variant", "#cbc7be", false, d)
+            lightOutlineVariant: wp("outline_variant", "#cbc7be", false, d),
+            lightError: wp("error", "#a33d2a", false, d),
+            lightOnError: wp("on_error", "#ffffff", false, d),
+            lightErrorContainer: wp("error_container", "#f5ded6", false, d),
+            lightOnErrorContainer: wp("on_error_container", "#410e0b", false, d)
         };
     }
 
-    readonly property var palettes: ({
-        "wallpaper": paletteFrom(wallpaperData),
-        "custom": paletteFrom(customPaletteData),
-        "lavender": {
-            darkBg: "#121214",
-            darkSurfaceLowest: "#0d0e0f",
-            darkSurfaceLow: "#18181b",
-            darkSurface: "#1f1f23",
-            darkSurfaceHigh: "#29292f",
-            darkSurfaceHighest: "#35343c",
-            darkPrimary: "#d0bcff",
-            darkFg: "#381e72",
-            darkContainer: "#4f378b",
-            darkContainerFg: "#eaddff",
-            darkSecondaryContainer: "#4a4458",
-            darkSecondaryContainerFg: "#eaddff",
-            darkTertiaryContainer: "#633b48",
-            darkTextMain: "#e6e6e8",
-            darkTextMuted: "#b2adb9",
-            darkOutline: "#938f99",
-            darkOutlineVariant: "#49454f",
-
-            lightBg: "#faf8fc",
-            lightSurfaceLowest: "#ffffff",
-            lightSurfaceLow: "#f4eef7",
-            lightSurface: "#eee8f1",
-            lightSurfaceHigh: "#e8e2eb",
-            lightSurfaceHighest: "#e2dce5",
-            lightPrimary: "#65558f",
-            lightFg: "#ffffff",
-            lightContainer: "#eaddff",
-            lightContainerFg: "#210f47",
-            lightSecondaryContainer: "#e8def8",
-            lightSecondaryContainerFg: "#1d192b",
-            lightTertiaryContainer: "#ffd8e4",
-            lightTextMain: "#1d1b20",
-            lightTextMuted: "#5e5765",
-            lightOutline: "#79747e",
-            lightOutlineVariant: "#cac4d0"
-        },
-        "amber": {
-            darkBg: "#131315",
-            darkSurfaceLowest: "#0d0e0f",
-            darkSurfaceLow: "#19181a",
-            darkSurface: "#212023",
-            darkSurfaceHigh: "#2c2a2f",
-            darkSurfaceHighest: "#38363c",
-            darkPrimary: "#f5bd6d",
-            darkFg: "#432c00",
-            darkContainer: "#5e4100",
-            darkContainerFg: "#ffdea7",
-            darkSecondaryContainer: "#443a29",
-            darkSecondaryContainerFg: "#ffdea7",
-            darkTertiaryContainer: "#52361c",
-            darkTextMain: "#f5ede4",
-            darkTextMuted: "#cbbfae",
-            darkOutline: "#958978",
-            darkOutlineVariant: "#484136",
-
-            lightBg: "#fdf8f4",
-            lightSurfaceLowest: "#ffffff",
-            lightSurfaceLow: "#f7efe7",
-            lightSurface: "#ede4db",
-            lightSurfaceHigh: "#e2d8cd",
-            lightSurfaceHighest: "#d6cbc0",
-            lightPrimary: "#825500",
-            lightFg: "#ffffff",
-            lightContainer: "#ffdea7",
-            lightContainerFg: "#2a1800",
-            lightSecondaryContainer: "#f0dfc8",
-            lightSecondaryContainerFg: "#2f1e00",
-            lightTertiaryContainer: "#ffdcc1",
-            lightTextMain: "#221b14",
-            lightTextMuted: "#544b3f",
-            lightOutline: "#867b6e",
-            lightOutlineVariant: "#c4b7a7"
-        },
-        "catppuccin": {
-            darkBg: "#1e1e2e",
-            darkSurfaceLowest: "#11111b",
-            darkSurfaceLow: "#181825",
-            darkSurface: "#24253a",
-            darkSurfaceHigh: "#313244",
-            darkSurfaceHighest: "#45475a",
-            darkPrimary: "#cba6f7",
-            darkFg: "#11111b",
-            darkContainer: "#45475a",
-            darkContainerFg: "#cdd6f4",
-            darkSecondaryContainer: "#313244",
-            darkSecondaryContainerFg: "#89b4fa",
-            darkTertiaryContainer: "#453347",
-            darkTextMain: "#cdd6f4",
-            darkTextMuted: "#a6adc8",
-            darkOutline: "#7f849c",
-            darkOutlineVariant: "#45475a",
-
-            lightBg: "#eff1f5",
-            lightSurfaceLowest: "#ffffff",
-            lightSurfaceLow: "#f5f6f8",
-            lightSurface: "#e6e9ef",
-            lightSurfaceHigh: "#dce0e8",
-            lightSurfaceHighest: "#ccd0da",
-            lightPrimary: "#8839ef",
-            lightFg: "#ffffff",
-            lightContainer: "#dce0e8",
-            lightContainerFg: "#5c1db6",
-            lightSecondaryContainer: "#ccd0da",
-            lightSecondaryContainerFg: "#0c4ecf",
-            lightTertiaryContainer: "#e8c0cc",
-            lightTextMain: "#4c4f69",
-            lightTextMuted: "#5c5f77",
-            lightOutline: "#8c8fa1",
-            lightOutlineVariant: "#bcc0cc"
-        },
-        "nord": {
-            darkBg: "#2e3440",
-            darkSurfaceLowest: "#1e222a",
-            darkSurfaceLow: "#242933",
-            darkSurface: "#353c4a",
-            darkSurfaceHigh: "#3b4252",
-            darkSurfaceHighest: "#434c5e",
-            darkPrimary: "#88c0d0",
-            darkFg: "#1f232a",
-            darkContainer: "#434c5e",
-            darkContainerFg: "#eceff4",
-            darkSecondaryContainer: "#3b4252",
-            darkSecondaryContainerFg: "#8fbcbb",
-            darkTertiaryContainer: "#4c3a42",
-            darkTextMain: "#eceff4",
-            darkTextMuted: "#abb5c7",
-            darkOutline: "#616e88",
-            darkOutlineVariant: "#434c5e",
-
-            lightBg: "#eceff4",
-            lightSurfaceLowest: "#ffffff",
-            lightSurfaceLow: "#f4f6f9",
-            lightSurface: "#e5e9f0",
-            lightSurfaceHigh: "#d8dee9",
-            lightSurfaceHighest: "#cbd3df",
-            lightPrimary: "#3b608a",
-            lightFg: "#ffffff",
-            lightContainer: "#d8dee9",
-            lightContainerFg: "#2e3440",
-            lightSecondaryContainer: "#ccd5e2",
-            lightSecondaryContainerFg: "#234167",
-            lightTertiaryContainer: "#dfc5c5",
-            lightTextMain: "#2e3440",
-            lightTextMuted: "#434c5e",
-            lightOutline: "#6b778f",
-            lightOutlineVariant: "#c2cbda"
-        },
-        "tokyonight": {
-            darkBg: "#1a1b26",
-            darkSurfaceLowest: "#13141c",
-            darkSurfaceLow: "#16161e",
-            darkSurface: "#1f2335",
-            darkSurfaceHigh: "#24283b",
-            darkSurfaceHighest: "#292e42",
-            darkPrimary: "#7aa2f7",
-            darkFg: "#15161e",
-            darkContainer: "#292e42",
-            darkContainerFg: "#c0caf5",
-            darkSecondaryContainer: "#232c45",
-            darkSecondaryContainerFg: "#7dcfff",
-            darkTertiaryContainer: "#4a2c3d",
-            darkTextMain: "#c0caf5",
-            darkTextMuted: "#8994bd",
-            darkOutline: "#565f89",
-            darkOutlineVariant: "#343b58",
-
-            lightBg: "#e6e7ed",
-            lightSurfaceLowest: "#ffffff",
-            lightSurfaceLow: "#edeef3",
-            lightSurface: "#dfe0e8",
-            lightSurfaceHigh: "#d1d3de",
-            lightSurfaceHighest: "#c4c6d3",
-            lightPrimary: "#34548a",
-            lightFg: "#ffffff",
-            lightContainer: "#d1d3de",
-            lightContainerFg: "#1a1b26",
-            lightSecondaryContainer: "#c4cae0",
-            lightSecondaryContainerFg: "#192e59",
-            lightTertiaryContainer: "#dbb8c3",
-            lightTextMain: "#2e3347",
-            lightTextMuted: "#4e546e",
-            lightOutline: "#6d738f",
-            lightOutlineVariant: "#b6b9cb"
-        },
-        "gruvbox": {
-            darkBg: "#282828",
-            darkSurfaceLowest: "#1d2021",
-            darkSurfaceLow: "#222425",
-            darkSurface: "#32302f",
-            darkSurfaceHigh: "#3c3836",
-            darkSurfaceHighest: "#504945",
-            darkPrimary: "#fabd2f",
-            darkFg: "#1d2021",
-            darkContainer: "#504945",
-            darkContainerFg: "#fabd2f",
-            darkSecondaryContainer: "#3e3832",
-            darkSecondaryContainerFg: "#fadb7f",
-            darkTertiaryContainer: "#4c2c2a",
-            darkTextMain: "#ebdbb2",
-            darkTextMuted: "#bdae93",
-            darkOutline: "#7c6f64",
-            darkOutlineVariant: "#48433f",
-
-            lightBg: "#fbf1c7",
-            lightSurfaceLowest: "#ffffff",
-            lightSurfaceLow: "#f6ebc1",
-            lightSurface: "#ebdbb2",
-            lightSurfaceHigh: "#d5c4a1",
-            lightSurfaceHighest: "#bdae93",
-            lightPrimary: "#af3a03",
-            lightFg: "#ffffff",
-            lightContainer: "#d5c4a1",
-            lightContainerFg: "#282828",
-            lightSecondaryContainer: "#ddcdab",
-            lightSecondaryContainerFg: "#7c3504",
-            lightTertiaryContainer: "#e0b4a4",
-            lightTextMain: "#282828",
-            lightTextMuted: "#504945",
-            lightOutline: "#7c6f64",
-            lightOutlineVariant: "#bdae93"
-        },
-        "rosepine": {
-            darkBg: "#191724",
-            darkSurfaceLowest: "#110f1a",
-            darkSurfaceLow: "#151320",
-            darkSurface: "#1f1d2e",
-            darkSurfaceHigh: "#26233a",
-            darkSurfaceHighest: "#393552",
-            darkPrimary: "#ebbcba",
-            darkFg: "#191724",
-            darkContainer: "#393552",
-            darkContainerFg: "#e0def4",
-            darkSecondaryContainer: "#2a273f",
-            darkSecondaryContainerFg: "#9ccfd8",
-            darkTertiaryContainer: "#3e2b3d",
-            darkTextMain: "#e0def4",
-            darkTextMuted: "#a29eb8",
-            darkOutline: "#6e6a86",
-            darkOutlineVariant: "#38344e",
-
-            lightBg: "#faf4ed",
-            lightSurfaceLowest: "#ffffff",
-            lightSurfaceLow: "#f6ede3",
-            lightSurface: "#fffaf3",
-            lightSurfaceHigh: "#f2e9de",
-            lightSurfaceHighest: "#e4dcd0",
-            lightPrimary: "#b85854",
-            lightFg: "#ffffff",
-            lightContainer: "#f2e9de",
-            lightContainerFg: "#575279",
-            lightSecondaryContainer: "#e8dfd3",
-            lightSecondaryContainerFg: "#184f65",
-            lightTertiaryContainer: "#dfbebe",
-            lightTextMain: "#575279",
-            lightTextMuted: "#68637e",
-            lightOutline: "#797593",
-            lightOutlineVariant: "#d2c9bd"
+    // Every .loaf palette, built-in and the user's own, resolved to full
+    // colour sets, plus the files that could not be read.
+    readonly property var paletteCatalog: {
+        try {
+            var catalog = JSON.parse(typeof core !== "undefined" && core ? core.palettes_json : "{}");
+            return { palettes: catalog.palettes || [], errors: catalog.errors || [] };
+        } catch (e) {
+            return { palettes: [], errors: [] };
         }
-    })
+    }
+
+    readonly property var palettes: {
+        var all = {
+            "wallpaper": paletteFrom(wallpaperData),
+            "custom": paletteFrom(customPaletteData)
+        };
+        var files = paletteCatalog.palettes;
+        for (var i = 0; i < files.length; ++i)
+            all[files[i].id] = paletteFrom({ dark: files[i].dark || {}, light: files[i].light || {} });
+        return all;
+    }
+
+    function paletteEntry(id) {
+        var files = paletteCatalog.palettes;
+        for (var i = 0; i < files.length; ++i)
+            if (files[i].id === id)
+                return files[i];
+        return null;
+    }
+    function paletteExists(id) {
+        return id === "wallpaper" || id === "custom" || paletteEntry(id) !== null;
+    }
+    // A palette may cover only dark or only light.
+    function paletteFits(id, dark) {
+        var entry = paletteEntry(id);
+        return entry ? !!(dark ? entry.dark : entry.light) : paletteExists(id);
+    }
+    // What is on screen: the chosen palette, or the wallpaper one while the
+    // choice has no colours for this mode.
+    readonly property string shownPalette: paletteFits(accentName, isDark) ? accentName : "wallpaper"
+
+    // The palette to return to if the chosen one is deleted or breaks.
+    property string heldPalette: ""
+    signal paletteLost(string name)
+    property string heldPaletteName: ""
+    function holdPalette() {
+        var entry = paletteEntry(accentName);
+        heldPalette = accentName;
+        heldPaletteName = entry ? entry.name : accentName;
+    }
+    function checkPalette() {
+        if (!loaded)
+            return;
+        if (paletteExists(accentName)) {
+            holdPalette();
+            return;
+        }
+        // An elevated window has no palette folder of its own and must not
+        // save over the choice.
+        if (typeof nativeBridge !== "undefined" && nativeBridge && nativeBridge.isAdmin)
+            return;
+        var lost = heldPalette === accentName && heldPaletteName ? heldPaletteName : accentName;
+        var previous = readSetting("previousAccentName");
+        accentName = previous && paletteExists(previous) ? previous : "wallpaper";
+        paletteLost(lost);
+    }
+    onPaletteCatalogChanged: checkPalette()
+    onShownPaletteChanged: {
+        if (shownPalette === "wallpaper" && typeof core !== "undefined" && core)
+            core.reload_wallpaper_colors();
+    }
 
     // Phosphor glyph codepoints (generated from the bundled font's ligature
     // table), shared by every LoafIcon: one copy instead of one per icon.
@@ -2761,7 +2578,7 @@ Item {
         "": "\uee82"
     })
 
-    readonly property var activePalette: palettes[accentName] || palettes["lavender"]
+    readonly property var activePalette: palettes[shownPalette] || paletteFrom(wallpaperData)
 
     // Background & Surfaces
     readonly property color background: highContrast
@@ -2858,9 +2675,9 @@ Item {
     readonly property color syntaxString: readable(isDark ? tertiaryContainer : primary)
     readonly property color syntaxNumber: isDark ? secondaryContainerFg : primary
     readonly property color syntaxKeyword: accentText
-    readonly property color danger: isDark ? "#e8a191" : "#a33d2a"
-    readonly property color dangerContainer: isDark ? "#4d211a" : "#f5ded6"
-    readonly property color dangerFg: isDark ? "#690005" : "#ffffff"
+    readonly property color danger: isDark ? activePalette.darkError : activePalette.lightError
+    readonly property color dangerContainer: isDark ? activePalette.darkErrorContainer : activePalette.lightErrorContainer
+    readonly property color dangerFg: isDark ? activePalette.darkOnError : activePalette.lightOnError
     readonly property color track: isDark ? activePalette.darkSurfaceHighest : activePalette.lightSurfaceHigh
     readonly property color borderSubtle: outlineVariant
     readonly property color separator: outlineVariant
@@ -3325,6 +3142,8 @@ Item {
 
     Component.onCompleted: {
         loadSettings();
+        holdPalette();
+        checkPalette();
         pushShareColors();
     }
 
@@ -3332,6 +3151,10 @@ Item {
     onBackgroundOpacityChanged: writeSetting("backgroundOpacity", backgroundOpacity)
     onPanelOpacityChanged: writeSetting("panelOpacity", panelOpacity)
     onAccentNameChanged: {
+        if (loaded && heldPalette !== accentName && paletteExists(heldPalette))
+            writeSetting("previousAccentName", heldPalette);
+        if (paletteExists(accentName))
+            holdPalette();
         writeSetting("accentName", accentName);
         if (accentName === "wallpaper" && typeof core !== "undefined" && core)
             core.reload_wallpaper_colors();
@@ -3343,7 +3166,7 @@ Item {
     property Timer wallpaperPoll: Timer {
         interval: 10000
         repeat: true
-        running: theme.accentName === "wallpaper"
+        running: theme.shownPalette === "wallpaper"
         onTriggered: if (typeof core !== "undefined" && core) core.reload_wallpaper_colors()
     }
 

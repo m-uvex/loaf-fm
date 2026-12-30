@@ -636,7 +636,7 @@ Rectangle {
             z: 19
             width: 2
             height: root.height - y - 12
-            color: theme.isDark ? "#ffd54f" : "#e09f00"
+            color: theme.textMain
         }
 
         Item {

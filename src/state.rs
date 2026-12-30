@@ -169,6 +169,7 @@ pub const ADMIN_SETTINGS_ALLOWLIST: &[&str] = &[
     "themeMode",
     "systemDark",
     "accentName",
+    "previousAccentName",
     "wallpaperPaletteSource",
     "backgroundOpacity",
     "panelOpacity",

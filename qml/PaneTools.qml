@@ -358,7 +358,7 @@ Item {
                 readonly property bool diff: tools.mode === "diff"
                 readonly property bool pair: kind === "duplicate"
                 readonly property color accent: kind === "remove" ? theme.danger
-                    : kind === "add" ? (theme.isDark ? "#9ed6a7" : "#216439")
+                    : kind === "add" ? theme.syntaxString
                     : kind === "context" ? theme.textMain : theme.primary
                 width: ListView.view.width
                 implicitHeight: diff ? line.implicitHeight + 4 : pair ? 78 : 56

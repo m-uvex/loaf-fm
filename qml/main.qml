@@ -2630,6 +2630,9 @@ ApplicationWindow {
         id: theme
         // Archives open like folders on double click.
         property bool browseArchives: true
+        onPaletteLost: function(name) {
+            window.toast("info", qsTr("The palette “%1” is not available, so Loaf switched to another").arg(name));
+        }
     }
 
 
