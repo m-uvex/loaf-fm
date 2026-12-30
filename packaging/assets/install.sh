@@ -16,6 +16,10 @@ mkdir -p "$PREFIX/share/applications"
 mkdir -p "$PREFIX/share/icons/hicolor"
 
 install -m 755 "$DIR/bin/loaf" "$PREFIX/bin/loaf"
+if [ -d "$DIR/lib/loaf/qml" ]; then
+    mkdir -p "$PREFIX/lib/loaf/qml"
+    cp -r "$DIR/lib/loaf/qml/." "$PREFIX/lib/loaf/qml/"
+fi
 install -m 644 "$DIR/share/applications/loaf.desktop" "$PREFIX/share/applications/loaf.desktop"
 install -m 644 "$DIR/share/applications/loaf-editor.desktop" "$PREFIX/share/applications/loaf-editor.desktop"
 

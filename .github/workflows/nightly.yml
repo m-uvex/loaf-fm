@@ -149,6 +149,9 @@ jobs:
         run: |
           git checkout -f ${{ steps.find_commit.outputs.commit }}
 
+      - name: Build QMLTermWidget
+        run: bash packaging/build-qmltermwidget.sh
+
       - name: Build distribution packages
         run: |
           bash packaging/build-packages.sh
@@ -328,6 +331,9 @@ jobs:
 
       - name: Verify ARM64 startup
         run: dbus-run-session -- timeout 90s python3 scripts/smoke_ready.py ./target/release/loaf /tmp
+
+      - name: Build QMLTermWidget
+        run: bash packaging/build-qmltermwidget.sh
 
       - name: Build distribution packages
         run: bash packaging/build-packages.sh

@@ -36,9 +36,15 @@ if [ ! -f "$BIN" ]; then
     fi
 fi
 
+QMLTERMWIDGET="${QMLTERMWIDGET_DIR:-$DIR/packaging/.qmltermwidget}"
+if [ ! -d "$QMLTERMWIDGET/QMLTermWidget" ]; then
+    bash "$DIR/packaging/build-qmltermwidget.sh" "$QMLTERMWIDGET"
+fi
+
 mkdir -p "$DIST"
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin"
+mkdir -p "$APPDIR/usr/lib/loaf/qml"
 mkdir -p "$APPDIR/usr/share/applications"
 mkdir -p "$APPDIR/usr/share/icons/hicolor"
 mkdir -p "$APPDIR/usr/share/doc/loaf"
@@ -46,6 +52,8 @@ mkdir -p "$APPDIR/usr/share/licenses/loaf"
 
 echo "Staging AppDir for Loaf v$VERSION..."
 cp "$BIN" "$APPDIR/usr/bin/loaf"
+# App-local QML module, at the path Loaf adds in setup_engine.
+cp -r "$QMLTERMWIDGET/QMLTermWidget" "$APPDIR/usr/lib/loaf/qml/"
 cp "$DIR/packaging/assets/loaf.desktop" "$APPDIR/usr/share/applications/loaf.desktop"
 cp "$DIR/packaging/assets/loaf-editor.desktop" "$APPDIR/usr/share/applications/loaf-editor.desktop"
 cp "$DIR/packaging/assets/loaf.desktop" "$APPDIR/loaf.desktop"
@@ -116,6 +124,8 @@ fi
 
 export LDAI_RUNTIME_FILE="$APPIMAGE_RUNTIME"
 export QML_SOURCES_PATHS="$DIR/qml"
+# The terminal imports QMLTermWidget from here, so the Qt plugin bundles it.
+export QML_MODULES_PATHS="$QMLTERMWIDGET${QML_MODULES_PATHS:+:$QML_MODULES_PATHS}"
 export LDA_NO_COPY_COPYRIGHT_FILES=1
 if [ -z "${QMAKE:-}" ] && command -v qmake6 >/dev/null 2>&1; then
     QMAKE="$(command -v qmake6)"

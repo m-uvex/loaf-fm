@@ -11171,6 +11171,49 @@
     </message>
 </context>
 <context>
+    <name>TerminalPanel</name>
+    <message>
+        <location filename="../qml/TerminalPanel.qml" line="43"/>
+        <source>Terminal requires a shell and a writable temporary folder.</source>
+        <translation>Terminal requires a shell and a writable temporary folder.</translation>
+    </message>
+    <message>
+        <location filename="../qml/TerminalPanel.qml" line="73"/>
+        <source>Terminal could not follow this folder.</source>
+        <translation>Terminal could not follow this folder.</translation>
+    </message>
+    <message>
+        <location filename="../qml/TerminalPanel.qml" line="93"/>
+        <source>Terminal</source>
+        <translation>Terminal</translation>
+    </message>
+    <message>
+        <location filename="../qml/TerminalPanel.qml" line="110"/>
+        <source>Hide terminal (F4)</source>
+        <translation>Hide terminal (F4)</translation>
+    </message>
+    <message>
+        <location filename="../qml/TerminalPanel.qml" line="116"/>
+        <source>End terminal session</source>
+        <translation>End terminal session</translation>
+    </message>
+    <message>
+        <location filename="../qml/TerminalPanel.qml" line="118"/>
+        <source>End terminal session?</source>
+        <translation>End terminal session?</translation>
+    </message>
+    <message>
+        <location filename="../qml/TerminalPanel.qml" line="119"/>
+        <source>This closes the shell and can stop running commands.</source>
+        <translation>This closes the shell and can stop running commands.</translation>
+    </message>
+    <message>
+        <location filename="../qml/TerminalPanel.qml" line="119"/>
+        <source>End session</source>
+        <translation>End session</translation>
+    </message>
+</context>
+<context>
     <name>TextTab</name>
     <message>
         <source>font chooser typography typeface opendyslexic dyslexic google flex sans system custom family monospace weight accessibility</source>
@@ -13687,12 +13730,22 @@
         <translation>Reverse Group Order</translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5424"/>
+        <location filename="../qml/main.qml" line="5460"/>
         <source>Show File Extensions</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qml/main.qml" line="5425"/>
+        <location filename="../qml/main.qml" line="4224"/>
+        <source>Install QMLTermWidget for Qt 6 to use the terminal.</source>
+        <translation>Install QMLTermWidget for Qt 6 to use the terminal.</translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5462"/>
+        <source>Terminal</source>
+        <translation>Terminal</translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="5463"/>
         <source>Split View</source>
         <translation>Split View</translation>
     </message>

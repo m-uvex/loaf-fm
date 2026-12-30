@@ -418,6 +418,10 @@ pub mod qobject {
             paths_json: &QString,
         );
         #[qinvokable]
+        fn embedded_shell(self: &LoafCore) -> QString;
+        #[qinvokable]
+        fn terminal_style(self: &LoafCore) -> QString;
+        #[qinvokable]
         fn open_terminal(self: Pin<&mut LoafCore>, dir: &QString);
         #[qinvokable]
         fn open_as_admin(
@@ -3780,6 +3784,31 @@ impl qobject::LoafCore {
                     .to_string()),
             );
         }
+    }
+
+    pub fn embedded_shell(&self) -> QString {
+        if let Some(path) = kitty_config()
+            .shell
+            .as_deref()
+            .and_then(resolve_shell_candidate)
+        {
+            return q(&path.to_string_lossy());
+        }
+        let env_shell = std::env::var("SHELL").ok();
+        let passwd_shell = login_shell();
+        resolve_embedded_shell(env_shell.as_deref(), passwd_shell.as_deref())
+            .map(|path| q(&path.to_string_lossy()))
+            .unwrap_or_default()
+    }
+
+    pub fn terminal_style(&self) -> QString {
+        let kitty = kitty_config();
+        q(&serde_json::json!({
+            "fontFamily": kitty.font_family,
+            "fontSize": kitty.font_size,
+            "colors": kitty.colors(),
+        })
+        .to_string())
     }
 
     pub fn open_terminal(mut self: Pin<&mut Self>, dir: &QString) {
@@ -7516,9 +7545,150 @@ fn typed_for_key(pass: &str, entered: bool) -> Option<String> {
     (entered && !pass.is_empty()).then(|| pass.to_string())
 }
 
+// The embedded terminal looks and behaves like the user's kitty when there is one.
+#[derive(Default)]
+struct KittyConfig {
+    shell: Option<String>,
+    font_family: Option<String>,
+    font_size: Option<f64>,
+    palette: [Option<String>; 16],
+}
+
+impl KittyConfig {
+    fn colors(&self) -> Vec<String> {
+        self.palette
+            .iter()
+            .cloned()
+            .collect::<Option<Vec<_>>>()
+            .unwrap_or_default()
+    }
+
+    // Later lines win, and includes are read where they appear, as kitty does.
+    fn read(&mut self, file: &Path, depth: u8) {
+        let Ok(text) = std::fs::read_to_string(file) else {
+            return;
+        };
+        for line in text.lines() {
+            let Some((key, value)) = line.trim().split_once(char::is_whitespace) else {
+                continue;
+            };
+            let value = value.trim();
+            match key {
+                "include" if depth < 4 => {
+                    let target = match value.strip_prefix("~/") {
+                        Some(rest) => util::home().join(rest),
+                        None => file.parent().unwrap_or(Path::new("/")).join(value),
+                    };
+                    self.read(&target, depth + 1);
+                }
+                "shell" => {
+                    self.shell = value
+                        .split_whitespace()
+                        .next()
+                        .filter(|s| *s != ".")
+                        .map(str::to_owned)
+                }
+                "font_family" => self.font_family = Some(value.to_owned()),
+                "font_size" => self.font_size = value.parse().ok(),
+                _ => {
+                    let index = key
+                        .strip_prefix("color")
+                        .and_then(|n| n.parse::<usize>().ok());
+                    if let Some(slot) = index.and_then(|i| self.palette.get_mut(i)) {
+                        *slot = Some(value.to_owned());
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn kitty_config() -> KittyConfig {
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| util::home().join(".config"));
+    let mut config = KittyConfig::default();
+    config.read(&base.join("kitty/kitty.conf"), 0);
+    config
+}
+
+fn login_shell() -> Option<String> {
+    let uid = unsafe { libc::geteuid() };
+    let mut pwd = std::mem::MaybeUninit::<libc::passwd>::uninit();
+    let mut buf = vec![0u8; 1024];
+    let mut res: *mut libc::passwd = std::ptr::null_mut();
+    loop {
+        let rc = unsafe {
+            libc::getpwuid_r(
+                uid,
+                pwd.as_mut_ptr(),
+                buf.as_mut_ptr().cast(),
+                buf.len(),
+                &mut res,
+            )
+        };
+        if rc == libc::ERANGE && buf.len() < 16384 {
+            buf.resize(buf.len() * 2, 0);
+            continue;
+        }
+        if rc != 0 || res.is_null() {
+            return None;
+        }
+        let pw_shell = unsafe { (*res).pw_shell };
+        if pw_shell.is_null() {
+            return None;
+        }
+        return unsafe { std::ffi::CStr::from_ptr(pw_shell) }
+            .to_str()
+            .ok()
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned);
+    }
+}
+
+fn resolve_shell_candidate(raw: &str) -> Option<PathBuf> {
+    let s = raw.trim();
+    if s.is_empty() {
+        return None;
+    }
+    let p = Path::new(s);
+    if p.is_absolute() {
+        util::is_executable(p).then(|| p.to_path_buf())
+    } else {
+        util::which(s)
+    }
+}
+
+fn resolve_embedded_shell(env_shell: Option<&str>, passwd_shell: Option<&str>) -> Option<PathBuf> {
+    env_shell
+        .and_then(resolve_shell_candidate)
+        .or_else(|| passwd_shell.and_then(resolve_shell_candidate))
+        .or_else(|| util::which("sh"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kitty_config_follows_includes_in_order() {
+        let dir = std::env::temp_dir().join(format!("loaf-kitty-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("theme.conf"), "color0 #111111\nfont_size 9\n").unwrap();
+        std::fs::write(
+            dir.join("kitty.conf"),
+            "include theme.conf\nshell fish --login\nfont_family Mono Nerd\nfont_size 11.0\n",
+        )
+        .unwrap();
+        let mut config = KittyConfig::default();
+        config.read(&dir.join("kitty.conf"), 0);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(config.shell.as_deref(), Some("fish"));
+        assert_eq!(config.font_family.as_deref(), Some("Mono Nerd"));
+        assert_eq!(config.font_size, Some(11.0));
+        assert_eq!(config.palette[0].as_deref(), Some("#111111"));
+        assert!(config.colors().is_empty());
+    }
 
     #[test]
     fn file_operations_accept_only_local_paths() {
@@ -7826,6 +7996,24 @@ mod tests {
         assert!(classify_pkexec_exit(Some(127)).is_some());
         assert!(classify_pkexec_exit(Some(1)).is_some());
         assert!(classify_pkexec_exit(None).is_some());
+    }
+
+    #[test]
+    fn embedded_shell_prefers_env_then_passwd_then_sh() {
+        let sh = util::which("sh").expect("sh should exist");
+        let sh_str = sh.to_string_lossy();
+        assert_eq!(
+            resolve_embedded_shell(Some(&sh_str), Some("/nonexistent/shell")),
+            Some(sh.clone())
+        );
+        assert_eq!(
+            resolve_embedded_shell(Some("/nonexistent/shell"), Some(&sh_str)),
+            Some(sh.clone())
+        );
+        assert_eq!(
+            resolve_embedded_shell(Some("  "), Some("/nonexistent/shell")),
+            Some(sh)
+        );
     }
 }
 

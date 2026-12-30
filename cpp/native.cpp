@@ -35,6 +35,9 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QGuiApplication>
 #include <QImage>
 #include <QImageReader>
@@ -521,6 +524,172 @@ QString LoafNative::canonicalPath(const QString &path) const
     return QFileInfo(path).canonicalFilePath();
 }
 
+static QTemporaryDir *terminalTempDir()
+{
+    static QTemporaryDir dir(QStringLiteral("/tmp/loaf-terminal-XXXXXX"));
+    return dir.isValid() ? &dir : nullptr;
+}
+
+static bool writePrivateFile(const QString &path, const QByteArray &data)
+{
+    QSaveFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
+}
+
+static QString shellQuote(const QString &value)
+{
+    QString quoted = value;
+    quoted.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
+    return QLatin1Char('\'') + quoted + QLatin1Char('\'');
+}
+
+// Only the generated filename enters the shell binding. Folder names are data.
+QString LoafNative::terminalTarget(const QString &path) const
+{
+    if (isAdmin() || !path.startsWith('/') || !isDirectory(path))
+        return {};
+    auto *dir = terminalTempDir();
+    if (!dir)
+        return {};
+    const QString target = dir->filePath(QStringLiteral("cwd"));
+    if (!writePrivateFile(target, path.toUtf8() + '\0'))
+        return {};
+    return target;
+}
+
+QString LoafNative::terminalScheme(const QStringList &palette, const QColor &background,
+                                   const QColor &foreground) const
+{
+    auto *dir = terminalTempDir();
+    if (!dir || palette.size() != 16)
+        return {};
+    QByteArray text;
+    const auto add = [&text](const QString &section, const QColor &color) {
+        for (const char *suffix : {"", "Intense", "Faint"})
+            text += QStringLiteral("[%1%2]\nColor=%3,%4,%5\n\n")
+                        .arg(section, QLatin1String(suffix))
+                        .arg(color.red())
+                        .arg(color.green())
+                        .arg(color.blue())
+                        .toUtf8();
+    };
+    add(QStringLiteral("Background"), background);
+    add(QStringLiteral("Foreground"), foreground);
+    for (int i = 0; i < 8; ++i) {
+        const QString section = QStringLiteral("Color%1").arg(i);
+        const QColor normal(palette.at(i));
+        const QColor intense(palette.at(i + 8));
+        for (const auto &[suffix, color] : {std::pair{"", normal}, {"Intense", intense}, {"Faint", normal}})
+            text += QStringLiteral("[%1%2]\nColor=%3,%4,%5\n\n")
+                        .arg(section, QLatin1String(suffix))
+                        .arg(color.red())
+                        .arg(color.green())
+                        .arg(color.blue())
+                        .toUtf8();
+    }
+    // The widget caches schemes by name, so a new palette needs a new one.
+    const QString name = QStringLiteral("loaf-%1").arg(qHash(text), 0, 16);
+    text += "[General]\nDescription=" + name.toUtf8() + "\nOpacity=1\n";
+    if (!writePrivateFile(dir->filePath(name + QStringLiteral(".colorscheme")), text))
+        return {};
+    qputenv("COLORSCHEMES_DIR", QFile::encodeName(dir->path()));
+    return name;
+}
+
+QRectF LoafNative::cursorRect(QQuickItem *item) const
+{
+    return item ? item->inputMethodQuery(Qt::ImCursorRectangle).toRectF() : QRectF();
+}
+
+QVariantMap LoafNative::terminalLaunch(const QString &shellPath, const QString &targetFile) const
+{
+    if (isAdmin() || shellPath.isEmpty())
+        return {};
+    const QString shellName = QFileInfo(shellPath).fileName();
+    QVariantMap fallback{
+        {QStringLiteral("program"), shellPath},
+        {QStringLiteral("args"), QStringList{}},
+        {QStringLiteral("shellName"), shellName},
+        {QStringLiteral("canFollow"), false},
+    };
+    auto *dir = terminalTempDir();
+    if (!dir || targetFile.isEmpty())
+        return fallback;
+    const QString quotedTarget = shellQuote(targetFile);
+    if (shellName == QLatin1String("fish")) {
+        fallback[QStringLiteral("args")] = QStringList{
+            QStringLiteral("--init-command"),
+            QStringLiteral("bind \\cg\\cg 'builtin cd -- (string split0 < ") + targetFile
+                + QStringLiteral("); commandline -f repaint'"),
+        };
+        fallback[QStringLiteral("canFollow")] = true;
+    } else if (shellName == QLatin1String("bash")) {
+        const QString rcPath = dir->filePath(QStringLiteral("bashrc"));
+        const QByteArray script =
+            "[ -r /etc/bash.bashrc ] && . /etc/bash.bashrc\n"
+            "[ -r \"$HOME/.bashrc\" ] && . \"$HOME/.bashrc\"\n"
+            "__loaf_cd() {\n"
+            "    local d\n"
+            "    IFS= read -r -d '' d < "
+            + quotedTarget.toUtf8()
+            + " || return\n"
+              "    builtin cd -- \"$d\"\n"
+              "}\n"
+              "bind -x '\"\\C-g\\C-g\": __loaf_cd'\n";
+        if (writePrivateFile(rcPath, script)) {
+            fallback[QStringLiteral("args")] = QStringList{QStringLiteral("--rcfile"), rcPath};
+            fallback[QStringLiteral("canFollow")] = true;
+        }
+    } else if (shellName == QLatin1String("zsh")) {
+        const QString envBin = QStandardPaths::findExecutable(QStringLiteral("env"));
+        const QString zdot = dir->filePath(QStringLiteral("zdot"));
+        if (!envBin.isEmpty() && QDir().mkpath(zdot)) {
+            const QByteArray zshenv =
+                "_loaf_zd=\"$ZDOTDIR\"\n"
+                "if [[ -n \"${_LOAF_ORIG_ZDOTDIR+x}\" ]]; then\n"
+                "    ZDOTDIR=\"$_LOAF_ORIG_ZDOTDIR\"\n"
+                "else\n"
+                "    unset ZDOTDIR\n"
+                "fi\n"
+                "[[ -r \"${ZDOTDIR:-$HOME}/.zshenv\" ]] && source \"${ZDOTDIR:-$HOME}/.zshenv\"\n"
+                "_LOAF_ORIG_ZDOTDIR=\"${ZDOTDIR-}\"\n"
+                "_LOAF_HAD_ZDOTDIR=\"${ZDOTDIR+1}\"\n"
+                "ZDOTDIR=\"$_loaf_zd\"\n"
+                "unset _loaf_zd\n";
+            const QByteArray zshrc =
+                "if [[ -n \"$_LOAF_HAD_ZDOTDIR\" ]]; then\n"
+                "    ZDOTDIR=\"$_LOAF_ORIG_ZDOTDIR\"\n"
+                "else\n"
+                "    unset ZDOTDIR\n"
+                "fi\n"
+                "unset _LOAF_ORIG_ZDOTDIR _LOAF_HAD_ZDOTDIR\n"
+                "[[ -r \"${ZDOTDIR:-$HOME}/.zshrc\" ]] && source \"${ZDOTDIR:-$HOME}/.zshrc\"\n"
+                "_loaf_cd() {\n"
+                "    local d\n"
+                "    IFS= read -r -d '' d < "
+                + quotedTarget.toUtf8()
+                + " || return\n"
+                  "    builtin cd -- \"$d\" && zle reset-prompt\n"
+                  "}\n"
+                  "zle -N _loaf_cd\n"
+                  "bindkey '^G^G' _loaf_cd\n";
+            if (writePrivateFile(zdot + QStringLiteral("/.zshenv"), zshenv)
+                && writePrivateFile(zdot + QStringLiteral("/.zshrc"), zshrc)) {
+                QStringList args;
+                if (qEnvironmentVariableIsSet("ZDOTDIR"))
+                    args.append(QStringLiteral("_LOAF_ORIG_ZDOTDIR=")
+                                + qEnvironmentVariable("ZDOTDIR"));
+                args.append(QStringLiteral("ZDOTDIR=") + zdot);
+                args.append(shellPath);
+                fallback[QStringLiteral("program")] = envBin;
+                fallback[QStringLiteral("args")] = args;
+                fallback[QStringLiteral("canFollow")] = true;
+            }
+        }
+    }
+    return fallback;
+}
+
 bool LoafNative::isDirectory(const QString &path) const
 {
     return QFileInfo(path).isDir();
@@ -840,6 +1009,11 @@ protected:
             break;
         }
         case QEvent::Wheel: {
+            // Wheel input starts at the QQuickWindow with window coordinates.
+            // Item-level copies use item-local coordinates and belong to the
+            // item (the embedded terminal handles its own wheel scrolling).
+            if (!qobject_cast<QQuickWindow *>(watched))
+                break;
             auto *we = static_cast<QWheelEvent *>(event);
             if (we->modifiers() & Qt::ControlModifier) {
                 cancelAnimation();
@@ -880,12 +1054,8 @@ protected:
                 cancelAnimation();
             }
 
-            auto *window = qobject_cast<QQuickWindow *>(watched);
-            if (!window) {
-                if (auto *item = qobject_cast<QQuickItem *>(watched))
-                    window = item->window();
-            }
-            if (window && window->contentItem()) {
+            auto *window = static_cast<QQuickWindow *>(watched);
+            if (window->contentItem()) {
                 QQuickItem *flickable = findScrollableAt(window->contentItem(), we->position());
                 if (flickable) {
                     int lines = m_native->systemScrollLines();
@@ -1137,10 +1307,15 @@ void setup_engine(QQmlApplicationEngine &engine, const rust::Vec<rust::String> &
     qmlRegisterType<LoafSyntaxHighlighter>("LoafEditor", 1, 0, "SyntaxHighlighter");
     qmlRegisterType<AnnotationCanvas>("LoafEditor", 1, 0, "AnnotationCanvas");
     engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
-    for (const char *p : {"/usr/lib/x86_64-linux-gnu/qt6/qml", "/usr/lib/qt6/qml", "/usr/lib64/qt6/qml"}) {
-        if (QDir(QString::fromLatin1(p)).exists()) {
-            engine.addImportPath(QString::fromLatin1(p));
-            break;
+    // QMLTermWidget ships inside the install prefix beside the binary.
+    engine.addImportPath(QDir(QCoreApplication::applicationDirPath() + QStringLiteral("/../lib/loaf/qml")).absolutePath());
+    // An AppImage must use its own Qt modules, not incompatible host Qt modules.
+    if (!qEnvironmentVariableIsSet("APPIMAGE")) {
+        for (const char *p : {"/usr/lib/x86_64-linux-gnu/qt6/qml", "/usr/lib/qt6/qml", "/usr/lib64/qt6/qml"}) {
+            if (QDir(QString::fromLatin1(p)).exists()) {
+                engine.addImportPath(QString::fromLatin1(p));
+                break;
+            }
         }
     }
 

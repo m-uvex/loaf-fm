@@ -75,6 +75,8 @@ sudo apt install build-essential cmake ninja-build pkg-config \
 sudo pacman -S --needed base-devel cmake ninja pkgconf qt6-base qt6-declarative qt6-5compat qt6-svg qt6-tools qt6-wayland
 ```
 
+The embedded terminal (F4) loads the Qt 6 build of QMLTermWidget. Nix provides it, and the packaging scripts build it from source (`packaging/build-qmltermwidget.sh`). For a manual host build, run that script and put its output on the QML import path (`export QML2_IMPORT_PATH="$PWD/packaging/.qmltermwidget"`), or install QMLTermWidget 2.0 for Qt 6 on the system import path.
+
 Then build and run:
 ```bash
 cargo run

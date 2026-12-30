@@ -30,8 +30,11 @@ modules:
   - name: loaf
     buildsystem: simple
     build-commands:
+      - bash packaging/build-qmltermwidget.sh
       - cargo build --release
       - install -Dm755 target/release/loaf /app/bin/loaf
+      - install -d /app/lib/loaf/qml
+      - cp -r packaging/.qmltermwidget/QMLTermWidget /app/lib/loaf/qml/
       - install -Dm644 packaging/assets/loaf.desktop /app/share/applications/io.github.m_uvex.loaf.desktop
       - install -Dm644 packaging/assets/loaf-editor.desktop /app/share/applications/io.github.m_uvex.loaf.editor.desktop
       - sed -i 's/^Icon=loaf/Icon=io.github.m_uvex.loaf/' /app/share/applications/io.github.m_uvex.loaf.desktop

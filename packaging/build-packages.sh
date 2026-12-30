@@ -3,6 +3,10 @@ set -e
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST="$DIR/packaging/dist"
+QMLTERMWIDGET="${QMLTERMWIDGET_DIR:-$DIR/packaging/.qmltermwidget}"
+if [ ! -d "$QMLTERMWIDGET/QMLTermWidget" ]; then
+    bash "$DIR/packaging/build-qmltermwidget.sh" "$QMLTERMWIDGET"
+fi
 
 case "$(uname -m)" in
     x86_64)
@@ -44,9 +48,10 @@ mkdir -p "$DIST"
 echo "1. Staging standalone tarball (v$VERSION)..."
 TAR_NAME="loaf-v${VERSION}-linux-${BINARY_ARCH}"
 TAR_STAGE="$DIR/packaging/tarball/$TAR_NAME"
-mkdir -p "$TAR_STAGE/bin" "$TAR_STAGE/share/applications" "$TAR_STAGE/share/icons" "$TAR_STAGE/share/doc/loaf" "$TAR_STAGE/share/licenses/loaf" "$TAR_STAGE/share/xdg-desktop-portal/portals" "$TAR_STAGE/share/dbus-1/services"
+mkdir -p "$TAR_STAGE/bin" "$TAR_STAGE/lib/loaf/qml" "$TAR_STAGE/share/applications" "$TAR_STAGE/share/icons" "$TAR_STAGE/share/doc/loaf" "$TAR_STAGE/share/licenses/loaf" "$TAR_STAGE/share/xdg-desktop-portal/portals" "$TAR_STAGE/share/dbus-1/services"
 
 cp "$BIN" "$TAR_STAGE/bin/loaf"
+cp -r "$QMLTERMWIDGET/QMLTermWidget" "$TAR_STAGE/lib/loaf/qml/"
 cp "$DIR/packaging/assets/loaf-run" "$TAR_STAGE/loaf"
 cp "$DIR/packaging/assets/install.sh" "$TAR_STAGE/install.sh"
 cp "$DIR/packaging/assets/uninstall.sh" "$TAR_STAGE/uninstall.sh"
@@ -70,13 +75,14 @@ cp "$TAR_STAGE/bin/loaf" "$DIST/$TAR_NAME"
 
 echo "2. Building Debian package..."
 DEB_STAGE="$DIR/packaging/deb/build/loaf_${VERSION}_${DEB_ARCH}"
-mkdir -p "$DEB_STAGE/DEBIAN" "$DEB_STAGE/usr/bin" "$DEB_STAGE/usr/share/applications" "$DEB_STAGE/usr/share/icons" "$DEB_STAGE/usr/share/doc/loaf" "$DEB_STAGE/usr/share/xdg-desktop-portal/portals" "$DEB_STAGE/usr/share/dbus-1/services"
+mkdir -p "$DEB_STAGE/DEBIAN" "$DEB_STAGE/usr/bin" "$DEB_STAGE/usr/lib/loaf/qml" "$DEB_STAGE/usr/share/applications" "$DEB_STAGE/usr/share/icons" "$DEB_STAGE/usr/share/doc/loaf" "$DEB_STAGE/usr/share/xdg-desktop-portal/portals" "$DEB_STAGE/usr/share/dbus-1/services"
 cp "$DIR/packaging/deb/control" "$DEB_STAGE/DEBIAN/control"
 sed -i \
     -e "s|^Version: .*|Version: $VERSION|" \
     -e "s|^Architecture: .*|Architecture: $DEB_ARCH|" \
     "$DEB_STAGE/DEBIAN/control"
 cp "$TAR_STAGE/bin/loaf" "$DEB_STAGE/usr/bin/loaf"
+cp -r "$QMLTERMWIDGET/QMLTermWidget" "$DEB_STAGE/usr/lib/loaf/qml/"
 cp "$DIR/packaging/assets/loaf.desktop" "$DEB_STAGE/usr/share/applications/loaf.desktop"
 cp "$DIR/packaging/assets/loaf-editor.desktop" "$DEB_STAGE/usr/share/applications/loaf-editor.desktop"
 cp "$DIR/packaging/assets/loaf.portal" "$DEB_STAGE/usr/share/xdg-desktop-portal/portals/loaf.portal"
@@ -89,13 +95,14 @@ dpkg-deb --root-owner-group --build "$DEB_STAGE" "$DIST/loaf_${VERSION}_${DEB_AR
 
 echo "3. Building Arch package..."
 ARCH_STAGE="$DIR/packaging/arch/build/pkg"
-mkdir -p "$ARCH_STAGE/usr/bin" "$ARCH_STAGE/usr/share/applications" "$ARCH_STAGE/usr/share/icons" "$ARCH_STAGE/usr/share/licenses/loaf" "$ARCH_STAGE/usr/share/doc/loaf"
+mkdir -p "$ARCH_STAGE/usr/bin" "$ARCH_STAGE/usr/lib/loaf/qml" "$ARCH_STAGE/usr/share/applications" "$ARCH_STAGE/usr/share/icons" "$ARCH_STAGE/usr/share/licenses/loaf" "$ARCH_STAGE/usr/share/doc/loaf"
 if [ -f "$DIR/packaging/arch/.PKGINFO" ]; then
     cp "$DIR/packaging/arch/.PKGINFO" "$ARCH_STAGE/.PKGINFO"
     sed -i "s|^pkgver = .*|pkgver = $VERSION-1|" "$ARCH_STAGE/.PKGINFO"
     sed -i "s|^arch = .*|arch = $BINARY_ARCH|" "$ARCH_STAGE/.PKGINFO"
 fi
 cp "$TAR_STAGE/bin/loaf" "$ARCH_STAGE/usr/bin/loaf"
+cp -r "$QMLTERMWIDGET/QMLTermWidget" "$ARCH_STAGE/usr/lib/loaf/qml/"
 cp "$DIR/packaging/assets/loaf.desktop" "$ARCH_STAGE/usr/share/applications/loaf.desktop"
 cp "$DIR/packaging/assets/loaf-editor.desktop" "$ARCH_STAGE/usr/share/applications/loaf-editor.desktop"
 cp -r "$DIR/packaging/assets/icons/hicolor" "$ARCH_STAGE/usr/share/icons/"
@@ -109,6 +116,8 @@ RPM_TOP="$DIR/packaging/rpm/build"
 mkdir -p "$RPM_TOP/BUILD" "$RPM_TOP/RPMS" "$RPM_TOP/SOURCES" "$RPM_TOP/SPECS" "$RPM_TOP/SRPMS" "$RPM_TOP/DB"
 mkdir -p "$RPM_TOP/SOURCES/packaging"
 cp -r "$DIR/packaging/assets" "$RPM_TOP/SOURCES/packaging/"
+mkdir -p "$RPM_TOP/SOURCES/packaging/.qmltermwidget"
+cp -r "$QMLTERMWIDGET/QMLTermWidget" "$RPM_TOP/SOURCES/packaging/.qmltermwidget/"
 cp "$DIR/README.md" "$RPM_TOP/SOURCES/"
 cp "$DIR/LICENSE" "$RPM_TOP/SOURCES/"
 cp "$DIR/THIRD-PARTY-LICENSES.md" "$RPM_TOP/SOURCES/"

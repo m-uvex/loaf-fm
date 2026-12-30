@@ -101,6 +101,9 @@ jobs:
       - name: Build release binary
         run: cargo build --release
 
+      - name: Build QMLTermWidget
+        run: bash packaging/build-qmltermwidget.sh
+
       - name: Build distribution packages
         run: bash packaging/build-packages.sh
 
@@ -197,6 +200,9 @@ jobs:
 
       - name: Build release binary
         run: cargo build --release
+
+      - name: Build QMLTermWidget
+        run: bash packaging/build-qmltermwidget.sh
 
       - name: Build distribution packages
         run: bash packaging/build-packages.sh
