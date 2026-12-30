@@ -1308,10 +1308,13 @@ void setup_engine(QQmlApplicationEngine &engine, const rust::Vec<rust::String> &
     engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
     // QMLTermWidget ships inside the install prefix beside the binary.
     engine.addImportPath(QDir(QCoreApplication::applicationDirPath() + QStringLiteral("/../lib/loaf/qml")).absolutePath());
-    for (const char *p : {"/usr/lib/x86_64-linux-gnu/qt6/qml", "/usr/lib/qt6/qml", "/usr/lib64/qt6/qml"}) {
-        if (QDir(QString::fromLatin1(p)).exists()) {
-            engine.addImportPath(QString::fromLatin1(p));
-            break;
+    // An AppImage must use its own Qt modules, not incompatible host Qt modules.
+    if (!qEnvironmentVariableIsSet("APPIMAGE")) {
+        for (const char *p : {"/usr/lib/x86_64-linux-gnu/qt6/qml", "/usr/lib/qt6/qml", "/usr/lib64/qt6/qml"}) {
+            if (QDir(QString::fromLatin1(p)).exists()) {
+                engine.addImportPath(QString::fromLatin1(p));
+                break;
+            }
         }
     }
 
