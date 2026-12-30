@@ -192,7 +192,7 @@ jobs:
           body: |
             ## What changed
 
-            Rolling nightly of commit [${{ steps.find_commit.outputs.short }}](https://github.com/m-uvex/loaf-fm/commit/${{ steps.find_commit.outputs.commit }}) on `main`:
+            Rolling nightly of commit [${{ steps.find_commit.outputs.short }}](https://github.com/m-uvex/loaf/commit/${{ steps.find_commit.outputs.commit }}) on `main`:
 
             ${{ steps.find_commit.outputs.message }}
 
@@ -205,7 +205,7 @@ jobs:
             **One-liner** — auto-detects your distro and picks the right package:
 
             ```bash
-            curl -sSL https://raw.githubusercontent.com/m-uvex/loaf-fm/main/install.sh | bash -s -- --nightly
+            curl -sSL https://raw.githubusercontent.com/m-uvex/loaf/main/install.sh | bash -s -- --nightly
             ```
 
             **Manual install** — pick the package matching your CPU architecture:
@@ -229,12 +229,12 @@ jobs:
             **Nix / NixOS** (tracks `main`, i.e. this build):
 
             ```bash
-            nix run github:m-uvex/loaf-fm
+            nix run github:m-uvex/loaf
             ```
 
             ---
 
-            ⚠️ **Nightly is a rolling prerelease** — it moves with `main` and may be broken. For a tested build use [Releases](https://github.com/m-uvex/loaf-fm/releases) instead. Verify downloads against the attached `SHA256SUMS`.
+            ⚠️ **Nightly is a rolling prerelease** — it moves with `main` and may be broken. For a tested build use [Releases](https://github.com/m-uvex/loaf/releases) instead. Verify downloads against the attached `SHA256SUMS`.
           draft: false
           prerelease: true
           make_latest: false

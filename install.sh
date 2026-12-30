@@ -3,7 +3,7 @@
 # Loaf Installation, Update, Uninstall & Run Script
 #
 # Official install:
-#   curl -sSL https://raw.githubusercontent.com/m-uvex/loaf-fm/main/install.sh | bash
+#   curl -sSL https://raw.githubusercontent.com/m-uvex/loaf/main/install.sh | bash
 #
 # Options:
 #   curl -sSL ... | bash -s -- --tarball     # Force standalone tarball install
@@ -23,7 +23,7 @@ fi
 
 set -eo pipefail
 
-REPO="m-uvex/loaf-fm"
+REPO="m-uvex/loaf"
 GITHUB="https://github.com"
 API="https://api.github.com"
 

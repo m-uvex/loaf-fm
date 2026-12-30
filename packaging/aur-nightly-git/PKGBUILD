@@ -1,14 +1,14 @@
 # Maintainer: 9M2PJU <9m2pju@gmail.com>
-# Nightly source build of Loaf (upstream m-uvex/loaf-fm, branch main).
+# Nightly source build of Loaf (upstream m-uvex/loaf, branch main).
 # Prefer loaf-fm-nightly-bin for the prebuilt nightly binary.
-# See https://github.com/m-uvex/loaf-fm/discussions/116
+# See https://github.com/m-uvex/loaf/discussions/116
 
 pkgname=loaf-fm-nightly-git
 pkgver=0.3.0.r20.gaad33b3
 pkgrel=1
 pkgdesc="Material 3 Expressive File Manager built with Qt6 Quick and Rust (nightly git build)"
 arch=('x86_64' 'aarch64')
-url="https://github.com/m-uvex/loaf-fm"
+url="https://github.com/m-uvex/loaf"
 license=('MIT')
 depends=('qt6-base' 'qt6-declarative' 'qt6-5compat' 'qt6-svg' 'qt6-wayland' 'glibc' 'gcc-libs' 'hicolor-icon-theme' 'gvfs' 'gvfs-smb' 'udisks2' 'glib2' 'util-linux' 'e2fsprogs' 'dosfstools' 'exfatprogs' 'ntfs-3g' 'btrfs-progs' 'xfsprogs' 'f2fs-tools')
 makedepends=('git' 'cargo' 'rust' 'cmake' 'ninja' 'pkgconf' 'clang')
@@ -21,7 +21,7 @@ optdepends=('7zip: zip/7z/rar/iso and encrypted archives'
             'polkit: Open as Administrator')
 provides=('loaf-fm' 'loaf')
 conflicts=('loaf-fm' 'loaf-fm-bin' 'loaf-fm-git' 'loaf-fm-nightly-bin' 'loaf')
-source=("$pkgname::git+https://github.com/m-uvex/loaf-fm.git#branch=main")
+source=("$pkgname::git+https://github.com/m-uvex/loaf.git#branch=main")
 sha256sums=('SKIP')
 
 pkgver() {

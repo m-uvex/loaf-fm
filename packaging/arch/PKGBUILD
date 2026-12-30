@@ -5,7 +5,7 @@ pkgver=0.6.0
 pkgrel=1
 pkgdesc="Material 3 Expressive File Manager built with Qt6 Quick and Rust"
 arch=('x86_64' 'aarch64')
-url="https://github.com/m-uvex/loaf-fm"
+url="https://github.com/m-uvex/loaf"
 license=('MIT')
 depends=('qt6-base' 'qt6-declarative' 'qt6-5compat' 'qt6-svg' 'qt6-wayland' 'glibc' 'gcc-libs' 'hicolor-icon-theme' 'gvfs' 'gvfs-smb' 'udisks2' 'glib2' 'util-linux' 'e2fsprogs' 'dosfstools' 'exfatprogs' 'ntfs-3g' 'btrfs-progs' 'xfsprogs' 'f2fs-tools')
 makedepends=('cargo' 'rust' 'cmake' 'ninja' 'pkgconf' 'clang')
@@ -18,17 +18,17 @@ optdepends=('7zip: zip/7z/rar/iso and encrypted archives'
             'polkit: Open as Administrator')
 provides=('loaf')
 conflicts=('loaf')
-source=("$pkgname-$pkgver.tar.gz::https://github.com/m-uvex/loaf-fm/archive/refs/tags/v$pkgver.tar.gz")
+source=("$pkgname-$pkgver.tar.gz::https://github.com/m-uvex/loaf/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('ba026a30b7af9a1e94601b3dac9af890601ec4aa006b07488b3df87d57600fdf')
 
 build() {
-    cd "$pkgname-$pkgver"
+    cd "loaf-$pkgver"
     bash packaging/build-qmltermwidget.sh
     cargo build --release --locked
 }
 
 package() {
-    cd "$pkgname-$pkgver"
+    cd "loaf-$pkgver"
     install -Dm755 "target/release/loaf" "$pkgdir/usr/bin/loaf"
     install -d "$pkgdir/usr/lib/loaf/qml"
     cp -r "packaging/.qmltermwidget/QMLTermWidget" "$pkgdir/usr/lib/loaf/qml/"

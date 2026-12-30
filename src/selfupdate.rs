@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{state, util};
 
-const REPO: &str = "m-uvex/loaf-fm";
+const REPO: &str = "m-uvex/loaf";
 /// "stable" for tagged releases, "nightly" for the rolling build. Set by the
 /// nightly workflow through LOAF_CHANNEL; everything else builds as stable.
 const BUILD_CHANNEL: &str = env!("LOAF_CHANNEL");
@@ -1235,17 +1235,17 @@ mod tests {
         let feed = r#"<?xml version="1.0"?>
             <feed xmlns="http://www.w3.org/2005/Atom">
               <entry>
-                <link rel="alternate" href="https://github.com/m-uvex/loaf-fm/releases/tag/v0.5.4-rc1"/>
+                <link rel="alternate" href="https://github.com/m-uvex/loaf/releases/tag/v0.5.4-rc1"/>
                 <title>Loaf v0.5.4-rc1</title>
                 <content type="html">&lt;p&gt;Pre-release&lt;/p&gt;</content>
               </entry>
               <entry>
-                <link rel="alternate" href="https://github.com/m-uvex/loaf-fm/releases/tag/nightly"/>
+                <link rel="alternate" href="https://github.com/m-uvex/loaf/releases/tag/nightly"/>
                 <title>Loaf Nightly (abcdef123456)</title>
                 <content type="html">&lt;h2&gt;What changed&lt;/h2&gt;&lt;p&gt;Fixed &amp;amp; improved.&lt;/p&gt;&lt;hr/&gt;&lt;h2&gt;Install&lt;/h2&gt;</content>
               </entry>
               <entry>
-                <link rel="alternate" href="https://github.com/m-uvex/loaf-fm/releases/tag/v0.5.3"/>
+                <link rel="alternate" href="https://github.com/m-uvex/loaf/releases/tag/v0.5.3"/>
                 <title>Loaf v0.5.3</title>
                 <content type="html">&lt;h1&gt;Loaf 0.5.3&lt;/h1&gt;&lt;p&gt;Stable notes.&lt;/p&gt;</content>
               </entry>

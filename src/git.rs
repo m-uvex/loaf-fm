@@ -353,11 +353,11 @@ mod tests {
 
     #[test]
     fn turns_remotes_into_web_pages() {
-        let gh = Some("https://github.com/m-uvex/loaf-fm".to_string());
-        assert_eq!(web_url("git@github.com:m-uvex/loaf-fm.git"), gh);
-        assert_eq!(web_url("https://github.com/m-uvex/loaf-fm.git\n"), gh);
-        assert_eq!(web_url("ssh://git@github.com:22/m-uvex/loaf-fm"), gh);
-        assert_eq!(web_url("https://user:tok@github.com/m-uvex/loaf-fm"), gh);
+        let gh = Some("https://github.com/m-uvex/loaf".to_string());
+        assert_eq!(web_url("git@github.com:m-uvex/loaf.git"), gh);
+        assert_eq!(web_url("https://github.com/m-uvex/loaf.git\n"), gh);
+        assert_eq!(web_url("ssh://git@github.com:22/m-uvex/loaf"), gh);
+        assert_eq!(web_url("https://user:tok@github.com/m-uvex/loaf"), gh);
         assert_eq!(
             web_url("git@gitlab.com:group/sub/proj.git").as_deref(),
             Some("https://gitlab.com/group/sub/proj")

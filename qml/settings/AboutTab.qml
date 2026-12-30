@@ -20,7 +20,7 @@ ColumnLayout {
     property double retryAfterMs: 0
 
     readonly property bool isCompact: (typeof settingsView !== "undefined" && settingsView.isCompact) || root.width < 560
-    readonly property string repoUrl: "https://github.com/m-uvex/loaf-fm"
+    readonly property string repoUrl: "https://github.com/m-uvex/loaf"
     readonly property string siteUrl: "https://loaf.muvex.dev"
     readonly property string discordUrl: "https://discord.gg/VCZf2AqCAG"
 
@@ -167,7 +167,7 @@ ColumnLayout {
                 }
             } catch (e) { /* keep the bundled description */ }
         };
-        repo.open("GET", "https://api.github.com/repos/m-uvex/loaf-fm");
+        repo.open("GET", "https://api.github.com/repos/m-uvex/loaf");
         repo.setRequestHeader("Accept", "application/vnd.github+json");
         repo.send();
 
@@ -205,7 +205,7 @@ ColumnLayout {
             root.contributorsLoading = false;
             root.saveCache();
         };
-        people.open("GET", "https://api.github.com/repos/m-uvex/loaf-fm/contributors?per_page=100");
+        people.open("GET", "https://api.github.com/repos/m-uvex/loaf/contributors?per_page=100");
         people.setRequestHeader("Accept", "application/vnd.github+json");
         people.send();
     }

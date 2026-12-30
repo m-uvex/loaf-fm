@@ -32,7 +32,7 @@ Run from `nix develop` (see CONTRIBUTING):
 
 ## Comments
 
-- [ ] Comments follow the [comment guidelines](https://github.com/m-uvex/loaf-fm/blob/main/CONTRIBUTING.md#4-comments): they explain why, describe the code as it is now, and contain no AI narration, change history or issue numbers.
+- [ ] Comments follow the [comment guidelines](https://github.com/m-uvex/loaf/blob/main/CONTRIBUTING.md#4-comments): they explain why, describe the code as it is now, and contain no AI narration, change history or issue numbers.
 
 ## UI changes
 

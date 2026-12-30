@@ -18,7 +18,7 @@ Version:        %{loaf_version}
 Release:        1%{?dist}
 Summary:        Material 3 Expressive file manager built with Rust and Qt 6
 License:        MIT
-URL:            https://github.com/m-uvex/loaf-fm
+URL:            https://github.com/m-uvex/loaf
 Source0:        %{name}-%{version}.tar.gz
 
 %if 0%{!?_prebuilt:1}
