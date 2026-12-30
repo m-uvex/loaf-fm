@@ -105,6 +105,10 @@ Popup {
     property real requestedY: 0
     property real flipVerticalOffset: 0
 
+    // The button that opens this popup. A press on it is left to the button,
+    // which closes the popup, instead of closing it first and reopening it.
+    property Item toggleItem: null
+
     function openAt(px, py) {
         popup.requestedX = px;
         popup.requestedY = py;
@@ -132,8 +136,9 @@ Popup {
         tx = Math.max(margin, Math.min(tx, Math.max(margin, winW - w - margin)));
         ty = Math.max(margin, Math.min(ty, Math.max(margin, winH - h - margin)));
 
-        popup.x = tx;
-        popup.y = ty;
+        var origin = popup.toggleItem ? popup.toggleItem.mapToItem(null, 0, 0) : Qt.point(0, 0);
+        popup.x = tx - origin.x;
+        popup.y = ty - origin.y;
     }
 
     onOpened: popup.reposition()
@@ -153,8 +158,13 @@ Popup {
 
     // Open directly below the anchor with the right edges aligned, for
     // dropdowns hanging off right-side toolbar buttons.
-    function openBelowRight(anchorItem) {
+    function openBelowRight(anchorItem, toggle) {
         if (!anchorItem || !anchorItem.mapToItem) return;
+        if (toggle) {
+            popup.toggleItem = toggle;
+            popup.parent = toggle;
+            popup.closePolicy = Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent;
+        }
         var p = anchorItem.mapToItem(null, anchorItem.width - popup.width, anchorItem.height + 6);
         popup.openAt(p.x, p.y);
     }

@@ -1695,6 +1695,37 @@ ApplicationWindow {
         return t && t.view === "file" ? (t.title || "") : "";
     }
 
+    function currentFilePath() {
+        var t = tabs[currentTab];
+        return t && t.view === "file" ? (t.filePath || "") : "";
+    }
+
+    function fileCrumbs(path) {
+        var home = core.user_dir("HOME");
+        var inHome = path.indexOf(home + "/") === 0;
+        var at = inHome ? home : "";
+        var list = [{ name: inHome ? qsTr("Home") : "/", path: inHome ? home : "/",
+            icon: inHome ? "house" : "hard-drive", system_icon: inHome ? "user-home" : "drive-harddisk",
+            is_root_place: true }];
+        path.substring(at.length).split("/").forEach(function(part) {
+            if (part.length === 0)
+                return;
+            at += "/" + part;
+            list.push({ name: part, path: at });
+        });
+        return list;
+    }
+
+    // From a file tab, a folder crumb leaves the file first.
+    function openCrumb(path) {
+        if (window.activeView === "file") {
+            window.showFiles();
+            if (window.activeView === "file")
+                return;
+        }
+        engine.set_path(path);
+    }
+
     function isFileTabDirty(i) {
         var _ = fileDirtyRev;
         var t = tabs[i];
@@ -1784,6 +1815,27 @@ ApplicationWindow {
             if (i < currentTab)
                 currentTab -= 1;
         }
+    }
+
+    // side 0 is the left pane, 1 the right one.
+    function closeSplitHalf(i, side) {
+        if (i === currentTab) {
+            showFiles();
+            if (!splitView || !pane1Loader.item)
+                return;
+            setActivePane(side === 0 ? pane1Loader.item : pane0);
+            toggleSplit();
+            tabsChanged();
+            return;
+        }
+        var t = tabs[i];
+        if (!t || !t.split)
+            return;
+        var state = t.states[1 - side];
+        var list = tabs.slice();
+        list[i] = Object.assign({}, t, { states: [state, ""], split: false, active: 0,
+            title: titleFromState(state) });
+        tabs = list;
     }
 
     property string splitSeedPath: ""
@@ -2609,6 +2661,7 @@ ApplicationWindow {
     function startEditingPath(typed) {
         var start = typeof typed === "string" ? typed : "";
         pathInput.text = start || (window.activeView === "pc" ? "pc://"
+            : window.activeView === "file" ? window.currentFilePath()
             : window.activeView === "device" ? ""
             : (window.activeView === "settings" ? window.settingsUrl()
             : (["dir", "mtp", "archive", "search"].indexOf(engine.location_kind) >= 0
@@ -2932,6 +2985,7 @@ ApplicationWindow {
                         text: window.activeView === "pc"
                             ? "pc://"
                             : window.activeView === "device" ? window.deviceTitle
+                            : window.activeView === "file" ? window.currentFilePath()
                             : (window.activeView === "settings"
                                 ? window.settingsUrl()
                                 : ((engine.location_kind === "dir" || engine.location_kind === "archive" || engine.location_kind === "mtp")
@@ -2968,8 +3022,10 @@ ApplicationWindow {
                     orientation: ListView.Horizontal
                     spacing: 4
                     clip: true
-                    visible: !window.isEditingPath && window.activeView === "files" && theme.pathBarMode !== "text"
-                    model: JSON.parse(engine.breadcrumbs_json || "[]")
+                    readonly property bool fileView: window.activeView === "file"
+                    visible: !window.isEditingPath && (window.activeView === "files" || fileView) && theme.pathBarMode !== "text"
+                    model: fileView ? window.fileCrumbs(window.currentFilePath())
+                        : JSON.parse(engine.breadcrumbs_json || "[]")
                     // The folder being shown; any after it are where "forward" goes.
                     readonly property int currentCrumb: {
                         for (var i = 1; i < model.length; ++i) {
@@ -3036,11 +3092,12 @@ ApplicationWindow {
                             readonly property bool dropHover: crumbDrop.containsDrag && crumbDrop.path === crumbDelegate.modelData.path
                             Accessible.role: Accessible.Button
                             Accessible.name: crumbDelegate.modelData.name
+                            readonly property bool isFile: breadcrumbs.fileView && isCurrent
                             Accessible.onPressAction: {
                                 if (chip.isCurrent && !window.searchActive)
                                     window.startEditingPath();
                                 else
-                                    engine.set_path(crumbDelegate.modelData.path);
+                                    window.openCrumb(crumbDelegate.modelData.path);
                             }
 
                             Rectangle {
@@ -3097,6 +3154,8 @@ ApplicationWindow {
                                 onExited: tooltip.hide(chip)
                                 onClicked: function(m) {
                                     var path = crumbDelegate.modelData.path;
+                                    if (chip.isFile && m.button !== Qt.LeftButton)
+                                        return;
                                     if (m.button === Qt.MiddleButton) {
                                         window.openBackgroundTab(path);
                                     } else if (m.button === Qt.RightButton) {
@@ -3107,7 +3166,7 @@ ApplicationWindow {
                                     } else if (chip.isCurrent && !window.searchActive) {
                                         window.startEditingPath();
                                     } else {
-                                        engine.set_path(path);
+                                        window.openCrumb(path);
                                     }
                                 }
                             }
@@ -3138,7 +3197,7 @@ ApplicationWindow {
                         if (i < 0 && x < breadcrumbs.contentWidth)
                             return;
                         var p = i < 0 ? "" : breadcrumbs.model[i].path;
-                        if (p.indexOf("/") !== 0)
+                        if (p.indexOf("/") !== 0 || (breadcrumbs.fileView && i === breadcrumbs.count - 1))
                             p = "";
                         if (p === path)
                             return;
@@ -3181,7 +3240,7 @@ ApplicationWindow {
                     // The gear alone says Settings when the tab's name needs the room.
                     readonly property bool tight: placeWord.implicitWidth + curChip.naturalWidth + 44 > width
                     spacing: 6
-                    visible: window.activeView !== "files" && !window.isEditingPath && theme.pathBarMode !== "text"
+                    visible: window.activeView !== "files" && window.activeView !== "file" && !window.isEditingPath && theme.pathBarMode !== "text"
 
                     RowLayout {
                         visible: window.activeView === "settings"
@@ -3274,7 +3333,7 @@ ApplicationWindow {
                     id: searchRow
                     anchors.fill: parent
                     anchors.leftMargin: 14
-                    anchors.rightMargin: 6
+                    anchors.rightMargin: 3
                     spacing: 6
 
                     LoafIcon {
@@ -3401,10 +3460,23 @@ ApplicationWindow {
                         onTriggered: window.applySearch()
                     }
                     TopIconButton {
+                        visible: window.searchActive || searchInput.text.length > 0
+                        iconName: "x"
+                        small: true
+                        accessibleName: qsTr("Clear search")
+                        onClicked: {
+                            if (window.activeView === "files")
+                                window.leaveSearch();
+                            else
+                                searchInput.text = "";
+                        }
+                    }
+
+                    LoafButton {
                         id: searchSettingsBtn
                         visible: window.activeView === "files"
-                        iconName: "sliders-horizontal"
-                        small: true
+                        icon: "sliders-horizontal"
+                        variant: window.searchMenuOpen ? "tonal" : "text"
                         accessibleName: qsTr("Search settings")
                         onClicked: {
                             if (window.searchMenuOpen)
@@ -3421,19 +3493,6 @@ ApplicationWindow {
                             height: 7
                             radius: 3.5
                             color: theme.primary
-                        }
-                    }
-
-                    TopIconButton {
-                        visible: window.searchActive || searchInput.text.length > 0
-                        iconName: "x"
-                        small: true
-                        accessibleName: qsTr("Clear search")
-                        onClicked: {
-                            if (window.activeView === "files")
-                                window.leaveSearch();
-                            else
-                                searchInput.text = "";
                         }
                     }
                 }
@@ -3898,7 +3957,8 @@ ApplicationWindow {
                         readonly property bool isSplit: view !== "file" && (current ? window.splitView
                             : !!(tab && tab.split))
                         readonly property bool hovered: !tabStrip.reordering
-                            && (tabMouse.containsMouse || leadClose.hovered || trailClose.hovered)
+                            && (tabMouse.containsMouse || leadClose.hovered || trailClose.hovered
+                                || leftClose.hovered || rightClose.hovered)
                         Accessible.role: Accessible.Button
                         Accessible.name: leftName + (isSplit ? " / " + rightName : "")
                         Accessible.onPressAction: window.switchTab(tabDelegate.index)
@@ -3911,9 +3971,10 @@ ApplicationWindow {
                                 ? (tab.title + (!closing && window.isFileTabDirty(index) ? " •" : ""))
                             : (tab && tab.view === "pc"
                                 ? (core.pc_name || core.hostname || qsTr("This PC"))
-                                : (tab ? (tab.title || qsTr("Tab")) : ""))
-                        readonly property string rightName: current ? (pane1Loader.item ? pane1Loader.item.engine.current_dir_name : (tab ? tab.rightTitle || qsTr("Split") : qsTr("Split")))
-                            : (tab ? (tab.rightTitle || qsTr("Split")) : qsTr("Split"))
+                                : (tab ? ((tab.split ? window.titleFromState(tab.states[0]) : tab.title) || qsTr("Tab")) : ""))
+                        readonly property string rightName: current && pane1Loader.item
+                            ? pane1Loader.item.engine.current_dir_name
+                            : ((tab && tab.split ? window.titleFromState(tab.states[1]) : "") || qsTr("Split"))
 
                         TextMetrics {
                             id: tabLeftMetrics
@@ -3926,7 +3987,7 @@ ApplicationWindow {
                             font: tabRightLabel.font
                         }
                         width: isSplit
-                            ? Math.min(380, Math.max(220, tabLeftMetrics.advanceWidth + tabRightMetrics.advanceWidth + 88))
+                            ? Math.min(440, Math.max(260, tabLeftMetrics.advanceWidth + tabRightMetrics.advanceWidth + 140))
                             : Math.min(240, Math.max(120, tabLeftMetrics.advanceWidth + 84))
                         height: 34
                         radius: theme.pillRadius(width, height)
@@ -3975,7 +4036,7 @@ ApplicationWindow {
                                     return;
                                 }
                                 var right = tabDelegate.isSplit
-                                    && mapToItem(tabDelegate, m.x, m.y).x > tabRightLabel.mapToItem(tabDelegate, 0, 0).x;
+                                    && mapToItem(tabDelegate, m.x, m.y).x > rightIcon.mapToItem(tabDelegate, 0, 0).x;
                                 window.switchTab(tabDelegate.index);
                                 if (right && pane1Loader.item)
                                     window.setActivePane(pane1Loader.item);
@@ -3990,7 +4051,7 @@ ApplicationWindow {
                             keys: ["text/uri-list"]
                             function dropUrls(urls, dropX, dropY, dropEvent) {
                                 var isRight = tabDelegate.isSplit
-                                    && mapToItem(tabDelegate, dropX, dropY).x > tabRightLabel.mapToItem(tabDelegate, 0, 0).x;
+                                    && mapToItem(tabDelegate, dropX, dropY).x > rightIcon.mapToItem(tabDelegate, 0, 0).x;
                                 var dest = window.resolveTabDestination(tabDelegate.index, isRight);
                                 if (!dest) {
                                     if (dropEvent) dropEvent.accept(Qt.IgnoreAction);
@@ -4021,7 +4082,7 @@ ApplicationWindow {
                                 id: lead
                                 implicitWidth: 16
                                 implicitHeight: 24
-                                property real close: tabDelegate.hovered && !tabDelegate.current ? 1 : 0
+                                property real close: tabDelegate.hovered && !tabDelegate.current && !tabDelegate.isSplit ? 1 : 0
                                 Behavior on close { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                             FileIcon {
                                 anchors.centerIn: parent
@@ -4041,7 +4102,7 @@ ApplicationWindow {
                                 rotation: 90 * lead.close
                                 name: tabDelegate.view === "settings" ? "gear" : (tabDelegate.view === "pc" ? core.pc_icon
                                     : tabDelegate.view === "device" ? (tabDelegate.current && window.pageDevice.icon || "device-mobile")
-                                    : (tabDelegate.isSplit ? "columns" : "folder"))
+                                    : "folder")
                                 size: 14
                                 color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMuted
                             }
@@ -4074,12 +4135,27 @@ ApplicationWindow {
                                     elide: Text.ElideRight
                                 }
                             }
+                            TopIconButton {
+                                id: leftClose
+                                visible: tabDelegate.isSplit
+                                iconName: "x"
+                                small: true
+                                accessibleName: qsTr("Close left pane")
+                                onClicked: window.closeSplitHalf(tabDelegate.index, 0)
+                            }
                             Rectangle {
                                 visible: tabDelegate.isSplit
                                 width: 1
                                 height: 16
                                 color: tabDelegate.current ? theme.secondaryContainerFg : theme.outlineAlpha(theme.outlineVariant)
                                 opacity: 0.35
+                            }
+                            LoafIcon {
+                                id: rightIcon
+                                visible: tabDelegate.isSplit
+                                name: "folder"
+                                size: 14
+                                color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMuted
                             }
                             Item {
                                 visible: tabDelegate.isSplit
@@ -4099,7 +4175,16 @@ ApplicationWindow {
                                 }
                             }
 
+                            TopIconButton {
+                                id: rightClose
+                                visible: tabDelegate.isSplit
+                                iconName: "x"
+                                small: true
+                                accessibleName: qsTr("Close right pane")
+                                onClicked: window.closeSplitHalf(tabDelegate.index, 1)
+                            }
                             Item {
+                                visible: !tabDelegate.isSplit
                                 property real shown: tabDelegate.current ? 1 : 0
                                 Behavior on shown { enabled: theme.animate; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                                 Layout.preferredWidth: 24 * shown
@@ -5306,7 +5391,7 @@ ApplicationWindow {
             tooltip.hide(searchSettingsBtn);
             // Closing gives the focus back to the item that had it.
             window.focusSearchInput();
-            openBelowRight(searchBar);
+            openBelowRight(searchBar, searchSettingsBtn);
         }
     }
         }
@@ -5659,7 +5744,7 @@ ApplicationWindow {
             m.push({ text: qsTr("Find Duplicates"), icon: "files", enabled: paneTools.localFolders, action: function() { paneTools.scan("duplicates"); } });
             m.push({ text: qsTr("Compare Files"), icon: "git-diff", enabled: paneTools.localFolders, action: function() { paneTools.compareFiles(); } });
             model = m;
-            openBelowRight(viewTextView);
+            openBelowRight(viewTextView, viewTextView);
         }
     }
         }

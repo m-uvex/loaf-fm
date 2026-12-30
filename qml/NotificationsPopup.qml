@@ -17,7 +17,7 @@ LoafPopup {
     onAboutToHide: closedAt = Date.now()
     function toggle(anchorItem) {
         if (!opened && Date.now() - closedAt > 250)
-            openBelowRight(anchorItem);
+            openBelowRight(anchorItem, anchorItem);
     }
 
     width: Math.min(400, winWidth() - 20)
