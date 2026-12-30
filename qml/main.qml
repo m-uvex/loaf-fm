@@ -1711,7 +1711,7 @@ ApplicationWindow {
             if (part.length === 0)
                 return;
             at += "/" + part;
-            list.push({ name: part, path: at });
+            list.push({ name: part, path: at, icon: "", system_icon: "", is_root_place: false });
         });
         return list;
     }
@@ -4082,7 +4082,7 @@ ApplicationWindow {
                                 id: lead
                                 implicitWidth: 16
                                 implicitHeight: 24
-                                property real close: tabDelegate.hovered && !tabDelegate.current && !tabDelegate.isSplit ? 1 : 0
+                                property real close: tabDelegate.hovered && !tabDelegate.current ? 1 : 0
                                 Behavior on close { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                             FileIcon {
                                 anchors.centerIn: parent
@@ -4115,8 +4115,9 @@ ApplicationWindow {
                                 opacity: lead.close
                                 scale: 0.5 + 0.5 * lead.close
                                 rotation: 90 * (lead.close - 1)
-                                accessibleName: qsTr("Close tab")
-                                onClicked: window.closeTab(tabDelegate.index)
+                                accessibleName: tabDelegate.isSplit ? qsTr("Close left pane") : qsTr("Close tab")
+                                onClicked: tabDelegate.isSplit ? window.closeSplitHalf(tabDelegate.index, 0)
+                                    : window.closeTab(tabDelegate.index)
                             }
                             }
                             Item {
@@ -4135,13 +4136,25 @@ ApplicationWindow {
                                     elide: Text.ElideRight
                                 }
                             }
-                            TopIconButton {
-                                id: leftClose
+                            Item {
                                 visible: tabDelegate.isSplit
-                                iconName: "x"
-                                small: true
-                                accessibleName: qsTr("Close left pane")
-                                onClicked: window.closeSplitHalf(tabDelegate.index, 0)
+                                property real shown: tabDelegate.current ? 1 : 0
+                                Behavior on shown { enabled: theme.animate; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                Layout.preferredWidth: 24 * shown
+                                Layout.preferredHeight: 24
+                                TopIconButton {
+                                    id: leftClose
+                                    anchors.centerIn: parent
+                                    iconName: "x"
+                                    small: true
+                                    tonal: true
+                                    visible: opacity > 0
+                                    enabled: tabDelegate.current
+                                    opacity: parent.shown
+                                    scale: 0.4 + 0.6 * parent.shown
+                                    accessibleName: qsTr("Close left pane")
+                                    onClicked: window.closeSplitHalf(tabDelegate.index, 0)
+                                }
                             }
                             Rectangle {
                                 visible: tabDelegate.isSplit
@@ -4150,12 +4163,33 @@ ApplicationWindow {
                                 color: tabDelegate.current ? theme.secondaryContainerFg : theme.outlineAlpha(theme.outlineVariant)
                                 opacity: 0.35
                             }
-                            LoafIcon {
+                            Item {
                                 id: rightIcon
                                 visible: tabDelegate.isSplit
-                                name: "folder"
-                                size: 14
-                                color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMuted
+                                implicitWidth: 16
+                                implicitHeight: 24
+                                LoafIcon {
+                                    anchors.centerIn: parent
+                                    visible: opacity > 0
+                                    opacity: 1 - lead.close
+                                    scale: 1 - 0.5 * lead.close
+                                    rotation: 90 * lead.close
+                                    name: "folder"
+                                    size: 14
+                                    color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMuted
+                                }
+                                TopIconButton {
+                                    id: rightClose
+                                    anchors.centerIn: parent
+                                    iconName: "x"
+                                    small: true
+                                    visible: opacity > 0
+                                    opacity: lead.close
+                                    scale: 0.5 + 0.5 * lead.close
+                                    rotation: 90 * (lead.close - 1)
+                                    accessibleName: qsTr("Close right pane")
+                                    onClicked: window.closeSplitHalf(tabDelegate.index, 1)
+                                }
                             }
                             Item {
                                 visible: tabDelegate.isSplit
@@ -4175,16 +4209,7 @@ ApplicationWindow {
                                 }
                             }
 
-                            TopIconButton {
-                                id: rightClose
-                                visible: tabDelegate.isSplit
-                                iconName: "x"
-                                small: true
-                                accessibleName: qsTr("Close right pane")
-                                onClicked: window.closeSplitHalf(tabDelegate.index, 1)
-                            }
                             Item {
-                                visible: !tabDelegate.isSplit
                                 property real shown: tabDelegate.current ? 1 : 0
                                 Behavior on shown { enabled: theme.animate; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                                 Layout.preferredWidth: 24 * shown
@@ -4199,8 +4224,9 @@ ApplicationWindow {
                                     enabled: tabDelegate.current
                                     opacity: parent.shown
                                     scale: 0.4 + 0.6 * parent.shown
-                                    accessibleName: qsTr("Close tab")
-                                    onClicked: window.closeTab(tabDelegate.index)
+                                    accessibleName: tabDelegate.isSplit ? qsTr("Close right pane") : qsTr("Close tab")
+                                    onClicked: tabDelegate.isSplit ? window.closeSplitHalf(tabDelegate.index, 1)
+                                        : window.closeTab(tabDelegate.index)
                                 }
                             }
                         }
