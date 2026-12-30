@@ -914,6 +914,14 @@ ApplicationWindow {
             if (pane1Loader.item && pane1Loader.item.engine.location_kind === "mtp") pane1Loader.item.engine.refresh();
         }
         function onOpenRequested(paths, mode) { window.handleOpenRequest(paths, mode); }
+        function onShareDialogRequested(shareId) {
+            if (!window.visible)
+                window.visible = true;
+            window.raise();
+            window.requestActivate();
+            shareDialogLoader.active = true;
+            shareDialogLoader.item.showShare(shareId);
+        }
         function onPickerRequested(handle, spec) { window.openPicker(handle, spec); }
         function onPickerDismissed(handle) { window.closePicker(handle); }
         function onCtrlScroll(delta) {
@@ -2504,6 +2512,10 @@ ApplicationWindow {
         onShare_link_ready: function(shareId, url) {
             shareDialogLoader.active = true;
             shareDialogLoader.item.showReady(shareId);
+        }
+        onShare_links_changed: function(shareId) {
+            if (shareDialogLoader.item && shareDialogLoader.item.visible)
+                shareDialogLoader.item.refreshLinks(shareId);
         }
         onShare_link_error: function(message) {
             var text = theme.resolveRustMessage(message);

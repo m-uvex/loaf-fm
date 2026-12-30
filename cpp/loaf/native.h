@@ -139,6 +139,8 @@ Q_SIGNALS:
     void pickerRequested(const QString &handle, const QString &spec);
     // The request was closed from the D-Bus side (Request.Close()).
     void pickerDismissed(const QString &handle);
+    // The tray asked for the share dialog to show one active share.
+    void shareDialogRequested(const QString &shareId);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -226,6 +228,10 @@ void set_application_language(rust::Str localeName);
 void apply_language(rust::Str localeName);
 
 rust::String languages_json();
+
+// Tells the share tray that the set of active shared links changed. Safe to
+// call from any thread.
+void share_tray_changed();
 
 // Enumerates MTP devices via KDE kiod6 / kmtpd over D-Bus without blocking the UI thread.
 // Returns a JSON-encoded array of MTP device objects:

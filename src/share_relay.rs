@@ -112,6 +112,17 @@ impl Registration {
         format!("{SERVICE}/api/links/{}", self.code)
     }
 
+    /// Points the short link at a replacement tunnel without changing its URL.
+    pub fn retarget(&self, target: &str, expires_at: u64) {
+        let link = self.clone();
+        let target = target.to_string();
+        thread::spawn(move || {
+            let body =
+                serde_json::json!({ "target": target, "ttl": ttl_now(expires_at) }).to_string();
+            call("PUT", &link.api(), Some(&link.token), Some(&body));
+        });
+    }
+
     /// Extends links that outlive one TTL until the share stops.
     pub fn keep_alive(&self, expires_at: u64, stop: Arc<AtomicBool>) {
         if expires_at != 0 && ttl_now(expires_at) < MAX_TTL {

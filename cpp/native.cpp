@@ -1,5 +1,6 @@
 #include "loaf/native.h"
 #include "loaf/portal.h"
+#include "loaf/sharetray.h"
 #include "loaf/thumbnails.h"
 #include "loaf/highlighter.h"
 #include "loaf/annotations.h"
@@ -1193,6 +1194,16 @@ void setup_engine(QQmlApplicationEngine &engine, const rust::Vec<rust::String> &
     // Fallback when no catalogue matches: no translator, source (English)
     // strings render unchanged.
     installTranslatorFor(resolvedLocale());
+
+    // Shared links keep the process alive in the tray after the last window
+    // closes; the tray asks for a window through the usual open request.
+    QObject::connect(ShareTray::instance(), &ShareTray::openWindowRequested, native, [native] {
+        Q_EMIT native->openRequested(QStringList(), QStringLiteral("window"));
+    });
+    QObject::connect(ShareTray::instance(), &ShareTray::showShareRequested, native,
+                     [native](const QString &shareId) {
+                         Q_EMIT native->shareDialogRequested(shareId);
+                     });
 
     engine.rootContext()->setContextProperty(QStringLiteral("nativeBridge"), native);
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbnailProvider);

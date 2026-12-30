@@ -58,7 +58,31 @@ pub mod ffi {
         fn list_mtp_directory(url: &str) -> String;
         fn mtp_operation_json(action: &str, url: &str, argument: &str) -> String;
         fn verify_m3shapes() -> bool;
+
+        /// Tells the share tray the active links changed. Any thread.
+        fn share_tray_changed();
     }
+
+    #[namespace = "loaf_share"]
+    extern "Rust" {
+        /// Active shares for the tray: `[{id, name, expires_at, starting,
+        /// internet_state, links: [{kind, label, url}]}]`.
+        fn share_tray_links_json() -> String;
+        fn share_tray_stop(id: &str);
+        fn share_tray_stop_all();
+    }
+}
+
+fn share_tray_links_json() -> String {
+    crate::share::get_manager().tray_links_json()
+}
+
+fn share_tray_stop(id: &str) {
+    crate::share::get_manager().stop_share(id);
+}
+
+fn share_tray_stop_all() {
+    crate::share::get_manager().stop_all();
 }
 
 pub fn list_kmtp_devices_json() -> String {

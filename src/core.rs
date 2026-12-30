@@ -141,6 +141,8 @@ pub mod qobject {
         #[qsignal]
         fn share_link_error(self: Pin<&mut LoafCore>, message: QString);
         #[qsignal]
+        fn share_links_changed(self: Pin<&mut LoafCore>, share_id: QString);
+        #[qsignal]
         fn cloudflared_status_changed(self: Pin<&mut LoafCore>, installed: bool);
         #[qsignal]
         fn rclone_link_ready(self: Pin<&mut LoafCore>, url: QString);
@@ -713,6 +715,8 @@ pub mod qobject {
         fn list_shares_json(self: &LoafCore) -> QString;
         #[qinvokable]
         fn share_links_json(self: &LoafCore, share_id: &QString) -> QString;
+        #[qinvokable]
+        fn share_error(self: &LoafCore, share_id: &QString) -> QString;
         #[qinvokable]
         fn stop_share(self: Pin<&mut LoafCore>, share_id: &QString) -> bool;
         #[qinvokable]
@@ -5696,13 +5700,16 @@ impl qobject::LoafCore {
         };
 
         let thread = self.qt_thread();
-        share::start_share_pipeline(params, move |result| {
-            let _ = thread.queue(move |mut core| match result {
-                Ok((id, url)) => {
-                    core.as_mut().share_link_ready(q(&id), q(&url));
+        share::start_share_pipeline(params, move |event| {
+            let _ = thread.queue(move |mut core| match event {
+                share::ShareEvent::Ready { share_id, url } => {
+                    core.as_mut().share_link_ready(q(&share_id), q(&url));
                 }
-                Err(e) => {
-                    core.as_mut().share_link_error(q(&e));
+                share::ShareEvent::Changed { share_id } => {
+                    core.as_mut().share_links_changed(q(&share_id));
+                }
+                share::ShareEvent::Error { message } => {
+                    core.as_mut().share_link_error(q(&message));
                 }
             });
         });
@@ -5714,6 +5721,11 @@ impl qobject::LoafCore {
 
     pub fn list_shares_json(&self) -> QString {
         q(&share::get_manager().list_shares_json())
+    }
+
+    /// Why a share has no internet link (a Rust message key, or empty).
+    pub fn share_error(&self, share_id: &QString) -> QString {
+        q(&share::get_manager().error_of(&share_id.to_string()))
     }
 
     /// Links of one share, each with a QR matrix for the share dialog.

@@ -3,14 +3,15 @@ use crate::message::{Message, MessageKey};
 use crate::netaddr;
 use crate::share_relay;
 use crate::share_server;
+use crate::share_tunnel;
 use crate::util;
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{BufRead, BufReader, Read};
+use std::io::Read;
 use std::net::TcpListener;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
@@ -35,6 +36,12 @@ pub struct ShareItem {
     pub links: Vec<ShareLink>,
     #[serde(skip)]
     pub temp_file_to_delete: Option<PathBuf>,
+    /// Long code the internet link uses.
+    #[serde(skip)]
+    pub public_code: String,
+    /// True while the internet link is still being set up.
+    #[serde(skip)]
+    pub tunnel_pending: bool,
 }
 
 /// One address a share can be opened at. Local shares get one per usable
@@ -50,12 +57,12 @@ pub struct ShareManager {
     shares: Mutex<HashMap<String, ShareItem>>,
     handles: Mutex<HashMap<String, ActiveShareHandle>>,
     cloudflared_installing: AtomicBool,
+    tunnel_base: Mutex<String>,
 }
 
 struct ActiveShareHandle {
     stop_flag: Arc<AtomicBool>,
     bytes_sent: Arc<AtomicU64>,
-    child_process: Option<Child>,
     temp_file: Option<PathBuf>,
     short_link: Option<share_relay::Registration>,
 }
@@ -71,6 +78,7 @@ pub fn get_manager() -> &'static ShareManager {
         shares: Mutex::new(HashMap::new()),
         handles: Mutex::new(HashMap::new()),
         cloudflared_installing: AtomicBool::new(false),
+        tunnel_base: Mutex::new(String::new()),
     })
 }
 
@@ -206,6 +214,16 @@ impl ShareManager {
         serde_json::to_string(&shares).unwrap_or_else(|_| "[]".into())
     }
 
+    /// Why a share has no internet link, or an empty string when there is no reason to show.
+    pub fn error_of(&self, share_id: &str) -> String {
+        self.shares
+            .lock()
+            .unwrap()
+            .get(share_id)
+            .and_then(|s| s.error_message.clone())
+            .unwrap_or_default()
+    }
+
     pub fn links_of(&self, share_id: &str) -> Vec<ShareLink> {
         self.shares
             .lock()
@@ -219,9 +237,6 @@ impl ShareManager {
         let mut h_guard = self.handles.lock().unwrap();
         if let Some(mut handle) = h_guard.remove(share_id) {
             handle.stop_flag.store(true, Ordering::SeqCst);
-            if let Some(mut child) = handle.child_process.take() {
-                let _ = child.kill();
-            }
             if let Some(tmp) = handle.temp_file.take() {
                 let _ = std::fs::remove_file(tmp);
             }
@@ -230,12 +245,142 @@ impl ShareManager {
             }
         }
 
-        let mut s_guard = self.shares.lock().unwrap();
-        if let Some(s) = s_guard.get_mut(share_id) {
-            s.status = "expired".into();
-            return true;
+        let stopped = {
+            let mut s_guard = self.shares.lock().unwrap();
+            s_guard.get_mut(share_id).map(|s| {
+                s.status = "expired".into();
+                share_tunnel::remove_route(&s.public_code);
+            })
+        };
+        crate::native::ffi::share_tray_changed();
+        stopped.is_some()
+    }
+
+    pub fn stop_all(&self) {
+        let ids: Vec<String> = self.shares.lock().unwrap().keys().cloned().collect();
+        for id in ids {
+            self.stop_share(&id);
         }
-        false
+    }
+
+    /// Running shares for the tray menu, newest first, with every reachable
+    /// link and the state of the internet link ("ready", "loading", "error").
+    pub fn tray_links_json(&self) -> String {
+        let mut shares: Vec<ShareItem> = self
+            .shares
+            .lock()
+            .unwrap()
+            .values()
+            .filter(|s| s.status == "ready" || s.status == "starting")
+            .cloned()
+            .collect();
+        shares.sort_by_key(|s| std::cmp::Reverse(s.created_at));
+        let list: Vec<serde_json::Value> = shares
+            .iter()
+            .map(|s| {
+                let internet_ready = s.links.iter().any(|l| l.kind == "internet");
+                let internet_state = if internet_ready {
+                    "ready"
+                } else if s.error_message.is_some() {
+                    "error"
+                } else {
+                    "loading"
+                };
+                let links: Vec<serde_json::Value> = s
+                    .links
+                    .iter()
+                    .map(|l| {
+                        serde_json::json!({
+                            "kind": l.kind,
+                            "label": l.label,
+                            "url": l.url,
+                        })
+                    })
+                    .collect();
+                serde_json::json!({
+                    "id": s.id,
+                    "name": s.name,
+                    "expires_at": s.expires_at,
+                    "starting": s.status == "starting",
+                    "internet_state": internet_state,
+                    "links": links,
+                })
+            })
+            .collect();
+        serde_json::Value::Array(list).to_string()
+    }
+
+    /// Adds or replaces a share's internet link once its tunnel is ready.
+    /// Returns false when the share was stopped in the meantime.
+    fn set_internet_link(&self, share_id: &str, url: &str) -> bool {
+        let mut shares = self.shares.lock().unwrap();
+        let Some(s) = shares.get_mut(share_id) else {
+            return false;
+        };
+        if s.status == "expired" {
+            return false;
+        }
+        s.tunnel_pending = false;
+        s.error_message = None;
+        s.status = "ready".into();
+        s.url = url.to_string();
+        let link = ShareLink {
+            label: "Internet".into(),
+            kind: "internet".into(),
+            url: url.to_string(),
+        };
+        match s.links.iter_mut().find(|l| l.kind == "internet") {
+            Some(l) => *l = link,
+            None => s.links.insert(0, link),
+        }
+        true
+    }
+
+    /// Records why a share has no internet link; local links keep working.
+    fn fail_internet(&self, share_id: &str, message: &str) {
+        if let Some(s) = self.shares.lock().unwrap().get_mut(share_id) {
+            if s.status != "expired" {
+                s.tunnel_pending = false;
+                s.error_message = Some(message.to_string());
+            }
+        }
+    }
+
+    /// Points every running share's internet link at the tunnel `base`, so
+    /// shares made before the tunnel was replaced keep a working link.
+    fn set_tunnel_base(&self, base: &str) {
+        {
+            let mut current = self.tunnel_base.lock().unwrap();
+            if *current == base {
+                return;
+            }
+            *current = base.to_string();
+        }
+        let handles = self.handles.lock().unwrap();
+        for s in self.shares.lock().unwrap().values_mut() {
+            if s.status != "ready" || s.public_code.is_empty() || s.tunnel_pending {
+                continue;
+            }
+            let tunnel_url = format!("{}/{}/", base, s.public_code);
+            let url = match handles.get(&s.id).and_then(|h| h.short_link.as_ref()) {
+                Some(link) => {
+                    link.retarget(&tunnel_url, s.expires_at);
+                    link.url.clone()
+                }
+                None => tunnel_url,
+            };
+            s.url = url.clone();
+            let link = ShareLink {
+                label: "Internet".into(),
+                kind: "internet".into(),
+                url,
+            };
+            match s.links.iter_mut().find(|l| l.kind == "internet") {
+                Some(l) => *l = link,
+                None => s.links.insert(0, link),
+            }
+            s.error_message = None;
+        }
     }
 
     pub fn remove_share(&self, share_id: &str) -> bool {
@@ -255,22 +400,39 @@ pub struct CreateShareParams {
     pub throttle_kbps: u32,    // 0 for unlimited
 }
 
-/// Spawns the sharing pipeline in background thread.
-/// Calls on_url(Result<(share_id, url), error>) when ready or on error.
-pub fn start_share_pipeline<F>(params: CreateShareParams, on_url: F)
+/// Progress reported by the share pipeline. A share with local links is
+/// opened right away, then changed again once the internet link resolves.
+pub enum ShareEvent {
+    Ready { share_id: String, url: String },
+    Changed { share_id: String },
+    Error { message: String },
+}
+
+/// Spawns the sharing pipeline in background thread and reports its progress.
+pub fn start_share_pipeline<F>(params: CreateShareParams, on_event: F)
 where
-    F: FnOnce(Result<(String, String), String>) + Send + 'static,
+    F: Fn(ShareEvent) + Send + 'static,
 {
     thread::spawn(move || {
-        let res = run_share_pipeline(params);
-        match res {
-            Ok((id, url)) => on_url(Ok((id, url))),
-            Err(e) => on_url(Err(e)),
+        let opened = Arc::new(AtomicBool::new(false));
+        let res = run_share_pipeline(params, &|event| {
+            if matches!(event, ShareEvent::Ready { .. }) {
+                opened.store(true, Ordering::SeqCst);
+            }
+            on_event(event);
+        });
+        if let Err(e) = res {
+            if !opened.load(Ordering::SeqCst) && e != Message::raw("cancelled").to_string() {
+                on_event(ShareEvent::Error { message: e });
+            }
         }
     });
 }
 
-fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), String> {
+fn run_share_pipeline(
+    params: CreateShareParams,
+    on_event: &dyn Fn(ShareEvent),
+) -> Result<(String, String), String> {
     if params.paths.is_empty() {
         return Err(Message::key(MessageKey::ShareErrorNoFiles).to_string());
     }
@@ -410,6 +572,21 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
     let stop_flag = Arc::new(AtomicBool::new(false));
     let bytes_sent = Arc::new(AtomicU64::new(0));
 
+    let local_links: Vec<ShareLink> = netaddr::usable_addresses()
+        .into_iter()
+        .map(|a| ShareLink {
+            url: format!("http://{}:{}/{}/", a.ip, local_port, token),
+            label: a.label,
+            kind: a.kind,
+        })
+        .collect();
+    let first_local_url = local_links
+        .first()
+        .map(|l| l.url.clone())
+        .unwrap_or_default();
+    let opened_early = !local_links.is_empty();
+    let tunnel_pending = cloudflared_bin.is_some();
+
     let item = ShareItem {
         id: share_id.clone(),
         name: serve_name.clone(),
@@ -420,18 +597,36 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         created_at: now_sec,
         expires_at,
         port: local_port,
-        url: String::new(),
-        status: "starting".into(),
+        url: first_local_url.clone(),
+        status: if opened_early {
+            "ready".into()
+        } else {
+            "starting".into()
+        },
         error_message: None,
         bytes_sent: 0,
         download_count: 0,
-        links: Vec::new(),
+        links: local_links.clone(),
         temp_file_to_delete: temp_file.clone(),
+        public_code: public_token.clone(),
+        tunnel_pending,
     };
 
     {
         let mut guard = get_manager().shares.lock().unwrap();
         guard.insert(share_id.clone(), item);
+    }
+    {
+        let mut h_guard = get_manager().handles.lock().unwrap();
+        h_guard.insert(
+            share_id.clone(),
+            ActiveShareHandle {
+                stop_flag: stop_flag.clone(),
+                bytes_sent: bytes_sent.clone(),
+                temp_file: temp_file.clone(),
+                short_link: None,
+            },
+        );
     }
 
     let counter_id = share_id.clone();
@@ -460,68 +655,6 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
     let srv_stop = stop_flag.clone();
     thread::spawn(move || share_server::run(listener, ctx, srv_stop));
 
-    // Public tunnel link first, then every direct address. A tunnel failure
-    // still leaves the direct links working.
-    let mut links: Vec<ShareLink> = Vec::new();
-    let mut child = None;
-    let mut tunnel_error = None;
-    let mut short_link = None;
-    match cloudflared_bin {
-        Some(bin) => match start_tunnel(&bin, local_port, &stop_flag) {
-            Ok((c, base)) => {
-                child = Some(c);
-                let tunnel_url = format!("{}/{}/", base, public_token);
-                short_link = share_relay::register(&tunnel_url, expires_at);
-                if let Some(link) = &short_link {
-                    link.keep_alive(expires_at, stop_flag.clone());
-                }
-                links.push(ShareLink {
-                    label: "Internet".into(),
-                    kind: "internet".into(),
-                    url: short_link.as_ref().map_or(tunnel_url, |l| l.url.clone()),
-                });
-            }
-            Err(e) => tunnel_error = Some(e),
-        },
-        None => {
-            tunnel_error = Some(Message::key(MessageKey::ShareErrorCloudflaredMissing).to_string())
-        }
-    }
-    links.extend(netaddr::usable_addresses().into_iter().map(|a| ShareLink {
-        url: format!("http://{}:{}/{}/", a.ip, local_port, token),
-        label: a.label,
-        kind: a.kind,
-    }));
-    if links.is_empty() {
-        get_manager().stop_share(&share_id);
-        return Err(tunnel_error
-            .unwrap_or_else(|| Message::key(MessageKey::ShareErrorNoNetwork).to_string()));
-    }
-    let direct_url = links[0].url.clone();
-
-    {
-        let mut h_guard = get_manager().handles.lock().unwrap();
-        h_guard.insert(
-            share_id.clone(),
-            ActiveShareHandle {
-                stop_flag: stop_flag.clone(),
-                bytes_sent: bytes_sent.clone(),
-                child_process: child,
-                temp_file,
-                short_link,
-            },
-        );
-    }
-
-    {
-        let mut s_guard = get_manager().shares.lock().unwrap();
-        if let Some(s) = s_guard.get_mut(&share_id) {
-            s.url = direct_url.clone();
-            s.links = links.clone();
-            s.status = "ready".into();
-        }
-    }
-
     // Close the share once it expires.
     if params.expiration_hours > 0 {
         let exp_id = share_id.clone();
@@ -532,80 +665,100 @@ fn run_share_pipeline(params: CreateShareParams) -> Result<(String, String), Str
         });
     }
 
-    Ok((share_id, direct_url))
+    // A share that is still starting also keeps Loaf running.
+    crate::native::ffi::share_tray_changed();
+    if opened_early {
+        on_event(ShareEvent::Ready {
+            share_id: share_id.clone(),
+            url: first_local_url.clone(),
+        });
+    }
+
+    // The direct links already work, so the tunnel is set up alongside them.
+    // A tunnel failure still leaves those links working.
+    let mut tunnel_error = None;
+    let mut internet_url = None;
+    match cloudflared_bin {
+        Some(bin) => {
+            let acquired = share_tunnel::add_route(&public_token, local_port)
+                .and_then(|_| share_tunnel::acquire(&bin, &|| share_cancelled(&share_id)));
+            match acquired {
+                Ok(base) => {
+                    if !share_cancelled(&share_id) {
+                        let tunnel_url = format!("{}/{}/", base, public_token);
+                        let short_link = share_relay::register(&tunnel_url, expires_at);
+                        if let Some(link) = &short_link {
+                            link.keep_alive(expires_at, stop_flag.clone());
+                        }
+                        let link_url = short_link.as_ref().map_or(tunnel_url, |l| l.url.clone());
+                        let mut leftover = None;
+                        let mut installed = false;
+                        {
+                            let mut h_guard = get_manager().handles.lock().unwrap();
+                            match h_guard.get_mut(&share_id) {
+                                Some(handle) => {
+                                    handle.short_link = short_link;
+                                    installed = true;
+                                }
+                                None => leftover = short_link,
+                            }
+                        }
+                        if let Some(link) = leftover {
+                            link.delete();
+                        }
+                        if installed && get_manager().set_internet_link(&share_id, &link_url) {
+                            internet_url = Some(link_url);
+                        }
+                    }
+                    get_manager().set_tunnel_base(&base);
+                }
+                Err(e) => tunnel_error = Some(e),
+            }
+        }
+        None => {
+            tunnel_error = Some(Message::key(MessageKey::ShareErrorCloudflaredMissing).to_string())
+        }
+    }
+
+    let cancelled = share_cancelled(&share_id);
+    if cancelled || (!opened_early && internet_url.is_none()) {
+        // Nothing else holds the server or tunnel yet, so stop them here.
+        stop_flag.store(true, Ordering::SeqCst);
+        if let Some(tmp) = temp_file.as_ref() {
+            let _ = std::fs::remove_file(tmp);
+        }
+        get_manager().stop_share(&share_id);
+        if cancelled {
+            return Err(Message::raw("cancelled").to_string());
+        }
+        return Err(tunnel_error
+            .unwrap_or_else(|| Message::key(MessageKey::ShareErrorNoNetwork).to_string()));
+    }
+    if internet_url.is_none() {
+        if let Some(err) = tunnel_error.as_deref() {
+            get_manager().fail_internet(&share_id, err);
+        }
+    }
+    crate::native::ffi::share_tray_changed();
+    let ready_url = internet_url.unwrap_or(first_local_url);
+    if opened_early {
+        on_event(ShareEvent::Changed {
+            share_id: share_id.clone(),
+        });
+    } else {
+        on_event(ShareEvent::Ready {
+            share_id: share_id.clone(),
+            url: ready_url.clone(),
+        });
+    }
+    Ok((share_id, ready_url))
 }
 
-/// Starts a Cloudflare quick tunnel to the local port and returns the process
-/// with the public base URL it printed.
-fn start_tunnel(
-    bin: &std::path::Path,
-    local_port: u16,
-    stop_flag: &Arc<AtomicBool>,
-) -> Result<(Child, String), String> {
-    let mut cloudflared_cmd = Command::new(bin);
-    cloudflared_cmd
-        .args([
-            "tunnel",
-            "--url",
-            &format!("http://127.0.0.1:{}", local_port),
-            "--no-autoupdate",
-        ])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-
-    let mut child = cloudflared_cmd.spawn().map_err(|e| {
-        Message::key(MessageKey::ShareErrorSpawnCloudflared)
-            .text(e.to_string())
-            .to_string()
-    })?;
-
-    let stderr = child
-        .stderr
-        .take()
-        .ok_or_else(|| Message::key(MessageKey::ShareErrorCaptureStderr).to_string())?;
-
-    // Read stderr until we find https://*.trycloudflare.com
-    let (url_tx, url_rx) = std::sync::mpsc::channel();
-    let stop_for_reader = stop_flag.clone();
-
-    thread::spawn(move || {
-        let reader = BufReader::new(stderr);
-        let mut found = false;
-        for line in reader.lines().map_while(Result::ok) {
-            if !found {
-                for word in line.split_whitespace() {
-                    if (word.starts_with("https://") && word.contains(".trycloudflare.com"))
-                        || (word.starts_with("http://") && word.contains(".trycloudflare.com"))
-                    {
-                        let mut clean_url = word.trim().to_string();
-                        if clean_url.ends_with('|') || clean_url.ends_with(']') {
-                            clean_url.pop();
-                        }
-                        let _ = url_tx.send(Ok(clean_url));
-                        found = true;
-                        break;
-                    }
-                }
-            }
-            if stop_for_reader.load(Ordering::Relaxed) {
-                break;
-            }
-        }
-        if !found {
-            let _ = url_tx.send(Err(Message::key(MessageKey::ShareErrorNoUrl).to_string()));
-        }
-    });
-
-    match url_rx.recv_timeout(Duration::from_secs(30)) {
-        Ok(Ok(u)) => Ok((child, u)),
-        Ok(Err(e)) => {
-            let _ = child.kill();
-            Err(e)
-        }
-        Err(_) => {
-            let _ = child.kill();
-            Err(Message::key(MessageKey::ShareErrorTimeout).to_string())
-        }
+/// True once the share was stopped while it was starting.
+fn share_cancelled(share_id: &str) -> bool {
+    match get_manager().shares.lock().unwrap().get(share_id) {
+        Some(s) => s.status == "expired",
+        None => true,
     }
 }
 
@@ -655,5 +808,337 @@ fn tree_size(path: &std::path::Path) -> u64 {
             .unwrap_or(0)
     } else {
         meta.len()
+    }
+}
+
+#[cfg(test)]
+mod tray_tests {
+    use super::*;
+
+    fn test_share(
+        id: &str,
+        status: &str,
+        links: Vec<ShareLink>,
+        error: Option<&str>,
+        created_at: u64,
+    ) -> ShareItem {
+        ShareItem {
+            id: id.into(),
+            name: format!("{id}.txt"),
+            original_path: String::new(),
+            file_path: String::new(),
+            is_archive: false,
+            size_bytes: 0,
+            created_at,
+            expires_at: 0,
+            port: 0,
+            url: String::new(),
+            status: status.into(),
+            error_message: error.map(str::to_string),
+            bytes_sent: 0,
+            download_count: 0,
+            links,
+            temp_file_to_delete: None,
+            public_code: String::new(),
+            tunnel_pending: false,
+        }
+    }
+
+    fn link(kind: &str, label: &str, url: &str) -> ShareLink {
+        ShareLink {
+            label: label.into(),
+            kind: kind.into(),
+            url: url.into(),
+        }
+    }
+
+    #[test]
+    fn tray_links_carries_every_link_and_internet_state() {
+        let mgr = get_manager();
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let ready = format!("tray-ready-{stamp}");
+        let loading = format!("tray-loading-{stamp}");
+        let error = format!("tray-error-{stamp}");
+        {
+            let mut guard = mgr.shares.lock().unwrap();
+            guard.insert(
+                ready.clone(),
+                test_share(
+                    &ready,
+                    "ready",
+                    vec![
+                        link("internet", "Internet", "https://short.example/abc"),
+                        link("lan", "Local network", "http://192.168.1.2:47800/abc/"),
+                        link("tailscale", "Tailscale", "http://100.64.0.2:47800/abc/"),
+                    ],
+                    None,
+                    30,
+                ),
+            );
+            guard.insert(
+                loading.clone(),
+                test_share(
+                    &loading,
+                    "ready",
+                    vec![link("lan", "Local network", "http://192.168.1.2:47801/def/")],
+                    None,
+                    20,
+                ),
+            );
+            guard.insert(
+                error.clone(),
+                test_share(
+                    &error,
+                    "starting",
+                    vec![],
+                    Some("cloudflared missing"),
+                    10,
+                ),
+            );
+        }
+
+        let parsed: serde_json::Value =
+            serde_json::from_str(&mgr.tray_links_json()).expect("tray json parses");
+        let shares = parsed.as_array().expect("tray json is an array");
+        let ids: Vec<&str> = shares
+            .iter()
+            .map(|s| s["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, vec![ready.as_str(), loading.as_str(), error.as_str()]);
+
+        let ready_json = &shares[0];
+        assert_eq!(ready_json["internet_state"], "ready");
+        assert_eq!(ready_json["starting"], false);
+        assert_eq!(ready_json["links"].as_array().unwrap().len(), 3);
+        assert_eq!(ready_json["links"][1]["kind"], "lan");
+        assert_eq!(ready_json["links"][1]["label"], "Local network");
+        assert_eq!(
+            ready_json["links"][2]["url"],
+            "http://100.64.0.2:47800/abc/"
+        );
+
+        let loading_json = &shares[1];
+        assert_eq!(loading_json["internet_state"], "loading");
+        assert_eq!(loading_json["links"].as_array().unwrap().len(), 1);
+
+        let error_json = &shares[2];
+        assert_eq!(error_json["internet_state"], "error");
+        assert_eq!(error_json["starting"], true);
+        assert_eq!(error_json["links"].as_array().unwrap().len(), 0);
+
+        let mut guard = mgr.shares.lock().unwrap();
+        guard.remove(&ready);
+        guard.remove(&loading);
+        guard.remove(&error);
+    }
+}
+
+#[cfg(test)]
+mod live_tests {
+    use super::*;
+    use std::time::Instant;
+
+    fn fetch(args: &[&str]) -> (String, Vec<u8>) {
+        let out = Command::new("curl")
+            .args(["-s", "-m", "30", "-w", "\n%{http_code}"])
+            .args(args)
+            .output()
+            .expect("curl");
+        let mut body = out.stdout;
+        let pos = body.iter().rposition(|b| *b == b'\n').unwrap_or(0);
+        let code = String::from_utf8_lossy(&body[pos + 1..]).to_string();
+        body.truncate(pos);
+        (code, body)
+    }
+
+    fn make_file(dir: &std::path::Path, name: &str, len: usize) -> (PathBuf, Vec<u8>) {
+        let data: Vec<u8> = (0..len).map(|i| (i * 31 % 251) as u8).collect();
+        let p = dir.join(name);
+        std::fs::write(&p, &data).unwrap();
+        (p, data)
+    }
+
+    /// Opens one share the way a visitor does, through every link it lists.
+    fn try_share(id: &str, file_name: &str, data: &[u8]) -> Vec<String> {
+        let mut fails = Vec::new();
+        let links = get_manager().links_of(id);
+        if !links.iter().any(|l| l.kind == "internet") {
+            fails.push(format!("no internet link: {}", get_manager().error_of(id)));
+        }
+        for l in &links {
+            let (c, _) = fetch(&[&l.url]);
+            if c != "200" {
+                fails.push(format!("{} page -> {}", l.kind, c));
+                continue;
+            }
+            let (c, body) = fetch(&[&format!("{}api/list", l.url)]);
+            if c != "200" || !String::from_utf8_lossy(&body).contains(file_name) {
+                fails.push(format!("{} list -> {}", l.kind, c));
+            }
+            let (c, body) = fetch(&[&format!("{}dl/{}", l.url, file_name)]);
+            if c != "200" || body != data {
+                fails.push(format!(
+                    "{} download -> {} ({} of {} bytes)",
+                    l.kind,
+                    c,
+                    body.len(),
+                    data.len()
+                ));
+            }
+            let (c, body) = fetch(&["-r", "100-199", &format!("{}raw/{}", l.url, file_name)]);
+            if c != "206" || body != data[100..200] {
+                fails.push(format!("{} range -> {}", l.kind, c));
+            }
+            if l.kind == "internet" {
+                let short = l.url.replace(&l.url[l.url.len() - 17..], "abcdef/");
+                let (c, _) = fetch(&[&short]);
+                if c == "200" {
+                    fails.push("internet accepted a wrong code".into());
+                }
+            }
+        }
+        fails
+    }
+
+    fn new_share(dir: &std::path::Path) -> Result<String, String> {
+        run_share_pipeline(
+            CreateShareParams {
+                paths: vec![dir.to_path_buf()],
+                compress_folders: false,
+                compress_files: false,
+                format: "zip".into(),
+                password: String::new(),
+                expiration_hours: 0,
+                throttle_kbps: 0,
+            },
+            &|_| {},
+        )
+        .map(|(id, _)| id)
+    }
+
+    fn internet_base(id: &str) -> String {
+        get_manager()
+            .links_of(id)
+            .iter()
+            .find(|l| l.kind == "internet")
+            .map(|l| l.url[..l.url.len() - 17].to_string())
+            .unwrap_or_default()
+    }
+
+    /// Makes shares one after another, a few at once, then breaks the tunnel
+    /// and checks that a new share replaces it for every share.
+    #[test]
+    #[ignore = "starts real Cloudflare tunnels"]
+    fn tunnel_shares_open() {
+        let rounds: usize = std::env::var("SHARE_ROUNDS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(5);
+        let mut fails: Vec<String> = Vec::new();
+        let mut shares: Vec<(String, String, Vec<u8>)> = Vec::new();
+        let root = std::env::temp_dir().join(format!("loaf-share-live-{}", std::process::id()));
+        let make = |r: usize| {
+            let dir = root.join(format!("s{}", r));
+            std::fs::create_dir_all(&dir).unwrap();
+            let name = format!("file{}.bin", r);
+            let (_, data) = make_file(&dir, &name, 300_000 + r * 1000);
+            (dir, name, data)
+        };
+
+        for r in 0..rounds {
+            let (dir, name, data) = make(r);
+            let t = Instant::now();
+            match new_share(&dir) {
+                Ok(id) => {
+                    eprintln!(
+                        "share {} ready in {}s at {}",
+                        r,
+                        t.elapsed().as_secs(),
+                        internet_base(&id)
+                    );
+                    shares.push((id, name, data));
+                }
+                Err(e) => fails.push(format!("share {} failed: {}", r, e)),
+            }
+        }
+
+        let t = Instant::now();
+        let handles: Vec<_> = (0..3)
+            .map(|i| {
+                let (dir, name, data) = make(100 + i);
+                thread::spawn(move || new_share(&dir).map(|id| (id, name, data)))
+            })
+            .collect();
+        for h in handles {
+            match h.join().unwrap() {
+                Ok(s) => shares.push(s),
+                Err(e) => fails.push(format!("parallel share failed: {}", e)),
+            }
+        }
+        eprintln!("3 parallel shares ready in {}s", t.elapsed().as_secs());
+
+        let bases: std::collections::HashSet<String> =
+            shares.iter().map(|(id, _, _)| internet_base(id)).collect();
+        if bases.len() != 1 {
+            fails.push(format!("shares used {} tunnels", bases.len()));
+        }
+        for (id, name, data) in &shares {
+            fails.extend(try_share(id, name, data));
+        }
+
+        // A stopped share must not answer through the tunnel any more.
+        if let Some((id, name, _)) = shares.first().cloned() {
+            let url = get_manager()
+                .links_of(&id)
+                .iter()
+                .find(|l| l.kind == "internet")
+                .map(|l| l.url.clone());
+            get_manager().remove_share(&id);
+            shares.remove(0);
+            if let Some(url) = url {
+                let (c, _) = fetch(&[&format!("{}dl/{}", url, name)]);
+                if c == "200" {
+                    fails.push("stopped share still downloads".into());
+                }
+            }
+        }
+
+        share_tunnel::kill_tunnel_for_test();
+        let old_base = bases.iter().next().cloned().unwrap_or_default();
+        let (dir, name, data) = make(200);
+        let t = Instant::now();
+        match new_share(&dir) {
+            Ok(id) => {
+                let base = internet_base(&id);
+                eprintln!(
+                    "share after tunnel died ready in {}s at {}",
+                    t.elapsed().as_secs(),
+                    base
+                );
+                if base == old_base {
+                    fails.push("dead tunnel was reused".into());
+                }
+                shares.push((id, name, data));
+                for (id, name, data) in &shares {
+                    if internet_base(id) != base {
+                        fails.push("older share kept the dead link".into());
+                    }
+                    fails.extend(try_share(id, name, data));
+                }
+            }
+            Err(e) => fails.push(format!("share after tunnel died failed: {}", e)),
+        }
+
+        for (id, _, _) in &shares {
+            get_manager().remove_share(id);
+        }
+        let _ = std::fs::remove_dir_all(&root);
+        for f in &fails {
+            eprintln!("FAIL {}", f);
+        }
+        assert!(fails.is_empty());
     }
 }

@@ -320,6 +320,9 @@ pub enum MessageKey {
     #[serde(rename = "share.error-timeout")]
     #[strum(serialize = "share.error-timeout")]
     ShareErrorTimeout,
+    #[serde(rename = "share.error-rate-limited")]
+    #[strum(serialize = "share.error-rate-limited")]
+    ShareErrorRateLimited,
     #[serde(rename = "trash.error-no-usable")]
     #[strum(serialize = "trash.error-no-usable")]
     TrashErrorNoUsable,
