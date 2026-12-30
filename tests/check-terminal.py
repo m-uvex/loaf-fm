@@ -34,6 +34,9 @@ Timer { interval: 350; running: true; onTriggered: {
         check(panel.typing, "terminal did not take focus");
         test.keyClick(Qt.Key_L, Qt.ControlModifier);
         check(panel.typing && !window.isEditingPath, "path shortcut intercepted");
+        // Shells without readline can retain Ctrl+L as literal input.
+        // Clear the line before testing preservation of a separate command.
+        shell.sendText("\u0015");
         shell.sendText("echo preserved");
         pane0.engine.set_path(weird);
         if (panel.canFollow) {
