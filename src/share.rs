@@ -883,30 +883,25 @@ mod tray_tests {
                 test_share(
                     &loading,
                     "ready",
-                    vec![link("lan", "Local network", "http://192.168.1.2:47801/def/")],
+                    vec![link(
+                        "lan",
+                        "Local network",
+                        "http://192.168.1.2:47801/def/",
+                    )],
                     None,
                     20,
                 ),
             );
             guard.insert(
                 error.clone(),
-                test_share(
-                    &error,
-                    "starting",
-                    vec![],
-                    Some("cloudflared missing"),
-                    10,
-                ),
+                test_share(&error, "starting", vec![], Some("cloudflared missing"), 10),
             );
         }
 
         let parsed: serde_json::Value =
             serde_json::from_str(&mgr.tray_links_json()).expect("tray json parses");
         let shares = parsed.as_array().expect("tray json is an array");
-        let ids: Vec<&str> = shares
-            .iter()
-            .map(|s| s["id"].as_str().unwrap())
-            .collect();
+        let ids: Vec<&str> = shares.iter().map(|s| s["id"].as_str().unwrap()).collect();
         assert_eq!(ids, vec![ready.as_str(), loading.as_str(), error.as_str()]);
 
         let ready_json = &shares[0];
