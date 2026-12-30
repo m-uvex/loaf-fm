@@ -33,12 +33,61 @@ const char kNotifyPath[] = "/org/freedesktop/Notifications";
 
 constexpr int kOpenId = 1;
 constexpr int kStopAllId = 4;
-constexpr int kFirstLinkId = 100;
-constexpr int kIdsPerLink = 10;
+constexpr int kFirstShareId = 100;
+constexpr int kIdsPerShare = 32;
 
 QString fromRust(const rust::String &s)
 {
     return QString::fromUtf8(s.data(), static_cast<int>(s.size()));
+}
+
+QString interfaceSuffix(const QString &label)
+{
+    const int open = label.lastIndexOf(QLatin1Char('('));
+    if (open > 0 && label.endsWith(QLatin1Char(')')))
+        return label.mid(open + 1, label.size() - open - 2);
+    return QString();
+}
+
+QString copyLabelFor(const QString &kind, const QString &label)
+{
+    QString name;
+    if (kind == QLatin1String("internet"))
+        name = ShareTray::tr("internet link");
+    else if (kind == QLatin1String("lan"))
+        name = ShareTray::tr("local network link");
+    else if (kind == QLatin1String("public"))
+        name = ShareTray::tr("public address link");
+    else if (kind == QLatin1String("tailscale"))
+        name = ShareTray::tr("Tailscale link");
+    else if (kind == QLatin1String("zerotier"))
+        name = ShareTray::tr("ZeroTier link");
+    else if (kind == QLatin1String("netbird"))
+        name = ShareTray::tr("NetBird link");
+    else if (kind == QLatin1String("nebula"))
+        name = ShareTray::tr("Nebula link");
+    else if (kind == QLatin1String("hamachi"))
+        name = ShareTray::tr("Hamachi link");
+    else if (kind == QLatin1String("vpn"))
+        name = ShareTray::tr("VPN link");
+    else
+        name = ShareTray::tr("%1 link").arg(label);
+
+    const QString iface = interfaceSuffix(label);
+    if (!iface.isEmpty())
+        return ShareTray::tr("Copy %1 (%2)").arg(name, iface);
+    return ShareTray::tr("Copy %1").arg(name);
+}
+
+QString linkIconFor(const QString &kind)
+{
+    if (kind == QLatin1String("internet"))
+        return QStringLiteral("web-browser");
+    if (kind == QLatin1String("lan"))
+        return QStringLiteral("network-wired");
+    if (kind == QLatin1String("public"))
+        return QStringLiteral("network-transmit-receive");
+    return QStringLiteral("network-vpn");
 }
 
 QString timeLeft(qint64 expiresAt)
@@ -58,6 +107,13 @@ QString timeLeft(qint64 expiresAt)
 QVariantMap labelItem(const QString &label)
 {
     return {{QStringLiteral("label"), label}};
+}
+
+QVariantMap actionItem(const QString &label, const QString &icon)
+{
+    QVariantMap props = labelItem(label);
+    props.insert(QStringLiteral("icon-name"), icon);
+    return props;
 }
 
 QVariantMap separatorItem()
@@ -211,11 +267,25 @@ void ShareTray::refreshLinks()
         QJsonDocument::fromJson(fromRust(loaf_share::share_tray_links_json()).toUtf8()).array();
     for (const QJsonValue &v : arr) {
         const QJsonObject o = v.toObject();
-        m_links.append({o.value(QStringLiteral("id")).toString(),
-                        o.value(QStringLiteral("name")).toString(),
-                        o.value(QStringLiteral("url")).toString(),
-                        static_cast<qint64>(o.value(QStringLiteral("expires_at")).toDouble()),
-                        o.value(QStringLiteral("starting")).toBool()});
+        Link link;
+        link.id = o.value(QStringLiteral("id")).toString();
+        link.name = o.value(QStringLiteral("name")).toString();
+        link.expiresAt = static_cast<qint64>(o.value(QStringLiteral("expires_at")).toDouble());
+        link.starting = o.value(QStringLiteral("starting")).toBool();
+        link.internetState = o.value(QStringLiteral("internet_state")).toString();
+        if (link.internetState.isEmpty())
+            link.internetState = QStringLiteral("loading");
+        const QJsonArray links = o.value(QStringLiteral("links")).toArray();
+        for (const QJsonValue &lv : links) {
+            const QJsonObject lo = lv.toObject();
+            LinkAddress address;
+            address.kind = lo.value(QStringLiteral("kind")).toString();
+            address.label = lo.value(QStringLiteral("label")).toString();
+            address.url = lo.value(QStringLiteral("url")).toString();
+            if (!address.url.isEmpty())
+                link.links.append(address);
+        }
+        m_links.append(link);
     }
 }
 
@@ -383,28 +453,75 @@ void ShareTray::rebuildMenu()
 
     for (int i = 0; i < m_links.size(); ++i) {
         const Link &link = m_links.at(i);
-        const int base = kFirstLinkId + i * kIdsPerLink;
+        const int base = kFirstShareId + i * kIdsPerShare;
+        int nextId = base + 1;
         const QString left = link.starting ? tr("starting…") : timeLeft(link.expiresAt);
         Item entry;
         entry.props = labelItem(left.isEmpty() ? link.name
                                                : tr("%1 · %2").arg(link.name, left));
         entry.props.insert(QStringLiteral("children-display"), QStringLiteral("submenu"));
         entry.props.insert(QStringLiteral("icon-name"), QStringLiteral("emblem-shared"));
-        Item copy;
-        copy.props = labelItem(tr("Copy link"));
-        copy.props.insert(QStringLiteral("icon-name"), QStringLiteral("edit-copy"));
-        copy.action = QStringLiteral("copy");
-        copy.url = link.url;
+
+        auto addChild = [&](const Item &item) {
+            if (nextId >= base + kIdsPerShare)
+                return;
+            const int id = nextId++;
+            m_items.insert(id, item);
+            entry.children.append(id);
+        };
+
+        const LinkAddress *internet = nullptr;
+        for (const LinkAddress &address : link.links) {
+            if (address.kind == QLatin1String("internet")) {
+                internet = &address;
+                break;
+            }
+        }
+        if (internet) {
+            Item copy;
+            copy.props = actionItem(copyLabelFor(internet->kind, internet->label),
+                                    linkIconFor(internet->kind));
+            copy.action = QStringLiteral("copy");
+            copy.url = internet->url;
+            addChild(copy);
+        } else {
+            const bool loading = link.internetState != QLatin1String("error");
+            Item status;
+            status.props = actionItem(loading ? tr("Internet link opening…")
+                                              : tr("Internet link unavailable"),
+                                      loading ? QStringLiteral("network-transmit-receive")
+                                              : QStringLiteral("dialog-warning"));
+            status.props.insert(QStringLiteral("enabled"), false);
+            addChild(status);
+        }
+
+        for (const LinkAddress &address : link.links) {
+            if (address.kind == QLatin1String("internet") || address.url.isEmpty())
+                continue;
+            Item copy;
+            copy.props = actionItem(copyLabelFor(address.kind, address.label),
+                                    linkIconFor(address.kind));
+            copy.action = QStringLiteral("copy");
+            copy.url = address.url;
+            addChild(copy);
+        }
+
+        Item sep;
+        sep.props = separatorItem();
+        addChild(sep);
+
+        Item qr;
+        qr.props = actionItem(tr("Show QR code"), QStringLiteral("view-barcode"));
+        qr.action = QStringLiteral("qr");
+        qr.linkId = link.id;
+        addChild(qr);
+
         Item stop;
-        stop.props = labelItem(tr("Stop sharing"));
-        stop.props.insert(QStringLiteral("icon-name"), QStringLiteral("process-stop"));
+        stop.props = actionItem(tr("Stop sharing"), QStringLiteral("process-stop"));
         stop.action = QStringLiteral("stop");
         stop.linkId = link.id;
-        entry.children = {base + 1, base + 2};
-        // No link to copy until the share is up.
-        copy.props.insert(QStringLiteral("enabled"), !link.starting);
-        m_items.insert(base + 1, copy);
-        m_items.insert(base + 2, stop);
+        addChild(stop);
+
         m_items.insert(base, entry);
         root.children.append(base);
     }
@@ -415,13 +532,14 @@ void ShareTray::rebuildMenu()
     root.children.append(2);
 
     Item open;
-    open.props = labelItem(tr("Open Loaf"));
+    open.props = actionItem(tr("Open Loaf"), QStringLiteral("window-new"));
     open.action = QStringLiteral("open");
     m_items.insert(kOpenId, open);
     root.children.append(kOpenId);
 
     Item stopAll;
-    stopAll.props = labelItem(m_links.size() == 1 ? tr("Stop sharing") : tr("Stop all links"));
+    stopAll.props = actionItem(m_links.size() == 1 ? tr("Stop sharing") : tr("Stop all links"),
+                               QStringLiteral("process-stop"));
     stopAll.action = QStringLiteral("stop-all");
     m_items.insert(kStopAllId, stopAll);
     root.children.append(kStopAllId);
@@ -459,6 +577,8 @@ void ShareTray::activateItem(int id)
         Q_EMIT openWindowRequested();
     else if (item.action == QLatin1String("copy"))
         copyLink(item.url);
+    else if (item.action == QLatin1String("qr"))
+        Q_EMIT showShareRequested(item.linkId);
     else if (item.action == QLatin1String("stop"))
         loaf_share::share_tray_stop(item.linkId.toStdString());
     else if (item.action == QLatin1String("stop-all"))
@@ -470,9 +590,29 @@ SniToolTip ShareTray::toolTip() const
     SniToolTip tip;
     tip.iconName = QStringLiteral("loaf");
     tip.title = QStringLiteral("Loaf");
-    tip.description = m_links.size() == 1
-        ? tr("1 shared link active")
-        : tr("%1 shared links active").arg(m_links.size());
+    QStringList parts;
+    parts << (m_links.size() == 1 ? tr("1 shared link active")
+                                  : tr("%1 shared links active").arg(m_links.size()));
+    int loading = 0;
+    int failed = 0;
+    for (const Link &link : m_links) {
+        if (link.internetState == QLatin1String("loading"))
+            ++loading;
+        else if (link.internetState == QLatin1String("error"))
+            ++failed;
+    }
+    const bool single = m_links.size() == 1;
+    if (loading > 0) {
+        parts << (single ? tr("internet link opening…")
+                         : loading == 1 ? tr("1 internet link opening…")
+                                        : tr("%1 internet links opening…").arg(loading));
+    }
+    if (failed > 0) {
+        parts << (single ? tr("internet link unavailable")
+                         : failed == 1 ? tr("1 internet link unavailable")
+                                       : tr("%1 internet links unavailable").arg(failed));
+    }
+    tip.description = parts.join(QStringLiteral(" · "));
     return tip;
 }
 

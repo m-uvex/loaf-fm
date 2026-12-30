@@ -84,7 +84,7 @@ LoafDialog {
         tunnelError = theme.resolveRustMessage(core.share_error(shareId) || "");
     }
 
-    function showReady(shareId) {
+    function showShare(shareId) {
         dialog.shareId = shareId;
         reloadLinks();
         phase = "ready";
@@ -97,6 +97,10 @@ LoafDialog {
         copied = false;
         if (!visible)
             open();
+    }
+
+    function showReady(shareId) {
+        showShare(shareId);
         copyCurrent();
     }
 

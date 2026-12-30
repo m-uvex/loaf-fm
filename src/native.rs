@@ -65,7 +65,8 @@ pub mod ffi {
 
     #[namespace = "loaf_share"]
     extern "Rust" {
-        /// Active shared links for the tray: `[{id, name, url, expires_at}]`.
+        /// Active shares for the tray: `[{id, name, expires_at, starting,
+        /// internet_state, links: [{kind, label, url}]}]`.
         fn share_tray_links_json() -> String;
         fn share_tray_stop(id: &str);
         fn share_tray_stop_all();

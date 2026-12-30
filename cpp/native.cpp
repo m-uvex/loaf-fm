@@ -1200,6 +1200,10 @@ void setup_engine(QQmlApplicationEngine &engine, const rust::Vec<rust::String> &
     QObject::connect(ShareTray::instance(), &ShareTray::openWindowRequested, native, [native] {
         Q_EMIT native->openRequested(QStringList(), QStringLiteral("window"));
     });
+    QObject::connect(ShareTray::instance(), &ShareTray::showShareRequested, native,
+                     [native](const QString &shareId) {
+                         Q_EMIT native->shareDialogRequested(shareId);
+                     });
 
     engine.rootContext()->setContextProperty(QStringLiteral("nativeBridge"), native);
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbnailProvider);

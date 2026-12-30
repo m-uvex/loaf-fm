@@ -78,6 +78,8 @@ public:
 Q_SIGNALS:
     // Asks the UI to show a file manager window.
     void openWindowRequested();
+    // Asks the UI to show the share dialog on one active share.
+    void showShareRequested(const QString &shareId);
     void layoutChanged(uint revision);
     void toolTipChanged();
 
@@ -96,19 +98,26 @@ private:
     void copyLink(const QString &url);
     void rebuildMenu();
 
+    struct LinkAddress
+    {
+        QString kind;
+        QString label;
+        QString url;
+    };
     struct Link
     {
         QString id;
         QString name;
-        QString url;
         qint64 expiresAt = 0;
         bool starting = false;
+        QString internetState = QStringLiteral("loading");
+        QList<LinkAddress> links;
     };
     struct Item
     {
         QVariantMap props;
         QList<int> children;
-        QString action; // "open", "copy", "stop", "stop-all"
+        QString action; // "open", "copy", "qr", "stop", "stop-all"
         QString linkId;
         QString url;
     };

@@ -263,8 +263,8 @@ impl ShareManager {
         }
     }
 
-    /// Running shares for the tray menu, newest first, each with the link
-    /// worth copying: the internet one when there is one.
+    /// Running shares for the tray menu, newest first, with every reachable
+    /// link and the state of the internet link ("ready", "loading", "error").
     pub fn tray_links_json(&self) -> String {
         let mut shares: Vec<ShareItem> = self
             .shares
@@ -278,19 +278,32 @@ impl ShareManager {
         let list: Vec<serde_json::Value> = shares
             .iter()
             .map(|s| {
-                let url = s
+                let internet_ready = s.links.iter().any(|l| l.kind == "internet");
+                let internet_state = if internet_ready {
+                    "ready"
+                } else if s.error_message.is_some() {
+                    "error"
+                } else {
+                    "loading"
+                };
+                let links: Vec<serde_json::Value> = s
                     .links
                     .iter()
-                    .find(|l| l.kind == "internet")
-                    .or_else(|| s.links.first())
-                    .map(|l| l.url.clone())
-                    .unwrap_or_default();
+                    .map(|l| {
+                        serde_json::json!({
+                            "kind": l.kind,
+                            "label": l.label,
+                            "url": l.url,
+                        })
+                    })
+                    .collect();
                 serde_json::json!({
                     "id": s.id,
                     "name": s.name,
-                    "url": url,
                     "expires_at": s.expires_at,
                     "starting": s.status == "starting",
+                    "internet_state": internet_state,
+                    "links": links,
                 })
             })
             .collect();
@@ -795,6 +808,131 @@ fn tree_size(path: &std::path::Path) -> u64 {
             .unwrap_or(0)
     } else {
         meta.len()
+    }
+}
+
+#[cfg(test)]
+mod tray_tests {
+    use super::*;
+
+    fn test_share(
+        id: &str,
+        status: &str,
+        links: Vec<ShareLink>,
+        error: Option<&str>,
+        created_at: u64,
+    ) -> ShareItem {
+        ShareItem {
+            id: id.into(),
+            name: format!("{id}.txt"),
+            original_path: String::new(),
+            file_path: String::new(),
+            is_archive: false,
+            size_bytes: 0,
+            created_at,
+            expires_at: 0,
+            port: 0,
+            url: String::new(),
+            status: status.into(),
+            error_message: error.map(str::to_string),
+            bytes_sent: 0,
+            download_count: 0,
+            links,
+            temp_file_to_delete: None,
+            public_code: String::new(),
+            tunnel_pending: false,
+        }
+    }
+
+    fn link(kind: &str, label: &str, url: &str) -> ShareLink {
+        ShareLink {
+            label: label.into(),
+            kind: kind.into(),
+            url: url.into(),
+        }
+    }
+
+    #[test]
+    fn tray_links_carries_every_link_and_internet_state() {
+        let mgr = get_manager();
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let ready = format!("tray-ready-{stamp}");
+        let loading = format!("tray-loading-{stamp}");
+        let error = format!("tray-error-{stamp}");
+        {
+            let mut guard = mgr.shares.lock().unwrap();
+            guard.insert(
+                ready.clone(),
+                test_share(
+                    &ready,
+                    "ready",
+                    vec![
+                        link("internet", "Internet", "https://short.example/abc"),
+                        link("lan", "Local network", "http://192.168.1.2:47800/abc/"),
+                        link("tailscale", "Tailscale", "http://100.64.0.2:47800/abc/"),
+                    ],
+                    None,
+                    30,
+                ),
+            );
+            guard.insert(
+                loading.clone(),
+                test_share(
+                    &loading,
+                    "ready",
+                    vec![link("lan", "Local network", "http://192.168.1.2:47801/def/")],
+                    None,
+                    20,
+                ),
+            );
+            guard.insert(
+                error.clone(),
+                test_share(
+                    &error,
+                    "starting",
+                    vec![],
+                    Some("cloudflared missing"),
+                    10,
+                ),
+            );
+        }
+
+        let parsed: serde_json::Value =
+            serde_json::from_str(&mgr.tray_links_json()).expect("tray json parses");
+        let shares = parsed.as_array().expect("tray json is an array");
+        let ids: Vec<&str> = shares
+            .iter()
+            .map(|s| s["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, vec![ready.as_str(), loading.as_str(), error.as_str()]);
+
+        let ready_json = &shares[0];
+        assert_eq!(ready_json["internet_state"], "ready");
+        assert_eq!(ready_json["starting"], false);
+        assert_eq!(ready_json["links"].as_array().unwrap().len(), 3);
+        assert_eq!(ready_json["links"][1]["kind"], "lan");
+        assert_eq!(ready_json["links"][1]["label"], "Local network");
+        assert_eq!(
+            ready_json["links"][2]["url"],
+            "http://100.64.0.2:47800/abc/"
+        );
+
+        let loading_json = &shares[1];
+        assert_eq!(loading_json["internet_state"], "loading");
+        assert_eq!(loading_json["links"].as_array().unwrap().len(), 1);
+
+        let error_json = &shares[2];
+        assert_eq!(error_json["internet_state"], "error");
+        assert_eq!(error_json["starting"], true);
+        assert_eq!(error_json["links"].as_array().unwrap().len(), 0);
+
+        let mut guard = mgr.shares.lock().unwrap();
+        guard.remove(&ready);
+        guard.remove(&loading);
+        guard.remove(&error);
     }
 }
 

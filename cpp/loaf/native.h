@@ -139,6 +139,8 @@ Q_SIGNALS:
     void pickerRequested(const QString &handle, const QString &spec);
     // The request was closed from the D-Bus side (Request.Close()).
     void pickerDismissed(const QString &handle);
+    // The tray asked for the share dialog to show one active share.
+    void shareDialogRequested(const QString &shareId);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
