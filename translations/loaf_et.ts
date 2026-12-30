@@ -183,12 +183,12 @@
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="104"/>
         <source>Performance</source>
-        <translation type="unfinished"></translation>
+        <translation>Jõudlus</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="105"/>
         <source>Trade visual effects for speed on older hardware</source>
-        <translation type="unfinished"></translation>
+        <translation>Vanema riistvara puhul eelista kiirust edevatele efektidele</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="111"/>
@@ -303,12 +303,12 @@
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="46"/>
         <source>High contrast</source>
-        <translation type="unfinished"></translation>
+        <translation>Väga kontrastne</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="59"/>
         <source>Show tooltips</source>
-        <translation type="unfinished"></translation>
+        <translation>Näita kohtvihjeid</translation>
     </message>
 </context>
 <context>
@@ -8030,6 +8030,14 @@
         <location filename="../qml/main.qml" line="5650"/>
         <source>Reset to Default</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AnnotationBar</name>
+    <message>
+        <location filename="../qml/editor/AnnotationBar.qml" line="36"/>
+        <source>Text</source>
+        <translation>Tekst</translation>
     </message>
 </context>
 </TS>
