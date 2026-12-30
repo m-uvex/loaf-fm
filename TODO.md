@@ -47,11 +47,11 @@ Each format has its own viewer, so files open in tabs and windows too.
 - [ ] Fill in PDF forms.
 
 ### 0.6.1: Palette files and a community palette store (next after 0.6)
-- [ ] **Every color comes from the palette**: all colors in the interface, including warning reds and accents, come from the active palette. No hardcoded colors stay.
-- [ ] **Palettes as `.loaf` files**: built-in palettes ship as readable files. A file holds a name, an optional author and description, and light and dark colors. Missing colors can be inherited from another palette, and a palette may cover only dark or only light. A file carries colors only, never code, so sharing one is safe. Editing a file updates Loaf live.
-- [ ] **Create palettes in Loaf**: simple mode takes two or three colors and a style and fills in the rest with readable contrast. Advanced mode sets every color for light and dark by hand. Both show a live preview, and palettes can be saved, duplicated, edited, imported and exported as a file.
-- [ ] **Built-in palettes stay yours to tweak**: saving your own copy under a built-in palette's name overrides it. Reset to default removes your copy.
-- [ ] **Broken palettes never break the theme**: a bad file is skipped and explained with the line at fault. If the active palette is deleted or breaks, Loaf switches to the last palette that worked, then the wallpaper palette.
+- [~] **Every color comes from the palette**: interface colors, including warning reds, come from the active palette. High contrast mode and the shading over pictures and video keep their own fixed colors.
+- [x] **Palettes as `.loaf` files**: built-in palettes ship as readable files. A file holds a name, an optional author and description, and light and dark colors. Missing colors can be inherited from another palette, and a palette may cover only dark or only light. A file carries colors only, never code, so sharing one is safe. Editing a file updates Loaf live.
+- [x] **Create palettes in Loaf**: simple mode takes two or three colors and a style and fills in the rest with readable contrast. Advanced mode sets every color for light and dark by hand. Both show a live preview, and palettes can be saved, duplicated, edited, imported and exported as a file.
+- [x] **Built-in palettes stay yours to tweak**: saving your own copy under a built-in palette's name overrides it. Reset to default removes your copy.
+- [x] **Broken palettes never break the theme**: a bad file is skipped and explained with the line at fault. If the active palette is deleted or breaks, Loaf switches to the last palette that worked, then the wallpaper palette.
 - [ ] **Community palette store**: browse, search and filter shared palettes with live previews, install in one click, get updates, remove, and keep hand-edited copies as your own. Opening the store loads only the catalogue, and a palette is downloaded only when picked. New submissions are checked automatically for file type, name, format and readability.
 
 ## Navigation & Views
@@ -136,7 +136,7 @@ Each format has its own viewer, so files open in tabs and windows too.
 - [x] **Custom Icon Themes**: Phosphor, Adwaita, the system theme, or installed themes like Papirus, WhiteSur and Breeze, plus stroke weight and colorizing.
 - [~] **Popular Theme Presets**: Catppuccin, Rosé Pine, Tokyo Night, Gruvbox, Nord, Loaf Violet and Loaf Amber are built in. Everforest and Breeze are requested; the store in 0.6.1 lets anyone share more.
 - [x] **Wallpaper Colors**: colors generated from the current wallpaper in both dark and light versions, following Light, Dark or Auto mode, kept readable, and reading from common wallpaper color tools.
-- [~] **Custom Palette**: preset accents and a custom accent color exist. Palette files, a palette creator and a community store come in 0.6.1.
+- [~] **Custom Palette**: preset accents, a custom accent color, palette files and a palette creator. The community store is still to come.
 - [x] **Custom Font**: choose any installed font for the interface from Settings.
 - [ ] **Background Blur**: blur the desktop behind the translucent window where the desktop supports it.
 - [x] **Customizable Top Bar and Layout**: reorder or hide top bar actions, and adjust layout density.
