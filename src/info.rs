@@ -47,6 +47,7 @@ pub struct QuickLook {
     pub album: String,
     pub page_count: u32,
     pub entries: Vec<QuickLookEntry>,
+    pub loaf: crate::palette::LoafView,
 }
 
 pub fn preview_language_name(name: &str, ext: &str) -> &'static str {
@@ -492,6 +493,12 @@ pub fn quick_look(path: &Path) -> QuickLook {
     }
     if crate::office::supported(path) {
         q.kind = "office".into();
+        q.note.clear();
+        return q;
+    }
+    if ext == "loaf" {
+        q.kind = "loaf".into();
+        q.loaf = crate::palette::view_file(path);
         q.note.clear();
         return q;
     }

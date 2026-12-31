@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import app.loaf
 
-// Actions on .loaf palette files, and the files that could not be read.
+// Palette picker cards with per-palette actions, and the files that could
+// not be read.
 ColumnLayout {
     id: root
     objectName: "paletteFiles"
@@ -14,11 +15,32 @@ ColumnLayout {
 
     // The label the pickers use for the chosen palette.
     property string selectedName: ""
+    // Translated names of the built-ins, keyed by palette id.
+    property var builtinNames: ({})
     readonly property var entry: theme.paletteEntry(theme.accentName)
-    readonly property bool own: entry !== null && entry.path.length > 0
     property string error: ""
 
-    spacing: 8
+    readonly property var cards: {
+        var out = [
+            { id: "wallpaper", label: qsTr("Wallpaper"), entry: null },
+            { id: "custom", label: qsTr("Custom"), entry: null }
+        ];
+        var files = theme.paletteCatalog.palettes;
+        for (var i = 0; i < files.length; ++i) {
+            var file = files[i];
+            out.push({
+                id: file.id,
+                label: file.builtin && !file.shadows && builtinNames[file.id]
+                    ? builtinNames[file.id] : file.name,
+                entry: file
+            });
+        }
+        return out;
+    }
+
+    readonly property int columns: width >= 720 ? 4 : (width >= 500 ? 3 : 2)
+
+    spacing: 12
     Layout.fillWidth: true
 
     function report(json) {
@@ -27,56 +49,155 @@ ColumnLayout {
         return reply.value;
     }
 
-    Flow {
+    function openCardMenu(entry, label, anchor) {
+        var own = entry.path.length > 0;
+        var items = [
+            {
+                text: own ? qsTr("Edit") : qsTr("Customize"),
+                icon: "pencil-simple",
+                action: function() { editor.openFrom(entry, entry.id, label); }
+            },
+            {
+                text: qsTr("Duplicate"),
+                icon: "copy",
+                action: function() { editor.openFrom(entry, "", qsTr("%1 copy").arg(label)); }
+            },
+            {
+                text: qsTr("Export"),
+                icon: "export",
+                action: function() {
+                    exportEntry = entry;
+                    exportPrompt.open();
+                }
+            }
+        ];
+        if (own) {
+            items.push({
+                text: entry.builtin ? qsTr("Reset to default") : qsTr("Delete"),
+                icon: entry.builtin ? "arrow-counter-clockwise" : "trash",
+                danger: true,
+                separatorBefore: true,
+                action: function() {
+                    deleteEntry = entry;
+                    deleteLabel = label;
+                    confirmDelete.open();
+                }
+            });
+        }
+        cardMenu.model = items;
+        var p = anchor.mapToItem(null, anchor.width, anchor.height);
+        cardMenu.openAt(p.x, p.y);
+    }
+
+    GridLayout {
         Layout.fillWidth: true
-        spacing: 8
+        Layout.minimumWidth: 0
+        columns: root.columns
+        columnSpacing: 12
+        rowSpacing: 16
+
+        Repeater {
+            model: root.cards
+
+            delegate: Item {
+                id: card
+                required property var modelData
+                readonly property var colors: theme.paletteTokens(modelData.id, theme.isDark)
+                readonly property bool hasMenu: modelData.entry !== null
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: 140
+                Layout.preferredHeight: previewColumn.implicitHeight
+
+                PalettePreview {
+                    id: previewColumn
+                    width: card.width
+                    colors: card.colors
+                    name: card.modelData.label
+                    selected: theme.accentName === card.modelData.id
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: theme.accentName = card.modelData.id
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: card.modelData.label
+                    Accessible.checked: theme.accentName === card.modelData.id
+                }
+
+                Item {
+                    id: cardMenuButton
+                    z: 2
+                    visible: card.hasMenu
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    anchors.topMargin: 7
+                    anchors.rightMargin: 7
+                    width: 24
+                    height: 24
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 12
+                        color: card.colors.surface_container_high || theme.surfaceContainerHigh
+                        border.width: 1
+                        border.color: card.colors.outline_variant || theme.outlineVariant
+
+                        LoafIcon {
+                            anchors.centerIn: parent
+                            name: "dots-three"
+                            size: 13
+                            color: card.colors.on_surface || theme.textMain
+                        }
+                    }
+
+                    MouseArea {
+                        id: menuMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: if (typeof tooltip !== "undefined") tooltip.show(menuMouse, qsTr("Palette actions"))
+                        onExited: if (typeof tooltip !== "undefined") tooltip.hide(menuMouse)
+                        onClicked: {
+                            if (typeof tooltip !== "undefined")
+                                tooltip.hide(menuMouse);
+                            root.openCardMenu(card.modelData.entry, card.modelData.label, menuMouse);
+                        }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Palette actions")
+                        Accessible.onPressAction: root.openCardMenu(card.modelData.entry, card.modelData.label, menuMouse)
+                    }
+                }
+            }
+        }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.topMargin: 2
+        spacing: 4
 
         LoafButton {
             text: qsTr("New palette")
             icon: "plus"
-            variant: "tonal"
+            variant: "text"
             onClicked: editor.openNew()
         }
         LoafButton {
             text: qsTr("Import")
             icon: "download-simple"
-            variant: "outlined"
+            variant: "text"
             onClicked: importPrompt.open()
-        }
-        LoafButton {
-            visible: root.entry !== null
-            text: root.own ? qsTr("Edit") : qsTr("Customize")
-            icon: "pencil-simple"
-            variant: "outlined"
-            onClicked: editor.openFrom(root.entry, root.entry.id, root.selectedName)
-        }
-        LoafButton {
-            visible: root.entry !== null
-            text: qsTr("Duplicate")
-            icon: "copy"
-            variant: "outlined"
-            onClicked: editor.openFrom(root.entry, "", qsTr("%1 copy").arg(root.selectedName))
-        }
-        LoafButton {
-            visible: root.entry !== null
-            text: qsTr("Export")
-            icon: "export"
-            variant: "outlined"
-            onClicked: exportPrompt.open()
         }
         LoafButton {
             text: qsTr("Show files")
             icon: "folder-open"
-            variant: "outlined"
+            variant: "text"
             onClicked: window.openInNewTab(core.palette_folder())
         }
-        LoafButton {
-            visible: root.own
-            text: root.entry && root.entry.builtin ? qsTr("Reset to default") : qsTr("Delete")
-            icon: root.entry && root.entry.builtin ? "arrow-counter-clockwise" : "trash"
-            variant: "danger"
-            onClicked: confirmDelete.open()
-        }
+        Item { Layout.fillWidth: true }
     }
 
     Text {
@@ -104,11 +225,21 @@ ColumnLayout {
         }
     }
 
+    property var exportEntry: null
+    property var deleteEntry: null
+    property string deleteLabel: ""
+
+    LoafMenu {
+        id: cardMenu
+        model: []
+    }
+
     PaletteEditorDialog {
         id: editor
         onSaved: function(id) {
             root.error = "";
-            theme.accentName = id;
+            if (id.length > 0)
+                theme.accentName = id;
         }
     }
 
@@ -130,11 +261,12 @@ ColumnLayout {
         id: exportPrompt
         title: qsTr("Export palette")
         label: qsTr("Save the file as")
-        initialText: root.entry ? "~/" + root.entry.id + ".loaf" : "~/"
+        initialText: root.exportEntry ? "~/" + root.exportEntry.id + ".loaf" : "~/"
         selectBasename: true
         confirmText: qsTr("Export")
         onAccepted: function(text) {
-            var path = root.report(core.palette_export(theme.accentName, text.trim()));
+            var path = root.exportEntry
+                ? root.report(core.palette_export(root.exportEntry.id, text.trim())) : undefined;
             if (path !== undefined)
                 window.toast("info", qsTr("Palette saved to %1").arg(path));
         }
@@ -142,11 +274,11 @@ ColumnLayout {
 
     LoafDialog {
         id: confirmDelete
-        title: root.entry && root.entry.builtin ? qsTr("Reset to default?") : qsTr("Delete palette?")
+        title: root.deleteEntry && root.deleteEntry.builtin ? qsTr("Reset to default?") : qsTr("Delete palette?")
 
         Text {
             Layout.fillWidth: true
-            text: qsTr("The file for “%1” will be removed.").arg(root.selectedName)
+            text: qsTr("The file for “%1” will be removed.").arg(root.deleteLabel)
             color: theme.textMain
             font.family: theme.fontFamily
             font.pixelSize: theme.fs(13)
@@ -165,7 +297,8 @@ ColumnLayout {
                 variant: "danger"
                 onClicked: {
                     confirmDelete.close();
-                    root.report(core.palette_delete(theme.accentName));
+                    if (root.deleteEntry)
+                        root.report(core.palette_delete(root.deleteEntry.id));
                 }
             }
         }

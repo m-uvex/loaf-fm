@@ -12,6 +12,8 @@ Item {
     property string filePath: ""
     property bool active: false
     property var file: ({})
+    // Keybinding .loaf files open in the text editor from their Edit button.
+    property bool textMode: false
     readonly property bool dirty: view.item ? !!view.item.dirty : false
     readonly property string title: file.name || filePath.split("/").pop()
     readonly property string kind: file.kind || "text"
@@ -43,8 +45,10 @@ Item {
         id: view
         anchors.fill: parent
         active: !!root.file.ok
-        sourceComponent: ({ pdf: pdfView, image: imageView, video: videoView, audio: audioView,
-                            font: fontView, epub: epubView, office: officeView })[root.kind] || textView
+        sourceComponent: root.kind === "loaf"
+            ? (root.textMode ? textView : loafView)
+            : (({ pdf: pdfView, image: imageView, video: videoView, audio: audioView,
+                 font: fontView, epub: epubView, office: officeView })[root.kind] || textView)
         onLoaded: {
             item.load(root.file);
             if (root.active)
@@ -54,6 +58,12 @@ Item {
     }
 
     Component { id: textView; TextEditorView {} }
+    Component {
+        id: loafView
+        LoafFileView {
+            onEditAsText: root.textMode = true
+        }
+    }
     Component { id: pdfView; PdfDocumentView {} }
     Component { id: imageView; ImageFileView {} }
     Component { id: videoView; VideoEditorView {} }

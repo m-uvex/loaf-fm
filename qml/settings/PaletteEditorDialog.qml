@@ -8,12 +8,15 @@ LoafDialog {
     id: editor
 
     dialogWidth: 560
-    title: editId.length > 0 ? qsTr("Edit palette") : qsTr("New palette")
+    title: editId.length > 0 || editPath.length > 0 ? qsTr("Edit palette") : qsTr("New palette")
 
     // Empty for a new file.
     property string editId: ""
+    // Set when editing a .loaf file in place, which keeps its path.
+    property string editPath: ""
     property string author: ""
     property string description: ""
+    property string base: ""
     // { token: "#rrggbb" } per mode, null for a mode the palette leaves out.
     property var dark: null
     property var light: null
@@ -63,9 +66,11 @@ LoafDialog {
 
     function openNew() {
         editId = "";
+        editPath = "";
         nameField.text = "";
         author = "";
         description = "";
+        base = "";
         accent = theme.primary.toString().slice(0, 7);
         tone = "";
         secondary = "";
@@ -80,9 +85,11 @@ LoafDialog {
     // Starts from an existing palette. `id` empty saves a new copy.
     function openFrom(entry, id, name) {
         editId = id;
+        editPath = "";
         nameField.text = name;
-        author = entry.author;
-        description = entry.description;
+        author = entry.author || "";
+        description = entry.description || "";
+        base = entry.base || "";
         dark = entry.dark ? Object.assign({}, entry.dark) : null;
         light = entry.light ? Object.assign({}, entry.light) : null;
         previewDark = theme.isDark ? !!dark : !light;
@@ -96,6 +103,27 @@ LoafDialog {
         open();
     }
 
+    // Edits a .loaf file where it sits, even outside the palette folder.
+    function openFromPath(path, view) {
+        editId = "";
+        editPath = path;
+        nameField.text = view.name || "";
+        author = view.author || "";
+        description = view.description || "";
+        base = view.base || "";
+        dark = view.dark ? Object.assign({}, view.dark) : null;
+        light = view.light ? Object.assign({}, view.light) : null;
+        previewDark = theme.isDark ? !!dark : !light;
+        var colors = (previewDark ? dark : light) || ({});
+        accent = colors.primary || "#8b5cf6";
+        tone = "";
+        secondary = "";
+        style = "material";
+        tab = "advanced";
+        error = view.error || "";
+        open();
+    }
+
     function setRole(key, hex) {
         var next = Object.assign({}, shown);
         next[key] = hex;
@@ -106,16 +134,19 @@ LoafDialog {
     }
 
     function save() {
-        var reply = JSON.parse(core.palette_save(editId, JSON.stringify({
+        var draft = JSON.stringify({
             name: nameField.text.trim(), author: author, description: description,
-            dark: dark, light: light
-        })));
+            base: base, dark: dark, light: light
+        });
+        var reply = JSON.parse(editPath.length > 0
+            ? core.loaf_save_to(editPath, draft)
+            : core.palette_save(editId, draft));
         if (reply.error !== undefined) {
             error = reply.error;
             return;
         }
         close();
-        saved(reply.value);
+        saved(editPath.length > 0 ? "" : reply.value);
     }
 
     // A colour with its name; clicking picks a new one.

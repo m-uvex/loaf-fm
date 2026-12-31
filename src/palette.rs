@@ -1,8 +1,7 @@
-//! `.loaf` colour palettes: parsing, inheritance, the user's palette folder and
-//! the generator behind the palette creator.
-//!
-//! A `.loaf` file is TOML holding colours only. The file name is the palette's
-//! id, and a user file with a built-in id shadows the built-in one.
+//! `.loaf` files: colour palettes and keybinding sets. A palette file is TOML
+//! holding colours; a keybinding file holds action ids mapped to key sequences.
+//! The file name is the entry's id, and a palette file with a built-in id
+//! shadows the built-in one.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -108,6 +107,43 @@ pub struct Catalog {
     pub errors: Vec<Problem>,
 }
 
+/// One keybinding file in the user's keybindings folder.
+#[derive(Debug, Clone, Serialize)]
+pub struct KeybindingFile {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+    pub keys: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct KeybindingsCatalog {
+    pub files: Vec<KeybindingFile>,
+    pub errors: Vec<Problem>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct LoafKey {
+    pub action: String,
+    pub sequence: String,
+}
+
+/// What a `.loaf` file looks like before it is opened or edited.
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct LoafView {
+    pub ok: bool,
+    /// "palette" | "keybindings"
+    pub kind: String,
+    pub name: String,
+    pub author: String,
+    pub description: String,
+    pub base: String,
+    pub dark: Option<Colors>,
+    pub light: Option<Colors>,
+    pub keys: Vec<LoafKey>,
+    pub error: String,
+}
+
 struct Hex(String);
 
 impl<'de> Deserialize<'de> for Hex {
@@ -132,6 +168,19 @@ fn is_hex(value: &str) -> bool {
 }
 
 #[derive(Deserialize)]
+struct Header {
+    loaf: i64,
+    kind: String,
+}
+
+fn parse_header(text: &str) -> Result<Header, (usize, String)> {
+    toml::from_str(text).map_err(|e| {
+        let line = e.span().map_or(0, |span| line_of(text, span.start));
+        (line, e.message().to_string())
+    })
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FileShape {
     loaf: i64,
@@ -147,6 +196,7 @@ struct FileShape {
     light: Option<BTreeMap<toml::Spanned<String>, Hex>>,
 }
 
+#[derive(Clone)]
 struct Source {
     name: String,
     author: String,
@@ -165,6 +215,16 @@ fn line_of(text: &str, offset: usize) -> usize {
 }
 
 fn parse(text: &str) -> Result<Source, (usize, String)> {
+    let header = parse_header(text)?;
+    if header.loaf != 1 {
+        return Err((
+            0,
+            format!("This palette needs a newer Loaf (format {}).", header.loaf),
+        ));
+    }
+    if header.kind != "palette" {
+        return Err((0, format!("\"{}\" is not a palette.", header.kind)));
+    }
     let shape: FileShape = toml::from_str(text).map_err(|e| {
         let line = e.span().map_or(0, |span| line_of(text, span.start));
         (line, e.message().to_string())
@@ -217,15 +277,85 @@ fn parse(text: &str) -> Result<Source, (usize, String)> {
     })
 }
 
-/// Lowercase letters, digits and dashes, not starting with a dash.
-pub fn valid_id(id: &str) -> bool {
+fn valid_stem(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 64
         && !id.starts_with('-')
-        && !RESERVED.contains(&id)
         && id
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// Lowercase letters, digits and dashes, not starting with a dash.
+pub fn valid_id(id: &str) -> bool {
+    valid_stem(id) && !RESERVED.contains(&id)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct KeybindingsShape {
+    loaf: i64,
+    kind: String,
+    name: String,
+    #[serde(default)]
+    keys: BTreeMap<String, String>,
+}
+
+#[derive(Clone)]
+struct KeybindingsSource {
+    name: String,
+    keys: BTreeMap<String, String>,
+}
+
+fn parse_keybindings(text: &str) -> Result<KeybindingsSource, (usize, String)> {
+    let header = parse_header(text)?;
+    if header.loaf != 1 {
+        return Err((
+            0,
+            format!(
+                "This keybinding file needs a newer Loaf (format {}).",
+                header.loaf
+            ),
+        ));
+    }
+    if header.kind != "keybindings" {
+        return Err((0, format!("\"{}\" is not a keybinding file.", header.kind)));
+    }
+    let shape: KeybindingsShape = toml::from_str(text).map_err(|e| {
+        let line = e.span().map_or(0, |span| line_of(text, span.start));
+        (line, e.message().to_string())
+    })?;
+    if shape.loaf != 1 {
+        return Err((
+            0,
+            format!(
+                "This keybinding file needs a newer Loaf (format {}).",
+                shape.loaf
+            ),
+        ));
+    }
+    if shape.kind != "keybindings" {
+        return Err((0, format!("\"{}\" is not a keybinding file.", shape.kind)));
+    }
+    if shape.name.trim().is_empty() {
+        return Err((0, "The name is empty.".to_string()));
+    }
+    let mut keys = BTreeMap::new();
+    for (action, sequence) in shape.keys {
+        let action = action.trim().to_string();
+        let sequence = sequence.trim().to_string();
+        if action.is_empty() {
+            return Err((0, "A shortcut has no action id.".to_string()));
+        }
+        if sequence.is_empty() {
+            return Err((0, format!("The shortcut for \"{action}\" is empty.")));
+        }
+        keys.insert(action, sequence);
+    }
+    Ok(KeybindingsSource {
+        name: shape.name,
+        keys,
+    })
 }
 
 fn builtin_text(id: &str) -> Option<&'static str> {
@@ -245,6 +375,17 @@ pub fn expand_home(path: &str) -> PathBuf {
 
 pub fn user_dir() -> PathBuf {
     util::data_home().join("loaf/palettes")
+}
+
+pub fn keybindings_dir() -> PathBuf {
+    util::data_home().join("loaf/keybindings")
+}
+
+fn builtins_map() -> BTreeMap<String, Source> {
+    BUILTINS
+        .iter()
+        .filter_map(|(id, text)| Some((id.to_string(), parse(text).ok()?)))
+        .collect()
 }
 
 struct Loaded {
@@ -307,10 +448,7 @@ fn read_limited(path: &Path) -> Result<String, String> {
 /// Built-ins first in their fixed order, then the user's own by name. A file
 /// that fails is listed under `errors` and leaves the built-in it would shadow.
 pub fn load(dir: &Path) -> Catalog {
-    let builtins: BTreeMap<String, Source> = BUILTINS
-        .iter()
-        .filter_map(|(id, text)| Some((id.to_string(), parse(text).ok()?)))
-        .collect();
+    let builtins = builtins_map();
     let mut catalog = Catalog::default();
     let mut loaded = BTreeMap::new();
     let mut files: Vec<PathBuf> = fs::read_dir(dir)
@@ -448,8 +586,7 @@ fn render(draft: &Draft) -> String {
     out
 }
 
-/// An id made from the name that no built-in or user file has yet.
-fn free_id(dir: &Path, name: &str) -> String {
+fn slug(name: &str) -> String {
     let mut slug = String::new();
     for c in name.to_lowercase().chars() {
         let c = match c {
@@ -468,18 +605,48 @@ fn free_id(dir: &Path, name: &str) -> String {
             slug.push('-');
         }
     }
-    let mut slug: String = slug.trim_end_matches('-').chars().take(48).collect();
-    if !valid_id(&slug) {
-        slug = "palette".to_string();
-    }
-    let taken = |id: &str| builtin_text(id).is_some() || dir.join(format!("{id}.loaf")).exists();
-    if !taken(&slug) {
-        return slug;
+    slug.trim_end_matches('-').chars().take(48).collect()
+}
+
+fn next_free_id(dir: &Path, stem: &str, fallback: &str, reserved: impl Fn(&str) -> bool) -> String {
+    let base = if valid_stem(stem) && !RESERVED.contains(&stem) {
+        stem.to_string()
+    } else if valid_stem(fallback) {
+        fallback.to_string()
+    } else {
+        "file".to_string()
+    };
+    let taken = |id: &str| reserved(id) || dir.join(format!("{id}.loaf")).exists();
+    if !taken(&base) {
+        return base;
     }
     (2..)
-        .map(|n| format!("{slug}-{n}"))
+        .map(|n| format!("{base}-{n}"))
         .find(|id| !taken(id))
-        .unwrap_or(slug)
+        .unwrap_or(base)
+}
+
+/// An id made from the name that no built-in or user file has yet.
+fn free_id(dir: &Path, name: &str) -> String {
+    let stem = slug(name);
+    let stem = if valid_id(&stem) {
+        stem
+    } else {
+        "palette".to_string()
+    };
+    let taken = |id: &str| builtin_text(id).is_some();
+    if !taken(&stem) && !dir.join(format!("{stem}.loaf")).exists() {
+        return stem;
+    }
+    (2..)
+        .map(|n| format!("{stem}-{n}"))
+        .find(|id| !taken(id) && !dir.join(format!("{id}.loaf")).exists())
+        .unwrap_or(stem)
+}
+
+fn free_keybinding_id(dir: &Path, name: &str) -> String {
+    let stem = slug(name);
+    next_free_id(dir, &stem, "keybindings", |_| false)
 }
 
 fn write(dir: &Path, id: &str, text: &str) -> Result<String, String> {
@@ -550,8 +717,93 @@ pub fn export(dir: &Path, id: &str, to: &Path) -> Result<String, String> {
             .ok_or("That palette was not found.")?
             .to_string()
     };
+    export_text(to, &format!("{id}.loaf"), &text)
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub struct KeybindingsDraft {
+    pub name: String,
+    pub keys: BTreeMap<String, String>,
+}
+
+fn render_keybindings(draft: &KeybindingsDraft) -> String {
+    let mut out = String::from("loaf = 1\nkind = \"keybindings\"\n\n");
+    out.push_str(&format!("name = {}\n", quoted(draft.name.trim())));
+    out.push_str("\n[keys]\n");
+    for (action, sequence) in &draft.keys {
+        let action = action.trim();
+        let sequence = sequence.trim();
+        let key = if action
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        {
+            action.to_string()
+        } else {
+            quoted(action)
+        };
+        out.push_str(&format!("{key} = {}\n", quoted(sequence)));
+    }
+    out
+}
+
+/// Writes the draft as a keybinding file under `id`, or under a new id when
+/// `id` is empty. Returns the id written.
+pub fn keybindings_save(dir: &Path, id: &str, draft: &KeybindingsDraft) -> Result<String, String> {
+    if draft.name.trim().is_empty() {
+        return Err("The name is empty.".to_string());
+    }
+    for (action, sequence) in &draft.keys {
+        if action.trim().is_empty() {
+            return Err("A shortcut has no action id.".to_string());
+        }
+        if sequence.trim().is_empty() {
+            return Err(format!("The shortcut for \"{}\" is empty.", action.trim()));
+        }
+    }
+    let id = if id.is_empty() {
+        free_keybinding_id(dir, &draft.name)
+    } else if valid_stem(id) {
+        id.to_string()
+    } else {
+        return Err("That keybinding id is not allowed.".to_string());
+    };
+    let text = render_keybindings(draft);
+    parse_keybindings(&text).map_err(|(_, message)| message)?;
+    write(dir, &id, &text)
+}
+
+pub fn keybindings_delete(dir: &Path, id: &str) -> Result<(), String> {
+    if !valid_stem(id) {
+        return Err("That keybinding id is not allowed.".to_string());
+    }
+    fs::remove_file(dir.join(format!("{id}.loaf"))).map_err(|e| e.to_string())
+}
+
+pub fn keybindings_import(dir: &Path, from: &Path) -> Result<String, String> {
+    let text = read_limited(from)?;
+    let source = parse_keybindings(&text).map_err(|(line, message)| {
+        if line > 0 {
+            format!("Line {line}: {message}")
+        } else {
+            message
+        }
+    })?;
+    let stem = from
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let id = if valid_stem(&stem) && !dir.join(format!("{stem}.loaf")).exists() {
+        stem
+    } else {
+        free_keybinding_id(dir, &source.name)
+    };
+    write(dir, &id, &text)
+}
+
+fn export_text(to: &Path, fallback_name: &str, text: &str) -> Result<String, String> {
     let target = if to.is_dir() {
-        to.join(format!("{id}.loaf"))
+        to.join(fallback_name)
     } else {
         to.to_path_buf()
     };
@@ -562,6 +814,204 @@ pub fn export(dir: &Path, id: &str, to: &Path) -> Result<String, String> {
         .map_err(|e| format!("{}: {e}", target.display()))?;
     std::io::Write::write_all(&mut file, text.as_bytes()).map_err(|e| e.to_string())?;
     Ok(target.to_string_lossy().into_owned())
+}
+
+/// Writes the keybinding file to `to`, which may be a folder. Never overwrites.
+pub fn keybindings_export(dir: &Path, id: &str, to: &Path) -> Result<String, String> {
+    if !valid_stem(id) {
+        return Err("That keybinding id is not allowed.".to_string());
+    }
+    let own = dir.join(format!("{id}.loaf"));
+    let text = read_limited(&own)?;
+    export_text(to, &format!("{id}.loaf"), &text)
+}
+
+pub fn load_keybindings(dir: &Path) -> KeybindingsCatalog {
+    let mut catalog = KeybindingsCatalog::default();
+    let mut files: Vec<PathBuf> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|e| e == "loaf"))
+        .collect();
+    files.sort();
+    for path in files {
+        let file = path.to_string_lossy().into_owned();
+        let id = path
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let mut fail = |line, message| {
+            catalog.errors.push(Problem {
+                file: file.clone(),
+                line,
+                message,
+            })
+        };
+        if !valid_stem(&id) {
+            fail(
+                0,
+                "The file name may only use a-z, 0-9 and dashes.".to_string(),
+            );
+            continue;
+        }
+        match read_limited(&path)
+            .map_err(|message| (0, message))
+            .and_then(|text| parse_keybindings(&text))
+        {
+            Ok(source) => catalog.files.push(KeybindingFile {
+                id,
+                name: source.name,
+                path: file,
+                keys: source.keys,
+            }),
+            Err((line, message)) => fail(line, message),
+        }
+    }
+    catalog
+        .files
+        .sort_by_key(|f| (f.name.to_lowercase(), f.id.clone()));
+    catalog
+}
+
+pub fn keybindings_catalog_json() -> String {
+    serde_json::to_string(&load_keybindings(&keybindings_dir()))
+        .unwrap_or_else(|_| "{}".to_string())
+}
+
+fn line_message(line: usize, message: String) -> String {
+    if line > 0 {
+        format!("Line {line}: {message}")
+    } else {
+        message
+    }
+}
+
+/// Reads any `.loaf` file for Quick Look or the file tab, resolving a palette
+/// against its base chain and built-ins.
+pub fn view_file(path: &Path) -> LoafView {
+    let mut view = LoafView::default();
+    let text = match read_limited(path) {
+        Ok(text) => text,
+        Err(message) => {
+            view.error = message;
+            return view;
+        }
+    };
+    let header = match parse_header(&text) {
+        Ok(header) => header,
+        Err((line, message)) => {
+            view.error = line_message(line, message);
+            return view;
+        }
+    };
+    match header.kind.as_str() {
+        "palette" => {
+            view.kind = "palette".to_string();
+            let source = match parse(&text) {
+                Ok(source) => source,
+                Err((line, message)) => {
+                    view.error = line_message(line, message);
+                    return view;
+                }
+            };
+            let builtins = builtins_map();
+            let mut loaded = BTreeMap::new();
+            if let Some(parent) = path.parent() {
+                if let Ok(entries) = fs::read_dir(parent) {
+                    for entry in entries.flatten() {
+                        let p = entry.path();
+                        if !p.extension().is_some_and(|e| e == "loaf") {
+                            continue;
+                        }
+                        let Some(stem) = p
+                            .file_stem()
+                            .map(|s| s.to_string_lossy().into_owned())
+                            .filter(|s| valid_stem(s))
+                        else {
+                            continue;
+                        };
+                        let Ok(other) = read_limited(&p) else {
+                            continue;
+                        };
+                        let Ok(other_header) = parse_header(&other) else {
+                            continue;
+                        };
+                        if other_header.kind != "palette" {
+                            continue;
+                        }
+                        let Ok(other_source) = parse(&other) else {
+                            continue;
+                        };
+                        loaded.insert(
+                            stem,
+                            Loaded {
+                                source: other_source,
+                                path: p.to_string_lossy().into_owned(),
+                            },
+                        );
+                    }
+                }
+            }
+            let stem = path
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let key = if valid_stem(&stem) {
+                stem
+            } else {
+                "__loaf".to_string()
+            };
+            loaded.insert(
+                key.clone(),
+                Loaded {
+                    source: source.clone(),
+                    path: path.to_string_lossy().into_owned(),
+                },
+            );
+            view.name = source.name.clone();
+            view.author = source.author;
+            view.description = source.description;
+            view.base = source.base;
+            if source.dark.is_some() {
+                view.dark = resolve(&key, true, &loaded, &builtins).ok();
+            }
+            if source.light.is_some() {
+                view.light = resolve(&key, false, &loaded, &builtins).ok();
+            }
+            view.ok = true;
+        }
+        "keybindings" => {
+            view.kind = "keybindings".to_string();
+            match parse_keybindings(&text) {
+                Ok(source) => {
+                    view.name = source.name;
+                    view.keys = source
+                        .keys
+                        .into_iter()
+                        .map(|(action, sequence)| LoafKey { action, sequence })
+                        .collect();
+                    view.ok = true;
+                }
+                Err((line, message)) => {
+                    view.error = line_message(line, message);
+                }
+            }
+        }
+        other => {
+            view.error = format!("\"{other}\" is not a Loaf file Loaf knows.");
+        }
+    }
+    view
+}
+
+/// Writes the draft over `path`, keeping the path the user opened.
+pub fn save_to_path(path: &Path, draft: &Draft) -> Result<String, String> {
+    let text = render(draft);
+    parse(&text).map_err(|(_, message)| message)?;
+    util::write_atomic(path, text.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
 }
 
 mod generate;

@@ -45,19 +45,6 @@ ColumnLayout {
         "everforest": qsTr("Everforest"),
         "breeze": qsTr("Breeze")
     })
-    readonly property var paletteOptions: {
-        var options = [{ id: "wallpaper", label: qsTr("Wallpaper") }];
-        var files = theme.paletteCatalog.palettes;
-        for (var i = 0; i < files.length; ++i) {
-            var file = files[i];
-            if (!theme.paletteFits(file.id, theme.isDark))
-                continue;
-            options.push({ id: file.id, label: file.builtin && !file.shadows && builtinPaletteNames[file.id]
-                ? builtinPaletteNames[file.id] : file.name });
-        }
-        options.push({ id: "custom", label: qsTr("Custom") });
-        return options;
-    }
     readonly property string selectedPaletteName: {
         var entry = theme.paletteEntry(theme.accentName);
         if (entry)
@@ -183,89 +170,12 @@ ColumnLayout {
             title: qsTr("Accent palette")
             subtitle: theme.shownPalette === theme.accentName ? root.selectedPaletteName
                 : qsTr("%1 has no colours for this mode, showing the wallpaper palette").arg(root.selectedPaletteName)
-
-            Flow {
-                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                Layout.maximumWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 5 * 40 : 9 * 40
-                Layout.preferredWidth: Layout.maximumWidth
-                spacing: 8
-
-                Repeater {
-                    model: root.paletteOptions
-
-                    delegate: Item {
-                        id: palSwatch
-                        width: 32
-                        height: 32
-                        readonly property var pal: theme.palettes[modelData.id] || theme.palettes["lavender"]
-                        readonly property bool isSelected: theme.accentName === modelData.id
-                        readonly property color primaryColor: modelData.id === "custom"
-                            ? theme.customAccentColor
-                            : (modelData.id === "wallpaper" && isSelected
-                                ? theme.primary : (theme.isDark ? pal.darkPrimary : pal.lightPrimary))
-                        readonly property color surfaceColor: modelData.id === "custom"
-                            ? (theme.isDark ? Qt.darker(theme.customAccentColor, 2.6) : Qt.lighter(theme.customAccentColor, 1.85))
-                            : (theme.isDark ? pal.darkSurfaceHighest : pal.lightSurfaceHighest)
-
-                        // Selection ring sits outside the swatch.
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: parent.width + 6
-                            height: width
-                            radius: width / 2
-                            color: "transparent"
-                            border.width: 2
-                            border.color: theme.primary
-                            opacity: palSwatch.isSelected ? 1 : 0
-                            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
-                        }
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: width / 2
-                            color: palSwatch.surfaceColor
-                            border.width: 1
-                            border.color: theme.outlineAlpha(theme.outlineVariant)
-                            scale: palMouse.pressed ? 0.9 : (palMouse.containsMouse ? 1.08 : 1.0)
-                            Behavior on scale { enabled: theme.animate; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: 18
-                                height: 18
-                                radius: 9
-                                color: palSwatch.primaryColor
-                            }
-
-                            LoafIcon {
-                                anchors.centerIn: parent
-                                visible: modelData.id === "wallpaper" || modelData.id === "custom" || palSwatch.isSelected
-                                name: palSwatch.isSelected ? "check" : (modelData.id === "custom" ? "eyedropper" : "image")
-                                size: 12
-                                color: theme.onColor(palSwatch.primaryColor)
-                            }
-                        }
-
-                        MouseArea {
-                            id: palMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onEntered: if (typeof tooltip !== "undefined") tooltip.show(palMouse, modelData.label)
-                            onExited: if (typeof tooltip !== "undefined") tooltip.hide(palMouse)
-                            onClicked: theme.accentName = modelData.id
-                        }
-                        Accessible.role: Accessible.RadioButton
-                        Accessible.name: modelData.label
-                        Accessible.checked: isSelected
-                    }
-                }
-            }
         }
 
         PaletteFiles {
             visible: root.matchPalette
             selectedName: root.selectedPaletteName
+            builtinNames: root.builtinPaletteNames
         }
 
         SettingDivider { visible: paletteRow.visible && (wallpaperSourceRow.visible || customAccentRow.visible) }

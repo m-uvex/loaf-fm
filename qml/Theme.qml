@@ -820,6 +820,41 @@ Item {
         return all;
     }
 
+    // One palette's colours keyed like the .loaf tokens, for previews.
+    function paletteTokens(id, dark) {
+        var p = palettes[id];
+        if (!p)
+            return {};
+        if (dark) {
+            return {
+                background: p.darkBg, surface_container_lowest: p.darkSurfaceLowest,
+                surface_container_low: p.darkSurfaceLow, surface_container: p.darkSurface,
+                surface_container_high: p.darkSurfaceHigh, surface_container_highest: p.darkSurfaceHighest,
+                primary: p.darkPrimary, on_primary: p.darkFg,
+                primary_container: p.darkContainer, on_primary_container: p.darkContainerFg,
+                secondary_container: p.darkSecondaryContainer, on_secondary_container: p.darkSecondaryContainerFg,
+                tertiary_container: p.darkTertiaryContainer, on_surface: p.darkTextMain,
+                on_surface_variant: p.darkTextMuted, outline: p.darkOutline,
+                outline_variant: p.darkOutlineVariant, error: p.darkError,
+                on_error: p.darkOnError, error_container: p.darkErrorContainer,
+                on_error_container: p.darkOnErrorContainer
+            };
+        }
+        return {
+            background: p.lightBg, surface_container_lowest: p.lightSurfaceLowest,
+            surface_container_low: p.lightSurfaceLow, surface_container: p.lightSurface,
+            surface_container_high: p.lightSurfaceHigh, surface_container_highest: p.lightSurfaceHighest,
+            primary: p.lightPrimary, on_primary: p.lightFg,
+            primary_container: p.lightContainer, on_primary_container: p.lightContainerFg,
+            secondary_container: p.lightSecondaryContainer, on_secondary_container: p.lightSecondaryContainerFg,
+            tertiary_container: p.lightTertiaryContainer, on_surface: p.lightTextMain,
+            on_surface_variant: p.lightTextMuted, outline: p.lightOutline,
+            outline_variant: p.lightOutlineVariant, error: p.lightError,
+            on_error: p.lightOnError, error_container: p.lightErrorContainer,
+            on_error_container: p.lightOnErrorContainer
+        };
+    }
+
     function paletteEntry(id) {
         var files = paletteCatalog.palettes;
         for (var i = 0; i < files.length; ++i)
