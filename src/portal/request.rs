@@ -127,13 +127,27 @@ pub fn normalize(raw: &str) -> Result<Value, String> {
     spec.insert("current_name".into(), json!(current_name));
     spec.insert("current_file".into(), json!(current_file));
     spec.insert("files".into(), json!(files));
-    let filters = filter_list(&value);
+    let mut filters = filter_list(&value);
+    let current = current_filter(&value);
+    if let Some(parsed_current) = current.as_ref().and_then(Filter::from_json) {
+        let matched = filters.iter().any(|entry| {
+            Filter::from_json(entry).is_some_and(|parsed_entry| {
+                parsed_entry == parsed_current
+                    || (!parsed_current.name.is_empty() && parsed_entry.name == parsed_current.name)
+            })
+        });
+        if !matched {
+            if let Some(ref cur) = current {
+                filters.push(cur.clone());
+            }
+        }
+    }
     let app_has_catch_all = filters
         .iter()
         .any(|entry| Filter::from_json(entry).is_some_and(|filter| filter.is_catch_all()));
     spec.insert("filters".into(), json!(filters));
     spec.insert("app_has_catch_all".into(), json!(app_has_catch_all));
-    spec.insert("current_filter".into(), json!(current_filter(&value)));
+    spec.insert("current_filter".into(), json!(current));
     spec.insert("choices".into(), json!(choice_list(&value)));
     Ok(Value::Object(spec))
 }
@@ -177,6 +191,33 @@ fn validate_file_name(name: &str, field: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn normalize_filter_entry(entry: &Value) -> Option<Value> {
+    let parsed = Filter::from_json(entry)?;
+    let mut obj = entry.as_object()?.clone();
+    let mut exts = parsed.extensions();
+    if let Some(mime_exts) = obj.remove("mime_extensions").and_then(|v| {
+        v.as_array().map(|arr| {
+            arr.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_lowercase)
+                .collect::<Vec<_>>()
+        })
+    }) {
+        for ext in mime_exts {
+            if ext.starts_with('.')
+                && ext.len() > 1
+                && !ext.contains('/')
+                && !ext.contains('\0')
+                && !exts.contains(&ext)
+            {
+                exts.push(ext);
+            }
+        }
+    }
+    obj.insert("extensions".into(), json!(exts));
+    Some(Value::Object(obj))
+}
+
 /// Filters keep their order; malformed entries are dropped so one broken
 /// filter cannot break the whole dialog. Each valid filter gets a normalized
 /// `extensions` list (e.g. `[".png"]`) for Save As extension switching.
@@ -184,44 +225,12 @@ fn filter_list(value: &Value) -> Vec<Value> {
     value
         .get("filters")
         .and_then(Value::as_array)
-        .map(|entries| {
-            entries
-                .iter()
-                .filter_map(|entry| {
-                    let parsed = Filter::from_json(entry)?;
-                    let mut obj = entry.as_object()?.clone();
-                    let mut exts = parsed.extensions();
-                    if let Some(mime_exts) = obj.remove("mime_extensions").and_then(|v| {
-                        v.as_array().map(|arr| {
-                            arr.iter()
-                                .filter_map(Value::as_str)
-                                .map(str::to_lowercase)
-                                .collect::<Vec<_>>()
-                        })
-                    }) {
-                        for ext in mime_exts {
-                            if ext.starts_with('.')
-                                && ext.len() > 1
-                                && !ext.contains('/')
-                                && !ext.contains('\0')
-                                && !exts.contains(&ext)
-                            {
-                                exts.push(ext);
-                            }
-                        }
-                    }
-                    obj.insert("extensions".into(), json!(exts));
-                    Some(Value::Object(obj))
-                })
-                .collect()
-        })
+        .map(|entries| entries.iter().filter_map(normalize_filter_entry).collect())
         .unwrap_or_default()
 }
 
 fn current_filter(value: &Value) -> Option<Value> {
-    let filter = value.get("current_filter")?;
-    Filter::from_json(filter)?;
-    Some(filter.clone())
+    normalize_filter_entry(value.get("current_filter")?)
 }
 
 /// Choices keep their order; malformed entries are dropped.
@@ -403,6 +412,24 @@ mod tests {
         assert_eq!(s["filters"][0]["extensions"], json!([".jpg", ".jpeg"]));
         assert!(s["filters"][0].get("mime_extensions").is_none());
         assert_eq!(s["filters"][1]["extensions"], json!([]));
+    }
+
+    #[test]
+    fn standalone_and_unnamed_current_filter_is_promoted() {
+        let s = spec(json!({
+            "kind": "save",
+            "handle": "/h",
+            "current_filter": {
+                "name": "",
+                "patterns": [["glob", "*.png"]],
+                "mime_extensions": [".png"]
+            }
+        }));
+        assert_eq!(s["filters"].as_array().unwrap().len(), 1);
+        assert_eq!(s["filters"][0]["extensions"], json!([".png"]));
+        assert!(s["filters"][0].get("mime_extensions").is_none());
+        assert_eq!(s["current_filter"]["extensions"], json!([".png"]));
+        assert!(s["current_filter"].get("mime_extensions").is_none());
     }
 
     #[test]
