@@ -168,7 +168,7 @@ ColumnLayout {
             visible: root.matchPalette
             icon: "paint-brush"
             title: qsTr("Accent palette")
-            subtitle: theme.shownPalette === theme.accentName ? root.selectedPaletteName
+            subtitle: theme.shownPalette === theme.accentName ? ""
                 : qsTr("%1 has no colours for this mode, showing the wallpaper palette").arg(root.selectedPaletteName)
         }
 

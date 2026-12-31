@@ -1,9 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
+import M3Shapes
 import app.loaf
 
-// Palette picker cards with per-palette actions, and the files that could
-// not be read.
+// The chosen palette shown large with its actions, a shape swatch for each
+// palette, and the files that could not be read.
 ColumnLayout {
     id: root
     objectName: "paletteFiles"
@@ -38,7 +39,12 @@ ColumnLayout {
         return out;
     }
 
-    readonly property int columns: width >= 720 ? 4 : (width >= 500 ? 3 : 2)
+    readonly property var current: {
+        for (var i = 0; i < cards.length; ++i)
+            if (cards[i].id === theme.accentName)
+                return cards[i];
+        return cards[0];
+    }
 
     spacing: 12
     Layout.fillWidth: true
@@ -52,16 +58,6 @@ ColumnLayout {
     function openCardMenu(entry, label, anchor) {
         var own = entry.path.length > 0;
         var items = [
-            {
-                text: own ? qsTr("Edit") : qsTr("Customize"),
-                icon: "pencil-simple",
-                action: function() { editor.openFrom(entry, entry.id, label); }
-            },
-            {
-                text: qsTr("Duplicate"),
-                icon: "copy",
-                action: function() { editor.openFrom(entry, "", qsTr("%1 copy").arg(label)); }
-            },
             {
                 text: qsTr("Export"),
                 icon: "export",
@@ -89,86 +85,164 @@ ColumnLayout {
         cardMenu.openAt(p.x, p.y);
     }
 
-    GridLayout {
+    Rectangle {
+        id: hero
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        columns: root.columns
-        columnSpacing: 12
-        rowSpacing: 16
+        implicitHeight: heroRow.implicitHeight + 40
+        radius: theme.scaledRadius(32)
+        color: theme.primaryContainer
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
 
-        Repeater {
-            model: root.cards
+        RowLayout {
+            id: heroRow
+            anchors.fill: parent
+            anchors.margins: 20
+            spacing: 20
 
-            delegate: Item {
-                id: card
-                required property var modelData
-                readonly property var colors: theme.paletteTokens(modelData.id, theme.isDark)
-                readonly property bool hasMenu: modelData.entry !== null
+            ColumnLayout {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                Layout.preferredWidth: 140
-                Layout.preferredHeight: previewColumn.implicitHeight
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 6
 
-                PalettePreview {
-                    id: previewColumn
-                    width: card.width
-                    colors: card.colors
-                    name: card.modelData.label
-                    selected: theme.accentName === card.modelData.id
+                Text {
+                    Layout.fillWidth: true
+                    text: root.current.label
+                    color: theme.primaryContainerFg
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fs(30)
+                    font.weight: Font.Bold
+                    elide: Text.ElideRight
+                }
+                Text {
+                    Layout.fillWidth: true
+                    visible: text.length > 0
+                    text: root.current.entry ? root.current.entry.description : ""
+                    color: theme.primaryContainerFg
+                    opacity: 0.8
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fs(13)
+                    wrapMode: Text.Wrap
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 10
+                    visible: root.current.entry !== null
+                    spacing: 8
+
+                    LoafButton {
+                        text: root.current.entry && root.current.entry.path.length > 0 ? qsTr("Edit") : qsTr("Customize")
+                        icon: "pencil-simple"
+                        variant: "filled"
+                        onClicked: editor.openFrom(root.current.entry, root.current.id, root.current.label)
+                    }
+                    LoafButton {
+                        text: qsTr("Duplicate")
+                        icon: "copy"
+                        variant: "tonal"
+                        onClicked: editor.openFrom(root.current.entry, "", qsTr("%1 copy").arg(root.current.label))
+                    }
+                    LoafButton {
+                        id: more
+                        icon: "dots-three"
+                        variant: "tonal"
+                        accessibleName: qsTr("Palette actions")
+                        onClicked: root.openCardMenu(root.current.entry, root.current.label, more)
+                    }
+                }
+            }
+
+            PalettePreview {
+                visible: hero.width >= 520
+                Layout.fillWidth: false
+                Layout.preferredWidth: 220
+                Layout.alignment: Qt.AlignVCenter
+                showName: false
+                colors: theme.paletteTokens(root.current.id, theme.isDark)
+            }
+        }
+    }
+
+    Flow {
+        Layout.fillWidth: true
+        spacing: 4
+
+        Repeater {
+            model: root.cards.concat([{ id: "", label: qsTr("New palette"), entry: null }])
+
+            delegate: Item {
+                id: chip
+                required property var modelData
+                readonly property bool isNew: modelData.id.length === 0
+                readonly property bool selected: theme.accentName === modelData.id
+                readonly property var colors: isNew ? ({}) : theme.paletteTokens(modelData.id, theme.isDark)
+                width: 84
+                height: 100
+                activeFocusOnTab: true
+                Accessible.role: isNew ? Accessible.Button : Accessible.RadioButton
+                Accessible.name: modelData.label
+                Accessible.checked: selected
+                Accessible.onPressAction: pick()
+                Keys.onReturnPressed: pick()
+                Keys.onSpacePressed: pick()
+
+                function pick() {
+                    if (isNew)
+                        editor.openNew();
+                    else
+                        theme.accentName = modelData.id;
                 }
 
+                MaterialShape {
+                    id: outer
+                    width: 64
+                    height: 64
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: 4
+                    shape: chip.selected ? MaterialShape.Cookie9Sided
+                        : (chipMouse.containsMouse || chip.activeFocus ? MaterialShape.Cookie4Sided : MaterialShape.Circle)
+                    color: chip.isNew ? theme.secondaryContainer
+                        : (chip.colors.surface_container_highest || theme.surfaceContainerHighest)
+                    animationDuration: theme.animate ? 450 : 0
+                    rotation: chip.selected ? 40 : 0
+                    scale: chipMouse.pressed ? 0.9 : (chip.selected ? 1.08 : 1.0)
+                    Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                }
+                MaterialShape {
+                    width: 30
+                    height: 30
+                    anchors.centerIn: outer
+                    visible: !chip.isNew
+                    shape: chip.selected ? MaterialShape.Sunny : MaterialShape.Circle
+                    color: chip.colors.primary || theme.primary
+                    animationDuration: theme.animate ? 450 : 0
+                }
+                LoafIcon {
+                    anchors.centerIn: outer
+                    visible: chip.isNew
+                    name: "plus"
+                    size: 22
+                    color: theme.secondaryContainerFg
+                }
+                Text {
+                    anchors.top: outer.bottom
+                    anchors.topMargin: 8
+                    width: parent.width
+                    text: chip.modelData.label
+                    horizontalAlignment: Text.AlignHCenter
+                    color: chip.selected ? theme.primary : theme.textMain
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fs(11)
+                    font.weight: chip.selected ? Font.Bold : Font.Normal
+                    elide: Text.ElideRight
+                }
                 MouseArea {
+                    id: chipMouse
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: theme.accentName = card.modelData.id
-                    Accessible.role: Accessible.RadioButton
-                    Accessible.name: card.modelData.label
-                    Accessible.checked: theme.accentName === card.modelData.id
-                }
-
-                Item {
-                    id: cardMenuButton
-                    z: 2
-                    visible: card.hasMenu
-                    anchors.top: parent.top
-                    anchors.right: parent.right
-                    anchors.topMargin: 7
-                    anchors.rightMargin: 7
-                    width: 24
-                    height: 24
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 12
-                        color: card.colors.surface_container_high || theme.surfaceContainerHigh
-                        border.width: 1
-                        border.color: card.colors.outline_variant || theme.outlineVariant
-
-                        LoafIcon {
-                            anchors.centerIn: parent
-                            name: "dots-three"
-                            size: 13
-                            color: card.colors.on_surface || theme.textMain
-                        }
-                    }
-
-                    MouseArea {
-                        id: menuMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onEntered: if (typeof tooltip !== "undefined") tooltip.show(menuMouse, qsTr("Palette actions"))
-                        onExited: if (typeof tooltip !== "undefined") tooltip.hide(menuMouse)
-                        onClicked: {
-                            if (typeof tooltip !== "undefined")
-                                tooltip.hide(menuMouse);
-                            root.openCardMenu(card.modelData.entry, card.modelData.label, menuMouse);
-                        }
-                        Accessible.role: Accessible.Button
-                        Accessible.name: qsTr("Palette actions")
-                        Accessible.onPressAction: root.openCardMenu(card.modelData.entry, card.modelData.label, menuMouse)
-                    }
+                    onClicked: chip.pick()
                 }
             }
         }
@@ -179,12 +253,6 @@ ColumnLayout {
         Layout.topMargin: 2
         spacing: 4
 
-        LoafButton {
-            text: qsTr("New palette")
-            icon: "plus"
-            variant: "text"
-            onClicked: editor.openNew()
-        }
         LoafButton {
             text: qsTr("Import")
             icon: "download-simple"
