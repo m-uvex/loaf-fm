@@ -104,14 +104,14 @@ Timer { interval: 400; running: true; onTriggered: {
 '''
 
 NIGHT = '''loaf = 1
-kind = "palette"
+kind = "theme"
 name = "Night Bloom"
 base = "catppuccin"
 [dark]
 primary = "#ff79c6"
 '''
 BROKEN = '''loaf = 1
-kind = "palette"
+kind = "theme"
 name = "Broken"
 [dark]
 primary = "pink"

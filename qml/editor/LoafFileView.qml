@@ -16,7 +16,7 @@ Item {
 
     readonly property string path: file.path || ""
     readonly property bool ok: loaf.ok === true
-    readonly property bool isPalette: loaf.kind === "palette"
+    readonly property bool isPalette: loaf.kind === "theme"
 
     signal editAsText()
 

@@ -132,7 +132,7 @@ pub struct LoafKey {
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct LoafView {
     pub ok: bool,
-    /// "palette" | "keybindings"
+    /// "theme" | "keybindings"
     pub kind: String,
     pub name: String,
     pub author: String,
@@ -222,7 +222,7 @@ fn parse(text: &str) -> Result<Source, (usize, String)> {
             format!("This theme needs a newer Loaf (format {}).", header.loaf),
         ));
     }
-    if header.kind != "palette" {
+    if header.kind != "theme" {
         return Err((0, format!("\"{}\" is not a theme.", header.kind)));
     }
     let shape: FileShape = toml::from_str(text).map_err(|e| {
@@ -235,7 +235,7 @@ fn parse(text: &str) -> Result<Source, (usize, String)> {
             format!("This theme needs a newer Loaf (format {}).", shape.loaf),
         ));
     }
-    if shape.kind != "palette" {
+    if shape.kind != "theme" {
         return Err((0, format!("\"{}\" is not a theme.", shape.kind)));
     }
     if shape.name.trim().is_empty() {
@@ -560,7 +560,7 @@ fn quoted(value: &str) -> String {
 }
 
 fn render(draft: &Draft) -> String {
-    let mut out = String::from("loaf = 1\nkind = \"palette\"\n\n");
+    let mut out = String::from("loaf = 1\nkind = \"theme\"\n\n");
     out.push_str(&format!("name = {}\n", quoted(draft.name.trim())));
     for (key, value) in [
         ("author", &draft.author),
@@ -629,7 +629,7 @@ fn free_id(dir: &Path, name: &str) -> String {
     let stem = if valid_id(&stem) {
         stem
     } else {
-        "palette".to_string()
+        "theme".to_string()
     };
     let taken = |id: &str| builtin_text(id).is_some();
     if !taken(&stem) && !dir.join(format!("{stem}.loaf")).exists() {
@@ -904,8 +904,8 @@ pub fn view_file(path: &Path) -> LoafView {
         }
     };
     match header.kind.as_str() {
-        "palette" => {
-            view.kind = "palette".to_string();
+        "theme" => {
+            view.kind = "theme".to_string();
             let source = match parse(&text) {
                 Ok(source) => source,
                 Err((line, message)) => {
@@ -935,7 +935,7 @@ pub fn view_file(path: &Path) -> LoafView {
                         let Ok(other_header) = parse_header(&other) else {
                             continue;
                         };
-                        if other_header.kind != "palette" {
+                        if other_header.kind != "theme" {
                             continue;
                         }
                         let Ok(other_source) = parse(&other) else {

@@ -10,7 +10,7 @@ fn dir(name: &str) -> PathBuf {
 fn put(dir: &Path, name: &str, body: &str) {
     fs::write(
         dir.join(name),
-        format!("loaf = 1\nkind = \"palette\"\n{body}"),
+        format!("loaf = 1\nkind = \"theme\"\n{body}"),
     )
     .unwrap();
 }
@@ -181,12 +181,12 @@ fn views_and_saves_loaf_files_outside_the_palette_folder() {
     let path = dir.join("outside.loaf");
     fs::write(
         &path,
-        "loaf = 1\nkind = \"palette\"\nname = \"Outside\"\nbase = \"nord\"\n[dark]\nprimary = \"#ff0000\"\n",
+        "loaf = 1\nkind = \"theme\"\nname = \"Outside\"\nbase = \"nord\"\n[dark]\nprimary = \"#ff0000\"\n",
     )
     .unwrap();
     let view = view_file(&path);
     assert!(view.ok, "{}", view.error);
-    assert_eq!(view.kind, "palette");
+    assert_eq!(view.kind, "theme");
     let dark = view.dark.as_ref().unwrap();
     assert_eq!(dark["primary"], "#ff0000");
     assert_eq!(dark["background"], "#2e3440");

@@ -138,7 +138,7 @@ LoafPopup {
     readonly property bool isOffice: info.kind === "office"
     readonly property bool isLoaf: info.kind === "loaf"
     readonly property var loaf: info.loaf || ({})
-    readonly property bool isLoafPalette: isLoaf && loaf.kind === "palette"
+    readonly property bool isLoafPalette: isLoaf && loaf.kind === "theme"
     readonly property bool isLoafKeybindings: isLoaf && loaf.kind === "keybindings"
     readonly property var loafKeys: loaf.keys || []
     // Zoom for images, documents and text; 1 fits the window.
