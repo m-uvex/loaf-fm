@@ -104,6 +104,7 @@ pub mod qobject {
             home: &QString,
             drives_json: &QString,
             show_hidden: bool,
+            include_adb: bool,
         );
         #[qinvokable]
         fn clear(self: Pin<&mut DirectoryTreeModel>);
@@ -215,12 +216,15 @@ fn is_path_prefix(parent: &str, child: &str) -> bool {
     if parent == "/" {
         return child.starts_with('/');
     }
+    if parent.ends_with('/') {
+        return child.starts_with(parent);
+    }
     child
         .strip_prefix(parent)
         .is_some_and(|rest| rest.starts_with('/'))
 }
 
-fn build_roots(home: &str, drives_json: &str) -> Vec<TreeRow> {
+fn build_roots(home: &str, drives_json: &str, include_adb: bool) -> Vec<TreeRow> {
     let mut out = Vec::new();
     let mut push_unique = |name: String, path: String, icon: &str| {
         if out.iter().any(|r: &TreeRow| r.path == path) {
@@ -246,6 +250,32 @@ fn build_roots(home: &str, drives_json: &str) -> Vec<TreeRow> {
 
     if let Ok(arr) = serde_json::from_str::<Vec<serde_json::Value>>(drives_json) {
         for drive in arr {
+            let device = drive.get("device").and_then(|v| v.as_str()).unwrap_or("");
+            let fs_type = drive.get("fs_type").and_then(|v| v.as_str()).unwrap_or("");
+            let is_locked = drive
+                .get("is_locked")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            if include_adb && !is_locked && (fs_type == "adb" || crate::adb::is_adb_url(device)) {
+                if let Some((_, loc)) = crate::adb::parse_adb_location(device) {
+                    let canonical = loc.url();
+                    let name = drive
+                        .get("name")
+                        .and_then(|v| v.as_str())
+                        .filter(|s| !s.is_empty())
+                        .map(|raw| {
+                            serde_json::from_str::<serde_json::Value>(raw)
+                                .ok()
+                                .and_then(|v| {
+                                    v.get("raw").and_then(|r| r.as_str()).map(str::to_string)
+                                })
+                                .unwrap_or_else(|| raw.to_string())
+                        })
+                        .unwrap_or_else(|| canonical.clone());
+                    push_unique(name, canonical, "android-logo");
+                }
+                continue;
+            }
             let mounted = drive
                 .get("mounted")
                 .or_else(|| drive.get("is_mounted"))
@@ -452,13 +482,14 @@ impl qobject::DirectoryTreeModel {
         home: &QString,
         drives_json: &QString,
         show_hidden: bool,
+        include_adb: bool,
     ) {
         self.as_mut().clear();
         self.as_mut().begin_reset_model();
         {
             let mut rust = self.as_mut().rust_mut();
             rust.show_hidden = show_hidden;
-            rust.rows = build_roots(&home.to_string(), &drives_json.to_string());
+            rust.rows = build_roots(&home.to_string(), &drives_json.to_string(), include_adb);
         }
         self.as_mut().end_reset_model();
     }
@@ -532,10 +563,15 @@ impl qobject::DirectoryTreeModel {
 
         let show_hidden = self.show_hidden;
         let thread = self.qt_thread();
+        let is_adb = crate::adb::is_adb_url(&path);
         let target_path = PathBuf::from(&path);
         std::thread::spawn(move || {
-            let ancestors = ancestor_dev_inos(&target_path);
-            let result = scan_child_dirs(&target_path, show_hidden, &ancestors, &cancel);
+            let result = if is_adb {
+                crate::adb::list_subdirs(&path, show_hidden).map_err(|_| ())
+            } else {
+                let ancestors = ancestor_dev_inos(&target_path);
+                scan_child_dirs(&target_path, show_hidden, &ancestors, &cancel)
+            };
             if cancel.load(Ordering::Relaxed) {
                 return;
             }
@@ -650,10 +686,17 @@ impl qobject::DirectoryTreeModel {
     }
 
     pub fn reveal(mut self: Pin<&mut Self>, path: &QString) {
-        let target = clean_abs_path(&path.to_string());
-        if !target.starts_with('/') {
-            return;
-        }
+        let raw = path.to_string();
+        let trimmed = raw.trim();
+        let target = if let Some((_, loc)) = crate::adb::parse_adb_location(trimmed) {
+            loc.url()
+        } else {
+            let clean = clean_abs_path(trimmed);
+            if !clean.starts_with('/') {
+                return;
+            }
+            clean
+        };
         self.as_mut().rust_mut().reveal_path = target;
         self.as_mut().continue_reveal();
     }
@@ -700,12 +743,43 @@ mod tests {
             {"name":"Offline","mountpoint":"/mnt/off","mounted":false},
             {"name":"DupHome","mountpoint":"/home/alice","mounted":true}
         ]"#;
-        let roots = build_roots("/home/alice", drives);
+        let roots = build_roots("/home/alice", drives, false);
         let paths: Vec<&str> = roots.iter().map(|r| r.path.as_str()).collect();
         assert_eq!(paths, vec!["/home/alice", "/mnt/data", "/"]);
         assert_eq!(roots[0].icon, "house");
         assert_eq!(roots[1].name, "Data");
         assert_eq!(roots[2].path, "/");
+    }
+
+    #[test]
+    fn includes_adb_roots_when_enabled_and_matches_adb_prefixes() {
+        let phone = crate::adb::root("PIXEL7").unwrap();
+        let dcim = phone
+            .child(crate::adb::INTERNAL)
+            .unwrap()
+            .child("DCIM")
+            .unwrap();
+        let drives = serde_json::json!([
+            {
+                "name": r#"{"raw":"Pixel 7"}"#,
+                "device": phone.url(),
+                "provider": "mtp",
+                "fs_type": "adb",
+                "is_mounted": false,
+                "is_locked": false
+            }
+        ])
+        .to_string();
+        let without = build_roots("/home/alice", &drives, false);
+        assert_eq!(without.len(), 2);
+
+        let with = build_roots("/home/alice", &drives, true);
+        assert_eq!(with.len(), 3);
+        assert_eq!(with[1].name, "Pixel 7");
+        assert_eq!(with[1].path, phone.url());
+        assert_eq!(with[1].icon, "android-logo");
+        assert_eq!(best_prefix_row(&with, &dcim.url()), Some(1));
+        assert_eq!(best_prefix_row(&with, "/etc"), Some(2));
     }
 
     #[test]
@@ -736,6 +810,7 @@ mod tests {
         let rows = build_roots(
             "/home/alice",
             r#"[{"name":"Data","mountpoint":"/mnt/data","mounted":true}]"#,
+            false,
         );
         assert_eq!(best_prefix_row(&rows, "/home/alice/Docs"), Some(0));
         assert_eq!(best_prefix_row(&rows, "/mnt/data/archive"), Some(1));
