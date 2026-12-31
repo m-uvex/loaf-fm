@@ -307,6 +307,10 @@ pub mod qobject {
         #[qinvokable]
         fn eject_drive(self: Pin<&mut LoafCore>, disk: &QString);
         #[qinvokable]
+        fn mount_image(self: Pin<&mut LoafCore>, image_path: &QString);
+        #[qinvokable]
+        fn detach_image(self: Pin<&mut LoafCore>, loop_disk: &QString);
+        #[qinvokable]
         fn flash_drive(self: Pin<&mut LoafCore>, image: &QString, disk: &QString);
         #[qinvokable]
         fn format_filesystems_json(self: &LoafCore) -> QString;
@@ -680,6 +684,10 @@ pub mod qobject {
         ) -> QString;
         #[qinvokable]
         fn is_archive_file(self: &LoafCore, path: &QString) -> bool;
+        #[qinvokable]
+        fn is_disk_image_file(self: &LoafCore, path: &QString) -> bool;
+        #[qinvokable]
+        fn is_direct_mount_image_file(self: &LoafCore, path: &QString) -> bool;
         #[qinvokable]
         fn is_adb_url(self: &LoafCore, path: &QString) -> bool;
         /// True when the file can be executed directly (exec bit set).
@@ -2834,6 +2842,58 @@ impl qobject::LoafCore {
                     e,
                     serde_json::json!({
                         "action": "eject",
+                        "disk": disk_clone
+                    }),
+                )),
+            },
+        );
+    }
+
+    pub fn mount_image(self: Pin<&mut Self>, image_path: &QString) {
+        let img = image_path.to_string();
+        let img_clone = img.clone();
+        let name = file_name(Path::new(&img));
+        self.drive_job(
+            Message::key(MessageKey::OpMounting).text(name).to_string(),
+            img,
+            move || match crate::disk_image::mount_image(&img_clone) {
+                Ok(mp) => Ok(serde_json::json!({
+                    "action": "mount_image",
+                    "device": img_clone,
+                    "mount_point": mp,
+                    "reload_drives": true
+                })),
+                Err(e) => Err((
+                    e,
+                    serde_json::json!({
+                        "action": "mount_image",
+                        "device": img_clone
+                    }),
+                )),
+            },
+        );
+    }
+
+    pub fn detach_image(self: Pin<&mut Self>, loop_disk: &QString) {
+        let disk = loop_disk.to_string();
+        let disk_clone = disk.clone();
+        let snapshot = self.block_drives.clone();
+        self.drive_job(
+            Message::key(MessageKey::OpEjecting)
+                .text(disk.clone())
+                .to_string(),
+            disk,
+            move || match crate::disk_image::detach_image(&disk_clone, &snapshot) {
+                Ok(()) => Ok(serde_json::json!({
+                    "action": "detach_image",
+                    "disk": disk_clone,
+                    "reload_drives": true,
+                    "message": Message::key(MessageKey::OutcomeDriveEjected).to_string()
+                })),
+                Err(e) => Err((
+                    e,
+                    serde_json::json!({
+                        "action": "detach_image",
                         "disk": disk_clone
                     }),
                 )),
@@ -5072,6 +5132,14 @@ impl qobject::LoafCore {
 
     pub fn is_archive_file(&self, path: &QString) -> bool {
         archive::is_archive(Path::new(&path.to_string()))
+    }
+
+    pub fn is_disk_image_file(&self, path: &QString) -> bool {
+        crate::disk_image::is_disk_image_path(&path.to_string())
+    }
+
+    pub fn is_direct_mount_image_file(&self, path: &QString) -> bool {
+        crate::disk_image::is_direct_mount_image_path(&path.to_string())
     }
     pub fn is_adb_url(&self, path: &QString) -> bool {
         crate::adb::is_adb_url(&path.to_string())

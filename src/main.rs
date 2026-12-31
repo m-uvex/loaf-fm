@@ -14,6 +14,7 @@ pub mod custom_icons;
 pub mod device_page;
 pub mod diagnostics;
 pub mod directory_tree;
+pub mod disk_image;
 pub mod disk_usage;
 pub mod drives;
 pub mod editor;
