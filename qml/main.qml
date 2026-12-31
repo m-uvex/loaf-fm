@@ -4665,7 +4665,10 @@ ApplicationWindow {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: dragManager.paths.length > 1 ? qsTr("%n file(s)", "", dragManager.paths.length)
-                    : (dragManager.paths.length === 1 ? dragManager.paths[0].split("/").pop() : "")
+                    : (dragManager.paths.length === 1
+                        ? nativeBridge.elideFileName(dragManager.paths[0].split("/").pop(), font, 180, 1, !theme.showExtensions)
+                        : "")
+                textFormat: Text.PlainText
                 color: theme.textMain
                 font.pixelSize: theme.fs(12)
                 font.bold: true

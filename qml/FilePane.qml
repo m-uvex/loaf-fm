@@ -3111,7 +3111,10 @@ Item {
                                         Text {
                                             id: fileNameText
                                             Layout.fillWidth: true
-                                            text: theme.displayName(paneEngine.is_searching_everywhere ? (row.display_name || row.name) : row.name, row.is_dir)
+                                            readonly property string shownName: theme.displayName(paneEngine.is_searching_everywhere ? (row.display_name || row.name) : row.name, row.is_dir)
+                                            readonly property string elidedName: nativeBridge.elideFileName(shownName, font, width, 1, row.is_dir || !theme.showExtensions)
+                                            text: elidedName
+                                            textFormat: Text.PlainText
                                             color: row.isSelected ? theme.secondaryContainerFg : theme.textMain
                                             font.pixelSize: theme.fs(13)
                                             font.bold: row.is_dir || row.isSelected
@@ -3124,7 +3127,7 @@ Item {
                                                 anchors.fill: parent
                                                 acceptedButtons: Qt.NoButton
                                                 hoverEnabled: true
-                                                onEntered: if (fileNameText.truncated && typeof tooltip !== "undefined") tooltip.show(fileNameText, fileNameText.text)
+                                                onEntered: if ((fileNameText.truncated || fileNameText.elidedName !== fileNameText.shownName) && typeof tooltip !== "undefined") tooltip.show(fileNameText, fileNameText.shownName)
                                                 onExited: if (typeof tooltip !== "undefined") tooltip.hide(fileNameText)
                                             }
                                         }

@@ -2435,12 +2435,14 @@ LoafPopup {
 
                         Text {
                             width: parent.width
-                            text: entry.name || ""
+                            readonly property string shownName: theme.displayName(entry.name || "", !!entry.is_dir)
+                            text: nativeBridge.elideFileName(shownName, font, width, 2, !!entry.is_dir || !theme.showExtensions)
+                            textFormat: Text.PlainText
                             color: theme.textMain
                             font.pixelSize: theme.fs(11)
                             font.family: theme.fontFamily
                             horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideMiddle
+                            elide: Text.ElideRight
                             maximumLineCount: 2
                             wrapMode: Text.Wrap
                         }
