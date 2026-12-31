@@ -372,8 +372,8 @@ Item {
                     keywordColor: theme.syntaxKeyword
                     stringColor: theme.syntaxString
                     numberColor: theme.syntaxNumber
-                    commentColor: theme.textMuted
-                    typeColor: theme.isDark ? theme.secondaryContainerFg : theme.primaryContainerFg
+                    commentColor: theme.syntaxComment
+                    typeColor: theme.syntaxType
                 }
             }
 

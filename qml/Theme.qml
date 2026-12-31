@@ -2656,7 +2656,8 @@ Item {
     readonly property color accentText: readable(primary)
     // c moved towards the text end until it reads on a surface.
     function readable(c) {
-        for (var i = 0; i < 12 && contrast(c, surfaceContainerHigh) < 4.5; ++i)
+        var minRatio = highContrast ? 7.0 : 4.5;
+        for (var i = 0; i < 16 && (contrast(c, surfaceContainerHigh) < minRatio || contrast(c, menuSurface) < minRatio); ++i)
             c = Qt.tint(c, isDark ? "#26ffffff" : "#26000000");
         return c;
     }
@@ -2704,8 +2705,6 @@ Item {
     readonly property color scrim: isDark ? Qt.rgba(0.0, 0.0, 0.0, 0.60) : Qt.rgba(0.0, 0.0, 0.0, 0.35)
     readonly property color shadow: isDark ? Qt.rgba(0.0, 0.0, 0.0, 0.45) : Qt.rgba(0.0, 0.0, 0.0, 0.14)
     readonly property color selectionBox: Qt.rgba(primary.r, primary.g, primary.b, isDark ? 0.24 : 0.16)
-    readonly property color syntaxString: readable(isDark ? tertiaryContainer : primary)
-    readonly property color syntaxNumber: isDark ? secondaryContainerFg : primary
     readonly property color syntaxKeyword: accentText
     readonly property color rawDanger: tones.error
     readonly property color danger: highContrast ? contrasted(rawDanger, background) : rawDanger
@@ -2715,6 +2714,12 @@ Item {
         : tones.on_error
     readonly property color track: highContrast ? surfaceContainerHighest
         : (isDark ? tones.surface_container_highest : tones.surface_container_high)
+    readonly property color syntaxString: readable(isDark ? "#86d993" : "#1b6d32")
+    readonly property color syntaxNumber: readable(isDark ? "#f2b872" : "#8c4a00")
+    readonly property color syntaxType: readable(isDark ? "#76d1db" : "#006874")
+    readonly property color syntaxFunction: readable(isDark ? "#8ab4f8" : "#1a5fb4")
+    readonly property color syntaxAttribute: readable(danger)
+    readonly property color syntaxComment: textMuted
     readonly property color borderSubtle: outlineVariant
     readonly property color separator: outlineVariant
 
