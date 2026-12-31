@@ -169,6 +169,12 @@ pub mod qobject {
         /// update_status_json.
         #[qinvokable]
         fn fetch_release_notes(self: Pin<&mut LoafCore>);
+        /// Size of Loaf's own cache folder, formatted for display.
+        #[qinvokable]
+        fn cache_size_text(self: &LoafCore) -> QString;
+        /// Empties Loaf's cache folder and returns the new size, formatted.
+        #[qinvokable]
+        fn clear_cache(self: Pin<&mut LoafCore>) -> QString;
         /// Sets (or clears, with an empty string) the custom "This PC" label.
         #[qinvokable]
         fn set_pc_custom_name(self: Pin<&mut LoafCore>, name: &QString);
@@ -1871,6 +1877,15 @@ impl qobject::LoafCore {
 
     pub fn fetch_release_notes(self: Pin<&mut Self>) {
         crate::selfupdate::fetch_notes();
+    }
+
+    pub fn cache_size_text(&self) -> QString {
+        q(&crate::util::format_size(crate::cache::size()))
+    }
+
+    pub fn clear_cache(self: Pin<&mut Self>) -> QString {
+        crate::cache::clear();
+        q(&crate::util::format_size(crate::cache::size()))
     }
 
     pub fn set_pc_custom_name(mut self: Pin<&mut Self>, name: &QString) {

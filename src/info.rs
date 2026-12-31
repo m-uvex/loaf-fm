@@ -139,7 +139,7 @@ fn extract_embedded_preview(path: &Path) -> Option<String> {
     if !zip_based && !render_based {
         return None;
     }
-    let dir = std::env::temp_dir().join("loaf-quicklook");
+    let dir = crate::util::cache_home().join("loaf").join("quicklook");
     let _ = fs::create_dir_all(&dir);
     let mtime = fs::metadata(path).ok().map(|m| m.mtime()).unwrap_or(0);
     let base = format!(
@@ -271,7 +271,7 @@ pub fn document_page(path: &Path, page: u32, width: u32) -> String {
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default(),
     );
-    let dir = std::env::temp_dir().join("loaf-doc-preview");
+    let dir = crate::util::cache_home().join("loaf").join("doc-preview");
     let _ = fs::create_dir_all(&dir);
     // Nanoseconds: a file saved twice in one second still gets fresh pages.
     let mtime = fs::metadata(path)

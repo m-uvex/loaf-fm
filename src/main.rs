@@ -3,6 +3,7 @@ pub mod adb;
 pub mod apps;
 pub mod archive;
 pub mod btrfs;
+pub mod cache;
 pub mod complete;
 // cxx-qt 0.10 generates a trampolining extern "C" wrapper for save_network_profile
 // with 10 parameters; rustc/clippy applies too_many_arguments to the module level
@@ -387,6 +388,7 @@ fn main() {
     native::set_application_language(&language);
     sanitize_display_env();
     let mut app = QGuiApplication::new();
+    cache::start_pruning();
     let open_new_window = state::get_bool("openInNewWindow", true);
     // A custom window class is a distinct application identity: the running
     // instance cannot provide it, so this process runs as its own instance.

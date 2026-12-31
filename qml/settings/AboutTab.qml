@@ -82,9 +82,24 @@ ColumnLayout {
     readonly property bool matchAbout: matches("about loaf version credits github contributors license repo description website discord community issue bug report")
     readonly property bool matchUpdates: matches("update updates version nightly channel automatic auto release build")
     readonly property bool matchContributors: contributors.length > 0 && matches("contributors people team authors credits github")
+    readonly property bool matchCache: matches("cache storage clear space disk previews size clean")
     readonly property int matchCount: (searchQuery && searchQuery.trim().length > 0)
-        ? ((matchAbout ? 1 : 0) + (matchUpdates ? 1 : 0) + (matchContributors ? 1 : 0))
+        ? ((matchAbout ? 1 : 0) + (matchUpdates ? 1 : 0) + (matchContributors ? 1 : 0) + (matchCache ? 1 : 0))
         : 0
+
+    property string cacheSize: ""
+    property bool cacheJustCleared: false
+
+    function refreshCacheSize() {
+        if (typeof core !== "undefined" && core)
+            cacheSize = core.cache_size_text();
+    }
+
+    Timer {
+        id: clearedReset
+        interval: 2500
+        onTriggered: root.cacheJustCleared = false
+    }
 
     Timer {
         id: requestTimeout
@@ -213,10 +228,12 @@ ColumnLayout {
     // Only when the About tab is shown: no network requests just for opening Settings.
     Component.onCompleted: {
         root.loadCache();
-        if (visible)
+        if (visible) {
             maybeRefresh();
+            refreshCacheSize();
+        }
     }
-    onVisibleChanged: if (visible) maybeRefresh()
+    onVisibleChanged: if (visible) { maybeRefresh(); refreshCacheSize(); }
 
     Layout.fillWidth: true
     spacing: 16
@@ -424,6 +441,53 @@ ColumnLayout {
                 }
             }
         }
+        }
+    }
+
+    SettingCard {
+        visible: root.matchCache
+        title: qsTr("Storage")
+        subtitle: qsTr("Previews and cover art Loaf keeps so they open instantly")
+        icon: "hard-drives"
+
+        SettingRow {
+            icon: "broom"
+            title: qsTr("Cache")
+            subtitle: qsTr("Old files are removed on their own once the cache passes 512 MB")
+
+            RowLayout {
+                spacing: 10
+
+                Rectangle {
+                    Layout.alignment: Qt.AlignVCenter
+                    radius: theme.pillRadius(width, height)
+                    color: theme.secondaryContainer
+                    implicitHeight: 28
+                    implicitWidth: cacheSizeText.implicitWidth + 22
+
+                    Text {
+                        id: cacheSizeText
+                        anchors.centerIn: parent
+                        text: root.cacheSize || "…"
+                        color: theme.secondaryContainerFg
+                        font.pixelSize: theme.fs(12)
+                        font.bold: true
+                        font.family: theme.fontFamily
+                    }
+                }
+
+                LoafButton {
+                    variant: "tonal"
+                    icon: root.cacheJustCleared ? "check" : "broom"
+                    text: root.cacheJustCleared ? qsTr("Cleared") : qsTr("Clear cache")
+                    enabled: !root.cacheJustCleared && root.cacheSize !== "0 B"
+                    onClicked: {
+                        root.cacheSize = core.clear_cache();
+                        root.cacheJustCleared = true;
+                        clearedReset.restart();
+                    }
+                }
+            }
         }
     }
 
