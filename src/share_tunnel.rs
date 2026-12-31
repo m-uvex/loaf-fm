@@ -11,6 +11,7 @@ use crate::util;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
+use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -285,22 +286,28 @@ fn tunnel_answers(url: &str, cancelled: &dyn Fn() -> bool) -> bool {
 /// Starts a Cloudflare quick tunnel to the local port and returns it once it
 /// printed its public base URL.
 fn start_tunnel(bin: &Path, local_port: u16) -> Result<Tunnel, String> {
-    let mut child = Command::new(bin)
-        .args([
-            "tunnel",
-            "--url",
-            &format!("http://127.0.0.1:{}", local_port),
-            "--no-autoupdate",
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| {
-            Message::key(MessageKey::ShareErrorSpawnCloudflared)
-                .text(e.to_string())
-                .to_string()
-        })?;
+    let mut cmd = Command::new(bin);
+    cmd.args([
+        "tunnel",
+        "--url",
+        &format!("http://127.0.0.1:{}", local_port),
+        "--no-autoupdate",
+    ])
+    .stdin(Stdio::null())
+    .stdout(Stdio::null())
+    .stderr(Stdio::piped());
+    // Ensure cloudflared exits if Loaf dies unexpectedly.
+    unsafe {
+        cmd.pre_exec(|| {
+            libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);
+            Ok(())
+        });
+    }
+    let mut child = cmd.spawn().map_err(|e| {
+        Message::key(MessageKey::ShareErrorSpawnCloudflared)
+            .text(e.to_string())
+            .to_string()
+    })?;
 
     let stderr = child
         .stderr
