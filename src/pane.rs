@@ -176,6 +176,8 @@ pub mod qobject {
         #[qinvokable]
         fn set_selected_size_paths(self: Pin<&mut LoafEngine>, paths_json: &QString);
         #[qinvokable]
+        fn set_selection_paths(self: Pin<&mut LoafEngine>, paths_json: &QString);
+        #[qinvokable]
         fn toggle_show_backup(self: Pin<&mut LoafEngine>);
         #[qinvokable]
         fn set_group(self: Pin<&mut LoafEngine>, group_by: &QString, ascending: bool);
@@ -464,6 +466,7 @@ pub struct PaneRust {
     /// list of `Arc`s pointing at the same entries.
     all: Vec<Arc<Entry>>,
     rows: Vec<Arc<Entry>>,
+    selected_paths: HashSet<String>,
     starred: HashSet<String>,
     back: Vec<String>,
     forward: Vec<String>,
@@ -522,6 +525,7 @@ impl Default for PaneRust {
             trail: None,
             all: Vec::new(),
             rows: Vec::new(),
+            selected_paths: HashSet::new(),
             starred: xdg::starred()
                 .into_iter()
                 .map(|p| p.to_string_lossy().to_string())
@@ -546,7 +550,8 @@ impl Default for PaneRust {
 
 // Model roles (Qt::UserRole + n).
 const ROLE_BASE: i32 = 0x0100;
-const ROLES: [&str; 21] = [
+const ROLE_SELECTED: i32 = ROLE_BASE + 21;
+const ROLES: [&str; 22] = [
     "name",
     "path",
     "is_dir",
@@ -568,6 +573,7 @@ const ROLES: [&str; 21] = [
     "group_label",
     "custom_icon",
     "type_icon",
+    "selected",
 ];
 
 pub fn hex_path(p: &str) -> String {
@@ -800,6 +806,30 @@ fn portal_filter_matches_entry(
     entry.is_dir || portal_filter.is_none_or(|filter| filter.matches(&entry.name, mime_matches))
 }
 
+fn changed_selection_ranges(
+    rows: &[Arc<Entry>],
+    old_selected: &HashSet<String>,
+    new_selected: &HashSet<String>,
+) -> Vec<(i32, i32)> {
+    let mut ranges = Vec::new();
+    let mut start: Option<i32> = None;
+    for (idx, entry) in rows.iter().enumerate() {
+        let was = old_selected.contains(&entry.path);
+        let now = new_selected.contains(&entry.path);
+        if was != now {
+            if start.is_none() {
+                start = Some(idx as i32);
+            }
+        } else if let Some(first) = start.take() {
+            ranges.push((first, (idx - 1) as i32));
+        }
+    }
+    if let Some(first) = start {
+        ranges.push((first, (rows.len() - 1) as i32));
+    }
+    ranges
+}
+
 impl qobject::LoafEngine {
     pub fn row_count(&self, _parent: &QModelIndex) -> i32 {
         self.rows.len() as i32
@@ -899,6 +929,7 @@ impl qobject::LoafEngine {
                     s("")
                 }
             }
+            21 => QVariant::from(&self.selected_paths.contains(&e.path)),
             _ => QVariant::default(),
         }
     }
@@ -1006,6 +1037,29 @@ impl qobject::LoafEngine {
                         .set_directory_size_state(QString::from(out.state));
                 });
             });
+    }
+
+    pub fn set_selection_paths(mut self: Pin<&mut Self>, paths_json: &QString) {
+        let parsed: HashSet<String> = serde_json::from_str::<Vec<String>>(&paths_json.to_string())
+            .unwrap_or_default()
+            .into_iter()
+            .collect();
+        if self.selected_paths == parsed {
+            return;
+        }
+        let ranges = changed_selection_ranges(&self.rows, &self.selected_paths, &parsed);
+        self.as_mut().rust_mut().selected_paths = parsed;
+        if ranges.is_empty() {
+            return;
+        }
+        let root = QModelIndex::default();
+        let mut roles = QList::<i32>::default();
+        roles.append(ROLE_SELECTED);
+        for (first, last) in ranges {
+            let top = self.index(first, 0, &root);
+            let bottom = self.index(last, 0, &root);
+            self.as_mut().data_changed(&top, &bottom, &roles);
+        }
     }
 
     pub fn set_selected_size_paths(mut self: Pin<&mut Self>, paths_json: &QString) {
@@ -2697,5 +2751,32 @@ mod tests {
         let inner = archive_children(Path::new("/x.zip"), "a/b", &entries);
         assert_eq!(inner.len(), 1);
         assert_eq!(inner[0].path, "archive:///x.zip#a/b/c.txt");
+    }
+
+    #[test]
+    fn changed_selection_ranges_coalesces_only_toggled_rows() {
+        let mk = |name: &str| {
+            Arc::new(Entry {
+                name: name.into(),
+                name_lower: name.to_lowercase(),
+                path: format!("/tmp/{name}"),
+                is_dir: false,
+                is_symlink: false,
+                is_hidden: false,
+                size: 0,
+                modified: 0,
+                icon: "file",
+                system_icon: "text-x-generic",
+                category: "other",
+                thumbable: false,
+                detail: String::new(),
+                display_name: name.into(),
+            })
+        };
+        let rows = vec![mk("a"), mk("b"), mk("c"), mk("d"), mk("e")];
+        let old = HashSet::from(["/tmp/b".into(), "/tmp/e".into()]);
+        let new = HashSet::from(["/tmp/b".into(), "/tmp/c".into(), "/tmp/d".into()]);
+        assert_eq!(changed_selection_ranges(&rows, &old, &new), vec![(2, 4)]);
+        assert!(changed_selection_ranges(&rows, &new, &new).is_empty());
     }
 }
