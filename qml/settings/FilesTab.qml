@@ -63,99 +63,105 @@ ColumnLayout {
 
         SettingDivider { visible: root.matchDensity && root.matchThumbShape }
 
-        SettingRow {
+        ColumnLayout {
             visible: root.matchThumbShape
-            icon: "crop"
-            title: qsTr("Thumbnail shape")
-        }
-
-        Flow {
-            visible: root.matchThumbShape
-            enabled: theme.showThumbnails
-            opacity: enabled ? 1.0 : 0.45
             Layout.fillWidth: true
-            Layout.bottomMargin: 12
-            spacing: 6
+            spacing: 10
 
-            Repeater {
-                model: [
-                    { value: "square", label: qsTr("Square") },
-                    { value: "original", label: qsTr("Original"), icon: "image" },
-                    { value: "circle", label: qsTr("Circle") },
-                    { value: "arch", label: qsTr("Arch") },
-                    { value: "cookie", label: qsTr("Cookie") },
-                    { value: "sunny", label: qsTr("Sunny") },
-                    { value: "clover", label: qsTr("Clover") },
-                    { value: "random", label: qsTr("Random"), icon: "shuffle" }
-                ]
-                delegate: Rectangle {
-                    id: shapeTile
-                    required property var modelData
-                    readonly property bool chosen: theme.thumbnailShape === modelData.value
-                    readonly property color ink: chosen ? theme.primaryContainerFg : theme.textMuted
-                    width: 72
-                    height: 68
-                    radius: theme.radiusM
-                    color: chosen ? theme.primaryContainer : (tileMouse.containsMouse ? theme.hoverOverlay : "transparent")
-                    border.width: activeFocus ? 2 : 0
-                    border.color: theme.primary
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.RadioButton
-                    Accessible.name: modelData.label
-                    Accessible.checked: chosen
-                    Accessible.onPressAction: theme.thumbnailShape = modelData.value
-                    Keys.onSpacePressed: theme.thumbnailShape = modelData.value
-                    Keys.onReturnPressed: theme.thumbnailShape = modelData.value
+            SettingRow {
+                icon: "crop"
+                title: qsTr("Thumbnail shape")
+            }
 
-                    Item {
-                        width: 32
-                        height: 32
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: 8
-                        LoafIcon {
-                            visible: !!shapeTile.modelData.icon
-                            anchors.centerIn: parent
-                            name: shapeTile.modelData.icon || ""
-                            size: 26
-                            color: shapeTile.ink
+            Flow {
+                visible: root.matchThumbShape
+                enabled: theme.showThumbnails
+                opacity: enabled ? 1.0 : 0.45
+                Layout.fillWidth: true
+                Layout.bottomMargin: 12
+                spacing: 6
+
+                Repeater {
+                    model: [
+                        { value: "square", label: qsTr("Square") },
+                        { value: "original", label: qsTr("Original"), icon: "image" },
+                        { value: "circle", label: qsTr("Circle") },
+                        { value: "arch", label: qsTr("Arch") },
+                        { value: "cookie", label: qsTr("Cookie") },
+                        { value: "sunny", label: qsTr("Sunny") },
+                        { value: "clover", label: qsTr("Clover") },
+                        { value: "random", label: qsTr("Random"), icon: "shuffle" }
+                    ]
+                    delegate: Rectangle {
+                        id: shapeTile
+                        required property var modelData
+                        readonly property bool chosen: theme.thumbnailShape === modelData.value
+                        readonly property color ink: chosen ? theme.primaryContainerFg : theme.textMuted
+                        width: 72
+                        height: 68
+                        radius: theme.radiusM
+                        color: chosen ? theme.primaryContainer : (tileMouse.containsMouse ? theme.hoverOverlay : "transparent")
+                        border.width: activeFocus ? 2 : 0
+                        border.color: theme.primary
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: modelData.label
+                        Accessible.checked: chosen
+                        Accessible.onPressAction: theme.thumbnailShape = modelData.value
+                        Keys.onSpacePressed: theme.thumbnailShape = modelData.value
+                        Keys.onReturnPressed: theme.thumbnailShape = modelData.value
+
+                        Item {
+                            width: 32
+                            height: 32
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: 8
+                            LoafIcon {
+                                visible: !!shapeTile.modelData.icon
+                                anchors.centerIn: parent
+                                name: shapeTile.modelData.icon || ""
+                                size: 26
+                                color: shapeTile.ink
+                            }
+                            Rectangle {
+                                visible: shapeTile.modelData.value === "square"
+                                anchors.fill: parent
+                                anchors.margins: 2
+                                radius: theme.scaledRadius(width / 6)
+                                color: shapeTile.ink
+                            }
+                            MaterialShape {
+                                readonly property var mask: theme.thumbnailMasks[shapeTile.modelData.value]
+                                visible: mask !== undefined
+                                anchors.fill: parent
+                                shape: mask === undefined ? MaterialShape.Circle : mask
+                                color: shapeTile.ink
+                            }
                         }
-                        Rectangle {
-                            visible: shapeTile.modelData.value === "square"
+                        Text {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            anchors.margins: 6
+                            text: shapeTile.modelData.label
+                            color: shapeTile.ink
+                            font.pixelSize: theme.fs(11)
+                            font.family: theme.fontFamily
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
+                        }
+                        MouseArea {
+                            id: tileMouse
                             anchors.fill: parent
-                            anchors.margins: 2
-                            radius: theme.scaledRadius(width / 6)
-                            color: shapeTile.ink
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: theme.thumbnailShape = shapeTile.modelData.value
                         }
-                        MaterialShape {
-                            readonly property var mask: theme.thumbnailMasks[shapeTile.modelData.value]
-                            visible: mask !== undefined
-                            anchors.fill: parent
-                            shape: mask === undefined ? MaterialShape.Circle : mask
-                            color: shapeTile.ink
-                        }
-                    }
-                    Text {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        anchors.margins: 6
-                        text: shapeTile.modelData.label
-                        color: shapeTile.ink
-                        font.pixelSize: theme.fs(11)
-                        font.family: theme.fontFamily
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                    }
-                    MouseArea {
-                        id: tileMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: theme.thumbnailShape = shapeTile.modelData.value
                     }
                 }
             }
         }
+
     }
 
     // Content: what shows up in folders and searches

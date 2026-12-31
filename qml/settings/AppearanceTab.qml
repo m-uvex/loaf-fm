@@ -714,7 +714,6 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { Layout.topMargin: 12 }
 
         SettingRow {
             title: qsTr("Menu order")

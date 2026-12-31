@@ -59,7 +59,6 @@ ColumnLayout {
         onToggled: function(key, shown) { editor.setShown(key, shown); }
     }
 
-    SettingDivider { Layout.topMargin: 12 }
 
     SettingRow {
         title: qsTr("Back and forward buttons")

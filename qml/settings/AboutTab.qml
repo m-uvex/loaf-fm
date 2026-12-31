@@ -376,12 +376,8 @@ ColumnLayout {
             }
         }
 
-        ColumnLayout {
-            visible: !root.updateUnsupported
-            Layout.fillWidth: true
-            spacing: 0
-
         SettingRow {
+            visible: !root.updateUnsupported
             icon: "download-simple"
             title: root.versionText
             subtitle: root.updateStatus.message || qsTr("Not checked yet")
@@ -396,9 +392,8 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { }
-
         SettingRow {
+            visible: !root.updateUnsupported
             icon: "arrow-circle-down"
             title: qsTr("Download updates automatically")
             subtitle: qsTr("Download new builds in the background without asking")
@@ -409,9 +404,8 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { }
-
         SettingRow {
+            visible: !root.updateUnsupported
             icon: "git-branch"
             title: qsTr("Follow nightly builds")
             subtitle: qsTr("Use the rolling nightly instead of tagged releases")
@@ -423,7 +417,6 @@ ColumnLayout {
                     root.checkForUpdates(false);
                 }
             }
-        }
         }
     }
 

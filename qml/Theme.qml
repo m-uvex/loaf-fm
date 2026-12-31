@@ -2698,10 +2698,10 @@ Item {
     // Semantic component tokens (derived so components never pick raw surface tokens)
     readonly property color menuSurface: highContrast ? surfaceContainerHigh
         : (isDark ? tones.surface_container_high : tones.surface_container_lowest)
-    readonly property color hoverOverlay: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : Qt.rgba(0.0, 0.0, 0.0, 0.06)
-    readonly property color activeOverlay: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.14) : Qt.rgba(0.0, 0.0, 0.0, 0.10)
-    readonly property color menuItemHover: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.09) : Qt.rgba(0.0, 0.0, 0.0, 0.05)
-    readonly property color scrim: isDark ? Qt.rgba(0.0, 0.0, 0.0, 0.60) : Qt.rgba(0.0, 0.0, 0.0, 0.35)
+    readonly property color hoverOverlay: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : Qt.rgba(0.0, 0.0, 0.0, 0.08)
+    readonly property color activeOverlay: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.10) : Qt.rgba(0.0, 0.0, 0.0, 0.10)
+    readonly property color menuItemHover: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : Qt.rgba(0.0, 0.0, 0.0, 0.08)
+    readonly property color scrim: Qt.rgba(0.0, 0.0, 0.0, 0.32)
     readonly property color shadow: isDark ? Qt.rgba(0.0, 0.0, 0.0, 0.45) : Qt.rgba(0.0, 0.0, 0.0, 0.14)
     readonly property color selectionBox: Qt.rgba(primary.r, primary.g, primary.b, isDark ? 0.24 : 0.16)
     readonly property color syntaxString: readable(isDark ? tertiaryContainer : primary)
@@ -2730,7 +2730,7 @@ Item {
     }
 
     readonly property real radiusXl: scaledRadius(28)
-    readonly property real radiusL: scaledRadius(18)
+    readonly property real radiusL: scaledRadius(16)
     readonly property real radiusM: cornerRadius
     readonly property real radiusS: scaledRadius(8)
 

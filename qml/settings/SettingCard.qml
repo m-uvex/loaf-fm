@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import app.loaf
 
-// SettingCard -- grouped, collapsible category card.
-Rectangle {
+// SettingCard -- collapsible category: a header over a segmented list of rows.
+Item {
     id: root
 
     property string title: ""
@@ -14,39 +14,30 @@ Rectangle {
     property alias headerActions: headerActionsSlot.data
 
     readonly property bool isCompact: (typeof settingsView !== "undefined" && settingsView.isCompact) || root.width < 460
-    property real padding: isCompact ? 16 : 22
+    property real padding: 16
 
-    default property alias content: innerCol.data
+    default property alias content: innerCol.content
 
     Layout.fillWidth: true
     Layout.minimumWidth: 0
-    radius: theme.radiusL
-    color: theme.surfaceContainer
-    border.width: 1
-    border.color: theme.outlineAlpha(theme.borderSubtle)
-    implicitHeight: cardLayout.implicitHeight + 2 * padding
+    implicitHeight: cardLayout.implicitHeight
     implicitWidth: 200
-
-    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
 
     ColumnLayout {
         id: cardLayout
         anchors.fill: parent
-        anchors.margins: root.padding
         spacing: 0
 
         Item {
             id: headerItem
             visible: root.title.length > 0
             Layout.fillWidth: true
-            Layout.preferredHeight: headerRow.implicitHeight + (root.collapsible ? 8 : 0)
-            Layout.bottomMargin: root.collapsed ? 0 : (root.isCompact ? 10 : 16)
+            Layout.preferredHeight: Math.max(40, headerRow.implicitHeight + 8)
+            Layout.bottomMargin: root.collapsed ? 0 : 8
             Behavior on Layout.bottomMargin { enabled: theme.animate; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
             Rectangle {
                 anchors.fill: parent
-                anchors.leftMargin: -8
-                anchors.rightMargin: -8
                 radius: theme.radiusM
                 color: headerMouse.containsMouse && root.collapsible ? theme.hoverOverlay : "transparent"
                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
@@ -69,8 +60,8 @@ Rectangle {
                 z: 1
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.leftMargin: 0
-                anchors.rightMargin: root.collapsible ? 8 : 0
+                anchors.leftMargin: root.padding
+                anchors.rightMargin: root.padding
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 12
 
@@ -91,9 +82,8 @@ Rectangle {
                     Text {
                         text: root.title
                         color: theme.textMain
-                        font.pixelSize: root.isCompact ? theme.fs(14) : theme.fs(15)
-                        font.bold: true
-                        font.letterSpacing: -0.2
+                        font.pixelSize: theme.fs(14)
+                        font.weight: Font.Medium
                         wrapMode: Text.Wrap
                         Layout.fillWidth: true
                     }
@@ -152,10 +142,12 @@ Rectangle {
                 }
             }
 
-            ColumnLayout {
+            LoafSegmentColumn {
                 id: innerCol
                 width: parent.width
-                spacing: 0
+                height: implicitHeight
+                verticalPadding: root.isCompact ? 10 : 12
+                horizontalPadding: root.padding
                 opacity: root.collapsed ? 0 : 1
                 Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
             }

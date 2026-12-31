@@ -219,7 +219,6 @@ ColumnLayout {
         onToggled: function(key, shown, group) { editor.setShown(key, shown, group); }
     }
 
-    SettingDivider { Layout.topMargin: 12 }
 
     SettingRow {
         title: qsTr("Hide Trash when empty")

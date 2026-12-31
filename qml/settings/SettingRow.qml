@@ -20,9 +20,7 @@ RowLayout {
 
     Layout.fillWidth: true
     Layout.minimumWidth: 0
-    Layout.topMargin: root.isCompact ? 9 : 12
-    Layout.bottomMargin: root.isCompact ? 9 : 12
-    spacing: 18
+    spacing: 12
 
     RowLayout {
         Layout.fillWidth: true
@@ -39,9 +37,8 @@ RowLayout {
             Text {
                 text: root.title
                 color: theme.textMain
-                font.pixelSize: theme.fs(13)
-                font.bold: true
-                font.weight: theme.fw(true)
+                font.pixelSize: theme.fs(14)
+                font.weight: Font.Medium
                 font.family: theme.fontFamily
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
@@ -53,7 +50,7 @@ RowLayout {
                 visible: !root.isCompact && root.subtitle.length > 0
                 text: root.subtitle
                 color: theme.textMuted
-                font.pixelSize: theme.fs(11)
+                font.pixelSize: theme.fs(12)
                 font.weight: theme.fontWeight
                 font.family: theme.fontFamily
                 lineHeight: 1.15

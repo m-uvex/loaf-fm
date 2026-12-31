@@ -384,7 +384,7 @@ Item {
 
         Binding on neededWidth {
             when: !infoCard.holdWidth
-            value: Math.ceil(2 * infoCard.inset + 24 + 40 + 2 * 14 + infoText.implicitWidth + infoCard.extraWidth)
+            value: Math.ceil(24 + 40 + 2 * 14 + infoText.implicitWidth + infoCard.extraWidth)
             restoreMode: Binding.RestoreNone
         }
 
@@ -725,9 +725,7 @@ Item {
                     restingShape: sendDrop.containsDrag ? MaterialShape.SoftBurst : MaterialShape.Flower
                     shapeColor: theme.secondaryContainer
                     iconColor: theme.secondaryContainerFg
-                    color: sendDrop.containsDrag ? theme.surfaceContainerHighest : theme.surfaceContainer
-                    border.width: sendDrop.containsDrag ? 2 : 1
-                    border.color: sendDrop.containsDrag ? theme.primary : theme.outlineAlpha(theme.borderSubtle)
+                    tileColor: sendDrop.containsDrag ? theme.secondaryContainer : theme.surfaceContainer
                     TextMetrics {
                         id: sendLabel
                         text: qsTr("Send Copied Files")

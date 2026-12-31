@@ -33,15 +33,25 @@ Item {
     signal activated()
     signal contextRequested(real x, real y)
 
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: title
+    Accessible.onPressAction: activated()
+    Keys.onReturnPressed: activated()
+    Keys.onEnterPressed: activated()
+    Keys.onSpacePressed: activated()
+
     Layout.fillWidth: true
     Layout.minimumWidth: 0
-    implicitHeight: Math.max(64, labels.implicitHeight + 24)
+    implicitHeight: Math.max(subtitle.length > 0 ? 72 : 56, labels.implicitHeight + 20)
     implicitWidth: 320
 
+    // State layer over the group's tile, rounding further on hover and press.
     Rectangle {
         anchors.fill: parent
-        radius: theme.radiusM
-        color: rowMouse.containsMouse ? theme.menuItemHover : "transparent"
+        radius: theme.scaledRadius(rowMouse.pressed || root.activeFocus ? 16 : 12)
+        color: rowMouse.pressed ? theme.activeOverlay
+               : rowMouse.containsMouse || root.activeFocus ? theme.hoverOverlay : "transparent"
 
         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
     }
@@ -50,9 +60,9 @@ Item {
     RowLayout {
         z: 1
         anchors.fill: parent
-        anchors.leftMargin: 12
+        anchors.leftMargin: 16
         anchors.rightMargin: 16
-        spacing: 18
+        spacing: 12
 
         Item {
             Layout.preferredWidth: 40
@@ -108,8 +118,8 @@ Item {
             Text {
                 text: root.title
                 color: root.active ? theme.textMain : theme.textMuted
-                font.pixelSize: theme.fs(14)
-                font.weight: theme.fw(true)
+                font.pixelSize: theme.fs(16)
+                font.weight: theme.fontWeight
                 font.family: theme.fontFamily
                 elide: Text.ElideRight
                 Layout.fillWidth: true
@@ -119,7 +129,7 @@ Item {
                 visible: root.subtitle.length > 0 && !root.compact
                 text: root.subtitle
                 color: theme.textMuted
-                font.pixelSize: theme.fs(11)
+                font.pixelSize: theme.fs(14)
                 font.weight: theme.fontWeight
                 font.family: theme.fontFamily
                 elide: Text.ElideMiddle
