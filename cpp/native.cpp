@@ -2494,6 +2494,430 @@ rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argum
     }
 }
 
+namespace {
+
+constexpr int kUdisksListTimeoutMs = 5000;
+constexpr int kUdisksActionTimeoutMs = 25000;
+constexpr int kUdisksFormatTimeoutMs = 600000;
+
+QString udisksServiceName()
+{
+    return QStringLiteral("org.freedesktop.UDisks2");
+}
+
+QString udisksBlockObjectPath(const QString &device)
+{
+    const QString base = QFileInfo(device).fileName();
+    const QByteArray utf8 = base.toUtf8();
+    QString escaped;
+    escaped.reserve(utf8.size() * 2);
+    for (unsigned char c : utf8) {
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
+            escaped.append(QLatin1Char(static_cast<char>(c)));
+        else
+            escaped.append(QStringLiteral("_%1").arg(static_cast<uint>(c), 2, 16, QLatin1Char('0')));
+    }
+    return QStringLiteral("/org/freedesktop/UDisks2/block_devices/") + escaped;
+}
+
+QString udisksStripNulBytes(QByteArray bytes)
+{
+    while (bytes.endsWith('\0'))
+        bytes.chop(1);
+    return QString::fromUtf8(bytes);
+}
+
+QString udisksDemarshalBytePath(const QVariant &value)
+{
+    if (!value.isValid())
+        return {};
+    if (value.userType() == qMetaTypeId<QDBusArgument>()) {
+        QByteArray bytes;
+        value.value<QDBusArgument>() >> bytes;
+        return udisksStripNulBytes(std::move(bytes));
+    }
+    return udisksStripNulBytes(value.toByteArray());
+}
+
+QJsonArray udisksDemarshalBytePathList(const QVariant &value)
+{
+    QJsonArray out;
+    if (!value.isValid())
+        return out;
+    if (value.userType() == qMetaTypeId<QDBusArgument>()) {
+        const QDBusArgument arg = value.value<QDBusArgument>();
+        arg.beginArray();
+        while (!arg.atEnd()) {
+            QByteArray bytes;
+            arg >> bytes;
+            const QString path = udisksStripNulBytes(std::move(bytes));
+            if (!path.isEmpty())
+                out.append(path);
+        }
+        arg.endArray();
+        return out;
+    }
+    for (const QByteArray &bytes : value.value<QList<QByteArray>>()) {
+        const QString path = udisksStripNulBytes(bytes);
+        if (!path.isEmpty())
+            out.append(path);
+    }
+    return out;
+}
+
+QString udisksDemarshalObjectPath(const QVariant &value)
+{
+    if (!value.isValid())
+        return {};
+    if (value.userType() == qMetaTypeId<QDBusArgument>()) {
+        QDBusObjectPath path;
+        value.value<QDBusArgument>() >> path;
+        return path.path();
+    }
+    if (value.canConvert<QDBusObjectPath>())
+        return value.value<QDBusObjectPath>().path();
+    return value.toString();
+}
+
+QString udisksUnescapeObjectDevice(const QString &objPath)
+{
+    const QLatin1String prefix("/org/freedesktop/UDisks2/block_devices/");
+    if (!objPath.startsWith(prefix))
+        return {};
+    const QByteArray encoded = objPath.mid(prefix.size()).toUtf8();
+    QByteArray out;
+    out.reserve(encoded.size());
+    auto hexVal = [](char c) -> int {
+        if (c >= '0' && c <= '9')
+            return c - '0';
+        if (c >= 'a' && c <= 'f')
+            return 10 + (c - 'a');
+        if (c >= 'A' && c <= 'F')
+            return 10 + (c - 'A');
+        return -1;
+    };
+    for (qsizetype i = 0; i < encoded.size(); ++i) {
+        if (encoded[i] == '_' && i + 2 < encoded.size()) {
+            const int hi = hexVal(encoded[i + 1]);
+            const int lo = hexVal(encoded[i + 2]);
+            if (hi >= 0 && lo >= 0) {
+                out.append(static_cast<char>((hi << 4) | lo));
+                i += 2;
+                continue;
+            }
+        }
+        out.append(encoded[i]);
+    }
+    return out.isEmpty() ? QString() : (QStringLiteral("/dev/") + QString::fromUtf8(out));
+}
+
+QVariant udisksUnwrapReplyVariant(const QDBusMessage &reply)
+{
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty())
+        return {};
+    QVariant val = reply.arguments().constFirst();
+    if (val.canConvert<QDBusVariant>())
+        val = val.value<QDBusVariant>().variant();
+    return val;
+}
+
+bool udisksIsServiceMissing(const QDBusMessage &reply)
+{
+    const QString errName = reply.errorName();
+    return errName == QLatin1String("org.freedesktop.DBus.Error.ServiceUnknown")
+        || errName == QLatin1String("org.freedesktop.DBus.Error.NameHasNoOwner")
+        || errName == QLatin1String("org.freedesktop.DBus.Error.Disconnected");
+}
+
+rust::String udisksErrorJson(const QString &message, bool missing)
+{
+    const QJsonObject obj{
+        {QStringLiteral("error"), message},
+        {QStringLiteral("missing"), missing},
+    };
+    return toRust(QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)));
+}
+
+rust::String udisksReplyErrorJson(const QDBusMessage &reply)
+{
+    return udisksErrorJson(reply.errorMessage().trimmed(), udisksIsServiceMissing(reply));
+}
+
+QVariantMap udisksBuildFormatOptions(const QString &label, bool erase, bool updatePartitionType)
+{
+    QVariantMap options;
+    if (!label.isEmpty())
+        options.insert(QStringLiteral("label"), label);
+    if (erase)
+        options.insert(QStringLiteral("erase"), QStringLiteral("zero"));
+    if (updatePartitionType)
+        options.insert(QStringLiteral("update-partition-type"), true);
+    options.insert(QStringLiteral("take-ownership"), true);
+    return options;
+}
+
+} // namespace
+
+rust::String udisks_list_objects_json()
+{
+    if (!QCoreApplication::instance())
+        return udisksErrorJson(QString(), true);
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected())
+        return udisksErrorJson(QString(), true);
+
+    const QDBusMessage msg = QDBusMessage::createMethodCall(
+        udisksServiceName(), QStringLiteral("/org/freedesktop/UDisks2"),
+        QStringLiteral("org.freedesktop.DBus.ObjectManager"), QStringLiteral("GetManagedObjects"));
+    const QDBusMessage reply = bus.call(msg, QDBus::Block, kUdisksListTimeoutMs);
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty())
+        return udisksReplyErrorJson(reply);
+
+    const QVariant first = reply.arguments().constFirst();
+    if (first.userType() != qMetaTypeId<QDBusArgument>())
+        return udisksErrorJson(QString(), false);
+
+    QJsonArray blocks;
+    QJsonObject drives;
+    const QDBusArgument rootArg = first.value<QDBusArgument>();
+    rootArg.beginMap();
+    while (!rootArg.atEnd()) {
+        rootArg.beginMapEntry();
+        QDBusObjectPath objPath;
+        rootArg >> objPath;
+
+        QMap<QString, QVariantMap> ifaces;
+        rootArg.beginMap();
+        while (!rootArg.atEnd()) {
+            rootArg.beginMapEntry();
+            QString ifaceName;
+            QVariantMap props;
+            rootArg >> ifaceName >> props;
+            ifaces.insert(ifaceName, std::move(props));
+            rootArg.endMapEntry();
+        }
+        rootArg.endMap();
+        rootArg.endMapEntry();
+
+        const QString pathStr = objPath.path();
+        const auto driveIt = ifaces.constFind(QStringLiteral("org.freedesktop.UDisks2.Drive"));
+        if (driveIt != ifaces.constEnd()) {
+            const QVariantMap &p = driveIt.value();
+            drives.insert(pathStr, QJsonObject{
+                {QStringLiteral("object_path"), pathStr},
+                {QStringLiteral("model"), p.value(QStringLiteral("Model")).toString()},
+                {QStringLiteral("connection_bus"), p.value(QStringLiteral("ConnectionBus")).toString()},
+                {QStringLiteral("removable"), p.value(QStringLiteral("Removable")).toBool()},
+                {QStringLiteral("media_removable"), p.value(QStringLiteral("MediaRemovable")).toBool()},
+                {QStringLiteral("ejectable"), p.value(QStringLiteral("Ejectable")).toBool()},
+            });
+        }
+
+        const auto blockIt = ifaces.constFind(QStringLiteral("org.freedesktop.UDisks2.Block"));
+        if (blockIt != ifaces.constEnd()) {
+            const QVariantMap &p = blockIt.value();
+            QString partitionTablePath;
+            const auto partIt = ifaces.constFind(QStringLiteral("org.freedesktop.UDisks2.Partition"));
+            if (partIt != ifaces.constEnd())
+                partitionTablePath = udisksDemarshalObjectPath(partIt.value().value(QStringLiteral("Table")));
+
+            bool hasFilesystem = false;
+            QJsonArray mountPoints;
+            const auto fsIt = ifaces.constFind(QStringLiteral("org.freedesktop.UDisks2.Filesystem"));
+            if (fsIt != ifaces.constEnd()) {
+                hasFilesystem = true;
+                mountPoints = udisksDemarshalBytePathList(fsIt.value().value(QStringLiteral("MountPoints")));
+            }
+
+            bool hasEncrypted = false;
+            QString cleartextPath;
+            const auto encIt = ifaces.constFind(QStringLiteral("org.freedesktop.UDisks2.Encrypted"));
+            if (encIt != ifaces.constEnd()) {
+                hasEncrypted = true;
+                cleartextPath = udisksDemarshalObjectPath(encIt.value().value(QStringLiteral("CleartextDevice")));
+            }
+
+            blocks.append(QJsonObject{
+                {QStringLiteral("object_path"), pathStr},
+                {QStringLiteral("device"), udisksDemarshalBytePath(p.value(QStringLiteral("Device")))},
+                {QStringLiteral("drive_path"), udisksDemarshalObjectPath(p.value(QStringLiteral("Drive")))},
+                {QStringLiteral("partition_table_path"), partitionTablePath},
+                {QStringLiteral("crypto_backing_path"), udisksDemarshalObjectPath(p.value(QStringLiteral("CryptoBackingDevice")))},
+                {QStringLiteral("cleartext_path"), cleartextPath},
+                {QStringLiteral("id_label"), p.value(QStringLiteral("IdLabel")).toString()},
+                {QStringLiteral("id_type"), p.value(QStringLiteral("IdType")).toString()},
+                {QStringLiteral("id_usage"), p.value(QStringLiteral("IdUsage")).toString()},
+                {QStringLiteral("size"), static_cast<qint64>(p.value(QStringLiteral("Size")).toULongLong())},
+                {QStringLiteral("is_loop"), ifaces.contains(QStringLiteral("org.freedesktop.UDisks2.Loop"))},
+                {QStringLiteral("has_partition_table"), ifaces.contains(QStringLiteral("org.freedesktop.UDisks2.PartitionTable"))},
+                {QStringLiteral("has_filesystem"), hasFilesystem},
+                {QStringLiteral("has_encrypted"), hasEncrypted},
+                {QStringLiteral("mount_points"), mountPoints},
+            });
+        }
+    }
+    rootArg.endMap();
+
+    const QJsonObject out{
+        {QStringLiteral("blocks"), blocks},
+        {QStringLiteral("drives"), drives},
+    };
+    return toRust(QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
+}
+
+rust::String udisks_action_json(rust::Str action, rust::Str device, rust::Str argument)
+{
+    const QString dev = toQString(device);
+    if (!dev.startsWith(QLatin1String("/dev/")))
+        return udisksErrorJson(QStringLiteral("invalid block device"), false);
+    if (!QCoreApplication::instance())
+        return udisksErrorJson(QString(), true);
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected())
+        return udisksErrorJson(QString(), true);
+
+    const QString act = toQString(action);
+    const QString objPath = udisksBlockObjectPath(dev);
+
+    if (act == QLatin1String("mount")) {
+        QDBusMessage msg = QDBusMessage::createMethodCall(
+            udisksServiceName(), objPath,
+            QStringLiteral("org.freedesktop.UDisks2.Filesystem"), QStringLiteral("Mount"));
+        msg << QVariantMap{};
+        const QDBusMessage reply = bus.call(msg, QDBus::Block, kUdisksActionTimeoutMs);
+        if (reply.type() != QDBusMessage::ReplyMessage)
+            return udisksReplyErrorJson(reply);
+        const QString mp = reply.arguments().isEmpty() ? QString() : reply.arguments().constFirst().toString();
+        const QJsonObject res{{QStringLiteral("ok"), true}, {QStringLiteral("mount_point"), mp}};
+        return toRust(QString::fromUtf8(QJsonDocument(res).toJson(QJsonDocument::Compact)));
+    }
+    if (act == QLatin1String("unmount")) {
+        QDBusMessage msg = QDBusMessage::createMethodCall(
+            udisksServiceName(), objPath,
+            QStringLiteral("org.freedesktop.UDisks2.Filesystem"), QStringLiteral("Unmount"));
+        msg << QVariantMap{};
+        const QDBusMessage reply = bus.call(msg, QDBus::Block, kUdisksActionTimeoutMs);
+        if (reply.type() != QDBusMessage::ReplyMessage)
+            return udisksReplyErrorJson(reply);
+        return toRust(QStringLiteral("{\"ok\":true}"));
+    }
+    if (act == QLatin1String("power_off")) {
+        QDBusMessage propMsg = QDBusMessage::createMethodCall(
+            udisksServiceName(), objPath,
+            QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
+        propMsg << QStringLiteral("org.freedesktop.UDisks2.Block") << QStringLiteral("Drive");
+        const QDBusMessage propReply = bus.call(propMsg, QDBus::Block, kUdisksListTimeoutMs);
+        if (propReply.type() != QDBusMessage::ReplyMessage)
+            return udisksReplyErrorJson(propReply);
+        const QString drivePath = udisksDemarshalObjectPath(udisksUnwrapReplyVariant(propReply));
+        if (drivePath.isEmpty() || drivePath == QLatin1String("/"))
+            return udisksErrorJson(QString(), false);
+        QDBusMessage msg = QDBusMessage::createMethodCall(
+            udisksServiceName(), drivePath,
+            QStringLiteral("org.freedesktop.UDisks2.Drive"), QStringLiteral("PowerOff"));
+        msg << QVariantMap{};
+        const QDBusMessage reply = bus.call(msg, QDBus::Block, kUdisksActionTimeoutMs);
+        if (reply.type() != QDBusMessage::ReplyMessage)
+            return udisksReplyErrorJson(reply);
+        return toRust(QStringLiteral("{\"ok\":true}"));
+    }
+    if (act == QLatin1String("unlock")) {
+        QDBusMessage msg = QDBusMessage::createMethodCall(
+            udisksServiceName(), objPath,
+            QStringLiteral("org.freedesktop.UDisks2.Encrypted"), QStringLiteral("Unlock"));
+        msg << toQString(argument) << QVariantMap{};
+        const QDBusMessage reply = bus.call(msg, QDBus::Block, kUdisksActionTimeoutMs);
+        if (reply.type() != QDBusMessage::ReplyMessage)
+            return udisksReplyErrorJson(reply);
+        const QString clearObj =
+            reply.arguments().isEmpty() ? QString() : udisksDemarshalObjectPath(reply.arguments().constFirst());
+        if (clearObj.isEmpty() || clearObj == QLatin1String("/"))
+            return udisksErrorJson(QString(), false);
+        QDBusMessage devMsg = QDBusMessage::createMethodCall(
+            udisksServiceName(), clearObj,
+            QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
+        devMsg << QStringLiteral("org.freedesktop.UDisks2.Block") << QStringLiteral("Device");
+        const QDBusMessage devReply = bus.call(devMsg, QDBus::Block, kUdisksListTimeoutMs);
+        QString devPath = udisksDemarshalBytePath(udisksUnwrapReplyVariant(devReply));
+        if (devPath.isEmpty())
+            devPath = udisksUnescapeObjectDevice(clearObj);
+        const QJsonObject res{{QStringLiteral("ok"), true}, {QStringLiteral("device"), devPath}};
+        return toRust(QString::fromUtf8(QJsonDocument(res).toJson(QJsonDocument::Compact)));
+    }
+    if (act == QLatin1String("lock")) {
+        QDBusMessage msg = QDBusMessage::createMethodCall(
+            udisksServiceName(), objPath,
+            QStringLiteral("org.freedesktop.UDisks2.Encrypted"), QStringLiteral("Lock"));
+        msg << QVariantMap{};
+        const QDBusMessage reply = bus.call(msg, QDBus::Block, kUdisksActionTimeoutMs);
+        if (reply.type() != QDBusMessage::ReplyMessage)
+            return udisksReplyErrorJson(reply);
+        return toRust(QStringLiteral("{\"ok\":true}"));
+    }
+    if (act == QLatin1String("set_label")) {
+        QDBusMessage msg = QDBusMessage::createMethodCall(
+            udisksServiceName(), objPath,
+            QStringLiteral("org.freedesktop.UDisks2.Filesystem"), QStringLiteral("SetLabel"));
+        msg << toQString(argument) << QVariantMap{};
+        const QDBusMessage reply = bus.call(msg, QDBus::Block, kUdisksActionTimeoutMs);
+        if (reply.type() != QDBusMessage::ReplyMessage)
+            return udisksReplyErrorJson(reply);
+        return toRust(QStringLiteral("{\"ok\":true}"));
+    }
+    return udisksErrorJson(QStringLiteral("unknown action"), false);
+}
+
+rust::String udisks_format_block_json(rust::Str device, rust::Str fs_type, rust::Str label,
+                                      bool erase, bool update_partition_type)
+{
+    const QString dev = toQString(device);
+    if (!dev.startsWith(QLatin1String("/dev/")))
+        return udisksErrorJson(QStringLiteral("invalid block device"), false);
+    if (!QCoreApplication::instance())
+        return udisksErrorJson(QString(), true);
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected())
+        return udisksErrorJson(QString(), true);
+
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        udisksServiceName(), udisksBlockObjectPath(dev),
+        QStringLiteral("org.freedesktop.UDisks2.Block"), QStringLiteral("Format"));
+    msg << toQString(fs_type) << udisksBuildFormatOptions(toQString(label), erase, update_partition_type);
+    const QDBusMessage reply = bus.call(msg, QDBus::Block, kUdisksFormatTimeoutMs);
+    if (reply.type() != QDBusMessage::ReplyMessage)
+        return udisksReplyErrorJson(reply);
+    return toRust(QStringLiteral("{\"ok\":true}"));
+}
+
+rust::String udisks_create_partition_and_format_json(rust::Str disk, uint64_t offset, uint64_t size,
+                                                     rust::Str name, rust::Str fs_type,
+                                                     rust::Str label)
+{
+    const QString dev = toQString(disk);
+    if (!dev.startsWith(QLatin1String("/dev/")))
+        return udisksErrorJson(QStringLiteral("invalid block device"), false);
+    if (!QCoreApplication::instance())
+        return udisksErrorJson(QString(), true);
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected())
+        return udisksErrorJson(QString(), true);
+
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        udisksServiceName(), udisksBlockObjectPath(dev),
+        QStringLiteral("org.freedesktop.UDisks2.PartitionTable"), QStringLiteral("CreatePartitionAndFormat"));
+    msg << static_cast<quint64>(offset)
+        << static_cast<quint64>(size)
+        << QString()
+        << toQString(name)
+        << QVariantMap{}
+        << toQString(fs_type)
+        << udisksBuildFormatOptions(toQString(label), false, false);
+    const QDBusMessage reply = bus.call(msg, QDBus::Block, kUdisksFormatTimeoutMs);
+    if (reply.type() != QDBusMessage::ReplyMessage)
+        return udisksReplyErrorJson(reply);
+    return toRust(QStringLiteral("{\"ok\":true}"));
+}
+
 bool verify_m3shapes()
 {
     constexpr int kShapeCount = 35;
