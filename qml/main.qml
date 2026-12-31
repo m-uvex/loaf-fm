@@ -6096,9 +6096,11 @@ ApplicationWindow {
         }
         // A new archive's password is typed twice: a typo would lock the
         // files away for good.
+        readonly property bool isSmbRequest: request.kind === "smb" || (request.kind === "network" && request.protocol === "smb")
+        readonly property bool isNetworkRequest: request.kind === "smb" || request.kind === "network"
         readonly property bool needsRepeat: request.kind === "compress"
         readonly property bool mismatch: needsRepeat && pwRepeat.text.length > 0 && pwRepeat.text !== pwField.text
-        readonly property bool canAccept: pwField.text.length > 0 && (!needsRepeat || pwRepeat.text === pwField.text)
+        readonly property bool canAccept: isNetworkRequest || (pwField.text.length > 0 && (!needsRepeat || pwRepeat.text === pwField.text))
         function accept() {
             var pw = pwField.text;
             if (!canAccept)
@@ -6120,7 +6122,13 @@ ApplicationWindow {
             else if (r.kind === "luks")
                 core.unlock_drive(r.device, pw, rememberBox.checked);
             else if (r.kind === "network" || r.kind === "smb")
-                core.connect_network(r.id, pw, rememberBox.checked);
+                core.connect_network(r.id, pw.length === 0 ? "__empty__" : pw, rememberBox.checked && pw.length > 0);
+        }
+        function connectAsGuest() {
+            var r = request;
+            submitting = true;
+            close();
+            core.connect_network(r.id, "__guest__", false);
         }
 
         function promptText() {
@@ -6178,6 +6186,12 @@ ApplicationWindow {
         }
         RowLayout {
             Layout.fillWidth: true
+            LoafButton {
+                visible: passwordModal.isSmbRequest
+                text: qsTr("Connect as Guest")
+                variant: "tonal"
+                onClicked: passwordModal.connectAsGuest()
+            }
             Item { Layout.fillWidth: true }
             LoafButton { text: qsTr("Cancel"); variant: "text"; onClicked: passwordModal.close() }
             LoafButton { text: passwordModal.request.kind === "compress" ? qsTr("Create") : ((passwordModal.request.kind === "smb" || passwordModal.request.kind === "network") ? qsTr("Connect") : qsTr("Unlock")); variant: "filled"; enabled: passwordModal.canAccept; onClicked: passwordModal.accept() }
@@ -6409,6 +6423,7 @@ ApplicationWindow {
                     var portNum = parseInt(networkPortField.text.trim(), 10);
                     if (isNaN(portNum) || portNum <= 0 || portNum > 65535) portNum = 0;
                     var proto = networkDialog.editingProtocol;
+                    var wasNew = networkDialog.editingId.length === 0;
                     var id = core.save_network_profile(
                         networkDialog.editingId,
                         proto,
@@ -6428,6 +6443,8 @@ ApplicationWindow {
                     networkDialog.editingId = id;
                     networkDialog.close();
                     window.toast("info", qsTr("Network drive saved"));
+                    if (wasNew)
+                        core.connect_network(id, "", false);
                 }
             }
         }

@@ -140,9 +140,9 @@ Item {
         if (secKey === "internal")
             return pcView.internalDrives.length > 0;
         if (secKey === "remotes")
-            return pcView.remoteItems.length > 0;
+            return true;
         if (secKey === "network")
-            return theme.smbAutoDiscovery && pcView.discoveredServers.length > 0;
+            return theme.smbAutoDiscovery;
         return true;
     }
 
@@ -543,6 +543,7 @@ Item {
         var mounted = pcView.isMounted(d);
         var external = d && d.is_external === true;
         var isMtp = d && d.provider === "mtp";
+        var isGvfsMtp = d && d.provider === "gvfs-mtp";
         var isKdeConnect = d && d.provider === "kdeconnect";
         var isNectarLink = d && d.provider === "nectarlink";
         var isCloud = d && d.provider === "rclone";
@@ -580,7 +581,7 @@ Item {
                 "action": function () { pcView.unmountDrive(d); }
             });
         }
-        if (external && d.disk && !isVirtual) {
+        if (external && d.disk && !isVirtual && !isGvfsMtp) {
             items.push({
                 "itemKey": "drive_eject",
                 "text": qsTr("Eject (Safely Remove)"),
@@ -588,7 +589,7 @@ Item {
                 "action": function () { core.eject_drive(d.disk); }
             });
         }
-        if (d.is_encrypted && d.crypt_device && !isVirtual) {
+        if (d.is_encrypted && d.crypt_device && !isVirtual && !isGvfsMtp) {
             items.push({
                 "itemKey": "drive_lock",
                 "text": qsTr("Lock Encrypted Drive"),
@@ -597,7 +598,7 @@ Item {
                 "action": function () { core.lock_drive(d.crypt_device); }
             });
         }
-        if (!isVirtual) {
+        if (!isVirtual && !isGvfsMtp) {
             items.push({
                 "itemKey": "drive_rename",
                 "text": qsTr("Rename"),

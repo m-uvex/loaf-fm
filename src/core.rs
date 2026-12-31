@@ -2758,6 +2758,8 @@ impl qobject::LoafCore {
                     crate::nectarlink::open_path(id)
                 } else if let Some(name) = crate::rclone::parse_device(&dev_clone) {
                     crate::rclone::mount_remote(name)
+                } else if crate::gvfs_mtp::is_gvfs_mtp_uri(&dev_clone) {
+                    crate::gvfs_mtp::mount(&dev_clone)
                 } else {
                     drives::mount(&dev_clone)
                 };
@@ -2795,6 +2797,8 @@ impl qobject::LoafCore {
                     Ok(String::new())
                 } else if let Some(name) = crate::rclone::parse_device(&dev_clone) {
                     crate::rclone::unmount_remote(name).map(|_| String::new())
+                } else if crate::gvfs_mtp::is_gvfs_mtp_uri(&dev_clone) {
+                    crate::gvfs_mtp::unmount(&dev_clone).map(|_| String::new())
                 } else {
                     drives::unmount(&dev_clone).map(|_| String::new())
                 };
@@ -3437,16 +3441,19 @@ impl qobject::LoafCore {
             return;
         };
         let typed = password.to_string();
-        let entered = !typed.is_empty();
-        let mut pass = typed;
-        if pass.is_empty() {
+        let guest_mode = typed == "__guest__";
+        let empty_confirmed = typed == "__empty__";
+        let entered = !typed.is_empty() && !guest_mode && !empty_confirmed;
+        let mut pass = if entered { typed } else { String::new() };
+        if !guest_mode && !empty_confirmed && pass.is_empty() {
             pass = network::saved_password(&profile);
         }
         if profile.uses_ssh_key() {
             self.connect_with_key(profile, typed_for_key(&pass, entered));
             return;
         }
-        if pass.is_empty() && !profile.username.trim().is_empty() {
+        if !guest_mode && !empty_confirmed && pass.is_empty() && !profile.username.trim().is_empty()
+        {
             let request = serde_json::json!({
                 "kind": "network",
                 "protocol": profile.protocol.as_str(),
@@ -3459,17 +3466,31 @@ impl qobject::LoafCore {
             self.as_mut().password_required(q(&request.to_string()));
             return;
         }
-        if entered && !network::store_password(&profile, &pass) {
-            self.as_mut().notify(
-                q("error"),
-                q(&Message::key(MessageKey::NotifyKeyringError).to_string()),
-            );
-            return;
+        if entered && remember {
+            if !network::store_password(&profile, &pass) {
+                self.as_mut().notify(
+                    q("error"),
+                    q(&Message::key(MessageKey::NotifyKeyringError).to_string()),
+                );
+            } else {
+                network::set_remember(&profile_id, true);
+            }
+        } else if entered {
+            network::set_remember(&profile_id, false);
         }
-        if entered {
-            network::set_remember(&profile_id, remember);
-        }
-        let temporary = entered && !remember;
+        let mount_profile = if guest_mode {
+            network::build_guest_profile(&profile)
+        } else {
+            profile.clone()
+        };
+        let pass_arg = if guest_mode || empty_confirmed {
+            Some(String::new())
+        } else if !pass.is_empty() {
+            Some(pass)
+        } else {
+            None
+        };
+        let allow_empty = guest_mode || empty_confirmed;
         let label = profile.label();
         let thread = self.qt_thread();
         self.spawn_op(
@@ -3478,10 +3499,11 @@ impl qobject::LoafCore {
                 .text(label.clone())
                 .to_string(),
             move |_op| {
-                let result = network::mount(&profile);
-                if temporary {
-                    network::clear_password(&profile);
-                }
+                let result = network::mount_with_credentials(
+                    &mount_profile,
+                    pass_arg.as_deref(),
+                    allow_empty,
+                );
                 match result {
                     Ok(path) => {
                         let id = profile.id.clone();
@@ -3498,7 +3520,7 @@ impl qobject::LoafCore {
                         )
                     }
                     Err(e) => {
-                        if e.needs_password && !profile.username.trim().is_empty() {
+                        if e.needs_password {
                             let request = serde_json::json!({
                                 "kind": "network",
                                 "protocol": profile.protocol.as_str(),
@@ -6322,11 +6344,12 @@ impl qobject::LoafCore {
                 q(&target.to_string_lossy())
             }
             Err(e) => {
+                let reason = network::format_io_error(&e, &target);
                 self.as_mut().notify(
                     q("error"),
                     q(&Message::key(MessageKey::NotifyCreateError)
                         .text(name.clone())
-                        .text(e.to_string())
+                        .text(reason)
                         .to_string()),
                 );
                 QString::default()

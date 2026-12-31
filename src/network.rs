@@ -1,8 +1,12 @@
 use crate::message::{Message, MessageKey};
 use crate::{state, util};
 use serde::{Deserialize, Serialize};
+use std::io::Write;
+use std::os::fd::AsRawFd;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -893,38 +897,330 @@ fn run_gio(args: &[String]) -> Result<String, String> {
     }
 }
 
-fn needs_password(message: &str) -> bool {
-    let lower = message.to_lowercase();
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GioPrompt {
+    None,
+    Username,
+    Domain,
+    Password,
+}
+
+pub(crate) fn match_gio_prompt(tail: &str) -> GioPrompt {
+    let line = tail
+        .rsplit_once(['\r', '\n'])
+        .map(|(_, r)| r)
+        .unwrap_or(tail)
+        .trim();
+    if line.is_empty() || !line.ends_with(':') {
+        return GioPrompt::None;
+    }
+    let lower = line.to_ascii_lowercase();
+    if lower == "user:" || lower.starts_with("user [") || lower.starts_with("user(") {
+        GioPrompt::Username
+    } else if lower == "domain:" || lower.starts_with("domain [") || lower.starts_with("domain(") {
+        GioPrompt::Domain
+    } else if lower == "password:"
+        || lower.starts_with("password ")
+        || lower.starts_with("password[")
+    {
+        GioPrompt::Password
+    } else {
+        GioPrompt::None
+    }
+}
+
+pub fn build_guest_profile(profile: &NetworkProfile) -> NetworkProfile {
+    let mut guest = profile.clone();
+    guest.username = "guest".to_string();
+    if guest.domain.trim().is_empty() {
+        guest.domain = "WORKGROUP".to_string();
+    }
+    guest
+}
+
+fn is_mount_auth_error(message: &str) -> bool {
+    let lower = message.to_ascii_lowercase();
     lower.contains("password")
         || lower.contains("authentication")
         || lower.contains("credential")
         || lower.contains("login")
+        || lower.contains("logon failure")
         || lower.contains("permission denied")
         || lower.contains("access denied")
         || lower.contains("not authorized")
+        || lower.contains("unauthorized")
+        || lower.contains("401")
+        || lower.contains("failed to mount windows share: invalid argument")
+        || lower.contains("mount failed: invalid argument")
+}
+
+fn classify_gio_error(profile: &NetworkProfile, raw: &str) -> MountError {
+    let lower = raw.to_ascii_lowercase();
+    if profile.protocol == Protocol::Smb
+        && (lower.contains("volume doesn't implement mount")
+            || lower.contains("operation not supported")
+            || lower.contains("not supported"))
+    {
+        return MountError {
+            needs_password: false,
+            message: "SMB mounting is unavailable (install gvfs-smb / gvfs-backends)".to_string(),
+        };
+    }
+    MountError {
+        needs_password: is_mount_auth_error(raw),
+        message: raw.to_string(),
+    }
+}
+
+/// Formats filesystem I/O errors with clearer read-only / network permission
+/// explanations when writing to remote shares or read-only mounts.
+pub fn format_io_error(err: &std::io::Error, path: &Path) -> String {
+    match err.raw_os_error() {
+        Some(libc::EROFS) => "This folder is on a read-only filesystem".to_string(),
+        Some(libc::EACCES | libc::EPERM) if is_remote_path(path) => {
+            "Permission denied on this network share".to_string()
+        }
+        _ => err.to_string(),
+    }
+}
+
+/// Runs `gio mount` detached from `/dev/tty` and answers interactive
+/// `User:` / `Domain:` / `Password:` prompts over piped stdio so mounting
+/// works without an active keyring daemon or controlling terminal.
+fn run_gio_mount_interactive(
+    profile: &NetworkProfile,
+    password: Option<&str>,
+    allow_empty_password: bool,
+) -> Result<(), MountError> {
+    let bin = util::which("gio").ok_or_else(|| MountError {
+        needs_password: false,
+        message: Message::key(MessageKey::NetworkErrorGioMissing).to_string(),
+    })?;
+    let target = uri(profile);
+    let mut cmd = Command::new(bin);
+    cmd.args(["mount", &target])
+        .env("LC_ALL", "C")
+        .env("LANG", "C")
+        .env("LC_MESSAGES", "C")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    // Detach from any controlling terminal so gio cannot bypass piped stdin via /dev/tty.
+    unsafe {
+        cmd.pre_exec(|| {
+            libc::setsid();
+            Ok(())
+        });
+    }
+    let mut child = cmd.spawn().map_err(|e| MountError {
+        needs_password: false,
+        message: e.to_string(),
+    })?;
+
+    let mut stdin = child.stdin.take();
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let set_nonblock = |fd: i32| unsafe {
+        let flags = libc::fcntl(fd, libc::F_GETFL, 0);
+        if flags >= 0 {
+            libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK);
+        }
+    };
+    if let Some(ref f) = stdout {
+        set_nonblock(f.as_raw_fd());
+    }
+    if let Some(ref f) = stderr {
+        set_nonblock(f.as_raw_fd());
+    }
+
+    let has_credentials = password.is_some() || allow_empty_password;
+    let anonymous = profile.username.trim().is_empty() && !has_credentials;
+    if anonymous {
+        stdin = None;
+    }
+
+    let mut out_all = String::new();
+    let mut err_all = String::new();
+    let mut prompt_buf = String::new();
+    let mut password_sent = 0usize;
+    let mut prompt_count = 0usize;
+    let mut auth_rejected = false;
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut buf = [0u8; 2048];
+
+    let mut read_fd = |fd: i32, dst: &mut String, prompt_buf: &mut String| -> bool {
+        let mut got_data = false;
+        loop {
+            let n = unsafe { libc::read(fd, buf.as_mut_ptr().cast::<libc::c_void>(), buf.len()) };
+            if n > 0 {
+                let s = String::from_utf8_lossy(&buf[..n as usize]);
+                dst.push_str(&s);
+                prompt_buf.push_str(&s);
+                if prompt_buf.len() > 256 {
+                    let mut cut = prompt_buf.len() - 256;
+                    while cut < prompt_buf.len() && !prompt_buf.is_char_boundary(cut) {
+                        cut += 1;
+                    }
+                    prompt_buf.drain(..cut);
+                }
+                got_data = true;
+            } else {
+                break;
+            }
+        }
+        got_data
+    };
+
+    let mut exit_status = None;
+    while exit_status.is_none() {
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(MountError {
+                needs_password: false,
+                message: "Network mount timed out".to_string(),
+            });
+        }
+        let mut fds = Vec::new();
+        if let Some(ref f) = stdout {
+            fds.push(libc::pollfd {
+                fd: f.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            });
+        }
+        if let Some(ref f) = stderr {
+            fds.push(libc::pollfd {
+                fd: f.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            });
+        }
+        if !fds.is_empty() {
+            unsafe {
+                libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, 100);
+            }
+        }
+        let mut any = false;
+        if let Some(ref f) = stdout {
+            any |= read_fd(f.as_raw_fd(), &mut out_all, &mut prompt_buf);
+        }
+        if let Some(ref f) = stderr {
+            any |= read_fd(f.as_raw_fd(), &mut err_all, &mut prompt_buf);
+        }
+        if any {
+            let prompt = match_gio_prompt(&prompt_buf);
+            if prompt != GioPrompt::None {
+                prompt_count += 1;
+                if prompt_count > 6 {
+                    auth_rejected = true;
+                    stdin = None;
+                    let _ = child.kill();
+                } else if let Some(ref mut w) = stdin {
+                    match prompt {
+                        GioPrompt::Username => {
+                            let _ = writeln!(w, "{}", profile.username.trim());
+                            let _ = w.flush();
+                            prompt_buf.clear();
+                        }
+                        GioPrompt::Domain => {
+                            let _ = writeln!(w, "{}", profile.domain.trim());
+                            let _ = w.flush();
+                            prompt_buf.clear();
+                        }
+                        GioPrompt::Password => {
+                            if password_sent > 0 || !has_credentials {
+                                auth_rejected = true;
+                                stdin = None;
+                                let _ = child.kill();
+                            } else {
+                                let pw = password.unwrap_or("");
+                                let _ = writeln!(w, "{pw}");
+                                let _ = w.flush();
+                                password_sent += 1;
+                                prompt_buf.clear();
+                            }
+                        }
+                        GioPrompt::None => {}
+                    }
+                } else {
+                    auth_rejected = true;
+                    let _ = child.kill();
+                }
+            }
+        }
+        if let Ok(Some(status)) = child.try_wait() {
+            exit_status = Some(status);
+        }
+    }
+
+    if let Some(ref f) = stdout {
+        let _ = read_fd(f.as_raw_fd(), &mut out_all, &mut prompt_buf);
+    }
+    if let Some(ref f) = stderr {
+        let _ = read_fd(f.as_raw_fd(), &mut err_all, &mut prompt_buf);
+    }
+    if exit_status.is_some_and(|s| s.success()) {
+        return Ok(());
+    }
+    if auth_rejected {
+        return Err(MountError {
+            needs_password: true,
+            message: "Authentication required".to_string(),
+        });
+    }
+    let msg = err_all
+        .lines()
+        .map(str::trim)
+        .rfind(|l| !l.is_empty())
+        .or_else(|| out_all.lines().map(str::trim).rfind(|l| !l.is_empty()))
+        .unwrap_or("Network mount failed");
+    if msg.to_ascii_lowercase().contains("already mounted") {
+        return Ok(());
+    }
+    Err(classify_gio_error(profile, msg))
 }
 
 pub fn mount(profile: &NetworkProfile) -> Result<String, MountError> {
-    let target = uri(profile);
-    if let Err(message) = run_gio(&["mount".to_string(), target.clone()]) {
-        if !message.to_lowercase().contains("already mounted") {
-            return Err(MountError {
-                needs_password: needs_password(&message),
-                message,
-            });
+    mount_with_credentials(profile, None, false)
+}
+
+pub fn mount_with_credentials(
+    profile: &NetworkProfile,
+    password: Option<&str>,
+    allow_empty_password: bool,
+) -> Result<String, MountError> {
+    let mut active_profile = profile.clone();
+    if let Err(err) = run_gio_mount_interactive(&active_profile, password, allow_empty_password) {
+        // Windows SMB shares often reject anonymous probes unless a "guest" user is supplied.
+        let try_guest = active_profile.protocol == Protocol::Smb
+            && active_profile.username.trim().is_empty()
+            && password.is_none()
+            && !allow_empty_password
+            && err.needs_password;
+        if try_guest {
+            let guest = build_guest_profile(&active_profile);
+            if run_gio_mount_interactive(&guest, Some(""), true).is_ok() {
+                active_profile = guest;
+            } else {
+                return Err(err);
+            }
+        } else {
+            return Err(err);
         }
     }
     for _ in 0..25 {
-        if let Some(path) = connected_path(profile) {
+        if let Some(path) = connected_path(&active_profile).or_else(|| connected_path(profile)) {
             return Ok(path.to_string_lossy().to_string());
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
     Err(MountError {
         needs_password: false,
-        message: Message::key(MessageKey::NetworkErrorFolderNotFound)
-            .text(profile.label())
-            .to_string(),
+        message: format!(
+            "Mounted {} but its GVfs FUSE folder did not appear (is gvfsd-fuse running?)",
+            profile.label()
+        ),
     })
 }
 
@@ -1213,5 +1509,39 @@ mod tests {
         assert_eq!(entry.server, "nas.local");
         assert_eq!(entry.share, "My Share");
         assert_eq!(entry.user, "alice b");
+    }
+
+    #[test]
+    fn matches_gio_prompts_and_classifies_errors() {
+        assert_eq!(match_gio_prompt("User [alice]:"), GioPrompt::Username);
+        assert_eq!(match_gio_prompt("Domain [WORKGROUP]:"), GioPrompt::Domain);
+        assert_eq!(match_gio_prompt("Password for user: "), GioPrompt::Password);
+        assert_eq!(
+            match_gio_prompt("Mounting smb://nas/share"),
+            GioPrompt::None
+        );
+
+        let smb = NetworkProfile {
+            protocol: Protocol::Smb,
+            server: "nas.local".into(),
+            share: "docs".into(),
+            ..NetworkProfile::default()
+        };
+        let guest = build_guest_profile(&smb);
+        assert_eq!(guest.username, "guest");
+        assert_eq!(guest.domain, "WORKGROUP");
+
+        let backend = classify_gio_error(&smb, "gio: smb://nas: volume doesn't implement mount");
+        assert!(!backend.needs_password);
+        assert!(backend.message.contains("gvfs-smb"));
+
+        let auth = classify_gio_error(&smb, "Failed to mount Windows share: Permission denied");
+        assert!(auth.needs_password);
+
+        let decoded = parse_smb_mount_entry("smb-share:server=nas.local,share=My%20Share").unwrap();
+        assert_eq!(decoded.share, "My Share");
+
+        let ro = std::io::Error::from_raw_os_error(libc::EROFS);
+        assert!(format_io_error(&ro, Path::new("/tmp/x")).contains("read-only"));
     }
 }
