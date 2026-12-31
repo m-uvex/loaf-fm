@@ -170,12 +170,12 @@ fn lookup_in(theme: &Theme, name: &str, size: u32) -> Option<PathBuf> {
         if best.as_ref().map(|(b, _)| dist >= *b).unwrap_or(false) {
             continue;
         }
-        for root in &theme.roots {
+        'roots: for root in &theme.roots {
             for ext in EXTS {
                 let p = root.join(&d.path).join(format!("{}.{}", name, ext));
                 if p.is_file() {
                     best = Some((dist, p));
-                    break;
+                    break 'roots;
                 }
             }
         }
@@ -462,5 +462,36 @@ mod tests {
         let theme = system_theme();
         let url = resolve(&theme, "folder", 48);
         assert!(url.is_empty() || url.starts_with("file:///"), "{}", url);
+    }
+
+    #[test]
+    fn fallback_lookup_preserves_higher_priority_theme_root() {
+        let base = std::env::temp_dir().join(format!("loaf-icon-root-prio-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let high = base.join("high");
+        let low = base.join("low");
+        fs::create_dir_all(high.join("32x32/apps")).unwrap();
+        fs::create_dir_all(low.join("32x32/apps")).unwrap();
+        let hi_icon = high.join("32x32/apps/demo.svg");
+        let lo_icon = low.join("32x32/apps/demo.png");
+        fs::write(&hi_icon, b"<svg/>").unwrap();
+        fs::write(&lo_icon, b"png").unwrap();
+
+        let theme = Theme {
+            roots: vec![high, low],
+            dirs: vec![SubDir {
+                path: "32x32/apps".into(),
+                size: 32,
+                scale: 1,
+                min: 32,
+                max: 32,
+                threshold: 2,
+                kind: "Fixed".into(),
+            }],
+            inherits: vec![],
+        };
+        // Ask for size 64 so exact-size pass misses and fallback pass runs.
+        assert_eq!(lookup_in(&theme, "demo", 64), Some(hi_icon));
+        let _ = fs::remove_dir_all(&base);
     }
 }
