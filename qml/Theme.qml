@@ -2612,13 +2612,27 @@ Item {
     // Primary Accents
     readonly property color rawPrimary: isDark ? activePalette.darkPrimary : activePalette.lightPrimary
     readonly property color primary: highContrast
-        ? (isDark ? Qt.lighter(rawPrimary, 1.25) : Qt.darker(rawPrimary, 1.35))
+        ? contrasted(isDark ? Qt.lighter(rawPrimary, 1.25) : Qt.darker(rawPrimary, 1.35), background)
         : rawPrimary
+    // High contrast keeps a palette's hues but not its lightness: c moves away
+    // from the mode's tone until it stands out from `against`.
+    function contrasted(c, against) {
+        for (var i = 0; i < 24 && contrast(c, against) < 7; ++i)
+            c = Qt.tint(c, isDark ? "#26ffffff" : "#26000000");
+        return c;
+    }
+    // A filled area that has to carry the high contrast text colour.
+    function contrastedFill(c) {
+        if (!highContrast) return c;
+        for (var i = 0; i < 24 && contrast(c, textMain) < 7; ++i)
+            c = Qt.tint(c, isDark ? "#26000000" : "#26ffffff");
+        return c;
+    }
     // Accents taken from a wallpaper can be too dark or too light for the
     // palette's own text colour, so fall back to whichever end stays readable.
     readonly property color primaryFg: {
         var own = isDark ? activePalette.darkFg : activePalette.lightFg;
-        if (contrast(own, primary) >= 4) return own;
+        if (contrast(own, primary) >= (highContrast ? 7 : 4)) return own;
         return contrast("#ffffff", primary) >= contrast("#101014", primary) ? "#ffffff" : "#101014";
     }
     // The accent as text or thin marks on a surface.
@@ -2638,17 +2652,17 @@ Item {
         var x = lum(a), y = lum(b);
         return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
     }
-    readonly property color primaryContainer: isDark ? activePalette.darkContainer : activePalette.lightContainer
+    readonly property color primaryContainer: contrastedFill(isDark ? activePalette.darkContainer : activePalette.lightContainer)
     readonly property color primaryContainerFg: highContrast
         ? (isDark ? "#ffffff" : "#000000")
         : (isDark ? activePalette.darkContainerFg : activePalette.lightContainerFg)
 
     // Secondary Accents
-    readonly property color secondaryContainer: isDark ? activePalette.darkSecondaryContainer : activePalette.lightSecondaryContainer
+    readonly property color secondaryContainer: contrastedFill(isDark ? activePalette.darkSecondaryContainer : activePalette.lightSecondaryContainer)
     readonly property color secondaryContainerFg: highContrast
         ? (isDark ? "#ffffff" : "#000000")
         : (isDark ? activePalette.darkSecondaryContainerFg : activePalette.lightSecondaryContainerFg)
-    readonly property color tertiaryContainer: isDark ? activePalette.darkTertiaryContainer : activePalette.lightTertiaryContainer
+    readonly property color tertiaryContainer: contrastedFill(isDark ? activePalette.darkTertiaryContainer : activePalette.lightTertiaryContainer)
 
     // Text & Outlines
     readonly property color textMain: highContrast
@@ -2665,7 +2679,8 @@ Item {
         : (isDark ? activePalette.darkOutlineVariant : activePalette.lightOutlineVariant)
 
     // Semantic component tokens (derived so components never pick raw surface tokens)
-    readonly property color menuSurface: isDark ? activePalette.darkSurfaceHigh : activePalette.lightSurfaceLowest
+    readonly property color menuSurface: highContrast ? surfaceContainerHigh
+        : (isDark ? activePalette.darkSurfaceHigh : activePalette.lightSurfaceLowest)
     readonly property color hoverOverlay: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : Qt.rgba(0.0, 0.0, 0.0, 0.06)
     readonly property color activeOverlay: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.14) : Qt.rgba(0.0, 0.0, 0.0, 0.10)
     readonly property color menuItemHover: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.09) : Qt.rgba(0.0, 0.0, 0.0, 0.05)
@@ -2675,10 +2690,14 @@ Item {
     readonly property color syntaxString: readable(isDark ? tertiaryContainer : primary)
     readonly property color syntaxNumber: isDark ? secondaryContainerFg : primary
     readonly property color syntaxKeyword: accentText
-    readonly property color danger: isDark ? activePalette.darkError : activePalette.lightError
-    readonly property color dangerContainer: isDark ? activePalette.darkErrorContainer : activePalette.lightErrorContainer
-    readonly property color dangerFg: isDark ? activePalette.darkOnError : activePalette.lightOnError
-    readonly property color track: isDark ? activePalette.darkSurfaceHighest : activePalette.lightSurfaceHigh
+    readonly property color rawDanger: isDark ? activePalette.darkError : activePalette.lightError
+    readonly property color danger: highContrast ? contrasted(rawDanger, background) : rawDanger
+    readonly property color dangerContainer: contrastedFill(isDark ? activePalette.darkErrorContainer : activePalette.lightErrorContainer)
+    readonly property color dangerFg: highContrast
+        ? (contrast("#ffffff", danger) >= contrast("#000000", danger) ? "#ffffff" : "#000000")
+        : (isDark ? activePalette.darkOnError : activePalette.lightOnError)
+    readonly property color track: highContrast ? surfaceContainerHighest
+        : (isDark ? activePalette.darkSurfaceHighest : activePalette.lightSurfaceHigh)
     readonly property color borderSubtle: outlineVariant
     readonly property color separator: outlineVariant
 

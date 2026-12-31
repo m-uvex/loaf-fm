@@ -62,6 +62,38 @@ Timer { interval: 400; running: true; onTriggered: {
         theme.accentName = "harness";
         check(colorOf(theme.primary) === "#00ff88", "saved palette applies");
 
+        // High contrast keeps a hostile palette readable in both modes.
+        const worst = JSON.parse(core.palette_save("", JSON.stringify({
+            name: "Murk",
+            dark: { primary: "#101010", primaryContainer: "#f0f0f0", secondaryContainer: "#eeeeee",
+                    tertiaryContainer: "#dddddd", error: "#200000", errorContainer: "#ffdddd" },
+            light: { primary: "#fafafa", primaryContainer: "#101010", secondaryContainer: "#111111",
+                     tertiaryContainer: "#222222", error: "#ffeeee", errorContainer: "#220000" } })));
+        check(worst.value === "murk", "saved " + JSON.stringify(worst));
+        theme.accentName = "murk";
+        theme.highContrast = true;
+        for (const mode of ["dark", "light"]) {
+            theme.themeMode = mode;
+            const pairs = {
+                primary: [theme.primary, theme.background], onPrimary: [theme.primaryFg, theme.primary],
+                primaryContainer: [theme.primaryContainerFg, theme.primaryContainer],
+                secondaryContainer: [theme.secondaryContainerFg, theme.secondaryContainer],
+                tertiaryContainer: [theme.textMain, theme.tertiaryContainer],
+                danger: [theme.danger, theme.background], onDanger: [theme.dangerFg, theme.danger],
+                dangerContainer: [theme.textMain, theme.dangerContainer],
+                menu: [theme.textMain, theme.menuSurface] };
+            for (const role in pairs) {
+                const ratio = theme.contrast(pairs[role][0], pairs[role][1]);
+                check(ratio >= 4.5, mode + " " + role + " " + ratio.toFixed(2));
+            }
+            snap("high-contrast-" + mode);
+        }
+        theme.highContrast = false;
+        theme.themeMode = "dark";
+        theme.accentName = "night";
+        core.palette_delete("murk");
+        theme.accentName = "harness";
+
         // Deleting the chosen palette returns to the one before it.
         core.palette_delete("harness");
         until(() => theme.accentName === "night", "fallback, got " + theme.accentName);
