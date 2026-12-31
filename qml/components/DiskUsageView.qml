@@ -334,6 +334,7 @@ Rectangle {
                 id: crumbFlow
                 Layout.fillWidth: true
                 spacing: 4
+                clip: true
 
                 Repeater {
                     model: root.breadcrumbs
@@ -342,9 +343,10 @@ Rectangle {
                         required property int index
                         readonly property bool isCurrent: index === root.breadcrumbs.length - 1
                         objectName: "diskUsageCrumb_" + index
-                        implicitWidth: Math.min(crumbFlow.width, crumbLabel.implicitWidth + 14)
+                        implicitWidth: Math.max(0, Math.min(crumbFlow.width, crumbLabel.implicitWidth + 14))
                         implicitHeight: 24
                         radius: 12
+                        clip: true
                         color: isCurrent ? theme.primaryContainer : (crumbMouse.containsMouse ? theme.hoverOverlay : theme.surfaceContainerHighest)
 
                         Text {
