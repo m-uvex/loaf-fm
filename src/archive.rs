@@ -14,9 +14,12 @@ use crate::util::{which, which_any};
 use crate::zipfile;
 use std::fs;
 use std::io::Write;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
+
+const MAX_UNPACK_BYTES: u64 = 16 * 1024 * 1024 * 1024;
 
 #[derive(Debug, PartialEq)]
 pub enum ArchiveError {
@@ -392,7 +395,10 @@ fn run_io(
     stdout: Stdio,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(bool, String), ArchiveError> {
-    cmd.stdin(stdin_mode).stdout(stdout).stderr(Stdio::piped());
+    cmd.stdin(stdin_mode)
+        .stdout(stdout)
+        .stderr(Stdio::piped())
+        .process_group(0);
     let mut child = cmd
         .spawn()
         .map_err(|e| ArchiveError::Failed(e.to_string()))?;
@@ -423,6 +429,12 @@ fn run_io(
             Ok(Some(st)) => break st,
             Ok(None) => {
                 if cancelled() {
+                    let pid = child.id() as libc::pid_t;
+                    if pid > 0 {
+                        unsafe {
+                            libc::kill(-pid, libc::SIGKILL);
+                        }
+                    }
                     let _ = child.kill();
                     let _ = child.wait();
                     let _ = t_out.join();
@@ -440,6 +452,46 @@ fn run_io(
         t_err.join().unwrap_or_default()
     );
     Ok((status.success(), text))
+}
+
+fn verify_extracted_tree(root: &Path, max_bytes: u64) -> Result<(), ArchiveError> {
+    let canon_root = fs::canonicalize(root).map_err(|e| ArchiveError::Failed(e.to_string()))?;
+    let mut total_bytes: u64 = 0;
+    let mut stack = vec![canon_root.clone()];
+    while let Some(dir) = stack.pop() {
+        let rd = fs::read_dir(&dir).map_err(|e| ArchiveError::Failed(e.to_string()))?;
+        for entry in rd {
+            let entry = entry.map_err(|e| ArchiveError::Failed(e.to_string()))?;
+            let path = entry.path();
+            let meta =
+                fs::symlink_metadata(&path).map_err(|e| ArchiveError::Failed(e.to_string()))?;
+            if meta.file_type().is_symlink() {
+                let target =
+                    fs::read_link(&path).map_err(|e| ArchiveError::Failed(e.to_string()))?;
+                let rel = path.strip_prefix(&canon_root).unwrap_or(&path);
+                let ok_lexical = !target.is_absolute() && zipfile::link_stays_inside(rel, &target);
+                let ok_resolved = fs::canonicalize(&path)
+                    .map(|c| c.starts_with(&canon_root))
+                    .unwrap_or(ok_lexical);
+                if !ok_lexical || !ok_resolved {
+                    let _ = fs::remove_file(&path);
+                    return Err(ArchiveError::Failed(
+                        "archive contains a symlink escaping the extraction folder".into(),
+                    ));
+                }
+            } else if meta.is_dir() {
+                stack.push(path);
+            } else if meta.is_file() {
+                total_bytes = total_bytes.saturating_add(meta.len());
+                if total_bytes > max_bytes {
+                    return Err(ArchiveError::Failed(
+                        "archive exceeds maximum extracted size".into(),
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 fn looks_like_password_error(output: &str) -> bool {
@@ -554,7 +606,8 @@ pub fn compress(
                 _ => "-cf",
             };
             let mut cmd = Command::new(which("tar").ok_or(ArchiveError::MissingTool("tar"))?);
-            cmd.arg(flag)
+            cmd.arg("--force-local")
+                .arg(flag)
                 .arg(archive)
                 .arg("-C")
                 .arg(&parent)
@@ -565,7 +618,7 @@ pub fn compress(
         "tar.zst" => {
             let tar = which("tar").ok_or(ArchiveError::MissingTool("tar"))?;
             let mut cmd = Command::new(&tar);
-            cmd.args(["--zstd", "-cf"])
+            cmd.args(["--force-local", "--zstd", "-cf"])
                 .arg(archive)
                 .arg("-C")
                 .arg(&parent)
@@ -576,7 +629,7 @@ pub fn compress(
                 first
             } else {
                 let mut cmd = Command::new(&tar);
-                cmd.args(["-I", "zstd", "-cf"])
+                cmd.args(["--force-local", "-I", "zstd", "-cf"])
                     .arg(archive)
                     .arg("-C")
                     .arg(&parent)
@@ -645,6 +698,7 @@ pub fn extract(
         Kind::Tar | Kind::TarGz | Kind::TarXz | Kind::TarBz2 | Kind::TarZst => {
             let tar = which("tar").ok_or(ArchiveError::MissingTool("tar"))?;
             let mut cmd = Command::new(tar);
+            cmd.arg("--force-local");
             match kind {
                 Kind::TarGz => cmd.arg("-xzf"),
                 Kind::TarXz => cmd.arg("-xJf"),
@@ -655,7 +709,8 @@ pub fn extract(
             cmd.arg(archive)
                 .arg("-C")
                 .arg(target)
-                .arg("--no-same-owner");
+                .arg("--no-same-owner")
+                .arg("--no-same-permissions");
             run(cmd, None, cancelled)?
         }
         _ => {
@@ -716,6 +771,7 @@ pub fn extract(
         }
     };
     if ok {
+        verify_extracted_tree(target, MAX_UNPACK_BYTES)?;
         return Ok(());
     }
     if looks_like_password_error(&output)
@@ -863,6 +919,7 @@ pub fn list(archive: &Path, password: &str) -> Result<Vec<Entry>, ArchiveError> 
         Kind::Tar | Kind::TarGz | Kind::TarXz | Kind::TarBz2 | Kind::TarZst => {
             let tar = which("tar").ok_or(ArchiveError::MissingTool("tar"))?;
             let mut cmd = Command::new(tar);
+            cmd.arg("--force-local");
             if kind == Kind::TarZst {
                 cmd.arg("--zstd");
             }
@@ -924,10 +981,12 @@ pub fn extract_members(
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(), ArchiveError> {
     // A member never leaves the target folder, whichever tool unpacks it.
-    if members
-        .iter()
-        .any(|m| m.starts_with('/') || m.split(['/', '\\']).any(|c| c == ".."))
-    {
+    if members.iter().any(|m| {
+        m.is_empty()
+            || m.contains('\0')
+            || m.starts_with('/')
+            || m.split(['/', '\\']).any(|c| c == "..")
+    }) {
         return Err(ArchiveError::Failed(
             Message::key(MessageKey::ArchiveErrorNotFound).to_string(),
         ));
@@ -939,6 +998,8 @@ pub fn extract_members(
         return zipfile::extract(archive, target_dir, Some(members), password, cancelled);
     }
     fs::create_dir_all(target_dir).map_err(|e| ArchiveError::Failed(e.to_string()))?;
+    let canon_dest =
+        fs::canonicalize(target_dir).map_err(|e| ArchiveError::Failed(e.to_string()))?;
     let (ok, text) = match kind {
         Kind::Tar | Kind::TarGz | Kind::TarXz | Kind::TarBz2 | Kind::TarZst => {
             let tar = which("tar").ok_or(ArchiveError::MissingTool("tar"))?;
@@ -950,6 +1011,7 @@ pub fn extract_members(
             let mut last = (false, String::new());
             for names in try_names {
                 let mut cmd = Command::new(&tar);
+                cmd.arg("--force-local");
                 if kind == Kind::TarZst {
                     cmd.arg("--zstd");
                 }
@@ -958,6 +1020,7 @@ pub fn extract_members(
                     .arg("-C")
                     .arg(target_dir)
                     .arg("--no-same-owner")
+                    .arg("--no-same-permissions")
                     .arg("--")
                     .args(&names);
                 last = run(cmd, None, cancelled)?;
@@ -987,16 +1050,25 @@ pub fn extract_members(
         }
         return Err(ArchiveError::Failed(last_error_line(&text)));
     }
-    let found = members
-        .iter()
-        .all(|m| fs::symlink_metadata(target_dir.join(m)).is_ok());
-    if found {
-        Ok(())
-    } else {
-        Err(ArchiveError::Failed(
-            Message::key(MessageKey::ArchiveErrorNotFound).to_string(),
-        ))
+    for m in members {
+        let out_path = target_dir.join(m);
+        let meta = fs::symlink_metadata(&out_path).map_err(|_| {
+            ArchiveError::Failed(Message::key(MessageKey::ArchiveErrorNotFound).to_string())
+        })?;
+        if meta.file_type().is_symlink() {
+            let _ = fs::remove_file(&out_path);
+            return Err(ArchiveError::Failed("archive member is a symlink".into()));
+        }
+        let canon_out = fs::canonicalize(&out_path)
+            .map_err(|_| ArchiveError::Failed("extracted member escapes destination".into()))?;
+        if !canon_out.starts_with(&canon_dest) {
+            return Err(ArchiveError::Failed(
+                "extracted member escapes destination".into(),
+            ));
+        }
     }
+    verify_extracted_tree(target_dir, MAX_UNPACK_BYTES)?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1267,6 +1339,41 @@ mod tests {
         );
         assert!(!nested_out.exists());
 
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn colon_archive_name_stays_local_and_rejects_escaping_symlink() {
+        let d = sandbox("harden");
+        let src = d.join("ok.txt");
+        fs::write(&src, b"hello").unwrap();
+        let colon_arch = d.join("host:local.tar.gz");
+        compress(&colon_arch, &[src], "tar.gz", "", &|| false).unwrap();
+        let entries = list(&colon_arch, "").unwrap();
+        assert!(entries.iter().any(|e| e.path == "ok.txt"));
+        let out = d.join("out");
+        extract(&colon_arch, &out, "", &|| false).unwrap();
+        assert_eq!(fs::read(out.join("ok.txt")).unwrap(), b"hello");
+
+        // Unresolvable destination symlink fails closed.
+        let broken_dest = d.join("broken");
+        std::os::unix::fs::symlink(d.join("missing/target"), &broken_dest).unwrap();
+        assert!(extract_member(&colon_arch, "ok.txt", &broken_dest, "").is_err());
+
+        // Archive containing an escaping symlink is rejected.
+        let evil_dir = d.join("evil");
+        fs::create_dir_all(&evil_dir).unwrap();
+        std::os::unix::fs::symlink("/etc/passwd", evil_dir.join("escape")).unwrap();
+        let evil_arch = d.join("evil.tar.gz");
+        compress(
+            &evil_arch,
+            &[evil_dir.join("escape")],
+            "tar.gz",
+            "",
+            &|| false,
+        )
+        .unwrap();
+        assert!(extract(&evil_arch, &d.join("evil-out"), "", &|| false).is_err());
         fs::remove_dir_all(&d).unwrap();
     }
 }
