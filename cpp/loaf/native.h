@@ -243,6 +243,9 @@ rust::String languages_json();
 // call from any thread.
 void share_tray_changed();
 
+// Cancels queued/in-flight thumbnail requests for files directly inside `dir`.
+void cancel_thumbnails_for_dir(rust::Str dir);
+
 // Enumerates MTP devices via KDE kiod6 / kmtpd over D-Bus without blocking the UI thread.
 // Returns a JSON-encoded array of MTP device objects:
 // [{"name": "...", "udi": "...", "url": "...", "model": "...", "icon": "device-mobile",

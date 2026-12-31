@@ -11,8 +11,13 @@
 #include <fcntl.h>
 #include <cmath>
 #include <memory>
+#include <string_view>
 #include <unistd.h>
 #include <qqml.h>
+
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 #include <QClipboard>
 #include <QCoreApplication>
@@ -42,6 +47,7 @@
 #include <QImage>
 #include <QImageReader>
 #include <QPainter>
+#include <QPixmapCache>
 #include <QQuickImageProvider>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -1382,6 +1388,7 @@ void setup_engine(QQmlApplicationEngine &engine, const rust::Vec<rust::String> &
                          Q_EMIT native->shareDialogRequested(shareId);
                      });
 
+    QPixmapCache::setCacheLimit(4096);
     engine.rootContext()->setContextProperty(QStringLiteral("nativeBridge"), native);
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbnailProvider);
     engine.addImageProvider(QStringLiteral("tint"), new TintProvider);
@@ -1582,6 +1589,13 @@ bool LoafNative::alphaBuffer() const
 
 void set_application_identity(rust::Str version, rust::Str window_class)
 {
+#ifdef __GLIBC__
+    // Bound glibc arena growth and route >=128 KiB buffers to mmap so
+    // transient image/scan allocations return to the OS promptly on free().
+    (void)::mallopt(M_ARENA_MAX, 2);
+    (void)::mallopt(M_MMAP_THRESHOLD, 128 * 1024);
+    (void)::mallopt(M_TRIM_THRESHOLD, 128 * 1024);
+#endif
     g_alphaBuffer = wantsAlphaBuffer();
     QQuickWindow::setDefaultAlphaBuffer(g_alphaBuffer);
     QCoreApplication::setApplicationVersion(toQString(version));
@@ -2369,6 +2383,11 @@ bool verify_m3shapes()
             return false;
     }
     return true;
+}
+
+void cancel_thumbnails_for_dir(rust::Str dir)
+{
+    ThumbnailProvider::cancelDirectory(std::string_view(dir.data(), dir.size()));
 }
 
 } // namespace loaf

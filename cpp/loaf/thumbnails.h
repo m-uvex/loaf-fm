@@ -15,7 +15,9 @@
 #include <QThreadPool>
 
 #include <atomic>
+#include <cstddef>
 #include <memory>
+#include <string_view>
 
 namespace loaf {
 
@@ -25,7 +27,7 @@ class ThumbRunnable : public QObject, public QRunnable
 {
     Q_OBJECT
 public:
-    ThumbRunnable(const QByteArray &path, const QSize &requested, bool cover, bool round, int shape,
+    ThumbRunnable(const QByteArray &path, qint64 mtimeHint, const QSize &requested, bool cover, bool round, int shape,
                   std::shared_ptr<std::atomic<bool>> cancelled);
     void run() override;
 
@@ -34,6 +36,7 @@ Q_SIGNALS:
 
 private:
     QByteArray m_path; // raw file name bytes
+    qint64 m_mtimeHint = 0;
     QSize m_requested;
     bool m_cover;
     bool m_round;
@@ -47,6 +50,10 @@ public:
     ThumbnailProvider();
     ~ThumbnailProvider() override;
     QQuickImageResponse *requestImageResponse(const QString &id, const QSize &requestedSize) override;
+
+    static void cancelDirectory(std::string_view directoryPath);
+    static void clearMemoryCache();
+    static std::size_t memoryCacheBytes();
 
 private:
     QThreadPool m_pool;
