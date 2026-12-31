@@ -307,7 +307,13 @@ pub mod qobject {
         #[qinvokable]
         fn eject_drive(self: Pin<&mut LoafCore>, disk: &QString);
         #[qinvokable]
-        fn flash_drive(self: Pin<&mut LoafCore>, image: &QString, disk: &QString);
+        fn flash_drive(
+            self: Pin<&mut LoafCore>,
+            image: &QString,
+            disk: &QString,
+            verify: bool,
+            auto_eject: bool,
+        );
         #[qinvokable]
         fn format_filesystems_json(self: &LoafCore) -> QString;
         #[qinvokable]
@@ -325,12 +331,15 @@ pub mod qobject {
             self: Pin<&mut LoafCore>,
             device: &QString,
             disk: &QString,
+            crypt_device: &QString,
             whole_disk: bool,
             filesystem: &QString,
             label: &QString,
             table: &QString,
             erase: bool,
             size_bytes: f64,
+            encrypt_passphrase: &QString,
+            auto_remount: bool,
         );
         #[qinvokable]
         fn unlock_drive(
@@ -2841,90 +2850,130 @@ impl qobject::LoafCore {
         );
     }
 
-    pub fn flash_drive(self: Pin<&mut Self>, image: &QString, disk: &QString) {
+    pub fn flash_drive(
+        self: Pin<&mut Self>,
+        image: &QString,
+        disk: &QString,
+        verify: bool,
+        auto_eject: bool,
+    ) {
         let image = image.to_string();
         let disk = disk.to_string();
-        let image_clone = image.clone();
-        let disk_clone = disk.clone();
-        self.drive_job(
-            "Writing image to USB drive".to_string(),
-            disk.clone(),
-            move || match drives::flash_image(Path::new(&image_clone), &disk_clone) {
-                Ok(()) => Ok(serde_json::json!({
-                    "action": "flash",
-                    "device": disk_clone,
-                    "message": "Image written successfully"
-                })),
-                Err(error) => Err((
-                    error,
-                    serde_json::json!({
+        self.spawn_op("drive", format!("Writing image to {disk}"), move |op| {
+            let image_path = PathBuf::from(&image);
+            if let Ok(spec) = drives::classify_flash_image(&image_path) {
+                if spec.compression == drives::FlashCompression::None {
+                    if let Ok(meta) = std::fs::metadata(&image_path) {
+                        let total = if verify {
+                            meta.len().saturating_mul(2)
+                        } else {
+                            meta.len()
+                        };
+                        op.total.store(total, Ordering::Relaxed);
+                    }
+                }
+            }
+            match drives::flash_image_with_options(&image_path, &disk, verify, auto_eject, op) {
+                Ok(summary) => {
+                    let msg = if summary.verified {
+                        "Image written and verified"
+                    } else {
+                        "Image written successfully"
+                    };
+                    let mut o = Outcome::ok(msg);
+                    o.result = serde_json::json!({
                         "action": "flash",
-                        "device": disk_clone
-                    }),
-                )),
-            },
-        );
+                        "device": disk,
+                        "verified": summary.verified,
+                        "reload_drives": true,
+                    });
+                    o
+                }
+                Err(error) => {
+                    let mut o = Outcome::err(error);
+                    o.result = serde_json::json!({
+                        "action": "flash",
+                        "device": disk,
+                        "reload_drives": true,
+                    });
+                    o
+                }
+            }
+        });
     }
 
     pub fn format_filesystems_json(&self) -> QString {
         q(&serde_json::to_string(&drives::format_filesystems()).unwrap_or_else(|_| "[]".into()))
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn format_drive(
         self: Pin<&mut Self>,
         device: &QString,
         disk: &QString,
+        crypt_device: &QString,
         whole_disk: bool,
         filesystem: &QString,
         label: &QString,
         table: &QString,
         erase: bool,
         size_bytes: f64,
+        encrypt_passphrase: &QString,
+        auto_remount: bool,
     ) {
         let dev = device.to_string();
         let disk = disk.to_string();
+        let crypt_device = crypt_device.to_string();
         let filesystem = filesystem.to_string();
         let label = label.to_string();
         let table = table.to_string();
+        let encrypt_passphrase = encrypt_passphrase.to_string();
         let size_bytes = if size_bytes.is_finite() && size_bytes > 0.0 {
             size_bytes as u64
         } else {
             0
         };
-        let dev_clone = dev.clone();
-        let disk_clone = disk.clone();
-        let target = if whole_disk {
-            disk_clone.clone()
-        } else {
-            dev_clone.clone()
-        };
-        self.drive_job(
-            format!("Formatting {}", target),
-            dev,
-            move || match drives::format(drives::FormatRequest {
-                device: &dev_clone,
-                disk: &disk_clone,
-                whole_disk,
-                filesystem: &filesystem,
-                label: &label,
-                table: &table,
-                erase,
-                size_bytes,
-            }) {
-                Ok(()) => Ok(serde_json::json!({
-                    "action": "format",
-                    "device": dev_clone,
-                    "message": "Format completed"
-                })),
-                Err(error) => Err((
-                    error,
-                    serde_json::json!({
+        let target =
+            drives::resolve_format_target(&dev, &disk, &crypt_device, whole_disk).to_string();
+        self.spawn_op("drive", format!("Formatting {target}"), move |op| {
+            op.total.store(1000, Ordering::Relaxed);
+            match drives::format_with_monitor(
+                drives::FormatRequest {
+                    device: &dev,
+                    disk: &disk,
+                    crypt_device: &crypt_device,
+                    whole_disk,
+                    filesystem: &filesystem,
+                    label: &label,
+                    table: &table,
+                    erase,
+                    size_bytes,
+                    encrypt_passphrase: &encrypt_passphrase,
+                    auto_remount,
+                },
+                op,
+            ) {
+                Ok(outcome) => {
+                    let mut o = Outcome::ok("Format completed");
+                    o.result = serde_json::json!({
                         "action": "format",
-                        "device": dev_clone
-                    }),
-                )),
-            },
-        );
+                        "device": outcome.device,
+                        "mount_point": outcome.mount_point,
+                        "reload_drives": true,
+                    });
+                    o
+                }
+                Err(error) => {
+                    let mut o = Outcome::err(error);
+                    o.result = serde_json::json!({
+                        "action": "format",
+                        "device": dev,
+                        "reload_drives": true,
+                    });
+                    o
+                }
+            }
+        });
     }
 
     pub fn btrfs_subvolumes(self: Pin<&mut Self>, mount: &QString) {

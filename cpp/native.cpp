@@ -2597,8 +2597,16 @@ rust::String udisksFormatErrorJson(const QDBusMessage &reply)
     return toRust(QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)));
 }
 
-QVariantMap udisksBuildFormatOptions(const QString &label, bool erase, bool updatePartitionType,
-                                     QString &passphrase)
+bool udisksSupportsTakeOwnership(const QString &fsType)
+{
+    return fsType == QLatin1String("ext4")
+        || fsType == QLatin1String("btrfs")
+        || fsType == QLatin1String("xfs")
+        || fsType == QLatin1String("f2fs");
+}
+
+QVariantMap udisksBuildFormatOptions(const QString &fsType, const QString &label, bool erase,
+                                     bool updatePartitionType, QString &passphrase)
 {
     QVariantMap options;
     if (!label.isEmpty())
@@ -2607,7 +2615,8 @@ QVariantMap udisksBuildFormatOptions(const QString &label, bool erase, bool upda
         options.insert(QStringLiteral("erase"), QStringLiteral("zero"));
     if (updatePartitionType)
         options.insert(QStringLiteral("update-partition-type"), true);
-    options.insert(QStringLiteral("take-ownership"), true);
+    if (udisksSupportsTakeOwnership(fsType))
+        options.insert(QStringLiteral("take-ownership"), true);
     if (!passphrase.isEmpty()) {
         options.insert(QStringLiteral("encrypt.passphrase"), passphrase);
         options.insert(QStringLiteral("encrypt.type"), QStringLiteral("luks2"));
@@ -2679,13 +2688,14 @@ rust::String udisks_format_block_json(rust::Str device, rust::Str fs_type, rust:
     if (!bus.isConnected())
         return toRust(QStringLiteral("{\"error\":\"\",\"missing\":true}"));
 
+    const QString fsType = toQString(fs_type);
     QString passphrase = toQString(encrypt_passphrase);
     QVariantMap options = udisksBuildFormatOptions(
-        toQString(label), erase, update_partition_type, passphrase);
+        fsType, toQString(label), erase, update_partition_type, passphrase);
     QDBusMessage msg = QDBusMessage::createMethodCall(
         udisksService(), udisksBlockPath(dev),
         QStringLiteral("org.freedesktop.UDisks2.Block"), QStringLiteral("Format"));
-    msg << toQString(fs_type) << options;
+    msg << fsType << options;
     scrubFormatOptions(options);
 
     const int timeoutMs = erase ? kUdisksZeroEraseTimeoutMs : kUdisksQuickFormatTimeoutMs;
@@ -2708,8 +2718,10 @@ rust::String udisks_create_partition_and_format_json(rust::Str disk, uint64_t of
     if (!bus.isConnected())
         return toRust(QStringLiteral("{\"error\":\"\",\"missing\":true}"));
 
+    const QString fsType = toQString(fs_type);
     QString passphrase = toQString(encrypt_passphrase);
-    QVariantMap options = udisksBuildFormatOptions(toQString(label), false, false, passphrase);
+    QVariantMap options = udisksBuildFormatOptions(
+        fsType, toQString(label), false, false, passphrase);
     QDBusMessage msg = QDBusMessage::createMethodCall(
         udisksService(), udisksBlockPath(dev),
         QStringLiteral("org.freedesktop.UDisks2.PartitionTable"), QStringLiteral("CreatePartitionAndFormat"));
@@ -2718,7 +2730,7 @@ rust::String udisks_create_partition_and_format_json(rust::Str disk, uint64_t of
         << QString()
         << toQString(name)
         << QVariantMap{}
-        << toQString(fs_type)
+        << fsType
         << options;
     scrubFormatOptions(options);
 
