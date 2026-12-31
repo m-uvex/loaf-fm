@@ -735,6 +735,32 @@ pub mod qobject {
             password: &QString,
         );
         #[qinvokable]
+        fn compress_to(
+            self: Pin<&mut LoafCore>,
+            paths_json: &QString,
+            dest_dir: &QString,
+            archive_name: &QString,
+            format: &QString,
+            password: &QString,
+            open_after: bool,
+        );
+        #[qinvokable]
+        fn archive_extract_defaults(self: &LoafCore, archive_path: &QString) -> QString;
+        #[qinvokable]
+        fn archive_compress_defaults(
+            self: &LoafCore,
+            paths_json: &QString,
+            include_advanced: bool,
+        ) -> QString;
+        #[qinvokable]
+        fn validate_archive_destination(
+            self: &LoafCore,
+            dest_dir: &QString,
+            archive_name: &QString,
+            format: &QString,
+            is_compress: bool,
+        ) -> QString;
+        #[qinvokable]
         fn resume_jobs(self: Pin<&mut LoafCore>);
         /// Extracts items picked inside an archive next to that archive.
         #[qinvokable]
@@ -753,6 +779,15 @@ pub mod qobject {
             archive: &QString,
             into_subfolder: bool,
             password: &QString,
+        );
+        #[qinvokable]
+        fn extract_to(
+            self: Pin<&mut LoafCore>,
+            archive: &QString,
+            dest_dir: &QString,
+            into_subfolder: bool,
+            password: &QString,
+            open_after: bool,
         );
         #[qinvokable]
         fn create_folder(self: Pin<&mut LoafCore>, dir: &QString, name: &QString) -> QString;
@@ -5183,6 +5218,139 @@ impl qobject::LoafCore {
         );
     }
 
+    pub fn archive_extract_defaults(&self, archive_path: &QString) -> QString {
+        let arch = PathBuf::from(archive_path.to_string());
+        let parent = arch
+            .parent()
+            .unwrap_or(Path::new("/"))
+            .to_string_lossy()
+            .to_string();
+        q(&serde_json::json!({
+            "archiveName": file_name(&arch),
+            "baseName": archive::base_name(&arch),
+            "defaultDestDir": parent,
+        })
+        .to_string())
+    }
+
+    pub fn archive_compress_defaults(
+        &self,
+        paths_json: &QString,
+        include_advanced: bool,
+    ) -> QString {
+        let items = parse_paths(paths_json);
+        let parent = items
+            .first()
+            .and_then(|p| p.parent())
+            .unwrap_or(Path::new("/"));
+        let default_name = match items.len() {
+            1 if items[0].is_dir() => file_name(&items[0]),
+            1 => {
+                let b = archive::base_name(&items[0]);
+                if b == file_name(&items[0]) {
+                    items[0]
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().to_string())
+                        .unwrap_or(b)
+                } else {
+                    b
+                }
+            }
+            _ => "Archive".into(),
+        };
+        q(&serde_json::json!({
+            "defaultName": default_name,
+            "defaultDestDir": parent.to_string_lossy(),
+            "defaultFormat": "zip",
+            "itemCount": items.len(),
+            "firstName": items.first().map(|p| file_name(p)).unwrap_or_default(),
+            "parentName": file_name(parent),
+            "supportsEncryption": true,
+            "formats": archive::compress_format_options(include_advanced),
+        })
+        .to_string())
+    }
+
+    pub fn validate_archive_destination(
+        &self,
+        dest_dir: &QString,
+        archive_name: &QString,
+        format: &QString,
+        is_compress: bool,
+    ) -> QString {
+        let check = archive::check_destination_dir(&dest_dir.to_string());
+        if !check.ok {
+            return q(&serde_json::json!({
+                "ok": false,
+                "error": check.error,
+                "resolvedDir": "",
+                "resolvedPath": "",
+                "pickerStartDir": check.picker_start_dir.to_string_lossy(),
+                "willCreateDir": false,
+                "renamed": false,
+            })
+            .to_string());
+        }
+        if !is_compress {
+            return q(&serde_json::json!({
+                "ok": true,
+                "error": "",
+                "resolvedDir": check.resolved_dir.to_string_lossy(),
+                "resolvedPath": check.resolved_dir.to_string_lossy(),
+                "pickerStartDir": check.picker_start_dir.to_string_lossy(),
+                "willCreateDir": check.will_create_dir,
+                "renamed": false,
+            })
+            .to_string());
+        }
+        let fmt = format.to_string();
+        if let Err(err) = archive::check_format_tool(&fmt) {
+            return q(&serde_json::json!({
+                "ok": false,
+                "error": err,
+                "resolvedDir": check.resolved_dir.to_string_lossy(),
+                "resolvedPath": "",
+                "pickerStartDir": check.picker_start_dir.to_string_lossy(),
+                "willCreateDir": check.will_create_dir,
+                "renamed": false,
+            })
+            .to_string());
+        }
+        let normalized = match archive::normalize_archive_filename(&archive_name.to_string(), &fmt)
+        {
+            Ok(name) => name,
+            Err(err) => {
+                return q(&serde_json::json!({
+                    "ok": false,
+                    "error": err,
+                    "resolvedDir": check.resolved_dir.to_string_lossy(),
+                    "resolvedPath": "",
+                    "pickerStartDir": check.picker_start_dir.to_string_lossy(),
+                    "willCreateDir": check.will_create_dir,
+                    "renamed": false,
+                })
+                .to_string());
+            }
+        };
+        let unique = if check.will_create_dir {
+            check.resolved_dir.join(&normalized)
+        } else {
+            fsops::unique_name(&check.resolved_dir, &normalized)
+        };
+        let renamed =
+            unique.file_name().map(|n| n.to_string_lossy()) != Some(normalized.as_str().into());
+        q(&serde_json::json!({
+            "ok": true,
+            "error": "",
+            "resolvedDir": check.resolved_dir.to_string_lossy(),
+            "resolvedPath": unique.to_string_lossy(),
+            "pickerStartDir": check.picker_start_dir.to_string_lossy(),
+            "willCreateDir": check.will_create_dir,
+            "renamed": renamed,
+        })
+        .to_string())
+    }
+
     pub fn compress(
         self: Pin<&mut Self>,
         paths_json: &QString,
@@ -5193,8 +5361,6 @@ impl qobject::LoafCore {
         if items.is_empty() {
             return;
         }
-        let fmt = format.to_string();
-        let pass = password.to_string();
         let parent = items[0].parent().unwrap_or(Path::new("/")).to_path_buf();
         let base = match items.len() {
             1 if items[0].is_dir() => file_name(&items[0]),
@@ -5212,28 +5378,72 @@ impl qobject::LoafCore {
             }
             _ => "Archive".into(),
         };
-        let ext = match fmt.as_str() {
-            "zip" | "zip_encrypted" => "zip",
-            "7z" => "7z",
-            "tar.gz" => "tar.gz",
-            "tar.xz" => "tar.xz",
-            "tar.zst" => "tar.zst",
-            "tar.bz2" => "tar.bz2",
-            "cpio" => "cpio",
-            _ => "zip",
+        self.compress_to(
+            paths_json,
+            &q(&parent.to_string_lossy()),
+            &q(&base),
+            format,
+            password,
+            false,
+        );
+    }
+
+    pub fn compress_to(
+        mut self: Pin<&mut Self>,
+        paths_json: &QString,
+        dest_dir: &QString,
+        archive_name: &QString,
+        format: &QString,
+        password: &QString,
+        open_after: bool,
+    ) {
+        let items = parse_paths(paths_json);
+        if items.is_empty() {
+            return;
+        }
+        let fmt = format.to_string();
+        let pass = password.to_string();
+        let parent = items[0].parent().unwrap_or(Path::new("/")).to_path_buf();
+        let check = archive::check_destination_dir(&dest_dir.to_string());
+        if !check.ok {
+            self.as_mut().notify(q("error"), q(&check.error));
+            return;
+        }
+        let out_dir = check.resolved_dir;
+        let normalized = match archive::normalize_archive_filename(&archive_name.to_string(), &fmt)
+        {
+            Ok(n) => n,
+            Err(e) => {
+                self.as_mut().notify(q("error"), q(&e));
+                return;
+            }
         };
-        let target = fsops::unique_name(&parent, &format!("{}.{}", base, ext));
+        let target = if check.will_create_dir {
+            out_dir.join(&normalized)
+        } else {
+            fsops::unique_name(&out_dir, &normalized)
+        };
         let title = Message::key(MessageKey::OpCompressing)
             .text(file_name(&target))
             .to_string();
-        let moving =
-            fmt == "zip" && pass.is_empty() && crate::state::get_bool("deleteAsYouGo", false);
+        // Engage delete-as-you-go only when compressing into the same parent folder.
+        let moving = out_dir == parent
+            && fmt == "zip"
+            && pass.is_empty()
+            && crate::state::get_bool("deleteAsYouGo", false);
         self.spawn_op("compress", title, move |op| {
             // Items from other folders can't share relative names: skip them.
             let items: Vec<PathBuf> = items
                 .into_iter()
                 .filter(|p| p.parent() == Some(parent.as_path()))
                 .collect();
+            if let Err(e) = std::fs::create_dir_all(&out_dir) {
+                return Outcome::err(
+                    Message::key(MessageKey::OutcomeArchiveCreateFailed)
+                        .text(e.to_string())
+                        .to_string(),
+                );
+            }
             // A link leading outside would not come back out of the zip.
             if moving && !inplace::links_leave(&parent, &items) {
                 // Freed as it goes: there is nothing to reset to.
@@ -5245,13 +5455,17 @@ impl qobject::LoafCore {
                 let dir = inplace::jobs_dir();
                 let sources = inplace::Sources::Items(&items);
                 let result = inplace::compress(&dir, &target, &parent, sources, "", &stop);
-                return moved_outcome(&target, items, result);
+                let mut o = moved_outcome(&target, items, result);
+                if open_after && o.ok {
+                    o.result["open_dir"] = serde_json::json!(out_dir.to_string_lossy());
+                }
+                return o;
             }
             // Build inside a private staging folder so a cancelled or failed
             // run never leaves a broken archive, and two runs never write
             // into the same file. Then move it to a free name.
             let name = file_name(&target);
-            let staging = parent.join(format!(".loaf-compress-{}-{}", std::process::id(), op.id));
+            let staging = out_dir.join(format!(".loaf-compress-{}-{}", std::process::id(), op.id));
             if let Err(e) = std::fs::create_dir(&staging) {
                 return Outcome::err(
                     Message::key(MessageKey::OutcomeArchiveCreateFailed)
@@ -5264,7 +5478,7 @@ impl qobject::LoafCore {
                 op.cancelled()
             })
             .and_then(|()| {
-                fsops::place_unique(&staging.join(&name), &parent, &name)
+                fsops::place_unique(&staging.join(&name), &out_dir, &name)
                     .map_err(|e| ArchiveError::Failed(e.to_string()))
             });
             let _ = fsops::remove_tree(&staging);
@@ -5280,7 +5494,11 @@ impl qobject::LoafCore {
                             label: Message::key(MessageKey::UndoCompress),
                             action: UndoAction::Create(vec![target.clone()]),
                         });
-                        o.result = serde_json::json!({"created": [target.to_string_lossy()]});
+                        let mut res = serde_json::json!({"created": [target.to_string_lossy()]});
+                        if open_after {
+                            res["open_dir"] = serde_json::json!(out_dir.to_string_lossy());
+                        }
+                        o.result = res;
                         o
                     }
                     Err(e) => Outcome::err(
@@ -5551,6 +5769,32 @@ impl qobject::LoafCore {
         if !arch.is_file() {
             return;
         }
+        let parent = arch
+            .parent()
+            .unwrap_or(Path::new("/"))
+            .to_string_lossy()
+            .to_string();
+        self.extract_to(archive_path, &q(&parent), into_subfolder, password, false);
+    }
+
+    pub fn extract_to(
+        mut self: Pin<&mut Self>,
+        archive_path: &QString,
+        dest_dir: &QString,
+        into_subfolder: bool,
+        password: &QString,
+        open_after: bool,
+    ) {
+        let arch = PathBuf::from(archive_path.to_string());
+        if !arch.is_file() {
+            return;
+        }
+        let check = archive::check_destination_dir(&dest_dir.to_string());
+        if !check.ok {
+            self.as_mut().notify(q("error"), q(&check.error));
+            return;
+        }
+        let out_dir = check.resolved_dir;
         let mut pass = password.to_string();
         if pass.is_empty() {
             pass = secret_get(&format!("archive:{}", arch.to_string_lossy()));
@@ -5566,10 +5810,18 @@ impl qobject::LoafCore {
                 op.wait_if_paused();
                 op.cancelled()
             };
-            // Other formats and drives that can't free parts of a file keep
-            // the archive.
-            let moving = inplace::has_job(&inplace::jobs_dir(), &arch)
-                || (in_place && inplace::can_extract(&arch));
+            if let Err(e) = std::fs::create_dir_all(&out_dir) {
+                return Outcome::err(
+                    Message::key(MessageKey::OutcomeExtractErr)
+                        .text(file_name(&arch))
+                        .text(e.to_string())
+                        .to_string(),
+                );
+            }
+            // Only engage in-place extraction when extracting next to the archive.
+            let moving = out_dir == parent
+                && (inplace::has_job(&inplace::jobs_dir(), &arch)
+                    || (in_place && inplace::can_extract(&arch)));
             let mut repack = None;
             let before = stamp(&arch).unwrap_or_default();
             let result = if moving {
@@ -5586,7 +5838,7 @@ impl qobject::LoafCore {
                     (out.paths, None)
                 })
             } else {
-                extract_safely(&arch, &parent, into_subfolder, &pass, op.id, &stop)
+                extract_safely(&arch, &out_dir, into_subfolder, &pass, op.id, &stop)
             };
             match result {
                 Ok((created, failed)) => {
@@ -5594,13 +5846,30 @@ impl qobject::LoafCore {
                         None => Outcome::ok(Message::key(MessageKey::OutcomeExtracted).text(file_name(&arch)).to_string()),
                         Some(e) => Outcome::err(Message::key(MessageKey::OutcomeExtractedPartly).text(file_name(&arch)).text(e).to_string()),
                     };
-                    o.result = serde_json::json!({"created": created.iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>()});
+                    let mut res = serde_json::json!({"created": created.iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>()});
+                    if open_after {
+                        let open_target = if into_subfolder && created.len() == 1 && created[0].is_dir() {
+                            created[0].to_string_lossy().to_string()
+                        } else {
+                            out_dir.to_string_lossy().to_string()
+                        };
+                        res["open_dir"] = serde_json::json!(open_target);
+                    }
+                    o.result = res;
                     let action = repack.or_else(|| (!created.is_empty()).then_some(UndoAction::Create(created)));
                     o.undo = action.map(|action| UndoEntry { label: Message::key(MessageKey::UndoExtract), action });
                     o
                 }
                 Err(ArchiveError::NeedPassword) => {
-                    let req = serde_json::json!({"kind": "archive", "archive": arch.to_string_lossy(), "into_subfolder": into_subfolder, "error": !pass.is_empty()}).to_string();
+                    let req = serde_json::json!({
+                        "kind": "archive",
+                        "archive": arch.to_string_lossy(),
+                        "destination": out_dir.to_string_lossy(),
+                        "into_subfolder": into_subfolder,
+                        "open_after": open_after,
+                        "error": !pass.is_empty(),
+                    })
+                    .to_string();
                     let _ = thread.queue(move |mut core| core.as_mut().password_required(q(&req)));
                     Outcome::ok("")
                 }
