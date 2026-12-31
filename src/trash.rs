@@ -13,6 +13,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::io::IntoRawFd;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -58,10 +59,17 @@ pub fn decode_path(s: &str) -> PathBuf {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
+        if bytes[i] == 0 {
+            return PathBuf::new();
+        }
         if bytes[i] == b'%' && i + 2 < bytes.len() {
             let hex = |c: u8| (c as char).to_digit(16);
             if let (Some(h), Some(l)) = (hex(bytes[i + 1]), hex(bytes[i + 2])) {
-                out.push((h * 16 + l) as u8);
+                let decoded = (h * 16 + l) as u8;
+                if decoded == 0 {
+                    return PathBuf::new();
+                }
+                out.push(decoded);
                 i += 3;
                 continue;
             }
@@ -243,14 +251,26 @@ fn reserve_info(root: &Path, name: &str, contents: &str) -> io::Result<String> {
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
             Err(e) => return Err(e),
         }
+        let info_path = info_dir.join(format!("{}.trashinfo", cand));
         match fs::OpenOptions::new()
             .write(true)
             .create_new(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
             .mode(0o600)
-            .open(info_dir.join(format!("{}.trashinfo", cand)))
+            .open(&info_path)
         {
             Ok(mut f) => {
-                f.write_all(contents.as_bytes())?;
+                let write_res = f.write_all(contents.as_bytes());
+                let raw_fd = f.into_raw_fd();
+                let close_res = if unsafe { libc::close(raw_fd) } == 0 {
+                    Ok(())
+                } else {
+                    Err(io::Error::last_os_error())
+                };
+                if let Err(e) = write_res.and(close_res) {
+                    let _ = fs::remove_file(&info_path);
+                    return Err(e);
+                }
                 return Ok(cand);
             }
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
@@ -289,6 +309,12 @@ pub fn trash(path: &Path) -> io::Result<TrashedItem> {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             Message::key(MessageKey::TrashErrorAlready).to_string(),
+        ));
+    }
+    if topdir.as_deref() == Some(abs.as_path()) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            Message::key(MessageKey::TrashErrorNoUsable).to_string(),
         ));
     }
     let shown_path = match &topdir {
@@ -532,13 +558,31 @@ fn empty_in(roots: &[PathBuf]) -> io::Result<()> {
         if !usable_trash(root) {
             continue;
         }
-        for sub in ["files", "info"] {
-            let Ok(rd) = fs::read_dir(root.join(sub)) else {
-                continue;
-            };
+        let files_dir = root.join("files");
+        let info_dir = root.join("info");
+        if let Ok(rd) = fs::read_dir(&files_dir) {
             for e in rd.flatten() {
-                if let Err(err) = crate::fsops::remove_tree(&e.path()) {
-                    first_err.get_or_insert(err);
+                let stem = e.file_name().to_string_lossy().to_string();
+                match crate::fsops::remove_tree(&e.path()) {
+                    Ok(()) => {
+                        let _ = fs::remove_file(info_dir.join(format!("{}.trashinfo", stem)));
+                    }
+                    Err(err) => {
+                        first_err.get_or_insert(err);
+                    }
+                }
+            }
+        }
+        if let Ok(rd) = fs::read_dir(&info_dir) {
+            for e in rd.flatten() {
+                let fname = e.file_name().to_string_lossy().to_string();
+                let keep = fname
+                    .strip_suffix(".trashinfo")
+                    .is_some_and(|stem| fs::symlink_metadata(files_dir.join(stem)).is_ok());
+                if !keep {
+                    if let Err(err) = crate::fsops::remove_tree(&e.path()) {
+                        first_err.get_or_insert(err);
+                    }
                 }
             }
         }
@@ -721,6 +765,41 @@ mod tests {
             .next()
             .is_none());
         std::env::remove_var("XDG_DATA_HOME");
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn decode_path_rejects_nul_byte() {
+        assert_eq!(decode_path("/tmp/a%00b"), PathBuf::new());
+        assert!(parse_info("[Trash Info]\nPath=/tmp/a%00b\n").is_none());
+    }
+
+    #[test]
+    fn empty_in_preserves_info_when_file_removal_fails() {
+        let (d, root) = reserved_sandbox("keep-info");
+        let locked_dir = root.join("files/locked");
+        fs::create_dir_all(&locked_dir).unwrap();
+        fs::write(locked_dir.join("child"), b"x").unwrap();
+        fs::write(
+            root.join("info/locked.trashinfo"),
+            "[Trash Info]\nPath=/locked\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("info/orphan.trashinfo"),
+            "[Trash Info]\nPath=/orphan\n",
+        )
+        .unwrap();
+        fs::set_permissions(&locked_dir, fs::Permissions::from_mode(0o500)).unwrap();
+
+        let err = empty_in(std::slice::from_ref(&root));
+        if err.is_err() {
+            // Non-root: file deletion failed so its .trashinfo must survive,
+            // while orphaned .trashinfo is still cleaned up.
+            assert!(root.join("info/locked.trashinfo").exists());
+            assert!(!root.join("info/orphan.trashinfo").exists());
+        }
+        fs::set_permissions(&locked_dir, fs::Permissions::from_mode(0o700)).unwrap();
         fs::remove_dir_all(&d).unwrap();
     }
 }

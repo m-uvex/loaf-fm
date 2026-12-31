@@ -7013,7 +7013,7 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
             ),
         }
     }
-    transfer_outcome(op, &dest, mode, placed, pairs, errors, skipped)
+    transfer_outcome(op, &dest, mode, &sources, placed, pairs, errors, skipped)
 }
 
 /// Replaced items take up space until the end. When the rest needs it, they
@@ -7057,6 +7057,7 @@ fn transfer_outcome(
     op: &Op,
     dest: &Path,
     mode: &str,
+    sources: &[PathBuf],
     mut placed: Vec<Placed>,
     pairs: Vec<(PathBuf, PathBuf)>,
     mut errors: Vec<Message>,
@@ -7102,7 +7103,11 @@ fn transfer_outcome(
         )
     };
     o.undo = transfer_undo(mode, pairs);
-    o.result = serde_json::json!({"created": created, "mode": mode});
+    let src_list: Vec<String> = sources
+        .iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect();
+    o.result = serde_json::json!({"created": created, "mode": mode, "sources": src_list});
     o
 }
 
@@ -7126,7 +7131,7 @@ fn resume_transfer(op: &Op, job: inplace::Job, dest: &Path, mode: &str) -> Outco
                 .text(e.to_string()),
         ),
     }
-    transfer_outcome(op, dest, mode, placed, pairs, errors, 0)
+    transfer_outcome(op, dest, mode, &sources, placed, pairs, errors, 0)
 }
 
 /// Result of undoing or redoing an action that may stop partway.

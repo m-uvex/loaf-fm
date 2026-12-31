@@ -9,8 +9,8 @@ use std::ffi::CString;
 use std::fs;
 use std::io::{self, Read, Write};
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
-use std::os::unix::io::AsRawFd;
+use std::os::unix::fs::{FileTypeExt, MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::io::{AsRawFd, IntoRawFd};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -155,6 +155,9 @@ pub fn measure(paths: &[PathBuf], mon: &dyn Monitor) -> (u64, u64) {
 /// the parents so `a/../b` style inputs can't sneak past).
 pub fn is_inside(inner: &Path, outer: &Path) -> bool {
     let canon = |p: &Path| -> PathBuf {
+        if let Ok(full) = fs::canonicalize(p) {
+            return full;
+        }
         match (p.parent(), p.file_name()) {
             (Some(parent), Some(name)) => fs::canonicalize(parent)
                 .map(|c| c.join(name))
@@ -380,15 +383,26 @@ fn ignore_unsupported_perm(path: &Path, res: io::Result<()>) -> io::Result<()> {
     }
 }
 
-fn copy_file(src: &Path, dst: &Path, meta: &fs::Metadata, mon: &dyn Monitor) -> io::Result<()> {
-    let mut input = fs::File::open(src)?;
+fn copy_file(
+    src: &Path,
+    dst: &Path,
+    meta: &fs::Metadata,
+    mon: &dyn Monitor,
+    created_dst: &mut bool,
+) -> io::Result<()> {
+    let mut input = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(src)?;
     // create_new: never clobber something that appeared in the meantime.
     let mut output = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
         .mode(0o600)
         .open(dst)?;
-    let result = copy_data(&mut input, &mut output, src, mon).and_then(|_| {
+    *created_dst = true;
+    let mut result = copy_data(&mut input, &mut output, src, mon).and_then(|_| {
         ignore_unsupported_perm(
             dst,
             output.set_permissions(fs::Permissions::from_mode(meta.mode() & 0o7777)),
@@ -396,16 +410,35 @@ fn copy_file(src: &Path, dst: &Path, meta: &fs::Metadata, mon: &dyn Monitor) -> 
         let _ = set_times(output.as_raw_fd(), meta);
         Ok(())
     });
+    let raw_fd = output.into_raw_fd();
+    if unsafe { libc::close(raw_fd) } != 0 && result.is_ok() {
+        result = Err(io::Error::last_os_error());
+    }
     if result.is_err() {
-        drop(output);
         let _ = fs::remove_file(dst);
     }
     result
 }
 
+fn make_tree_writable_for_removal(root: &Path) {
+    let Ok(meta) = fs::symlink_metadata(root) else {
+        return;
+    };
+    if !meta.is_dir() {
+        return;
+    }
+    let _ = fs::set_permissions(root, fs::Permissions::from_mode(0o700));
+    if let Ok(rd) = fs::read_dir(root) {
+        for entry in rd.flatten() {
+            make_tree_writable_for_removal(&entry.path());
+        }
+    }
+}
+
 /// Recursively copies `src` to `dst` (which must not exist). Symlinks are
-/// copied as links, permissions and timestamps are kept. Special files
-/// (sockets, fifos, devices) are skipped.
+/// copied as links, FIFOs are recreated, permissions and timestamps are kept.
+/// Other special files (sockets, devices) return `Unsupported` so callers such
+/// as cross-device moves never delete a source that could not be reproduced.
 pub fn copy_tree(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> {
     if is_inside(dst, src) {
         return Err(io::Error::new(
@@ -413,14 +446,21 @@ pub fn copy_tree(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> {
             Message::key(MessageKey::FsopsErrorCopyIntoSelf).to_string(),
         ));
     }
-    let result = copy_tree_inner(src, dst, mon);
-    if result.is_err() {
+    let mut created_dst = false;
+    let result = copy_tree_inner(src, dst, mon, &mut created_dst);
+    if result.is_err() && created_dst {
+        make_tree_writable_for_removal(dst);
         let _ = remove_tree(dst);
     }
     result
 }
 
-fn copy_tree_inner(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> {
+fn copy_tree_inner(
+    src: &Path,
+    dst: &Path,
+    mon: &dyn Monitor,
+    created_dst: &mut bool,
+) -> io::Result<()> {
     mon.wait_if_paused();
     if mon.cancelled() {
         return Err(cancelled_err());
@@ -430,15 +470,23 @@ fn copy_tree_inner(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> 
     if ft.is_symlink() {
         let target = fs::read_link(src)?;
         std::os::unix::fs::symlink(&target, dst)?;
+        *created_dst = true;
         let _ = set_path_times(dst, &meta);
         mon.advance(0, src);
     } else if ft.is_dir() {
         fs::create_dir(dst)?;
+        *created_dst = true;
         // Keep the folder writable while filling it, apply the real mode after.
         let _ = fs::set_permissions(dst, fs::Permissions::from_mode(0o700));
         for entry in fs::read_dir(src)? {
             let entry = entry?;
-            copy_tree_inner(&entry.path(), &dst.join(entry.file_name()), mon)?;
+            let mut child_created = false;
+            copy_tree_inner(
+                &entry.path(),
+                &dst.join(entry.file_name()),
+                mon,
+                &mut child_created,
+            )?;
         }
         ignore_unsupported_perm(
             dst,
@@ -447,7 +495,22 @@ fn copy_tree_inner(src: &Path, dst: &Path, mon: &dyn Monitor) -> io::Result<()> 
         let _ = set_path_times(dst, &meta);
         mon.advance(0, src);
     } else if ft.is_file() {
-        copy_file(src, dst, &meta, mon)?;
+        copy_file(src, dst, &meta, mon, created_dst)?;
+    } else if ft.is_fifo() {
+        let c_dst = CString::new(dst.as_os_str().as_bytes())
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+        #[allow(clippy::unnecessary_cast)]
+        if unsafe { libc::mkfifo(c_dst.as_ptr(), (meta.mode() & 0o7777) as libc::mode_t) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        *created_dst = true;
+        let _ = set_path_times(dst, &meta);
+        mon.advance(0, src);
+    } else {
+        return Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "cannot copy special file",
+        ));
     }
     Ok(())
 }
@@ -1326,5 +1389,60 @@ mod tests {
         assert!(pause.load(Ordering::SeqCst), "still paused before cancel");
         cancel.store(true, Ordering::SeqCst);
         worker.join().unwrap(); // returns even though pause was never cleared
+    }
+
+    #[test]
+    fn copy_tree_already_exists_preserves_existing_target() {
+        let d = tmpdir("exists");
+        let src = d.join("src");
+        let dst = d.join("dst");
+        fs::create_dir_all(&src).unwrap();
+        fs::write(src.join("new.txt"), b"new").unwrap();
+        fs::create_dir_all(&dst).unwrap();
+        fs::write(dst.join("precious.txt"), b"keep").unwrap();
+
+        let err = copy_tree(&src, &dst, &Silent).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(
+            fs::read(dst.join("precious.txt")).unwrap(),
+            b"keep",
+            "existing destination must never be removed on AlreadyExists"
+        );
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn copy_tree_copies_fifo_and_rejects_socket() {
+        let d = tmpdir("special");
+        let fifo_src = d.join("pipe");
+        let c_fifo = CString::new(fifo_src.as_os_str().as_bytes()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(c_fifo.as_ptr(), 0o640) }, 0);
+
+        let fifo_dst = d.join("pipe-copy");
+        copy_tree(&fifo_src, &fifo_dst, &Silent).unwrap();
+        assert!(fs::symlink_metadata(&fifo_dst)
+            .unwrap()
+            .file_type()
+            .is_fifo());
+
+        let sock_src = d.join("sock");
+        let _listener = std::os::unix::net::UnixListener::bind(&sock_src).unwrap();
+        let sock_dst = d.join("sock-copy");
+        let err = copy_tree(&sock_src, &sock_dst, &Silent).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::Unsupported);
+        assert!(fs::symlink_metadata(&sock_dst).is_err());
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn is_inside_resolves_symlinked_outer() {
+        let d = tmpdir("symlink-outer");
+        let real = d.join("real");
+        let link = d.join("link");
+        fs::create_dir_all(&real).unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        assert!(is_inside(&real.join("sub"), &link));
+        assert!(is_inside(&link.join("sub"), &real));
+        fs::remove_dir_all(&d).unwrap();
     }
 }
