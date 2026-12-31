@@ -171,6 +171,7 @@ Item {
             target: root
             function onPhaseChanged() { waveCanvas.requestPaint(); }
             function onShownChanged() { waveCanvas.requestPaint(); }
+            function onAmplitudeChanged() { waveCanvas.requestPaint(); }
             function onSweepChanged() { waveCanvas.requestPaint(); }
             function onSwellChanged() { waveCanvas.requestPaint(); }
             function onIndeterminateChanged() { waveCanvas.requestPaint(); }
