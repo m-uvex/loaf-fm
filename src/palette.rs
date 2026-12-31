@@ -43,24 +43,24 @@ const MAX_BYTES: u64 = 64 * 1024;
 
 /// In the order the pickers list them.
 const BUILTINS: [(&str, &str); 9] = [
-    ("lavender", include_str!("../assets/palettes/lavender.loaf")),
-    ("amber", include_str!("../assets/palettes/amber.loaf")),
+    ("lavender", include_str!("../assets/themes/lavender.loaf")),
+    ("amber", include_str!("../assets/themes/amber.loaf")),
     (
         "catppuccin",
-        include_str!("../assets/palettes/catppuccin.loaf"),
+        include_str!("../assets/themes/catppuccin.loaf"),
     ),
-    ("nord", include_str!("../assets/palettes/nord.loaf")),
+    ("nord", include_str!("../assets/themes/nord.loaf")),
     (
         "tokyonight",
-        include_str!("../assets/palettes/tokyonight.loaf"),
+        include_str!("../assets/themes/tokyonight.loaf"),
     ),
-    ("gruvbox", include_str!("../assets/palettes/gruvbox.loaf")),
-    ("rosepine", include_str!("../assets/palettes/rosepine.loaf")),
+    ("gruvbox", include_str!("../assets/themes/gruvbox.loaf")),
+    ("rosepine", include_str!("../assets/themes/rosepine.loaf")),
     (
         "everforest",
-        include_str!("../assets/palettes/everforest.loaf"),
+        include_str!("../assets/themes/everforest.loaf"),
     ),
-    ("breeze", include_str!("../assets/palettes/breeze.loaf")),
+    ("breeze", include_str!("../assets/themes/breeze.loaf")),
 ];
 
 /// Used for a colour neither the file nor its base provides, in `TOKENS` order.
@@ -371,7 +371,7 @@ pub fn expand_home(path: &str) -> PathBuf {
 }
 
 pub fn user_dir() -> PathBuf {
-    util::data_home().join("loaf/palettes")
+    util::data_home().join("loaf/themes")
 }
 
 pub fn keybindings_dir() -> PathBuf {

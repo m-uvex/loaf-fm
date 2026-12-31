@@ -132,7 +132,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
         (sandbox / key).mkdir()
         env[key] = str(sandbox / key)
-    palettes = sandbox / "XDG_DATA_HOME/loaf/palettes"
+    palettes = sandbox / "XDG_DATA_HOME/loaf/themes"
     palettes.mkdir(parents=True)
     (palettes / "night.loaf").write_text(NIGHT)
     (palettes / "broken.loaf").write_text(BROKEN)
