@@ -1341,13 +1341,20 @@ void setup_engine(QQmlApplicationEngine &engine, const rust::Vec<rust::String> &
         new LoafAppAdaptor(appObj, native);
         auto *fmObj = new QObject(native);
         new FileManager1Adaptor(fmObj, native);
-        if (bus.registerService(QString::fromLatin1(kService)))
-            bus.registerObject(QString::fromLatin1(kPath), appObj, QDBusConnection::ExportAdaptors);
-        else
-            qWarning("loaf: another instance already owns %s", kService);
+        // Export each object before claiming its bus name so D-Bus activation
+        // callers never race against an unexported path.
+        if (bus.registerObject(QString::fromLatin1(kPath), appObj, QDBusConnection::ExportAdaptors)) {
+            if (!bus.registerService(QString::fromLatin1(kService))) {
+                bus.unregisterObject(QString::fromLatin1(kPath), QDBusConnection::UnregisterNode);
+                qWarning("loaf: another instance already owns %s", kService);
+            }
+        }
         // FileManager1 stays with whichever file manager claimed it first.
-        if (bus.registerService(QStringLiteral("org.freedesktop.FileManager1")))
-            bus.registerObject(QStringLiteral("/org/freedesktop/FileManager1"), fmObj, QDBusConnection::ExportAdaptors);
+        const QString fmPath = QStringLiteral("/org/freedesktop/FileManager1");
+        if (bus.registerObject(fmPath, fmObj, QDBusConnection::ExportAdaptors)) {
+            if (!bus.registerService(QStringLiteral("org.freedesktop.FileManager1")))
+                bus.unregisterObject(fmPath, QDBusConnection::UnregisterNode);
+        }
 
         // The portal backend serves file chooser requests on demand; in
         // portal mode (D-Bus activation) it is the reason we are running,
