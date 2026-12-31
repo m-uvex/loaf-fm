@@ -1010,6 +1010,21 @@
         <source>Show internal drives</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="45"/>
+        <source>Everforest</source>
+        <translation>Everforest</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="46"/>
+        <source>Breeze</source>
+        <translation>Breeze</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="185"/>
+        <source>%1 has no colours for this mode, showing the wallpaper palette</source>
+        <translation>%1 bu mod için renk içermiyor, duvar kağıdı paleti gösteriliyor</translation>
+    </message>
 </context>
 <context>
     <name>BatchRenameDialog</name>
@@ -8000,6 +8015,344 @@
         <location filename="../qml/main.qml" line="5650"/>
         <source>Reset to Default</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="2634"/>
+        <source>The palette “%1” is not available, so Loaf switched to another</source>
+        <translation>“%1” paleti kullanılamıyor, bu yüzden Loaf başka bir palete geçti</translation>
+    </message>
+</context>
+<context>
+    <name>PaletteEditorDialog</name>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="11"/>
+        <source>Edit palette</source>
+        <translation>Paleti düzenle</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="11"/>
+        <source>New palette</source>
+        <translation>Yeni palet</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="33"/>
+        <source>Background</source>
+        <translation>Arka plan</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="34"/>
+        <source>Surface, lowest</source>
+        <translation>Yüzey, en alçak</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="35"/>
+        <source>Surface, low</source>
+        <translation>Yüzey, alçak</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="36"/>
+        <source>Surface</source>
+        <translation>Yüzey</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="37"/>
+        <source>Surface, high</source>
+        <translation>Yüzey, yüksek</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="38"/>
+        <source>Surface, highest</source>
+        <translation>Yüzey, en yüksek</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="39"/>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="274"/>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="341"/>
+        <source>Accent</source>
+        <translation>Vurgu</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="40"/>
+        <source>Text on accent</source>
+        <translation>Vurgu üzerindeki metin</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="41"/>
+        <source>Accent container</source>
+        <translation>Vurgu kapsayıcısı</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="42"/>
+        <source>Text on accent container</source>
+        <translation>Vurgu kapsayıcısındaki metin</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="43"/>
+        <source>Secondary container</source>
+        <translation>İkincil kapsayıcı</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="44"/>
+        <source>Text on secondary container</source>
+        <translation>İkincil kapsayıcıdaki metin</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="45"/>
+        <source>Tertiary container</source>
+        <translation>Üçüncül kapsayıcı</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="46"/>
+        <source>Text</source>
+        <translation>Metin</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="47"/>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="250"/>
+        <source>Muted text</source>
+        <translation>Soluk metin</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="48"/>
+        <source>Outline</source>
+        <translation>Kenarlık</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="49"/>
+        <source>Faint outline</source>
+        <translation>Soluk kenarlık</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="50"/>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="276"/>
+        <source>Error</source>
+        <translation>Hata</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="51"/>
+        <source>Text on error</source>
+        <translation>Hata rengi üzerindeki metin</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="52"/>
+        <source>Error container</source>
+        <translation>Hata kapsayıcısı</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="53"/>
+        <source>Text on error container</source>
+        <translation>Hata kapsayıcısındaki metin</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="127"/>
+        <source>Automatic</source>
+        <translation>Otomatik</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="203"/>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="264"/>
+        <source>Palette name</source>
+        <translation>Palet adı</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="235"/>
+        <source>Home</source>
+        <translation>Ana klasör</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="243"/>
+        <source>Documents</source>
+        <translation>Belgeler</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="275"/>
+        <source>Selected</source>
+        <translation>Seçili</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="305"/>
+        <source>Search</source>
+        <translation>Ara</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="319"/>
+        <source>Simple</source>
+        <translation>Basit</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="320"/>
+        <source>Advanced</source>
+        <translation>Gelişmiş</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="327"/>
+        <source>Dark</source>
+        <translation>Koyu</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="328"/>
+        <source>Light</source>
+        <translation>Açık</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="348"/>
+        <source>Background tone</source>
+        <translation>Arka plan tonu</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="353"/>
+        <source>Second accent</source>
+        <translation>İkinci vurgu</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="363"/>
+        <source>Material</source>
+        <translation>Material</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="364"/>
+        <source>Tinted</source>
+        <translation>Renkli</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="365"/>
+        <source>Muted</source>
+        <translation>Soluk</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="366"/>
+        <source>Neutral</source>
+        <translation>Nötr</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="375"/>
+        <source>This palette has no colours for this mode. Picking one adds it.</source>
+        <translation>Bu palette bu mod için renk yok. Bir renk seçince eklenir.</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="417"/>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="421"/>
+        <source>Save</source>
+        <translation>Kaydet</translation>
+    </message>
+</context>
+<context>
+    <name>PaletteFiles</name>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="35"/>
+        <source>New palette</source>
+        <translation>Yeni palet</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="41"/>
+        <location filename="../qml/settings/PaletteFiles.qml" line="121"/>
+        <source>Import</source>
+        <translation>İçe aktar</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="48"/>
+        <source>Edit</source>
+        <translation>Düzenle</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="48"/>
+        <source>Customize</source>
+        <translation>Özelleştir</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="55"/>
+        <source>Duplicate</source>
+        <translation>Çoğalt</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="58"/>
+        <source>%1 copy</source>
+        <translation>%1 kopyası</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="62"/>
+        <location filename="../qml/settings/PaletteFiles.qml" line="135"/>
+        <source>Export</source>
+        <translation>Dışa aktar</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="68"/>
+        <source>Show files</source>
+        <translation>Dosyaları göster</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="75"/>
+        <source>Reset to default</source>
+        <translation>Varsayılana sıfırla</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="75"/>
+        <source>Delete</source>
+        <translation>Sil</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="98"/>
+        <source>%1, line %2: %3</source>
+        <translation>%1, satır %2: %3</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="99"/>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="117"/>
+        <source>Import palette</source>
+        <translation>Palet içe aktar</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="118"/>
+        <source>Path of a .loaf file</source>
+        <translation>Bir .loaf dosyasının yolu</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="131"/>
+        <source>Export palette</source>
+        <translation>Paleti dışa aktar</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="132"/>
+        <source>Save the file as</source>
+        <translation>Dosyayı şu adla kaydet</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="139"/>
+        <source>Palette saved to %1</source>
+        <translation>Palet %1 konumuna kaydedildi</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="145"/>
+        <source>Reset to default?</source>
+        <translation>Varsayılana sıfırlansın mı?</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="145"/>
+        <source>Delete palette?</source>
+        <translation>Palet silinsin mi?</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="149"/>
+        <source>The file for “%1” will be removed.</source>
+        <translation>“%1” paletinin dosyası kaldırılacak.</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="160"/>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="164"/>
+        <source>Remove</source>
+        <translation>Kaldır</translation>
     </message>
 </context>
 </TS>
