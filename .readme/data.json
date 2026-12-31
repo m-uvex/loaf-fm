@@ -1,17 +1,17 @@
 {
- "key": "5928947f",
- "stars": 316,
+ "key": "6f6fe654",
+ "stars": 329,
  "contributions": 0,
  "repos": 0,
  "followers": 0,
  "languages": [
   [
    "QML",
-   2129750
+   2156355
   ],
   [
    "Rust",
-   2025108
+   2063774
   ],
   [
    "JavaScript",
@@ -19,15 +19,15 @@
   ],
   [
    "C++",
-   279805
+   320636
   ],
   [
    "Python",
-   261208
+   267012
   ],
   [
    "Shell",
-   44119
+   47508
   ],
   [
    "CSS",
@@ -43,16 +43,16 @@
  "pins": [],
  "all": [],
  "repo": {
-  "forks": 24,
+  "forks": 25,
   "issues": 1,
   "watchers": 4,
-  "size": 53452,
-  "updated": "2026-12-29T19:23:54Z",
+  "size": 53954,
+  "updated": "2026-12-31T11:50:31Z",
   "language": "QML",
   "license": "MIT",
   "release": {
-   "tag": "v0.5.3",
-   "date": "2026-12-10T15:34:33Z"
+   "tag": "v0.6.0",
+   "date": "2026-12-30T22:27:39Z"
   },
   "ci": {
    "state": "running"
@@ -67,6 +67,6 @@
   "branch": "main",
   "description": "A beautiful and fast Rust-based Material 3E file manager for Linux.",
   "homepage": "https://loaf.muvex.dev/",
-  "url": "https://github.com/m-uvex/loaf-fm"
+  "url": "https://github.com/m-uvex/loaf"
  }
 }
