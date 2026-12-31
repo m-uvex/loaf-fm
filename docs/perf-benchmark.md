@@ -144,6 +144,57 @@ After moving Steam/Heroic index warming off the UI thread and avoiding full inde
 
 ---
 
+## Benchmark Suite 4: Startup QML Compilation
+
+* **Date**: 2026-12-31
+* **Focus**: Why prebuilt packages launch slower than local builds, and the wave of `mprotect` calls plus `.qmlc` rewrites seen during QML load.
+
+### Findings
+
+Two separate mechanisms tax every launch:
+
+1. **Ahead-of-time units are rejected unless the Qt version matches exactly.**
+   `cxx-qt-build` runs `qmlcachegen` at build time and links the compiled QML
+   units into the binary. At startup Qt only accepts a unit whose recorded Qt
+   version equals the running Qt *exactly* (`Unit::verifyHeader` in
+   `qtdeclarative`). A package binary built against one Qt and run against a
+   distro's Qt discards **all** of its units, parses and compiles every QML
+   document from scratch, and writes the results to the on-disk qmlcache
+   (`~/.cache/loaf/qmlcache/*.qmlc`). Each Qt update invalidates that cache
+   again, so on rolling distros many launches pay the full compile plus a
+   rewrite of every startup document. This is the gap between the system
+   install (538 ms) and the local build (364 ms) in Suite 2, and why ~28
+   `.qmlc` files were rewritten per launch. The Arch package is therefore now
+   built inside an Arch container against Arch's own Qt; the AppImage bundles
+   its Qt and is unaffected.
+
+2. **QV4 JIT tier-up happens on every launch.** Qt compiles a JS function to
+   machine code after it has been called three times (`QV4_JIT_CALL_THRESHOLD`
+   default). Startup evaluates hundreds of small bindings a few times each, so
+   every launch spends a burst of JIT compilations — the ~1,200 `mprotect`
+   calls observed under `strace` — for code that never becomes hot. Loaf now
+   raises the threshold to 16 by default, keeping one-shot startup code
+   interpreted (cheap for the few times it runs) while delegate bindings,
+   filters, and animation code still tier up after a few more calls. Override
+   with `QV4_JIT_CALL_THRESHOLD` in the environment.
+
+### Verifying
+
+```bash
+# Which path each QML document took (AOT unit / disk cache / fresh compile;
+# "version mismatch" means the binary's units are stale for this Qt):
+loaf -v 2>&1 | grep -i 'diskcache'
+
+# JIT work at startup, before and after the threshold change:
+strace -c -f -e trace=mprotect loaf --new-window /tmp 2>&1 | tail -5
+QV4_JIT_CALL_THRESHOLD=3 loaf --new-window /tmp   # old behavior for A/B runs
+
+# Cold start after a Qt update vs a warm cache:
+bash docs/bench/bench-open.sh $(which loaf) loaf ~/loaf-bench/big
+```
+
+---
+
 ## Reproducing Benchmarks
 
 ### 1. Build Fixture & Release Binary
