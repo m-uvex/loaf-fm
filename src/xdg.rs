@@ -237,10 +237,19 @@ pub fn parse_bookmarks(content: &str) -> Vec<Bookmark> {
 pub fn format_bookmarks(list: &[Bookmark]) -> String {
     let mut s = String::new();
     for b in list {
-        s.push_str(&b.uri);
-        if !b.label.is_empty() {
+        let uri: String = b.uri.chars().filter(|&c| c != '\r' && c != '\n').collect();
+        if uri.is_empty() {
+            continue;
+        }
+        s.push_str(&uri);
+        let label: String = b
+            .label
+            .chars()
+            .filter(|&c| c != '\r' && c != '\n')
+            .collect();
+        if !label.is_empty() {
             s.push(' ');
-            s.push_str(&b.label);
+            s.push_str(&label);
         }
         s.push('\n');
     }
@@ -623,5 +632,14 @@ mod tests {
         );
         assert_eq!(parsed[1].0, PathBuf::from("/a/t&o.txt"));
         assert!(again.trim_end().ends_with("</xbel>"));
+    }
+
+    #[test]
+    fn format_bookmarks_strips_newlines() {
+        let out = format_bookmarks(&[Bookmark {
+            uri: "file:///a\nfile:///evil".into(),
+            label: "ok\r\ninjected".into(),
+        }]);
+        assert_eq!(out, "file:///afile:///evil okinjected\n");
     }
 }

@@ -514,6 +514,13 @@ public:
 
     GenResult generate(const QFileInfo &fi, int size, const QByteArray &uri, QImage &img)
     {
+        constexpr int kMaxImageDim = 16384;
+        thread_local const bool kLimitSet = []() {
+            QImageReader::setAllocationLimit(64);
+            return true;
+        }();
+        (void)kLimitSet;
+
         thread_local QMimeDatabase db;
         const QMimeType mime = db.mimeTypeForFile(fi);
 
@@ -523,6 +530,8 @@ public:
         const bool qtFormat = reader.canRead();
         if (qtFormat) {
             QSize full = reader.size();
+            if (full.isValid() && (full.width() > kMaxImageDim || full.height() > kMaxImageDim))
+                return GenResult::Failed;
             if (full.isValid() && (full.width() > size || full.height() > size))
                 reader.setScaledSize(full.scaled(size, size, Qt::KeepAspectRatio));
             img = reader.read();
@@ -628,7 +637,11 @@ public:
         }
         if (proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0)
             return GenResult::Failed;
-        img = QImage(out);
+        QImageReader outReader(out);
+        const QSize outSize = outReader.size();
+        if (outSize.isValid() && (outSize.width() > kMaxImageDim || outSize.height() > kMaxImageDim))
+            return GenResult::Failed;
+        img = outReader.read();
         return img.isNull() ? GenResult::Failed : GenResult::Ok;
     }
 
@@ -662,7 +675,11 @@ public:
 
     void loadPlain(const QFileInfo &fi)
     {
+        QImageReader::setAllocationLimit(64);
         QImageReader r(fi.absoluteFilePath());
+        const QSize sz = r.size();
+        if (sz.isValid() && (sz.width() > 16384 || sz.height() > 16384))
+            return;
         finish(r.read());
     }
 

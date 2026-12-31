@@ -414,6 +414,10 @@ fn fetch_text(url: &str, accept: &str) -> Result<String, String> {
     let out = Command::new("curl")
         .args([
             "-sSL",
+            "--proto",
+            "=https",
+            "--proto-redir",
+            "=https",
             "--max-time",
             "60",
             "-H",
@@ -1083,8 +1087,14 @@ fn is_not_newer(channel: &str, build_channel: &str, tag: &str, current: &str) ->
 fn install_file(target: &Target, url: &str, expected: &str) -> Result<(), String> {
     let dir = target.path.parent().ok_or("Loaf's folder is unknown")?;
     let tmp = dir.join(format!(".loaf-update-{}", std::process::id()));
-    let fetched = Command::new("curl")
-        .args(["-fsSL", "--max-time", "900", "-o"])
+    let mut cmd = Command::new("curl");
+    cmd.args(["-fsSL", "--proto-redir", "=https", "--max-time", "900"]);
+    #[cfg(not(test))]
+    cmd.args(["--proto", "=https"]);
+    #[cfg(test)]
+    cmd.args(["--proto", "=https,file"]);
+    let fetched = cmd
+        .arg("-o")
         .arg(&tmp)
         .arg(url)
         .status()

@@ -8,6 +8,7 @@ use crate::message::{Message, MessageKey};
 use crate::util::{self, lock};
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
@@ -135,14 +136,24 @@ pub fn parse_desktop_file(path: &Path, id: &str) -> Option<DesktopApp> {
     })
 }
 
-fn scan_dir(dir: &Path, prefix: &str, seen: &mut HashSet<String>, out: &mut Vec<DesktopApp>) {
+fn scan_dir(
+    dir: &Path,
+    prefix: &str,
+    seen: &mut HashSet<String>,
+    visited: &mut HashSet<(u64, u64)>,
+    out: &mut Vec<DesktopApp>,
+) {
+    let Ok(meta) = fs::metadata(dir) else { return };
+    if !visited.insert((meta.dev(), meta.ino())) {
+        return;
+    }
     let Ok(rd) = fs::read_dir(dir) else { return };
     for e in rd.flatten() {
         let p = e.path();
         let fname = e.file_name().to_string_lossy().to_string();
         if p.is_dir() {
             // Subfolders form ids like "kde-foo.desktop" per the spec.
-            scan_dir(&p, &format!("{}{}-", prefix, fname), seen, out);
+            scan_dir(&p, &format!("{}{}-", prefix, fname), seen, visited, out);
             continue;
         }
         let Some(stem) = fname.strip_suffix(".desktop") else {
@@ -167,9 +178,10 @@ pub fn all() -> Vec<DesktopApp> {
         return apps.clone();
     }
     let mut seen = HashSet::new();
+    let mut visited = HashSet::new();
     let mut apps = Vec::new();
     for dir in app_dirs() {
-        scan_dir(&dir, "", &mut seen, &mut apps);
+        scan_dir(&dir, "", &mut seen, &mut visited, &mut apps);
     }
     apps.sort_by_key(|a| a.name.to_lowercase());
     *guard = Some(apps.clone());
@@ -1529,5 +1541,19 @@ mv "$tmp" "$out"
         assert_eq!(lines.len(), 4);
 
         let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn scan_dir_stops_on_symlink_cycle() {
+        let dir = std::env::temp_dir().join(format!("loaf-apps-cycle-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        std::os::unix::fs::symlink(&dir, dir.join("loop")).unwrap();
+        let mut seen = HashSet::new();
+        let mut visited = HashSet::new();
+        let mut out = Vec::new();
+        scan_dir(&dir, "", &mut seen, &mut visited, &mut out);
+        assert!(out.is_empty());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

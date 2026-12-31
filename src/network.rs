@@ -379,9 +379,34 @@ fn encode_path(value: &str) -> String {
         .join("/")
 }
 
+fn format_host_port(raw_host: &str, port: Option<u16>) -> String {
+    // Strip characters that could inject URI authority, path, query, or fragment components.
+    let host: String = raw_host
+        .chars()
+        .filter(|&ch| {
+            let b = ch as u32;
+            b > 0x20 && b < 0x7f && !matches!(ch, '@' | '/' | '?' | '#' | '\\')
+        })
+        .collect();
+    if let Some(p) = port {
+        if host.starts_with('[') && host.ends_with(']') {
+            format!("{}:{}", host, p)
+        } else if host.contains(':') {
+            format!("[{}]:{}", host, p)
+        } else {
+            format!("{}:{}", host, p)
+        }
+    } else if !host.starts_with('[') && host.contains(':') {
+        format!("[{}]", host)
+    } else {
+        host
+    }
+}
+
 pub fn uri(profile: &NetworkProfile) -> String {
     let (host, host_port) = split_server(&profile.server);
     let port = profile.port.or(host_port);
+    let host_port_str = format_host_port(host, port);
 
     match profile.protocol {
         Protocol::Smb => {
@@ -396,17 +421,6 @@ pub fn uri(profile: &NetworkProfile) -> String {
                 userinfo.push_str(&encode(username));
                 userinfo.push('@');
             }
-            let host_port_str = if let Some(p) = port {
-                if host.starts_with('[') && host.ends_with(']') {
-                    format!("{}:{}", host, p)
-                } else if host.contains(':') {
-                    format!("[{}]:{}", host, p)
-                } else {
-                    format!("{}:{}", host, p)
-                }
-            } else {
-                host.to_string()
-            };
             let share = encode_path(profile.share.trim());
             if share.is_empty() {
                 format!("smb://{}{}/", userinfo, host_port_str)
@@ -428,17 +442,6 @@ pub fn uri(profile: &NetworkProfile) -> String {
                 userinfo.push_str(&encode(username));
                 userinfo.push('@');
             }
-            let host_port_str = if let Some(p) = port {
-                if host.starts_with('[') && host.ends_with(']') {
-                    format!("{}:{}", host, p)
-                } else if host.contains(':') {
-                    format!("[{}]:{}", host, p)
-                } else {
-                    format!("{}:{}", host, p)
-                }
-            } else {
-                host.to_string()
-            };
             let mut path = if profile.protocol == Protocol::Webdav {
                 profile.share.trim().to_string()
             } else {
@@ -1213,5 +1216,20 @@ mod tests {
         assert_eq!(entry.server, "nas.local");
         assert_eq!(entry.share, "My Share");
         assert_eq!(entry.user, "alice b");
+    }
+
+    #[test]
+    fn uri_sanitizes_host_and_brackets_bare_ipv6() {
+        let mut p = NetworkProfile {
+            id: "1".into(),
+            protocol: Protocol::Smb,
+            name: "v6".into(),
+            server: "fe80::1".into(),
+            share: "docs".into(),
+            ..NetworkProfile::default()
+        };
+        assert_eq!(uri(&p), "smb://[fe80::1]/docs");
+        p.server = "evil.local@attacker/path?q#f".into();
+        assert_eq!(uri(&p), "smb://evil.localattackerpathqf/docs");
     }
 }
