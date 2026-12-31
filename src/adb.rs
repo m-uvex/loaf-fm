@@ -6,9 +6,14 @@
 //! `native` that would go to KDE's MTP daemon come here for these devices.
 
 use crate::device_page::{Battery, State, Storage};
+use crate::fsops::Monitor;
+use crate::message::{Message, MessageKey};
 use crate::util;
+use std::ffi::CStr;
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::unix::process::CommandExt;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::Mutex;
 
 const UDI_PREFIX: &str = "/adb/";
@@ -412,6 +417,325 @@ pub fn send_files(serial: &str, paths: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+const PROGRESS_TAIL_BYTES: usize = 16;
+const MAX_PTY_CAPTURE_BYTES: usize = 64 * 1024;
+
+/// Parses the latest `[NN%]` transfer marker emitted by `adb pull`/`push`.
+pub fn parse_transfer_progress(chunk: &str) -> Option<u8> {
+    let bytes = chunk.as_bytes();
+    let mut end = bytes.len();
+    while end >= 2 {
+        let rel_close = bytes[..end].windows(2).rposition(|w| w == b"%]")?;
+        let mut i = rel_close;
+        while i > 0 && bytes[i - 1].is_ascii_digit() {
+            i -= 1;
+        }
+        let digits_start = i;
+        while i > 0 && bytes[i - 1].is_ascii_whitespace() {
+            i -= 1;
+        }
+        if digits_start < rel_close && i > 0 && bytes[i - 1] == b'[' {
+            if let Ok(pct) = chunk[digits_start..rel_close].parse::<u8>() {
+                if pct <= 100 {
+                    return Some(pct);
+                }
+            }
+        }
+        end = rel_close;
+    }
+    None
+}
+
+fn strip_ansi_escapes(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = String::with_capacity(input.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == 0x1b && i + 1 < bytes.len() && bytes[i + 1] == b'[' {
+            i += 2;
+            while i < bytes.len() && !(0x40..=0x7e).contains(&bytes[i]) {
+                i += 1;
+            }
+            if i < bytes.len() {
+                i += 1;
+            }
+            continue;
+        }
+        let ch = input[i..].chars().next().unwrap_or('\u{FFFD}');
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
+fn extract_pty_error_text(raw: &str) -> String {
+    let clean = strip_ansi_escapes(raw);
+    clean
+        .split(['\r', '\n'])
+        .map(str::trim)
+        .rfind(|line| {
+            !line.is_empty() && !(line.starts_with('[') && parse_transfer_progress(line).is_some())
+        })
+        .unwrap_or("adb failed")
+        .trim_start_matches("adb: error: ")
+        .to_string()
+}
+
+fn feed_progress_window(tail: &mut String, chunk: &str, on_pct: &mut impl FnMut(u8)) {
+    if chunk.is_empty() {
+        return;
+    }
+    let mut window = String::with_capacity(tail.len() + chunk.len());
+    window.push_str(tail);
+    window.push_str(chunk);
+    if let Some(pct) = parse_transfer_progress(&window) {
+        on_pct(pct);
+    }
+    if window.len() > PROGRESS_TAIL_BYTES {
+        let mut start = window.len() - PROGRESS_TAIL_BYTES;
+        while start < window.len() && !window.is_char_boundary(start) {
+            start += 1;
+        }
+        tail.clear();
+        tail.push_str(&window[start..]);
+    } else {
+        *tail = window;
+    }
+}
+
+fn open_pty_pair() -> Option<(OwnedFd, OwnedFd)> {
+    unsafe {
+        let master_raw = libc::posix_openpt(libc::O_RDWR | libc::O_NOCTTY | libc::O_CLOEXEC);
+        if master_raw < 0 {
+            return None;
+        }
+        let master = OwnedFd::from_raw_fd(master_raw);
+        if libc::grantpt(master.as_raw_fd()) != 0 || libc::unlockpt(master.as_raw_fd()) != 0 {
+            return None;
+        }
+        let mut name_buf = [0 as libc::c_char; 256];
+        if libc::ptsname_r(master.as_raw_fd(), name_buf.as_mut_ptr(), name_buf.len()) != 0 {
+            return None;
+        }
+        let slave_name = CStr::from_ptr(name_buf.as_ptr());
+        let slave_raw = libc::open(
+            slave_name.as_ptr(),
+            libc::O_RDWR | libc::O_NOCTTY | libc::O_CLOEXEC,
+        );
+        if slave_raw < 0 {
+            return None;
+        }
+        let slave = OwnedFd::from_raw_fd(slave_raw);
+        let ws = libc::winsize {
+            ws_row: 24,
+            ws_col: 240,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        };
+        libc::ioctl(slave.as_raw_fd(), libc::TIOCSWINSZ, &ws);
+        let mut tio: libc::termios = std::mem::zeroed();
+        if libc::tcgetattr(slave.as_raw_fd(), &mut tio) == 0 {
+            tio.c_lflag &= !libc::ECHO;
+            tio.c_oflag &= !libc::ONLCR;
+            libc::tcsetattr(slave.as_raw_fd(), libc::TCSANOW, &tio);
+        }
+        let flags = libc::fcntl(master.as_raw_fd(), libc::F_GETFL, 0);
+        if flags >= 0 {
+            libc::fcntl(master.as_raw_fd(), libc::F_SETFL, flags | libc::O_NONBLOCK);
+        }
+        Some((master, slave))
+    }
+}
+
+fn run_pty_with_progress(
+    bin: &Path,
+    args: &[&str],
+    mon: &dyn Monitor,
+    mut on_pct: impl FnMut(u8),
+) -> Result<(), String> {
+    let Some((master, slave)) = open_pty_pair() else {
+        let mut cmd = Command::new(bin);
+        cmd.args(args);
+        let (ok, _, err) = util::run_capture(cmd, None);
+        return if ok {
+            Ok(())
+        } else {
+            Err(extract_pty_error_text(&err))
+        };
+    };
+
+    let slave_raw = slave.as_raw_fd();
+    let mut cmd = Command::new(bin);
+    cmd.args(args)
+        .env("LC_ALL", "C")
+        .env("LANG", "C")
+        .env("TERM", "xterm-256color")
+        .stdin(Stdio::null());
+    // Attach the child to the PTY slave in its own session so adb enables live
+    // `[NN%]` updates and cancellation can kill the entire process group.
+    unsafe {
+        cmd.pre_exec(move || {
+            libc::setsid();
+            libc::ioctl(slave_raw, libc::TIOCSCTTY, 0);
+            if libc::dup2(slave_raw, libc::STDOUT_FILENO) < 0
+                || libc::dup2(slave_raw, libc::STDERR_FILENO) < 0
+            {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    drop(slave);
+
+    let mut output_all = String::new();
+    let mut tail = String::new();
+    let mut pty_eof = false;
+    let mut buf = [0u8; 4096];
+
+    let mut drain = |output_all: &mut String, tail: &mut String, pty_eof: &mut bool| loop {
+        let n = unsafe {
+            libc::read(
+                master.as_raw_fd(),
+                buf.as_mut_ptr().cast::<libc::c_void>(),
+                buf.len(),
+            )
+        };
+        if n > 0 {
+            let chunk = String::from_utf8_lossy(&buf[..n as usize]);
+            output_all.push_str(&chunk);
+            if output_all.len() > MAX_PTY_CAPTURE_BYTES {
+                let mut cut = output_all.len() - MAX_PTY_CAPTURE_BYTES;
+                while cut < output_all.len() && !output_all.is_char_boundary(cut) {
+                    cut += 1;
+                }
+                output_all.drain(..cut);
+            }
+            feed_progress_window(tail, &chunk, &mut on_pct);
+        } else if n == 0 {
+            *pty_eof = true;
+            break;
+        } else {
+            let err = std::io::Error::last_os_error();
+            match err.raw_os_error() {
+                Some(libc::EINTR) => continue,
+                Some(libc::EAGAIN) => break,
+                _ => {
+                    *pty_eof = true;
+                    break;
+                }
+            }
+        }
+    };
+
+    let mut exit_status = None;
+    while !pty_eof && exit_status.is_none() {
+        if mon.cancelled() {
+            let pid = child.id() as libc::pid_t;
+            if pid > 0 {
+                unsafe {
+                    libc::kill(-pid, libc::SIGKILL);
+                }
+            }
+            let _ = child.kill();
+            let _ = child.wait();
+            drain(&mut output_all, &mut tail, &mut pty_eof);
+            return Err(Message::key(MessageKey::ArchiveErrorCancelled).to_string());
+        }
+        let mut pfd = libc::pollfd {
+            fd: master.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        unsafe {
+            libc::poll(&mut pfd, 1, 100);
+        }
+        drain(&mut output_all, &mut tail, &mut pty_eof);
+        if let Ok(Some(status)) = child.try_wait() {
+            exit_status = Some(status);
+        }
+    }
+    let status = match exit_status {
+        Some(s) => s,
+        None => child.wait().map_err(|e| e.to_string())?,
+    };
+    drain(&mut output_all, &mut tail, &mut pty_eof);
+
+    if status.success() {
+        Ok(())
+    } else {
+        Err(extract_pty_error_text(&output_all))
+    }
+}
+
+/// Downloads a single file from an ADB phone with live progress and cancel.
+pub fn pull_with_progress(
+    url: &str,
+    dest_local: &Path,
+    total_bytes: u64,
+    mon: &dyn Monitor,
+) -> Result<(), String> {
+    let (serial, loc) = parse(url)?;
+    let remote = phone_path(&loc).ok_or("Choose a file first")?;
+    let bin = adb().ok_or("adb isn't installed")?;
+    let dest_str = dest_local
+        .to_str()
+        .ok_or_else(|| Message::key(MessageKey::MtpErrorInvalidUtf8).to_string())?;
+    let mut reported = 0u64;
+    run_pty_with_progress(
+        &bin,
+        &["-s", &serial, "pull", "-a", &remote, dest_str],
+        mon,
+        |pct| {
+            if total_bytes > 0 {
+                let target = ((u128::from(total_bytes) * u128::from(pct)) / 100) as u64;
+                if target > reported {
+                    mon.advance(target - reported, dest_local);
+                    reported = target;
+                }
+            }
+        },
+    )?;
+    if total_bytes > reported {
+        mon.advance(total_bytes - reported, dest_local);
+    }
+    Ok(())
+}
+
+/// Uploads a single local file to an ADB phone with live progress and cancel.
+pub fn push_with_progress(
+    src_local: &Path,
+    url: &str,
+    total_bytes: u64,
+    mon: &dyn Monitor,
+) -> Result<(), String> {
+    let (serial, loc) = parse(url)?;
+    let remote = phone_path(&loc).ok_or("Choose a storage first")?;
+    let bin = adb().ok_or("adb isn't installed")?;
+    let src_str = src_local
+        .to_str()
+        .ok_or_else(|| Message::key(MessageKey::MtpErrorInvalidUtf8).to_string())?;
+    let mut reported = 0u64;
+    run_pty_with_progress(
+        &bin,
+        &["-s", &serial, "push", src_str, &remote],
+        mon,
+        |pct| {
+            if total_bytes > 0 {
+                let target = ((u128::from(total_bytes) * u128::from(pct)) / 100) as u64;
+                if target > reported {
+                    mon.advance(target - reported, src_local);
+                    reported = target;
+                }
+            }
+        },
+    )?;
+    if total_bytes > reported {
+        mon.advance(total_bytes - reported, src_local);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -485,6 +809,93 @@ tmpfs 90 0 90 0% /storage/self\n";
         let sd = root.child("1A2B-3C4D").unwrap();
         assert_eq!(phone_path(&sd).as_deref(), Some("/storage/1A2B-3C4D"));
         assert_eq!(sh_quote("it's"), "'it'\\''s'");
+    }
+
+    #[test]
+    fn parses_transfer_progress_and_strips_ansi() {
+        assert_eq!(parse_transfer_progress("[ 10%] a\r[100%] b"), Some(100));
+        assert_eq!(parse_transfer_progress("\r\x1b[K[5%] /sdcard/a"), Some(5));
+        assert_eq!(
+            parse_transfer_progress("\r\x1b[K[ 42%] /sdcard/dir/file.bin: 75%"),
+            Some(42)
+        );
+        assert_eq!(parse_transfer_progress("[  ?%] /sdcard/a"), None);
+        assert_eq!(parse_transfer_progress("1 file pulled, 0 skipped."), None);
+
+        let mut tail = String::new();
+        let mut seen = Vec::new();
+        feed_progress_window(&mut tail, "\r\x1b[K[ 2", &mut |p| seen.push(p));
+        feed_progress_window(&mut tail, "5%] /sdcard/x", &mut |p| seen.push(p));
+        assert_eq!(seen, vec![25]);
+
+        let raw_err = "\r\x1b[K[ 12%] /sdcard/fail.bin\r\x1b[Kadb: error: no space left\n";
+        assert_eq!(extract_pty_error_text(raw_err), "no space left");
+    }
+
+    #[test]
+    fn pty_transfer_reports_progress_errors_and_cancels() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let dir = std::env::temp_dir().join(format!("loaf-adb-pty-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let fake = dir.join("fake-adb");
+        std::fs::write(
+            &fake,
+            "#!/bin/sh\n\
+if ! [ -t 1 ] || ! [ -t 2 ] || [ -z \"${TERM:-}\" ] || [ \"$TERM\" = \"dumb\" ]; then\n\
+  printf 'not a smart tty\\n' >&2\n\
+  exit 2\n\
+fi\n\
+case \"$1\" in\n\
+  fail)\n\
+    printf '\\r\\033[K[ 12%%] /sdcard/fail.bin\\r\\033[Kadb: error: no space left\\n' >&2\n\
+    exit 1\n\
+    ;;\n\
+  hang)\n\
+    exec sleep 30\n\
+    ;;\n\
+esac\n\
+printf '\\r\\033[K[ 2' >&2\n\
+sleep 0.03\n\
+printf '5%%] /sdcard/sample.bin' >&2\n\
+sleep 0.03\n\
+printf '\\r\\033[K[ 75%%] /sdcard/sample.bin' >&2\n\
+sleep 0.03\n\
+printf '\\r\\033[K[100%%] /sdcard/sample.bin\\n' >&2\n\
+exit 0\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let mut percents = Vec::new();
+        run_pty_with_progress(&fake, &["ok"], &crate::fsops::Silent, |p| {
+            percents.push(p);
+        })
+        .expect("ok transfer");
+        assert!(percents.contains(&25), "{percents:?}");
+        assert!(percents.contains(&75), "{percents:?}");
+        assert!(percents.contains(&100), "{percents:?}");
+
+        let err = run_pty_with_progress(&fake, &["fail"], &crate::fsops::Silent, |_| {})
+            .expect_err("expected failure");
+        assert_eq!(err, "no space left");
+
+        struct CancelNow(AtomicBool);
+        impl Monitor for CancelNow {
+            fn cancelled(&self) -> bool {
+                self.0.swap(true, Ordering::Relaxed)
+            }
+            fn advance(&self, _: u64, _: &Path) {}
+        }
+        let started = std::time::Instant::now();
+        let cancelled =
+            run_pty_with_progress(&fake, &["hang"], &CancelNow(AtomicBool::new(false)), |_| {});
+        assert!(cancelled.is_err());
+        assert!(started.elapsed() < std::time::Duration::from_secs(3));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 
