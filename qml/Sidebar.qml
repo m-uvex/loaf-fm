@@ -266,7 +266,9 @@ Rectangle {
     border.width: 1
     border.color: theme.outlineAlpha(theme.outlineVariant)
     clip: true
-    implicitWidth: expanded ? 200 : 68
+    implicitWidth: expanded ? 220 : 68
+    // Places are 56 tall with a label beside the icon, 44 in the icon-only rail.
+    readonly property real itemHeight: expanded ? Math.round(56 * theme.densityFactor) : 44
     Behavior on implicitWidth { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
     Accessible.role: Accessible.Pane
@@ -290,10 +292,10 @@ Rectangle {
         x: 12
         width: rail.expanded ? (rail.width - 24) : 44
         // Height follows the highlighted item.
-        property real targetHeight: 44
+        property real targetHeight: rail.itemHeight
         height: targetHeight
-        radius: theme.scaledRadius(22)
-        color: theme.primaryContainer
+        radius: theme.scaledRadius(height / 2)
+        color: theme.secondaryContainer
         visible: opacity > 0.01
         opacity: targetY >= 0 ? 1.0 : 0.0
         property real targetY: -100
@@ -323,7 +325,7 @@ Rectangle {
     function updateHighlight() {
         if (!rail.activeId || rail.activeId.length === 0) {
             selectionHighlight.targetY = -100;
-            selectionHighlight.targetHeight = 44;
+            selectionHighlight.targetHeight = rail.itemHeight;
             return;
         }
         if (rail.activeId === "settings") {
@@ -347,7 +349,7 @@ Rectangle {
                 if (it) {
                     // Measure the unscaled delegate and clamp to the viewport so pressed scaling or edge scroll keeps the highlight.
                     // The row's gap sits above the button.
-                    var rowHeight = Math.min(44, it.height);
+                    var rowHeight = Math.min(rail.itemHeight, it.height);
                     var p = it.mapToItem(rail, 0, it.height - rowHeight);
                     var listTop = placeList.mapToItem(rail, 0, 0).y;
                     var listBottom = listTop + placeList.height;
@@ -355,7 +357,7 @@ Rectangle {
                     var visibleBottom = Math.min(p.y + rowHeight, listBottom);
                     if (visibleBottom <= visibleTop) {
                         selectionHighlight.targetY = -100;
-                        selectionHighlight.targetHeight = 44;
+                        selectionHighlight.targetHeight = rail.itemHeight;
                     } else {
                         selectionHighlight.targetY = visibleTop;
                         selectionHighlight.targetHeight = visibleBottom - visibleTop;
@@ -365,7 +367,7 @@ Rectangle {
             }
         }
         selectionHighlight.targetY = -100;
-        selectionHighlight.targetHeight = 44;
+        selectionHighlight.targetHeight = rail.itemHeight;
     }
 
     onActiveIdChanged: Qt.callLater(updateHighlight)
@@ -553,7 +555,7 @@ Rectangle {
                 // row, so a folded one leaves no space behind.
                 property real openness: folded ? 0 : 1
                 Behavior on openness { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic } }
-                height: (isSection ? 22 : 48) * openness
+                height: (isSection ? 22 : rail.itemHeight + 4) * openness
                 // Gone by half height, so no slivers of rows linger.
                 opacity: Math.max(0, openness * 2 - 1)
                 visible: openness > 0.001
@@ -722,7 +724,7 @@ Rectangle {
         Item {
             id: trashContainer
             Layout.fillWidth: true
-            Layout.preferredHeight: rail.showTrash ? 44 : 0
+            Layout.preferredHeight: rail.showTrash ? rail.itemHeight : 0
             visible: Layout.preferredHeight > 0.01
             clip: true
             opacity: rail.showTrash ? 1.0 : 0.0
@@ -819,8 +821,8 @@ Rectangle {
         signal filesDropped(var paths, bool asCopy, var dropEvent)
         signal emptyTrashConfirmed()
 
-        implicitHeight: 44
-        height: 44
+        implicitHeight: rail.itemHeight
+        height: rail.itemHeight
         scale: mouse.pressed ? 0.94 : (mouse.containsMouse ? 1.015 : 1.0)
         Behavior on scale { enabled: theme.animate; SpringAnimation { spring: 7.0; damping: 0.55; epsilon: 0.001 } }
         activeFocusOnTab: true
@@ -847,11 +849,11 @@ Rectangle {
         Rectangle {
             x: 12
             width: btn.showLabel ? btn.width - 24 : 44
-            height: 44
+            height: btn.height
             // Expressive: pill morphs toward a rounded square while pressed.
-            radius: theme.scaledRadius(mouse.pressed ? 14 : 22)
+            radius: theme.scaledRadius(mouse.pressed ? 14 : height / 2)
             Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-            color: btn.dropHover ? theme.primaryContainer
+            color: btn.dropHover ? theme.secondaryContainer
                 : (btn.selected ? "transparent"
                 : (mouse.containsMouse ? theme.hoverOverlay : "transparent"))
             border.width: btn.dropHover || (nativeBridge.keyboardNav && btn.activeFocus) ? 2 : 0
@@ -865,7 +867,7 @@ Rectangle {
             id: iconBox
             x: 12
             width: 44
-            height: 44
+            height: btn.height
             opacity: btn.dimmed ? 0.45 : 1.0
             scale: mouse.pressed ? 0.88 : (mouse.containsMouse ? 1.08 : 1.0)
             Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
@@ -900,9 +902,9 @@ Rectangle {
                 name: btn.iconName
                 systemName: btn.systemIcon
                 weight: btn.iconWeight
-                size: 20
+                size: 24
                 color: btn.iconTint.length > 0 ? btn.iconTint
-                    : btn.selected ? theme.primaryContainerFg : (mouse.containsMouse ? theme.textMain : theme.textMuted)
+                    : btn.selected ? theme.secondaryContainerFg : (mouse.containsMouse ? theme.textMain : theme.textMuted)
             }
         }
 
@@ -923,7 +925,7 @@ Rectangle {
             Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 160 } }
             Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
             text: btn.armed ? qsTr("Empty?") : btn.label
-            color: btn.armed ? theme.danger : btn.selected ? theme.primaryContainerFg : (mouse.containsMouse ? theme.textMain : theme.textMuted)
+            color: btn.armed ? theme.danger : btn.selected ? theme.secondaryContainerFg : (mouse.containsMouse ? theme.textMain : theme.textMuted)
             font.pixelSize: theme.fs(14)
             font.bold: btn.selected
             font.weight: theme.fw(btn.selected)

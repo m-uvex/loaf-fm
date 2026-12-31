@@ -154,8 +154,8 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 16
-        anchors.rightMargin: 16 + root.trailingSpace
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12 + root.trailingSpace
         spacing: 12
         opacity: root.enabled ? 1.0 : 0.38
 

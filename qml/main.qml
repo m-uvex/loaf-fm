@@ -5448,13 +5448,9 @@ ApplicationWindow {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 12
-            Text {
-                text: qsTr("Name this search:")
-                color: theme.textMain
-                font.pixelSize: theme.fs(12)
-            }
             LoafTextField {
                 id: saveSearchNameField
+                label: qsTr("Name this search")
                 Layout.fillWidth: true
                 placeholderText: qsTr("e.g. Big PDFs from 2024")
             }
@@ -5499,13 +5495,9 @@ ApplicationWindow {
             Layout.fillWidth: true
             spacing: 12
 
-            Text {
-                text: qsTr("Target file or folder path:")
-                color: theme.textMain
-                font.pixelSize: theme.fs(12)
-            }
             LoafTextField {
                 id: targetField
+                label: qsTr("Target file or folder path")
                 Layout.fillWidth: true
                 placeholderText: "/path/to/target/file"
                 onTextChanged: {
@@ -6258,8 +6250,7 @@ ApplicationWindow {
             }
         }
 
-        Text { text: qsTr("Display name"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
-        LoafTextField { id: networkNameField; Layout.fillWidth: true; color: theme.textMain; placeholderText: networkDialog.editingProtocol === "webdav" ? qsTr("My Cloud") : networkDialog.editingProtocol === "sftp" ? qsTr("Home Server") : qsTr("Studio NAS") }
+        LoafTextField { id: networkNameField; label: qsTr("Display name"); Layout.fillWidth: true; color: theme.textMain; placeholderText: networkDialog.editingProtocol === "webdav" ? qsTr("My Cloud") : networkDialog.editingProtocol === "sftp" ? qsTr("Home Server") : qsTr("Studio NAS") }
 
         RowLayout {
             Layout.fillWidth: true
@@ -6267,25 +6258,21 @@ ApplicationWindow {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
-                Text { text: qsTr("Server / Host"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
-                LoafTextField { id: networkServerField; Layout.fillWidth: true; color: theme.textMain; placeholderText: networkDialog.editingProtocol === "webdav" || networkDialog.editingProtocol === "ftp" ? "files.example.com" : "192.168.1.20" }
+                LoafTextField { id: networkServerField; label: qsTr("Server / Host"); Layout.fillWidth: true; color: theme.textMain; placeholderText: networkDialog.editingProtocol === "webdav" || networkDialog.editingProtocol === "ftp" ? "files.example.com" : "192.168.1.20" }
             }
             ColumnLayout {
-                Layout.preferredWidth: 90
+                Layout.preferredWidth: 120
+                Layout.fillWidth: false
                 spacing: 6
-                Text { text: qsTr("Port (opt)"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
-                LoafTextField { id: networkPortField; Layout.fillWidth: true; color: theme.textMain; placeholderText: networkDialog.editingProtocol === "webdav" ? (networkSslSwitch.checked ? "443" : "80")
+                LoafTextField { id: networkPortField; label: qsTr("Port (opt)"); Layout.fillWidth: true; color: theme.textMain; placeholderText: networkDialog.editingProtocol === "webdav" ? (networkSslSwitch.checked ? "443" : "80")
                     : networkDialog.editingProtocol === "sftp" ? "22"
                     : networkDialog.editingProtocol === "ftp" ? "21" : "445" }
             }
         }
 
-        Text {
-            text: networkDialog.editingProtocol === "webdav" ? qsTr("Remote path")
-                : networkDialog.editingProtocol === "smb" ? qsTr("Share name") : qsTr("Folder to open (optional)")
-            color: theme.textMuted; font.pixelSize: theme.fs(12)
-        }
         LoafTextField { id: networkShareField; Layout.fillWidth: true; color: theme.textMain
+            label: networkDialog.editingProtocol === "webdav" ? qsTr("Remote path")
+                : networkDialog.editingProtocol === "smb" ? qsTr("Share name") : qsTr("Folder to open (optional)")
             placeholderText: networkDialog.editingProtocol === "webdav" ? "/remote.php/webdav"
                 : networkDialog.editingProtocol === "smb" ? "media"
                 : networkDialog.editingProtocol === "sftp" ? "/home/alice" : "/pub" }
@@ -6311,16 +6298,16 @@ ApplicationWindow {
             spacing: 12
             ColumnLayout {
                 Layout.fillWidth: true
+                Layout.preferredWidth: 1
                 spacing: 6
-                Text { text: qsTr("Username (optional)"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
-                LoafTextField { id: networkUserField; Layout.fillWidth: true; color: theme.textMain; placeholderText: "alice" }
+                LoafTextField { id: networkUserField; label: qsTr("Username (optional)"); Layout.fillWidth: true; color: theme.textMain; placeholderText: "alice" }
             }
             ColumnLayout {
                 visible: networkDialog.editingProtocol === "smb"
                 Layout.fillWidth: true
+                Layout.preferredWidth: 1
                 spacing: 6
-                Text { text: qsTr("Domain (optional)"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
-                LoafTextField { id: networkDomainField; Layout.fillWidth: true; color: theme.textMain; placeholderText: "WORKGROUP" }
+                LoafTextField { id: networkDomainField; label: qsTr("Domain (optional)"); Layout.fillWidth: true; color: theme.textMain; placeholderText: "WORKGROUP" }
             }
         }
 
@@ -6473,10 +6460,9 @@ ApplicationWindow {
             open();
         }
         onOpened: { nameField.forceActiveFocus(); nameField.selectAll(); }
-        Text { text: qsTr("Name"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
-        LoafTextField { id: nameField; Layout.fillWidth: true; color: theme.textMain }
-        Text { text: qsTr("Folder"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
+        LoafTextField { label: qsTr("Name"); id: nameField; Layout.fillWidth: true; color: theme.textMain }
         LoafTextField {
+            label: qsTr("Folder")
             id: pathField
             Layout.fillWidth: true
             color: theme.textMain

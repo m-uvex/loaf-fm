@@ -207,7 +207,9 @@ Item {
         Rectangle {
             id: navRail
             Layout.fillHeight: true
-            Layout.preferredWidth: settingsView.isCompact ? 68 : Math.max(160, Math.min(220, parent.width * 0.28))
+            Layout.preferredWidth: settingsView.isCompact ? 68 : 220
+            // Tabs are 56 tall with a label beside the icon, 44 in the icon-only rail.
+            readonly property real itemHeight: settingsView.isCompact ? 44 : Math.round(56 * theme.densityFactor)
             radius: theme.radiusXl
             color: theme.backdropSurface(theme.surfaceContainer)
             clip: true
@@ -224,9 +226,9 @@ Item {
                 z: 1
                 x: 12
                 width: settingsView.isCompact ? 44 : (navRail.width - 24)
-                height: 44
-                radius: theme.scaledRadius(22)
-                color: theme.primaryContainer
+                height: navRail.itemHeight
+                radius: theme.scaledRadius(height / 2)
+                color: theme.secondaryContainer
                 visible: opacity > 0.01
                 opacity: targetY >= 0 ? 1.0 : 0.0
                 property real targetY: -100
@@ -256,8 +258,8 @@ Item {
                 // Icon and title.
                 Item {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 44
-                    height: 44
+                    Layout.preferredHeight: navRail.itemHeight
+                    height: navRail.itemHeight
 
                     RowLayout {
                         anchors.fill: parent
@@ -315,7 +317,7 @@ Item {
                     delegate: Item {
                         id: tabItem
                         width: tabNavList.width
-                        height: 44
+                        height: navRail.itemHeight
 
                         readonly property bool isCurrent: modelData.index === settingsView.activeTab
                         readonly property bool isHovered: tabMouse.containsMouse && settingsView.hoveredTab === modelData.id
@@ -332,8 +334,8 @@ Item {
                         Rectangle {
                             x: 12
                             width: settingsView.isCompact ? 44 : (tabItem.width - 24)
-                            height: 44
-                            radius: theme.scaledRadius(tabMouse.pressed ? 14 : 22)
+                            height: navRail.itemHeight
+                            radius: theme.scaledRadius(tabMouse.pressed ? 14 : height / 2)
                             Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                             color: tabItem.isHovered && !tabItem.isCurrent ? theme.hoverOverlay : "transparent"
                             // Fade in only; drop instantly so it never overlaps the travelling highlight.
@@ -345,15 +347,15 @@ Item {
                             id: iconContainer
                             x: 12
                             width: 44
-                            height: 44
+                            height: navRail.itemHeight
                             scale: tabMouse.pressed ? 0.88 : (tabItem.isHovered ? 1.08 : 1.0)
                             Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
                             LoafIcon {
                                 anchors.centerIn: parent
                                 name: modelData.iconName
-                                size: 20
-                                color: tabItem.isCurrent ? theme.primaryContainerFg : (tabItem.isHovered ? theme.textMain : theme.textMuted)
+                                size: 24
+                                color: tabItem.isCurrent ? theme.secondaryContainerFg : (tabItem.isHovered ? theme.textMain : theme.textMuted)
                                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                             }
 
@@ -379,7 +381,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: !settingsView.isCompact
                             text: modelData.name
-                            color: tabItem.isCurrent ? theme.primaryContainerFg : (tabItem.isHovered ? theme.textMain : theme.textMuted)
+                            color: tabItem.isCurrent ? theme.secondaryContainerFg : (tabItem.isHovered ? theme.textMain : theme.textMuted)
                             font.pixelSize: theme.fs(14)
                             font.bold: tabItem.isCurrent
                             font.family: theme.fontFamily
@@ -438,8 +440,8 @@ Item {
                     id: devNavBtn
                     visible: settingsView.devOptionsAvailable
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 44
-                    height: 44
+                    Layout.preferredHeight: navRail.itemHeight
+                    height: navRail.itemHeight
 
                     readonly property bool isCurrent: settingsView.activeTab === settingsView.devOptionsIndex
                     readonly property bool isHovered: devMouse.containsMouse && settingsView.hoveredTab === "devoptions"
@@ -456,8 +458,8 @@ Item {
                     Rectangle {
                         x: 12
                         width: settingsView.isCompact ? 44 : (devNavBtn.width - 24)
-                        height: 44
-                        radius: theme.scaledRadius(devMouse.pressed ? 14 : 22)
+                        height: navRail.itemHeight
+                        radius: theme.scaledRadius(devMouse.pressed ? 14 : height / 2)
                         Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                         color: (devNavBtn.isHovered && !devNavBtn.isCurrent) ? theme.hoverOverlay : "transparent"
                         Behavior on color { enabled: theme.animate && devNavBtn.isHovered && !devNavBtn.isCurrent; ColorAnimation { duration: theme.durationFast } }
@@ -468,15 +470,15 @@ Item {
                         id: devIconBox
                         x: 12
                         width: 44
-                        height: 44
+                        height: navRail.itemHeight
                         scale: devMouse.pressed ? 0.88 : (devNavBtn.isHovered ? 1.08 : 1.0)
                         Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
                         LoafIcon {
                             anchors.centerIn: parent
                             name: "terminal-window"
-                            size: 20
-                            color: devNavBtn.isCurrent ? theme.primaryContainerFg : (devMouse.containsMouse ? theme.textMain : theme.textMuted)
+                            size: 24
+                            color: devNavBtn.isCurrent ? theme.secondaryContainerFg : (devMouse.containsMouse ? theme.textMain : theme.textMuted)
                             Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                         }
 
@@ -502,7 +504,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: !settingsView.isCompact
                         text: qsTr("Dev Options")
-                        color: devNavBtn.isCurrent ? theme.primaryContainerFg : (devMouse.containsMouse ? theme.textMain : theme.textMuted)
+                        color: devNavBtn.isCurrent ? theme.secondaryContainerFg : (devMouse.containsMouse ? theme.textMain : theme.textMuted)
                         font.pixelSize: theme.fs(14)
                         font.bold: devNavBtn.isCurrent
                         elide: Text.ElideRight
@@ -530,8 +532,8 @@ Item {
                 Item {
                     id: aboutNavBtn
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 44
-                    height: 44
+                    Layout.preferredHeight: navRail.itemHeight
+                    height: navRail.itemHeight
 
                     readonly property bool isCurrent: settingsView.activeTab === settingsView.aboutIndex
                     readonly property bool isHovered: aboutMouse.containsMouse && settingsView.hoveredTab === "about"
@@ -548,8 +550,8 @@ Item {
                     Rectangle {
                         x: 12
                         width: settingsView.isCompact ? 44 : (aboutNavBtn.width - 24)
-                        height: 44
-                        radius: theme.scaledRadius(aboutMouse.pressed ? 14 : 22)
+                        height: navRail.itemHeight
+                        radius: theme.scaledRadius(aboutMouse.pressed ? 14 : height / 2)
                         Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                         color: (aboutNavBtn.isHovered && !aboutNavBtn.isCurrent) ? theme.hoverOverlay : "transparent"
                         Behavior on color { enabled: theme.animate && aboutNavBtn.isHovered && !aboutNavBtn.isCurrent; ColorAnimation { duration: theme.durationFast } }
@@ -560,15 +562,15 @@ Item {
                         id: aboutIconBox
                         x: 12
                         width: 44
-                        height: 44
+                        height: navRail.itemHeight
                         scale: aboutMouse.pressed ? 0.88 : (aboutNavBtn.isHovered ? 1.08 : 1.0)
                         Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
                         LoafIcon {
                             anchors.centerIn: parent
                             name: "bread"
-                            size: 20
-                            color: aboutNavBtn.isCurrent ? theme.primaryContainerFg : (aboutMouse.containsMouse ? theme.textMain : theme.textMuted)
+                            size: 24
+                            color: aboutNavBtn.isCurrent ? theme.secondaryContainerFg : (aboutMouse.containsMouse ? theme.textMain : theme.textMuted)
                             Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                         }
 
@@ -594,7 +596,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: !settingsView.isCompact
                         text: qsTr("About Loaf")
-                        color: aboutNavBtn.isCurrent ? theme.primaryContainerFg : (aboutMouse.containsMouse ? theme.textMain : theme.textMuted)
+                        color: aboutNavBtn.isCurrent ? theme.secondaryContainerFg : (aboutMouse.containsMouse ? theme.textMain : theme.textMuted)
                         font.pixelSize: theme.fs(14)
                         font.bold: aboutNavBtn.isCurrent
                         elide: Text.ElideRight

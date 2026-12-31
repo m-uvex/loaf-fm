@@ -13,6 +13,10 @@ Popup {
     property color surfaceColor: theme.submenuEffects ? theme.backdropSurface(theme.menuSurface) : theme.menuSurface
     property color borderColor: theme.outlineAlpha(theme.borderSubtle)
     property real surfaceRadius: theme.radiusL
+    // False where the content draws its own surfaces.
+    property bool drawSurface: true
+    // Distance from the popup's top edge to its first row.
+    property real rowInset: contentPadding
     // The filled shadow overlaps the surface and would darken a translucent backing.
     property bool castShadow: !theme.submenuEffects || theme.effectivePanelOpacity >= 1.0
 
@@ -56,12 +60,13 @@ Popup {
             anchors.topMargin: 3
             anchors.bottomMargin: -3
             radius: popup.surfaceRadius
-            visible: popup.castShadow
+            visible: popup.castShadow && popup.drawSurface
             color: theme.shadow
         }
         Rectangle {
             id: surfaceRect
             anchors.fill: parent
+            visible: popup.drawSurface
             radius: popup.surfaceRadius
             color: popup.surfaceColor
             border.color: popup.borderColor
@@ -194,7 +199,7 @@ Popup {
         }
         tx = Math.max(margin, Math.min(tx, Math.max(margin, winW - w - margin)));
 
-        var ty = p.y - popup.contentPadding;
+        var ty = p.y - popup.rowInset;
         if (ty + h > winH - margin) {
             ty = Math.max(margin, winH - h - margin);
         }

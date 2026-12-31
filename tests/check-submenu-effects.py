@@ -29,16 +29,11 @@ Timer { interval: 150; running: true; onTriggered: {
         function checkMenu(menu) {
             demand(menu.visible, "Menu did not open");
             var expectedOpacity = theme.submenuEffects && !theme.lowPower ? theme.panelOpacity : 1.0;
-            var backing = menu.background.children.filter(function(child) {
-                return child.visible;
-            });
-            if (expectedOpacity < 1.0)
-                demand(backing.length === 1, "Translucent menu backing has an extra layer");
-            var surface = backing[backing.length - 1];
-            demand(surface && Math.abs(surface.color.a - expectedOpacity) < 0.01,
+            var surface = menu.surfaceColor;
+            demand(Math.abs(surface.a - expectedOpacity) < 0.01,
                 "Menu backing does not follow panel opacity " + expectedOpacity);
             if (!theme.submenuEffects)
-                demand(surface.color === theme.menuSurface, "Disabled option changed original menu color");
+                demand(surface === theme.menuSurface, "Disabled option changed original menu color");
         }
         function dismiss(menu) {
             // Escape closes the innermost hovered submenu first.

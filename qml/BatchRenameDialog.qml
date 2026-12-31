@@ -91,35 +91,28 @@ LoafDialog {
         onSelected: function(v) { dlg.mode = v; }
     }
 
-    GridLayout {
+    ColumnLayout {
         visible: dlg.mode === 0
         Layout.fillWidth: true
-        columns: 2
-        Text { text: qsTr("Find"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
-        LoafTextField { Layout.fillWidth: true; text: dlg.findText; onTextChanged: dlg.findText = text; selectByMouse: true }
-        Text { text: qsTr("Replace with"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
-        LoafTextField { Layout.fillWidth: true; text: dlg.replaceText; onTextChanged: dlg.replaceText = text; selectByMouse: true }
-        Item { width: 1; height: 1 }
+        LoafTextField { label: qsTr("Find"); Layout.fillWidth: true; text: dlg.findText; onTextChanged: dlg.findText = text; selectByMouse: true }
+        LoafTextField { label: qsTr("Replace with"); Layout.fillWidth: true; text: dlg.replaceText; onTextChanged: dlg.replaceText = text; selectByMouse: true }
         RowLayout {
             LoafCheckBox { text: qsTr("Regular expression"); checked: dlg.useRegex; onToggled: dlg.useRegex = checked }
             LoafCheckBox { text: qsTr("Match case"); checked: dlg.matchCase; onToggled: dlg.matchCase = checked }
         }
     }
 
-    GridLayout {
+    ColumnLayout {
         visible: dlg.mode === 1
         Layout.fillWidth: true
-        columns: 2
-        Text { text: qsTr("Pattern"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
-        LoafTextField { Layout.fillWidth: true; text: dlg.pattern; onTextChanged: dlg.pattern = text; selectByMouse: true }
-        Text { text: qsTr("Start at"); color: theme.textMuted; font.pixelSize: theme.fs(12) }
+        LoafTextField { label: qsTr("Pattern"); Layout.fillWidth: true; text: dlg.pattern; onTextChanged: dlg.pattern = text; selectByMouse: true }
         LoafTextField {
+            label: qsTr("Start at")
             Layout.preferredWidth: 120
             text: String(dlg.startNumber)
             validator: IntValidator { bottom: 0; top: 999999 }
             onTextChanged: if (acceptableInput) dlg.startNumber = parseInt(text)
         }
-        Item { width: 1; height: 1 }
         Text {
             text: qsTr("### = number, [name] = original name, [ext] = extension")
             color: theme.textMuted
