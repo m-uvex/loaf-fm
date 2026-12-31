@@ -841,7 +841,16 @@ fn udisks_call(object: &str, method: &str, args: &[String]) -> Result<String, St
     }
 }
 
-fn format_options(label: &str, erase: bool, update_partition_type: bool) -> String {
+fn supports_take_ownership(filesystem: &str) -> bool {
+    matches!(filesystem, "ext4" | "btrfs" | "xfs" | "f2fs")
+}
+
+fn format_options(
+    label: &str,
+    erase: bool,
+    update_partition_type: bool,
+    take_ownership: bool,
+) -> String {
     let mut items = Vec::new();
     if !label.is_empty() {
         items.push(format!("'label': <{}>", gvariant_string(label)));
@@ -852,7 +861,9 @@ fn format_options(label: &str, erase: bool, update_partition_type: bool) -> Stri
     if update_partition_type {
         items.push("'update-partition-type': <true>".to_string());
     }
-    items.push("'take-ownership': <true>".to_string());
+    if take_ownership {
+        items.push("'take-ownership': <true>".to_string());
+    }
     format!("{{{}}}", items.join(", "))
 }
 
@@ -961,7 +972,7 @@ fn format_partition(
         "org.freedesktop.UDisks2.Block.Format",
         &[
             gvariant_string(filesystem),
-            format_options(label, erase, true),
+            format_options(label, erase, true, supports_take_ownership(filesystem)),
         ],
     )
     .map(|_| ())
@@ -978,7 +989,10 @@ fn format_disk(
     udisks_call(
         &udisks_object(disk),
         "org.freedesktop.UDisks2.Block.Format",
-        &[gvariant_string(table), format_options("", erase, false)],
+        &[
+            gvariant_string(table),
+            format_options("", erase, false, false),
+        ],
     )?;
     let partition_name = if label.is_empty() {
         "Loaf".to_string()
@@ -998,7 +1012,7 @@ fn format_disk(
         gvariant_string(&partition_name),
         "{}".to_string(),
         gvariant_string(filesystem),
-        format_options(label, false, false),
+        format_options(label, false, false, supports_take_ownership(filesystem)),
     ];
     udisks_call(
         &udisks_object(disk),
@@ -1547,15 +1561,20 @@ mod tests {
 
     #[test]
     fn format_options_are_valid_gvariant() {
-        let options = format_options("my 'drive'\\x", false, true);
+        let options = format_options("my 'drive'\\x", false, true, true);
         assert!(options.starts_with('{') && options.ends_with('}'));
         assert!(options.contains("'label': <'my \\'drive\\'\\\\x'>"));
         assert!(options.contains("'update-partition-type': <true>"));
         assert!(options.contains("'take-ownership': <true>"));
         assert!(!options.contains("'erase'"));
-        let options = format_options("", true, false);
+        let options = format_options("", true, false, false);
         assert!(options.contains("'erase': <'zero'>"));
         assert!(!options.contains("'label'"));
+        assert!(!options.contains("'take-ownership'"));
+        assert!(supports_take_ownership("ext4"));
+        assert!(!supports_take_ownership("vfat"));
+        assert!(!supports_take_ownership("exfat"));
+        assert!(!supports_take_ownership("ntfs"));
     }
 
     #[test]
