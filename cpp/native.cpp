@@ -338,9 +338,11 @@ LoafNative::LoafNative(QObject *parent)
 {
     watchPowerProfile(0);
     captureInitialAppFont();
-    QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.kmtpd5"),
-        QStringLiteral("/modules/kmtpd"), QStringLiteral("org.kde.kmtp.Daemon"),
-        QStringLiteral("devicesChanged"), this, SLOT(notifyMtpDevicesChanged()));
+    for (const char *service : {"org.kde.kmtpd5", "org.kde.kiod6", "org.kde.kiod5"}) {
+        QDBusConnection::sessionBus().connect(QString::fromLatin1(service),
+            QStringLiteral("/modules/kmtpd"), QStringLiteral("org.kde.kmtp.Daemon"),
+            QStringLiteral("devicesChanged"), this, SLOT(notifyMtpDevicesChanged()));
+    }
     if (QClipboard *cb = QGuiApplication::clipboard()) {
         // Parse once per change: reading another app's clipboard can block,
         // so menus must never do it synchronously.
@@ -1595,12 +1597,25 @@ void set_application_identity(rust::Str version, rust::Str window_class)
     QGuiApplication::setDesktopFileName(windowClass);
 }
 
+static QString kmtpServiceName()
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (QDBusConnectionInterface *iface = bus.interface()) {
+        for (const char *candidate : {"org.kde.kmtpd5", "org.kde.kiod6", "org.kde.kiod5"}) {
+            const QString name = QString::fromLatin1(candidate);
+            if (iface->isServiceRegistered(name))
+                return name;
+        }
+    }
+    return QStringLiteral("org.kde.kmtpd5");
+}
+
 // Explicit messages avoid QDBusInterface's synchronous introspection before its
 // timeout is set. These helpers run on Rust workers, never the GUI thread.
 static QDBusMessage mtpCall(const QString &path, const QString &interface,
                            const QString &method, const QVariantList &arguments = {})
 {
-    auto message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.kmtpd5"), path, interface, method);
+    auto message = QDBusMessage::createMethodCall(kmtpServiceName(), path, interface, method);
     message.setArguments(arguments);
     return QDBusConnection::sessionBus().call(message, QDBus::Block, 1500);
 }
@@ -1772,7 +1787,7 @@ rust::String list_mtp_directory(rust::Str url)
     }
 
     // Large folders are slow over MTP, hence the 30 s timeout.
-    auto callMsg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.kmtpd5"),
+    auto callMsg = QDBusMessage::createMethodCall(kmtpServiceName(),
         targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"), QStringLiteral("getFilesAndFolders"));
     callMsg.setArguments({subPath});
     QDBusMessage callReply = QDBusConnection::sessionBus().call(callMsg, QDBus::Block, 30000);
@@ -1975,8 +1990,10 @@ rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argum
         subPath += decodedSeg;
     }
 
+    const QString kmtpService = kmtpServiceName();
+
     if (actionStr == QStringLiteral("stat")) {
-        auto msg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.kmtpd5"),
+        auto msg = QDBusMessage::createMethodCall(kmtpService,
             targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"), QStringLiteral("getFileMetadata"));
         msg.setArguments({subPath});
         QDBusMessage reply = QDBusConnection::sessionBus().call(msg, QDBus::Block, 30000);
@@ -2024,7 +2041,7 @@ rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argum
         }
         targetPath += argStr;
 
-        auto msg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.kmtpd5"),
+        auto msg = QDBusMessage::createMethodCall(kmtpService,
             targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"), QStringLiteral("createFolder"));
         msg.setArguments({targetPath});
         QDBusMessage reply = QDBusConnection::sessionBus().call(msg, QDBus::Block, 30000);
@@ -2063,7 +2080,7 @@ rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argum
         const QJsonObject targetState = QJsonDocument::fromJson(QByteArray(targetReply.data(), static_cast<qsizetype>(targetReply.size()))).object();
         if (targetState.contains(QStringLiteral("error")) || targetState.value(QStringLiteral("exists")).toBool())
             return mtpError(Mtp::tr("Rename target already exists or could not be checked"));
-        auto msg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.kmtpd5"),
+        auto msg = QDBusMessage::createMethodCall(kmtpService,
             targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"), QStringLiteral("setFileName"));
         msg.setArguments({subPath, argStr});
         QDBusMessage reply = QDBusConnection::sessionBus().call(msg, QDBus::Block, 30000);
@@ -2084,7 +2101,7 @@ rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argum
             const QJsonObject err{{QStringLiteral("error"), Mtp::tr("Cannot delete storage root")}};
             return toRust(QString::fromUtf8(QJsonDocument(err).toJson(QJsonDocument::Compact)));
         }
-        auto msg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.kmtpd5"),
+        auto msg = QDBusMessage::createMethodCall(kmtpService,
             targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"), QStringLiteral("deleteObject"));
         msg.setArguments({subPath});
         QDBusMessage reply = QDBusConnection::sessionBus().call(msg, QDBus::Block, 30000);
@@ -2118,10 +2135,10 @@ rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argum
         }
 
         MtpTransferReceiver receiver;
-        bool conn1 = QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.kmtpd5"),
+        bool conn1 = QDBusConnection::sessionBus().connect(kmtpService,
             targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"),
             QStringLiteral("copyFinished"), &receiver, SLOT(onCopyFinished(int)));
-        bool conn2 = QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.kmtpd5"),
+        bool conn2 = QDBusConnection::sessionBus().connect(kmtpService,
             targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"),
             QStringLiteral("copyProgress"), &receiver, SLOT(onCopyProgress(quint64,quint64)));
 
@@ -2133,17 +2150,17 @@ rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argum
         }
 
         QDBusUnixFileDescriptor dbusFd(rawFd);
-        auto msg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.kmtpd5"),
+        auto msg = QDBusMessage::createMethodCall(kmtpService,
             targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"), QStringLiteral("getFileToFileDescriptor"));
         msg.setArguments({QVariant::fromValue(dbusFd), subPath});
 
         QDBusMessage reply = QDBusConnection::sessionBus().call(msg, QDBus::Block, 30000);
         if (reply.type() != QDBusMessage::ReplyMessage) {
-            QDBusConnection::sessionBus().disconnect(QStringLiteral("org.kde.kmtpd5"),
+            QDBusConnection::sessionBus().disconnect(kmtpService,
                 targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"),
                 QStringLiteral("copyFinished"), &receiver, SLOT(onCopyFinished(int)));
             if (conn2) {
-                QDBusConnection::sessionBus().disconnect(QStringLiteral("org.kde.kmtpd5"),
+                QDBusConnection::sessionBus().disconnect(kmtpService,
                     targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"),
                     QStringLiteral("copyProgress"), &receiver, SLOT(onCopyProgress(quint64,quint64)));
             }
@@ -2155,11 +2172,11 @@ rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argum
 
         const int ret = reply.arguments().value(0).toInt();
         if (ret != 0) {
-            QDBusConnection::sessionBus().disconnect(QStringLiteral("org.kde.kmtpd5"),
+            QDBusConnection::sessionBus().disconnect(kmtpService,
                 targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"),
                 QStringLiteral("copyFinished"), &receiver, SLOT(onCopyFinished(int)));
             if (conn2) {
-                QDBusConnection::sessionBus().disconnect(QStringLiteral("org.kde.kmtpd5"),
+                QDBusConnection::sessionBus().disconnect(kmtpService,
                     targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"),
                     QStringLiteral("copyProgress"), &receiver, SLOT(onCopyProgress(quint64,quint64)));
             }
@@ -2185,11 +2202,11 @@ rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argum
             loop.exec();
         }
 
-        QDBusConnection::sessionBus().disconnect(QStringLiteral("org.kde.kmtpd5"),
+        QDBusConnection::sessionBus().disconnect(kmtpService,
             targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"),
             QStringLiteral("copyFinished"), &receiver, SLOT(onCopyFinished(int)));
         if (conn2) {
-            QDBusConnection::sessionBus().disconnect(QStringLiteral("org.kde.kmtpd5"),
+            QDBusConnection::sessionBus().disconnect(kmtpService,
                 targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"),
                 QStringLiteral("copyProgress"), &receiver, SLOT(onCopyProgress(quint64,quint64)));
         }
@@ -2236,10 +2253,10 @@ rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argum
         }
 
         MtpTransferReceiver receiver;
-        bool conn1 = QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.kmtpd5"),
+        bool conn1 = QDBusConnection::sessionBus().connect(kmtpService,
             targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"),
             QStringLiteral("copyFinished"), &receiver, SLOT(onCopyFinished(int)));
-        bool conn2 = QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.kmtpd5"),
+        bool conn2 = QDBusConnection::sessionBus().connect(kmtpService,
             targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"),
             QStringLiteral("copyProgress"), &receiver, SLOT(onCopyProgress(quint64,quint64)));
 
@@ -2250,17 +2267,17 @@ rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argum
         }
 
         QDBusUnixFileDescriptor dbusFd(rawFd);
-        auto msg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.kmtpd5"),
+        auto msg = QDBusMessage::createMethodCall(kmtpService,
             targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"), QStringLiteral("sendFileFromFileDescriptor"));
         msg.setArguments({QVariant::fromValue(dbusFd), subPath});
 
         QDBusMessage reply = QDBusConnection::sessionBus().call(msg, QDBus::Block, 30000);
         if (reply.type() != QDBusMessage::ReplyMessage) {
-            QDBusConnection::sessionBus().disconnect(QStringLiteral("org.kde.kmtpd5"),
+            QDBusConnection::sessionBus().disconnect(kmtpService,
                 targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"),
                 QStringLiteral("copyFinished"), &receiver, SLOT(onCopyFinished(int)));
             if (conn2) {
-                QDBusConnection::sessionBus().disconnect(QStringLiteral("org.kde.kmtpd5"),
+                QDBusConnection::sessionBus().disconnect(kmtpService,
                     targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"),
                     QStringLiteral("copyProgress"), &receiver, SLOT(onCopyProgress(quint64,quint64)));
             }
@@ -2271,11 +2288,11 @@ rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argum
 
         const int ret = reply.arguments().value(0).toInt();
         if (ret != 0) {
-            QDBusConnection::sessionBus().disconnect(QStringLiteral("org.kde.kmtpd5"),
+            QDBusConnection::sessionBus().disconnect(kmtpService,
                 targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"),
                 QStringLiteral("copyFinished"), &receiver, SLOT(onCopyFinished(int)));
             if (conn2) {
-                QDBusConnection::sessionBus().disconnect(QStringLiteral("org.kde.kmtpd5"),
+                QDBusConnection::sessionBus().disconnect(kmtpService,
                     targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"),
                     QStringLiteral("copyProgress"), &receiver, SLOT(onCopyProgress(quint64,quint64)));
             }
@@ -2300,11 +2317,11 @@ rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argum
             loop.exec();
         }
 
-        QDBusConnection::sessionBus().disconnect(QStringLiteral("org.kde.kmtpd5"),
+        QDBusConnection::sessionBus().disconnect(kmtpService,
             targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"),
             QStringLiteral("copyFinished"), &receiver, SLOT(onCopyFinished(int)));
         if (conn2) {
-            QDBusConnection::sessionBus().disconnect(QStringLiteral("org.kde.kmtpd5"),
+            QDBusConnection::sessionBus().disconnect(kmtpService,
                 targetStoragePath.path(), QStringLiteral("org.kde.kmtp.Storage"),
                 QStringLiteral("copyProgress"), &receiver, SLOT(onCopyProgress(quint64,quint64)));
         }

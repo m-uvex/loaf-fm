@@ -3167,7 +3167,7 @@ Item {
                                 required property string modelData
                                 readonly property var colDef: pane.findColumnDef(modelData)
                                 visible: pane.width >= 520 && colDef !== null
-                                Layout.preferredWidth: colDef ? pane.colWidth(modelData.key) : 100
+                                Layout.preferredWidth: colDef ? pane.colWidth(modelData) : 100
                                 Layout.minimumWidth: 56
                                 text: {
                                     var _rev = paneEngine.meta_revision;

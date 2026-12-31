@@ -448,10 +448,15 @@ fn ws_discovery(found: &mut BTreeMap<String, Discovered>) {
 
 fn parse_gio_network(out: &str, found: &mut BTreeMap<String, Discovered>) {
     for line in out.lines() {
-        let uri = line.trim();
+        let trimmed = line.trim();
+        let uri = trimmed
+            .split_whitespace()
+            .find_map(|tok| tok.strip_prefix("standard::target-uri="))
+            .unwrap_or(trimmed);
         let Some(rest) = uri.strip_prefix("smb://") else {
             continue;
         };
+        let rest = rest.split_once('@').map(|(_, host)| host).unwrap_or(rest);
         let server = rest.split('/').next().unwrap_or("").trim();
         if server.is_empty() {
             continue;
@@ -517,7 +522,11 @@ fn discover_inner() -> Vec<Discovered> {
 
     // GVfs' network neighbourhood is a useful fallback on desktops without
     // Avahi or Samba's command-line tools installed.
-    if let Some(out) = run_timed("gio", &["list", "network:///"], 4) {
+    if let Some(out) = run_timed(
+        "gio",
+        &["list", "--attributes=standard::target-uri", "network:///"],
+        4,
+    ) {
         parse_gio_network(&out, &mut found);
     }
 
@@ -787,5 +796,17 @@ Disk|MEDIA|Duplicate
     fn ignores_unrelated_tags_with_the_same_prefix() {
         let xml = "<d:XAddrsFoo>nope</d:XAddrsFoo><d:XAddrs>http://10.0.0.2:1/x</d:XAddrs>";
         assert_eq!(tag_text(xml, "d:XAddrs"), Some("http://10.0.0.2:1/x"));
+    }
+
+    #[test]
+    fn parses_gio_network_target_uri_attributes() {
+        let out = "\
+smb-server-NAS.local\t0\t(shortcut)\tstandard::target-uri=smb://nas.local/
+smb://192.168.1.9/media
+";
+        let mut found = BTreeMap::new();
+        parse_gio_network(out, &mut found);
+        assert!(found.values().any(|d| d.server == "nas.local"));
+        assert!(found.values().any(|d| d.server == "192.168.1.9"));
     }
 }

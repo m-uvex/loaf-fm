@@ -469,6 +469,25 @@ pub(crate) struct SmbMountEntry {
     pub(crate) port: Option<u16>,
 }
 
+fn decode_percent(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = |c: u8| (c as char).to_digit(16);
+            if let (Some(h), Some(l)) = (hex(bytes[i + 1]), hex(bytes[i + 2])) {
+                out.push((h * 16 + l) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 pub(crate) fn parse_smb_mount_entry(name: &str) -> Option<SmbMountEntry> {
     let rest = name.strip_prefix("smb-share:")?;
     let mut server = String::new();
@@ -481,10 +500,10 @@ pub(crate) fn parse_smb_mount_entry(name: &str) -> Option<SmbMountEntry> {
             continue;
         };
         match key {
-            "server" => server = value.to_string(),
-            "share" => share = value.to_string(),
-            "user" => user = value.to_string(),
-            "domain" => domain = value.to_string(),
+            "server" => server = decode_percent(value),
+            "share" => share = decode_percent(value),
+            "user" => user = decode_percent(value),
+            "domain" => domain = decode_percent(value),
             "port" => port = value.parse::<u16>().ok(),
             _ => {}
         }
@@ -1184,5 +1203,15 @@ mod tests {
             Some("nas.local")
         );
         assert_eq!(friendly_gvfs_mount_name("unrelated-dir"), None);
+    }
+
+    #[test]
+    fn parse_smb_mount_entry_decodes_percent_escapes() {
+        let entry =
+            parse_smb_mount_entry("smb-share:server=nas.local,share=My%20Share,user=alice%20b")
+                .unwrap();
+        assert_eq!(entry.server, "nas.local");
+        assert_eq!(entry.share, "My Share");
+        assert_eq!(entry.user, "alice b");
     }
 }
