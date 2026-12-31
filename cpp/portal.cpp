@@ -353,12 +353,45 @@ std::optional<PortalService::PendingRequest> PortalService::takePending(const QS
     return taken;
 }
 
+constexpr int kMaxPendingPortalRequests = 64;
+
+bool isValidPortalHandle(const QString &handle)
+{
+    static const QString kPrefix = QStringLiteral("/org/freedesktop/portal/desktop/request/");
+    if (!handle.startsWith(kPrefix) || handle.size() <= kPrefix.size() || handle.size() > 256)
+        return false;
+    const QString rest = handle.mid(kPrefix.size());
+    const QStringList segments = rest.split(QLatin1Char('/'));
+    for (const QString &seg : segments) {
+        if (seg.isEmpty())
+            return false;
+        for (const QChar ch : seg) {
+            const ushort u = ch.unicode();
+            const bool ok = (u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z')
+                || (u >= '0' && u <= '9') || u == '_';
+            if (!ok)
+                return false;
+        }
+    }
+    return true;
+}
+
 void PortalService::start(const QString &kind, const QDBusObjectPath &handle, const QString &appId,
                           const QString &parentWindow, const QString &title, const QVariantMap &options,
                           const QDBusMessage &message)
 {
     message.setDelayedReply(true);
     const QString handlePath = handle.path();
+    if (!isValidPortalHandle(handlePath)) {
+        qWarning("loaf: rejecting invalid portal request handle: %s", qPrintable(handlePath));
+        sendReply(message, 2, QVariantMap());
+        return;
+    }
+    if (m_pending.size() >= kMaxPendingPortalRequests) {
+        qWarning("loaf: rejecting portal request: too many pending requests");
+        sendReply(message, 2, QVariantMap());
+        return;
+    }
     if (m_pending.contains(handlePath)) {
         qWarning("loaf: rejecting duplicate portal request handle: %s", qPrintable(handlePath));
         sendReply(message, 2, QVariantMap());
@@ -421,7 +454,7 @@ void PortalService::closeRequest(const QString &handle)
 
 void PortalService::finishRequest(const QString &handle, QObject *requestObject, bool dismissed)
 {
-    QDBusConnection::sessionBus().unregisterObject(handle, QDBusConnection::UnregisterTree);
+    QDBusConnection::sessionBus().unregisterObject(handle, QDBusConnection::UnregisterNode);
     if (requestObject)
         requestObject->deleteLater();
     if (dismissed)
