@@ -4938,7 +4938,7 @@ ApplicationWindow {
                 pane.pendingSelect = [target];
             } });
         if (!inArchive) {
-            if (!item.is_dir && single && kind === "dir" && /\.(iso|img|raw|bin)$/i.test(item.name || "")) {
+            if (!item.is_dir && single && kind === "dir" && /\.(iso|img|raw|wic|hddimg|bin)(\.(gz|xz|zst|bz2))?$/i.test(item.name || "")) {
                 m.push({
                     text: qsTr("Flash to USB…"),
                     itemKey: "flash",

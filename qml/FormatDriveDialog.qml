@@ -14,11 +14,18 @@ LoafDialog {
     property string table: "gpt"
     property bool wholeDisk: false
     property bool customSize: false
+    property bool encryptVolume: false
+    property bool autoRemount: true
 
     readonly property string device: drive && drive.device ? drive.device : ""
     readonly property string disk: drive && drive.disk ? drive.disk : ""
+    readonly property string cryptDevice: drive && drive.crypt_device ? drive.crypt_device : ""
     readonly property bool hasPartition: device.length > 0 && disk.length > 0 && device !== disk
-    readonly property string targetDevice: wholeDisk ? (disk || device) : device
+    readonly property string targetDevice: wholeDisk ? (disk || device) : (cryptDevice || device)
+    readonly property bool passphraseMismatch: encryptVolume && encryptConfirmField.text.length > 0
+        && encryptConfirmField.text !== encryptPassField.text
+    readonly property bool passphraseValid: !encryptVolume
+        || (encryptPassField.text.length > 0 && encryptPassField.text === encryptConfirmField.text)
     readonly property real targetBytes: wholeDisk
         ? Number(drive && drive.disk_size_bytes) || 0
         : Number(drive && drive.total_bytes) || 0
@@ -68,6 +75,10 @@ LoafDialog {
         sizeField.text = "";
         table = "gpt";
         labelField.text = "";
+        encryptVolume = false;
+        encryptPassField.text = "";
+        encryptConfirmField.text = "";
+        autoRemount = true;
         eraseCheck.checked = false;
         confirmCheck.checked = false;
 
@@ -281,6 +292,56 @@ LoafDialog {
     }
 
     LoafCheckBox {
+        id: encryptCheck
+        Layout.fillWidth: true
+        text: qsTr("Encrypt with password (LUKS2)")
+        checked: dlg.encryptVolume
+        onToggled: {
+            dlg.encryptVolume = checked;
+            if (!checked) {
+                encryptPassField.text = "";
+                encryptConfirmField.text = "";
+            }
+            confirmCheck.checked = false;
+        }
+    }
+
+    ColumnLayout {
+        visible: dlg.encryptVolume
+        Layout.fillWidth: true
+        spacing: 6
+
+        LoafTextField {
+            id: encryptPassField
+            Layout.fillWidth: true
+            echoMode: TextInput.Password
+            placeholderText: qsTr("Encryption passphrase")
+        }
+
+        LoafTextField {
+            id: encryptConfirmField
+            Layout.fillWidth: true
+            echoMode: TextInput.Password
+            placeholderText: qsTr("Confirm passphrase")
+        }
+
+        Text {
+            visible: dlg.passphraseMismatch
+            text: qsTr("The passphrases don't match")
+            color: theme.danger
+            font.pixelSize: theme.fs(11)
+        }
+    }
+
+    LoafCheckBox {
+        id: autoRemountCheck
+        Layout.fillWidth: true
+        text: qsTr("Mount drive after formatting")
+        checked: dlg.autoRemount
+        onToggled: dlg.autoRemount = checked
+    }
+
+    LoafCheckBox {
         id: eraseCheck
         Layout.fillWidth: true
         text: qsTr("Overwrite the drive with zeros first (slower)")
@@ -301,7 +362,7 @@ LoafDialog {
             icon: "eraser"
             variant: "danger"
             enabled: dlg.filesystems.length > 0 && dlg.filesystem.length > 0
-                && confirmCheck.checked && !core.busy
+                && dlg.passphraseValid && confirmCheck.checked && !core.busy
                 && (!dlg.wholeDisk || !dlg.customSize || Number(sizeField.text.replace(",", ".")) > 0)
             onClicked: {
                 if (!dlg.drive || !dlg.targetDevice)
@@ -312,8 +373,12 @@ LoafDialog {
                     if (isFinite(gib) && gib > 0)
                         sizeBytes = Math.floor(gib * 1024 * 1024 * 1024);
                 }
-                core.format_drive(dlg.device, dlg.disk, dlg.wholeDisk, dlg.filesystem,
-                                  labelField.text, dlg.table, eraseCheck.checked, sizeBytes);
+                var passphrase = dlg.encryptVolume ? encryptPassField.text : "";
+                encryptPassField.text = "";
+                encryptConfirmField.text = "";
+                core.format_drive(dlg.device, dlg.disk, dlg.cryptDevice, dlg.wholeDisk,
+                                  dlg.filesystem, labelField.text, dlg.table, eraseCheck.checked,
+                                  sizeBytes, passphrase, dlg.autoRemount);
                 dlg.close();
             }
         }
