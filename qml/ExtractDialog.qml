@@ -30,7 +30,7 @@ LoafDialog {
         pwField.text = "";
         var showHidden = typeof window !== "undefined" && window && window.activePane && window.activePane.engine
             ? !!window.activePane.engine.show_hidden : false;
-        tree.folders.initialize(core.user_dir("HOME"), core.drives_json || "[]", showHidden);
+        tree.folders.initialize(core.user_dir("HOME"), core.drives_json || "[]", showHidden, false);
         revalidate(true);
         open();
     }

@@ -4903,6 +4903,8 @@ ApplicationWindow {
             if (!item.is_dir) m.push({ itemKey: "quick_look", shortcutId: "quickLook", text: qsTr("Quick Look"), icon: "eye", action: function() { window.previewItem(item.path); } });
             m.push({ itemKey: "copy", text: qsTr("Copy"), icon: "copy", submenu: copySubmenu(paths, function() { window.copySelection(false); }) });
             if (!pane.engine.read_only) {
+                if (paths.length > 0 && core.is_adb_url(paths[0]))
+                    m.push({ itemKey: "compress", text: qsTr("Compress"), icon: "file-archive", submenu: compressSubmenu(paths) });
                 m.push({ itemKey: "cut", shortcutId: "cut", text: qsTr("Cut"), icon: "scissors", action: function() { window.copySelection(true); } });
                 if (single) m.push({ itemKey: "rename", shortcutId: "rename", text: qsTr("Rename…"), icon: "pencil-simple", action: function() { pane.startRename(); } });
                 m.push({ itemKey: "delete", shortcutId: "trash", text: qsTr("Delete Permanently"), icon: "trash", danger: true, action: function() { window.deleteSelection(); } });

@@ -678,6 +678,8 @@ pub mod qobject {
         ) -> QString;
         #[qinvokable]
         fn is_archive_file(self: &LoafCore, path: &QString) -> bool;
+        #[qinvokable]
+        fn is_adb_url(self: &LoafCore, path: &QString) -> bool;
         /// True when the file can be executed directly (exec bit set).
         #[qinvokable]
         fn is_runnable(self: &LoafCore, path: &QString) -> bool;
@@ -4834,6 +4836,9 @@ impl qobject::LoafCore {
     pub fn is_archive_file(&self, path: &QString) -> bool {
         archive::is_archive(Path::new(&path.to_string()))
     }
+    pub fn is_adb_url(&self, path: &QString) -> bool {
+        crate::adb::is_adb_url(&path.to_string())
+    }
 
     /// True when the file itself can be executed (any execute bit set on a
     /// regular file; symlinks follow their target). Drives the context-menu
@@ -5242,6 +5247,37 @@ impl qobject::LoafCore {
         paths_json: &QString,
         include_advanced: bool,
     ) -> QString {
+        let raw_paths =
+            serde_json::from_str::<Vec<String>>(&paths_json.to_string()).unwrap_or_default();
+        if raw_paths.iter().any(|p| crate::adb::is_adb_url(p)) {
+            let locs: Vec<crate::mtp::Location> = raw_paths
+                .iter()
+                .filter_map(|p| crate::adb::parse_adb_location(p).map(|(_, loc)| loc))
+                .filter(|loc| !loc.is_root() && crate::adb::remote_path(loc).is_some())
+                .collect();
+            let valid = !locs.is_empty() && locs.len() == raw_paths.len();
+            let first = locs.first();
+            let parent = first.and_then(|l| l.parent());
+            let first_name = first.map(|l| l.title()).unwrap_or_default();
+            let default_name = if locs.len() == 1 {
+                first_name.clone()
+            } else {
+                "Archive".into()
+            };
+            return q(&serde_json::json!({
+                "valid": valid,
+                "isAdb": true,
+                "defaultName": default_name,
+                "defaultDestDir": parent.as_ref().map(|p| p.url()).unwrap_or_default(),
+                "defaultFormat": "tar.gz",
+                "itemCount": locs.len(),
+                "firstName": first_name,
+                "parentName": parent.as_ref().map(|p| p.title()).unwrap_or_default(),
+                "supportsEncryption": true,
+                "formats": archive::compress_format_options(include_advanced),
+            })
+            .to_string());
+        }
         let items = parse_paths(paths_json);
         let parent = items
             .first()
@@ -5263,6 +5299,8 @@ impl qobject::LoafCore {
             _ => "Archive".into(),
         };
         q(&serde_json::json!({
+            "valid": !items.is_empty(),
+            "isAdb": false,
             "defaultName": default_name,
             "defaultDestDir": parent.to_string_lossy(),
             "defaultFormat": "zip",
@@ -5282,7 +5320,81 @@ impl qobject::LoafCore {
         format: &QString,
         is_compress: bool,
     ) -> QString {
-        let check = archive::check_destination_dir(&dest_dir.to_string());
+        let dest_str = dest_dir.to_string();
+        let trimmed = dest_str.trim();
+        if is_compress && crate::adb::is_adb_url(trimmed) {
+            let Some((_, loc)) = crate::adb::parse_adb_location(trimmed) else {
+                return q(&serde_json::json!({
+                    "ok": false,
+                    "error": "Invalid ADB destination folder",
+                    "resolvedDir": "",
+                    "resolvedPath": "",
+                    "pickerStartDir": "",
+                    "willCreateDir": false,
+                    "renamed": false,
+                })
+                .to_string());
+            };
+            let canonical = loc.url();
+            if loc.is_root() || crate::adb::remote_path(&loc).is_none() {
+                return q(&serde_json::json!({
+                    "ok": false,
+                    "error": "Choose a folder inside device storage",
+                    "resolvedDir": "",
+                    "resolvedPath": "",
+                    "pickerStartDir": canonical,
+                    "willCreateDir": false,
+                    "renamed": false,
+                })
+                .to_string());
+            }
+            let fmt = format.to_string();
+            if !matches!(fmt.as_str(), "tar" | "tar.gz") {
+                if let Err(err) = archive::check_format_tool(&fmt) {
+                    return q(&serde_json::json!({
+                        "ok": false,
+                        "error": err,
+                        "resolvedDir": canonical,
+                        "resolvedPath": "",
+                        "pickerStartDir": canonical,
+                        "willCreateDir": false,
+                        "renamed": false,
+                    })
+                    .to_string());
+                }
+            }
+            let normalized =
+                match archive::normalize_archive_filename(&archive_name.to_string(), &fmt) {
+                    Ok(name) => name,
+                    Err(err) => {
+                        return q(&serde_json::json!({
+                            "ok": false,
+                            "error": err,
+                            "resolvedDir": canonical,
+                            "resolvedPath": "",
+                            "pickerStartDir": canonical,
+                            "willCreateDir": false,
+                            "renamed": false,
+                        })
+                        .to_string());
+                    }
+                };
+            let resolved_path = loc
+                .child(&normalized)
+                .map(|c| c.url())
+                .unwrap_or_else(|| format!("{canonical}/{normalized}"));
+            return q(&serde_json::json!({
+                "ok": true,
+                "error": "",
+                "resolvedDir": canonical,
+                "resolvedPath": resolved_path,
+                "pickerStartDir": canonical,
+                "willCreateDir": false,
+                "renamed": false,
+            })
+            .to_string());
+        }
+        let check = archive::check_destination_dir(trimmed);
         if !check.ok {
             return q(&serde_json::json!({
                 "ok": false,
@@ -5361,6 +5473,32 @@ impl qobject::LoafCore {
         format: &QString,
         password: &QString,
     ) {
+        let raw_paths =
+            serde_json::from_str::<Vec<String>>(&paths_json.to_string()).unwrap_or_default();
+        if raw_paths.iter().any(|p| crate::adb::is_adb_url(p)) {
+            let Some((_, first)) = raw_paths
+                .first()
+                .and_then(|p| crate::adb::parse_adb_location(p))
+            else {
+                return;
+            };
+            let Some(parent) = first.parent() else {
+                return;
+            };
+            let base = if raw_paths.len() == 1 {
+                first.title()
+            } else {
+                "Archive".into()
+            };
+            return self.compress_to(
+                paths_json,
+                &q(&parent.url()),
+                &q(&base),
+                format,
+                password,
+                false,
+            );
+        }
         let items = parse_paths(paths_json);
         if items.is_empty() {
             return;
@@ -5401,6 +5539,97 @@ impl qobject::LoafCore {
         password: &QString,
         open_after: bool,
     ) {
+        let raw_paths =
+            serde_json::from_str::<Vec<String>>(&paths_json.to_string()).unwrap_or_default();
+        let dest_str = dest_dir.to_string();
+        let dest_trimmed = dest_str.trim();
+        let has_adb_source = raw_paths.iter().any(|p| crate::adb::is_adb_url(p));
+        let is_remote_dest = crate::adb::is_adb_url(dest_trimmed);
+        if has_adb_source {
+            let sources: Vec<crate::mtp::Location> = raw_paths
+                .iter()
+                .filter_map(|p| crate::adb::parse_adb_location(p).map(|(_, loc)| loc))
+                .filter(|loc| !loc.is_root() && crate::adb::remote_path(loc).is_some())
+                .collect();
+            if sources.is_empty() || sources.len() != raw_paths.len() {
+                self.as_mut()
+                    .notify(q("error"), q("Invalid ADB source items"));
+                return;
+            }
+            let fmt = format.to_string();
+            let pass = password.to_string();
+            let normalized =
+                match archive::normalize_archive_filename(&archive_name.to_string(), &fmt) {
+                    Ok(n) => n,
+                    Err(e) => {
+                        self.as_mut().notify(q("error"), q(&e));
+                        return;
+                    }
+                };
+            let (remote_dest_dir, local_dest_dir) = if is_remote_dest {
+                let Some((_, loc)) = crate::adb::parse_adb_location(dest_trimmed) else {
+                    self.as_mut()
+                        .notify(q("error"), q("Invalid ADB destination folder"));
+                    return;
+                };
+                if loc.is_root() || crate::adb::remote_path(&loc).is_none() {
+                    self.as_mut()
+                        .notify(q("error"), q("Choose a folder inside device storage"));
+                    return;
+                }
+                (Some(loc), None)
+            } else {
+                let check = archive::check_destination_dir(dest_trimmed);
+                if !check.ok {
+                    self.as_mut().notify(q("error"), q(&check.error));
+                    return;
+                }
+                (None, Some(check.resolved_dir))
+            };
+            let title = Message::key(MessageKey::OpCompressing)
+                .text(normalized.clone())
+                .to_string();
+            let req = crate::adb::AdbCompressRequest {
+                sources,
+                remote_dest_dir,
+                local_dest_dir,
+                file_name: normalized,
+                format: fmt,
+                password: pass,
+            };
+            self.spawn_op("compress", title, move |op| {
+                op.total.store(100, Ordering::Relaxed);
+                let res = crate::adb::compress(req, op);
+                if res.ok {
+                    let display = crate::adb::parse_adb_location(&res.created_path)
+                        .map(|(_, loc)| loc.title())
+                        .unwrap_or_else(|| file_name(Path::new(&res.created_path)));
+                    let mut o = Outcome::ok(
+                        Message::key(MessageKey::OutcomeCreatedArchive)
+                            .text(display)
+                            .to_string(),
+                    );
+                    let mut payload = serde_json::json!({
+                        "created": [res.created_path],
+                        "mtp": is_remote_dest,
+                    });
+                    if open_after && !res.dest_dir.is_empty() {
+                        payload["open_dir"] = serde_json::json!(res.dest_dir);
+                    }
+                    o.result = payload;
+                    o
+                } else if res.cancelled {
+                    Outcome::ok(Message::key(MessageKey::ArchiveErrorCancelled).to_string())
+                } else {
+                    Outcome::err(
+                        Message::key(MessageKey::OutcomeArchiveCreateFailed)
+                            .text(res.error)
+                            .to_string(),
+                    )
+                }
+            });
+            return;
+        }
         let items = parse_paths(paths_json);
         if items.is_empty() {
             return;

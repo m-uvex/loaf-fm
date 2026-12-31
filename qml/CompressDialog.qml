@@ -36,7 +36,7 @@ LoafDialog {
         openDestination = false;
         var showHidden = typeof window !== "undefined" && window && window.activePane && window.activePane.engine
             ? !!window.activePane.engine.show_hidden : false;
-        tree.folders.initialize(core.user_dir("HOME"), core.drives_json || "[]", showHidden);
+        tree.folders.initialize(core.user_dir("HOME"), core.drives_json || "[]", showHidden, true);
         revalidate(true);
         open();
     }
@@ -112,7 +112,8 @@ LoafDialog {
             onTextEdited: root.revalidate(true)
             onAccepted: root.submit()
             Keys.onTabPressed: function (e) {
-                text = core.complete_path(text, true);
+                if (text.indexOf("mtp:") !== 0)
+                    text = core.complete_path(text, true);
                 root.revalidate(true);
                 e.accepted = true;
             }
