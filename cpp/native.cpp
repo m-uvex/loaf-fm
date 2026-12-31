@@ -8,8 +8,10 @@
 #include "m3shapes/morph.h"
 #include "m3shapes/shapes.h"
 
-#include <fcntl.h>
+#include <cerrno>
 #include <cmath>
+#include <cstring>
+#include <fcntl.h>
 #include <memory>
 #include <string_view>
 #include <unistd.h>
@@ -2522,6 +2524,152 @@ bool verify_m3shapes()
 void cancel_thumbnails_for_dir(rust::Str dir)
 {
     ThumbnailProvider::cancelDirectory(std::string_view(dir.data(), dir.size()));
+}
+
+namespace {
+
+struct ScopedPosixFd {
+    int fd = -1;
+    explicit ScopedPosixFd(int raw) : fd(raw) {}
+    ~ScopedPosixFd() {
+        if (fd >= 0)
+            ::close(fd);
+    }
+    ScopedPosixFd(const ScopedPosixFd &) = delete;
+    ScopedPosixFd &operator=(const ScopedPosixFd &) = delete;
+};
+
+QString udisksBlockObjPath(const QString &deviceOrObj)
+{
+    if (deviceOrObj.startsWith(QLatin1String("/org/freedesktop/UDisks2/block_devices/")))
+        return deviceOrObj;
+    if (!deviceOrObj.startsWith(QLatin1String("/dev/")))
+        return {};
+    const QByteArray base = QFileInfo(deviceOrObj).fileName().toUtf8();
+    if (base.isEmpty())
+        return {};
+    QString esc;
+    for (unsigned char c : base) {
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
+            esc.append(QLatin1Char(static_cast<char>(c)));
+        else
+            esc.append(QStringLiteral("_%1").arg(static_cast<int>(c), 2, 16, QLatin1Char('0')));
+    }
+    return QStringLiteral("/org/freedesktop/UDisks2/block_devices/") + esc;
+}
+
+QString extractDbusObjectPath(const QVariant &v)
+{
+    if (v.canConvert<QDBusObjectPath>())
+        return v.value<QDBusObjectPath>().path();
+    if (v.userType() == qMetaTypeId<QDBusVariant>()) {
+        const QVariant inner = v.value<QDBusVariant>().variant();
+        if (inner.canConvert<QDBusObjectPath>())
+            return inner.value<QDBusObjectPath>().path();
+    }
+    return v.toString();
+}
+
+} // namespace
+
+rust::String udisks_loop_setup_json(rust::Str imagePath, bool readOnly)
+{
+    const QString path = toQString(imagePath);
+    const QByteArray rawPath = QFile::encodeName(path);
+    ScopedPosixFd fd(::open(rawPath.constData(), (readOnly ? O_RDONLY : O_RDWR) | O_CLOEXEC));
+    if (fd.fd < 0) {
+        const QJsonObject err{
+            {QStringLiteral("ok"), false},
+            {QStringLiteral("error"), QStringLiteral("Could not open disk image: %1").arg(QString::fromLocal8Bit(std::strerror(errno)))},
+        };
+        return toRust(QString::fromUtf8(QJsonDocument(err).toJson(QJsonDocument::Compact)));
+    }
+
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected()) {
+        const QJsonObject err{
+            {QStringLiteral("ok"), false},
+            {QStringLiteral("error"), QStringLiteral("System D-Bus is unavailable")},
+        };
+        return toRust(QString::fromUtf8(QJsonDocument(err).toJson(QJsonDocument::Compact)));
+    }
+
+    QDBusUnixFileDescriptor dbusFd(fd.fd);
+    QVariantMap opts;
+    opts.insert(QStringLiteral("read-only"), readOnly);
+    opts.insert(QStringLiteral("no-part-scan"), false);
+
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.UDisks2"),
+        QStringLiteral("/org/freedesktop/UDisks2/Manager"),
+        QStringLiteral("org.freedesktop.UDisks2.Manager"),
+        QStringLiteral("LoopSetup"));
+    msg << QVariant::fromValue(dbusFd) << opts;
+    const QDBusMessage reply = bus.call(msg, QDBus::Block, 15000);
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) {
+        const QString errText = reply.errorMessage().isEmpty()
+            ? QStringLiteral("UDisks2 LoopSetup failed")
+            : reply.errorMessage();
+        const QJsonObject err{{QStringLiteral("ok"), false}, {QStringLiteral("error"), errText}};
+        return toRust(QString::fromUtf8(QJsonDocument(err).toJson(QJsonDocument::Compact)));
+    }
+
+    const QString loopObj = extractDbusObjectPath(reply.arguments().constFirst());
+    if (loopObj.isEmpty() || loopObj == QLatin1String("/")) {
+        const QJsonObject err{
+            {QStringLiteral("ok"), false},
+            {QStringLiteral("error"), QStringLiteral("UDisks2 returned an empty loop object")},
+        };
+        return toRust(QString::fromUtf8(QJsonDocument(err).toJson(QJsonDocument::Compact)));
+    }
+
+    const QString leaf = loopObj.section(QLatin1Char('/'), -1);
+    const QString device = leaf.isEmpty() ? QString() : (QStringLiteral("/dev/") + leaf);
+    const QJsonObject res{
+        {QStringLiteral("ok"), true},
+        {QStringLiteral("object"), loopObj},
+        {QStringLiteral("device"), device},
+    };
+    return toRust(QString::fromUtf8(QJsonDocument(res).toJson(QJsonDocument::Compact)));
+}
+
+rust::String udisks_loop_delete_json(rust::Str loopDevice)
+{
+    const QString objPath = udisksBlockObjPath(toQString(loopDevice));
+    if (objPath.isEmpty()) {
+        const QJsonObject err{
+            {QStringLiteral("ok"), false},
+            {QStringLiteral("error"), QStringLiteral("Invalid loop block device")},
+        };
+        return toRust(QString::fromUtf8(QJsonDocument(err).toJson(QJsonDocument::Compact)));
+    }
+
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected()) {
+        const QJsonObject err{
+            {QStringLiteral("ok"), false},
+            {QStringLiteral("error"), QStringLiteral("System D-Bus is unavailable")},
+        };
+        return toRust(QString::fromUtf8(QJsonDocument(err).toJson(QJsonDocument::Compact)));
+    }
+
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.UDisks2"),
+        objPath,
+        QStringLiteral("org.freedesktop.UDisks2.Loop"),
+        QStringLiteral("Delete"));
+    msg << QVariantMap{};
+    const QDBusMessage reply = bus.call(msg, QDBus::Block, 15000);
+    if (reply.type() != QDBusMessage::ReplyMessage) {
+        const QString errText = reply.errorMessage().isEmpty()
+            ? QStringLiteral("UDisks2 Loop.Delete failed")
+            : reply.errorMessage();
+        const QJsonObject err{{QStringLiteral("ok"), false}, {QStringLiteral("error"), errText}};
+        return toRust(QString::fromUtf8(QJsonDocument(err).toJson(QJsonDocument::Compact)));
+    }
+
+    const QJsonObject res{{QStringLiteral("ok"), true}};
+    return toRust(QString::fromUtf8(QJsonDocument(res).toJson(QJsonDocument::Compact)));
 }
 
 } // namespace loaf

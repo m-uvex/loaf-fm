@@ -57,6 +57,8 @@ pub mod ffi {
         fn list_kmtp_devices_json() -> String;
         fn list_mtp_directory(url: &str) -> String;
         fn mtp_operation_json(action: &str, url: &str, argument: &str) -> String;
+        fn udisks_loop_setup_json(image_path: &str, read_only: bool) -> String;
+        fn udisks_loop_delete_json(loop_device: &str) -> String;
         fn verify_m3shapes() -> bool;
 
         /// Tells the share tray the active links changed. Any thread.
