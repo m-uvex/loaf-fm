@@ -178,6 +178,41 @@ Two separate mechanisms tax every launch:
    filters, and animation code still tier up after a few more calls. Override
    with `QV4_JIT_CALL_THRESHOLD` in the environment.
 
+
+### Measurements
+
+* **Environment**: Arch Linux, Linux 7.3.11-arch1-2, Intel Core i3-1115G4 (4 threads), 7.4 GiB RAM, Niri (Wayland), Qt 6.12.1, `powersave` governor.
+* **Fixture**: `~/loaf-bench/big` (12,020 entries).
+* **Method**: 9 cold-start samples per configuration in rotating, interleaved order on an active desktop session. The installed package is `/usr/bin/loaf` (`loaf 0.6.0-1`, built before this change and against an older Qt); the local build is the release binary of this branch linking the system's Qt 6.12.1.
+
+#### Cold start to rendered folder (`bench-open.sh`)
+
+| Configuration | AOT QML units | `QV4_JIT_CALL_THRESHOLD` | Samples (ms) | Median |
+| --- | --- | ---: | --- | ---: |
+| Installed 0.6.0 package (pre-fix) | rejected (recompiled) | 3 (Qt default) | 1506–2613 | **1541 ms** |
+| Local release build | accepted | 3 | 530–716 | **602 ms** |
+| Local release build | accepted | 16 (new default) | 527–713 | **586 ms** |
+
+The installed package launches about 2.6x slower than the local build. Between the local build at threshold 3 and the new default of 16 the median difference is only 16 ms (2.7%), well inside the sample ranges; a separate 9-sample CPU-time probe (`/proc/<pid>/stat` at window map) was similarly inconclusive (median 600 ms at threshold 3 vs 660 ms at 16). The threshold change does not produce a reliable whole-startup speedup at this sample size.
+
+#### JIT memory-protection activity (`strace -f -e trace=mprotect`, fixed 4 s startup window)
+
+| `QV4_JIT_CALL_THRESHOLD` | `mprotect` calls (3 runs) | `PROT_EXEC` calls per run |
+| ---: | --- | ---: |
+| 3 (old default) | 4574, 4574, 4596 | 364 |
+| 16 (new default) | 4297, 4300, 4290 | 220 |
+
+Raising the threshold removes 144 executable-permission `mprotect` transitions (~40%); total `mprotect` calls, including loader and library traffic, drop by ~280 (~6%). Leaving the variable unset produced the same counts as threshold 16 (4295 total, 220 `PROT_EXEC`), confirming the new default is applied. Absolute totals include every traced thread and loader/library protection changes, so they differ from the earlier ~1,200 observation; only the delta between thresholds on the same binary and Qt is comparable.
+
+#### QML disk cache (`XDG_CACHE_HOME` pointed at a fresh directory)
+
+| Binary | First launch `.qmlc` files written | Second launch rewritten |
+| --- | ---: | ---: |
+| Installed 0.6.0 package | 119 | 28 |
+| Local release build | 0 | 0 |
+
+This reproduces the mismatch mechanism directly: the packaged binary compiles the QML corpus on the first launch and still rewrites 28 cache files on every subsequent launch, while the local build serves every document from its embedded AOT units. The 28 rewritten files match the earlier observation.
+
 ### Verifying
 
 ```bash
