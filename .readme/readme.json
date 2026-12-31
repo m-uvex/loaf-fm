@@ -482,7 +482,7 @@
     "card": false
   },
   "mode": "repo",
-  "repoName": "loaf-fm",
+  "repoName": "loaf",
   "cards": [
     {
       "id": "hero",
@@ -929,27 +929,20 @@
     {
       "id": "cmxz4hqjw6pwgbx",
       "type": "cta",
-      "title": "Now using expressive-readme v2!",
+      "title": "happy new year! 🎉",
       "look": {
-        "surface": "tint"
+        "surface": "solid",
+        "accent": "tertiary",
+        "heading": "large",
+        "align": "center",
+        "corner": "round"
       },
       "data": {
-        "body": "Like the readme you're looking at? It's made with another project of mine called expressive-readme. Be sure to check it out!",
+        "body": "2026 was the year Loaf went from an idea to a file manager people actually use.\nHuge thanks to everyone who tested, reported bugs, suggested stuff, translated or sent a PR. It really does shape where this goes.\n\nMore coming in 2027, starting with huge theme and looks updates. Enjoy the year! 🍞",
         "icon": "campaign",
-        "buttons": [
-          {
-            "label": "Generator",
-            "url": "https://readme.muvex.dev",
-            "style": "filled"
-          },
-          {
-            "label": "Repo",
-            "url": "https://github.com/m-uvex/expressive-readme",
-            "style": "tonal"
-          }
-        ],
-        "align": "left",
-        "layout": "banner"
+        "buttons": [],
+        "align": "center",
+        "layout": "stack"
       },
       "hidden": false
     },
@@ -1396,7 +1389,7 @@
       "data": {
         "groups": [
           {
-            "title": "0.5.1 — Properties dialog rebuild",
+            "title": "0.5.1: Properties dialog rebuild",
             "items": [
               {
                 "icon": "check",
@@ -1405,28 +1398,28 @@
               },
               {
                 "icon": "check",
-                "label": "**More info**: size on disk, item/folder counts, owner and group, permissions editor, created/modified/accessed times, MIME type, symlink target, checksums, EXIF and media metadata (duration, resolution, codec, bitrate).",
+                "label": "**More info**: size on disk, item and folder counts, owner and group, editable permissions, created/modified/accessed dates, file type, link target, checksums, photo details and media info (length, resolution, format, bitrate).",
                 "done": true
               },
               {
                 "icon": "check",
-                "label": "**Icon editing**: pick a custom icon or image for a file or folder, stored as the GIO `metadata::custom-icon` attribute so Nautilus and Dolphin show it too; reset to default.",
+                "label": "**Icon editing**: pick a custom icon or image for a file or folder, shown by other file managers too. Reset to default.",
                 "done": true
               }
             ]
           },
           {
-            "title": "0.5.2 — Hotfix: Ubuntu .deb dependency fix",
+            "title": "0.5.2: Hotfix for Ubuntu and Debian packages",
             "items": [
               {
                 "icon": "check",
-                "label": "Fixed `qml6-module-qtquick-templates2` → `qml6-module-qtquick-templates` dependency for Ubuntu/Debian compatibility.",
+                "label": "Fixed the missing package piece so the Ubuntu and Debian packages install cleanly.",
                 "done": true
               }
             ]
           },
           {
-            "title": "0.5.3 — Quick View formats",
+            "title": "0.5.3: Quick View formats",
             "items": [
               {
                 "icon": "check",
@@ -1435,7 +1428,7 @@
               },
               {
                 "icon": "check",
-                "label": "**Video and GIF**: playable, with seek bar and mute.",
+                "label": "**Video and GIF**: playable, with a seek bar and mute.",
                 "done": true
               },
               {
@@ -1445,12 +1438,12 @@
               },
               {
                 "icon": "check",
-                "label": "**Folders**: list of the files inside with counts and total size.",
+                "label": "**Folders**: list of the files inside, with counts and total size.",
                 "done": true
               },
               {
                 "icon": "check",
-                "label": "**Archives** (zip, tar, 7z, rar, ...): browse the contents without extracting. (Basic contents preview in Quick Look; richer browser polish still possible.)"
+                "label": "**Archives** (zip, tar, 7z, rar and more): browse the contents without extracting. (Basic preview in Quick Look; richer browsing polish still possible.)"
               },
               {
                 "icon": "check",
@@ -1458,28 +1451,116 @@
               },
               {
                 "icon": "check",
-                "label": "**`.git` folders / repos**: branch, remotes, status, and a commit history graph."
+                "label": "**`.git` folders and repositories**: show branch, remotes, status and a commit history graph."
               },
               {
                 "icon": "check",
-                "label": "**EPUB**: render ebook pages. (Detected, not rendered yet.)"
+                "label": "**EPUB**: ebook pages render in Quick Look and the reader.",
+                "done": true
               },
               {
                 "icon": "check",
-                "label": "More formats as they come up (fonts, 3D models, ebooks, office documents, ...)."
+                "label": "More formats as they come up (fonts, 3D models, office documents and more)."
               }
             ]
           },
           {
-            "title": "0.6 — Open files inside Loaf",
+            "title": "0.6: Open files inside Loaf",
             "items": [
               {
                 "icon": "check",
-                "label": "Anything Quick View can show opens in a Loaf tab or window, using the same viewer components."
+                "label": "**Open in Loaf by default**: Open, double-click and Enter open files in a Loaf tab. \"Open With\" lists Loaf and \"Loaf in a New Window\" first, and \"Set Default Application\" can hand a file type back to another app. Archives keep opening as folders.",
+                "done": true
               },
               {
                 "icon": "check",
-                "label": "Text-based files are editable (plain text, code with syntax highlighting, Markdown with preview), with save, undo and unsaved-change prompts."
+                "label": "**Open from other apps**: a \"Loaf Editor\" entry lets other programs open files in Loaf.",
+                "done": true
+              },
+              {
+                "icon": "check",
+                "label": "**Text and code**: editable with syntax highlighting, Markdown with a themed preview, save, undo, find and unsaved-change prompts.",
+                "done": true
+              },
+              {
+                "icon": "check",
+                "label": "**PDF**: one or two pages side by side, pen, highlighter, text, shapes, eraser, and rotate or delete pages. Text lines and pictures already on a page can be moved, retyped or deleted. Markup is saved in the file as standard annotations and can be edited again later.",
+                "done": true
+              },
+              {
+                "icon": "check",
+                "label": "**Images**: crop, rotate, flip and the same markup tools, saved in place or as a copy.",
+                "done": true
+              },
+              {
+                "icon": "check",
+                "label": "**Light video editing**: a gapless timeline with split, trim, cut at the playhead, snapping, drag to reorder, duplicate, per-clip volume, undo and redo, and export to a new file (shown in the operations panel). The original is never changed.",
+                "done": true
+              },
+              {
+                "icon": "check",
+                "label": "**Audio**: a player in the style of Quick Look, with a turning cover, wavy seek bar and volume.",
+                "done": true
+              },
+              {
+                "icon": "check",
+                "label": "**Fonts and EPUB**: font samples, sizes and install; EPUB chapters and text size.",
+                "done": true
+              },
+              {
+                "icon": "check",
+                "label": "**Zoom**: zoom images, PDFs and text in file tabs and Quick Look with Ctrl+scroll, pinch and buttons.",
+                "done": true
+              },
+              {
+                "icon": "check",
+                "label": "**Office files**: Word, Excel, PowerPoint, OpenDocument and RTF files view in tabs and Quick Look, read by Loaf itself. View only; old binary doc, xls and ppt files need LibreOffice.",
+                "done": true
+              },
+              {
+                "icon": "check",
+                "label": "Charts and SmartArt in office files (shown as a placeholder)."
+              },
+              {
+                "icon": "check",
+                "label": "Edit office files."
+              },
+              {
+                "icon": "check",
+                "label": "Edit text inside PDF form fields (some exporters wrap whole pages in one)."
+              },
+              {
+                "icon": "check",
+                "label": "Fill in PDF forms."
+              }
+            ]
+          },
+          {
+            "title": "0.6.1: Palette files and a community palette store (next after 0.6)",
+            "items": [
+              {
+                "icon": "check",
+                "label": "**Every color comes from the palette**: all colors in the interface, including warning reds and accents, come from the active palette. No hardcoded colors stay."
+              },
+              {
+                "icon": "check",
+                "label": "**Palettes as `.loaf` files**: built-in palettes ship as readable files. A file holds a name, an optional author and description, and light and dark colors. Missing colors can be inherited from another palette, and a palette may cover only dark or only light. A file carries colors only, never code, so sharing one is safe. Editing a file updates Loaf live."
+              },
+              {
+                "icon": "check",
+                "label": "**Create palettes in Loaf**: simple mode takes two or three colors and a style and fills in the rest with readable contrast. Advanced mode sets every color for light and dark by hand. Both show a live preview, and palettes can be saved, duplicated, edited, imported and exported as a file."
+              },
+              {
+                "icon": "check",
+                "label": "**Built-in palettes stay yours to tweak**: saving your own copy under a built-in palette's name overrides it. Reset to default removes your copy."
+              },
+              {
+                "icon": "check",
+                "label": "**Broken palettes never break the theme**: a bad file is skipped and explained with the line at fault. If the active palette is deleted or breaks, Loaf switches to the last palette that worked, then the wallpaper palette."
+              },
+              {
+                "icon": "check",
+                "label": "**Community palette store**: browse, search and filter shared palettes with live previews, install in one click, get updates, remove, and keep hand-edited copies as your own. Opening the store loads only the catalogue, and a palette is downloaded only when picked. New submissions are checked automatically for file type, name, format and readability."
               }
             ]
           },
@@ -1488,116 +1569,32 @@
             "items": [
               {
                 "icon": "check",
-                "label": "**Miller Columns (Cascading View)**: Hierarchical column-by-column browsing mode (like macOS Finder / Yazi) for rapid drill-down directory traversal."
+                "label": "**Column View**: browse folders in side-by-side columns like Finder's column view, one level per column for fast drilling."
               },
               {
                 "icon": "check",
-                "label": "**Per-Folder View Preferences**: (togglable in settings) Remember layout preferences per directory with auto-detection (e.g. automatic large thumbnail grid for `Pictures` and `Videos`, compact list/table view for code and documents). (Per-folder and universal view scopes that cascade down the folder tree are done; auto-detection by folder type is not.)"
+                "label": "**Per-Folder View Preferences**: each folder remembers its layout, icon size, sort order and grouping, and can pass its setting down to subfolders. Choosing a layout automatically by folder type (large pictures in Pictures and Videos, compact list in documents) is not done."
               },
               {
                 "icon": "check",
-                "label": "**Pictures Gallery View**: Dedicated gallery view for `Pictures/` and any subdirectories, displaying all images in a large gallery layout with a bottom pane/window for any non-picture files."
+                "label": "**Pictures Gallery View**: a large gallery for Pictures and its subfolders, with a bottom strip for other files in the folder."
               },
               {
                 "icon": "check",
-                "label": "**Bookshelf View (`~/Games` default)**: Horizontally scrollable bookshelf layout for games/roms where directories render as physical disc covers with titles and metadata printed sideways on their spines."
-              },
-              {
-                "icon": "check",
-                "label": "**Minecraft Folder Specific View**: Special launcher-like categorized workspace layout inside any Minecraft directory to neatly organize screenshots, worlds, and mods."
-              },
-              {
-                "icon": "check",
-                "label": "**Physics-Enabled Toy View (Trash / Fun)**: Physics-enabled sandbox view where files fall, can be dragged, thrown, and bounced around (especially fun inside the Trash directory)."
-              },
-              {
-                "icon": "check",
-                "label": "**\"This PC\" 3D Room Desk View**: Immersive room layout view where folders and system locations sit on physical desk items (e.g., Trashcan on the floor, Pictures on the wall, Projects in a drawer, Music on a vinyl player)."
-              },
-              {
-                "icon": "check",
-                "label": "**Split View**: Side-by-side split view mode to view and manage multiple directories simultaneously.",
-                "text": "0 / 3",
+                "label": "**Bookshelf for Games**: game folders show as a bookshelf of disc covers with titles on the spines, and a carousel to launch them.",
                 "done": true
               },
               {
                 "icon": "check",
-                "label": "**Quick Look / File Preview & Right Sidebar**: Instant preview panel / overlay (Spacebar trigger) and dedicated collapsible right sidebar with file info and preview.",
-                "text": "3 / 5"
+                "label": "**Minecraft Folder View**: a launcher-like layout inside Minecraft folders that groups screenshots, worlds and mods."
               },
               {
                 "icon": "check",
-                "label": "**Tabs & Experimental Vertical Tabs**: Tabbed browsing interface with support for an experimental vertical tabs layout mode. (Tabs done; vertical tabs not yet.)"
+                "label": "**Physics Toy View (Trash and fun)**: files fall, drag, throw and bounce around, especially fun inside Trash."
               },
               {
                 "icon": "check",
-                "label": "**Alternative View Experiments**:",
-                "text": "0 / 2"
-              },
-              {
-                "icon": "check",
-                "label": "**Command Palette**: One shortcut (e.g. `Ctrl+Shift+P`) opens a fuzzy search box over every app action, setting, and Nautilus script. (From Sigma File Manager.)"
-              },
-              {
-                "icon": "check",
-                "label": "**Typo-Tolerant Global Search**: Indexed search across whole drives in a couple of seconds, forgiving typos, wrong case, word order, and missing words. Needs a background file index on the Rust side. (From Sigma File Manager.)"
-              },
-              {
-                "icon": "check",
-                "label": "**Advanced Item Filter**: Narrow the current folder with glob patterns (`*.mkv`) plus property filters for size, modified date, and MIME type. (From Sigma File Manager.)"
-              },
-              {
-                "icon": "check",
-                "label": "**Vim Navigation Keybindings**: Full keyboard-driven navigation (`h`, `j`, `k`, `l`, visual select, quick filter jump) for power users who want a GUI with terminal-speed navigation."
-              },
-              {
-                "icon": "check",
-                "label": "**Direct Path Entry**: Clickable path bar toggle to edit raw Unix paths directly with tab completion.",
-                "done": true
-              },
-              {
-                "icon": "check",
-                "label": "**Copy Path from Breadcrumb Bar**: Click the breadcrumb/path bar area to copy the current full path (while keeping segment click navigation). (#11)"
-              },
-              {
-                "icon": "check",
-                "label": "**State & Session Persistence**: Retain last visited directory, open tabs, and window geometry across application restarts.",
-                "text": "0 / 1"
-              },
-              {
-                "icon": "check",
-                "label": "**Global File Hide Filter (Global Ignore Pattern)**: Configurable global exclusion list (e.g. `.idea`, `.git`, `.DS_Store`, build outputs) to hide designated files and directories across every visited folder."
-              },
-              {
-                "icon": "check",
-                "label": "**IDE-Like File Tree View**: Integrated inline file tree directory view directly inside the main workspace."
-              },
-              {
-                "icon": "check",
-                "label": "**Grouping in Directory View**: Group items by criteria such as modification date, size, or type."
-              },
-              {
-                "icon": "check",
-                "label": "**Starred / Pinned Files**: Star any file to pin it to a dedicated Starred section at the top of the directory view. (Star + Starred sidebar view done; pinning to the top of a folder not yet.)"
-              },
-              {
-                "icon": "check",
-                "label": "**View Size Control**: Adjustable view size/zoom via view menu or `Ctrl + Scroll` wheel.",
-                "done": true
-              }
-            ]
-          },
-          {
-            "title": "Animation & Performance",
-            "items": [
-              {
-                "icon": "check",
-                "label": "**Complete Animation Overhaul**: Remake all UI transitions, spring physics, hover micro-interactions, modal reveals, and layout state shifts for maximum consistency, 60+ FPS performance, and visual polish."
-              },
-              {
-                "icon": "check",
-                "label": "**Large-Directory Scroll Performance**: Fix slow mouse-wheel scrolling and missing scroll acceleration in big folders (e.g. 500+ items, high-step wheels like MX Master). (#169, #39; wheel acceleration shipped in v0.5.3)",
-                "done": true
+                "label": "**\"This PC\" Desk View**: folders and places sit as objects in a room: Trash as a bin, Pictures on the wall, Projects in a drawer, Music on a record player."
               }
             ]
           }
@@ -1613,7 +1610,7 @@
       "type": "tree",
       "title": "Architecture",
       "data": {
-        "tree": ".github/  # Workflows and templates\n  .github/ISSUE_TEMPLATE/\n    .github/ISSUE_TEMPLATE/bug_report.md\n  .github/workflows/\n    .github/workflows/ci.yml\n    .github/workflows/nightly.yml\n    .github/workflows/release.yml\n    .github/workflows/update-readme.yml\n  .github/PULL_REQUEST_TEMPLATE.md\nassets/  # Images and other assets\n  assets/fonts/\n    assets/fonts/GoogleSansFlex-Regular.ttf\n    assets/fonts/OpenDyslexic-Regular.ttf\n    assets/fonts/Phosphor-Bold.ttf\n    assets/fonts/Phosphor-Duotone.ttf\n    assets/fonts/Phosphor-Fill.ttf\n    assets/fonts/Phosphor-Light.ttf\n    assets/fonts/Phosphor-Thin.ttf\n    assets/fonts/Phosphor.ttf\n  assets/screenshots/\n    assets/screenshots/preview.png\n  assets/resources.qrc\ncpp/\n  cpp/loaf/\n    cpp/loaf/native.h\n    cpp/loaf/portal.h\n    cpp/loaf/thumbnails.h\n  cpp/m3shapes/\n    cpp/m3shapes/corner_rounding.h\n    cpp/m3shapes/cubic.cpp\n    cpp/m3shapes/cubic.h\n    cpp/m3shapes/feature.h\n    cpp/m3shapes/float_mapping.cpp\n    cpp/m3shapes/float_mapping.h\n    cpp/m3shapes/material_shape.cpp\n    cpp/m3shapes/material_shape.h\n    cpp/m3shapes/morph.cpp\n    cpp/m3shapes/morph.h\n    cpp/m3shapes/rounded_polygon.cpp\n    cpp/m3shapes/rounded_polygon.h",
+        "tree": ".github/  # Workflows and templates\n  .github/ISSUE_TEMPLATE/\n    .github/ISSUE_TEMPLATE/bug_report.md\n  .github/workflows/\n    .github/workflows/ci.yml\n    .github/workflows/nightly.yml\n    .github/workflows/release.yml\n    .github/workflows/translations.yml\n    .github/workflows/update-readme.yml\n  .github/PULL_REQUEST_TEMPLATE.md\nassets/  # Images and other assets\n  assets/fonts/\n    assets/fonts/GoogleSansFlex-Regular.ttf\n    assets/fonts/OpenDyslexic-Regular.ttf\n    assets/fonts/Phosphor-Bold.ttf\n    assets/fonts/Phosphor-Duotone.ttf\n    assets/fonts/Phosphor-Fill.ttf\n    assets/fonts/Phosphor-Light.ttf\n    assets/fonts/Phosphor-Thin.ttf\n    assets/fonts/Phosphor.ttf\n  assets/screenshots/\n    assets/screenshots/preview.png\n  assets/shaders/\n    assets/shaders/terminal.frag\n    assets/shaders/terminal.frag.qsb\n  assets/resources.qrc\ncloudflare/\n  cloudflare/share-links/\n    cloudflare/share-links/src/  # Source code\n    cloudflare/share-links/test/  # Tests\n    cloudflare/share-links/package.json\n    cloudflare/share-links/wrangler.jsonc\ncpp/\n  cpp/loaf/\n    cpp/loaf/annotations.h\n    cpp/loaf/highlighter.h\n    cpp/loaf/native.h\n    cpp/loaf/portal.h\n    cpp/loaf/sharetray.h\n    cpp/loaf/thumbnails.h",
         "source": "auto"
       },
       "hidden": false
