@@ -980,19 +980,24 @@ Item {
     }
 
     function commitRename(path, newName) {
+        // A top-level archive member starts after '#', not after a slash.
+        var cut = Math.max(path.lastIndexOf("/"), path.startsWith("archive://") ? path.indexOf("#") : -1);
+        var oldName = path.substring(cut + 1);
+        if (newName.trim().length === 0 || newName === oldName) {
+            renamingPath = "";
+            window.defocusInputs();
+            return;
+        }
+        var err = core.rename_item(path, newName);
+        if (err.length > 0) {
+            window.toast("error", err);
+            return;
+        }
         renamingPath = "";
         // The editor took keyboard focus; give it back to the window's key
         // handler so arrows and type-to-filter keep working.
         window.defocusInputs();
-        // A top-level archive member starts after '#', not after a slash.
-        var cut = Math.max(path.lastIndexOf("/"), path.startsWith("archive://") ? path.indexOf("#") : -1);
-        var oldName = path.substring(cut + 1);
-        if (newName.trim().length === 0 || newName === oldName)
-            return;
-        var err = core.rename_item(path, newName);
-        if (err.length > 0) {
-            window.toast("error", err);
-        } else if (paneEngine.location_kind !== "mtp") {
+        if (paneEngine.location_kind !== "mtp") {
             pendingSelect = [path.substring(0, cut + 1) + newName.trim()];
         }
     }

@@ -97,6 +97,39 @@ Item {
         return allowNone ? -1 : 0;
     }
 
+    function moveSelection(delta) {
+        var opts = root.options || [];
+        if (opts.length === 0)
+            return;
+        var start = root.currentIndex >= 0 ? root.currentIndex : (delta > 0 ? -1 : opts.length);
+        for (var step = 1; step <= opts.length; ++step) {
+            var nextIdx = (start + delta * step + opts.length * 2) % opts.length;
+            if (opts[nextIdx] && !opts[nextIdx].disabled) {
+                root.pick(opts[nextIdx].value);
+                return;
+            }
+        }
+    }
+
+    activeFocusOnTab: true
+    Keys.onLeftPressed: function(event) { moveSelection(-1); event.accepted = true; }
+    Keys.onRightPressed: function(event) { moveSelection(1); event.accepted = true; }
+    Keys.onSpacePressed: function(event) {
+        var opts = root.options || [];
+        if (root.currentIndex >= 0 && root.currentIndex < opts.length && !opts[root.currentIndex].disabled)
+            root.pick(opts[root.currentIndex].value);
+        else
+            moveSelection(1);
+        event.accepted = true;
+    }
+    Keys.onReturnPressed: function(event) {
+        var opts = root.options || [];
+        if (root.currentIndex >= 0 && root.currentIndex < opts.length && !opts[root.currentIndex].disabled)
+            root.pick(opts[root.currentIndex].value);
+        event.accepted = true;
+    }
+    Keys.onEnterPressed: function(event) { Keys.returnPressed(event); }
+
     RowLayout {
         anchors.fill: parent
         spacing: 10
@@ -112,20 +145,20 @@ Item {
             id: track
             Layout.fillWidth: true
             Layout.preferredHeight: root.height
+            clip: true
 
             readonly property int count: Math.max(1, (root.options ? root.options.length : 1))
             readonly property real gap: 2
+            readonly property real baseWidth: Math.max(0, (width - gap * (count - 1)) / count)
             // Pressing a segment widens it 15% and its neighbours give up
             // the room (M3 Expressive button group width interaction).
             property int pressedIndex: -1
-            function segWidth(i) {
-                var base = (width - gap * (count - 1)) / count;
+            function segFactor(i) {
                 var p = pressedIndex;
-                if (p < 0) return base;
-                var extra = base * 0.15;
-                if (i === p) return base + extra;
+                if (p < 0) return 1.0;
+                if (i === p) return 1.15;
                 var neighbours = (p > 0 ? 1 : 0) + (p < count - 1 ? 1 : 0);
-                return Math.abs(i - p) === 1 ? base - extra / neighbours : base;
+                return Math.abs(i - p) === 1 && neighbours > 0 ? 1.0 - 0.15 / neighbours : 1.0;
             }
 
             Row {
@@ -137,9 +170,12 @@ Item {
 
                     delegate: Item {
                         id: segItem
-                        width: track.segWidth(index)
+                        // Animate a dimensionless factor so parent resize follows immediately without overflow lag.
+                        property real widthFactor: track.segFactor(index)
+                        Behavior on widthFactor { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        width: Math.max(0, track.baseWidth * widthFactor)
                         height: track.height
-                        Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        clip: true
 
                         readonly property bool isCurrent: index === root.currentIndex
                         readonly property bool hasIcon: !!(modelData && modelData.icon && String(modelData.icon).length > 0)

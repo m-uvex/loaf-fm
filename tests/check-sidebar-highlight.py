@@ -147,6 +147,11 @@ Timer { interval: 200; running: true; onTriggered: {
         placeList.contentY = baseContentY - 100;
         sidebar.updateHighlight();
         check(highlight.targetY === -100, "Fully offscreen highlight was not hidden");
+
+        // Activating an offscreen entry autoscrolls it into view and restores the highlight.
+        sidebar.activeId = "home";
+        until(function() { return highlight.targetY >= 0 && Math.abs(highlight.targetHeight - 44) < 1.0; },
+            "Activating offscreen Home entry did not autoscroll into view");
         console.log("SIDEBAR_CLIP_PRESSED_PASS");
         console.log("ALL_SIDEBAR_HIGHLIGHT_TESTS_PASS");
         Qt.quit();
