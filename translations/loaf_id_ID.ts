@@ -36,12 +36,12 @@
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="324"/>
         <source>Website</source>
-        <translation type="unfinished"></translation>
+        <translation>Website</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="325"/>
         <source>Discord</source>
-        <translation type="unfinished"></translation>
+        <translation>Discord</translation>
     </message>
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="326"/>
@@ -126,7 +126,7 @@
     <message numerus="yes">
         <location filename="../qml/settings/AboutTab.qml" line="432"/>
         <source>%n contributor(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n kontributor</numerusform>
         </translation>
     </message>
@@ -149,37 +149,37 @@
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="39"/>
         <source>Vision</source>
-        <translation type="unfinished"></translation>
+        <translation>Visual</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="40"/>
         <source>Contrast and hover labels</source>
-        <translation type="unfinished"></translation>
+        <translation>Kontras dan label saat hover</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="60"/>
         <source>On icon-only buttons</source>
-        <translation type="unfinished"></translation>
+        <translation>Pada tombol khusus ikon</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="72"/>
         <source>Motion</source>
-        <translation type="unfinished"></translation>
+        <translation>Gerakan</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="73"/>
         <source>Animations and moving background effects</source>
-        <translation type="unfinished"></translation>
+        <translation>Animasi dan efek background bergerak</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="104"/>
         <source>Performance</source>
-        <translation type="unfinished"></translation>
+        <translation>Performa</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="105"/>
         <source>Trade visual effects for speed on older hardware</source>
-        <translation type="unfinished"></translation>
+        <translation>Kurangi efek visual demi kecepatan di hardware lama</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="111"/>
@@ -205,7 +205,7 @@
         <location filename="../qml/settings/AccessibilityTab.qml" line="120"/>
         <source>Auto</source>
         <extracomment>Short label for Auto in low-power segment control. Must stay short.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Auto</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="122"/>
@@ -242,12 +242,12 @@
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="46"/>
         <source>High contrast</source>
-        <translation type="unfinished"></translation>
+        <translation>Kontras tinggi</translation>
     </message>
     <message>
         <location filename="../qml/settings/AccessibilityTab.qml" line="59"/>
         <source>Show tooltips</source>
-        <translation type="unfinished"></translation>
+        <translation>Tampilkan tooltip</translation>
     </message>
 </context>
 <context>
@@ -323,12 +323,12 @@
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="25"/>
         <source>background opacity panel backing transparency translucent translucency frosted blur appearance submenu submenus menus</source>
-        <translation type="unfinished"></translation>
+        <translation>background latar belakang opasitas opacity panel backing transparansi transparan tembus pandang frosted blur tampilan menu submenu transparency translucent</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="27"/>
         <source>corner corners radius round square sharp pixel</source>
-        <translation type="unfinished"></translation>
+        <translation>sudut lengkungan radius bulat kotak tajam piksel corner corners round square sharp pixel</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="28"/>
@@ -422,7 +422,7 @@
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="62"/>
         <source>Audio</source>
-        <translation type="unfinished">Audio</translation>
+        <translation>Audio</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="62"/>
@@ -492,7 +492,7 @@
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="69"/>
         <source>Code</source>
-        <translation type="unfinished">Kode</translation>
+        <translation>Kode</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="69"/>
@@ -512,7 +512,7 @@
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="71"/>
         <source>Fonts</source>
-        <translation type="unfinished"></translation>
+        <translation>Font</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="71"/>
@@ -553,22 +553,22 @@
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="88"/>
         <source>Default</source>
-        <translation type="unfinished"></translation>
+        <translation>Default</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="97"/>
         <source>Theme</source>
-        <translation type="unfinished"></translation>
+        <translation>Tema</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="98"/>
         <source>Color scheme and accent palette</source>
-        <translation type="unfinished"></translation>
+        <translation>Skema warna dan palet aksen</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="125"/>
         <source>Accent palette</source>
-        <translation type="unfinished"></translation>
+        <translation>Palet aksen</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="217"/>
@@ -578,43 +578,43 @@
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="238"/>
         <source>Surfaces</source>
-        <translation type="unfinished"></translation>
+        <translation>Permukaan</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="239"/>
         <source>Window translucency, outline borders and corner radius</source>
-        <translation type="unfinished"></translation>
+        <translation>Transparansi jendela, garis tepi, dan radius sudut</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="250"/>
         <source>Lets the desktop show through</source>
-        <translation type="unfinished"></translation>
+        <translation>Membuat desktop terlihat di balik jendela</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="273"/>
         <source>Also used for menus</source>
-        <translation type="unfinished"></translation>
+        <translation>Juga digunakan untuk menu</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="294"/>
         <source>Borders around cards, pills and inputs. 0 turns them off</source>
-        <translation type="unfinished"></translation>
+        <translation>Garis tepi di sekitar kartu, pill, dan kolom input. Nilai 0 menonaktifkannya</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="302"/>
         <source>Off</source>
-        <translation type="unfinished">Nonaktif</translation>
+        <translation>Nonaktif</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="316"/>
         <location filename="../qml/settings/AppearanceTab.qml" line="326"/>
         <source>Corner radius</source>
-        <translation type="unfinished"></translation>
+        <translation>Radius sudut</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="317"/>
         <source>Surface roundness, from square (0 px) to extra round</source>
-        <translation type="unfinished"></translation>
+        <translation>Kelengkungan sudut, dari kotak (0 px) hingga sangat membulat</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="335"/>
@@ -734,7 +734,7 @@
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="413"/>
         <source>Which icons get tinted</source>
-        <translation type="unfinished"></translation>
+        <translation>Ikon mana yang diberi warna aksen</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="493"/>
@@ -749,12 +749,12 @@
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="571"/>
         <source>Top Bar</source>
-        <translation type="unfinished"></translation>
+        <translation>Top Bar</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="572"/>
         <source>Toolbar buttons and path display</source>
-        <translation type="unfinished"></translation>
+        <translation>Tombol toolbar dan tampilan path</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="577"/>
@@ -775,18 +775,18 @@
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="30"/>
         <source>icon color colour tint colorize colorise accent monochrome folders files all none hue saturation</source>
-        <translation type="unfinished"></translation>
+        <translation>warna ikon tint pewarnaan aksen monokrom folder file semua tidak ada hue saturasi icon color colorize accent monochrome folders files all none saturation</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="26"/>
         <source>outline outlines border borders edge edges chrome intensity thickness stroke strength</source>
-        <translation type="unfinished"></translation>
+        <translation>garis tepi bingkai tepi ketebalan intensitas kekuatan outline outlines border borders edge chrome thickness stroke</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="293"/>
         <location filename="../qml/settings/AppearanceTab.qml" line="303"/>
         <source>Outlines</source>
-        <translation type="unfinished"></translation>
+        <translation>Garis tepi</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="216"/>
@@ -797,68 +797,68 @@
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="336"/>
         <source>Choose icon style, stroke weight, colorize scope and tint color</source>
-        <translation type="unfinished"></translation>
+        <translation>Pilih gaya ikon, ketebalan garis, cakupan pewarnaan, dan warna tint</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="412"/>
         <source>Colorize icons</source>
-        <translation type="unfinished"></translation>
+        <translation>Warnai ikon</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="418"/>
         <source>All</source>
-        <translation type="unfinished"></translation>
+        <translation>Semua</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="419"/>
         <source>None</source>
-        <translation type="unfinished">Tidak ada</translation>
+        <translation>Tidak ada</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="420"/>
         <source>Files</source>
-        <translation type="unfinished"></translation>
+        <translation>File</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="59"/>
         <location filename="../qml/settings/AppearanceTab.qml" line="421"/>
         <source>Folders</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="434"/>
         <source>Icon color</source>
-        <translation type="unfinished"></translation>
+        <translation>Warna ikon</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="442"/>
         <source>Primary</source>
-        <translation type="unfinished"></translation>
+        <translation>Primary</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="443"/>
         <source>Secondary</source>
-        <translation type="unfinished"></translation>
+        <translation>Secondary</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="444"/>
         <source>Tertiary</source>
-        <translation type="unfinished"></translation>
+        <translation>Tertiary</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="445"/>
         <source>Error</source>
-        <translation type="unfinished"></translation>
+        <translation>Error</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="446"/>
         <source>On Surface</source>
-        <translation type="unfinished"></translation>
+        <translation>On Surface</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="447"/>
         <source>On Surface Variant</source>
-        <translation type="unfinished"></translation>
+        <translation>On Surface Variant</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="585"/>
@@ -978,17 +978,17 @@
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="641"/>
         <source>Sidebar &amp; Menus</source>
-        <translation type="unfinished"></translation>
+        <translation>Sidebar &amp; Menu</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="642"/>
         <source>Sidebar contents and context menus</source>
-        <translation type="unfinished"></translation>
+        <translation>Isi sidebar dan context menu</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="649"/>
         <source>Minimal hides cut, copy and delete</source>
-        <translation type="unfinished"></translation>
+        <translation>Mode minimal menyembunyikan potong, salin, dan hapus</translation>
     </message>
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="675"/>
@@ -1012,7 +1012,7 @@
     <message>
         <location filename="../qml/settings/AppearanceTab.qml" line="703"/>
         <source>Show internal drives</source>
-        <translation type="unfinished"></translation>
+        <translation>Tampilkan drive internal</translation>
     </message>
 </context>
 <context>
@@ -1020,8 +1020,8 @@
     <message numerus="yes">
         <location filename="../qml/BatchRenameDialog.qml" line="9"/>
         <source>Rename %n item(s)</source>
-        <translation type="unfinished">
-            <numerusform>Ganti nama %n item</numerusform>
+        <translation>
+            <numerusform>Rename %n item</numerusform>
         </translation>
     </message>
     <message>
@@ -1120,12 +1120,12 @@
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="42"/>
         <source>Opening</source>
-        <translation type="unfinished"></translation>
+        <translation>Buka Item</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="43"/>
         <source>How folders, files and archives open</source>
-        <translation type="unfinished"></translation>
+        <translation>Cara membuka folder, file, dan arsip</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="54"/>
@@ -1153,92 +1153,92 @@
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="69"/>
         <source>Click to open</source>
-        <translation type="unfinished"></translation>
+        <translation>Klik untuk membuka</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="127"/>
         <source>Dragging on empty space</source>
-        <translation type="unfinished"></translation>
+        <translation>Saat drag di area kosong</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="146"/>
         <source>33% is the default speed</source>
-        <translation type="unfinished"></translation>
+        <translation>33% adalah kecepatan default</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="167"/>
         <source>F2 always renames</source>
-        <translation type="unfinished"></translation>
+        <translation>Tombol F2 selalu berfungsi untuk rename</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="179"/>
         <source>Startup</source>
-        <translation type="unfinished"></translation>
+        <translation>Startup</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="180"/>
         <source>What Loaf restores when it launches</source>
-        <translation type="unfinished"></translation>
+        <translation>Yang dipulihkan Loaf saat dijalankan</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="187"/>
         <source>Reopen tabs and split panes on launch</source>
-        <translation type="unfinished"></translation>
+        <translation>Buka kembali tab dan panel split saat dijalankan</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="74"/>
         <source>Double-click</source>
-        <translation type="unfinished"></translation>
+        <translation>Klik ganda</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="74"/>
         <source>Double</source>
-        <translation type="unfinished"></translation>
+        <translation>Ganda</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="75"/>
         <source>Single-click</source>
-        <translation type="unfinished"></translation>
+        <translation>Sekali klik</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="75"/>
         <source>Single</source>
-        <translation type="unfinished"></translation>
+        <translation>Tunggal</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="87"/>
         <source>Open archives on Enter</source>
-        <translation type="unfinished"></translation>
+        <translation>Buka arsip dengan Enter</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="92"/>
         <source>Browse</source>
-        <translation type="unfinished">Jelajahi</translation>
+        <translation>Jelajahi</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="93"/>
         <source>Extract</source>
-        <translation type="unfinished">Ekstrak</translation>
+        <translation>Ekstrak</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="94"/>
         <source>Default App</source>
-        <translation type="unfinished"></translation>
+        <translation>Aplikasi Default</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="107"/>
         <source>Otherwise opens as a tab in the running window</source>
-        <translation type="unfinished"></translation>
+        <translation>Jika nonaktif, akan dibuka sebagai tab di jendela yang sedang berjalan</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="119"/>
         <source>Mouse &amp; Scrolling</source>
-        <translation type="unfinished"></translation>
+        <translation>Mouse &amp; Scroll</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="120"/>
         <source>Drag, scroll and click-to-rename</source>
-        <translation type="unfinished"></translation>
+        <translation>Drag, scroll, dan klik untuk rename</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="126"/>
@@ -1263,7 +1263,7 @@
         <location filename="../qml/settings/BehaviorTab.qml" line="145"/>
         <location filename="../qml/settings/BehaviorTab.qml" line="156"/>
         <source>Scroll strength</source>
-        <translation type="unfinished"></translation>
+        <translation>Kecepatan scroll</translation>
     </message>
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="166"/>
@@ -1286,7 +1286,7 @@
     <message>
         <location filename="../qml/settings/BehaviorTab.qml" line="106"/>
         <source>Open in new window</source>
-        <translation type="unfinished"></translation>
+        <translation>Buka di jendela baru</translation>
     </message>
 </context>
 <context>
@@ -1299,7 +1299,7 @@
     <message numerus="yes">
         <location filename="../qml/ConflictDialog.qml" line="9"/>
         <source>%n item(s) already exist</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n item sudah ada</numerusform>
         </translation>
     </message>
@@ -1358,43 +1358,43 @@
         <location filename="../qml/settings/DefaultAppsTab.qml" line="151"/>
         <location filename="../qml/settings/DefaultAppsTab.qml" line="177"/>
         <source>System default</source>
-        <translation type="unfinished">Default sistem</translation>
+        <translation>Default sistem</translation>
     </message>
     <message>
         <location filename="../qml/settings/DefaultAppsTab.qml" line="84"/>
         <source>%1 (not installed)</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 (tidak terinstal)</translation>
     </message>
     <message>
         <location filename="../qml/settings/DefaultAppsTab.qml" line="117"/>
         <source>Terminal</source>
-        <translation type="unfinished"></translation>
+        <translation>Terminal</translation>
     </message>
     <message>
         <location filename="../qml/settings/DefaultAppsTab.qml" line="118"/>
         <location filename="../qml/settings/DefaultAppsTab.qml" line="125"/>
         <source>Used by Open in Terminal</source>
-        <translation type="unfinished"></translation>
+        <translation>Digunakan oleh Buka di Terminal</translation>
     </message>
     <message>
         <location filename="../qml/settings/DefaultAppsTab.qml" line="124"/>
         <source>Terminal emulator</source>
-        <translation type="unfinished"></translation>
+        <translation>Emulator terminal</translation>
     </message>
     <message>
         <location filename="../qml/settings/DefaultAppsTab.qml" line="140"/>
         <source>File Types</source>
-        <translation type="unfinished"></translation>
+        <translation>Tipe File</translation>
     </message>
     <message>
         <location filename="../qml/settings/DefaultAppsTab.qml" line="142"/>
         <source>Which app opens each kind of file</source>
-        <translation type="unfinished"></translation>
+        <translation>Aplikasi yang digunakan untuk membuka setiap tipe file</translation>
     </message>
     <message>
         <location filename="../qml/settings/DefaultAppsTab.qml" line="190"/>
         <source>Less common types show up here once you open one in Loaf.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tipe file yang jarang digunakan akan muncul di sini setelah Anda membukanya di Loaf.</translation>
     </message>
     <message>
         <location filename="../qml/settings/DefaultAppsTab.qml" line="197"/>
@@ -1427,7 +1427,7 @@
     <message>
         <location filename="../qml/components/DiscCard.qml" line="272"/>
         <source>Play</source>
-        <translation type="unfinished"></translation>
+        <translation>Putar</translation>
     </message>
 </context>
 <context>
@@ -1443,7 +1443,7 @@
     <message>
         <location filename="../qml/components/DriveCard.qml" line="63"/>
         <source>%1 free</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 tersedia</translation>
     </message>
     <message>
         <location filename="../qml/components/DriveCard.qml" line="72"/>
@@ -1476,12 +1476,12 @@
     <message>
         <location filename="../qml/settings/ExperimentalTab.qml" line="44"/>
         <source>Adds the icon set picker to Appearance</source>
-        <translation type="unfinished"></translation>
+        <translation>Menambahkan pemilih set ikon di Tampilan</translation>
     </message>
     <message>
         <location filename="../qml/settings/ExperimentalTab.qml" line="59"/>
         <source>.7z, .tar.xz, .tar.zst and more in Compress</source>
-        <translation type="unfinished"></translation>
+        <translation>.7z, .tar.xz, .tar.zst, dan lainnya di menu Kompres</translation>
     </message>
     <message>
         <source>Unlock system desktop themes, Adwaita vector icons, and third-party icon packs in Interface settings</source>
@@ -1537,32 +1537,32 @@
     <message>
         <location filename="../qml/FilePane.qml" line="40"/>
         <source>…</source>
-        <translation type="unfinished"></translation>
+        <translation>…</translation>
     </message>
     <message>
         <location filename="../qml/FilePane.qml" line="44"/>
         <source>%1 used</source>
-        <translation type="unfinished">%1 terpakai</translation>
+        <translation>%1 terpakai</translation>
     </message>
     <message>
         <location filename="../qml/FilePane.qml" line="46"/>
         <source>%1 (partial)</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 (sebagian)</translation>
     </message>
     <message>
         <location filename="../qml/FilePane.qml" line="48"/>
         <source>unavailable</source>
-        <translation type="unfinished"></translation>
+        <translation>tidak tersedia</translation>
     </message>
     <message>
         <location filename="../qml/FilePane.qml" line="305"/>
         <source>More…</source>
-        <translation type="unfinished"></translation>
+        <translation>Lainnya…</translation>
     </message>
     <message>
         <location filename="../qml/FilePane.qml" line="314"/>
         <source>Reset Default Columns</source>
-        <translation type="unfinished"></translation>
+        <translation>Reset Kolom Default</translation>
     </message>
     <message>
         <location filename="../qml/FilePane.qml" line="880"/>
@@ -1572,7 +1572,7 @@
     <message>
         <location filename="../qml/FilePane.qml" line="881"/>
         <source>Icons</source>
-        <translation type="unfinished">Ikon</translation>
+        <translation>Ikon</translation>
     </message>
     <message>
         <location filename="../qml/FilePane.qml" line="884"/>
@@ -1582,12 +1582,12 @@
     <message>
         <location filename="../qml/FilePane.qml" line="896"/>
         <source>Filesystem used space includes system and reserved content and does not follow filters.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ruang terpakai pada filesystem mencakup file sistem dan ruang cadangan, serta tidak mengikuti filter.</translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/FilePane.qml" line="910"/>
         <source>%n result(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n hasil</numerusform>
         </translation>
     </message>
@@ -1596,7 +1596,7 @@
         <location filename="../qml/FilePane.qml" line="973"/>
         <location filename="../qml/FilePane.qml" line="2783"/>
         <source>%n item(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n item</numerusform>
         </translation>
     </message>
@@ -1645,12 +1645,12 @@
     <message>
         <location filename="../qml/FilePane.qml" line="2963"/>
         <source>1 item</source>
-        <translation type="unfinished"></translation>
+        <translation>1 item</translation>
     </message>
     <message>
         <location filename="../qml/FilePane.qml" line="2963"/>
         <source>%1 items</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 item</translation>
     </message>
     <message>
         <location filename="../qml/FilePane.qml" line="2975"/>
@@ -1665,22 +1665,22 @@
     <message>
         <location filename="../qml/FilePane.qml" line="3155"/>
         <source>Choose Details</source>
-        <translation type="unfinished"></translation>
+        <translation>Pilih Detail Kolom</translation>
     </message>
     <message>
         <location filename="../qml/FilePane.qml" line="3167"/>
         <source>Search attributes (e.g. ISO, Camera ID, Duration)…</source>
-        <translation type="unfinished"></translation>
+        <translation>Cari atribut (mis. ISO, Camera ID, Durasi)…</translation>
     </message>
     <message>
         <location filename="../qml/FilePane.qml" line="3254"/>
         <source>Reset Defaults</source>
-        <translation type="unfinished"></translation>
+        <translation>Reset ke Default</translation>
     </message>
     <message>
         <location filename="../qml/FilePane.qml" line="3260"/>
         <source>Done</source>
-        <translation type="unfinished">Selesai</translation>
+        <translation>Selesai</translation>
     </message>
     <message>
         <location filename="../qml/FilePane.qml" line="218"/>
@@ -1749,54 +1749,54 @@
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="44"/>
         <source>Layout density</source>
-        <translation type="unfinished"></translation>
+        <translation>Kepadatan tata letak</translation>
     </message>
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="37"/>
         <source>Layout</source>
-        <translation type="unfinished"></translation>
+        <translation>Tata Letak</translation>
     </message>
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="38"/>
         <source>Row density and thumbnail shape</source>
-        <translation type="unfinished"></translation>
+        <translation>Kepadatan baris dan bentuk thumbnail</translation>
     </message>
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="49"/>
         <location filename="../qml/settings/FilesTab.qml" line="49"/>
         <source>Compact</source>
-        <translation type="unfinished"></translation>
+        <translation>Padat</translation>
     </message>
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="50"/>
         <source>Comfortable</source>
-        <translation type="unfinished"></translation>
+        <translation>Nyaman</translation>
     </message>
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="50"/>
         <source>Normal</source>
-        <translation type="unfinished"></translation>
+        <translation>Normal</translation>
     </message>
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="51"/>
         <location filename="../qml/settings/FilesTab.qml" line="51"/>
         <source>Spacious</source>
-        <translation type="unfinished"></translation>
+        <translation>Lega</translation>
     </message>
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="82"/>
         <source>Content</source>
-        <translation type="unfinished"></translation>
+        <translation>Konten</translation>
     </message>
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="83"/>
         <source>Search</source>
-        <translation type="unfinished">Cari</translation>
+        <translation>Cari</translation>
     </message>
     <message>
         <location filename="../qml/settings/FilesTab.qml" line="90"/>
         <source>Searches text and code files too; slightly slower</source>
-        <translation type="unfinished"></translation>
+        <translation>Mencari juga di dalam file teks dan kode; sedikit lebih lambat</translation>
     </message>
     <message>
         <source>Show hidden files</source>
@@ -1839,7 +1839,7 @@
     <message>
         <location filename="../qml/FlashImageDialog.qml" line="118"/>
         <source>Refresh</source>
-        <translation type="unfinished">Segarkan</translation>
+        <translation>Refresh</translation>
     </message>
     <message>
         <location filename="../qml/FlashImageDialog.qml" line="166"/>
@@ -1874,7 +1874,7 @@
     <message>
         <location filename="../qml/FlashImageDialog.qml" line="240"/>
         <source>Cancel</source>
-        <translation type="unfinished">Batal</translation>
+        <translation>Batal</translation>
     </message>
     <message>
         <location filename="../qml/FlashImageDialog.qml" line="242"/>
@@ -1942,12 +1942,12 @@
     <message>
         <location filename="../qml/components/GameLaunchCarousel.qml" line="318"/>
         <source>Play</source>
-        <translation type="unfinished"></translation>
+        <translation>Putar</translation>
     </message>
     <message>
         <location filename="../qml/components/GameLaunchCarousel.qml" line="318"/>
         <source>Run</source>
-        <translation type="unfinished">Jalankan</translation>
+        <translation>Jalankan</translation>
     </message>
 </context>
 <context>
@@ -1965,43 +1965,43 @@
     <message>
         <location filename="../qml/IconPickerDialog.qml" line="216"/>
         <source>Outline</source>
-        <translation type="unfinished"></translation>
+        <translation>Outline</translation>
     </message>
     <message>
         <location filename="../qml/IconPickerDialog.qml" line="217"/>
         <source>Fill</source>
-        <translation type="unfinished">Isian</translation>
+        <translation>Fill</translation>
     </message>
     <message>
         <location filename="../qml/IconPickerDialog.qml" line="218"/>
         <source>Duo</source>
-        <translation type="unfinished">Duo</translation>
+        <translation>Duo</translation>
     </message>
     <message>
         <location filename="../qml/IconPickerDialog.qml" line="237"/>
         <source>Weight</source>
-        <translation type="unfinished"></translation>
+        <translation>Ketebalan</translation>
     </message>
     <message>
         <location filename="../qml/IconPickerDialog.qml" line="288"/>
         <source>Reset</source>
-        <translation type="unfinished">Setel Ulang</translation>
+        <translation>Reset</translation>
     </message>
     <message>
         <location filename="../qml/IconPickerDialog.qml" line="299"/>
         <source>Cancel</source>
-        <translation type="unfinished">Batal</translation>
+        <translation>Batal</translation>
     </message>
     <message>
         <location filename="../qml/IconPickerDialog.qml" line="304"/>
         <source>Apply</source>
-        <translation type="unfinished"></translation>
+        <translation>Terapkan</translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/IconPickerDialog.qml" line="329"/>
         <source>Search %n icon(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Cari %n ikon</numerusform>
         </translation>
     </message>
 </context>
@@ -2034,12 +2034,12 @@
     <message>
         <location filename="../qml/components/LoafSwitch.qml" line="134"/>
         <source>On</source>
-        <translation type="unfinished">Aktif</translation>
+        <translation>Aktif</translation>
     </message>
     <message>
         <location filename="../qml/components/LoafSwitch.qml" line="134"/>
         <source>Off</source>
-        <translation type="unfinished">Nonaktif</translation>
+        <translation>Nonaktif</translation>
     </message>
 </context>
 <context>
@@ -2090,91 +2090,91 @@
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="46"/>
         <source>%n item(s) renamed</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n item diganti namanya</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="55"/>
         <source>Moving %n item(s) to %1</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>Memindahkan %n item ke %1</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="56"/>
         <source>Copying %n item(s) to %1</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>Menyalin %n item ke %1</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="57"/>
         <source>Linking %n item(s) to %1</source>
-        <translation type="unfinished">
-            <numerusform>Membuat tautan %n item ke %1</numerusform>
+        <translation>
+            <numerusform>Menautkan %n item ke %1</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="58"/>
         <source>Moving %n item(s) to the trash</source>
-        <translation type="unfinished">
-            <numerusform>Memindahkan %n item ke sampah</numerusform>
+        <translation>
+            <numerusform>Memindahkan %n item ke Trash</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="60"/>
         <source>Deleting %n item(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>Menghapus %n item</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="61"/>
         <source>Restoring %n item(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>Memulihkan %n item</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="70"/>
         <source>%n item(s) moved to the trash</source>
-        <translation type="unfinished">
-            <numerusform>%n item dipindahkan ke sampah</numerusform>
+        <translation>
+            <numerusform>%n item dipindahkan ke Trash</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="72"/>
         <source>Deleted %n item(s)</source>
-        <translation type="unfinished">
-            <numerusform>Dihapus %n item</numerusform>
+        <translation>
+            <numerusform>%n item dihapus</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="74"/>
         <source>%n item(s) restored</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n item dipulihkan</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="84"/>
         <source>%n item(s) moved</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n item dipindahkan</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="85"/>
         <source>%n item(s) copied</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n item disalin</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="86"/>
         <source>%n item(s) linked</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n item ditautkan</numerusform>
         </translation>
     </message>
@@ -2186,7 +2186,7 @@
     <message numerus="yes">
         <location filename="../qml/Messages.qml" line="14"/>
         <source>Folder · %n item(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>Folder · %n item</numerusform>
         </translation>
     </message>
@@ -2531,7 +2531,7 @@
     <message>
         <location filename="../qml/Messages.qml" line="101"/>
         <source>No network connection to share on</source>
-        <translation type="unfinished"></translation>
+        <translation>Tidak ada koneksi jaringan untuk berbagi</translation>
     </message>
     <message>
         <location filename="../qml/Messages.qml" line="102"/>
@@ -3385,7 +3385,7 @@
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="106"/>
         <source>%1 free of %2</source>
-        <translation type="unfinished">%1 tersisa dari %2</translation>
+        <translation>%1 tersedia dari %2</translation>
     </message>
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="172"/>
@@ -3406,22 +3406,22 @@
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="116"/>
         <source>Network shares and remote storage you have added</source>
-        <translation type="unfinished"></translation>
+        <translation>Share jaringan dan penyimpanan remote yang telah Anda tambahkan</translation>
     </message>
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="121"/>
         <source>No saved drives yet</source>
-        <translation type="unfinished"></translation>
+        <translation>Belum ada drive tersimpan</translation>
     </message>
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="121"/>
         <source>Add a drive</source>
-        <translation type="unfinished"></translation>
+        <translation>Tambahkan drive</translation>
     </message>
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="122"/>
         <source>SMB, SFTP, WebDAV or cloud storage</source>
-        <translation type="unfinished"></translation>
+        <translation>SMB, SFTP, WebDAV, atau penyimpanan cloud</translation>
     </message>
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="151"/>
@@ -3456,44 +3456,44 @@
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="192"/>
         <source>Find shared drives on your local network</source>
-        <translation type="unfinished"></translation>
+        <translation>Temukan shared drive di jaringan lokal Anda</translation>
     </message>
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="197"/>
         <source>Scan the local network</source>
-        <translation type="unfinished"></translation>
+        <translation>Pindai jaringan lokal</translation>
     </message>
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="199"/>
         <source>Off. Turn on to look for NAS and shared folders on your LAN</source>
-        <translation type="unfinished"></translation>
+        <translation>Nonaktif. Aktifkan untuk mencari NAS dan folder bersama di LAN Anda</translation>
     </message>
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="200"/>
         <source>Scanning…</source>
-        <translation type="unfinished"></translation>
+        <translation>Memindai…</translation>
     </message>
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="202"/>
         <source>Nothing found. Check that file sharing is on, then scan again</source>
-        <translation type="unfinished"></translation>
+        <translation>Tidak ada yang ditemukan. Pastikan file sharing aktif, lalu pindai lagi</translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/settings/NetworkTab.qml" line="203"/>
         <source>%n device(s) found</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n perangkat ditemukan</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="212"/>
         <source>Scan again</source>
-        <translation type="unfinished"></translation>
+        <translation>Pindai lagi</translation>
     </message>
     <message>
         <location filename="../qml/settings/NetworkTab.qml" line="229"/>
         <source>Auto discovery</source>
-        <translation type="unfinished"></translation>
+        <translation>Deteksi otomatis</translation>
     </message>
     <message>
         <source>Scan and detect shared network drives across the local network</source>
@@ -3643,7 +3643,7 @@
     <message numerus="yes">
         <location filename="../qml/OperationsPanel.qml" line="112"/>
         <source>%n operation(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n operasi</numerusform>
         </translation>
     </message>
@@ -3668,12 +3668,12 @@
     <message>
         <location filename="../qml/PCView.qml" line="220"/>
         <source>Network Drive</source>
-        <translation type="unfinished">Drive Jaringan</translation>
+        <translation>Drive Jaringan</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="250"/>
         <source>Remote URL</source>
-        <translation type="unfinished"></translation>
+        <translation>URL Remote</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="403"/>
@@ -3734,32 +3734,32 @@
     <message>
         <location filename="../qml/PCView.qml" line="482"/>
         <source>Show in Sidebar</source>
-        <translation type="unfinished"></translation>
+        <translation>Tampilkan di Sidebar</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="482"/>
         <source>Hide from Sidebar</source>
-        <translation type="unfinished">Sembunyikan dari Bilah Sisi</translation>
+        <translation>Sembunyikan dari Sidebar</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="534"/>
         <source>Connect</source>
-        <translation type="unfinished">Sambungkan</translation>
+        <translation>Hubungkan</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="541"/>
         <source>Disconnect</source>
-        <translation type="unfinished">Putuskan</translation>
+        <translation>Putuskan</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="548"/>
         <source>Edit Remote…</source>
-        <translation type="unfinished"></translation>
+        <translation>Edit Remote…</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="554"/>
         <source>Remove Remote</source>
-        <translation type="unfinished"></translation>
+        <translation>Hapus Remote</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="665"/>
@@ -3789,7 +3789,7 @@
     <message>
         <location filename="../qml/PCView.qml" line="858"/>
         <source>%1 free</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 tersedia</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="882"/>
@@ -3799,7 +3799,7 @@
     <message>
         <location filename="../qml/PCView.qml" line="883"/>
         <source>Icons</source>
-        <translation type="unfinished">Ikon</translation>
+        <translation>Ikon</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="886"/>
@@ -3834,7 +3834,7 @@
     <message>
         <location filename="../qml/PCView.qml" line="128"/>
         <source>Remotes</source>
-        <translation type="unfinished"></translation>
+        <translation>Remote</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="123"/>
@@ -3844,27 +3844,27 @@
     <message>
         <location filename="../qml/PCView.qml" line="781"/>
         <source>Nothing to show right now</source>
-        <translation type="unfinished"></translation>
+        <translation>Belum ada yang ditampilkan saat ini</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="797"/>
         <source>Layout</source>
-        <translation type="unfinished"></translation>
+        <translation>Tata Letak</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="804"/>
         <source>Move up</source>
-        <translation type="unfinished"></translation>
+        <translation>Pindah ke atas</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="812"/>
         <source>Move down</source>
-        <translation type="unfinished"></translation>
+        <translation>Pindah ke bawah</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="818"/>
         <source>Show section</source>
-        <translation type="unfinished"></translation>
+        <translation>Tampilkan bagian</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="848"/>
@@ -3879,37 +3879,37 @@
     <message>
         <location filename="../qml/PCView.qml" line="850"/>
         <source>1 drive connected</source>
-        <translation type="unfinished"></translation>
+        <translation>1 drive terhubung</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="850"/>
         <source>%1 drives connected</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 drive terhubung</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="853"/>
         <source>%1 connected · %2 total</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 terhubung · %2 total</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="854"/>
         <source>1 remote saved</source>
-        <translation type="unfinished"></translation>
+        <translation>1 remote tersimpan</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="854"/>
         <source>%1 remotes saved</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 remote tersimpan</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="856"/>
         <source>1 server found</source>
-        <translation type="unfinished"></translation>
+        <translation>1 server ditemukan</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="856"/>
         <source>%1 servers found</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 server ditemukan</translation>
     </message>
     <message numerus="yes">
         <source>%n drive(s) connected</source>
@@ -3931,7 +3931,7 @@
     <message>
         <location filename="../qml/PCView.qml" line="870"/>
         <source>Add</source>
-        <translation type="unfinished">Tambah</translation>
+        <translation>Tambah</translation>
     </message>
     <message>
         <location filename="../qml/PCView.qml" line="794"/>
@@ -4088,7 +4088,7 @@
         <location filename="../qml/PickerWindow.qml" line="896"/>
         <location filename="../qml/PickerWindow.qml" line="905"/>
         <source>File type</source>
-        <translation type="unfinished"></translation>
+        <translation>Tipe file</translation>
     </message>
     <message>
         <location filename="../qml/PickerWindow.qml" line="912"/>
@@ -4109,8 +4109,8 @@
     <message numerus="yes">
         <location filename="../qml/PickerWindow.qml" line="943"/>
         <source>%n of the files already exists in this folder. Replace it?</source>
-        <translation type="unfinished">
-            <numerusform>%n dari berkas sudah ada di folder ini. Ganti?</numerusform>
+        <translation>
+            <numerusform>%n file sudah ada di folder ini. Ganti?</numerusform>
         </translation>
     </message>
     <message>
@@ -4135,7 +4135,7 @@
         <location filename="../qml/PropertiesDialog.qml" line="495"/>
         <location filename="../qml/PropertiesDialog.qml" line="1002"/>
         <source>%n item(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n item</numerusform>
         </translation>
     </message>
@@ -4163,7 +4163,7 @@
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="161"/>
         <source>Checksums</source>
-        <translation type="unfinished"></translation>
+        <translation>Checksum</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="573"/>
@@ -4243,94 +4243,94 @@
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="96"/>
         <source>Read and write</source>
-        <translation type="unfinished"></translation>
+        <translation>Baca dan tulis</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="97"/>
         <source>Read only</source>
-        <translation type="unfinished"></translation>
+        <translation>Hanya baca</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="98"/>
         <source>Write only</source>
-        <translation type="unfinished"></translation>
+        <translation>Hanya tulis</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="99"/>
         <source>No access</source>
-        <translation type="unfinished"></translation>
+        <translation>Tidak ada akses</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="152"/>
         <source>Overview</source>
-        <translation type="unfinished"></translation>
+        <translation>Ringkasan</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="154"/>
         <source>Storage</source>
-        <translation type="unfinished"></translation>
+        <translation>Penyimpanan</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="156"/>
         <source>Details</source>
-        <translation type="unfinished"></translation>
+        <translation>Detail</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="423"/>
         <source>Change icon</source>
-        <translation type="unfinished"></translation>
+        <translation>Ubah ikon</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="499"/>
         <source>Link</source>
-        <translation type="unfinished">Tautkan</translation>
+        <translation>Symlink</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="501"/>
         <location filename="../qml/PropertiesDialog.qml" line="1034"/>
         <source>Hidden</source>
-        <translation type="unfinished">Tersembunyi</translation>
+        <translation>Tersembunyi</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="557"/>
         <source>Total size</source>
-        <translation type="unfinished"></translation>
+        <translation>Total ukuran</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="563"/>
         <source>On disk</source>
-        <translation type="unfinished"></translation>
+        <translation>Di disk</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="563"/>
         <source>Items inside</source>
-        <translation type="unfinished"></translation>
+        <translation>Item di dalamnya</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="589"/>
         <source>Opened</source>
-        <translation type="unfinished"></translation>
+        <translation>Dibuka</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="595"/>
         <source>Unknown</source>
-        <translation type="unfinished"></translation>
+        <translation>Tidak diketahui</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="648"/>
         <location filename="../qml/PropertiesDialog.qml" line="649"/>
         <source>Show in folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Tampilkan di folder</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="666"/>
         <source>Reading metadata…</source>
-        <translation type="unfinished"></translation>
+        <translation>Membaca metadata…</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="685"/>
         <source>No extra metadata for this file</source>
-        <translation type="unfinished"></translation>
+        <translation>Tidak ada metadata tambahan untuk file ini</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="729"/>
@@ -4341,7 +4341,7 @@
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="749"/>
         <source>Who can do what</source>
-        <translation type="unfinished"></translation>
+        <translation>Siapa yang bisa melakukan apa</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="756"/>
@@ -4351,22 +4351,22 @@
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="827"/>
         <source>Apply</source>
-        <translation type="unfinished"></translation>
+        <translation>Terapkan</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="919"/>
         <source>%1 copied</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 disalin</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="924"/>
         <source>Verify</source>
-        <translation type="unfinished"></translation>
+        <translation>Verifikasi</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="931"/>
         <source>Paste an expected MD5 or SHA-256</source>
-        <translation type="unfinished"></translation>
+        <translation>Tempel hash MD5 atau SHA-256 yang diharapkan</translation>
     </message>
     <message>
         <source>Mode: %1</source>
@@ -4398,12 +4398,12 @@
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="847"/>
         <source>Default app for %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Aplikasi default untuk %1</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="857"/>
         <source>Default</source>
-        <translation type="unfinished"></translation>
+        <translation>Default</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="878"/>
@@ -4413,27 +4413,27 @@
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="892"/>
         <source>Calculating MD5 and SHA-256…</source>
-        <translation type="unfinished"></translation>
+        <translation>Menghitung MD5 dan SHA-256…</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="917"/>
         <source>Copy %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Salin %1</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="918"/>
         <source>Copy</source>
-        <translation type="unfinished">Salin</translation>
+        <translation>Salin</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="949"/>
         <source>Match</source>
-        <translation type="unfinished"></translation>
+        <translation>Cocok</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="949"/>
         <source>Mismatch</source>
-        <translation type="unfinished"></translation>
+        <translation>Tidak cocok</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="994"/>
@@ -4443,47 +4443,47 @@
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="994"/>
         <source>size</source>
-        <translation type="unfinished"></translation>
+        <translation>ukuran</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="1016"/>
         <source>%1 free of %2 on %3</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 tersedia dari %2 di %3</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="1029"/>
         <source>File system</source>
-        <translation type="unfinished"></translation>
+        <translation>Filesystem</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="1030"/>
         <source>Device</source>
-        <translation type="unfinished"></translation>
+        <translation>Perangkat</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="1031"/>
         <source>Your access</source>
-        <translation type="unfinished"></translation>
+        <translation>Akses Anda</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="1032"/>
         <source>Inode</source>
-        <translation type="unfinished"></translation>
+        <translation>Inode</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="1033"/>
         <source>Hard links</source>
-        <translation type="unfinished"></translation>
+        <translation>Hard link</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="1034"/>
         <source>Visibility</source>
-        <translation type="unfinished"></translation>
+        <translation>Visibilitas</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="1034"/>
         <source>Visible</source>
-        <translation type="unfinished"></translation>
+        <translation>Terlihat</translation>
     </message>
     <message>
         <location filename="../qml/PropertiesDialog.qml" line="1045"/>
@@ -4496,12 +4496,12 @@
     <message>
         <location filename="../qml/QuickLook.qml" line="1190"/>
         <source>Single page</source>
-        <translation type="unfinished"></translation>
+        <translation>Satu halaman</translation>
     </message>
     <message>
         <location filename="../qml/QuickLook.qml" line="1190"/>
         <source>Two pages</source>
-        <translation type="unfinished"></translation>
+        <translation>Dua halaman</translation>
     </message>
     <message>
         <location filename="../qml/QuickLook.qml" line="1250"/>
@@ -4512,32 +4512,32 @@
         <location filename="../qml/QuickLook.qml" line="1327"/>
         <location filename="../qml/QuickLook.qml" line="1370"/>
         <source>Loading page %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Memuat halaman %1</translation>
     </message>
     <message>
         <location filename="../qml/QuickLook.qml" line="1591"/>
         <source>Pause</source>
-        <translation type="unfinished"></translation>
+        <translation>Jeda</translation>
     </message>
     <message>
         <location filename="../qml/QuickLook.qml" line="1591"/>
         <source>Play</source>
-        <translation type="unfinished"></translation>
+        <translation>Putar</translation>
     </message>
     <message>
         <location filename="../qml/QuickLook.qml" line="2017"/>
         <source>Properties</source>
-        <translation type="unfinished">Properti</translation>
+        <translation>Properti</translation>
     </message>
     <message>
         <location filename="../qml/QuickLook.qml" line="2082"/>
         <source>Yes</source>
-        <translation type="unfinished"></translation>
+        <translation>Ya</translation>
     </message>
     <message>
         <location filename="../qml/QuickLook.qml" line="2082"/>
         <source>No</source>
-        <translation type="unfinished"></translation>
+        <translation>Tidak</translation>
     </message>
     <message>
         <location filename="../qml/QuickLook.qml" line="2302"/>
@@ -4562,12 +4562,12 @@
     <message>
         <location filename="../qml/components/RemoteCard.qml" line="42"/>
         <source>Remote</source>
-        <translation type="unfinished"></translation>
+        <translation>Remote</translation>
     </message>
     <message>
         <location filename="../qml/components/RemoteCard.qml" line="60"/>
         <source>%1 free</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 tersedia</translation>
     </message>
     <message>
         <source>%1 used</source>
@@ -4584,7 +4584,7 @@
     <message>
         <location filename="../qml/components/RemoteCard.qml" line="70"/>
         <source>Connect</source>
-        <translation type="unfinished">Sambungkan</translation>
+        <translation>Hubungkan</translation>
     </message>
 </context>
 <context>
@@ -4627,12 +4627,12 @@
     <message>
         <location filename="../qml/SettingsView.qml" line="35"/>
         <source>Shortcuts</source>
-        <translation type="unfinished"></translation>
+        <translation>Shortcut</translation>
     </message>
     <message>
         <location filename="../qml/SettingsView.qml" line="35"/>
         <source>Customize keyboard shortcuts across Loaf</source>
-        <translation type="unfinished"></translation>
+        <translation>Sesuaikan shortcut keyboard di seluruh Loaf</translation>
     </message>
     <message>
         <location filename="../qml/SettingsView.qml" line="33"/>
@@ -4642,52 +4642,52 @@
     <message>
         <location filename="../qml/SettingsView.qml" line="24"/>
         <source>Appearance</source>
-        <translation type="unfinished"></translation>
+        <translation>Tampilan</translation>
     </message>
     <message>
         <location filename="../qml/SettingsView.qml" line="24"/>
         <source>Theme, surfaces, icons, top bar and sidebar</source>
-        <translation type="unfinished"></translation>
+        <translation>Tema, permukaan, ikon, top bar, dan sidebar</translation>
     </message>
     <message>
         <location filename="../qml/SettingsView.qml" line="25"/>
         <source>Text &amp; Language</source>
-        <translation type="unfinished"></translation>
+        <translation>Teks &amp; Bahasa</translation>
     </message>
     <message>
         <location filename="../qml/SettingsView.qml" line="25"/>
         <source>Fonts, text size and interface language</source>
-        <translation type="unfinished"></translation>
+        <translation>Font, ukuran teks, dan bahasa antarmuka</translation>
     </message>
     <message>
         <location filename="../qml/SettingsView.qml" line="26"/>
         <source>Files &amp; Views</source>
-        <translation type="unfinished"></translation>
+        <translation>File &amp; Tampilan</translation>
     </message>
     <message>
         <location filename="../qml/SettingsView.qml" line="26"/>
         <source>Density, thumbnails and search</source>
-        <translation type="unfinished"></translation>
+        <translation>Kepadatan, thumbnail, dan pencarian</translation>
     </message>
     <message>
         <location filename="../qml/SettingsView.qml" line="27"/>
         <source>Opening, mouse and scrolling, and startup</source>
-        <translation type="unfinished"></translation>
+        <translation>Pembukaan file, mouse &amp; scroll, dan startup</translation>
     </message>
     <message>
         <location filename="../qml/SettingsView.qml" line="28"/>
         <source>Default Apps</source>
-        <translation type="unfinished"></translation>
+        <translation>Aplikasi Default</translation>
     </message>
     <message>
         <location filename="../qml/SettingsView.qml" line="28"/>
         <source>Terminal, file type handlers and integrations</source>
-        <translation type="unfinished"></translation>
+        <translation>Terminal, pengelola tipe file, dan integrasi</translation>
     </message>
     <message>
         <location filename="../qml/SettingsView.qml" line="29"/>
         <source>Contrast, tooltips, motion and performance</source>
-        <translation type="unfinished"></translation>
+        <translation>Kontras, tooltip, animasi, dan performa</translation>
     </message>
     <message>
         <location filename="../qml/SettingsView.qml" line="33"/>
@@ -4697,7 +4697,7 @@
     <message>
         <location filename="../qml/SettingsView.qml" line="36"/>
         <source>Preview features that unlock extra settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Fitur preview yang membuka pengaturan tambahan</translation>
     </message>
     <message>
         <location filename="../qml/SettingsView.qml" line="30"/>
@@ -4756,82 +4756,82 @@
     <message>
         <location filename="../qml/ShareLinkDialog.qml" line="20"/>
         <source>Preparing link</source>
-        <translation type="unfinished"></translation>
+        <translation>Menyiapkan link</translation>
     </message>
     <message>
         <location filename="../qml/ShareLinkDialog.qml" line="21"/>
         <source>Couldn&apos;t share</source>
-        <translation type="unfinished"></translation>
+        <translation>Gagal membagikan</translation>
     </message>
     <message>
         <location filename="../qml/ShareLinkDialog.qml" line="22"/>
         <source>Link ready</source>
-        <translation type="unfinished"></translation>
+        <translation>Link siap</translation>
     </message>
     <message>
         <location filename="../qml/ShareLinkDialog.qml" line="45"/>
         <source>The share started but has no address.</source>
-        <translation type="unfinished"></translation>
+        <translation>Share telah dimulai tetapi tidak memiliki alamat.</translation>
     </message>
     <message>
         <location filename="../qml/ShareLinkDialog.qml" line="82"/>
         <source>Anyone with the link can open it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Siapa saja yang memiliki link dapat membukanya.</translation>
     </message>
     <message>
         <location filename="../qml/ShareLinkDialog.qml" line="83"/>
         <source>Works for devices on the same Wi-Fi or network.</source>
-        <translation type="unfinished"></translation>
+        <translation>Berfungsi untuk perangkat di Wi-Fi atau jaringan yang sama.</translation>
     </message>
     <message>
         <location filename="../qml/ShareLinkDialog.qml" line="84"/>
         <source>Works for devices signed in to your tailnet.</source>
-        <translation type="unfinished"></translation>
+        <translation>Berfungsi untuk perangkat yang masuk ke tailnet Anda.</translation>
     </message>
     <message>
         <location filename="../qml/ShareLinkDialog.qml" line="85"/>
         <source>Reachable from the internet if your firewall allows it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Dapat diakses dari internet jika firewall Anda mengizinkannya.</translation>
     </message>
     <message>
         <location filename="../qml/ShareLinkDialog.qml" line="86"/>
         <source>Works for devices connected to the same %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>Berfungsi untuk perangkat yang terhubung ke %1 yang sama.</translation>
     </message>
     <message>
         <location filename="../qml/ShareLinkDialog.qml" line="135"/>
         <source>Starting the share and opening a public tunnel. This can take a few seconds…</source>
-        <translation type="unfinished"></translation>
+        <translation>Memulai share dan membuka tunnel publik. Proses ini mungkin butuh beberapa detik…</translation>
     </message>
     <message>
         <location filename="../qml/ShareLinkDialog.qml" line="142"/>
         <source>Hide</source>
-        <translation type="unfinished">Sembunyi</translation>
+        <translation>Sembunyikan</translation>
     </message>
     <message>
         <location filename="../qml/ShareLinkDialog.qml" line="209"/>
         <source>Copied</source>
-        <translation type="unfinished">Disalin</translation>
+        <translation>Disalin</translation>
     </message>
     <message>
         <location filename="../qml/ShareLinkDialog.qml" line="209"/>
         <source>Copy</source>
-        <translation type="unfinished">Salin</translation>
+        <translation>Salin</translation>
     </message>
     <message>
         <location filename="../qml/ShareLinkDialog.qml" line="221"/>
         <source>Open</source>
-        <translation type="unfinished">Buka</translation>
+        <translation>Buka</translation>
     </message>
     <message>
         <location filename="../qml/ShareLinkDialog.qml" line="228"/>
         <source>Done</source>
-        <translation type="unfinished">Selesai</translation>
+        <translation>Selesai</translation>
     </message>
     <message>
         <location filename="../qml/ShareLinkDialog.qml" line="269"/>
         <source>Close</source>
-        <translation type="unfinished">Tutup</translation>
+        <translation>Tutup</translation>
     </message>
 </context>
 <context>
@@ -4844,7 +4844,7 @@
     <message>
         <location filename="../qml/settings/ShareTab.qml" line="74"/>
         <source>Share files from your machine over a Cloudflare tunnel</source>
-        <translation type="unfinished"></translation>
+        <translation>Bagikan file dari komputer Anda melalui Cloudflare Tunnel</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShareTab.qml" line="46"/>
@@ -5105,392 +5105,392 @@
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="13"/>
         <source>Selection &amp; Editing</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleksi &amp; Pengeditan</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="14"/>
         <source>Clipboard, selection, rename and delete actions</source>
-        <translation type="unfinished"></translation>
+        <translation>Aksi clipboard, seleksi, Rename, dan hapus</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="17"/>
         <source>Copy</source>
-        <translation type="unfinished">Salin</translation>
+        <translation>Salin</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="17"/>
         <source>Copy selected items to clipboard</source>
-        <translation type="unfinished"></translation>
+        <translation>Salin item terpilih ke clipboard</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="18"/>
         <source>Cut</source>
-        <translation type="unfinished">Potong</translation>
+        <translation>Potong</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="18"/>
         <source>Move selected items to clipboard</source>
-        <translation type="unfinished"></translation>
+        <translation>Pindahkan item terpilih ke clipboard</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="19"/>
         <source>Paste</source>
-        <translation type="unfinished">Tempel</translation>
+        <translation>Tempel</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="19"/>
         <source>Paste items into the current folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Tempel item ke folder saat ini</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="20"/>
         <source>Undo</source>
-        <translation type="unfinished">Urungkan</translation>
+        <translation>Undo</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="20"/>
         <source>Undo the last file operation</source>
-        <translation type="unfinished"></translation>
+        <translation>Undo operasi file terakhir</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="21"/>
         <source>Redo</source>
-        <translation type="unfinished"></translation>
+        <translation>Redo</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="21"/>
         <source>Redo the last undone operation</source>
-        <translation type="unfinished"></translation>
+        <translation>Redo operasi terakhir yang dibatalkan</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="22"/>
         <source>Select all</source>
-        <translation type="unfinished"></translation>
+        <translation>Pilih semua</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="22"/>
         <source>Select every item in the current view</source>
-        <translation type="unfinished"></translation>
+        <translation>Pilih semua item di tampilan saat ini</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="23"/>
         <source>Invert selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Balikkan pilihan</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="23"/>
         <source>Swap selected and unselected items</source>
-        <translation type="unfinished"></translation>
+        <translation>Tukar item yang dipilih dan tidak dipilih</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="24"/>
         <source>Select by pattern</source>
-        <translation type="unfinished"></translation>
+        <translation>Pilih berdasarkan pola</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="24"/>
         <source>Select items matching a wildcard pattern</source>
-        <translation type="unfinished"></translation>
+        <translation>Pilih item yang cocok dengan pola wildcard</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="25"/>
         <source>Rename</source>
-        <translation type="unfinished"></translation>
+        <translation>Rename</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="25"/>
         <source>Rename selected item or batch-rename multiple</source>
-        <translation type="unfinished"></translation>
+        <translation>Rename item terpilih atau Batch Rename beberapa item sekaligus</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="26"/>
         <source>Move to Trash</source>
-        <translation type="unfinished">Pindahkan ke Tempat Sampah</translation>
+        <translation>Pindahkan ke Trash</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="26"/>
         <source>Move selected items to Trash</source>
-        <translation type="unfinished"></translation>
+        <translation>Pindahkan item terpilih ke Trash</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="27"/>
         <source>Delete permanently</source>
-        <translation type="unfinished"></translation>
+        <translation>Hapus permanen</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="27"/>
         <source>Bypass Trash and delete permanently</source>
-        <translation type="unfinished"></translation>
+        <translation>Lewati Trash dan hapus permanen</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="28"/>
         <source>Copy path</source>
-        <translation type="unfinished"></translation>
+        <translation>Salin path</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="28"/>
         <source>Copy full path of selected items</source>
-        <translation type="unfinished"></translation>
+        <translation>Salin path lengkap dari item terpilih</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="29"/>
         <source>Properties</source>
-        <translation type="unfinished">Properti</translation>
+        <translation>Properti</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="29"/>
         <source>Inspect file or folder properties</source>
-        <translation type="unfinished"></translation>
+        <translation>Lihat properti file atau folder</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="33"/>
         <source>Navigation &amp; Search</source>
-        <translation type="unfinished"></translation>
+        <translation>Navigasi &amp; Pencarian</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="34"/>
         <source>Directory traversal, path bar and filtering</source>
-        <translation type="unfinished"></translation>
+        <translation>Navigasi folder, path bar, dan filter</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="37"/>
         <source>Back</source>
-        <translation type="unfinished">Kembali</translation>
+        <translation>Kembali</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="37"/>
         <source>Go back in folder history</source>
-        <translation type="unfinished"></translation>
+        <translation>Kembali ke riwayat folder sebelumnya</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="38"/>
         <source>Back (alternate)</source>
-        <translation type="unfinished"></translation>
+        <translation>Kembali (alternatif)</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="38"/>
         <source>Secondary shortcut for going back</source>
-        <translation type="unfinished"></translation>
+        <translation>Shortcut alternatif untuk kembali</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="39"/>
         <source>Forward</source>
-        <translation type="unfinished">Maju</translation>
+        <translation>Maju</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="39"/>
         <source>Go forward in folder history</source>
-        <translation type="unfinished"></translation>
+        <translation>Maju ke riwayat folder berikutnya</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="40"/>
         <source>Parent folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder induk</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="40"/>
         <source>Navigate up one directory</source>
-        <translation type="unfinished"></translation>
+        <translation>Naik satu tingkat folder</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="41"/>
         <source>Home folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder Home</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="41"/>
         <source>Jump to your Home directory</source>
-        <translation type="unfinished"></translation>
+        <translation>Buka folder Home Anda</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="42"/>
         <source>Edit path bar</source>
-        <translation type="unfinished"></translation>
+        <translation>Edit path bar</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="42"/>
         <source>Focus and edit the location bar</source>
-        <translation type="unfinished"></translation>
+        <translation>Fokus dan edit path bar</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="43"/>
         <source>Search</source>
-        <translation type="unfinished">Cari</translation>
+        <translation>Cari</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="43"/>
         <source>Filter or search files</source>
-        <translation type="unfinished"></translation>
+        <translation>Filter atau cari file</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="44"/>
         <source>Reload</source>
-        <translation type="unfinished"></translation>
+        <translation>Muat ulang</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="44"/>
         <source>Refresh the current directory</source>
-        <translation type="unfinished"></translation>
+        <translation>Refresh folder saat ini</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="45"/>
         <source>Bookmark folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Bookmark folder</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="45"/>
         <source>Add current folder to sidebar</source>
-        <translation type="unfinished"></translation>
+        <translation>Tambahkan folder saat ini ke sidebar</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="49"/>
         <source>Tabs, View &amp; Window</source>
-        <translation type="unfinished"></translation>
+        <translation>Tab, Tampilan &amp; Jendela</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="50"/>
         <source>Tabs, split view, zoom and layout modes</source>
-        <translation type="unfinished"></translation>
+        <translation>Tab, tampilan split, zoom, dan mode tata letak</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="53"/>
         <source>New folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder baru</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="53"/>
         <source>Create a new folder here</source>
-        <translation type="unfinished"></translation>
+        <translation>Buat folder baru di sini</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="54"/>
         <source>Quick Look</source>
-        <translation type="unfinished">Pratinjau Cepat</translation>
+        <translation>Quick Look</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="54"/>
         <source>Preview the selected file</source>
-        <translation type="unfinished"></translation>
+        <translation>Preview file yang dipilih</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="55"/>
         <source>Clone Quick Look</source>
-        <translation type="unfinished"></translation>
+        <translation>Duplikasi Quick Look</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="55"/>
         <source>Open another preview of the current Quick Look item</source>
-        <translation type="unfinished"></translation>
+        <translation>Buka preview lain dari item Quick Look saat ini</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="56"/>
         <source>Close Quick Look</source>
-        <translation type="unfinished"></translation>
+        <translation>Tutup Quick Look</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="56"/>
         <source>Close the most recently opened Quick Look preview</source>
-        <translation type="unfinished"></translation>
+        <translation>Tutup preview Quick Look yang terakhir dibuka</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="57"/>
         <source>Show hidden files</source>
-        <translation type="unfinished">Tampilkan berkas tersembunyi</translation>
+        <translation>Tampilkan file tersembunyi</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="57"/>
         <source>Toggle dotfile visibility</source>
-        <translation type="unfinished"></translation>
+        <translation>Tampilkan atau sembunyikan dotfile</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="58"/>
         <source>New tab</source>
-        <translation type="unfinished">Tab baru</translation>
+        <translation>Tab baru</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="58"/>
         <source>Open a new tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Buka tab baru</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="59"/>
         <source>Close tab</source>
-        <translation type="unfinished">Tutup tab</translation>
+        <translation>Tutup tab</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="59"/>
         <source>Close the active tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Tutup tab yang aktif</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="60"/>
         <source>Next tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Tab berikutnya</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="60"/>
         <source>Switch to the next tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Beralih ke tab berikutnya</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="61"/>
         <source>Previous tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Tab sebelumnya</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="61"/>
         <source>Switch to the previous tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Beralih ke tab sebelumnya</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="62"/>
         <source>New window</source>
-        <translation type="unfinished"></translation>
+        <translation>Jendela baru</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="62"/>
         <source>Open a new Loaf window</source>
-        <translation type="unfinished"></translation>
+        <translation>Buka jendela Loaf baru</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="63"/>
         <source>Toggle split view</source>
-        <translation type="unfinished"></translation>
+        <translation>Alihkan tampilan split</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="63"/>
         <source>Show or hide the second pane</source>
-        <translation type="unfinished"></translation>
+        <translation>Tampilkan atau sembunyikan panel kedua</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="64"/>
         <source>Toggle sidebar</source>
-        <translation type="unfinished"></translation>
+        <translation>Alihkan sidebar</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="64"/>
         <source>Expand or collapse the navigation rail</source>
-        <translation type="unfinished"></translation>
+        <translation>Luaskan atau ciutkan sidebar navigasi</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="65"/>
         <source>Grid view</source>
-        <translation type="unfinished"></translation>
+        <translation>Tampilan Grid</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="65"/>
         <source>Switch to icon grid layout</source>
-        <translation type="unfinished"></translation>
+        <translation>Beralih ke tata letak Grid ikon</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="66"/>
         <source>List view</source>
-        <translation type="unfinished"></translation>
+        <translation>Tampilan List</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="66"/>
         <source>Switch to details list layout</source>
-        <translation type="unfinished"></translation>
+        <translation>Beralih ke tata letak List detail</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="67"/>
@@ -5505,72 +5505,72 @@
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="68"/>
         <source>Zoom in</source>
-        <translation type="unfinished"></translation>
+        <translation>Zoom in</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="68"/>
         <source>Increase icon size</source>
-        <translation type="unfinished"></translation>
+        <translation>Perbesar ukuran ikon</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="69"/>
         <source>Zoom out</source>
-        <translation type="unfinished"></translation>
+        <translation>Zoom out</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="69"/>
         <source>Decrease icon size</source>
-        <translation type="unfinished"></translation>
+        <translation>Perkecil ukuran ikon</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="70"/>
         <source>Reset zoom</source>
-        <translation type="unfinished"></translation>
+        <translation>Reset zoom</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="70"/>
         <source>Restore default icon size</source>
-        <translation type="unfinished"></translation>
+        <translation>Kembalikan ukuran ikon default</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="71"/>
         <source>Quit Loaf</source>
-        <translation type="unfinished"></translation>
+        <translation>Keluar dari Loaf</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="71"/>
         <source>Close the application</source>
-        <translation type="unfinished"></translation>
+        <translation>Tutup aplikasi</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="135"/>
         <source>Keyboard Shortcuts</source>
-        <translation type="unfinished"></translation>
+        <translation>Shortcut Keyboard</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="136"/>
         <source>Click any shortcut to record a new key combination (Esc to cancel, Backspace to reset)</source>
-        <translation type="unfinished"></translation>
+        <translation>Klik shortcut mana saja untuk merekam kombinasi tombol baru (Esc untuk batal, Backspace untuk reset)</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="141"/>
         <source>Reset all shortcuts</source>
-        <translation type="unfinished"></translation>
+        <translation>Reset semua shortcut</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="142"/>
         <source>Restore every keyboard shortcut back to Loaf defaults</source>
-        <translation type="unfinished"></translation>
+        <translation>Kembalikan semua shortcut keyboard ke pengaturan default Loaf</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="145"/>
         <source>Reset Defaults</source>
-        <translation type="unfinished"></translation>
+        <translation>Reset ke Default</translation>
     </message>
     <message>
         <location filename="../qml/settings/ShortcutsTab.qml" line="187"/>
         <source>Press keys…</source>
-        <translation type="unfinished"></translation>
+        <translation>Tekan tombol…</translation>
     </message>
 </context>
 <context>
@@ -5579,19 +5579,19 @@
         <location filename="../qml/Sidebar.qml" line="73"/>
         <location filename="../qml/Sidebar.qml" line="74"/>
         <source>Places</source>
-        <translation type="unfinished">Tempat</translation>
+        <translation>Lokasi</translation>
     </message>
     <message>
         <location filename="../qml/Sidebar.qml" line="147"/>
         <location filename="../qml/Sidebar.qml" line="148"/>
         <source>Drives</source>
-        <translation type="unfinished"></translation>
+        <translation>Drive</translation>
     </message>
     <message>
         <location filename="../qml/Sidebar.qml" line="166"/>
         <location filename="../qml/Sidebar.qml" line="167"/>
         <source>Network</source>
-        <translation type="unfinished">Jaringan</translation>
+        <translation>Jaringan</translation>
     </message>
     <message>
         <location filename="../qml/Sidebar.qml" line="231"/>
@@ -5613,7 +5613,7 @@
     <message>
         <location filename="../qml/Sidebar.qml" line="556"/>
         <source>collapsed</source>
-        <translation type="unfinished"></translation>
+        <translation>diciutkan</translation>
     </message>
     <message>
         <location filename="../qml/Sidebar.qml" line="577"/>
@@ -5635,7 +5635,7 @@
         <location filename="../qml/Sidebar.qml" line="856"/>
         <location filename="../qml/Sidebar.qml" line="864"/>
         <source>Empty Trash</source>
-        <translation type="unfinished">Kosongkan Tempat Sampah</translation>
+        <translation>Kosongkan Trash</translation>
     </message>
 </context>
 <context>
@@ -5653,34 +5653,34 @@
     <message>
         <location filename="../qml/settings/TextTab.qml" line="30"/>
         <source>System default</source>
-        <translation type="unfinished">Default sistem</translation>
+        <translation>Default sistem</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="38"/>
         <source>Fonts</source>
-        <translation type="unfinished"></translation>
+        <translation>Font</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="39"/>
         <source>Interface typeface, monospace font, weight and size</source>
-        <translation type="unfinished"></translation>
+        <translation>Font antarmuka, font monospace, ketebalan, dan ukuran</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="50"/>
         <location filename="../qml/settings/TextTab.qml" line="50"/>
         <source>System</source>
-        <translation type="unfinished">Sistem</translation>
+        <translation>Sistem</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="53"/>
         <location filename="../qml/settings/TextTab.qml" line="53"/>
         <source>Custom</source>
-        <translation type="unfinished">Kustom</translation>
+        <translation>Kustom</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="84"/>
         <source>Used for paths, checksums and commands</source>
-        <translation type="unfinished"></translation>
+        <translation>Dipakai untuk path, checksum, dan perintah</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="140"/>
@@ -5700,7 +5700,7 @@
     <message>
         <location filename="../qml/settings/TextTab.qml" line="146"/>
         <source>Interface language</source>
-        <translation type="unfinished"></translation>
+        <translation>Bahasa antarmuka</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="147"/>
@@ -5710,62 +5710,62 @@
     <message>
         <location filename="../qml/settings/TextTab.qml" line="23"/>
         <source>font chooser typography typeface opendyslexic dyslexic google flex sans system custom family monospace weight accessibility</source>
-        <translation type="unfinished"></translation>
+        <translation>pilihan font huruf tipografi ketebalan aksesibilitas sistem kustom font chooser typography typeface opendyslexic dyslexic google flex sans system custom family monospace weight accessibility</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="45"/>
         <source>Font chooser</source>
-        <translation type="unfinished"></translation>
+        <translation>Pilihan font</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="51"/>
         <source>Google Flex Sans</source>
-        <translation type="unfinished"></translation>
+        <translation>Google Flex Sans</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="51"/>
         <source>Flex</source>
-        <translation type="unfinished"></translation>
+        <translation>Flex</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="52"/>
         <source>OpenDyslexic</source>
-        <translation type="unfinished"></translation>
+        <translation>OpenDyslexic</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="52"/>
         <source>Dyslexic</source>
-        <translation type="unfinished"></translation>
+        <translation>Dyslexic</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="63"/>
         <location filename="../qml/settings/TextTab.qml" line="67"/>
         <source>Custom font family</source>
-        <translation type="unfinished"></translation>
+        <translation>Font kustom</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="69"/>
         <location filename="../qml/settings/TextTab.qml" line="72"/>
         <source>System Default</source>
-        <translation type="unfinished"></translation>
+        <translation>Default Sistem</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="83"/>
         <location filename="../qml/settings/TextTab.qml" line="88"/>
         <source>Monospace font</source>
-        <translation type="unfinished"></translation>
+        <translation>Font monospace</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="90"/>
         <location filename="../qml/settings/TextTab.qml" line="93"/>
         <source>System Monospace</source>
-        <translation type="unfinished"></translation>
+        <translation>Monospace Sistem</translation>
     </message>
     <message>
         <location filename="../qml/settings/TextTab.qml" line="104"/>
         <location filename="../qml/settings/TextTab.qml" line="113"/>
         <source>Font weight</source>
-        <translation type="unfinished"></translation>
+        <translation>Ketebalan font</translation>
     </message>
 </context>
 <context>
@@ -5848,37 +5848,37 @@
     <message>
         <location filename="../qml/Theme.qml" line="409"/>
         <source>Thin</source>
-        <translation type="unfinished">Tipis</translation>
+        <translation>Thin</translation>
     </message>
     <message>
         <location filename="../qml/Theme.qml" line="410"/>
         <source>Light</source>
-        <translation type="unfinished">Terang</translation>
+        <translation>Light</translation>
     </message>
     <message>
         <location filename="../qml/Theme.qml" line="411"/>
         <source>Regular</source>
-        <translation type="unfinished">Reguler</translation>
+        <translation>Regular</translation>
     </message>
     <message>
         <location filename="../qml/Theme.qml" line="412"/>
         <source>Medium</source>
-        <translation type="unfinished"></translation>
+        <translation>Medium</translation>
     </message>
     <message>
         <location filename="../qml/Theme.qml" line="413"/>
         <source>SemiBold</source>
-        <translation type="unfinished"></translation>
+        <translation>SemiBold</translation>
     </message>
     <message>
         <location filename="../qml/Theme.qml" line="414"/>
         <source>Bold</source>
-        <translation type="unfinished">Tebal</translation>
+        <translation>Bold</translation>
     </message>
     <message>
         <location filename="../qml/Theme.qml" line="415"/>
         <source>Heavy</source>
-        <translation type="unfinished"></translation>
+        <translation>Heavy</translation>
     </message>
 </context>
 <context>
@@ -6080,7 +6080,7 @@
     <message>
         <location filename="../qml/main.qml" line="1689"/>
         <source>Cannot navigate to “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>Tidak bisa membuka “%1”</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="1717"/>
@@ -6101,7 +6101,7 @@
         <location filename="../qml/main.qml" line="1775"/>
         <location filename="../qml/main.qml" line="3659"/>
         <source>Refresh</source>
-        <translation type="unfinished">Segarkan</translation>
+        <translation>Refresh</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="1805"/>
@@ -6156,7 +6156,7 @@
     <message>
         <location filename="../qml/main.qml" line="2356"/>
         <source>View options</source>
-        <translation type="unfinished"></translation>
+        <translation>Opsi tampilan</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="2395"/>
@@ -6175,7 +6175,7 @@
         <location filename="../qml/main.qml" line="2454"/>
         <location filename="../qml/main.qml" line="3187"/>
         <source>Click again to confirm</source>
-        <translation type="unfinished"></translation>
+        <translation>Klik lagi untuk konfirmasi</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="2559"/>
@@ -6370,7 +6370,7 @@
         <location filename="../qml/main.qml" line="3466"/>
         <location filename="../qml/main.qml" line="5498"/>
         <source>Run Executable</source>
-        <translation type="unfinished"></translation>
+        <translation>Jalankan Executable</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="3471"/>
@@ -6407,8 +6407,8 @@
     <message numerus="yes">
         <location filename="../qml/main.qml" line="690"/>
         <source>%n phone item(s) copied to Loaf&apos;s clipboard</source>
-        <translation type="unfinished">
-            <numerusform>%n item ponsel disalin ke papan klip Loaf</numerusform>
+        <translation>
+            <numerusform>%n item ponsel disalin ke clipboard Loaf</numerusform>
         </translation>
     </message>
     <message>
@@ -6419,29 +6419,29 @@
     <message numerus="yes">
         <location filename="../qml/main.qml" line="694"/>
         <source>%n item(s) cut</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n item dipotong</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/main.qml" line="694"/>
         <source>%n item(s) copied</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n item disalin</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/main.qml" line="816"/>
         <source>Permanently delete %n item(s)?</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>Hapus permanen %n item?</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/main.qml" line="1517"/>
         <source>%n item(s) can&apos;t be put in the trash on this drive. Delete it permanently instead?</source>
-        <translation type="unfinished">
-            <numerusform>%n item tidak dapat dipindahkan ke sampah di drive ini. Hapus permanen?</numerusform>
+        <translation>
+            <numerusform>%n item tidak bisa dipindahkan ke Trash di drive ini. Hapus permanen saja?</numerusform>
         </translation>
     </message>
     <message>
@@ -6457,15 +6457,15 @@
     <message numerus="yes">
         <location filename="../qml/main.qml" line="3155"/>
         <source>%n file(s)</source>
-        <translation type="unfinished">
-            <numerusform>%n berkas</numerusform>
+        <translation>
+            <numerusform>%n file</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/main.qml" line="3476"/>
         <source>Rename %n item(s)…</source>
-        <translation type="unfinished">
-            <numerusform>Ganti nama %n item…</numerusform>
+        <translation>
+            <numerusform>Rename %n item…</numerusform>
         </translation>
     </message>
     <message>
@@ -7124,52 +7124,52 @@
     <message>
         <location filename="../qml/main.qml" line="1652"/>
         <source>Appearance</source>
-        <translation type="unfinished"></translation>
+        <translation>Tampilan</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="1652"/>
         <source>Text &amp; Language</source>
-        <translation type="unfinished"></translation>
+        <translation>Teks &amp; Bahasa</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="1652"/>
         <source>Files &amp; Views</source>
-        <translation type="unfinished"></translation>
+        <translation>File &amp; Tampilan</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="1653"/>
         <source>Default Apps</source>
-        <translation type="unfinished"></translation>
+        <translation>Aplikasi Default</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="1654"/>
         <source>Shortcuts</source>
-        <translation type="unfinished"></translation>
+        <translation>Shortcut</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="2293"/>
         <source>Toggle view mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Ganti mode tampilan</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="3360"/>
         <source>Play</source>
-        <translation type="unfinished"></translation>
+        <translation>Putar</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="3428"/>
         <source>Flash to USB…</source>
-        <translation type="unfinished"></translation>
+        <translation>Flash ke USB…</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="3801"/>
         <source>New Custom Tab…</source>
-        <translation type="unfinished"></translation>
+        <translation>Tab Kustom Baru…</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="3807"/>
         <source>Expand All Sections</source>
-        <translation type="unfinished"></translation>
+        <translation>Luaskan Semua Bagian</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4036"/>
@@ -7184,27 +7184,27 @@
     <message>
         <location filename="../qml/main.qml" line="4094"/>
         <source>Remove from Tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Hapus dari Tab</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4180"/>
         <source>View options scope</source>
-        <translation type="unfinished"></translation>
+        <translation>Cakupan opsi tampilan</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4182"/>
         <source>Universal</source>
-        <translation type="unfinished"></translation>
+        <translation>Universal</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4183"/>
         <source>This folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder ini</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4184"/>
         <source>Parent</source>
-        <translation type="unfinished"></translation>
+        <translation>Induk</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4202"/>
@@ -7214,47 +7214,47 @@
     <message>
         <location filename="../qml/main.qml" line="4203"/>
         <source>Icon Size</source>
-        <translation type="unfinished"></translation>
+        <translation>Ukuran Ikon</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4206"/>
         <source>Folders</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4207"/>
         <source>Folders First</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder di Awal</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4207"/>
         <source>Folders Last</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder di Akhir</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4210"/>
         <source>Sort By</source>
-        <translation type="unfinished"></translation>
+        <translation>Urutkan Menurut</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4213"/>
         <source>Reverse Order</source>
-        <translation type="unfinished"></translation>
+        <translation>Balik Urutan</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4214"/>
         <source>Group By</source>
-        <translation type="unfinished"></translation>
+        <translation>Kelompokkan Menurut</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4217"/>
         <source>Reverse Group Order</source>
-        <translation type="unfinished"></translation>
+        <translation>Balik Urutan Grup</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4219"/>
         <source>Split View</source>
-        <translation type="unfinished"></translation>
+        <translation>Split View</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4487"/>
@@ -7361,19 +7361,19 @@
         <location filename="../qml/main.qml" line="4756"/>
         <location filename="../qml/main.qml" line="4756"/>
         <source>Places</source>
-        <translation type="unfinished">Tempat</translation>
+        <translation>Lokasi</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4757"/>
         <location filename="../qml/main.qml" line="4757"/>
         <source>Custom</source>
-        <translation type="unfinished">Kustom</translation>
+        <translation>Kustom</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4758"/>
         <location filename="../qml/main.qml" line="4758"/>
         <source>Drives</source>
-        <translation type="unfinished"></translation>
+        <translation>Drive</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4842"/>
@@ -7421,132 +7421,132 @@
     <message>
         <location filename="../qml/main.qml" line="4900"/>
         <source>Create your own sidebar tabs to group folders</source>
-        <translation type="unfinished"></translation>
+        <translation>Buat tab sidebar sendiri untuk mengelompokkan folder</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4907"/>
         <source>New Tab…</source>
-        <translation type="unfinished"></translation>
+        <translation>Tab Baru…</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4934"/>
         <source>No custom tabs created yet</source>
-        <translation type="unfinished"></translation>
+        <translation>Belum ada tab kustom yang dibuat</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4941"/>
         <source>Create New Tab…</source>
-        <translation type="unfinished"></translation>
+        <translation>Buat Tab Baru…</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="4992"/>
         <source>%1 items</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 item</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5000"/>
         <source>Add folder to tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Tambahkan folder ke tab</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5002"/>
         <source>Add Folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Tambah Folder</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5009"/>
         <source>Rename tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Rename tab</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5018"/>
         <source>Delete tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Hapus tab</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5068"/>
         <source>Remove folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Hapus folder</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5106"/>
         <source>Show internal drives in sidebar</source>
-        <translation type="unfinished"></translation>
+        <translation>Tampilkan drive internal di sidebar</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5118"/>
         <source>No drives are currently available.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tidak ada drive yang tersedia saat ini.</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5176"/>
         <source>Internal</source>
-        <translation type="unfinished"></translation>
+        <translation>Internal</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5176"/>
         <source>External</source>
-        <translation type="unfinished"></translation>
+        <translation>Eksternal</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5179"/>
         <source>hidden by setting</source>
-        <translation type="unfinished"></translation>
+        <translation>disembunyikan oleh pengaturan</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5220"/>
         <source>Unhide All Drives</source>
-        <translation type="unfinished"></translation>
+        <translation>Tampilkan Semua Drive</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5251"/>
         <source>No network locations are currently available.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tidak ada lokasi jaringan yang tersedia saat ini.</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5315"/>
         <source>Network share</source>
-        <translation type="unfinished"></translation>
+        <translation>Share jaringan</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5337"/>
         <source>Remove network share</source>
-        <translation type="unfinished"></translation>
+        <translation>Hapus share jaringan</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5398"/>
         <source>New Sidebar Tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Tab Sidebar Baru</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5399"/>
         <source>Enter the name for your custom sidebar tab:</source>
-        <translation type="unfinished"></translation>
+        <translation>Masukkan nama untuk tab sidebar kustom:</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5400"/>
         <source>e.g. Work, Projects, Media</source>
-        <translation type="unfinished"></translation>
+        <translation>mis. Kerja, Proyek, Media</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5401"/>
         <source>Create Tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Buat Tab</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5419"/>
         <source>Rename Sidebar Tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Rename Tab Sidebar</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5420"/>
         <source>Enter the new name for this tab:</source>
-        <translation type="unfinished"></translation>
+        <translation>Masukkan nama baru untuk tab ini:</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5442"/>
         <source>Add Folder to Tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Tambahkan Folder ke Tab</translation>
     </message>
     <message>
         <location filename="../qml/main.qml" line="5466"/>
