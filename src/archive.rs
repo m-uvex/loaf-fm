@@ -98,6 +98,208 @@ pub fn is_archive(path: &Path) -> bool {
     kind_of(path).is_some()
 }
 
+pub fn format_extension(format: &str) -> &'static str {
+    match format {
+        "zip" | "zip_encrypted" => "zip",
+        "7z" => "7z",
+        "tar.gz" => "tar.gz",
+        "tar.xz" => "tar.xz",
+        "tar.zst" => "tar.zst",
+        "tar.bz2" => "tar.bz2",
+        "tar" => "tar",
+        "cpio" => "cpio",
+        _ => "zip",
+    }
+}
+
+pub fn is_supported_compress_format(format: &str) -> bool {
+    matches!(
+        format,
+        "zip"
+            | "zip_encrypted"
+            | "7z"
+            | "tar.gz"
+            | "tar.xz"
+            | "tar.zst"
+            | "tar.bz2"
+            | "tar"
+            | "cpio"
+    )
+}
+
+/// Checks whether the required archiver tool is installed. Pure-Rust `zipfile`
+/// handles both plain and encrypted `.zip` archives without external binaries.
+pub fn check_format_tool(format: &str) -> Result<(), String> {
+    if !is_supported_compress_format(format) {
+        return Err(Message::key(MessageKey::ArchiveErrorUnsupportedFormat)
+            .text(format.to_string())
+            .to_string());
+    }
+    match format {
+        "zip" | "zip_encrypted" => Ok(()),
+        "7z" => seven_zip()
+            .map(|_| ())
+            .ok_or_else(|| "7-Zip (7z/7zz) is required for .7z archives".to_string()),
+        "cpio" => which("cpio")
+            .map(|_| ())
+            .ok_or_else(|| "cpio is required for .cpio archives".to_string()),
+        "tar.zst" => {
+            if which("tar").is_none() {
+                Err("tar is required for tar archives".to_string())
+            } else {
+                Ok(())
+            }
+        }
+        _ => which("tar")
+            .map(|_| ())
+            .ok_or_else(|| "tar is required for tar archives".to_string()),
+    }
+}
+
+/// Validates and appends the format extension to a user-provided archive name.
+pub fn normalize_archive_filename(raw_name: &str, format: &str) -> Result<String, String> {
+    let trimmed = raw_name.trim();
+    if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
+        return Err("Enter an archive name".to_string());
+    }
+    if trimmed.contains('/') || trimmed.contains('\0') {
+        return Err("Archive name cannot contain '/'".to_string());
+    }
+    let suffix = format!(".{}", format_extension(format));
+    let lower = trimmed.to_lowercase();
+    if lower == suffix {
+        return Err("Enter an archive name".to_string());
+    }
+    if lower.ends_with(&suffix) && trimmed.len() > suffix.len() {
+        Ok(trimmed.to_string())
+    } else {
+        Ok(format!("{trimmed}{suffix}"))
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DestCheck {
+    pub ok: bool,
+    pub error: String,
+    pub resolved_dir: PathBuf,
+    pub picker_start_dir: PathBuf,
+    pub will_create_dir: bool,
+}
+
+fn clean_abs(path: &Path) -> PathBuf {
+    use std::path::Component;
+    let mut out = PathBuf::new();
+    for comp in path.components() {
+        match comp {
+            Component::RootDir => out.push("/"),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            Component::Normal(p) => out.push(p),
+            Component::Prefix(p) => out.push(p.as_os_str()),
+        }
+    }
+    if out.as_os_str().is_empty() {
+        PathBuf::from("/")
+    } else {
+        out
+    }
+}
+
+fn dir_writable(path: &Path) -> bool {
+    let Ok(c) = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()) else {
+        return false;
+    };
+    unsafe { libc::access(c.as_ptr(), libc::W_OK | libc::X_OK) == 0 }
+}
+
+/// Validates an archive extraction/compression destination folder path.
+pub fn check_destination_dir(raw_dest: &str) -> DestCheck {
+    let home = crate::util::home();
+    let mut out = DestCheck {
+        picker_start_dir: home.clone(),
+        ..Default::default()
+    };
+    let trimmed = raw_dest.trim();
+    if trimmed.is_empty() {
+        out.error = "Enter a destination folder".to_string();
+        return out;
+    }
+    let path = if trimmed == "~" {
+        home
+    } else if let Some(rest) = trimmed.strip_prefix("~/") {
+        home.join(rest)
+    } else {
+        PathBuf::from(trimmed)
+    };
+    if !path.is_absolute() {
+        out.error = "Destination must be an absolute folder path".to_string();
+        return out;
+    }
+    let dir = clean_abs(&path);
+    if let Ok(meta) = fs::metadata(&dir) {
+        if !meta.is_dir() {
+            out.picker_start_dir = dir.parent().unwrap_or(Path::new("/")).to_path_buf();
+            out.error = "Destination is a file, not a folder".to_string();
+            return out;
+        }
+        out.picker_start_dir = dir.clone();
+        if !dir_writable(&dir) {
+            out.error = "Destination folder is not writable".to_string();
+            return out;
+        }
+        out.ok = true;
+        out.resolved_dir = dir;
+        return out;
+    }
+    if fs::symlink_metadata(&dir).is_ok_and(|m| m.file_type().is_symlink()) {
+        out.picker_start_dir = dir.parent().unwrap_or(Path::new("/")).to_path_buf();
+        out.error = "Destination is a broken symlink".to_string();
+        return out;
+    }
+    // Walk upward until we hit an existing ancestor to verify we can create it.
+    let mut cur = dir.parent();
+    while let Some(ancestor) = cur {
+        if let Ok(meta) = fs::metadata(ancestor) {
+            if !meta.is_dir() {
+                out.picker_start_dir = ancestor.parent().unwrap_or(Path::new("/")).to_path_buf();
+                out.error = "A parent in the destination path is a file".to_string();
+                return out;
+            }
+            out.picker_start_dir = ancestor.to_path_buf();
+            if !dir_writable(ancestor) {
+                out.error = "Destination folder is not writable".to_string();
+                return out;
+            }
+            out.ok = true;
+            out.resolved_dir = dir;
+            out.will_create_dir = true;
+            return out;
+        }
+        cur = ancestor.parent();
+    }
+    out.error = "Destination folder is not accessible".to_string();
+    out
+}
+
+pub fn compress_format_options(include_advanced: bool) -> serde_json::Value {
+    let opt = |value: &str, label: &str, icon: &str| serde_json::json!({ "value": value, "label": label, "icon": icon });
+    let mut opts = vec![
+        opt("zip", ".zip", "file-zip"),
+        opt("tar.gz", ".tar.gz", "archive"),
+        opt("7z", ".7z", "file-archive"),
+    ];
+    if include_advanced {
+        opts.push(opt("tar.xz", ".tar.xz", "archive"));
+        opts.push(opt("tar.zst", ".tar.zst", "archive"));
+        opts.push(opt("tar.bz2", ".tar.bz2", "archive"));
+        opts.push(opt("tar", ".tar", "archive"));
+        opts.push(opt("cpio", ".cpio", "package"));
+    }
+    serde_json::Value::Array(opts)
+}
+
 /// Archive name without its (possibly double) extension.
 pub fn base_name(path: &Path) -> String {
     let name = path
@@ -928,6 +1130,49 @@ mod tests {
             &|| true,
         );
         assert_eq!(r.unwrap_err(), ArchiveError::Cancelled);
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn destination_validator_and_filename_normalizer() {
+        let d = sandbox("destcheck");
+        let existing = check_destination_dir(&d.to_string_lossy());
+        assert!(existing.ok);
+        assert!(!existing.will_create_dir);
+        assert_eq!(existing.resolved_dir, d);
+
+        let nested = d.join("new/sub");
+        let missing = check_destination_dir(&nested.to_string_lossy());
+        assert!(missing.ok);
+        assert!(missing.will_create_dir);
+        assert_eq!(missing.picker_start_dir, d);
+
+        let file_dest = d.join("existing-file.txt");
+        fs::write(&file_dest, b"x").unwrap();
+        let file_check = check_destination_dir(&file_dest.to_string_lossy());
+        assert!(!file_check.ok);
+
+        let rel_check = check_destination_dir("relative/path");
+        assert!(!rel_check.ok);
+
+        assert_eq!(
+            normalize_archive_filename("backup", "zip").unwrap(),
+            "backup.zip"
+        );
+        assert_eq!(
+            normalize_archive_filename("backup.zip", "zip").unwrap(),
+            "backup.zip"
+        );
+        assert_eq!(
+            normalize_archive_filename("logs", "tar.gz").unwrap(),
+            "logs.tar.gz"
+        );
+        assert!(normalize_archive_filename(".zip", "zip").is_err());
+        assert!(normalize_archive_filename("a/b", "zip").is_err());
+        assert!(check_format_tool("zip").is_ok());
+        assert!(check_format_tool("zip_encrypted").is_ok());
+        assert!(check_format_tool("unknown").is_err());
+
         fs::remove_dir_all(&d).unwrap();
     }
 }
