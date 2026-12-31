@@ -9,7 +9,7 @@ use crate::util::{self, lock};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// Folders that may contain icon themes, highest priority first.
 pub fn base_dirs() -> Vec<PathBuf> {
@@ -31,17 +31,103 @@ struct SubDir {
     scale: u32,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct IconLoc {
+    dir_idx: u32,
+    root_idx: u16,
+    ext_idx: u16,
+}
+
+#[derive(Debug, Default)]
 struct Theme {
     /// Every base dir that has a folder for this theme.
     roots: Vec<PathBuf>,
     dirs: Vec<SubDir>,
     inherits: Vec<String>,
+    /// Lazily scanned stem -> sorted (dir_idx, root_idx, ext_idx) locations.
+    stem_index: OnceLock<HashMap<String, Vec<IconLoc>>>,
+}
+
+impl Theme {
+    fn index(&self) -> &HashMap<String, Vec<IconLoc>> {
+        self.stem_index.get_or_init(|| {
+            let mut map: HashMap<String, Vec<IconLoc>> = HashMap::new();
+            for (dir_idx, d) in self.dirs.iter().enumerate() {
+                let Ok(dir_idx_u32) = u32::try_from(dir_idx) else {
+                    break;
+                };
+                for (root_idx, root) in self.roots.iter().enumerate() {
+                    let Ok(root_idx_u16) = u16::try_from(root_idx) else {
+                        break;
+                    };
+                    let Ok(entries) = fs::read_dir(root.join(&d.path)) else {
+                        continue;
+                    };
+                    for entry in entries.flatten() {
+                        let file = entry.file_name().to_string_lossy().to_string();
+                        let Some((stem, ext)) = file.rsplit_once('.') else {
+                            continue;
+                        };
+                        if stem.is_empty() {
+                            continue;
+                        }
+                        let Some(ext_idx) = EXTS.iter().position(|e| *e == ext) else {
+                            continue;
+                        };
+                        map.entry(stem.to_string()).or_default().push(IconLoc {
+                            dir_idx: dir_idx_u32,
+                            root_idx: root_idx_u16,
+                            ext_idx: ext_idx as u16,
+                        });
+                    }
+                }
+            }
+            for locs in map.values_mut() {
+                locs.sort_unstable();
+            }
+            map
+        })
+    }
+}
+
+const MAX_ICON_CACHE_ENTRIES: usize = 2048;
+
+#[derive(Default)]
+struct IconCache {
+    tick: u64,
+    entries: HashMap<IconCacheKey, (String, u64)>,
+}
+
+impl IconCache {
+    fn get(&mut self, key: &IconCacheKey) -> Option<String> {
+        let entry = self.entries.get_mut(key)?;
+        self.tick = self.tick.wrapping_add(1);
+        entry.1 = self.tick;
+        Some(entry.0.clone())
+    }
+
+    fn insert(&mut self, key: IconCacheKey, value: String) {
+        self.tick = self.tick.wrapping_add(1);
+        self.entries.insert(key, (value, self.tick));
+        if self.entries.len() > MAX_ICON_CACHE_ENTRIES {
+            let mut ages: Vec<u64> = self.entries.values().map(|(_, t)| *t).collect();
+            ages.sort_unstable();
+            let evict_count = self.entries.len() - (MAX_ICON_CACHE_ENTRIES * 3 / 4);
+            if let Some(&cutoff) = ages.get(evict_count) {
+                self.entries.retain(|_, (_, t)| *t >= cutoff);
+            }
+        }
+    }
+
+    fn clear(&mut self) {
+        self.entries.clear();
+        self.tick = 0;
+    }
 }
 
 type IconCacheKey = (String, String, u32);
-static THEMES: Mutex<Option<HashMap<String, Option<Theme>>>> = Mutex::new(None);
-static CACHE: Mutex<Option<HashMap<IconCacheKey, String>>> = Mutex::new(None);
+static THEMES: Mutex<Option<HashMap<String, Option<Arc<Theme>>>>> = Mutex::new(None);
+static CACHE: Mutex<Option<IconCache>> = Mutex::new(None);
 
 fn parse_index(content: &str) -> (Vec<SubDir>, Vec<String>) {
     let mut sections: HashMap<String, HashMap<String, String>> = HashMap::new();
@@ -98,7 +184,7 @@ fn parse_index(content: &str) -> (Vec<SubDir>, Vec<String>) {
     (dirs, list("Inherits"))
 }
 
-fn load_theme(name: &str) -> Option<Theme> {
+fn load_theme(name: &str) -> Option<Arc<Theme>> {
     if let Some(hit) = lock(&THEMES).get_or_insert_with(HashMap::new).get(name) {
         return hit.clone();
     }
@@ -119,7 +205,7 @@ fn load_theme(name: &str) -> Option<Theme> {
             }
         }
     }
-    let result = if parsed { Some(theme) } else { None };
+    let result = if parsed { Some(Arc::new(theme)) } else { None };
     lock(&THEMES)
         .get_or_insert_with(HashMap::new)
         .insert(name.to_string(), result.clone());
@@ -151,36 +237,29 @@ fn size_distance(d: &SubDir, size: u32) -> u32 {
 const EXTS: [&str; 3] = ["svg", "png", "xpm"];
 
 fn lookup_in(theme: &Theme, name: &str, size: u32) -> Option<PathBuf> {
-    for d in &theme.dirs {
-        if !matches_size(d, size) {
-            continue;
-        }
-        for root in &theme.roots {
-            for ext in EXTS {
-                let p = root.join(&d.path).join(format!("{}.{}", name, ext));
-                if p.is_file() {
-                    return Some(p);
-                }
-            }
-        }
-    }
-    let mut best: Option<(u32, PathBuf)> = None;
-    for d in &theme.dirs {
-        let dist = size_distance(d, size);
-        if best.as_ref().map(|(b, _)| dist >= *b).unwrap_or(false) {
-            continue;
-        }
-        'roots: for root in &theme.roots {
-            for ext in EXTS {
-                let p = root.join(&d.path).join(format!("{}.{}", name, ext));
-                if p.is_file() {
-                    best = Some((dist, p));
-                    break 'roots;
-                }
-            }
+    let locs = theme.index().get(name)?;
+    let build = |loc: &IconLoc| -> PathBuf {
+        let d = &theme.dirs[loc.dir_idx as usize];
+        let root = &theme.roots[loc.root_idx as usize];
+        let ext = EXTS[loc.ext_idx as usize];
+        root.join(&d.path).join(format!("{}.{}", name, ext))
+    };
+
+    // Locations are sorted by (dir_idx, root_idx, ext_idx), so the first size
+    // match preserves the original directory/root/extension priority with zero stat() calls.
+    for loc in locs {
+        if matches_size(&theme.dirs[loc.dir_idx as usize], size) {
+            return Some(build(loc));
         }
     }
-    best.map(|(_, p)| p)
+    let mut best: Option<(u32, &IconLoc)> = None;
+    for loc in locs {
+        let dist = size_distance(&theme.dirs[loc.dir_idx as usize], size);
+        if best.is_none_or(|(b, _)| dist < b) {
+            best = Some((dist, loc));
+        }
+    }
+    best.map(|(_, loc)| build(loc))
 }
 
 fn lookup_chain(
@@ -238,8 +317,11 @@ pub fn resolve(theme: &str, name: &str, size: u32) -> String {
         return String::new();
     }
     let key = (theme.to_string(), name.to_string(), size);
-    if let Some(hit) = lock(&CACHE).get_or_insert_with(HashMap::new).get(&key) {
-        return hit.clone();
+    if let Some(hit) = lock(&CACHE)
+        .get_or_insert_with(IconCache::default)
+        .get(&key)
+    {
+        return hit;
     }
     let mut found = None;
     'outer: for candidate in fallback_names(name) {
@@ -262,7 +344,7 @@ pub fn resolve(theme: &str, name: &str, size: u32) -> String {
         .map(|p| format!("file://{}", crate::trash::encode_path(&p)))
         .unwrap_or_default();
     lock(&CACHE)
-        .get_or_insert_with(HashMap::new)
+        .get_or_insert_with(IconCache::default)
         .insert(key, url.clone());
     url
 }
@@ -338,30 +420,26 @@ pub fn theme_icon_names(theme: &str) -> Vec<String> {
     let Some(t) = load_theme(theme) else {
         return Vec::new();
     };
-    let mut names = std::collections::BTreeSet::new();
-    for root in &t.roots {
-        for d in &t.dirs {
-            let Ok(entries) = fs::read_dir(root.join(&d.path)) else {
-                continue;
-            };
-            for e in entries.flatten() {
-                let file = e.file_name().to_string_lossy().to_string();
-                let Some((stem, ext)) = file.rsplit_once('.') else {
-                    continue;
-                };
-                if EXTS.contains(&ext) && !stem.ends_with("-symbolic") {
-                    names.insert(stem.to_string());
-                }
-            }
-        }
-    }
-    names.into_iter().collect()
+    let mut names: Vec<String> = t
+        .index()
+        .keys()
+        .filter(|stem| !stem.ends_with("-symbolic"))
+        .cloned()
+        .collect();
+    names.sort();
+    names
 }
 
 static SYSTEM_THEME: Mutex<Option<String>> = Mutex::new(None);
 
 pub fn reload_system_theme() {
     *lock(&SYSTEM_THEME) = None;
+    if let Some(themes) = lock(&THEMES).as_mut() {
+        themes.clear();
+    }
+    if let Some(cache) = lock(&CACHE).as_mut() {
+        cache.clear();
+    }
 }
 
 /// The desktop's icon theme name.
@@ -489,9 +567,69 @@ mod tests {
                 kind: "Fixed".into(),
             }],
             inherits: vec![],
+            stem_index: OnceLock::new(),
         };
         // Ask for size 64 so exact-size pass misses and fallback pass runs.
         assert_eq!(lookup_in(&theme, "demo", 64), Some(hi_icon));
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn indexed_lookup_preserves_root_and_extension_priority() {
+        let base = std::env::temp_dir().join(format!("loaf-icons-idx-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let root_user = base.join("user");
+        let root_sys = base.join("sys");
+        fs::create_dir_all(root_user.join("48x48/places")).unwrap();
+        fs::create_dir_all(root_sys.join("48x48/places")).unwrap();
+        fs::write(root_user.join("48x48/places/folder.png"), b"").unwrap();
+        fs::write(root_sys.join("48x48/places/folder.svg"), b"").unwrap();
+
+        let theme = Theme {
+            roots: vec![root_user.clone(), root_sys],
+            dirs: vec![SubDir {
+                path: "48x48/places".into(),
+                size: 48,
+                min: 48,
+                max: 48,
+                threshold: 2,
+                kind: "Fixed".into(),
+                scale: 1,
+            }],
+            inherits: Vec::new(),
+            stem_index: OnceLock::new(),
+        };
+        assert_eq!(
+            lookup_in(&theme, "folder", 48),
+            Some(root_user.join("48x48/places/folder.png"))
+        );
+        assert_eq!(
+            lookup_in(&theme, "folder", 64),
+            Some(root_user.join("48x48/places/folder.png"))
+        );
+        assert_eq!(lookup_in(&theme, "missing-icon", 48), None);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn icon_cache_bounds_entries_and_reload_clears_caches() {
+        let mut cache = IconCache::default();
+        for i in 0..(MAX_ICON_CACHE_ENTRIES + 32) {
+            cache.insert(
+                ("t".into(), format!("icon-{i}"), 48),
+                format!("file:///{i}"),
+            );
+        }
+        assert!(cache.entries.len() <= MAX_ICON_CACHE_ENTRIES);
+
+        let key = ("__test_reload__".into(), "folder".into(), 48);
+        lock(&CACHE)
+            .get_or_insert_with(IconCache::default)
+            .insert(key.clone(), "file:///stale".into());
+        reload_system_theme();
+        assert!(lock(&CACHE)
+            .get_or_insert_with(IconCache::default)
+            .get(&key)
+            .is_none());
     }
 }
