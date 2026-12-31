@@ -43,7 +43,7 @@ const RESERVED: [&str; 2] = ["wallpaper", "custom"];
 const MAX_BYTES: u64 = 64 * 1024;
 
 /// In the order the pickers list them.
-const BUILTINS: [(&str, &str); 7] = [
+const BUILTINS: [(&str, &str); 9] = [
     ("lavender", include_str!("../assets/palettes/lavender.loaf")),
     ("amber", include_str!("../assets/palettes/amber.loaf")),
     (
@@ -57,6 +57,11 @@ const BUILTINS: [(&str, &str); 7] = [
     ),
     ("gruvbox", include_str!("../assets/palettes/gruvbox.loaf")),
     ("rosepine", include_str!("../assets/palettes/rosepine.loaf")),
+    (
+        "everforest",
+        include_str!("../assets/palettes/everforest.loaf"),
+    ),
+    ("breeze", include_str!("../assets/palettes/breeze.loaf")),
 ];
 
 /// Used for a colour neither the file nor its base provides, in `TOKENS` order.

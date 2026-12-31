@@ -41,7 +41,9 @@ ColumnLayout {
         "nord": qsTr("Nord"),
         "tokyonight": qsTr("Tokyo Night"),
         "gruvbox": qsTr("Gruvbox"),
-        "rosepine": qsTr("Rosé Pine")
+        "rosepine": qsTr("Rosé Pine"),
+        "everforest": qsTr("Everforest"),
+        "breeze": qsTr("Breeze")
     })
     readonly property var paletteOptions: {
         var options = [{ id: "wallpaper", label: qsTr("Wallpaper") }];

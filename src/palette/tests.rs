@@ -26,7 +26,7 @@ fn builtins_match_the_colours_they_had_in_qml() {
         serde_json::from_str(include_str!("parity.json")).unwrap();
     let catalog = load(&dir("parity"));
     assert!(catalog.errors.is_empty());
-    assert_eq!(catalog.palettes.len(), expected.len());
+    assert_eq!(catalog.palettes.len(), BUILTINS.len());
     for (id, modes) in expected {
         let palette = find(&catalog, &id);
         for (mode, colors) in modes {
