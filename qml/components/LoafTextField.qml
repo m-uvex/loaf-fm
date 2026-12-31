@@ -7,19 +7,20 @@ TextField {
     placeholderTextColor: theme.textMuted
     selectionColor: theme.primary
     selectedTextColor: theme.primaryFg
-    font.pixelSize: theme.fs(13)
+    font.pixelSize: theme.fs(16)
+    implicitHeight: 56
+    verticalAlignment: TextInput.AlignVCenter
     selectByMouse: true
-    leftPadding: 12
-    rightPadding: 12
+    leftPadding: 16
+    rightPadding: 16
     topPadding: 8
     bottomPadding: 8
     Accessible.name: placeholderText
 
     background: Rectangle {
-        radius: field.activeFocus ? theme.radiusM : theme.radiusS
-        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+        radius: theme.scaledRadius(4)
         color: theme.surfaceContainerHighest
         border.width: field.activeFocus ? 2 : 1
-        border.color: field.activeFocus ? theme.primary : theme.outlineAlpha(theme.borderSubtle)
+        border.color: field.activeFocus ? theme.primary : theme.outline
     }
 }

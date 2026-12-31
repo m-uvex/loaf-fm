@@ -28,14 +28,24 @@ Item {
     readonly property bool open: menu.visible
 
     implicitWidth: 240
-    implicitHeight: 40
+    implicitHeight: 56
     Layout.preferredWidth: implicitWidth
     Layout.preferredHeight: implicitHeight
 
     Accessible.role: Accessible.ComboBox
     Accessible.name: accessibleName.length > 0 ? accessibleName : (current ? current.label : placeholder)
 
-    opacity: enabled ? 1.0 : 0.45
+    opacity: enabled ? 1.0 : 0.38
+
+    activeFocusOnTab: enabled
+    function keyOpen(event) {
+        event.accepted = true;
+        root.openMenu();
+    }
+    Keys.onReturnPressed: function(event) { keyOpen(event); }
+    Keys.onEnterPressed: function(event) { keyOpen(event); }
+    Keys.onSpacePressed: function(event) { keyOpen(event); }
+    Keys.onDownPressed: function(event) { keyOpen(event); }
 
 
     function openMenu() {
@@ -58,11 +68,11 @@ Item {
     Rectangle {
         anchors.fill: parent
         // Expressive: round at rest, tighter corners while pressed or open.
-        radius: mouse.pressed ? theme.scaledRadius(8) : (root.open ? theme.scaledRadius(12) : theme.pillRadius(width, height))
-        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+        radius: theme.scaledRadius(4)
         color: mouse.containsMouse || root.open ? Qt.lighter(theme.surfaceContainerHigh, 1.08) : theme.surfaceContainerHigh
-        border.width: root.open ? 2 : 1
-        border.color: root.open ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
+        readonly property bool focused: root.open || (nativeBridge.keyboardNav && root.activeFocus)
+        border.width: focused ? 2 : 1
+        border.color: focused ? theme.primary : theme.outline
 
         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
         Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
@@ -97,8 +107,7 @@ Item {
         Text {
             text: root.current ? root.current.label : root.placeholder
             color: root.current ? theme.textMain : theme.textMuted
-            font.pixelSize: theme.fs(13)
-            font.bold: root.current !== null
+            font.pixelSize: theme.fs(16)
             elide: Text.ElideRight
             Layout.fillWidth: true
         }

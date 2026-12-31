@@ -18,10 +18,10 @@ Item {
     signal moved(real value)
 
     Layout.fillWidth: false
-    Layout.preferredHeight: 36
+    Layout.preferredHeight: 44
     Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
     Layout.maximumWidth: Layout.preferredWidth
-    implicitHeight: 36
+    implicitHeight: 44
     implicitWidth: Layout.preferredWidth
 
     readonly property real range: Math.max(0.0001, root.to - root.from)
@@ -41,6 +41,21 @@ Item {
         }
     }
 
+    function nudge(steps) {
+        var size = root.stepSize > 0 ? root.stepSize : root.range / 100;
+        var next = Math.max(root.from, Math.min(root.to, root.value + steps * size));
+        if (root.value !== next) {
+            root.value = next;
+            root.moved(next);
+        }
+    }
+
+    activeFocusOnTab: enabled
+    Keys.onLeftPressed: nudge(Qt.application.layoutDirection === Qt.RightToLeft ? 1 : -1)
+    Keys.onRightPressed: nudge(Qt.application.layoutDirection === Qt.RightToLeft ? -1 : 1)
+    Keys.onDownPressed: nudge(-1)
+    Keys.onUpPressed: nudge(1)
+
     RowLayout {
         anchors.fill: parent
         spacing: 12
@@ -49,63 +64,67 @@ Item {
         Item {
             id: trackArea
             Layout.fillWidth: true
-            Layout.preferredHeight: 36
+            Layout.preferredHeight: 44
             Layout.alignment: Qt.AlignVCenter
-            opacity: root.enabled ? 1.0 : 0.4
+            opacity: root.enabled ? 1.0 : 0.38
 
-            readonly property real handleX: root.normalized * (trackArea.width - 6)
+            readonly property real handleX: root.normalized * (trackArea.width - 4)
 
-            // Inactive track (full width)
-            Rectangle {
-                id: bgTrack
-                anchors.left: parent.left
-                anchors.right: parent.right
+            // Active and inactive track, each stopping 6px short of the handle.
+            SideRoundedRect {
                 anchors.verticalCenter: parent.verticalCenter
                 height: 16
-                radius: theme.scaledRadius(8)
-                color: theme.surfaceContainerHighest
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+                width: Math.max(0, trackArea.handleX - 6)
+                visible: width > 0
+                color: theme.primary
+                leftRadius: theme.scaledRadius(8)
+                rightRadius: theme.scaledRadius(2)
+            }
+            SideRoundedRect {
+                anchors.verticalCenter: parent.verticalCenter
+                x: trackArea.handleX + 10
+                height: 16
+                width: Math.max(0, trackArea.width - x)
+                visible: width > 0
+                color: theme.secondaryContainer
+                leftRadius: theme.scaledRadius(2)
+                rightRadius: theme.scaledRadius(8)
 
-                // Active track, with the M3 Expressive gap before the thumb
                 Rectangle {
-                    id: fillTrack
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    width: Math.max(0, trackArea.handleX - 3)
-                    radius: theme.scaledRadius(8)
+                    anchors.right: parent.right
+                    anchors.rightMargin: 6
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: parent.width > 16
+                    width: 4
+                    height: 4
+                    radius: 2
                     color: theme.primary
-
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                 }
             }
 
-            // Thumb
+            // Handle: the bar narrows while dragged.
             Rectangle {
                 id: thumb
-                x: trackArea.handleX
+                x: trackArea.handleX + (4 - width) / 2
                 anchors.verticalCenter: parent.verticalCenter
-                // M3 Expressive: the bar handle narrows while dragged.
-                width: trackMouse.pressed ? 3 : 6
-                height: trackMouse.pressed ? 32 : (trackMouse.containsMouse ? 30 : 26)
+                width: trackMouse.pressed ? 2 : 4
+                height: 44
                 radius: width / 2
                 color: theme.primary
 
                 Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                Behavior on height { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+            }
 
-                // Focus halo
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: parent.width + 12
-                    height: parent.height + 6
-                    radius: theme.scaledRadius(6)
-                    color: theme.primary
-                    opacity: trackMouse.pressed ? 0.22 : (trackMouse.containsMouse ? 0.12 : 0.0)
-
-                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 120 } }
-                }
+            Rectangle {
+                x: trackArea.handleX - 6
+                anchors.verticalCenter: parent.verticalCenter
+                width: 16
+                height: 48
+                radius: theme.scaledRadius(8)
+                color: "transparent"
+                border.width: 2
+                border.color: theme.primary
+                visible: nativeBridge.keyboardNav && root.activeFocus
             }
 
             MouseArea {
@@ -155,4 +174,7 @@ Item {
 
     Accessible.role: Accessible.Slider
     Accessible.name: root.accessibleName.length > 0 ? root.accessibleName : qsTr("Slider")
+    Accessible.description: valText.text
+    Accessible.onIncreaseAction: root.nudge(1)
+    Accessible.onDecreaseAction: root.nudge(-1)
 }

@@ -7,9 +7,15 @@ Item {
     id: root
 
     Layout.fillWidth: label.length > 0
-    Layout.preferredHeight: 32
-    implicitHeight: 32
-    implicitWidth: label.length > 0 ? 180 : 46
+    Layout.preferredHeight: 40
+    implicitHeight: 40
+    implicitWidth: label.length > 0 ? 180 : 52
+
+    opacity: enabled ? 1.0 : 0.38
+    activeFocusOnTab: enabled
+    Keys.onReturnPressed: root.toggle()
+    Keys.onEnterPressed: root.toggle()
+    Keys.onSpacePressed: root.toggle()
 
     property bool checked: false
     property string label: ""
@@ -68,7 +74,7 @@ Item {
             text: root.label
             visible: root.label.length > 0
             color: theme.textMain
-            font.pixelSize: theme.fs(13)
+            font.pixelSize: theme.fs(16)
             Layout.fillWidth: root.label.length > 0
             elide: Text.ElideRight
         }
@@ -76,7 +82,7 @@ Item {
         Text {
             visible: root.shortcut.length > 0
             text: root.shortcut
-            color: theme.outline
+            color: theme.textMuted
             font.pixelSize: theme.fs(11)
             font.family: theme.fontFamily
             Layout.alignment: Qt.AlignHCenter
@@ -85,8 +91,8 @@ Item {
         Rectangle {
             id: track
             Layout.alignment: Qt.AlignVCenter
-            Layout.preferredWidth: 46
-            Layout.preferredHeight: 26
+            Layout.preferredWidth: 52
+            Layout.preferredHeight: 32
             // Soft hover halo, revealed when the pointer is over the switch
             // (a child drawn behind the track: anchors can't reach across the layout).
             Rectangle {
@@ -103,8 +109,8 @@ Item {
 
             radius: theme.pillRadius(width, height)
             color: root.checked ? theme.primary : theme.surfaceContainerHighest
-            border.width: root.checked ? 0 : 1
-            border.color: switchMouse.containsMouse && !root.checked ? theme.primary : theme.outlineAlpha(theme.outline)
+            border.width: root.checked ? 0 : 2
+            border.color: theme.outline
 
             Behavior on color { enabled: theme.animate; ColorAnimation { duration: 140 } }
             Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: 140 } }
@@ -115,13 +121,23 @@ Item {
                 height: width
                 radius: theme.pillRadius(width, height)
                 y: (track.height - height) / 2
-                width: switchMouse.pressed ? 24 : (switchMouse.containsMouse ? 20 : 18)
-                x: root.checked ? (track.width - width - 4) : 4
+                width: switchMouse.pressed ? 28 : (root.checked ? 24 : 16)
+                x: (root.checked ? track.width - 16 : 16) - width / 2
                 color: root.checked ? theme.primaryFg : theme.outline
 
                 Behavior on x { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                 Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: 140 } }
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: -4
+                radius: theme.pillRadius(width, height)
+                color: "transparent"
+                border.width: 2
+                border.color: theme.primary
+                visible: nativeBridge.keyboardNav && root.activeFocus
             }
 
             MouseArea {

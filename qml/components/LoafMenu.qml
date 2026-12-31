@@ -22,7 +22,7 @@ LoafPopup {
     property real menuMaxWidth: 320
     property bool modelVisible: true
     // Long menus (app lists) scroll instead of running off the screen.
-    property real maxMenuHeight: Math.round(winHeight() * 0.7)
+    property real maxMenuHeight: Math.round(winHeight() - 96)
 
     property int highlightIndex: -1
     property var parentMenu: null
@@ -108,7 +108,7 @@ LoafPopup {
         }
     }
 
-    TextMetrics { id: tmLabel; font.pixelSize: theme.fs(13) }
+    TextMetrics { id: tmLabel; font.pixelSize: theme.fs(14) }
     TextMetrics { id: tmShortcut; font.pixelSize: theme.fs(11) }
 
     function computeMeasuredWidth() {
@@ -122,9 +122,9 @@ LoafPopup {
                 if (!it || !it.text)
                     continue;
                 tmLabel.text = String(it.text);
-                var w = 24; // left + right row margins
+                var w = 32; // left + right row margins
                 if (it.icon && String(it.icon).length > 0)
-                    w += 26;
+                    w += 32;
                 w += tmLabel.advanceWidth;
                 if (it.shortcut && String(it.shortcut).length > 0) {
                     tmShortcut.text = String(it.shortcut);
@@ -164,7 +164,7 @@ LoafPopup {
             return Math.min(total, menu.maxMenuHeight);
         }
         for (var i = 0; i < opts.length; ++i) {
-            total += 36;
+            total += 44;
             if (opts[i] && opts[i].separatorBefore)
                 total += 11;
         }
@@ -567,6 +567,11 @@ LoafPopup {
                         || rowWrap.entry.submenu.length > 0;
                 }
                 highlighted: menu.highlightIndex === rowWrap.rowIndex
+                firstInGroup: rowWrap.rowIndex === 0 || sep.visible
+                lastInGroup: {
+                    var next = menu.model ? menu.model[rowWrap.rowIndex + 1] : null;
+                    return !next || next.separatorBefore === true;
+                }
 
                 onTriggered: menu.activate(rowWrap.rowIndex)
                 onSubmenuHovered: menu.openSubmenuAt(rowWrap.rowIndex)
@@ -596,7 +601,8 @@ LoafPopup {
                     anchors.verticalCenter: parent.verticalCenter
                     width: menu.fieldWidth
                     sourceComponent: LoafTextField {
-                        height: 28
+                        height: 32
+                        implicitHeight: 32
                         topPadding: 0
                         bottomPadding: 0
                         leftPadding: 10

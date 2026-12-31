@@ -8,8 +8,8 @@ Item {
     id: root
 
     Layout.fillWidth: true
-    Layout.preferredHeight: 36
-    implicitHeight: 36
+    Layout.preferredHeight: 44
+    implicitHeight: 44
     implicitWidth: 120
 
     transformOrigin: Item.Center
@@ -26,6 +26,9 @@ Item {
     property bool checked: false
     property bool hasSubmenu: false
     property bool highlighted: false
+    // Ends of a group of rows, which take the larger corner.
+    property bool firstInGroup: false
+    property bool lastInGroup: false
     // Room kept free on the right for a control placed over the row.
     property real trailingSpace: 0
 
@@ -140,8 +143,10 @@ Item {
     Rectangle {
         id: itemBg
         anchors.fill: parent
-        radius: itemMouse.pressed ? theme.scaledRadius(8) : theme.pillRadius(width, height)
-        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+        topLeftRadius: theme.scaledRadius(root.firstInGroup ? 12 : 4)
+        topRightRadius: topLeftRadius
+        bottomLeftRadius: theme.scaledRadius(root.lastInGroup ? 12 : 4)
+        bottomRightRadius: bottomLeftRadius
         color: (itemMouse.containsMouse || root.highlighted)
             ? (root.danger ? theme.dangerContainer : theme.menuItemHover)
             : "transparent"
@@ -151,27 +156,25 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12 + root.trailingSpace
-        spacing: 10
-        opacity: root.enabled ? 1.0 : 0.45
+        anchors.leftMargin: 16
+        anchors.rightMargin: 16 + root.trailingSpace
+        spacing: 12
+        opacity: root.enabled ? 1.0 : 0.38
 
         LoafIcon {
             visible: root.icon.length > 0 && root.iconUrl.length === 0
             name: root.icon
-            size: 16
-            color: root.danger ? theme.danger : theme.textMain
-            scale: itemMouse.containsMouse ? 1.12 : 1.0
-            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            size: 20
+            color: root.danger ? theme.danger : theme.textMuted
         }
 
         Image {
             visible: root.iconUrl.length > 0
             source: root.iconUrl
-            Layout.preferredWidth: 16
-            Layout.preferredHeight: 16
-            sourceSize.width: 32
-            sourceSize.height: 32
+            Layout.preferredWidth: 20
+            Layout.preferredHeight: 20
+            sourceSize.width: 40
+            sourceSize.height: 40
             fillMode: Image.PreserveAspectFit
             asynchronous: true
         }
@@ -179,7 +182,7 @@ Item {
         Text {
             text: root.text
             color: root.danger ? theme.danger : theme.textMain
-            font.pixelSize: theme.fs(13)
+            font.pixelSize: theme.fs(14)
             font.family: theme.fontFamily
             Layout.fillWidth: true
             elide: Text.ElideRight
@@ -189,7 +192,7 @@ Item {
             visible: root.hasSubmenu
             name: "caret-right"
             size: 12
-            color: theme.outline
+            color: theme.textMuted
         }
 
         LoafIcon {
@@ -202,7 +205,7 @@ Item {
         Text {
             visible: root.showTrailingShortcut
             text: root.shortcut
-            color: theme.outline
+            color: theme.textMuted
             font.pixelSize: theme.fs(11)
             font.family: theme.fontFamily
         }

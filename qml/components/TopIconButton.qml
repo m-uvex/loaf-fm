@@ -19,9 +19,13 @@ Item {
 
     signal clicked()
 
-    implicitWidth: small ? 24 : 36
-    implicitHeight: small ? 24 : 36
-    opacity: enabled ? 1.0 : (tonal ? 0.5 : 0.4)
+    implicitWidth: small ? 32 : 40
+    implicitHeight: small ? 32 : 40
+    opacity: enabled ? 1.0 : 0.38
+    activeFocusOnTab: enabled
+    Keys.onReturnPressed: button.clicked()
+    Keys.onEnterPressed: button.clicked()
+    Keys.onSpacePressed: button.clicked()
     Accessible.role: Accessible.Button
     Accessible.name: accessibleName
     Accessible.onPressAction: button.clicked()
@@ -45,7 +49,7 @@ Item {
         anchors.centerIn: parent
         name: button.iconName
         systemName: button.systemIcon
-        size: button.small ? 12 : 18
+        size: button.small ? 20 : 24
         color: button.fg
     }
 

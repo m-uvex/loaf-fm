@@ -120,7 +120,7 @@ Popup {
     function reposition() {
         var margin = 10;
         var w = popup.width > 0 ? popup.width : (popup.implicitWidth > 0 ? popup.implicitWidth : 200);
-        var h = (typeof popup.computeHeight === "function") ? popup.computeHeight()
+        var h = (typeof popup.computeHeight === "function") ? Math.max(popup.computeHeight(), popup.implicitHeight)
             : (popup.height > 0 ? popup.height : (popup.implicitHeight > 0 ? popup.implicitHeight : 120));
         var winW = popup.winWidth();
         var winH = popup.winHeight();

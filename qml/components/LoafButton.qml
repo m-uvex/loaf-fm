@@ -54,12 +54,12 @@ Item {
     readonly property alias containsMouse: mouse.containsMouse
     readonly property alias hovered: mouse.containsMouse
 
-    implicitHeight: 34
-    implicitWidth: iconOnly ? 34 : (contentRow.implicitWidth + 28)
-    Layout.preferredHeight: 34
+    implicitHeight: 40
+    implicitWidth: iconOnly ? 40 : (contentRow.implicitWidth + 32)
+    Layout.preferredHeight: 40
     Layout.preferredWidth: implicitWidth
 
-    opacity: enabled ? 1.0 : 0.65
+    opacity: enabled ? 1.0 : 0.38
 
     // M3 Expressive shape morph: round at rest, square when toggled on,
     // and corners tighten while pressed (small button: 8dp pressed, 12dp
@@ -82,6 +82,8 @@ Item {
         case "filled": return theme.primaryFg;
         case "tonal": return theme.secondaryContainerFg;
         case "danger": return theme.danger;
+        case "outlined": return theme.textMuted;
+        case "text": return theme.accentText;
         default: return theme.textMain;
         }
     }
@@ -115,7 +117,7 @@ Item {
         radius: root.cornerRadius
         color: mouse.containsMouse ? root.hoverBg : root.bgColor
         border.width: root.variant === "outlined" ? 1 : 0
-        border.color: theme.outlineAlpha(theme.outline)
+        border.color: theme.outlineVariant
 
         Behavior on color { enabled: theme.animate; ColorAnimation { duration: 120 } }
         Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
@@ -138,7 +140,7 @@ Item {
         LoafIcon {
             visible: root.icon.length > 0
             name: root.icon
-            size: 16
+            size: 20
             color: root.fgColor
         }
 
@@ -146,9 +148,8 @@ Item {
             visible: root.text.length > 0
             text: root.text
             color: root.fgColor
-            font.pixelSize: theme.fs(13)
-            font.bold: root.variant === "filled" || root.variant === "tonal"
-            font.weight: theme.fw(root.variant === "filled" || root.variant === "tonal")
+            font.pixelSize: theme.fs(14)
+            font.weight: Font.Medium
             font.family: theme.fontFamily
         }
 

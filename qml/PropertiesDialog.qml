@@ -359,6 +359,7 @@ LoafDialog {
 
     // Hero: icon, name, quick facts and icon actions.
     Rectangle {
+        id: hero
         Layout.fillWidth: true
         implicitHeight: heroRow.implicitHeight + 32
         radius: theme.radiusXl
@@ -556,6 +557,7 @@ LoafDialog {
     }
 
     LoafSegmented {
+        id: tabBar
         visible: dlg.tabs.length > 1
         Layout.fillWidth: true
         options: dlg.tabs
@@ -568,7 +570,10 @@ LoafDialog {
         readonly property real overviewHeight: Math.min(window.height * 0.52, 460)
         readonly property real storageHeight: Math.min(window.height * 0.68, 640)
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.max(80, Math.min(window.height - 300,
+        // Padding, title, hero, tabs, footer and the gaps between them.
+        readonly property real chrome: 2 * dlg.padding + 32 + hero.implicitHeight
+            + (tabBar.visible ? tabBar.implicitHeight + 14 : 0) + footer.implicitHeight + 3 * 14
+        Layout.preferredHeight: Math.max(80, Math.min(dlg.maximumHeight - chrome,
             overviewHeight + (storageHeight - overviewHeight) * dlg.storageExpansion))
         contentWidth: availableWidth
         clip: true
@@ -1079,6 +1084,7 @@ LoafDialog {
     }
 
     RowLayout {
+        id: footer
         Layout.fillWidth: true
         Item { Layout.fillWidth: true }
         LoafButton {

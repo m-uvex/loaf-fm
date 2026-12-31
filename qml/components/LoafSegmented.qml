@@ -22,8 +22,8 @@ Item {
     Layout.fillWidth: true
     Layout.maximumWidth: naturalWidth > 0 ? naturalWidth : Number.POSITIVE_INFINITY
     Layout.preferredWidth: naturalWidth > 0 ? naturalWidth : -1
-    Layout.preferredHeight: 36
-    implicitHeight: 36
+    Layout.preferredHeight: 40
+    implicitHeight: 40
     implicitWidth: 160
 
     property var options: []
@@ -87,6 +87,20 @@ Item {
         if (root.value !== next)
             root.value = next;
     }
+
+    // One Tab stop for the group; the arrow keys move the choice.
+    activeFocusOnTab: enabled
+    function step(dir) {
+        var opts = root.options || [];
+        for (var i = root.currentIndex + dir; i >= 0 && i < opts.length; i += dir) {
+            if (opts[i] && !opts[i].disabled) {
+                root.pick(opts[i].value);
+                return;
+            }
+        }
+    }
+    Keys.onLeftPressed: step(LayoutMirroring.enabled || Qt.application.layoutDirection === Qt.RightToLeft ? 1 : -1)
+    Keys.onRightPressed: step(LayoutMirroring.enabled || Qt.application.layoutDirection === Qt.RightToLeft ? -1 : 1)
 
     readonly property int currentIndex: {
         var opts = root.options || [];
@@ -158,10 +172,10 @@ Item {
                         readonly property bool fullFits: fullMetrics.advanceWidth <= avail
                         readonly property string shownText: fullFits ? fullText : shortText
                         readonly property bool showIcon: hasIcon && (root.effectiveIconOnly
-                            || (fullFits ? fullMetrics.advanceWidth : shortMetrics.advanceWidth) + 20 <= avail)
+                            || (fullFits ? fullMetrics.advanceWidth : shortMetrics.advanceWidth) + 24 <= avail)
 
-                        TextMetrics { id: fullMetrics; text: segItem.fullText; font.pixelSize: theme.fs(12); font.weight: Font.DemiBold; font.family: theme.fontFamily }
-                        TextMetrics { id: shortMetrics; text: segItem.shortText; font.pixelSize: theme.fs(12); font.weight: Font.DemiBold; font.family: theme.fontFamily }
+                        TextMetrics { id: fullMetrics; text: segItem.fullText; font.pixelSize: theme.fs(14); font.weight: Font.DemiBold; font.family: theme.fontFamily }
+                        TextMetrics { id: shortMetrics; text: segItem.shortText; font.pixelSize: theme.fs(14); font.weight: Font.DemiBold; font.family: theme.fontFamily }
 
                         opacity: isDisabled ? 0.4 : 1.0
 
@@ -186,7 +200,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: segItem.showIcon
                                 name: segItem.hasIcon ? modelData.icon : ""
-                                size: root.effectiveIconOnly ? 16 : 14
+                                size: root.effectiveIconOnly ? 20 : 18
                                 color: segItem.fg
                                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: 140 } }
                             }
@@ -198,11 +212,20 @@ Item {
                                 elide: Text.ElideRight
                                 text: segItem.shownText
                                 color: segItem.fg
-                                font.pixelSize: theme.fs(12)
+                                font.pixelSize: theme.fs(14)
                                 font.weight: segItem.isCurrent ? Font.DemiBold : Font.Medium
                                 font.family: theme.fontFamily
                                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: 140 } }
                             }
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: segItem.isCurrent ? theme.pillRadius(width, height) : theme.scaledRadius(8)
+                            color: "transparent"
+                            border.width: 2
+                            border.color: segItem.isCurrent ? theme.primaryFg : theme.primary
+                            visible: nativeBridge.keyboardNav && root.activeFocus && segItem.isCurrent
                         }
 
                         Accessible.role: Accessible.RadioButton
