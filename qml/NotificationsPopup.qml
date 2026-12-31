@@ -81,7 +81,7 @@ LoafPopup {
         Layout.topMargin: 8
         Layout.preferredHeight: Math.min(contentHeight, 420, popup.winHeight() - 180)
         clip: true
-        spacing: 6
+        spacing: 2
         boundsBehavior: Flickable.StopAtBounds
         model: popup.entries
         ScrollBar.vertical: ScrollBar {}
@@ -92,7 +92,7 @@ LoafPopup {
         }
         displaced: Transition { enabled: theme.animate; NumberAnimation { property: "y"; duration: 260; easing.type: Easing.OutQuint } }
 
-        delegate: Rectangle {
+        delegate: LoafSegmentBg {
             id: card
             required property int index
             required property string kind
@@ -101,7 +101,8 @@ LoafPopup {
             readonly property bool failed: kind === "error"
             width: ListView.view.width
             height: Math.max(60, words.implicitHeight + 24)
-            radius: theme.radiusM
+            topRadius: index === 0 ? theme.radiusL : theme.scaledRadius(4)
+            bottomRadius: index === popup.count - 1 ? theme.radiusL : theme.scaledRadius(4)
             color: theme.surfaceContainerHighest
             Accessible.role: Accessible.ListItem
             Accessible.name: text
@@ -139,7 +140,7 @@ LoafPopup {
                     maximumLineCount: 6
                     elide: Text.ElideRight
                     font.family: theme.fontFamily
-                    font.pixelSize: theme.fs(13)
+                    font.pixelSize: theme.fs(14)
                 }
                 Text {
                     text: card.when

@@ -233,12 +233,15 @@ Item {
                 id: cards
                 // The open width, so text doesn't rewrap while the panel grows.
                 width: Math.min(400, window.width - 32) - 24
-                spacing: 8
+                spacing: 2
                 move: Transition { enabled: theme.animate; NumberAnimation { property: "y"; duration: 260; easing.type: Easing.OutQuint } }
                 Repeater {
                     model: keys
                     delegate: OperationCard {
                         required property string opId
+                        required property int index
+                        first: index === 0
+                        last: index === keys.count - 1
                         width: cards.width
                         op: panel.byId[opId] || op
                         iconName: panel.iconFor(op)

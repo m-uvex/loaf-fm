@@ -1286,21 +1286,22 @@ Item {
                                         visible: sectionDelegate.secView !== "carousel"
                                         anchors.fill: parent
                                         columns: pcView.columnCount(150)
-                                        columnSpacing: 12
-                                        rowSpacing: 12
+                                        columnSpacing: 2
+                                        rowSpacing: 2
 
                                         Repeater {
                                             model: pcView.quickPlaces
 
-                                            delegate: Rectangle {
+                                            delegate: LoafCornerRect {
+                                                atTop: index < placesGrid.columns
+                                                atBottom: index >= pcView.quickPlaces.length - (pcView.quickPlaces.length % placesGrid.columns || placesGrid.columns)
+                                                atLeft: index % placesGrid.columns === 0
+                                                atRight: index % placesGrid.columns === placesGrid.columns - 1 || index === pcView.quickPlaces.length - 1
+                                                outerRadius: theme.radiusXl
                                                 Layout.fillWidth: true
                                                 Layout.preferredHeight: 116
-                                                radius: placeMouse.pressed ? theme.radiusL : theme.radiusXl
-                                                Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                                                 color: placeMouse.containsMouse ? theme.surfaceContainerHigh : theme.surfaceContainer
-                                                scale: placeMouse.containsMouse && !placeMouse.pressed ? 1.02 : 1.0
                                                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                                                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
                                                 ColumnLayout {
                                                     anchors.centerIn: parent

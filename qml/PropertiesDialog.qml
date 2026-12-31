@@ -282,7 +282,11 @@ LoafDialog {
     }
 
     // Small summary tile under the hero.
-    component StatTile: Rectangle {
+    component StatTile: LoafCornerRect {
+        // The row this tile sits in ends the group, and its width.
+        readonly property bool wide: parent !== null
+        atLeft: x < 1
+        atRight: wide && x + width > parent.width - 1
         id: tile
         property string icon: ""
         property string label: ""
@@ -293,10 +297,7 @@ LoafDialog {
         Layout.fillWidth: true
         Layout.preferredWidth: 1
         implicitHeight: 76
-        radius: theme.radiusL
         color: theme.surfaceContainer
-        border.width: 1
-        border.color: theme.outlineAlpha(theme.borderSubtle)
 
         RowLayout {
             anchors.fill: parent
@@ -584,18 +585,22 @@ LoafDialog {
 
             // Overview
             ColumnLayout {
-                spacing: 8
+                spacing: 2
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: 2
                     StatTile {
+                        atTop: true
+                        atBottom: dlg.multiple
                         icon: "hard-drives"
                         label: dlg.isFile ? qsTr("Size") : qsTr("Total size")
                         value: dlg.isFile ? (dlg.info.size_str || "").split(" (")[0]
                             : (dlg.dirSize ? dlg.sizeText.split(" (")[0].split(",")[0] : qsTr("Calculating…"))
                     }
                     StatTile {
+                        atTop: true
+                        atBottom: dlg.multiple
                         icon: dlg.isFile ? "database" : "files"
                         label: dlg.isFile ? qsTr("On disk") : qsTr("Items inside")
                         value: dlg.isFile ? (dlg.info.size_on_disk_str || "–")
@@ -605,6 +610,7 @@ LoafDialog {
                         toneFg: theme.secondaryContainerFg
                     }
                     StatTile {
+                        atTop: true
                         visible: !dlg.multiple
                         icon: dlg.info.icon || "file"
                         label: (dlg.info.mime || "").length > 0 ? dlg.info.mime : qsTr("Type")
@@ -618,7 +624,7 @@ LoafDialog {
                 RowLayout {
                     visible: !dlg.multiple
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: 2
                     Repeater {
                         model: [
                             { label: qsTr("Created"), ts: dlg.info.created_ts || 0, icon: "plus-circle", shape: MaterialShape.Cookie6Sided },
@@ -638,14 +644,14 @@ LoafDialog {
                 }
 
                 // Where it lives, with a shortcut to show it in its folder.
-                Rectangle {
+                LoafCornerRect {
                     visible: !dlg.multiple
                     Layout.fillWidth: true
                     implicitHeight: 64
-                    radius: theme.radiusL
+                    atLeft: true
+                    atRight: true
+                    atBottom: true
                     color: theme.surfaceContainer
-                    border.width: 1
-                    border.color: theme.outlineAlpha(theme.borderSubtle)
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 14
@@ -1068,14 +1074,14 @@ LoafDialog {
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 3
-                    rowSpacing: 8
-                    columnSpacing: 8
-                    StatTile { icon: "hard-drive"; label: qsTr("File system"); value: dlg.info.fs_type || "–" }
-                    StatTile { icon: "cpu"; label: qsTr("Device"); value: (dlg.info.device || "–").replace("/dev/", ""); shape: MaterialShape.Clover4Leaf; tone: theme.secondaryContainer; toneFg: theme.secondaryContainerFg }
-                    StatTile { icon: dlg.info.writable ? "lock-open" : "lock"; label: qsTr("Your access"); value: dlg.accessText(); shape: MaterialShape.SoftBurst; tone: theme.tertiaryContainer; toneFg: theme.textMain }
-                    StatTile { icon: "hash"; label: qsTr("Inode"); value: String(dlg.info.inode || "–"); tone: theme.surfaceContainerHighest; toneFg: theme.textMain }
-                    StatTile { icon: "link-simple"; label: qsTr("Hard links"); value: String(dlg.info.hard_links || "–"); shape: MaterialShape.Clover4Leaf; tone: theme.surfaceContainerHighest; toneFg: theme.textMain }
-                    StatTile { icon: dlg.info.is_hidden ? "eye-slash" : "eye"; label: qsTr("Visibility"); value: dlg.info.is_hidden ? qsTr("Hidden") : qsTr("Visible"); shape: MaterialShape.SoftBurst; tone: theme.surfaceContainerHighest; toneFg: theme.textMain }
+                    rowSpacing: 2
+                    columnSpacing: 2
+                    StatTile { atTop: true; icon: "hard-drive"; label: qsTr("File system"); value: dlg.info.fs_type || "–" }
+                    StatTile { atTop: true; icon: "cpu"; label: qsTr("Device"); value: (dlg.info.device || "–").replace("/dev/", ""); shape: MaterialShape.Clover4Leaf; tone: theme.secondaryContainer; toneFg: theme.secondaryContainerFg }
+                    StatTile { atTop: true; icon: dlg.info.writable ? "lock-open" : "lock"; label: qsTr("Your access"); value: dlg.accessText(); shape: MaterialShape.SoftBurst; tone: theme.tertiaryContainer; toneFg: theme.textMain }
+                    StatTile { atBottom: true; icon: "hash"; label: qsTr("Inode"); value: String(dlg.info.inode || "–"); tone: theme.surfaceContainerHighest; toneFg: theme.textMain }
+                    StatTile { atBottom: true; icon: "link-simple"; label: qsTr("Hard links"); value: String(dlg.info.hard_links || "–"); shape: MaterialShape.Clover4Leaf; tone: theme.surfaceContainerHighest; toneFg: theme.textMain }
+                    StatTile { atBottom: true; icon: dlg.info.is_hidden ? "eye-slash" : "eye"; label: qsTr("Visibility"); value: dlg.info.is_hidden ? qsTr("Hidden") : qsTr("Visible"); shape: MaterialShape.SoftBurst; tone: theme.surfaceContainerHighest; toneFg: theme.textMain }
                 }
 
                 Item { Layout.preferredHeight: 4 }

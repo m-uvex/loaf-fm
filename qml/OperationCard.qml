@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import app.loaf
 
 // One running operation in the operations panel.
-Rectangle {
+LoafSegmentBg {
     id: card
 
     property var op: ({ id: "", title: "", detail: "", current: "", progress: -1, speed: "", eta: "", paused: false })
@@ -12,7 +12,10 @@ Rectangle {
     implicitHeight: body.implicitHeight + 24
     height: implicitHeight
     color: theme.surfaceContainerHighest
-    radius: theme.radiusM
+    property bool first: true
+    property bool last: true
+    topRadius: first ? theme.radiusL : theme.scaledRadius(4)
+    bottomRadius: last ? theme.radiusL : theme.scaledRadius(4)
 
     ColumnLayout {
         id: body

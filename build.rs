@@ -237,6 +237,7 @@ fn main() {
             .qml_file("qml/components/LoafListGroup.qml")
             .qml_file("qml/components/LoafSegmentBg.qml")
             .qml_file("qml/components/LoafJoinedRect.qml")
+            .qml_file("qml/components/LoafCornerRect.qml")
             .qml_file("qml/components/LoafSegmentColumn.qml")
             .qml_file("qml/components/LoafListRow.qml")
             .qml_file("qml/components/DriveCard.qml")
