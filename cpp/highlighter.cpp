@@ -12,8 +12,8 @@ QStringList keywordsFor(const QString &lang)
         return { "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern", "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "self", "Self", "static", "struct", "super", "trait", "true", "type", "unsafe", "use", "where", "while" };
     if (lang == QLatin1String("python"))
         return { "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except", "False", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "None", "nonlocal", "not", "or", "pass", "raise", "return", "self", "True", "try", "while", "with", "yield" };
-    if (lang == QLatin1String("javascript"))
-        return { "async", "await", "break", "case", "catch", "class", "const", "continue", "default", "delete", "do", "else", "export", "extends", "false", "finally", "for", "from", "function", "if", "import", "in", "instanceof", "interface", "let", "new", "null", "of", "return", "super", "switch", "this", "throw", "true", "try", "type", "typeof", "undefined", "var", "void", "while", "yield" };
+    if (lang == QLatin1String("javascript") || lang == QLatin1String("typescript"))
+        return { "async", "await", "break", "case", "catch", "class", "const", "continue", "declare", "default", "delete", "do", "else", "enum", "export", "extends", "false", "finally", "for", "from", "function", "if", "implements", "import", "in", "infer", "instanceof", "interface", "keyof", "let", "namespace", "never", "new", "null", "of", "readonly", "return", "satisfies", "super", "switch", "this", "throw", "true", "try", "type", "typeof", "undefined", "unknown", "var", "void", "while", "yield" };
     if (lang == QLatin1String("go"))
         return { "break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough", "false", "for", "func", "go", "goto", "if", "import", "interface", "map", "nil", "package", "range", "return", "select", "struct", "switch", "true", "type", "var" };
     if (lang == QLatin1String("shell"))
@@ -23,11 +23,21 @@ QStringList keywordsFor(const QString &lang)
     if (lang == QLatin1String("lua"))
         return { "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while" };
     if (lang == QLatin1String("sql"))
-        return { "SELECT", "FROM", "WHERE", "INSERT", "INTO", "VALUES", "UPDATE", "SET", "DELETE", "CREATE", "TABLE", "DROP", "ALTER", "JOIN", "LEFT", "RIGHT", "INNER", "OUTER", "ON", "AND", "OR", "NOT", "NULL", "AS", "ORDER", "BY", "GROUP", "HAVING", "LIMIT", "PRIMARY", "KEY", "INDEX", "select", "from", "where", "insert", "into", "values", "update", "set", "delete", "create", "table", "join", "on", "and", "or", "not", "null", "as", "order", "by", "group", "limit" };
-    if (lang == QLatin1String("yaml"))
+        return { "select", "from", "where", "insert", "into", "values", "update", "set", "delete", "create", "table", "drop", "alter", "join", "left", "right", "inner", "outer", "on", "and", "or", "not", "null", "as", "order", "by", "group", "having", "limit", "offset", "union", "distinct", "primary", "key", "foreign", "references", "index", "default" };
+    if (lang == QLatin1String("cmake"))
+        return { "cmake_minimum_required", "project", "add_executable", "add_library", "target_link_libraries", "target_include_directories", "target_compile_options", "target_compile_definitions", "find_package", "set", "unset", "option", "if", "elseif", "else", "endif", "foreach", "endforeach", "while", "endwhile", "function", "endfunction", "macro", "endmacro", "include", "install", "message", "list", "string", "file", "configure_file" };
+    if (lang == QLatin1String("dockerfile"))
+        return { "from", "run", "cmd", "label", "maintainer", "expose", "env", "add", "copy", "entrypoint", "volume", "user", "workdir", "arg", "onbuild", "stopsignal", "healthcheck", "shell", "as" };
+    if (lang == QLatin1String("make"))
+        return { "ifeq", "ifneq", "ifdef", "ifndef", "else", "endif", "include", "export", "define", "endef", "override" };
+    if (lang == QLatin1String("yaml") || lang == QLatin1String("toml") || lang == QLatin1String("ini"))
         return { "true", "false", "null", "yes", "no", "on", "off" };
     if (lang == QLatin1String("json"))
         return { "true", "false", "null" };
+    if (lang == QLatin1String("zig"))
+        return { "const", "var", "fn", "pub", "struct", "enum", "union", "error", "return", "if", "else", "switch", "while", "for", "break", "continue", "defer", "errdefer", "try", "catch", "orelse", "and", "or", "inline", "comptime", "test", "true", "false", "null", "undefined" };
+    if (lang == QLatin1String("glsl"))
+        return { "layout", "uniform", "in", "out", "inout", "attribute", "varying", "const", "struct", "void", "bool", "int", "uint", "float", "double", "vec2", "vec3", "vec4", "ivec2", "ivec3", "ivec4", "uvec2", "uvec3", "uvec4", "mat2", "mat3", "mat4", "sampler2D", "return", "if", "else", "for", "while", "do", "break", "continue", "discard", "true", "false" };
     // c, cpp, java, c_like, perl and friends share the C family words.
     return { "auto", "break", "case", "catch", "class", "const", "constexpr", "continue", "default", "delete", "do", "else", "enum", "extern", "false", "final", "for", "fun", "func", "function", "goto", "if", "import", "include", "let", "namespace", "new", "nullptr", "null", "nil", "override", "package", "private", "protected", "public", "return", "sizeof", "static", "struct", "switch", "template", "this", "throw", "true", "try", "typedef", "typename", "union", "using", "val", "var", "virtual", "void", "volatile", "while", "def", "end", "module", "self", "sub", "my", "use" };
 }
@@ -35,9 +45,13 @@ QStringList keywordsFor(const QString &lang)
 QString lineCommentFor(const QString &lang)
 {
     if (lang == QLatin1String("python") || lang == QLatin1String("shell") || lang == QLatin1String("yaml")
-        || lang == QLatin1String("nix") || lang == QLatin1String("perl"))
+        || lang == QLatin1String("toml") || lang == QLatin1String("nix") || lang == QLatin1String("perl")
+        || lang == QLatin1String("cmake") || lang == QLatin1String("dockerfile") || lang == QLatin1String("make")
+        || lang == QLatin1String("ruby") || lang == QLatin1String("elixir"))
         return QStringLiteral("#[^\n]*");
-    if (lang == QLatin1String("lua") || lang == QLatin1String("sql"))
+    if (lang == QLatin1String("ini"))
+        return QStringLiteral("[;#][^\n]*");
+    if (lang == QLatin1String("lua") || lang == QLatin1String("sql") || lang == QLatin1String("haskell"))
         return QStringLiteral("--[^\n]*");
     if (lang == QLatin1String("asm"))
         return QStringLiteral("[;#][^\n]*");
@@ -150,11 +164,16 @@ void LoafSyntaxHighlighter::rebuildRules()
     // Code. Order matters: later rules paint over earlier ones, so strings
     // and comments come last.
     const QStringList words = keywordsFor(lang);
+    const auto kwOpts = (lang == QLatin1String("sql") || lang == QLatin1String("cmake")
+                         || lang == QLatin1String("dockerfile"))
+        ? QRegularExpression::CaseInsensitiveOption
+        : QRegularExpression::NoPatternOption;
     if (!words.isEmpty())
-        add(QStringLiteral("\\b(") + words.join(QLatin1Char('|')) + QStringLiteral(")\\b"), fmt(m_keyword, true));
+        add(QStringLiteral("\\b(") + words.join(QLatin1Char('|')) + QStringLiteral(")\\b"),
+            fmt(m_keyword, true), 0, kwOpts);
     if (lang == QLatin1String("json"))
         add(QStringLiteral("(\"(?:[^\"\\\\]|\\\\.)*\")\\s*:"), fmt(m_type), 1);
-    else if (lang == QLatin1String("yaml"))
+    else if (lang == QLatin1String("yaml") || lang == QLatin1String("toml") || lang == QLatin1String("ini"))
         add(QStringLiteral("^\\s*-?\\s*([\\w.\\-\"']+)\\s*[:=]"), fmt(m_type), 1);
     else {
         add(QStringLiteral("\\b[A-Z][A-Za-z0-9_]*\\b"), fmt(m_type));
@@ -179,9 +198,13 @@ void LoafSyntaxHighlighter::rebuildRules()
         add(line, fmt(m_comment, false, true));
 
     const bool cBlocks = !(lang == QLatin1String("python") || lang == QLatin1String("shell")
-                           || lang == QLatin1String("yaml") || lang == QLatin1String("json")
+                           || lang == QLatin1String("yaml") || lang == QLatin1String("toml")
+                           || lang == QLatin1String("ini") || lang == QLatin1String("json")
                            || lang == QLatin1String("lua") || lang == QLatin1String("asm")
-                           || lang == QLatin1String("perl"));
+                           || lang == QLatin1String("perl") || lang == QLatin1String("cmake")
+                           || lang == QLatin1String("dockerfile") || lang == QLatin1String("make")
+                           || lang == QLatin1String("ruby") || lang == QLatin1String("elixir")
+                           || lang == QLatin1String("haskell"));
     if (lang == QLatin1String("python")) {
         m_blockStart = QRegularExpression(QStringLiteral("\"\"\"|'''"));
         m_blockEnd = QRegularExpression(QStringLiteral("\"\"\"|'''"));
