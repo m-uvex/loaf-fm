@@ -1203,25 +1203,6 @@ pub struct CoreRust {
     device_watcher: Option<watcher::DeviceWatcher>,
     palette_watcher: Option<watcher::DirWatcher>,
     keybinding_watcher: Option<watcher::DirWatcher>,
-    /// Owns the `gdbus monitor` child; dropping it kills the monitor so no
-    /// process is left behind when the core is destroyed.
-    theme_monitor: Option<ThemeMonitor>,
-}
-
-/// Stop flag and child handle for the system colour-scheme monitor.
-struct ThemeMonitor {
-    stop: Arc<AtomicBool>,
-    child: Option<std::process::Child>,
-}
-
-impl Drop for ThemeMonitor {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-        if let Some(child) = self.child.as_mut() {
-            let _ = child.kill();
-            let _ = child.wait();
-        }
-    }
 }
 
 impl Default for CoreRust {
@@ -1235,8 +1216,8 @@ impl Default for CoreRust {
             .map(QString::from)
             .unwrap_or_else(|| QString::from(&*state::get_or("wallpaperColors", "{}")));
         Self {
-            // Last known values: detecting them spawns gsettings/gdbus, which must
-            // not block the first frame. refresh_system_theme() corrects them.
+            // Last known values: portal/filesystem probes must not block the
+            // first frame. refresh_system_theme() corrects them.
             is_dark,
             wallpaper_colors_json,
             // Read here so the saved palette exists when settings load.
@@ -1288,7 +1269,6 @@ impl Default for CoreRust {
             device_watcher: None,
             palette_watcher: None,
             keybinding_watcher: None,
-            theme_monitor: None,
         }
     }
 }
@@ -2231,21 +2211,33 @@ impl qobject::LoafCore {
         ))
     }
 
-    pub fn refresh_system_theme(self: Pin<&mut Self>) {
+    pub fn refresh_system_theme(mut self: Pin<&mut Self>) {
         if state::imported_admin_snapshot()
             .and_then(|s| s.system_dark)
             .is_some()
         {
             return;
         }
+        let qt_dark = theme::dark_from_qt_style_hints();
+        if let Some(dark) = qt_dark {
+            if *self.is_dark() != dark {
+                self.as_mut().set_is_dark(dark);
+                state::set_bool("systemDark", dark);
+            }
+        }
+        let qt_icon_hint = crate::native::qt_system_icon_theme().unwrap_or_default();
+        let need_dark_probe = qt_dark.is_none();
         let thread = self.qt_thread();
         std::thread::spawn(move || {
-            let dark = theme::detect_system_dark_mode();
-            let icon_theme = icons::system_theme();
+            let dark = need_dark_probe.then(theme::detect_system_dark_mode);
+            icons::reload_system_theme();
+            let icon_theme = icons::system_theme_with_hint(&qt_icon_hint);
             let _ = thread.queue(move |mut core| {
-                if *core.is_dark() != dark {
-                    core.as_mut().set_is_dark(dark);
-                    state::set_bool("systemDark", dark);
+                if let Some(dark) = dark {
+                    if *core.is_dark() != dark {
+                        core.as_mut().set_is_dark(dark);
+                        state::set_bool("systemDark", dark);
+                    }
                 }
                 if core.icon_theme().to_string() != icon_theme {
                     core.as_mut().set_icon_theme(q(&icon_theme));
@@ -8465,56 +8457,6 @@ impl cxx_qt::Initialize for qobject::LoafCore {
         // Populate the sidebar on a fresh launch, before the first hotplug or
         // mount-table event. Discovery runs off the GUI thread.
         self.as_mut().load_drives();
-        // Follow system color-scheme changes (portal and gsettings).
-        let t_portal = self.qt_thread();
-        let t_monitor = self.qt_thread();
-        let stop = Arc::new(AtomicBool::new(false));
-        let thread_stop = stop.clone();
-        std::thread::Builder::new()
-            .name("loaf-theme-monitor".into())
-            .spawn(move || {
-                // Portal SettingChanged signal.
-                if let Ok(mut child) = std::process::Command::new("gdbus")
-                    .args([
-                        "monitor",
-                        "--session",
-                        "--dest",
-                        "org.freedesktop.portal.Desktop",
-                        "--object-path",
-                        "/org/freedesktop/portal/desktop",
-                    ])
-                    .stdout(std::process::Stdio::piped())
-                    .stderr(std::process::Stdio::null())
-                    .spawn()
-                {
-                    let stdout = child.stdout.take();
-                    // The core owns the child; dropping it stops the monitor.
-                    let _ = t_monitor.queue(move |mut core| {
-                        core.as_mut().rust_mut().theme_monitor = Some(ThemeMonitor {
-                            stop,
-                            child: Some(child),
-                        });
-                    });
-                    use std::io::{BufRead, BufReader};
-                    if let Some(stdout) = stdout {
-                        let reader = BufReader::new(stdout);
-                        for line in reader.lines().map_while(Result::ok) {
-                            if thread_stop.load(Ordering::Relaxed) {
-                                break;
-                            }
-                            if line.contains("color-scheme") || line.contains("SettingChanged") {
-                                let dark = theme::detect_system_dark_mode();
-                                let _ = t_portal.queue(move |mut core| {
-                                    if *core.is_dark() != dark {
-                                        core.as_mut().set_is_dark(dark);
-                                    }
-                                });
-                            }
-                        }
-                    }
-                }
-            })
-            .ok();
     }
 }
 

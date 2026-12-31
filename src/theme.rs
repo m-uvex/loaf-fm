@@ -3,71 +3,17 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-fn run_cmd_stdout(cmd: &str, args: &[&str]) -> Option<String> {
-    let output = std::process::Command::new(cmd).args(args).output().ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    Some(String::from_utf8_lossy(&output.stdout).trim().to_string())
-}
-
-fn dark_from_gsettings() -> Option<bool> {
-    let out = run_cmd_stdout(
-        "gsettings",
-        &["get", "org.gnome.desktop.interface", "color-scheme"],
-    )?;
-    let s = out.to_lowercase();
-    if s.contains("prefer-dark") {
-        Some(true)
-    } else if s.contains("prefer-light") {
-        Some(false)
-    } else {
-        // "default"/unset means "no preference": try the next source.
-        None
-    }
+pub fn dark_from_qt_style_hints() -> Option<bool> {
+    crate::native::qt_system_color_scheme()
 }
 
 fn dark_from_portal() -> Option<bool> {
-    let out = run_cmd_stdout(
-        "gdbus",
-        &[
-            "call",
-            "--session",
-            "--dest",
-            "org.freedesktop.portal.Desktop",
-            "--object-path",
-            "/org/freedesktop/portal/desktop",
-            "--method",
-            "org.freedesktop.portal.Settings.Read",
-            "org.freedesktop.appearance",
-            "color-scheme",
-        ],
-    )?;
-    // Reply shape: (<uint32 1>,) where 0 = no preference, 1 = prefer dark, 2 = prefer light.
-    if out.contains("uint32 1") {
-        Some(true)
-    } else if out.contains("uint32 2") {
-        Some(false)
-    } else {
-        None
-    }
+    crate::native::portal_color_scheme()
 }
 
-fn dark_from_gtk_settings() -> Option<bool> {
-    let home = std::env::var("HOME").unwrap_or_default();
-    let candidates = [
-        std::env::var("XDG_CONFIG_HOME")
-            .ok()
-            .map(|c| PathBuf::from(c).join("gtk-3.0/settings.ini")),
-        std::env::var("XDG_CONFIG_HOME")
-            .ok()
-            .map(|c| PathBuf::from(c).join("gtk-4.0/settings.ini")),
-        Some(PathBuf::from(&home).join(".config/gtk-3.0/settings.ini")),
-        Some(PathBuf::from(&home).join(".config/gtk-4.0/settings.ini")),
-    ];
-
-    for candidate in candidates.into_iter().flatten() {
-        let Ok(content) = fs::read_to_string(&candidate) else {
+fn dark_from_gtk_settings_in(candidates: &[PathBuf]) -> Option<bool> {
+    for candidate in candidates {
+        let Ok(content) = fs::read_to_string(candidate) else {
             continue;
         };
         for line in content.lines() {
@@ -90,9 +36,27 @@ fn dark_from_gtk_settings() -> Option<bool> {
     None
 }
 
-/// Detection order: gsettings -> XDG desktop portal -> GTK settings.ini -> dark.
+fn dark_from_gtk_settings() -> Option<bool> {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let candidates: Vec<PathBuf> = [
+        std::env::var("XDG_CONFIG_HOME")
+            .ok()
+            .map(|c| PathBuf::from(c).join("gtk-3.0/settings.ini")),
+        std::env::var("XDG_CONFIG_HOME")
+            .ok()
+            .map(|c| PathBuf::from(c).join("gtk-4.0/settings.ini")),
+        Some(PathBuf::from(&home).join(".config/gtk-3.0/settings.ini")),
+        Some(PathBuf::from(&home).join(".config/gtk-4.0/settings.ini")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    dark_from_gtk_settings_in(&candidates)
+}
+
+/// Detection order: Qt style hints -> XDG desktop portal -> GTK settings.ini -> dark.
 pub fn detect_system_dark_mode() -> bool {
-    if let Some(dark) = dark_from_gsettings() {
+    if let Some(dark) = dark_from_qt_style_hints() {
         return dark;
     }
     if let Some(dark) = dark_from_portal() {
@@ -1552,12 +1516,7 @@ pub fn parse_kde_appletsrc(conf: &str) -> Option<String> {
 
 /// GNOME: `picture-uri-dark` in dark mode, else `picture-uri`.
 fn gnome_wallpaper() -> Option<PathBuf> {
-    let dark = command_stdout(
-        "gsettings",
-        &["get", "org.gnome.desktop.interface", "color-scheme"],
-    )
-    .map(|s| s.contains("dark"))
-    .unwrap_or(false);
+    let dark = dark_from_portal().unwrap_or(false);
     let keys: &[&str] = if dark {
         &["picture-uri-dark", "picture-uri"]
     } else {
@@ -1996,5 +1955,31 @@ mod tests {
             cached_seed("/loaf/test/slow-image.png", 1, || "#000000".to_string()).as_deref(),
             Some("#123456")
         );
+    }
+
+    #[test]
+    fn detects_dark_mode_without_gui_application() {
+        assert_eq!(dark_from_qt_style_hints(), None);
+        assert_eq!(dark_from_portal(), None);
+
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system clock")
+            .as_nanos();
+        let dir =
+            std::env::temp_dir().join(format!("loaf-theme-gtk-{}-{unique}", std::process::id()));
+        let ini = dir.join("gtk-3.0/settings.ini");
+        fs::create_dir_all(ini.parent().expect("gtk parent")).expect("create gtk dir");
+        fs::write(&ini, "[Settings]\ngtk-application-prefer-dark-theme=0\n")
+            .expect("write gtk settings");
+        assert_eq!(
+            dark_from_gtk_settings_in(std::slice::from_ref(&ini)),
+            Some(false)
+        );
+        fs::write(&ini, "[Settings]\ngtk-application-prefer-dark-theme=true\n")
+            .expect("write gtk settings");
+        assert_eq!(dark_from_gtk_settings_in(&[ini]), Some(true));
+        let _ = detect_system_dark_mode();
+        fs::remove_dir_all(dir).expect("remove temporary dir");
     }
 }
