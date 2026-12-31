@@ -691,6 +691,26 @@ fn access_ok(path: &Path, mode: libc::c_int) -> bool {
     unsafe { libc::access(c.as_ptr(), mode) == 0 }
 }
 
+pub fn probe_path(path: &Path) -> serde_json::Value {
+    let Ok(lmeta) = fs::symlink_metadata(path) else {
+        return serde_json::json!({
+            "exists": false,
+            "is_dir": false,
+            "parent": path.parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
+        });
+    };
+    let meta = if lmeta.file_type().is_symlink() {
+        fs::metadata(path).unwrap_or(lmeta)
+    } else {
+        lmeta
+    };
+    serde_json::json!({
+        "exists": true,
+        "is_dir": meta.is_dir(),
+        "parent": path.parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
+    })
+}
+
 pub fn item_info(path: &Path) -> serde_json::Value {
     let lmeta = fs::symlink_metadata(path);
     let Ok(lmeta) = lmeta else {
@@ -895,5 +915,43 @@ mod tests {
         let bad = format!("archive://{}#../a.zip", zip.display());
         assert_eq!(quick_look_member(&bad, &d.join("out"), "").kind, "none");
         fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn probe_path_handles_files_dirs_symlinks_and_missing() {
+        let root = std::env::temp_dir().join(format!("loaf-probe-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let dir = root.join("sub");
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("note.txt");
+        fs::write(&file, b"hi").unwrap();
+        let link = root.join("sub-link");
+        std::os::unix::fs::symlink(&dir, &link).unwrap();
+        let broken = root.join("broken-link");
+        std::os::unix::fs::symlink(root.join("does-not-exist"), &broken).unwrap();
+
+        let p_dir = probe_path(&dir);
+        assert_eq!(p_dir["exists"], true);
+        assert_eq!(p_dir["is_dir"], true);
+        assert_eq!(p_dir["parent"], root.to_string_lossy().as_ref());
+
+        let p_file = probe_path(&file);
+        assert_eq!(p_file["exists"], true);
+        assert_eq!(p_file["is_dir"], false);
+        assert_eq!(p_file["parent"], dir.to_string_lossy().as_ref());
+
+        let p_link = probe_path(&link);
+        assert_eq!(p_link["exists"], true);
+        assert_eq!(p_link["is_dir"], true);
+
+        let p_broken = probe_path(&broken);
+        assert_eq!(p_broken["exists"], true);
+        assert_eq!(p_broken["is_dir"], false);
+
+        let p_missing = probe_path(&root.join("missing"));
+        assert_eq!(p_missing["exists"], false);
+        assert_eq!(p_missing["is_dir"], false);
+
+        let _ = fs::remove_dir_all(&root);
     }
 }

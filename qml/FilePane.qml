@@ -251,17 +251,17 @@ Item {
         onFilter_textChanged: { Qt.callLater(pane.trimSelection); Qt.callLater(pane.selectBestMatch); Qt.callLater(pane.rebuildBookshelfOthers); }
         onShow_hiddenChanged: Qt.callLater(pane.trimSelection)
         onShow_backupChanged: Qt.callLater(pane.trimSelection)
-        onSort_byChanged: pane.updateVisualRows()
-        onItem_countChanged: { pane.updateVisualRows(); Qt.callLater(pane.selectBestMatch); Qt.callLater(pane.rebuildBookshelfOthers); }
-        onModelReset: pane.updateVisualRows()
-        onLayoutChanged: pane.updateVisualRows()
-        onView_modeChanged: { pane.updateVisualRows(); if (paneEngine.view_mode === "bookshelf") { pane.reloadBookshelf(); paneEngine.refresh_bookshelf_metadata(); } }
-        onGroup_byChanged: pane.updateVisualRows()
-        onGroup_ascendingChanged: pane.updateVisualRows()
-        onSort_ascendingChanged: pane.updateVisualRows()
-        onRowsInserted: pane.updateVisualRows()
-        onRowsRemoved: pane.updateVisualRows()
-        onDataChanged: pane.updateVisualRows()
+        onSort_byChanged: pane.scheduleVisualRows()
+        onItem_countChanged: { pane.scheduleVisualRows(); Qt.callLater(pane.selectBestMatch); Qt.callLater(pane.rebuildBookshelfOthers); }
+        onModelReset: pane.scheduleVisualRows()
+        onLayoutChanged: pane.scheduleVisualRows()
+        onView_modeChanged: { pane.scheduleVisualRows(); if (paneEngine.view_mode === "bookshelf") { pane.reloadBookshelf(); paneEngine.refresh_bookshelf_metadata(); } }
+        onGroup_byChanged: pane.scheduleVisualRows()
+        onGroup_ascendingChanged: pane.scheduleVisualRows()
+        onSort_ascendingChanged: pane.scheduleVisualRows()
+        onRowsInserted: pane.scheduleVisualRows()
+        onRowsRemoved: pane.scheduleVisualRows()
+        onDataChanged: pane.scheduleVisualRows()
         onBookshelf_changed: pane.reloadBookshelf()
     }
 
@@ -514,9 +514,17 @@ Item {
         return !isList() && !isBookshelf() && paneEngine.group_by !== "none";
     }
 
-    onWidthChanged: updateVisualRows()
-    onCellWChanged: updateVisualRows()
-    onCellHChanged: updateVisualRows()
+    property bool visualRowsPending: false
+    function scheduleVisualRows() {
+        if (!visualRowsPending) {
+            visualRowsPending = true;
+            Qt.callLater(updateVisualRows);
+        }
+    }
+
+    onWidthChanged: scheduleVisualRows()
+    onCellWChanged: scheduleVisualRows()
+    onCellHChanged: scheduleVisualRows()
 
     Timer {
         id: midnightTimer
@@ -544,6 +552,7 @@ Item {
     }
 
     function updateVisualRows() {
+        visualRowsPending = false;
         if (!isGroupedGrid()) {
             groupedRows = [];
             groupedGroupTops = [];
@@ -1403,7 +1412,7 @@ Item {
             id: stage
             Layout.fillWidth: true
             Layout.fillHeight: true
-            onWidthChanged: pane.updateVisualRows()
+            onWidthChanged: pane.scheduleVisualRows()
             transform: Translate { id: stageShift; y: 0 }
             // Connected selection.
             //
@@ -2116,7 +2125,7 @@ Item {
                 clip: true
                 cellWidth: pane.cellW
                 cellHeight: pane.cellH
-                cacheBuffer: theme.lowPower ? 0 : cellHeight * 2
+                cacheBuffer: theme.lowPower ? 0 : cellHeight
                 // Recycle cells that scroll out instead of destroying and rebuilding them.
                 reuseItems: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -2336,6 +2345,7 @@ Item {
                 property alias bgMouse: groupedBgMouse
                 anchors.fill: parent
                 clip: true
+                cacheBuffer: theme.lowPower ? 0 : pane.cellH
                 reuseItems: true
                 boundsBehavior: Flickable.StopAtBounds
                 interactive: true
@@ -2716,7 +2726,7 @@ Item {
                 anchors.bottom: parent.bottom
                 spacing: 3
                 clip: true
-                cacheBuffer: theme.lowPower ? 0 : 400
+                cacheBuffer: theme.lowPower ? 0 : 200
                 reuseItems: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: listViewLoader.wantModel ? paneEngine : null
@@ -3068,6 +3078,7 @@ Item {
                                         readonly property int side: theme.thumbnailMask(row.path) < 0 ? 24 : 44
                                         sourceSize: Qt.size(side, side)
                                         asynchronous: true
+                                        cache: false
                                     }
                                 }
                                 Rectangle {
