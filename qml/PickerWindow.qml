@@ -21,12 +21,31 @@ Window {
     // In Save / Save Files dialogs, the header Filter moves to the footer as
     // the unified File type dropdown.
     readonly property bool useFooterFileType: (isSave || isSaveFiles) && filters.length > 0
+    function filterLabel(filter) {
+        if (filter.name && filter.name.length > 0)
+            return filter.name;
+        var parts = [];
+        var exts = filter.extensions || [];
+        for (var i = 0; i < exts.length; ++i) {
+            if (exts[i])
+                parts.push("*" + exts[i]);
+        }
+        if (parts.length === 0) {
+            var pats = filter.patterns || [];
+            for (var j = 0; j < pats.length; ++j) {
+                if (pats[j] && pats[j].length >= 2 && pats[j][1])
+                    parts.push(pats[j][1]);
+            }
+        }
+        return parts.length > 0 ? parts.join(", ") : qsTr("Filtered files");
+    }
+
     readonly property var filterOptions: {
         var options = [];
         if (!appHasCatchAll)
             options.push({ "value": "-1", "label": qsTr("All files") });
         for (var i = 0; i < filters.length; ++i)
-            options.push({ "value": String(i), "label": filters[i].name });
+            options.push({ "value": String(i), "label": filterLabel(filters[i]) });
         return options;
     }
     // Index into filters, -1 = all files.
@@ -144,13 +163,24 @@ Window {
             pane.engine.set_path(start);
         if ((request.current_file || "").length > 0)
             pane.pendingSelect = [request.current_file];
-        // Preselect the app's current_filter, if it matches one by name.
+        // Preselect the app's current_filter, matching (name, patterns) first
+        // so unnamed or duplicate-named filters resolve accurately.
         var current = request.current_filter;
         if (current) {
+            var currentPatterns = JSON.stringify(current.patterns || []);
             for (var j = 0; j < filters.length; ++j) {
-                if (filters[j].name === current.name) {
+                if (filters[j].name === current.name
+                        && JSON.stringify(filters[j].patterns || []) === currentPatterns) {
                     activeFilter = j;
                     break;
+                }
+            }
+            if (activeFilter === -1 && current.name && current.name.length > 0) {
+                for (var j2 = 0; j2 < filters.length; ++j2) {
+                    if (filters[j2].name === current.name) {
+                        activeFilter = j2;
+                        break;
+                    }
                 }
             }
         }
