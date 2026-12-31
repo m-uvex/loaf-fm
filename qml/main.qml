@@ -45,7 +45,7 @@ ApplicationWindow {
     readonly property bool showHidden: activePane ? activePane.engine.show_hidden : false
 
     function toggleShowHidden() {
-        viewPrefs.setHidden(!pane0.engine.show_hidden);
+        viewPrefs.setHidden(!showHidden);
     }
 
     // View preferences resolve by scope: a folder with its own entry uses it,
@@ -747,6 +747,14 @@ ApplicationWindow {
         || !!(batchRename && batchRename.visible)
         || !!(confirmDialogLoader.item && confirmDialogLoader.item.visible)
         || !!(updateNotesLoader.item && updateNotesLoader.item.visible)
+        || !!(updateAvailableLoader.item && updateAvailableLoader.item.visible)
+        || !!(shareDialogLoader.item && shareDialogLoader.item.visible)
+        || !!(flashImageDialogLoader.item && flashImageDialogLoader.item.visible)
+        || !!(cloudAccountsLoader.item && cloudAccountsLoader.item.visible)
+        || !!(localSendDialogLoader.item && localSendDialogLoader.item.visible)
+        || !!(syncthingDialogLoader.item && syncthingDialogLoader.item.visible)
+        || !!(unsavedDialogLoader.item && unsavedDialogLoader.item.visible)
+        || saveSearchDialog.visible
         || !!(patternModalLoader.item && patternModalLoader.item.visible)
         || !!(placeEditLoader.item && placeEditLoader.item.visible)
         || !!(customizePlacesLoader.item && customizePlacesLoader.item.visible)
@@ -2167,7 +2175,7 @@ ApplicationWindow {
     Shortcut { sequence: theme.shortcutFor("selectAll"); enabled: window.gridKeyboardReady; onActivated: window.activePane.selectAll() }
     Shortcut { sequence: theme.shortcutFor("invertSelection"); enabled: window.gridKeyboardReady; onActivated: window.activePane.invertSelection() }
     Shortcut { sequence: theme.shortcutFor("selectPattern"); enabled: window.gridKeyboardReady; onActivated: window.openLazy(patternModalLoader, "openFor", []) }
-    Shortcut { sequence: theme.shortcutFor("toggleHidden"); onActivated: engine.toggle_show_hidden() }
+    Shortcut { sequence: theme.shortcutFor("toggleHidden"); onActivated: window.toggleShowHidden() }
     Shortcut { sequence: theme.shortcutFor("toggleBackup"); enabled: window.gridKeyboardReady; onActivated: engine.toggle_show_backup() }
     Shortcut { sequence: theme.shortcutFor("openTerminal"); enabled: engine.location_kind === "dir" && window.gridKeyboardReady; onActivated: core.open_terminal(engine.current_path) }
     Shortcut { sequence: theme.shortcutFor("propertiesAlt"); enabled: window.activeView === "files" && !window.anyModalOpen && !searchInput.activeFocus; onActivated: window.showProperties(window.selectedPaths().length > 0 ? window.selectedPaths() : [engine.current_path]) }
@@ -2282,7 +2290,7 @@ ApplicationWindow {
         else if (action === "parent")
             engine.navigate_up();
         else if (action === "hidden")
-            engine.toggle_show_hidden();
+            window.toggleShowHidden();
         else if (action === "view_toggle")
             viewPrefs.toggleView();
         else if (action === "search")
@@ -3713,13 +3721,6 @@ ApplicationWindow {
                             name: place.name,
                             share: shares.length > 0 ? shares[0] : ""
                         });
-                        return;
-                    }
-                    // Network bookmarks (remote URIs): Loaf can't
-                    // browse them internally, so hand them to the system handler.
-                    if (place.kind === "network") {
-                        if (place.path)
-                            core.open_uri(place.path);
                         return;
                     }
                     if (inNewTab && place.path) {
@@ -5180,7 +5181,20 @@ ApplicationWindow {
         });
         if (kind === "trash") {
             if (e.item_count > 0) {
-                m.push({ text: qsTr("Empty Trash"), icon: "trash", danger: true, itemKey: "empty_trash", action: function() { core.empty_trash(); } });
+                m.push({
+                    text: qsTr("Empty Trash"),
+                    icon: "trash",
+                    danger: true,
+                    itemKey: "empty_trash",
+                    action: function() {
+                        window.askConfirm(
+                            qsTr("Empty Trash?"),
+                            qsTr("Permanently delete every item in the Trash? This cannot be undone."),
+                            qsTr("Empty Trash"),
+                            function() { core.empty_trash(); }
+                        );
+                    }
+                });
                 m.push({ text: qsTr("Select All"), icon: "selection-all", itemKey: "select_all", shortcutId: "selectAll", action: function() { pane.selectAll(); } });
             }
             window.openContextMenu(m, mx, my);
@@ -5628,7 +5642,21 @@ ApplicationWindow {
                     if (window.pcView) window.pcView.requestPcRename();
                 } });
             if (place.kind === "trash")
-                m.push({ itemKey: "place_empty_trash", text: qsTr("Empty Trash"), icon: "trash", danger: true, enabled: !core.trash_empty, action: function() { core.empty_trash(); } });
+                m.push({
+                    itemKey: "place_empty_trash",
+                    text: qsTr("Empty Trash"),
+                    icon: "trash",
+                    danger: true,
+                    enabled: !core.trash_empty,
+                    action: function() {
+                        window.askConfirm(
+                            qsTr("Empty Trash?"),
+                            qsTr("Permanently delete every item in the Trash? This cannot be undone."),
+                            qsTr("Empty Trash"),
+                            function() { core.empty_trash(); }
+                        );
+                    }
+                });
             if (place.kind === "place" || place.kind === "bookmark")
                 m.push({ itemKey: "place_rename", text: qsTr("Rename / Change Folder…"), icon: "pencil-simple", action: function() { window.openLazy(placeEditLoader, "openFor", [place]); } });
             m.push({ itemKey: "place_move_up", text: qsTr("Move Up"), icon: "arrow-up", enabled: idx > 0, action: function() { core.move_place(place.id, idx - 1); } });
@@ -6408,6 +6436,7 @@ ApplicationWindow {
             onConfirm = fn;
             open();
         }
+        onOpened: confirmCancelBtn.forceActiveFocus()
         onClosed: {
             if (queue.length > 0) {
                 var next = queue[0];
@@ -6418,6 +6447,7 @@ ApplicationWindow {
         Text {
             Layout.fillWidth: true
             text: confirmDialog.message
+            textFormat: Text.PlainText
             color: theme.textMuted
             font.pixelSize: theme.fs(12)
             wrapMode: Text.Wrap
@@ -6425,7 +6455,7 @@ ApplicationWindow {
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
-            LoafButton { text: qsTr("Cancel"); variant: "text"; onClicked: confirmDialog.close() }
+            LoafButton { id: confirmCancelBtn; text: qsTr("Cancel"); variant: "text"; onClicked: confirmDialog.close() }
             LoafButton {
                 text: confirmDialog.actionText
                 variant: "danger"
