@@ -18,10 +18,12 @@ Popup {
     property Component titleButton: null
 
     default property alias content: body.data
+    // Optional sticky footer kept pinned below the scrolling body.
+    property alias footer: footerSlot.data
 
     width: Math.min(dialogWidth, (typeof window !== "undefined" && window && window.width > 0)
         ? window.width - 48 : dialogWidth)
-    height: Math.min(dialogColumn.implicitHeight + 2 * padding, maximumHeight)
+    height: Math.min(dialogColumn.implicitHeight + (footerSlot.children.length > 0 ? footerSlot.implicitHeight + 14 : 0) + 2 * padding, maximumHeight)
     padding: 24
     modal: true
     focus: true
@@ -64,52 +66,63 @@ Popup {
         Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
     }
 
-    contentItem: Flickable {
-        id: dialogFlick
+    contentItem: ColumnLayout {
         width: dialog.width - 2 * dialog.padding
         height: dialog.height - 2 * dialog.padding
-        contentWidth: width
-        contentHeight: dialogColumn.implicitHeight
-        flickableDirection: Flickable.VerticalFlick
-        boundsBehavior: Flickable.StopAtBounds
-        clip: true
-        ScrollBar.vertical: ScrollBar {
-            policy: dialogFlick.contentHeight > dialogFlick.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+        spacing: footerSlot.children.length > 0 ? 14 : 0
+
+        Flickable {
+            id: dialogFlick
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            contentWidth: width
+            contentHeight: dialogColumn.implicitHeight
+            flickableDirection: Flickable.VerticalFlick
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+            ScrollBar.vertical: ScrollBar {
+                policy: dialogFlick.contentHeight > dialogFlick.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+            }
+
+            ColumnLayout {
+                id: dialogColumn
+                width: dialogFlick.width
+                spacing: 14
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Text {
+                        id: titleText
+                        visible: dialog.title.length > 0
+                        text: dialog.title
+                        color: theme.textMain
+                        font.pixelSize: theme.hfs(18)
+                        font.family: theme.headerFontFamily
+                        font.weight: theme.hfw()
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+
+                    Loader {
+                        sourceComponent: dialog.titleButton
+                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                    }
+                }
+
+                ColumnLayout {
+                    id: body
+                    Layout.fillWidth: true
+                    spacing: 12
+                }
+            }
         }
 
         ColumnLayout {
-            id: dialogColumn
-            width: dialogFlick.width
-            spacing: 14
-        RowLayout {
+            id: footerSlot
+            visible: children.length > 0
             Layout.fillWidth: true
             spacing: 8
-
-            Text {
-                id: titleText
-                visible: dialog.title.length > 0
-                text: dialog.title
-                color: theme.textMain
-                font.pixelSize: theme.hfs(18)
-                font.family: theme.headerFontFamily
-                font.weight: theme.hfw()
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-            }
-
-            Loader {
-                sourceComponent: dialog.titleButton
-                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-            }
-        }
-
-
-
-            ColumnLayout {
-                id: body
-                Layout.fillWidth: true
-                spacing: 12
-            }
         }
     }
 }
