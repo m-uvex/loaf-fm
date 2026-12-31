@@ -546,6 +546,7 @@ Item {
         var isKdeConnect = d && d.provider === "kdeconnect";
         var isNectarLink = d && d.provider === "nectarlink";
         var isCloud = d && d.provider === "rclone";
+        var isLoop = d && d.provider === "loop";
         var isVirtual = isMtp || isKdeConnect || isNectarLink || isCloud;
         var items = [];
 
@@ -580,7 +581,15 @@ Item {
                 "action": function () { pcView.unmountDrive(d); }
             });
         }
-        if (external && d.disk && !isVirtual) {
+        if (isLoop && d.disk) {
+            items.push({
+                "itemKey": "drive_detach",
+                "text": qsTr("Detach Image"),
+                "icon": "eject",
+                "action": function () { core.detach_image(d.disk); }
+            });
+        }
+        if (external && d.disk && !isVirtual && !isLoop) {
             items.push({
                 "itemKey": "drive_eject",
                 "text": qsTr("Eject (Safely Remove)"),
@@ -588,7 +597,7 @@ Item {
                 "action": function () { core.eject_drive(d.disk); }
             });
         }
-        if (d.is_encrypted && d.crypt_device && !isVirtual) {
+        if (d.is_encrypted && d.crypt_device && !isVirtual && !isLoop) {
             items.push({
                 "itemKey": "drive_lock",
                 "text": qsTr("Lock Encrypted Drive"),
@@ -597,7 +606,7 @@ Item {
                 "action": function () { core.lock_drive(d.crypt_device); }
             });
         }
-        if (!isVirtual) {
+        if (!isVirtual && !isLoop) {
             items.push({
                 "itemKey": "drive_rename",
                 "text": qsTr("Rename"),

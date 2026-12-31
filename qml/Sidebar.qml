@@ -82,7 +82,7 @@ Rectangle {
                 kind: "device",
                 name: d.name,
                 icon: d.icon || (device ? "device-mobile" : (d.is_external ? "usb" : "hard-drive")),
-                system_icon: device ? "phone-symbolic" : (d.is_external ? "drive-removable-media" : "drive-harddisk"),
+                system_icon: device ? "phone-symbolic" : (d.provider === "loop" ? "media-optical" : (d.is_external ? "drive-removable-media" : "drive-harddisk")),
                 path: d.mount_point,
                 drive: d
             };

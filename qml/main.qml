@@ -521,11 +521,13 @@ ApplicationWindow {
     property var mtpClipboardPaths: []
     property bool mtpClipboardCut: false
     property string pendingMountDevice: ""
+    property string pendingMountImagePath: ""
     property bool pendingMountInNewTab: false
     property string pendingMountView: ""
 
     function cancelDriveOpen() {
         pendingMountDevice = "";
+        pendingMountImagePath = "";
         pendingMountInNewTab = false;
         pendingMountView = "";
     }
@@ -545,7 +547,7 @@ ApplicationWindow {
         if (activeView === "pc") pcOpened = true;
         else if (activeView === "device") deviceOpened = true;
         else if (activeView === "files") searchRow.syncSearchBox();
-        if (pendingMountDevice.length > 0 && activeView !== pendingMountView)
+        if ((pendingMountDevice.length > 0 || pendingMountImagePath.length > 0) && activeView !== pendingMountView)
             cancelDriveOpen();
     }
 
@@ -614,6 +616,18 @@ ApplicationWindow {
         if (core.busy)
             return;
         core.unmount_drive(d.device);
+    }
+
+    function mountImage(path) {
+        if (!path || path.length === 0)
+            return;
+        if (core.busy || window.pendingMountImagePath.length > 0)
+            return;
+        window.pendingMountDevice = "";
+        window.pendingMountImagePath = path;
+        window.pendingMountInNewTab = false;
+        window.pendingMountView = window.activeView;
+        core.mount_image(path);
     }
 
     // Paths currently cut to the clipboard (dimmed in the views).
@@ -1037,6 +1051,8 @@ ApplicationWindow {
             core.extract(item.path, true, "");
         } else if (theme.browseArchives && theme.archiveOpenAction === "browse" && core.is_archive_file(item.path)) {
             pane.engine.set_path("archive://" + item.path + "#");
+        } else if (pane.engine.location_kind !== "archive" && core.is_direct_mount_image_file(item.path)) {
+            window.mountImage(item.path);
         } else if (pane.engine.location_kind !== "archive" && opensInLoaf(item.path)) {
             if (theme.openFolderMode === "tab")
                 window.openFileInTab(item.path);
@@ -2540,7 +2556,19 @@ ApplicationWindow {
                 }
             }
             if (kind === "drive") {
-                if (r && (r.action === "mount" || r.action === "unlock")
+                if (r && r.action === "mount_image" && window.pendingMountImagePath.length > 0 && r.device === window.pendingMountImagePath) {
+                    var imgNewTab = window.pendingMountInNewTab;
+                    window.cancelDriveOpen();
+                    if (ok && r.mount_point) {
+                        if (imgNewTab)
+                            window.newTab(r.mount_point);
+                        else {
+                            window.showFiles();
+                            searchInput.text = "";
+                            engine.set_path(r.mount_point);
+                        }
+                    }
+                } else if (r && (r.action === "mount" || r.action === "unlock")
                         && window.pendingMountDevice.length > 0 && r.device === window.pendingMountDevice) {
                     // A wrong password reopens the existing prompt; retain the
                     // user's navigation request for the authenticated retry.
@@ -4958,6 +4986,9 @@ ApplicationWindow {
                     return openWithMenu(paths, openData);
                 }
             });
+            if (!item.is_dir && kind !== "mtp" && core.is_disk_image_file(item.path)) {
+                m.push({ text: qsTr("Mount Disk Image"), icon: "disc", itemKey: "mount_image", action: function() { window.mountImage(item.path); } });
+            }
             if (!item.is_dir && core.is_archive_file(item.path)) {
                 m.push({ text: qsTr("Extract Here"), icon: "archive", itemKey: "extract", action: function() { core.extract(item.path, false, ""); } });
                 m.push({ text: qsTr("Extract to Folder"), icon: "folder-plus", itemKey: "extract", action: function() { core.extract(item.path, true, ""); } });
