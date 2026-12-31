@@ -2643,7 +2643,16 @@ rust::String udisksReplyErrorJson(const QDBusMessage &reply)
     return udisksErrorJson(reply.errorMessage().trimmed(), udisksIsServiceMissing(reply));
 }
 
-QVariantMap udisksBuildFormatOptions(const QString &label, bool erase, bool updatePartitionType)
+bool udisksSupportsTakeOwnership(const QString &fsType)
+{
+    return fsType == QLatin1String("ext4")
+        || fsType == QLatin1String("btrfs")
+        || fsType == QLatin1String("xfs")
+        || fsType == QLatin1String("f2fs");
+}
+
+QVariantMap udisksBuildFormatOptions(const QString &fsType, const QString &label, bool erase,
+                                     bool updatePartitionType)
 {
     QVariantMap options;
     if (!label.isEmpty())
@@ -2652,7 +2661,8 @@ QVariantMap udisksBuildFormatOptions(const QString &label, bool erase, bool upda
         options.insert(QStringLiteral("erase"), QStringLiteral("zero"));
     if (updatePartitionType)
         options.insert(QStringLiteral("update-partition-type"), true);
-    options.insert(QStringLiteral("take-ownership"), true);
+    if (udisksSupportsTakeOwnership(fsType))
+        options.insert(QStringLiteral("take-ownership"), true);
     return options;
 }
 
@@ -2879,10 +2889,11 @@ rust::String udisks_format_block_json(rust::Str device, rust::Str fs_type, rust:
     if (!bus.isConnected())
         return udisksErrorJson(QString(), true);
 
+    const QString fsType = toQString(fs_type);
     QDBusMessage msg = QDBusMessage::createMethodCall(
         udisksServiceName(), udisksBlockObjectPath(dev),
         QStringLiteral("org.freedesktop.UDisks2.Block"), QStringLiteral("Format"));
-    msg << toQString(fs_type) << udisksBuildFormatOptions(toQString(label), erase, update_partition_type);
+    msg << fsType << udisksBuildFormatOptions(fsType, toQString(label), erase, update_partition_type);
     const QDBusMessage reply = bus.call(msg, QDBus::Block, kUdisksFormatTimeoutMs);
     if (reply.type() != QDBusMessage::ReplyMessage)
         return udisksReplyErrorJson(reply);
@@ -2902,6 +2913,7 @@ rust::String udisks_create_partition_and_format_json(rust::Str disk, uint64_t of
     if (!bus.isConnected())
         return udisksErrorJson(QString(), true);
 
+    const QString fsType = toQString(fs_type);
     QDBusMessage msg = QDBusMessage::createMethodCall(
         udisksServiceName(), udisksBlockObjectPath(dev),
         QStringLiteral("org.freedesktop.UDisks2.PartitionTable"), QStringLiteral("CreatePartitionAndFormat"));
@@ -2910,8 +2922,8 @@ rust::String udisks_create_partition_and_format_json(rust::Str disk, uint64_t of
         << QString()
         << toQString(name)
         << QVariantMap{}
-        << toQString(fs_type)
-        << udisksBuildFormatOptions(toQString(label), false, false);
+        << fsType
+        << udisksBuildFormatOptions(fsType, toQString(label), false, false);
     const QDBusMessage reply = bus.call(msg, QDBus::Block, kUdisksFormatTimeoutMs);
     if (reply.type() != QDBusMessage::ReplyMessage)
         return udisksReplyErrorJson(reply);

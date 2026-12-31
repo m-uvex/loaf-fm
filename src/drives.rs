@@ -1,9 +1,10 @@
-//! Devices for the sidebar and This PC: block volumes via lsblk/UDisks,
+//! Devices for the sidebar and This PC: block volumes via UDisks2 over D-Bus,
 //! and optional USB MTP phones via KDE's session D-Bus service.
 
 use crate::message::{Message, MessageKey};
 use crate::util::{self, which};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::process::Command;
 
@@ -91,116 +92,235 @@ fn b(v: &serde_json::Value, k: &str) -> bool {
     }
 }
 
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct UdisksDrive {
+    #[serde(default)]
+    pub object_path: String,
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub connection_bus: String,
+    #[serde(default)]
+    pub removable: bool,
+    #[serde(default)]
+    pub media_removable: bool,
+    #[serde(default)]
+    pub ejectable: bool,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct UdisksBlock {
+    #[serde(default)]
+    pub object_path: String,
+    #[serde(default)]
+    pub device: String,
+    #[serde(default)]
+    pub drive_path: String,
+    #[serde(default)]
+    pub partition_table_path: String,
+    #[serde(default)]
+    pub crypto_backing_path: String,
+    #[serde(default)]
+    pub cleartext_path: String,
+    #[serde(default)]
+    pub id_label: String,
+    #[serde(default)]
+    pub id_type: String,
+    #[serde(default)]
+    pub id_usage: String,
+    #[serde(default)]
+    pub size: u64,
+    #[serde(default)]
+    pub is_loop: bool,
+    #[serde(default)]
+    pub has_partition_table: bool,
+    #[serde(default)]
+    pub has_filesystem: bool,
+    #[serde(default)]
+    pub has_encrypted: bool,
+    #[serde(default)]
+    pub mount_points: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct UdisksSnapshot {
+    #[serde(default)]
+    pub blocks: Vec<UdisksBlock>,
+    #[serde(default)]
+    pub drives: HashMap<String, UdisksDrive>,
+}
+
+fn mountpoint_score(m: &str) -> u8 {
+    if m == "/" {
+        0
+    } else if m == "/home" {
+        1
+    } else if m.starts_with("/home/") {
+        2
+    } else if m.starts_with("/media/") || m.starts_with("/run/media/") {
+        3
+    } else if m.starts_with("/mnt/") {
+        4
+    } else if !m.starts_with("/var/")
+        && !m.starts_with("/srv")
+        && !m.starts_with("/root")
+        && !m.starts_with("/nix")
+    {
+        5
+    } else {
+        6
+    }
+}
+
+pub fn select_mountpoint(mountpoints: &[String]) -> String {
+    let mut valid: Vec<&str> = mountpoints
+        .iter()
+        .map(String::as_str)
+        .filter(|m| !m.is_empty())
+        .collect();
+    valid.sort_by(|a, b| {
+        mountpoint_score(a)
+            .cmp(&mountpoint_score(b))
+            .then_with(|| a.len().cmp(&b.len()))
+            .then_with(|| a.cmp(b))
+    });
+    valid.first().copied().unwrap_or("").to_string()
+}
+
 fn mountpoint_of(v: &serde_json::Value) -> String {
     // util-linux >= 2.37 reports "mountpoints": [...]; older "mountpoint".
     if let Some(arr) = v.get("mountpoints").and_then(|m| m.as_array()) {
-        let mut valid: Vec<&str> = arr
+        let valid: Vec<String> = arr
             .iter()
             .filter_map(|m| m.as_str())
             .filter(|m| !m.is_empty())
+            .map(str::to_string)
             .collect();
-        // Sort candidate mountpoints stably: category priority, then shortest path, then lexical tiebreak.
-        fn score(m: &str) -> u8 {
-            if m == "/" {
-                0
-            } else if m == "/home" {
-                1
-            } else if m.starts_with("/home/") {
-                2
-            } else if m.starts_with("/media/") || m.starts_with("/run/media/") {
-                3
-            } else if m.starts_with("/mnt/") {
-                4
-            } else if !m.starts_with("/var/")
-                && !m.starts_with("/srv")
-                && !m.starts_with("/root")
-                && !m.starts_with("/nix")
-            {
-                5
-            } else {
-                6
-            }
-        }
-        valid.sort_by(|a, b| {
-            score(a)
-                .cmp(&score(b))
-                .then_with(|| a.len().cmp(&b.len()))
-                .then_with(|| a.cmp(b))
-        });
-        if let Some(first) = valid.first() {
-            return first.to_string();
+        let chosen = select_mountpoint(&valid);
+        if !chosen.is_empty() {
+            return chosen;
         }
     }
     s(v, "mountpoint").to_string()
 }
 
-/// Parses `lsblk -J -b -o NAME,PATH,LABEL,MOUNTPOINT(S),FSTYPE,SIZE,RM,HOTPLUG,TRAN,MODEL,TYPE`.
-/// `usage` returns (total, free) for a mount point.
-pub fn parse_lsblk(
-    json: &str,
+fn is_external_bus(bus: &str) -> bool {
+    matches!(
+        bus.to_ascii_lowercase().as_str(),
+        "usb" | "mmc" | "sdio" | "firewire" | "ieee1394" | "1394" | "memstick"
+    )
+}
+
+/// Converts a UDisks2 `GetManagedObjects` snapshot into `Drive` entries.
+/// `usage` returns `(total, free)` for a mount point.
+pub fn parse_udisks_snapshot(
+    snapshot: &UdisksSnapshot,
     usage: &dyn Fn(&str) -> Option<(u64, u64)>,
     removable: &dyn Fn(&str) -> bool,
 ) -> Vec<Drive> {
-    let Ok(val) = serde_json::from_str::<serde_json::Value>(json) else {
-        return vec![];
-    };
-    let mut out = Vec::new();
-    let Some(devs) = val.get("blockdevices").and_then(|d| d.as_array()) else {
-        return out;
-    };
-    struct Ctx<'a> {
-        disk: String,
-        disk_size: u64,
-        model: String,
-        external: bool,
-        usage: &'a dyn Fn(&str) -> Option<(u64, u64)>,
+    let mut block_by_path: HashMap<&str, &UdisksBlock> = HashMap::new();
+    let mut parent_tables: HashSet<&str> = HashSet::new();
+    let mut unlocked_backing: HashSet<&str> = HashSet::new();
+    for blk in &snapshot.blocks {
+        if !blk.object_path.is_empty() {
+            block_by_path.insert(&blk.object_path, blk);
+        }
+        if !blk.partition_table_path.is_empty() && blk.partition_table_path != "/" {
+            parent_tables.insert(&blk.partition_table_path);
+        }
+        if !blk.crypto_backing_path.is_empty() && blk.crypto_backing_path != "/" {
+            unlocked_backing.insert(&blk.crypto_backing_path);
+        }
     }
-    fn walk(v: &serde_json::Value, ctx: &Ctx, crypt: &str, out: &mut Vec<Drive>) {
-        let name = s(v, "name");
-        let fstype = s(v, "fstype");
-        let children = v.get("children").and_then(|c| c.as_array());
-        let is_luks = fstype == "crypto_LUKS";
-        if let Some(ch) = children {
-            if !is_luks {
-                for c in ch {
-                    walk(c, ctx, crypt, out);
-                }
-                return;
-            }
-            // Unlocked LUKS: show the cleartext filesystem inside instead.
-            let me = if s(v, "path").is_empty() {
-                format!("/dev/{}", name)
-            } else {
-                s(v, "path").to_string()
-            };
-            for c in ch {
-                walk(c, ctx, &me, out);
-            }
-            return;
+
+    let mut out = Vec::new();
+    for blk in &snapshot.blocks {
+        if blk.device.is_empty() || blk.is_loop || blk.device.starts_with("/dev/loop") {
+            continue;
         }
-        if name.is_empty() || (fstype.is_empty() && !is_luks) || fstype == "swap" {
-            return;
+        if blk.has_partition_table || parent_tables.contains(blk.object_path.as_str()) {
+            continue;
         }
-        let mount = mountpoint_of(v);
-        if mount == "[SWAP]" || mount.starts_with("/boot") || mount == "/nix/store" {
-            return;
+
+        let is_luks = blk.has_encrypted || blk.id_type == "crypto_LUKS";
+        if is_luks
+            && ((!blk.cleartext_path.is_empty() && blk.cleartext_path != "/")
+                || unlocked_backing.contains(blk.object_path.as_str()))
+        {
+            continue;
         }
-        let path = if s(v, "path").is_empty() {
-            format!("/dev/{}", name)
+
+        let fs_type = if !blk.id_type.is_empty() {
+            blk.id_type.as_str()
+        } else if is_luks {
+            "crypto_LUKS"
         } else {
-            s(v, "path").to_string()
+            ""
         };
-        let size = v.get("size").and_then(|x| x.as_u64()).unwrap_or(0);
+        if (fs_type.is_empty() && !is_luks) || fs_type == "swap" || blk.id_usage == "other" {
+            continue;
+        }
+
+        let mount = select_mountpoint(&blk.mount_points);
+        if mount == "[SWAP]" || mount.starts_with("/boot") || mount == "/nix/store" {
+            continue;
+        }
+
+        let mut origin = blk;
+        let mut crypt_device = String::new();
+        if !blk.crypto_backing_path.is_empty() && blk.crypto_backing_path != "/" {
+            if let Some(backing) = block_by_path.get(blk.crypto_backing_path.as_str()) {
+                origin = backing;
+                crypt_device = backing.device.clone();
+            }
+        }
+
+        let disk_block =
+            if !origin.partition_table_path.is_empty() && origin.partition_table_path != "/" {
+                block_by_path
+                    .get(origin.partition_table_path.as_str())
+                    .copied()
+                    .unwrap_or(origin)
+            } else {
+                origin
+            };
+        let disk = if !disk_block.device.is_empty() {
+            disk_block.device.clone()
+        } else {
+            origin.device.clone()
+        };
+        let disk_size = disk_block.size;
+
+        let drive = [&origin.drive_path, &disk_block.drive_path, &blk.drive_path]
+            .into_iter()
+            .filter(|p| !p.is_empty() && p.as_str() != "/")
+            .find_map(|p| snapshot.drives.get(p));
+
+        let disk_name = Path::new(&disk)
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let model = drive
+            .map(|d| d.model.trim().to_string())
+            .unwrap_or_default();
+        let external = drive.is_some_and(|d| {
+            d.removable || d.media_removable || is_external_bus(&d.connection_bus)
+        }) || removable(&disk_name);
+
         let mounted = !mount.is_empty();
         let (total, free) = if mounted {
-            (ctx.usage)(&mount).unwrap_or((size, 0))
+            usage(&mount).unwrap_or((blk.size, 0))
         } else {
-            (size, size)
+            (blk.size, blk.size)
         };
         let used = total.saturating_sub(free);
-        let label = s(v, "label");
-        let display = if !label.is_empty() {
-            Message::raw(label).to_string()
+
+        let dev_name = Path::new(&blk.device)
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| blk.device.clone());
+        let display = if !blk.id_label.is_empty() {
+            Message::raw(&blk.id_label).to_string()
         } else if mount == "/" {
             Message::key(MessageKey::DriveRoot).to_string()
         } else if mounted {
@@ -208,38 +328,35 @@ pub fn parse_lsblk(
                 Path::new(&mount)
                     .file_name()
                     .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or_else(|| name.to_string()),
+                    .unwrap_or(dev_name),
             )
             .to_string()
-        } else if !ctx.model.is_empty() {
-            Message::raw(format!(
-                "{} ({})",
-                ctx.model.trim(),
-                util::format_size(size)
-            ))
-            .to_string()
+        } else if !model.is_empty() {
+            Message::raw(format!("{} ({})", model, util::format_size(blk.size))).to_string()
         } else {
             Message::key(MessageKey::DriveVolume)
-                .text(util::format_size(size))
+                .text(util::format_size(blk.size))
                 .to_string()
         };
+
         let pct = if total > 0 && mounted {
             ((used as f64 / total as f64) * 1000.0).round() / 10.0
         } else {
             0.0
         };
+
         out.push(Drive {
             name: display,
-            device: path,
-            disk: ctx.disk.clone(),
-            disk_size_bytes: ctx.disk_size,
+            device: blk.device.clone(),
+            disk,
+            disk_size_bytes: disk_size,
             mount_point: mount,
             is_mounted: mounted,
-            is_external: ctx.external,
+            is_external: external,
             is_locked: is_luks,
-            is_encrypted: !crypt.is_empty(),
-            crypt_device: crypt.to_string(),
-            fs_type: fstype.to_string(),
+            is_encrypted: !crypt_device.is_empty(),
+            crypt_device,
+            fs_type: fs_type.to_string(),
             total_bytes: total,
             used_bytes: used,
             free_bytes: free,
@@ -247,53 +364,17 @@ pub fn parse_lsblk(
             used_str: util::format_size(used),
             free_str: util::format_size(free),
             percent: pct,
-            model: ctx.model.clone(),
+            model,
             provider: "block".to_string(),
             icon: String::new(),
             online: true,
             routes: Vec::new(),
         });
     }
-    for d in devs {
-        let ty = s(d, "type");
-        if ty == "loop" || ty == "rom" && d.get("children").is_none() && s(d, "fstype").is_empty() {
-            continue;
-        }
-        let name = s(d, "name");
-        let tran = s(d, "tran").to_lowercase();
-        let external = b(d, "rm")
-            || b(d, "hotplug")
-            || matches!(
-                tran.as_str(),
-                "usb" | "mmc" | "sdio" | "firewire" | "1394" | "memstick"
-            )
-            || removable(name);
-        let ctx = Ctx {
-            disk: if s(d, "path").is_empty() {
-                format!("/dev/{}", name)
-            } else {
-                s(d, "path").to_string()
-            },
-            disk_size: d
-                .get("size")
-                .and_then(serde_json::Value::as_u64)
-                .unwrap_or(0),
-            model: s(d, "model").trim().to_string(),
-            external,
-            usage,
-        };
-        walk(d, &ctx, "", &mut out);
-    }
 
-    // LVM reports the same logical volume once under every physical volume
-    // it spans, always with the same device path. Keep one entry per device
-    // so it isn't counted, shown, or disambiguated several times.
-    let mut seen_devices = std::collections::HashSet::new();
+    let mut seen_devices = HashSet::new();
     out.retain(|d| seen_devices.insert(d.device.clone()));
-
-    // Disambiguate duplicate display names across drives (e.g. btrfs multi-volumes sharing label)
     disambiguate_drive_names(&mut out);
-
     out
 }
 
@@ -332,7 +413,7 @@ fn disambiguate_drive_names(drives: &mut [Drive]) {
     }
 }
 
-/// All drives (runs `lsblk` and checks for MTP/KDE Connect/NectarLink devices; call from a worker thread).
+/// All drives (queries UDisks2 over D-Bus and checks for MTP/KDE Connect/NectarLink devices; call from a worker thread).
 pub fn list() -> Vec<Drive> {
     let mut drives = list_block();
     drives.extend(list_remote());
@@ -532,159 +613,157 @@ pub fn parse_mtp_devices(json: &str) -> Vec<Drive> {
     out
 }
 
-pub fn list_block() -> Vec<Drive> {
-    let Some(lsblk) = which("lsblk") else {
-        return vec![];
-    };
-    let out = Command::new(lsblk)
-        .args([
-            "-J",
-            "-b",
-            "-o",
-            "NAME,PATH,LABEL,MOUNTPOINTS,FSTYPE,SIZE,RM,HOTPLUG,TRAN,MODEL,TYPE",
-        ])
-        .output();
-    let json = match out {
-        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).to_string(),
-        _ => {
-            // Older util-linux without MOUNTPOINTS.
-            Command::new("lsblk")
-                .args([
-                    "-J",
-                    "-b",
-                    "-o",
-                    "NAME,PATH,LABEL,MOUNTPOINT,FSTYPE,SIZE,RM,HOTPLUG,TRAN,MODEL,TYPE",
-                ])
-                .output()
-                .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-                .unwrap_or_default()
-        }
-    };
-    parse_lsblk(&json, &|m| statvfs(m), &sysfs_removable)
+fn fetch_udisks_snapshot() -> Option<UdisksSnapshot> {
+    let json = crate::native::udisks_list_objects_json();
+    let value: serde_json::Value = serde_json::from_str(&json).ok()?;
+    if value.get("error").is_some() {
+        return None;
+    }
+    serde_json::from_value(value).ok()
 }
 
-fn parse_flash_targets(json: &str, removable: &dyn Fn(&str) -> bool) -> Vec<FlashTarget> {
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(json) else {
-        return Vec::new();
+pub fn list_block() -> Vec<Drive> {
+    let Some(snapshot) = fetch_udisks_snapshot() else {
+        return vec![];
     };
-    let Some(devices) = value
-        .get("blockdevices")
-        .and_then(serde_json::Value::as_array)
-    else {
-        return Vec::new();
-    };
-    fn has_mounted_descendant(node: &serde_json::Value) -> bool {
-        !mountpoint_of(node).is_empty()
-            || node
-                .get("children")
-                .and_then(serde_json::Value::as_array)
-                .is_some_and(|children| children.iter().any(has_mounted_descendant))
+    parse_udisks_snapshot(&snapshot, &|m| statvfs(m), &sysfs_removable)
+}
+
+pub fn parse_udisks_flash_targets(
+    snapshot: &UdisksSnapshot,
+    removable: &dyn Fn(&str) -> bool,
+) -> Vec<FlashTarget> {
+    let mut block_by_path: HashMap<&str, &UdisksBlock> = HashMap::new();
+    for blk in &snapshot.blocks {
+        if !blk.object_path.is_empty() {
+            block_by_path.insert(&blk.object_path, blk);
+        }
     }
 
-    devices
-        .iter()
-        .filter_map(|device| {
-            let path = s(device, "path");
-            let name = s(device, "name");
-            let transport = s(device, "tran").to_lowercase();
-            let is_external = b(device, "rm")
-                || b(device, "hotplug")
-                || matches!(
-                    transport.as_str(),
-                    "usb" | "mmc" | "sdio" | "firewire" | "1394" | "memstick"
-                )
-                || removable(name);
-            let size = device.get("size").and_then(serde_json::Value::as_u64)?;
-            if s(device, "type") != "disk"
-                || !path.starts_with("/dev/")
-                || !is_external
-                || size == 0
-            {
-                return None;
+    let mut mounted_disks: HashSet<&str> = HashSet::new();
+    for blk in &snapshot.blocks {
+        if select_mountpoint(&blk.mount_points).is_empty() {
+            continue;
+        }
+        let mut origin = blk;
+        if !blk.crypto_backing_path.is_empty() && blk.crypto_backing_path != "/" {
+            if let Some(backing) = block_by_path.get(blk.crypto_backing_path.as_str()) {
+                origin = backing;
             }
-            let model = s(device, "model").trim().to_string();
-            Some(FlashTarget {
-                device: path.to_string(),
-                name: if model.is_empty() {
-                    name.to_string()
-                } else {
-                    model.clone()
-                },
-                model,
-                size_bytes: size,
-                is_mounted: has_mounted_descendant(device),
-            })
-        })
-        .collect()
+        }
+        let disk_path =
+            if !origin.partition_table_path.is_empty() && origin.partition_table_path != "/" {
+                origin.partition_table_path.as_str()
+            } else {
+                origin.object_path.as_str()
+            };
+        mounted_disks.insert(disk_path);
+    }
+
+    let mut out = Vec::new();
+    for blk in &snapshot.blocks {
+        if blk.is_loop
+            || blk.device.starts_with("/dev/loop")
+            || !blk.device.starts_with("/dev/")
+            || blk.size == 0
+        {
+            continue;
+        }
+        if (!blk.partition_table_path.is_empty() && blk.partition_table_path != "/")
+            || (!blk.crypto_backing_path.is_empty() && blk.crypto_backing_path != "/")
+        {
+            continue;
+        }
+        let drive = (!blk.drive_path.is_empty() && blk.drive_path != "/")
+            .then(|| snapshot.drives.get(&blk.drive_path))
+            .flatten();
+        let disk_name = Path::new(&blk.device)
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let is_external = drive.is_some_and(|d| {
+            d.removable || d.media_removable || is_external_bus(&d.connection_bus)
+        }) || removable(&disk_name);
+        if !is_external {
+            continue;
+        }
+        let model = drive
+            .map(|d| d.model.trim().to_string())
+            .unwrap_or_default();
+        out.push(FlashTarget {
+            device: blk.device.clone(),
+            name: if model.is_empty() {
+                disk_name
+            } else {
+                model.clone()
+            },
+            model,
+            size_bytes: blk.size,
+            is_mounted: mounted_disks.contains(blk.object_path.as_str()),
+        });
+    }
+    out
 }
 
 pub fn flash_targets() -> Vec<FlashTarget> {
-    let Some(lsblk) = which("lsblk") else {
+    let Some(snapshot) = fetch_udisks_snapshot() else {
         return Vec::new();
     };
-    let columns = [
-        "NAME,PATH,MODEL,SIZE,RM,HOTPLUG,TRAN,TYPE,MOUNTPOINTS",
-        "NAME,PATH,MODEL,SIZE,RM,HOTPLUG,TRAN,TYPE,MOUNTPOINT",
-    ];
-    let json = columns.iter().find_map(|columns| {
-        let output = Command::new(&lsblk)
-            .args(["--json", "--bytes", "--paths", "--output", columns])
-            .output()
-            .ok()?;
-        output
-            .status
-            .success()
-            .then(|| String::from_utf8_lossy(&output.stdout).to_string())
-    });
-    json.map(|json| parse_flash_targets(&json, &sysfs_removable))
-        .unwrap_or_default()
+    parse_udisks_flash_targets(&snapshot, &sysfs_removable)
 }
 
-fn udisks(args: &[&str], stdin: Option<&[u8]>) -> Result<String, String> {
-    let device = args
-        .windows(2)
-        .find(|pair| pair[0] == "-b")
-        .map(|pair| pair[1])
-        .unwrap_or("");
-    if !device.starts_with("/dev/") {
-        return Err(Message::key(MessageKey::DriveErrorBlockOnly).to_string());
+fn parse_udisks_response(json: &str, fallback: MessageKey) -> Result<serde_json::Value, String> {
+    let value: serde_json::Value =
+        serde_json::from_str(json).map_err(|_| Message::key(fallback).to_string())?;
+    if value.get("ok").and_then(|v| v.as_bool()) == Some(true) {
+        return Ok(value);
     }
-    let bin = which("udisksctl")
-        .ok_or_else(|| Message::key(MessageKey::DriveErrorUdisksMissing).to_string())?;
-    let mut cmd = Command::new(bin);
-    cmd.args(args);
-    let (ok, out, err) = util::run_capture(cmd, stdin);
-    if ok {
-        Ok(out)
-    } else {
-        Err(err
-            .lines()
-            .last()
-            .map(str::trim)
-            .filter(|l| !l.is_empty())
-            .map(|l| Message::raw(l).to_string())
-            .unwrap_or_else(|| Message::key(MessageKey::DriveErrorUdisksFailed).to_string()))
+    if value.get("missing").and_then(|v| v.as_bool()) == Some(true) {
+        return Err(Message::key(MessageKey::DriveErrorUdisksMissing).to_string());
+    }
+    let detail = value
+        .get("error")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    match detail {
+        Some(msg) => Err(Message::raw(msg).to_string()),
+        None => Err(Message::key(fallback).to_string()),
     }
 }
 
 pub fn mount(device: &str) -> Result<String, String> {
-    udisks(&["mount", "-b", device], None)?;
-    // Resolve from the filesystem model: udisksctl's human-readable output
-    // can be localized and is not a reliable navigation target.
-    list_block()
-        .into_iter()
-        .find(|d| d.device == device && d.is_mounted)
-        .map(|d| d.mount_point)
-        .ok_or_else(|| Message::key(MessageKey::DriveErrorNoMountpoint).to_string())
+    if !device.starts_with("/dev/") {
+        return Err(Message::key(MessageKey::DriveErrorBlockOnly).to_string());
+    }
+    let json = crate::native::udisks_action_json("mount", device, "");
+    let value = parse_udisks_response(&json, MessageKey::DriveErrorUdisksFailed)?;
+    let mp = value
+        .get("mount_point")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if mp.is_empty() {
+        return Err(Message::key(MessageKey::DriveErrorNoMountpoint).to_string());
+    }
+    Ok(mp)
 }
 
 pub fn unmount(device: &str) -> Result<(), String> {
-    udisks(&["unmount", "-b", device], None).map(|_| ())
+    if !device.starts_with("/dev/") {
+        return Err(Message::key(MessageKey::DriveErrorBlockOnly).to_string());
+    }
+    let json = crate::native::udisks_action_json("unmount", device, "");
+    parse_udisks_response(&json, MessageKey::DriveErrorUdisksFailed).map(|_| ())
 }
 
 /// Unmounts every mounted partition of `disk` and powers it off so it can
 /// be unplugged safely.
 pub fn eject(disk: &str, drives: &[Drive]) -> Result<(), String> {
+    if !disk.starts_with("/dev/") {
+        return Err(Message::key(MessageKey::DriveErrorBlockOnly).to_string());
+    }
     for d in drives.iter().filter(|d| d.disk == disk && d.is_mounted) {
         unmount(&d.device)?;
     }
@@ -692,28 +771,31 @@ pub fn eject(disk: &str, drives: &[Drive]) -> Result<(), String> {
         lock(&d.crypt_device)?;
     }
     crate::fsops::sync_filesystem(Path::new("/")).map_err(|e| e.to_string())?;
-    udisks(&["power-off", "-b", disk], None).map(|_| ())
+    let json = crate::native::udisks_action_json("power_off", disk, "");
+    parse_udisks_response(&json, MessageKey::DriveErrorUdisksFailed).map(|_| ())
 }
 
-/// Unlocks a LUKS device with `passphrase` (sent on stdin) and returns the
+/// Unlocks a LUKS device with `passphrase` over UDisks2 D-Bus and returns the
 /// cleartext device path.
 pub fn unlock(device: &str, passphrase: &str) -> Result<String, String> {
-    let out = udisks(
-        &["unlock", "-b", device, "--key-file", "/dev/stdin"],
-        Some(passphrase.as_bytes()),
-    )?;
-    // "Unlocked /dev/sdb1 as /dev/dm-3."
-    Ok(out
-        .trim()
-        .rsplit(" as ")
-        .next()
+    if !device.starts_with("/dev/") {
+        return Err(Message::key(MessageKey::DriveErrorBlockOnly).to_string());
+    }
+    let json = crate::native::udisks_action_json("unlock", device, passphrase);
+    let value = parse_udisks_response(&json, MessageKey::DriveErrorUdisksFailed)?;
+    Ok(value
+        .get("device")
+        .and_then(|v| v.as_str())
         .unwrap_or("")
-        .trim_end_matches('.')
         .to_string())
 }
 
 pub fn lock(device: &str) -> Result<(), String> {
-    udisks(&["lock", "-b", device], None).map(|_| ())
+    if !device.starts_with("/dev/") {
+        return Err(Message::key(MessageKey::DriveErrorBlockOnly).to_string());
+    }
+    let json = crate::native::udisks_action_json("lock", device, "");
+    parse_udisks_response(&json, MessageKey::DriveErrorUdisksFailed).map(|_| ())
 }
 
 /// UDisks object path for a block device ("/dev/dm-0" -> ".../dm_2d0").
@@ -739,37 +821,8 @@ pub fn set_label(device: &str, label: &str) -> Result<(), String> {
     if !device.starts_with("/dev/") {
         return Err(Message::key(MessageKey::DriveErrorRenameBlockOnly).to_string());
     }
-    let gdbus = which("gdbus")
-        .ok_or_else(|| Message::key(MessageKey::DriveErrorGdbusMissing).to_string())?;
-    let mut cmd = Command::new(gdbus);
-    cmd.args([
-        "call",
-        "--system",
-        "--dest",
-        "org.freedesktop.UDisks2",
-        "--object-path",
-        &udisks_object(device),
-        "--method",
-        "org.freedesktop.UDisks2.Filesystem.SetLabel",
-    ])
-    .arg(format!(
-        "'{}'",
-        label.replace('\\', "\\\\").replace('\'', "\\'")
-    ))
-    .arg("{}");
-    let (ok, _, err) = util::run_capture(cmd, None);
-    if ok {
-        Ok(())
-    } else {
-        Err(err
-            .trim()
-            .lines()
-            .last()
-            .map(str::trim)
-            .filter(|l| !l.is_empty())
-            .map(|l| Message::raw(l).to_string())
-            .unwrap_or_else(|| Message::key(MessageKey::DriveErrorRenameFailed).to_string()))
-    }
+    let json = crate::native::udisks_action_json("set_label", device, label);
+    parse_udisks_response(&json, MessageKey::DriveErrorRenameFailed).map(|_| ())
 }
 
 const FORMAT_FILESYSTEMS: &[(&str, &str, usize, &[&str])] = &[
@@ -794,77 +847,6 @@ pub fn format_filesystems() -> Vec<serde_json::Value> {
             })
         })
         .collect()
-}
-
-fn gvariant_string(value: &str) -> String {
-    let mut out = String::from("'");
-    for c in value.chars() {
-        match c {
-            '\\' => out.push_str("\\\\"),
-            '\'' => out.push_str("\\'"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            _ => out.push(c),
-        }
-    }
-    out.push('\'');
-    out
-}
-
-fn udisks_call(object: &str, method: &str, args: &[String]) -> Result<String, String> {
-    let gdbus = which("gdbus")
-        .ok_or_else(|| Message::key(MessageKey::DriveErrorGdbusMissing).to_string())?;
-    let mut cmd = Command::new(gdbus);
-    cmd.args([
-        "call",
-        "--system",
-        "--dest",
-        "org.freedesktop.UDisks2",
-        "--object-path",
-        object,
-        "--method",
-        method,
-    ])
-    .args(args);
-    let (ok, out, err) = util::run_capture(cmd, None);
-    if ok {
-        Ok(out)
-    } else {
-        Err(err
-            .lines()
-            .chain(out.lines())
-            .map(str::trim)
-            .rfind(|line| !line.is_empty())
-            .map(|line| line.trim_start_matches("Error: ").to_string())
-            .unwrap_or_else(|| Message::key(MessageKey::DriveErrorUdisksFailed).to_string()))
-    }
-}
-
-fn supports_take_ownership(filesystem: &str) -> bool {
-    matches!(filesystem, "ext4" | "btrfs" | "xfs" | "f2fs")
-}
-
-fn format_options(
-    label: &str,
-    erase: bool,
-    update_partition_type: bool,
-    take_ownership: bool,
-) -> String {
-    let mut items = Vec::new();
-    if !label.is_empty() {
-        items.push(format!("'label': <{}>", gvariant_string(label)));
-    }
-    if erase {
-        items.push("'erase': <'zero'>".to_string());
-    }
-    if update_partition_type {
-        items.push("'update-partition-type': <true>".to_string());
-    }
-    if take_ownership {
-        items.push("'take-ownership': <true>".to_string());
-    }
-    format!("{{{}}}", items.join(", "))
 }
 
 fn lsblk_tree(target: &str) -> Result<serde_json::Value, String> {
@@ -967,15 +949,8 @@ fn format_partition(
     label: &str,
     erase: bool,
 ) -> Result<(), String> {
-    udisks_call(
-        &udisks_object(device),
-        "org.freedesktop.UDisks2.Block.Format",
-        &[
-            gvariant_string(filesystem),
-            format_options(label, erase, true, supports_take_ownership(filesystem)),
-        ],
-    )
-    .map(|_| ())
+    let json = crate::native::udisks_format_block_json(device, filesystem, label, erase, true);
+    parse_udisks_response(&json, MessageKey::DriveErrorUdisksFailed).map(|_| ())
 }
 
 fn format_disk(
@@ -986,40 +961,27 @@ fn format_disk(
     erase: bool,
     size_bytes: u64,
 ) -> Result<(), String> {
-    udisks_call(
-        &udisks_object(disk),
-        "org.freedesktop.UDisks2.Block.Format",
-        &[
-            gvariant_string(table),
-            format_options("", erase, false, false),
-        ],
-    )?;
+    let json = crate::native::udisks_format_block_json(disk, table, "", erase, false);
+    parse_udisks_response(&json, MessageKey::DriveErrorUdisksFailed)?;
     let partition_name = if label.is_empty() {
         "Loaf".to_string()
     } else {
         label.chars().take(36).collect()
     };
-    // Shh. The drive is plotting.
     let size = if size_bytes == 0 {
         0
     } else {
         size_bytes.max(1024 * 1024)
     };
-    let args = vec![
-        "uint64 1048576".to_string(),
-        format!("uint64 {size}"),
-        "''".to_string(),
-        gvariant_string(&partition_name),
-        "{}".to_string(),
-        gvariant_string(filesystem),
-        format_options(label, false, false, supports_take_ownership(filesystem)),
-    ];
-    udisks_call(
-        &udisks_object(disk),
-        "org.freedesktop.UDisks2.PartitionTable.CreatePartitionAndFormat",
-        &args,
-    )
-    .map(|_| ())
+    let json = crate::native::udisks_create_partition_and_format_json(
+        disk,
+        1048576,
+        size,
+        &partition_name,
+        filesystem,
+        label,
+    );
+    parse_udisks_response(&json, MessageKey::DriveErrorUdisksFailed).map(|_| ())
 }
 
 pub struct FormatRequest<'a> {
@@ -1344,10 +1306,145 @@ mod tests {
       {"name":"loop0","path":"/dev/loop0","fstype":"squashfs","mountpoints":["/snap/x"],"size":1,"type":"loop"}
     ]}"#;
 
+    fn sample_snapshot() -> UdisksSnapshot {
+        let mut drives = HashMap::new();
+        drives.insert(
+            "/org/freedesktop/UDisks2/drives/ssd".into(),
+            UdisksDrive {
+                object_path: "/org/freedesktop/UDisks2/drives/ssd".into(),
+                model: "Samsung SSD".into(),
+                connection_bus: "nvme".into(),
+                removable: false,
+                media_removable: false,
+                ejectable: false,
+            },
+        );
+        drives.insert(
+            "/org/freedesktop/UDisks2/drives/usb1".into(),
+            UdisksDrive {
+                object_path: "/org/freedesktop/UDisks2/drives/usb1".into(),
+                model: "SanDisk ".into(),
+                connection_bus: "usb".into(),
+                removable: true,
+                media_removable: true,
+                ejectable: true,
+            },
+        );
+        drives.insert(
+            "/org/freedesktop/UDisks2/drives/usb2".into(),
+            UdisksDrive {
+                object_path: "/org/freedesktop/UDisks2/drives/usb2".into(),
+                model: "Vault".into(),
+                connection_bus: "usb".into(),
+                removable: true,
+                media_removable: true,
+                ejectable: true,
+            },
+        );
+        UdisksSnapshot {
+            drives,
+            blocks: vec![
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/nvme0n1".into(),
+                    device: "/dev/nvme0n1".into(),
+                    drive_path: "/org/freedesktop/UDisks2/drives/ssd".into(),
+                    size: 512_110_190_592,
+                    has_partition_table: true,
+                    ..Default::default()
+                },
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/nvme0n1p1".into(),
+                    device: "/dev/nvme0n1p1".into(),
+                    drive_path: "/org/freedesktop/UDisks2/drives/ssd".into(),
+                    partition_table_path: "/org/freedesktop/UDisks2/block_devices/nvme0n1".into(),
+                    id_type: "vfat".into(),
+                    id_usage: "filesystem".into(),
+                    size: 629_145_600,
+                    has_filesystem: true,
+                    mount_points: vec!["/boot/efi".into()],
+                    ..Default::default()
+                },
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/nvme0n1p2".into(),
+                    device: "/dev/nvme0n1p2".into(),
+                    drive_path: "/org/freedesktop/UDisks2/drives/ssd".into(),
+                    partition_table_path: "/org/freedesktop/UDisks2/block_devices/nvme0n1".into(),
+                    id_label: "fedora".into(),
+                    id_type: "btrfs".into(),
+                    id_usage: "filesystem".into(),
+                    size: 500_000_000_000,
+                    has_filesystem: true,
+                    mount_points: vec!["/home".into(), "/".into()],
+                    ..Default::default()
+                },
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/nvme0n1p3".into(),
+                    device: "/dev/nvme0n1p3".into(),
+                    drive_path: "/org/freedesktop/UDisks2/drives/ssd".into(),
+                    partition_table_path: "/org/freedesktop/UDisks2/block_devices/nvme0n1".into(),
+                    id_type: "swap".into(),
+                    id_usage: "other".into(),
+                    size: 8_000_000_000,
+                    ..Default::default()
+                },
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/sdb".into(),
+                    device: "/dev/sdb".into(),
+                    drive_path: "/org/freedesktop/UDisks2/drives/usb1".into(),
+                    size: 32_000_000_000,
+                    has_partition_table: true,
+                    ..Default::default()
+                },
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/sdb1".into(),
+                    device: "/dev/sdb1".into(),
+                    drive_path: "/org/freedesktop/UDisks2/drives/usb1".into(),
+                    partition_table_path: "/org/freedesktop/UDisks2/block_devices/sdb".into(),
+                    id_label: "STICK".into(),
+                    id_type: "exfat".into(),
+                    id_usage: "filesystem".into(),
+                    size: 32_000_000_000,
+                    has_filesystem: true,
+                    ..Default::default()
+                },
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/sdc".into(),
+                    device: "/dev/sdc".into(),
+                    drive_path: "/org/freedesktop/UDisks2/drives/usb2".into(),
+                    size: 64_000_000_000,
+                    has_partition_table: true,
+                    ..Default::default()
+                },
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/sdc1".into(),
+                    device: "/dev/sdc1".into(),
+                    drive_path: "/org/freedesktop/UDisks2/drives/usb2".into(),
+                    partition_table_path: "/org/freedesktop/UDisks2/block_devices/sdc".into(),
+                    id_type: "crypto_LUKS".into(),
+                    id_usage: "crypto".into(),
+                    size: 64_000_000_000,
+                    has_encrypted: true,
+                    ..Default::default()
+                },
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/loop0".into(),
+                    device: "/dev/loop0".into(),
+                    id_type: "squashfs".into(),
+                    id_usage: "filesystem".into(),
+                    size: 1,
+                    is_loop: true,
+                    has_filesystem: true,
+                    mount_points: vec!["/snap/x".into()],
+                    ..Default::default()
+                },
+            ],
+        }
+    }
+
     #[test]
     fn parses_drives() {
-        let d = parse_lsblk(
-            SAMPLE,
+        let d = parse_udisks_snapshot(
+            &sample_snapshot(),
             &|m| if m == "/" { Some((1000, 250)) } else { None },
             &|_| false,
         );
@@ -1368,6 +1465,7 @@ mod tests {
         let usb = &d[1];
         assert!(usb.is_external && !usb.is_mounted);
         assert_eq!(usb.disk, "/dev/sdb");
+        assert_eq!(usb.disk_size_bytes, 32_000_000_000);
         assert!(d[2].is_locked, "LUKS container needs unlocking");
     }
 
@@ -1390,7 +1488,8 @@ mod tests {
 
     #[test]
     fn flash_targets_include_removable_whole_disks_only() {
-        let targets = parse_flash_targets(SAMPLE, &|_| false);
+        let mut snap = sample_snapshot();
+        let targets = parse_udisks_flash_targets(&snap, &|_| false);
         assert_eq!(targets.len(), 2);
         assert_eq!(targets[0].device, "/dev/sdb");
         assert_eq!(targets[0].size_bytes, 32_000_000_000);
@@ -1398,8 +1497,38 @@ mod tests {
         assert!(!targets[0].is_mounted);
         assert_eq!(targets[1].device, "/dev/sdc");
 
-        let blank_disk = r#"{"blockdevices":[{"name":"sdd","path":"/dev/sdd","model":"Blank USB","size":16000000000,"rm":true,"type":"disk","tran":"usb"}]}"#;
-        let targets = parse_flash_targets(blank_disk, &|_| false);
+        // Mounting a partition marks its parent disk as mounted.
+        snap.blocks
+            .iter_mut()
+            .find(|b| b.device == "/dev/sdb1")
+            .unwrap()
+            .mount_points
+            .push("/run/media/test".into());
+        let targets = parse_udisks_flash_targets(&snap, &|_| false);
+        assert!(targets[0].is_mounted);
+
+        let mut blank_drives = HashMap::new();
+        blank_drives.insert(
+            "/org/freedesktop/UDisks2/drives/usb3".into(),
+            UdisksDrive {
+                object_path: "/org/freedesktop/UDisks2/drives/usb3".into(),
+                model: "Blank USB".into(),
+                connection_bus: "usb".into(),
+                removable: true,
+                ..Default::default()
+            },
+        );
+        let blank_snap = UdisksSnapshot {
+            drives: blank_drives,
+            blocks: vec![UdisksBlock {
+                object_path: "/org/freedesktop/UDisks2/block_devices/sdd".into(),
+                device: "/dev/sdd".into(),
+                drive_path: "/org/freedesktop/UDisks2/drives/usb3".into(),
+                size: 16_000_000_000,
+                ..Default::default()
+            }],
+        };
+        let targets = parse_udisks_flash_targets(&blank_snap, &|_| false);
         assert_eq!(targets.len(), 1);
         assert_eq!(targets[0].device, "/dev/sdd");
         assert_eq!(targets[0].size_bytes, 16_000_000_000);
@@ -1415,15 +1544,61 @@ mod tests {
 
     #[test]
     fn disambiguates_duplicate_labels() {
-        let json = r#"{"blockdevices":[
-          {"name":"nvme0n1","path":"/dev/nvme0n1","label":null,"mountpoints":[],"fstype":null,"size":500000000000,"rm":false,"hotplug":false,"tran":"nvme","model":"FastNVMe","type":"disk","children":[
-            {"name":"nvme0n1p6","path":"/dev/nvme0n1p6","label":"linux-root","mountpoints":["/var/log","/"],"fstype":"btrfs","size":80000000000,"rm":false,"hotplug":false,"tran":null,"model":null,"type":"part"},
-            {"name":"nvme0n1p8","path":"/dev/nvme0n1p8","label":"linux-root","mountpoints":["/home"],"fstype":"btrfs","size":200000000000,"rm":false,"hotplug":false,"tran":null,"model":null,"type":"part"},
-            {"name":"nvme0n1p9","path":"/dev/nvme0n1p9","label":"data","mountpoints":[],"fstype":"ext4","size":50000000000,"rm":false,"hotplug":false,"tran":null,"model":null,"type":"part"},
-            {"name":"nvme0n1p10","path":"/dev/nvme0n1p10","label":"data","mountpoints":[],"fstype":"ext4","size":50000000000,"rm":false,"hotplug":false,"tran":null,"model":null,"type":"part"}
-          ]}
-        ]}"#;
-        let d = parse_lsblk(json, &|_| Some((100, 50)), &|_| false);
+        let snap = UdisksSnapshot {
+            drives: HashMap::new(),
+            blocks: vec![
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/nvme0n1".into(),
+                    device: "/dev/nvme0n1".into(),
+                    size: 500_000_000_000,
+                    has_partition_table: true,
+                    ..Default::default()
+                },
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/nvme0n1p6".into(),
+                    device: "/dev/nvme0n1p6".into(),
+                    partition_table_path: "/org/freedesktop/UDisks2/block_devices/nvme0n1".into(),
+                    id_label: "linux-root".into(),
+                    id_type: "btrfs".into(),
+                    size: 80_000_000_000,
+                    has_filesystem: true,
+                    mount_points: vec!["/var/log".into(), "/".into()],
+                    ..Default::default()
+                },
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/nvme0n1p8".into(),
+                    device: "/dev/nvme0n1p8".into(),
+                    partition_table_path: "/org/freedesktop/UDisks2/block_devices/nvme0n1".into(),
+                    id_label: "linux-root".into(),
+                    id_type: "btrfs".into(),
+                    size: 200_000_000_000,
+                    has_filesystem: true,
+                    mount_points: vec!["/home".into()],
+                    ..Default::default()
+                },
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/nvme0n1p9".into(),
+                    device: "/dev/nvme0n1p9".into(),
+                    partition_table_path: "/org/freedesktop/UDisks2/block_devices/nvme0n1".into(),
+                    id_label: "data".into(),
+                    id_type: "ext4".into(),
+                    size: 50_000_000_000,
+                    has_filesystem: true,
+                    ..Default::default()
+                },
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/nvme0n1p10".into(),
+                    device: "/dev/nvme0n1p10".into(),
+                    partition_table_path: "/org/freedesktop/UDisks2/block_devices/nvme0n1".into(),
+                    id_label: "data".into(),
+                    id_type: "ext4".into(),
+                    size: 50_000_000_000,
+                    has_filesystem: true,
+                    ..Default::default()
+                },
+            ],
+        };
+        let d = parse_udisks_snapshot(&snap, &|_| Some((100, 50)), &|_| false);
         assert_eq!(d.len(), 4);
         assert_eq!(d[0].device, "/dev/nvme0n1p6");
         assert_eq!(d[0].mount_point, "/");
@@ -1442,53 +1617,118 @@ mod tests {
 
     #[test]
     fn lvm_volume_spanning_disks_is_listed_once() {
-        // A logical volume built from several physical volumes is reported
-        // by lsblk once per PV, so the same device path appears repeatedly.
-        let json = r#"{"blockdevices":[
-          {"name":"sda","path":"/dev/sda","label":null,"mountpoints":[],"fstype":null,"size":500000000000,"rm":false,"hotplug":false,"tran":"sata","model":"Disk A","type":"disk","children":[
-            {"name":"sda1","path":"/dev/sda1","label":null,"mountpoints":[],"fstype":"LVM2_member","size":300000000000,"rm":false,"hotplug":false,"tran":"sata","model":null,"type":"part","children":[
-              {"name":"vg--root","path":"/dev/mapper/vg-root","label":null,"mountpoints":["/var/log","/"],"fstype":"ext4","size":500000000000,"rm":false,"hotplug":false,"tran":null,"model":null,"type":"lvm"}
-            ]}
-          ]},
-          {"name":"sdb","path":"/dev/sdb","label":null,"mountpoints":[],"fstype":null,"size":500000000000,"rm":false,"hotplug":false,"tran":"sata","model":"Disk B","type":"disk","children":[
-            {"name":"sdb1","path":"/dev/sdb1","label":null,"mountpoints":[],"fstype":"LVM2_member","size":200000000000,"rm":false,"hotplug":false,"tran":"sata","model":null,"type":"part","children":[
-              {"name":"vg--root","path":"/dev/mapper/vg-root","label":null,"mountpoints":["/var/log","/"],"fstype":"ext4","size":500000000000,"rm":false,"hotplug":false,"tran":null,"model":null,"type":"lvm"}
-            ]},
-            {"name":"sdb2","path":"/dev/sdb2","label":null,"mountpoints":[],"fstype":"LVM2_member","size":100000000000,"rm":false,"hotplug":false,"tran":"sata","model":null,"type":"part","children":[
-              {"name":"vg--root","path":"/dev/mapper/vg-root","label":null,"mountpoints":["/var/log","/"],"fstype":"ext4","size":500000000000,"rm":false,"hotplug":false,"tran":null,"model":null,"type":"lvm"}
-            ]}
-          ]}
-        ]}"#;
-        let d = parse_lsblk(json, &|_| Some((1000, 250)), &|_| false);
-        assert_eq!(d.len(), 1, "the same volume must not be listed three times");
+        let snap = UdisksSnapshot {
+            drives: HashMap::new(),
+            blocks: vec![
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/sda1".into(),
+                    device: "/dev/sda1".into(),
+                    id_type: "LVM2_member".into(),
+                    id_usage: "other".into(),
+                    size: 300_000_000_000,
+                    ..Default::default()
+                },
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/dm_2d0".into(),
+                    device: "/dev/mapper/vg-root".into(),
+                    id_type: "ext4".into(),
+                    id_usage: "filesystem".into(),
+                    size: 500_000_000_000,
+                    has_filesystem: true,
+                    mount_points: vec!["/var/log".into(), "/".into()],
+                    ..Default::default()
+                },
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/dm_2d0_dup".into(),
+                    device: "/dev/mapper/vg-root".into(),
+                    id_type: "ext4".into(),
+                    id_usage: "filesystem".into(),
+                    size: 500_000_000_000,
+                    has_filesystem: true,
+                    mount_points: vec!["/var/log".into(), "/".into()],
+                    ..Default::default()
+                },
+            ],
+        };
+        let d = parse_udisks_snapshot(&snap, &|_| Some((1000, 250)), &|_| false);
+        assert_eq!(d.len(), 1, "the same volume must not be listed twice");
         assert_eq!(d[0].device, "/dev/mapper/vg-root");
         assert_eq!(d[0].mount_point, "/");
         assert_eq!(d[0].name, Message::key(MessageKey::DriveRoot).to_string());
-        assert_eq!(
-            d[0].free_bytes, 250,
-            "free space must not be counted thrice"
+        assert_eq!(d[0].free_bytes, 250);
+    }
+
+    #[test]
+    fn unlocked_luks_shows_cleartext_volume_with_backing_device() {
+        let mut drives = HashMap::new();
+        drives.insert(
+            "/org/freedesktop/UDisks2/drives/usb".into(),
+            UdisksDrive {
+                object_path: "/org/freedesktop/UDisks2/drives/usb".into(),
+                model: "Vault".into(),
+                connection_bus: "usb".into(),
+                removable: true,
+                ..Default::default()
+            },
         );
+        let snap = UdisksSnapshot {
+            drives,
+            blocks: vec![
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/sdc".into(),
+                    device: "/dev/sdc".into(),
+                    drive_path: "/org/freedesktop/UDisks2/drives/usb".into(),
+                    size: 64_000_000_000,
+                    has_partition_table: true,
+                    ..Default::default()
+                },
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/sdc1".into(),
+                    device: "/dev/sdc1".into(),
+                    drive_path: "/org/freedesktop/UDisks2/drives/usb".into(),
+                    partition_table_path: "/org/freedesktop/UDisks2/block_devices/sdc".into(),
+                    id_type: "crypto_LUKS".into(),
+                    id_usage: "crypto".into(),
+                    size: 64_000_000_000,
+                    has_encrypted: true,
+                    cleartext_path: "/org/freedesktop/UDisks2/block_devices/dm_2d0".into(),
+                    ..Default::default()
+                },
+                UdisksBlock {
+                    object_path: "/org/freedesktop/UDisks2/block_devices/dm_2d0".into(),
+                    device: "/dev/dm-0".into(),
+                    crypto_backing_path: "/org/freedesktop/UDisks2/block_devices/sdc1".into(),
+                    id_label: "Secret".into(),
+                    id_type: "ext4".into(),
+                    id_usage: "filesystem".into(),
+                    size: 63_900_000_000,
+                    has_filesystem: true,
+                    mount_points: vec!["/run/media/u/Secret".into()],
+                    ..Default::default()
+                },
+            ],
+        };
+        let d = parse_udisks_snapshot(&snap, &|_| Some((1000, 600)), &|_| false);
+        assert_eq!(d.len(), 1);
+        assert_eq!(d[0].device, "/dev/dm-0");
+        assert_eq!(d[0].disk, "/dev/sdc");
+        assert_eq!(d[0].crypt_device, "/dev/sdc1");
+        assert!(d[0].is_encrypted && !d[0].is_locked && d[0].is_external);
     }
 
     #[test]
     fn mountpoint_choice_is_independent_of_listing_order() {
         for mounts in [
-            vec!["/var/log", "/home", "/"],
-            vec!["/", "/home", "/var/log"],
+            vec!["/var/log".into(), "/home".into(), "/".into()],
+            vec!["/".into(), "/home".into(), "/var/log".into()],
         ] {
-            assert_eq!(
-                mountpoint_of(&serde_json::json!({"mountpoints": mounts})),
-                "/"
-            );
+            assert_eq!(select_mountpoint(&mounts), "/");
         }
         for mounts in [
-            vec!["/var/log", "/mnt/z", "/mnt/a"],
-            vec!["/mnt/a", "/mnt/z", "/var/log"],
+            vec!["/var/log".into(), "/mnt/z".into(), "/mnt/a".into()],
+            vec!["/mnt/a".into(), "/mnt/z".into(), "/var/log".into()],
         ] {
-            assert_eq!(
-                mountpoint_of(&serde_json::json!({"mountpoints": mounts})),
-                "/mnt/a"
-            );
+            assert_eq!(select_mountpoint(&mounts), "/mnt/a");
         }
         assert_eq!(
             mountpoint_of(&serde_json::json!({"mountpoint": "/home"})),
@@ -1560,21 +1800,28 @@ mod tests {
     }
 
     #[test]
-    fn format_options_are_valid_gvariant() {
-        let options = format_options("my 'drive'\\x", false, true, true);
-        assert!(options.starts_with('{') && options.ends_with('}'));
-        assert!(options.contains("'label': <'my \\'drive\\'\\\\x'>"));
-        assert!(options.contains("'update-partition-type': <true>"));
-        assert!(options.contains("'take-ownership': <true>"));
-        assert!(!options.contains("'erase'"));
-        let options = format_options("", true, false, false);
-        assert!(options.contains("'erase': <'zero'>"));
-        assert!(!options.contains("'label'"));
-        assert!(!options.contains("'take-ownership'"));
-        assert!(supports_take_ownership("ext4"));
-        assert!(!supports_take_ownership("vfat"));
-        assert!(!supports_take_ownership("exfat"));
-        assert!(!supports_take_ownership("ntfs"));
+    fn udisks_responses_map_errors_cleanly() {
+        let missing = parse_udisks_response(
+            r#"{"error":"","missing":true}"#,
+            MessageKey::DriveErrorUdisksFailed,
+        )
+        .unwrap_err();
+        assert_eq!(
+            missing,
+            Message::key(MessageKey::DriveErrorUdisksMissing).to_string()
+        );
+        let detail = parse_udisks_response(
+            r#"{"error":"Device is busy","missing":false}"#,
+            MessageKey::DriveErrorUdisksFailed,
+        )
+        .unwrap_err();
+        assert_eq!(detail, Message::raw("Device is busy").to_string());
+        let ok = parse_udisks_response(
+            r#"{"ok":true,"mount_point":"/run/media/u/USB"}"#,
+            MessageKey::DriveErrorUdisksFailed,
+        )
+        .unwrap();
+        assert_eq!(ok["mount_point"], "/run/media/u/USB");
     }
 
     #[test]
