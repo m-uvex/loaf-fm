@@ -2355,15 +2355,6 @@ Item {
 
                 WheelHandler {
                     target: null
-                    acceptedModifiers: Qt.NoModifier
-                    onWheel: function(event) {
-                        var step = 80 * pane.zoom;
-                        var maxY = Math.max(0, groupedListView.contentHeight - groupedListView.height);
-                        groupedListView.contentY = Math.max(0, Math.min(maxY, groupedListView.contentY - (event.angleDelta.y > 0 ? step : -step)));
-                    }
-                }
-                WheelHandler {
-                    target: null
                     acceptedModifiers: Qt.ControlModifier
                     onWheel: function(event) { window.viewPrefs.zoom(event.angleDelta.y > 0 ? 1 : -1); }
                 }
@@ -3216,7 +3207,8 @@ Item {
                             // in a row belongs to the background selection box.
                             var nameWidth = listNameLoader.item ? Math.min(listNameLoader.width, listNameLoader.item.implicitWidth) : listNameLoader.width;
                             var nameEnd = listNameLoader.mapToItem(rowMouse, nameWidth, 0).x;
-                            if (mouse.button === Qt.LeftButton && theme.dragAction === "select"
+                            if (mouse.button === Qt.LeftButton
+                                    && (theme.dragAction === "select" || theme.dragAction === "scroll")
                                     && pane.renamingPath !== row.path && mouse.x > nameEnd + 8) {
                                 mouse.accepted = false;
                                 return;
