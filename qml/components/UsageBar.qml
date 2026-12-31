@@ -87,20 +87,6 @@ Item {
     readonly property real activeEnd: root.cap + (root.width - root.thickness) * root.head
     readonly property real trackStart: Math.min(root.width - root.cap, root.activeEnd + root.gap + root.thickness)
 
-    function wave() {
-        var mid = root.height / 2, pts = [];
-        var len = root.activeEnd - root.activeStart;
-        // Flatten the wave while the bar is shorter than one wavelength.
-        var amp = root.amplitude * root.swell * Math.min(1, len / root.wavelength);
-        // More steps = smoother curve, especially when animated.
-        var steps = Math.max(8, Math.ceil(len / 4));
-        for (var i = 0; i <= steps; i++) {
-            var x = root.activeStart + len * i / steps;
-            pts.push(Qt.point(x, mid + Math.sin((x - root.cap) / root.wavelength * Math.PI * 2 + root.phase) * amp));
-        }
-        return pts;
-    }
-
     Shape {
         visible: root.wavy
         anchors.fill: parent
@@ -128,15 +114,73 @@ Item {
 
             PathLine { x: Math.max(root.cap, root.activeStart - root.gap - root.thickness); y: root.height / 2 }
         }
+    }
 
-        ShapePath {
-            strokeColor: root.head - root.tail > 0.001 ? root.barColor : "transparent"
-            strokeWidth: root.thickness
-            capStyle: ShapePath.RoundCap
-            joinStyle: ShapePath.RoundJoin
-            fillColor: "transparent"
+    //Nice curves
+    Canvas {
+        id: waveCanvas
+        visible: root.wavy
+        anchors.fill: parent
+        antialiasing: true
 
-            PathPolyline { path: root.wave() }
+        onPaint: {
+            var ctx = getContext("2d");
+            ctx.clearRect(0, 0, width, height);
+
+            var len = root.activeEnd - root.activeStart;
+            if (len <= 0 || root.head - root.tail <= 0.001)
+                return;
+
+            var mid = root.height / 2;
+            var amp = root.amplitude * root.swell * Math.min(1, len / root.wavelength);
+            var angularScale = 2 * Math.PI / root.wavelength;
+            var angle = (root.activeStart - root.cap) * angularScale + root.phase;
+            var x0 = root.activeStart;
+            var y0 = mid + Math.sin(angle) * amp;
+            var steps = Math.ceil(len / (root.wavelength / 4));
+
+            ctx.strokeStyle = root.barColor;
+            ctx.lineWidth = root.thickness;
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            ctx.beginPath();
+            ctx.moveTo(x0, y0);
+
+            for (var i = 0; i < steps; i++) {
+                var x1 = root.activeStart + len * (i + 1) / steps;
+                var dx = x1 - x0;
+                var nextAngle = angle + dx * angularScale;
+                var y1 = mid + Math.sin(nextAngle) * amp;
+                var control1Y = y0 + amp * angularScale * Math.cos(angle) * dx / 3;
+                var control2Y = y1 - amp * angularScale * Math.cos(nextAngle) * dx / 3;
+
+                ctx.bezierCurveTo(
+                    x0 + dx / 3, control1Y,
+                    x1 - dx / 3, control2Y,
+                    x1, y1
+                );
+                x0 = x1;
+                y0 = y1;
+                angle = nextAngle;
+            }
+
+            ctx.stroke();
+        }
+
+        Connections {
+            target: root
+            function onPhaseChanged() { waveCanvas.requestPaint(); }
+            function onShownChanged() { waveCanvas.requestPaint(); }
+            function onAmplitudeChanged() { waveCanvas.requestPaint(); }
+            function onSweepChanged() { waveCanvas.requestPaint(); }
+            function onSwellChanged() { waveCanvas.requestPaint(); }
+            function onIndeterminateChanged() { waveCanvas.requestPaint(); }
+            function onWavyChanged() { waveCanvas.requestPaint(); }
+            function onBarColorChanged() { waveCanvas.requestPaint(); }
+            function onThicknessChanged() { waveCanvas.requestPaint(); }
+            function onWavelengthChanged() { waveCanvas.requestPaint(); }
+            function onWidthChanged() { waveCanvas.requestPaint(); }
+            function onHeightChanged() { waveCanvas.requestPaint(); }
         }
     }
 
