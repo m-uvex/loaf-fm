@@ -57,6 +57,7 @@ pub mod ffi {
         fn list_kmtp_devices_json() -> String;
         fn list_mtp_directory(url: &str) -> String;
         fn mtp_operation_json(action: &str, url: &str, argument: &str) -> String;
+        fn avahi_browse_service_json(service_type: &str, timeout_ms: i32) -> String;
         fn verify_m3shapes() -> bool;
 
         /// Tells the share tray the active links changed. Any thread.
@@ -116,6 +117,10 @@ pub fn mtp_operation_json(action: &str, url: &str, argument: &str) -> String {
         return crate::adb::operation_json(action, url, argument);
     }
     ffi::mtp_operation_json(action, url, argument)
+}
+
+pub fn avahi_browse_service_json(service_type: &str, timeout_ms: i32) -> String {
+    ffi::avahi_browse_service_json(service_type, timeout_ms)
 }
 
 pub fn mime_type(path: &std::path::Path, sniff: bool) -> String {

@@ -9,7 +9,9 @@
 #include "m3shapes/shapes.h"
 
 #include <fcntl.h>
+#include <chrono>
 #include <cmath>
+#include <future>
 #include <memory>
 #include <string_view>
 #include <unistd.h>
@@ -75,6 +77,7 @@
 #include <QKeyEvent>
 #include <QDateTime>
 #include <QStyleHints>
+#include <QThread>
 #include <QTimer>
 #include <QTranslator>
 #include <QStandardPaths>
@@ -2492,6 +2495,300 @@ rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argum
         const QJsonObject err{{QStringLiteral("error"), Mtp::tr("Unknown action: %1").arg(actionStr)}};
         return toRust(QString::fromUtf8(QJsonDocument(err).toJson(QJsonDocument::Compact)));
     }
+}
+
+static QString avahiExtractObjectPath(const QVariant &value)
+{
+    if (!value.isValid())
+        return {};
+    if (value.userType() == qMetaTypeId<QDBusArgument>()) {
+        QDBusObjectPath path;
+        value.value<QDBusArgument>() >> path;
+        return path.path();
+    }
+    if (value.canConvert<QDBusObjectPath>())
+        return value.value<QDBusObjectPath>().path();
+    return value.toString();
+}
+
+static QDBusMessage makeAvahiBrowseMessage(const QString &iface, const QString &method,
+                                           const QString &serviceType)
+{
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.Avahi"), QStringLiteral("/"), iface, method);
+    msg << qint32(-1) << qint32(-1) << serviceType << QString() << quint32(0);
+    return msg;
+}
+
+void AvahiServiceBrowser::start(const QString &serviceType, int timeoutMs, Callback onFinished)
+{
+    QCoreApplication *app = QCoreApplication::instance();
+    if (!app) {
+        if (onFinished)
+            onFinished(QJsonArray{});
+        return;
+    }
+    if (QThread::currentThread() != app->thread()) {
+        QPointer<QCoreApplication> guard(app);
+        QMetaObject::invokeMethod(
+            app,
+            [guard, serviceType, timeoutMs, onFinished = std::move(onFinished)]() mutable {
+                if (!guard) {
+                    if (onFinished)
+                        onFinished(QJsonArray{});
+                    return;
+                }
+                auto *browser = new AvahiServiceBrowser(serviceType, timeoutMs, std::move(onFinished), guard.data());
+                browser->launch();
+            },
+            Qt::QueuedConnection);
+        return;
+    }
+    auto *browser = new AvahiServiceBrowser(serviceType, timeoutMs, std::move(onFinished), app);
+    browser->launch();
+}
+
+QJsonArray AvahiServiceBrowser::discoverSync(const QString &serviceType, int timeoutMs)
+{
+    QCoreApplication *app = QCoreApplication::instance();
+    if (!app || !QDBusConnection::systemBus().isConnected())
+        return {};
+
+    if (QThread::currentThread() == app->thread()) {
+        QJsonArray out;
+        QEventLoop loop;
+        bool done = false;
+        start(serviceType, timeoutMs, [&out, &loop, &done](QJsonArray recs) {
+            out = std::move(recs);
+            done = true;
+            loop.quit();
+        });
+        if (!done)
+            loop.exec();
+        return out;
+    }
+
+    auto promise = std::make_shared<std::promise<QJsonArray>>();
+    auto future = promise->get_future();
+    start(serviceType, timeoutMs, [promise](QJsonArray recs) { promise->set_value(std::move(recs)); });
+    const int waitMs = (timeoutMs > 0 ? timeoutMs : 3500) + 500;
+    if (future.wait_for(std::chrono::milliseconds(waitMs)) == std::future_status::ready)
+        return future.get();
+    return {};
+}
+
+AvahiServiceBrowser::AvahiServiceBrowser(QString serviceType, int timeoutMs, Callback onFinished, QObject *parent)
+    : QObject(parent)
+    , m_serviceType(std::move(serviceType))
+    , m_timeoutMs(timeoutMs > 0 ? timeoutMs : 3500)
+    , m_onFinished(std::move(onFinished))
+    , m_timer(new QTimer(this))
+{
+    m_timer->setSingleShot(true);
+    connect(m_timer, &QTimer::timeout, this, &AvahiServiceBrowser::finish);
+}
+
+AvahiServiceBrowser::~AvahiServiceBrowser()
+{
+    if (!m_browserPath.isEmpty()) {
+        QDBusConnection bus = QDBusConnection::systemBus();
+        const QString service = QStringLiteral("org.freedesktop.Avahi");
+        const QString iface = QStringLiteral("org.freedesktop.Avahi.ServiceBrowser");
+        bus.disconnect(service, m_browserPath, iface, QStringLiteral("ItemNew"),
+                       this, SLOT(onItemNew(int, int, QString, QString, QString, uint)));
+        bus.disconnect(service, m_browserPath, iface, QStringLiteral("AllForNow"),
+                       this, SLOT(onAllForNow()));
+        bus.disconnect(service, m_browserPath, iface, QStringLiteral("Failure"),
+                       this, SLOT(onFailure(QString)));
+        if (bus.isConnected())
+            bus.send(QDBusMessage::createMethodCall(service, m_browserPath, iface, QStringLiteral("Free")));
+        m_browserPath.clear();
+    }
+}
+
+void AvahiServiceBrowser::launch()
+{
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected()) {
+        finish();
+        return;
+    }
+    m_timer->start(m_timeoutMs);
+
+    const QDBusPendingCall pending = bus.asyncCall(
+        makeAvahiBrowseMessage(QStringLiteral("org.freedesktop.Avahi.Server2"),
+                               QStringLiteral("ServiceBrowserPrepare"), m_serviceType),
+        m_timeoutMs);
+    auto *watcher = new QDBusPendingCallWatcher(pending, this);
+    QPointer<AvahiServiceBrowser> guard(this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, watcher, [guard](QDBusPendingCallWatcher *self) {
+        const QDBusMessage reply = self->reply();
+        self->deleteLater();
+        if (!guard || guard->m_finished)
+            return;
+        if (reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty()) {
+            guard->attachBrowser(avahiExtractObjectPath(reply.arguments().constFirst()), true);
+            return;
+        }
+        const QString errName = reply.errorName();
+        if (errName == QLatin1String("org.freedesktop.DBus.Error.UnknownInterface")
+            || errName == QLatin1String("org.freedesktop.DBus.Error.UnknownMethod")) {
+            guard->launchLegacyBrowser();
+            return;
+        }
+        guard->finish();
+    });
+}
+
+void AvahiServiceBrowser::launchLegacyBrowser()
+{
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected()) {
+        finish();
+        return;
+    }
+    const QDBusPendingCall pending = bus.asyncCall(
+        makeAvahiBrowseMessage(QStringLiteral("org.freedesktop.Avahi.Server"),
+                               QStringLiteral("ServiceBrowserNew"), m_serviceType),
+        m_timeoutMs);
+    auto *watcher = new QDBusPendingCallWatcher(pending, this);
+    QPointer<AvahiServiceBrowser> guard(this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, watcher, [guard](QDBusPendingCallWatcher *self) {
+        const QDBusMessage reply = self->reply();
+        self->deleteLater();
+        if (!guard || guard->m_finished)
+            return;
+        if (reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty())
+            guard->attachBrowser(avahiExtractObjectPath(reply.arguments().constFirst()), false);
+        else
+            guard->finish();
+    });
+}
+
+void AvahiServiceBrowser::attachBrowser(const QString &browserPath, bool needsStart)
+{
+    if (browserPath.isEmpty() || browserPath == QLatin1String("/")) {
+        finish();
+        return;
+    }
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected()) {
+        finish();
+        return;
+    }
+    m_browserPath = browserPath;
+    const QString service = QStringLiteral("org.freedesktop.Avahi");
+    const QString iface = QStringLiteral("org.freedesktop.Avahi.ServiceBrowser");
+    bus.connect(service, m_browserPath, iface, QStringLiteral("ItemNew"),
+                this, SLOT(onItemNew(int, int, QString, QString, QString, uint)));
+    bus.connect(service, m_browserPath, iface, QStringLiteral("AllForNow"),
+                this, SLOT(onAllForNow()));
+    bus.connect(service, m_browserPath, iface, QStringLiteral("Failure"),
+                this, SLOT(onFailure(QString)));
+
+    if (needsStart) {
+        const QDBusMessage startMsg =
+            QDBusMessage::createMethodCall(service, m_browserPath, iface, QStringLiteral("Start"));
+        const QDBusPendingCall pending = bus.asyncCall(startMsg, m_timeoutMs);
+        auto *watcher = new QDBusPendingCallWatcher(pending, this);
+        QPointer<AvahiServiceBrowser> guard(this);
+        connect(watcher, &QDBusPendingCallWatcher::finished, watcher, [guard](QDBusPendingCallWatcher *self) {
+            const QDBusMessage reply = self->reply();
+            self->deleteLater();
+            if (!guard || guard->m_finished)
+                return;
+            if (reply.type() != QDBusMessage::ReplyMessage)
+                guard->finish();
+        });
+    }
+}
+
+void AvahiServiceBrowser::onItemNew(int iface, int proto, const QString &name, const QString &type,
+                                    const QString &domain, uint)
+{
+    if (m_finished)
+        return;
+    const QString key = QStringLiteral("%1|%2|%3|%4|%5").arg(iface).arg(proto).arg(name, type, domain);
+    if (m_seenItems.contains(key))
+        return;
+    m_seenItems.insert(key);
+
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected())
+        return;
+
+    ++m_pendingResolves;
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.Avahi"), QStringLiteral("/"),
+        QStringLiteral("org.freedesktop.Avahi.Server"), QStringLiteral("ResolveService"));
+    msg << qint32(iface) << qint32(proto) << name << type << domain << qint32(-1) << quint32(0);
+    const QDBusPendingCall pending = bus.asyncCall(msg, m_timeoutMs);
+    auto *watcher = new QDBusPendingCallWatcher(pending, this);
+    QPointer<AvahiServiceBrowser> guard(this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, watcher, [guard](QDBusPendingCallWatcher *self) {
+        const QDBusMessage reply = self->reply();
+        self->deleteLater();
+        if (!guard || guard->m_finished)
+            return;
+        if (reply.type() == QDBusMessage::ReplyMessage && reply.arguments().size() >= 8) {
+            guard->m_records.append(QJsonObject{
+                {QStringLiteral("name"), reply.arguments().at(2).toString()},
+                {QStringLiteral("service"), reply.arguments().at(3).toString()},
+                {QStringLiteral("host"), reply.arguments().at(5).toString()},
+                {QStringLiteral("address"), reply.arguments().at(7).toString()},
+            });
+        }
+        if (--guard->m_pendingResolves <= 0 && guard->m_allForNow)
+            guard->finish();
+    });
+}
+
+void AvahiServiceBrowser::onAllForNow()
+{
+    if (m_finished)
+        return;
+    m_allForNow = true;
+    if (m_pendingResolves <= 0)
+        finish();
+}
+
+void AvahiServiceBrowser::onFailure(const QString &)
+{
+    finish();
+}
+
+void AvahiServiceBrowser::finish()
+{
+    if (m_finished)
+        return;
+    m_finished = true;
+    if (m_timer)
+        m_timer->stop();
+    if (!m_browserPath.isEmpty()) {
+        QDBusConnection bus = QDBusConnection::systemBus();
+        const QString service = QStringLiteral("org.freedesktop.Avahi");
+        const QString iface = QStringLiteral("org.freedesktop.Avahi.ServiceBrowser");
+        bus.disconnect(service, m_browserPath, iface, QStringLiteral("ItemNew"),
+                       this, SLOT(onItemNew(int, int, QString, QString, QString, uint)));
+        bus.disconnect(service, m_browserPath, iface, QStringLiteral("AllForNow"),
+                       this, SLOT(onAllForNow()));
+        bus.disconnect(service, m_browserPath, iface, QStringLiteral("Failure"),
+                       this, SLOT(onFailure(QString)));
+        if (bus.isConnected())
+            bus.send(QDBusMessage::createMethodCall(service, m_browserPath, iface, QStringLiteral("Free")));
+        m_browserPath.clear();
+    }
+    Callback cb = std::move(m_onFinished);
+    QJsonArray recs = std::move(m_records);
+    deleteLater();
+    if (cb)
+        cb(std::move(recs));
+}
+
+rust::String avahi_browse_service_json(rust::Str service_type, int32_t timeout_ms)
+{
+    const QJsonArray records = AvahiServiceBrowser::discoverSync(toQString(service_type), timeout_ms);
+    return toRust(QString::fromUtf8(QJsonDocument(records).toJson(QJsonDocument::Compact)));
 }
 
 bool verify_m3shapes()

@@ -4,10 +4,12 @@
 
 #include <QDBusAbstractAdaptor>
 #include <QFont>
+#include <QJsonArray>
 #include <QObject>
 #include <QColor>
 #include <QQuickItem>
 #include <QRectF>
+#include <QSet>
 #include <QStringList>
 #include <QVariantMap>
 #include <QWindow>
@@ -17,9 +19,11 @@
 #include <QMimeDatabase>
 #include <QMimeType>
 
+#include <functional>
 #include <memory>
 class QQmlApplicationEngine;
 class QQuickWindow;
+class QTimer;
 
 namespace loaf {
 class PortalService;
@@ -262,6 +266,46 @@ rust::String list_mtp_directory(rust::Str url);
 // Performs an MTP operation (stat, mkdir, rename, delete, download, upload).
 // Returns JSON object: { "ok": true, ... } or { "error": "..." }
 rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argument);
+
+// Browses and resolves mDNS services via org.freedesktop.Avahi on the system bus.
+// Returns JSON array: [{"name": "...", "service": "...", "host": "...", "address": "..."}, ...]
+rust::String avahi_browse_service_json(rust::Str service_type, int32_t timeout_ms);
+
+class AvahiServiceBrowser : public QObject
+{
+    Q_OBJECT
+public:
+    using Callback = std::function<void(QJsonArray)>;
+
+    static void start(const QString &serviceType, int timeoutMs, Callback onFinished);
+    static QJsonArray discoverSync(const QString &serviceType, int timeoutMs);
+
+private Q_SLOTS:
+    void onItemNew(int iface, int proto, const QString &name, const QString &type,
+                   const QString &domain, uint flags);
+    void onAllForNow();
+    void onFailure(const QString &error);
+
+private:
+    AvahiServiceBrowser(QString serviceType, int timeoutMs, Callback onFinished, QObject *parent);
+    ~AvahiServiceBrowser() override;
+
+    void launch();
+    void launchLegacyBrowser();
+    void attachBrowser(const QString &browserPath, bool needsStart);
+    void finish();
+
+    QString m_serviceType;
+    int m_timeoutMs = 3500;
+    Callback m_onFinished;
+    QTimer *m_timer = nullptr;
+    QString m_browserPath;
+    QSet<QString> m_seenItems;
+    QJsonArray m_records;
+    int m_pendingResolves = 0;
+    bool m_allForNow = false;
+    bool m_finished = false;
+};
 
 class MtpTransferReceiver : public QObject
 {
