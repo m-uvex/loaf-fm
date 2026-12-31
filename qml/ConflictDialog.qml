@@ -14,6 +14,10 @@ LoafDialog {
     property string dest: ""
     property string mode: "copy"
     property bool fromCut: false
+    property int reviewIndex: 0
+    readonly property var reviewed: conflicts.length > 0
+        ? conflicts[Math.max(0, Math.min(reviewIndex, conflicts.length - 1))]
+        : ({})
 
     function showFor(list, srcPaths, destDir, opMode, cut) {
         conflicts = list;
@@ -21,18 +25,30 @@ LoafDialog {
         dest = destDir;
         mode = opMode;
         fromCut = !!cut;
+        reviewIndex = 0;
         open();
     }
 
     function apply(resolution) {
-        core.transfer(JSON.stringify(paths), dest, mode, resolution);
+        core.transfer_reviewed(JSON.stringify(paths), dest, mode, resolution, JSON.stringify(conflicts));
         close();
+    }
+
+    LoafSelect {
+        Layout.fillWidth: true
+        visible: dlg.conflicts.length > 1
+        accessibleName: qsTr("Review conflict")
+        options: dlg.conflicts.map(function(item, index) {
+            return { value: String(index), label: item.name || "" };
+        })
+        value: String(dlg.reviewIndex)
+        onSelected: function(value) { dlg.reviewIndex = Number(value); }
     }
 
     Text {
         Layout.fillWidth: true
         text: dlg.conflicts.length === 1
-            ? (dlg.conflicts[0].is_dir && dlg.conflicts[0].src_is_dir
+            ? (dlg.reviewed.is_dir && dlg.reviewed.src_is_dir
                 ? qsTr("A folder with this name already exists. Replacing it removes its current contents.")
                 : qsTr("An item with this name already exists in the destination."))
             : qsTr("Choose what to do with all of them. Items without a conflict are transferred normally.")
@@ -41,32 +57,64 @@ LoafDialog {
         wrapMode: Text.Wrap
     }
 
-    // Side by side comparison of the first conflict.
+    // Side by side comparison of the currently selected conflict.
     RowLayout {
         visible: dlg.conflicts.length > 0
         Layout.fillWidth: true
         spacing: 10
         Repeater {
             model: dlg.conflicts.length > 0 ? [
-                { title: qsTr("Existing"), size: dlg.conflicts[0].dest_size, date: dlg.conflicts[0].dest_modified, dir: dlg.conflicts[0].is_dir },
-                { title: qsTr("Incoming"), size: dlg.conflicts[0].src_size, date: dlg.conflicts[0].src_modified, dir: dlg.conflicts[0].src_is_dir }
+                {
+                    title: qsTr("Existing"),
+                    path: dlg.reviewed.dest_path || dlg.reviewed.name || "",
+                    size: dlg.reviewed.dest_size,
+                    date: dlg.reviewed.dest_modified,
+                    dir: dlg.reviewed.is_dir
+                },
+                {
+                    title: qsTr("Incoming"),
+                    path: dlg.reviewed.src_path || dlg.reviewed.name || "",
+                    size: dlg.reviewed.src_size,
+                    date: dlg.reviewed.src_modified,
+                    dir: dlg.reviewed.src_is_dir
+                }
             ] : []
             delegate: Rectangle {
+                id: card
                 required property var modelData
                 Layout.fillWidth: true
-                implicitHeight: 70
+                Layout.preferredWidth: 1
+                implicitHeight: cardDetails.implicitHeight + 24
                 radius: theme.radiusM
                 color: theme.surfaceContainer
                 RowLayout {
+                    id: cardDetails
                     anchors.fill: parent
                     anchors.margins: 12
                     spacing: 10
-                    LoafIcon { name: modelData.dir ? "folder" : "file"; size: 22; color: theme.primary }
+                    LoafIcon { name: card.modelData.dir ? "folder" : "file"; size: 22; color: theme.primary }
                     ColumnLayout {
+                        Layout.fillWidth: true
                         spacing: 2
-                        Text { text: modelData.title; color: theme.textMain; font.pixelSize: theme.fs(12); font.bold: true }
-                        Text { text: modelData.size || "-"; color: theme.textMuted; font.pixelSize: theme.fs(11) }
-                        Text { text: theme.relativeTime(modelData.date || 0); color: theme.textMuted; font.pixelSize: theme.fs(11) }
+                        Text { text: card.modelData.title; color: theme.textMain; font.pixelSize: theme.fs(12); font.bold: true }
+                        Text {
+                            Layout.fillWidth: true
+                            text: card.modelData.path || ""
+                            textFormat: Text.PlainText
+                            elide: Text.ElideMiddle
+                            color: theme.textMain
+                            font.pixelSize: theme.fs(11)
+                        }
+                        Text {
+                            text: card.modelData.dir ? qsTr("Folder") : (card.modelData.size || "-")
+                            color: theme.textMuted
+                            font.pixelSize: theme.fs(11)
+                        }
+                        Text {
+                            text: theme.relativeTime(card.modelData.date || 0)
+                            color: theme.textMuted
+                            font.pixelSize: theme.fs(11)
+                        }
                     }
                 }
             }
@@ -97,7 +145,7 @@ LoafDialog {
             onClicked: dlg.apply("rename")
         }
         LoafButton {
-            text: qsTr("Replace")
+            text: dlg.conflicts.length > 1 ? qsTr("Replace All") : qsTr("Replace")
             variant: "danger"
             Accessible.name: qsTr("Replace and permanently delete existing items")
             onClicked: dlg.apply("overwrite")

@@ -1104,8 +1104,7 @@ ApplicationWindow {
         nativeBridge.clearClipboardIfOurs();
     }
 
-    // Starts a copy/move, asking first when names clash. `fromCut` is set
-    // only when pasting a cut, which is when the clipboard gets used up.
+    // Starts a copy/move, checking for name clashes off the UI thread first.
     function transfer(paths, dest, mode, fromCut) {
         if (dest.indexOf("archive://") === 0) {
             // Adding always copies, and only real files can be added.
@@ -1119,12 +1118,7 @@ ApplicationWindow {
             core.transfer(JSON.stringify(paths), dest, mode, "rename");
             return;
         }
-        var conflicts = JSON.parse(core.check_conflicts(JSON.stringify(paths), dest) || "[]");
-        if (conflicts.length > 0) {
-            openConflictDialog(conflicts, paths, dest, mode, !!fromCut);
-            return;
-        }
-        core.transfer(JSON.stringify(paths), dest, mode, "rename");
+        core.check_and_transfer(JSON.stringify(paths), dest, mode, !!fromCut);
     }
 
     function handleDrop(paths, destDir, asCopy) {
@@ -2519,6 +2513,14 @@ ApplicationWindow {
             }
         }
         onNotify: function(kind, text) { window.toast(kind, text); }
+        onConflicts_found: function(conflictsJson, pathsJson, dest, mode, fromCut) {
+            var conflicts = [];
+            var paths = [];
+            try { conflicts = JSON.parse(conflictsJson || "[]"); } catch (e) { conflicts = []; }
+            try { paths = JSON.parse(pathsJson || "[]"); } catch (e) { paths = []; }
+            if (conflicts.length > 0)
+                openConflictDialog(conflicts, paths, dest, mode, fromCut);
+        }
         onMtp_preview_ready: function(path) { openQuickLook(path, window.currentPreviewAnchor()); }
         onOperation_finished: function(kind, ok, resultJson) {
             var r = null;
@@ -2532,6 +2534,11 @@ ApplicationWindow {
             }
             if (r && r.reload_drives)
                 core.load_drives();
+            if (ok && kind === "move" && r && r.sources && !r.mtp) {
+                var localClip = nativeBridge.clipboardFiles();
+                if (localClip.cut && JSON.stringify(localClip.paths) === JSON.stringify(r.sources))
+                    window.afterCutPaste();
+            }
             if (r && r.mtp) {
                 pane0.engine.refresh();
                 if (pane1Loader.item) pane1Loader.item.engine.refresh();
