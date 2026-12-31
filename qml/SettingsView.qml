@@ -201,7 +201,7 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        spacing: settingsView.isCompact ? 10 : 16
+        spacing: 8
 
         // Navigation rail, laid out like the main sidebar.
         Rectangle {
@@ -210,16 +210,13 @@ Item {
             Layout.preferredWidth: settingsView.isCompact ? 68 : 220
             // Tabs are 56 tall with a label beside the icon, 44 in the icon-only rail.
             readonly property real itemHeight: 44
-            radius: theme.radiusXl
-            color: theme.backdropSurface(theme.surfaceContainer)
+            color: "transparent"
             clip: true
 
             Behavior on Layout.preferredWidth {
                 enabled: theme.animate
                 NumberAnimation { duration: 230; easing.type: Easing.OutCubic }
             }
-            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
-
             // Selection highlight that springs to the current tab.
             Rectangle {
                 id: selectionHighlight

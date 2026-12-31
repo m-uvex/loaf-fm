@@ -144,6 +144,8 @@ ColumnLayout {
         icon: "palette"
 
         PaletteFiles {
+            Layout.leftMargin: -parent.x
+            Layout.rightMargin: -parent.x
             selectedName: root.selectedPaletteName
             builtinNames: root.builtinPaletteNames
         }

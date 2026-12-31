@@ -2855,7 +2855,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 140
                 Layout.preferredHeight: 42
-                color: theme.backdropSurface(window.isEditingPath ? theme.surfaceContainerHighest : theme.surfaceContainer)
+                color: window.isEditingPath ? theme.backdropSurface(theme.surfaceContainerHighest) : "transparent"
                 border.width: window.isEditingPath ? 2 : 0
                 border.color: theme.primary
                 Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
@@ -3995,7 +3995,7 @@ ApplicationWindow {
                         border.color: theme.primary
                         Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
                         color: visualDragSource ? (current ? theme.secondaryContainer : theme.surfaceContainerHigh)
-                            : (current ? "transparent" : (tabMouse.containsMouse ? theme.hoverOverlay : theme.backdropSurface(theme.surfaceContainer)))
+                            : (current ? "transparent" : (tabMouse.containsMouse ? theme.hoverOverlay : "transparent"))
                         Behavior on width { enabled: theme.animate && !tabStrip.reordering; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                         Behavior on color { enabled: theme.animate && !tabStrip.reordering; ColorAnimation { duration: theme.durationFast } }
 
@@ -4407,9 +4407,7 @@ ApplicationWindow {
                     Rectangle {
                         id: settingsContainer
                         anchors.fill: parent
-                        radius: theme.radiusXl
-                        color: theme.backdropSurface(theme.surfaceContainerLow)
-                        clip: true
+                        color: "transparent"
                         visible: opacity > 0.01
                         opacity: window.activeView === "settings" ? 1.0 : 0.0
                         Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
@@ -4418,7 +4416,6 @@ ApplicationWindow {
                         Loader {
                             id: settingsLoader
                             anchors.fill: parent
-                            anchors.margins: 22
                             active: window.settingsOpened
                             sourceComponent: SettingsView {
                                 id: settingsView

@@ -8,6 +8,8 @@ import app.loaf
 ColumnLayout {
     id: root
     objectName: "paletteFiles"
+    // Draws its own surfaces, so the settings group gives it no tile.
+    readonly property bool bare: true
 
     function newPalette() {
         editor.openNew();

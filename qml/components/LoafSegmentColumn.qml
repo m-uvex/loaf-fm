@@ -37,6 +37,7 @@ Item {
             required property int index
             readonly property Item target: root.tiles[index] ?? null
 
+            visible: !(target && target.bare === true)
             y: target ? target.y : 0
             width: root.width
             height: target ? target.height + 2 * root.verticalPadding : 0
