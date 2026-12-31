@@ -1190,7 +1190,7 @@ LoafPopup {
 
     MediaPlayer {
         id: previewPlayer
-        source: quickLook.isVideo ? (quickLook.info.media_url || "") : ""
+        source: ""
         audioOutput: AudioOutput {
             muted: true
             volume: 0
@@ -1554,7 +1554,7 @@ LoafPopup {
                     Item {
                         id: mediaSurface
                         anchors.fill: parent
-                        layer.enabled: true
+                        layer.enabled: !quickLook.isAudio
                         layer.effect: OpacityMask {
                             maskSource: Rectangle {
                                 width: mediaSurface.width
@@ -1565,6 +1565,7 @@ LoafPopup {
 
                         Rectangle {
                             anchors.fill: parent
+                            radius: quickLook.isAudio ? theme.radiusM : 0
                             color: quickLook.isAudio ? theme.surfaceContainerHigh : "#000000"
                         }
 
@@ -1794,6 +1795,9 @@ LoafPopup {
                             if (quickLook.isGif) {
                                 previewGif.currentFrame = bucket;
                             } else if (quickLook.isVideo) {
+                                var targetUrl = quickLook.info.media_url || "";
+                                if (String(previewPlayer.source) !== String(targetUrl))
+                                    previewPlayer.source = targetUrl;
                                 previewPlayer.position = bucket * 1000;
                                 previewPlayer.pause();
                             }
@@ -1935,7 +1939,7 @@ LoafPopup {
                                             id: previewGif
                                             anchors.fill: parent
                                             visible: quickLook.isGif
-                                            source: quickLook.isGif ? (quickLook.info.media_url || quickLook.info.image_url || "") : ""
+                                            source: (quickLook.isGif && seekBar.hoverActive) ? (quickLook.info.media_url || quickLook.info.image_url || "") : ""
                                             playing: false
                                             fillMode: Image.PreserveAspectFit
                                             cache: true
