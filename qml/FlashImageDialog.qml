@@ -89,7 +89,7 @@ LoafDialog {
                 Text {
                     text: dlg.imageName
                     color: theme.textMain
-                    font.pixelSize: theme.fs(13)
+                    font.pixelSize: theme.fs(14)
                     font.bold: true
                     elide: Text.ElideMiddle
                     Layout.fillWidth: true
@@ -110,7 +110,7 @@ LoafDialog {
         Text {
             text: qsTr("USB drive")
             color: theme.textMain
-            font.pixelSize: theme.fs(13)
+            font.pixelSize: theme.fs(14)
             font.bold: true
             Layout.fillWidth: true
         }

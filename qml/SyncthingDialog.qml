@@ -191,7 +191,7 @@ LoafDialog {
         Text {
             text: dialog.devices.length > 0 ? qsTr("Share with") : qsTr("No other devices yet")
             color: theme.textMain
-            font.pixelSize: theme.fs(13)
+            font.pixelSize: theme.fs(14)
             font.weight: theme.fw(true)
         }
         Text {
@@ -254,7 +254,7 @@ LoafDialog {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: dialog.phase === "error" ? theme.danger : theme.textMuted
-        font.pixelSize: theme.fs(13)
+        font.pixelSize: theme.fs(14)
         text: dialog.phase === "done"
             ? (dialog.picked.length > 0
                 ? qsTr("It goes to the other devices once they accept it there.")

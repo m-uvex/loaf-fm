@@ -317,7 +317,7 @@ Item {
             text: root.office.error || ""
             color: theme.textMuted
             font.family: theme.fontFamily
-            font.pixelSize: theme.fs(13)
+            font.pixelSize: theme.fs(14)
         }
     }
 }

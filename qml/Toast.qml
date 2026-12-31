@@ -62,11 +62,9 @@ Rectangle {
     }
 
     width: Math.min(row.implicitWidth + 32, parent ? parent.width - 40 : 600)
-    height: 46
-    radius: theme.pillRadius(width, height)
-    color: kind === "error" ? theme.dangerContainer : theme.surfaceContainerHighest
-    border.color: theme.outlineAlpha(theme.outlineVariant)
-    border.width: 1
+    height: 48
+    radius: theme.scaledRadius(4)
+    color: kind === "error" ? theme.dangerContainer : theme.inverseSurface
     Accessible.role: Accessible.AlertMessage
     Accessible.name: theme.resolveRustMessage(toast.message)
 
@@ -81,19 +79,19 @@ Rectangle {
         LoafIcon {
             name: toast.kind === "error" ? "warning" : (toast.kind === "undo" ? "check-circle" : "info")
             size: 18
-            color: toast.kind === "error" ? theme.danger : theme.primary
+            color: toast.kind === "error" ? theme.danger : theme.inverseSurfaceFg
         }
         Text {
             text: theme.resolveRustMessage(toast.message)
-            color: toast.kind === "error" ? theme.danger : theme.textMain
-            font.pixelSize: theme.fs(12)
+            color: toast.kind === "error" ? theme.danger : theme.inverseSurfaceFg
+            font.pixelSize: theme.fs(14)
             elide: Text.ElideRight
             Layout.maximumWidth: 520
         }
         LoafButton {
             visible: toast.kind === "undo" && core.can_undo
             text: qsTr("Undo")
-            variant: "tonal"
+            tint: toast.kind === "error" ? theme.danger : theme.inverseSurfaceFg
             onClicked: {
                 core.undo();
                 toast.dismiss();
@@ -101,7 +99,7 @@ Rectangle {
         }
         LoafButton {
             icon: "x"
-            variant: "text"
+            tint: toast.kind === "error" ? theme.danger : theme.inverseSurfaceFg
             accessibleName: qsTr("Dismiss")
             onClicked: toast.dismiss()
         }

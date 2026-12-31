@@ -2702,6 +2702,9 @@ Item {
     readonly property color activeOverlay: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.10) : Qt.rgba(0.0, 0.0, 0.0, 0.10)
     readonly property color menuItemHover: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : Qt.rgba(0.0, 0.0, 0.0, 0.08)
     readonly property color scrim: Qt.rgba(0.0, 0.0, 0.0, 0.32)
+    // Snackbars sit on the inverse of the surface.
+    readonly property color inverseSurface: textMain
+    readonly property color inverseSurfaceFg: tones.surface_container
     readonly property color shadow: isDark ? Qt.rgba(0.0, 0.0, 0.0, 0.45) : Qt.rgba(0.0, 0.0, 0.0, 0.14)
     readonly property color selectionBox: Qt.rgba(primary.r, primary.g, primary.b, isDark ? 0.24 : 0.16)
     readonly property color syntaxString: readable(isDark ? tertiaryContainer : primary)

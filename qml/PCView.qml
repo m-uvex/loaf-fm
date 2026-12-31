@@ -1331,7 +1331,7 @@ Item {
                                                     Text {
                                                         text: theme.resolveRustMessage(modelData.name)
                                                         color: theme.textMain
-                                                        font.pixelSize: theme.fs(13)
+                                                        font.pixelSize: theme.fs(14)
                                                         font.bold: true
                                                         horizontalAlignment: Text.AlignHCenter
                                                         Layout.fillWidth: true

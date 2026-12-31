@@ -100,7 +100,7 @@ LoafDialog {
                     Layout.fillWidth: true
                     text: appDelegate.modelData.name
                     color: theme.textMain
-                    font.pixelSize: theme.fs(13)
+                    font.pixelSize: theme.fs(14)
                     elide: Text.ElideRight
                 }
             }

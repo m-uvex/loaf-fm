@@ -37,7 +37,7 @@ LoafSegmentBg {
                     text: theme.resolveRustMessage(card.op.title)
                     color: theme.textMain
                     font.family: theme.fontFamily
-                    font.pixelSize: theme.fs(13)
+                    font.pixelSize: theme.fs(14)
                     font.weight: Font.DemiBold
                     elide: Text.ElideMiddle
                 }

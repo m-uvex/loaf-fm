@@ -108,7 +108,7 @@ Rectangle {
                 text: (panel.cwd || panel.pending).split("/").pop() || "/"
                 textFormat: Text.PlainText
                 font.family: theme.fontFamily
-                font.pixelSize: theme.fs(17)
+                font.pixelSize: theme.fs(16)
                 font.bold: true
                 elide: Text.ElideMiddle
                 color: theme.textMain

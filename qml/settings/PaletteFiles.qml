@@ -139,7 +139,7 @@ ColumnLayout {
                     color: theme.primaryContainerFg
                     opacity: 0.8
                     font.family: theme.fontFamily
-                    font.pixelSize: theme.fs(13)
+                    font.pixelSize: theme.fs(14)
                     wrapMode: Text.Wrap
                 }
                 Flow {
@@ -356,7 +356,7 @@ ColumnLayout {
             text: qsTr("The file for “%1” will be removed.").arg(root.deleteLabel)
             color: theme.textMain
             font.family: theme.fontFamily
-            font.pixelSize: theme.fs(13)
+            font.pixelSize: theme.fs(14)
             wrapMode: Text.Wrap
         }
         RowLayout {

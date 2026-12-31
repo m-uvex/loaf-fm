@@ -729,7 +729,7 @@ Item {
                     TextMetrics {
                         id: sendLabel
                         text: qsTr("Send Copied Files")
-                        font.pixelSize: theme.fs(13)
+                        font.pixelSize: theme.fs(14)
                         font.weight: theme.fw(true)
                         font.family: theme.fontFamily
                     }
@@ -802,7 +802,7 @@ Item {
                     Text {
                         text: noticeCard.info ? noticeCard.info.title : qsTr("Looking at %1").arg(deviceView.deviceName)
                         color: theme.textMain
-                        font.pixelSize: theme.hfs(20)
+                        font.pixelSize: theme.hfs(22)
                         font.family: theme.headerFontFamily
                         font.weight: theme.hfw()
                         horizontalAlignment: Text.AlignHCenter
@@ -901,7 +901,7 @@ Item {
                                 Text {
                                     text: deviceView.placeName(placeTile.modelData)
                                     color: theme.textMain
-                                    font.pixelSize: theme.fs(13)
+                                    font.pixelSize: theme.fs(14)
                                     font.bold: true
                                     horizontalAlignment: Text.AlignHCenter
                                     Layout.fillWidth: true

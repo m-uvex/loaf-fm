@@ -295,7 +295,7 @@ LoafDialog {
                 text: nameField.text.length > 0 ? nameField.text : qsTr("Theme name")
                 color: editor.shown.on_surface || "transparent"
                 font.family: theme.fontFamily
-                font.pixelSize: theme.fs(15)
+                font.pixelSize: theme.fs(16)
                 font.bold: true
             }
             Row {

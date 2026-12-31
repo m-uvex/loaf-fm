@@ -121,7 +121,7 @@ LoafDialog {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             color: theme.textMuted
-            font.pixelSize: theme.fs(13)
+            font.pixelSize: theme.fs(14)
             text: dialog.searching
                 ? qsTr("Looking for LocalSend on this network…")
                 : dialog.devices.length === 0
@@ -188,7 +188,7 @@ LoafDialog {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             color: dialog.pinWrong ? theme.danger : theme.textMuted
-            font.pixelSize: theme.fs(13)
+            font.pixelSize: theme.fs(14)
             text: !dialog.pinDevice ? ""
                 : dialog.pinWrong
                     ? qsTr("That PIN didn't work. Check it in LocalSend on %1 and try again.").arg(dialog.pinDevice.name)

@@ -467,7 +467,7 @@ Item {
                             Layout.fillWidth: true
                             text: delegate.row.label || ""
                             color: theme.textMain
-                            font.pixelSize: theme.fs(13)
+                            font.pixelSize: theme.fs(14)
                             font.weight: theme.fontWeight
                             font.family: theme.fontFamily
                             elide: Text.ElideRight

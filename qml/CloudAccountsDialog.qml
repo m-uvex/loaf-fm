@@ -196,7 +196,7 @@ LoafDialog {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             color: dialog.error.length > 0 ? theme.danger : theme.textMuted
-            font.pixelSize: theme.fs(13)
+            font.pixelSize: theme.fs(14)
             text: dialog.error.length > 0 ? dialog.error
                 : dialog.mode === "add" ? qsTr("Pick a service. Most sign in through your browser, so Loaf never sees your password.")
                 : dialog.mode === "signin"
@@ -246,7 +246,7 @@ LoafDialog {
                     wrapMode: Text.WordWrap
                     text: section.missing
                     color: theme.textMain
-                    font.pixelSize: theme.fs(13)
+                    font.pixelSize: theme.fs(14)
                 }
             }
         }

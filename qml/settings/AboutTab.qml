@@ -308,7 +308,7 @@ ColumnLayout {
                 horizontalAlignment: Text.AlignHCenter
                 text: root.repoDescription
                 color: theme.textMuted
-                font.pixelSize: theme.fs(13)
+                font.pixelSize: theme.fs(14)
                 lineHeight: 1.2
                 wrapMode: Text.Wrap
                 maximumLineCount: 4

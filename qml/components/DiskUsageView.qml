@@ -514,7 +514,7 @@ Rectangle {
                                 font.pixelSize: theme.fs(12)
                                 font.bold: true
                                 fontSizeMode: Text.HorizontalFit
-                                minimumPixelSize: theme.fs(9)
+                                minimumPixelSize: theme.fs(11)
                             }
                             Text {
                                 id: centerName
@@ -523,7 +523,7 @@ Rectangle {
                                 horizontalAlignment: Text.AlignHCenter
                                 text: root.hasResult ? (root.focusData.focus_name || "") : ""
                                 color: theme.textMuted
-                                font.pixelSize: theme.fs(10)
+                                font.pixelSize: theme.fs(11)
                                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                                 visible: contentHeight <= chartCanvas.centerR * 0.65
                             }
@@ -567,7 +567,7 @@ Rectangle {
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     text: centerName.text
                     color: theme.textMuted
-                    font.pixelSize: theme.fs(10)
+                    font.pixelSize: theme.fs(11)
                 }
 
                 Text {

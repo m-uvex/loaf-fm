@@ -41,7 +41,7 @@ Item {
             Text {
                 text: root.title
                 color: theme.textMain
-                font.pixelSize: theme.hfs(20)
+                font.pixelSize: theme.hfs(22)
                 font.family: theme.headerFontFamily
                 font.weight: theme.hfw()
                 elide: Text.ElideRight

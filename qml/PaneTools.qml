@@ -322,7 +322,7 @@ Item {
             text: tools.scope
             textFormat: Text.PlainText
             font.family: theme.fontFamily
-            font.pixelSize: theme.fs(13)
+            font.pixelSize: theme.fs(14)
             color: theme.textMuted
             elide: Text.ElideMiddle
         }
@@ -375,7 +375,7 @@ Item {
                     color: parent.accent
                     textFormat: Text.PlainText
                     font.family: theme.monoFont
-                    font.pixelSize: theme.fs(13)
+                    font.pixelSize: theme.fs(14)
                     wrapMode: Text.WrapAnywhere
                 }
                 Loader {
@@ -389,7 +389,7 @@ Item {
                             Layout.preferredWidth: theme.fs(110)
                             color: theme.primary
                             font.family: theme.fontFamily
-                            font.pixelSize: theme.fs(13)
+                            font.pixelSize: theme.fs(14)
                             font.weight: Font.DemiBold
                             text: ({"left-only": qsTr("Left only"), "right-only": qsTr("Right only"),
                                     "newer-left": qsTr("Left newer"), "newer-right": qsTr("Right newer"),
@@ -409,7 +409,7 @@ Item {
                                     elide: Text.ElideMiddle
                                     color: index && entry.modelData[0] !== "duplicate" ? theme.textMuted : theme.textMain
                                     font.family: theme.fontFamily
-                                    font.pixelSize: theme.fs(13)
+                                    font.pixelSize: theme.fs(14)
                                 }
                             }
                         }

@@ -95,7 +95,7 @@ LoafDialog {
                     ? dlg.version
                     : qsTr("Loaf %1").arg(dlg.version)
                 color: theme.textMain
-                font.pixelSize: theme.fs(17)
+                font.pixelSize: theme.fs(16)
                 font.bold: true
                 font.weight: theme.fw(true)
                 font.family: theme.fontFamily
@@ -124,7 +124,7 @@ LoafDialog {
         horizontalAlignment: Text.AlignHCenter
         text: qsTr("No release notes were published for this version.")
         color: theme.textMuted
-        font.pixelSize: theme.fs(13)
+        font.pixelSize: theme.fs(14)
         font.family: theme.fontFamily
         wrapMode: Text.Wrap
     }

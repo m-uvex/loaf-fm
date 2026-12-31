@@ -539,7 +539,7 @@ ColumnLayout {
             text: qsTr("The file for “%1” will be removed.").arg(root.deleteTarget ? root.deleteTarget.name : "")
             color: theme.textMain
             font.family: theme.fontFamily
-            font.pixelSize: theme.fs(13)
+            font.pixelSize: theme.fs(14)
             wrapMode: Text.Wrap
         }
         RowLayout {

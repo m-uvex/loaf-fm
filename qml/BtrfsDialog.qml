@@ -82,7 +82,7 @@ LoafDialog {
                 Text {
                     text: dlg.drive ? theme.resolveRustMessage(dlg.drive.name || "") : ""
                     color: theme.textMain
-                    font.pixelSize: theme.fs(13)
+                    font.pixelSize: theme.fs(14)
                     font.bold: true
                     elide: Text.ElideRight
                     Layout.fillWidth: true
@@ -199,7 +199,7 @@ LoafDialog {
     Text {
         text: qsTr("New subvolume")
         color: theme.textMain
-        font.pixelSize: theme.fs(13)
+        font.pixelSize: theme.fs(14)
         font.bold: true
     }
 
@@ -228,7 +228,7 @@ LoafDialog {
     Text {
         text: qsTr("Snapshot")
         color: theme.textMain
-        font.pixelSize: theme.fs(13)
+        font.pixelSize: theme.fs(14)
         font.bold: true
     }
 

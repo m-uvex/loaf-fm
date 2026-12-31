@@ -18,10 +18,16 @@ RowLayout {
     property string badge: ""
     default property alias tools: toolRow.data
 
-    spacing: 12
+    // One docked toolbar: back, the file's name, then the view's controls.
+    spacing: 2
 
-    ToolGroup {
+    LoafJoinedRect {
+        leftEnd: true
+        implicitWidth: 56
+        implicitHeight: 56
+        color: theme.surfaceContainer
         TopIconButton {
+            anchors.centerIn: parent
             iconName: "arrow-left"
             accessibleName: qsTr("Back to Folder")
             onClicked: window.showFiles()
@@ -30,18 +36,17 @@ RowLayout {
 
     // Icon and name sit on their own solid card: the panel behind them can be
     // see-through, and plain text over a wallpaper is unreadable.
-    Rectangle {
+    LoafJoinedRect {
         Layout.fillWidth: true
-        Layout.maximumWidth: nameRow.implicitWidth + 28
         Layout.minimumWidth: 120
-        implicitHeight: 52
-        radius: Math.min(theme.radiusXl, height / 2)
-        color: theme.surfaceContainerHigh
+        implicitHeight: 56
+        rightEnd: toolRow.children.length === 0
+        color: theme.surfaceContainer
 
     RowLayout {
         id: nameRow
         anchors.fill: parent
-        anchors.leftMargin: 6
+        anchors.leftMargin: 12
         anchors.rightMargin: 20
         spacing: 12
 
@@ -119,10 +124,16 @@ RowLayout {
     }
     }
 
-    Item { Layout.fillWidth: true; Layout.preferredWidth: 0 }
-
-    RowLayout {
-        id: toolRow
-        spacing: 8
+    LoafJoinedRect {
+        visible: toolRow.children.length > 0
+        rightEnd: true
+        implicitWidth: toolRow.implicitWidth + 16
+        implicitHeight: 56
+        color: theme.surfaceContainer
+        RowLayout {
+            id: toolRow
+            anchors.centerIn: parent
+            spacing: 8
+        }
     }
 }

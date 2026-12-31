@@ -380,7 +380,7 @@ Item {
                             visible: !settingsView.isCompact
                             text: modelData.name
                             color: tabItem.isCurrent ? theme.primaryContainerFg : (tabItem.isHovered ? theme.textMain : theme.textMuted)
-                            font.pixelSize: theme.fs(13)
+                            font.pixelSize: theme.fs(14)
                             font.bold: tabItem.isCurrent
                             font.family: theme.fontFamily
                             elide: Text.ElideRight
@@ -403,7 +403,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: tabMatches.toString()
                                 color: isCurrent ? theme.textMain : theme.primaryContainerFg
-                                font.pixelSize: theme.fs(10)
+                                font.pixelSize: theme.fs(11)
                                 font.bold: true
                             }
                         }
@@ -503,7 +503,7 @@ Item {
                         visible: !settingsView.isCompact
                         text: qsTr("Dev Options")
                         color: devNavBtn.isCurrent ? theme.primaryContainerFg : (devMouse.containsMouse ? theme.textMain : theme.textMuted)
-                        font.pixelSize: theme.fs(13)
+                        font.pixelSize: theme.fs(14)
                         font.bold: devNavBtn.isCurrent
                         elide: Text.ElideRight
                         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
@@ -595,7 +595,7 @@ Item {
                         visible: !settingsView.isCompact
                         text: qsTr("About Loaf")
                         color: aboutNavBtn.isCurrent ? theme.primaryContainerFg : (aboutMouse.containsMouse ? theme.textMain : theme.textMuted)
-                        font.pixelSize: theme.fs(13)
+                        font.pixelSize: theme.fs(14)
                         font.bold: aboutNavBtn.isCurrent
                         elide: Text.ElideRight
                         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
@@ -664,7 +664,7 @@ Item {
                                     ? qsTr("Settings search results")
                                     : currentTabInfo.name
                                 color: theme.textMain
-                                font.pixelSize: settingsView.isCompact ? theme.fs(20) : theme.fs(24)
+                                font.pixelSize: settingsView.isCompact ? theme.fs(22) : theme.fs(24)
                                 font.bold: true
                                 font.letterSpacing: -0.5
                                 wrapMode: Text.Wrap

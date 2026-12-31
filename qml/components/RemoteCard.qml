@@ -59,7 +59,7 @@ LoafListRow {
         visible: root.hasUsage
         text: qsTr("%1 free").arg(root.formatBytes(Math.max(0, root.totalBytes - root.usedBytes)))
         color: root.almostFull ? theme.danger : theme.textMuted
-        font.pixelSize: theme.fs(13)
+        font.pixelSize: theme.fs(14)
         font.weight: theme.fontWeight
         font.family: theme.fontFamily
     }

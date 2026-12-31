@@ -168,7 +168,7 @@ Item {
                             text: panel.expanded ? qsTr("Operations") : (panel.single ? theme.resolveRustMessage(panel.first.title) : qsTr("%n operation(s)", "", panel.held.length))
                             color: theme.textMain
                             font.family: theme.fontFamily
-                            font.pixelSize: theme.fs(13)
+                            font.pixelSize: theme.fs(14)
                             font.weight: Font.DemiBold
                             elide: Text.ElideMiddle
                         }

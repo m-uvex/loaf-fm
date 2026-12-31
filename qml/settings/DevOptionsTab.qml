@@ -306,7 +306,7 @@ ColumnLayout {
         Text {
             text: qsTr("Active flags")
             color: theme.textMain
-            font.pixelSize: theme.fs(13)
+            font.pixelSize: theme.fs(14)
             font.bold: true
             font.weight: theme.fw(true)
             Layout.topMargin: 12

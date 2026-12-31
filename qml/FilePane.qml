@@ -1355,7 +1355,7 @@ Item {
 
             Text {
                 text: qsTr("Other files")
-                font.pixelSize: theme.fs(17)
+                font.pixelSize: theme.fs(16)
                 font.bold: true
                 font.family: theme.fontFamily
                 color: theme.textMain
@@ -3120,7 +3120,7 @@ Item {
                                             Layout.fillWidth: true
                                             text: theme.displayName(paneEngine.is_searching_everywhere ? (row.display_name || row.name) : row.name, row.is_dir)
                                             color: row.isSelected ? theme.secondaryContainerFg : theme.textMain
-                                            font.pixelSize: theme.fs(15)
+                                            font.pixelSize: theme.fs(16)
                                             font.bold: row.is_dir || row.isSelected
                                             font.weight: theme.fw(row.is_dir || row.isSelected)
                                             font.family: theme.fontFamily
@@ -3321,7 +3321,7 @@ Item {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: qsTr("Other files")
-                                font.pixelSize: theme.fs(17)
+                                font.pixelSize: theme.fs(16)
                                 font.bold: true
                                 font.family: theme.fontFamily
                                 color: theme.textMain
@@ -3506,7 +3506,7 @@ Item {
                                 Layout.maximumWidth: implicitWidth
                                 Layout.fillWidth: true
                                 text: shelfRow.shelfTitle
-                                font.pixelSize: theme.fs(17)
+                                font.pixelSize: theme.fs(16)
                                 font.bold: true
                                 font.family: theme.fontFamily
                                 color: theme.textMain
@@ -3782,7 +3782,7 @@ Item {
                             Text {
                                 text: modelData.category
                                 color: theme.textMuted
-                                font.pixelSize: theme.fs(10)
+                                font.pixelSize: theme.fs(11)
                             }
                         }
                         MouseArea {

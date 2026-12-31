@@ -924,7 +924,7 @@ Rectangle {
             Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
             text: btn.armed ? qsTr("Empty?") : btn.label
             color: btn.armed ? theme.danger : btn.selected ? theme.primaryContainerFg : (mouse.containsMouse ? theme.textMain : theme.textMuted)
-            font.pixelSize: theme.fs(13)
+            font.pixelSize: theme.fs(14)
             font.bold: btn.selected
             font.weight: theme.fw(btn.selected)
             font.family: theme.fontFamily

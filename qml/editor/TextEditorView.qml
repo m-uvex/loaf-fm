@@ -211,7 +211,7 @@ Item {
                     text: root.externalChange ? qsTr("This file was changed by another app.") : root.errorText
                     color: theme.textMain
                     wrapMode: Text.Wrap
-                    font.pixelSize: theme.fs(13)
+                    font.pixelSize: theme.fs(14)
                 }
                 LoafButton {
                     visible: root.externalChange
@@ -320,7 +320,7 @@ Item {
                         wrapMode: root.wrap ? TextEdit.Wrap : TextEdit.NoWrap
                         textFormat: TextEdit.PlainText
                         font.family: root.isMarkdown || (root.file.language || "text") === "text" ? theme.fontFamily : theme.monoFont
-                        font.pixelSize: theme.fs(13)
+                        font.pixelSize: theme.fs(14)
                         color: theme.textMain
                         selectionColor: theme.selectionBox
                         selectedTextColor: theme.textMain

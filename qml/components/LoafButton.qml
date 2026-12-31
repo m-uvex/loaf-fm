@@ -11,6 +11,8 @@ Item {
     property string icon: ""
     property string variant: "text"
     property bool checked: false
+    // Label and icon colour on surfaces the variants don't cover.
+    property color tint: "transparent"
     property string accessibleName: ""
     // Small status dot after the label; transparent draws none.
     property color dotColor: "transparent"
@@ -78,6 +80,8 @@ Item {
     }
 
     readonly property color fgColor: {
+        if (tint.a > 0)
+            return tint;
         switch (variant) {
         case "filled": return theme.primaryFg;
         case "tonal": return theme.secondaryContainerFg;

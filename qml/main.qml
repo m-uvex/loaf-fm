@@ -3584,7 +3584,7 @@ ApplicationWindow {
                         text: Math.max(1, window.unseenNotifications)
                         color: theme.surface
                         font.family: theme.fontFamily
-                        font.pixelSize: theme.fs(10)
+                        font.pixelSize: theme.fs(11)
                         font.weight: Font.Bold
                     }
                 }
@@ -6289,7 +6289,7 @@ ApplicationWindow {
             Text {
                 text: networkDialog.editingProtocol === "ftp" ? qsTr("Use TLS (FTPS)") : qsTr("Use HTTPS (SSL)")
                 color: theme.textMain
-                font.pixelSize: theme.fs(13)
+                font.pixelSize: theme.fs(14)
                 Layout.fillWidth: true
             }
             LoafSwitch {

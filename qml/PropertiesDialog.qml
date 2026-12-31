@@ -262,7 +262,7 @@ LoafDialog {
                     Layout.fillWidth: true
                     text: infoRow.value.length > 0 ? infoRow.value : "–"
                     color: theme.textMain
-                    font.pixelSize: theme.fs(13)
+                    font.pixelSize: theme.fs(14)
                     font.family: infoRow.mono ? theme.monoFont : Qt.application.font.family
                     wrapMode: TextEdit.Wrap
                     textFormat: Text.PlainText
@@ -325,7 +325,7 @@ LoafDialog {
                     Layout.fillWidth: true
                     text: tile.value
                     color: theme.textMain
-                    font.pixelSize: theme.fs(15)
+                    font.pixelSize: theme.fs(16)
                     font.bold: true
                     elide: Text.ElideRight
                 }
@@ -484,7 +484,7 @@ LoafDialog {
                         verticalAlignment: TextInput.AlignVCenter
                         readOnly: !dlg.canEdit
                         color: theme.textMain
-                        font.pixelSize: theme.fs(20)
+                        font.pixelSize: theme.fs(22)
                         font.bold: true
                         clip: true
                         selectByMouse: true
@@ -509,7 +509,7 @@ LoafDialog {
                     visible: dlg.multiple
                     text: qsTr("%n item(s)", "", dlg.paths.length)
                     color: theme.textMain
-                    font.pixelSize: theme.fs(20)
+                    font.pixelSize: theme.fs(22)
                     font.bold: true
                     Layout.leftMargin: 10
                 }
@@ -670,7 +670,7 @@ LoafDialog {
                                 Layout.fillWidth: true
                                 text: dlg.info.parent || ""
                                 color: theme.textMain
-                                font.pixelSize: theme.fs(13)
+                                font.pixelSize: theme.fs(14)
                                 wrapMode: TextEdit.Wrap
                                 readOnly: true
                                 selectByMouse: true
@@ -727,7 +727,7 @@ LoafDialog {
                         Layout.alignment: Qt.AlignHCenter
                         text: qsTr("No extra metadata for this file")
                         color: theme.textMuted
-                        font.pixelSize: theme.fs(13)
+                        font.pixelSize: theme.fs(14)
                     }
                 }
                 Repeater {
@@ -817,7 +817,7 @@ LoafDialog {
                                 Text {
                                     text: permRow.modelData.label
                                     color: theme.textMain
-                                    font.pixelSize: theme.fs(13)
+                                    font.pixelSize: theme.fs(14)
                                     Layout.fillWidth: true
                                 }
                                 Repeater {
@@ -1036,7 +1036,7 @@ LoafDialog {
                                 Text {
                                     text: dlg.info.is_dir ? qsTr("logical total") : qsTr("size")
                                     color: theme.textMuted
-                                    font.pixelSize: theme.fs(13)
+                                    font.pixelSize: theme.fs(14)
                                     Layout.alignment: Qt.AlignBaseline
                                 }
                                 Item { Layout.fillWidth: true }

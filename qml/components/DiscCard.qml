@@ -301,7 +301,7 @@ Item {
             elide: Text.ElideRight
             maximumLineCount: 1
             color: card.selected ? theme.primary : theme.textMain
-            font.pixelSize: theme.fs(13)
+            font.pixelSize: theme.fs(14)
             font.bold: true
             font.family: theme.fontFamily
         }
