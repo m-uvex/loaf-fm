@@ -1052,6 +1052,32 @@ pub(crate) fn sha256_of(path: &Path) -> Result<String, String> {
         .ok_or_else(|| "sha256sum printed nothing".to_string())
 }
 
+/// "v0.5.3" or "0.5.3" as numbers that order correctly.
+fn version_numbers(version: &str) -> Option<[u64; 3]> {
+    let mut parts = version.trim().trim_start_matches('v').split('.');
+    let mut numbers = [0; 3];
+    for (index, number) in numbers.iter_mut().enumerate() {
+        match parts.next() {
+            Some(part) => *number = part.parse().ok()?,
+            None if index > 0 => break,
+            None => return None,
+        }
+    }
+    parts.next().is_none().then_some(numbers)
+}
+
+/// A stable build is only offered a stable release with a higher version, since
+/// a local build's hash never matches the published one. Moving between
+/// channels is the user's own choice and is left to the hash comparison.
+fn is_not_newer(channel: &str, build_channel: &str, tag: &str, current: &str) -> bool {
+    channel == "stable"
+        && build_channel == "stable"
+        && matches!(
+            (version_numbers(tag), version_numbers(current)),
+            (Some(remote), Some(local)) if remote <= local
+        )
+}
+
 /// Downloads to a temp file beside the target, verifies it, and swaps it in.
 /// The previous binary is kept as `<path>.previous` for rollback.
 fn install_file(target: &Target, url: &str, expected: &str) -> Result<(), String> {
@@ -1111,6 +1137,13 @@ fn run(apply: bool) -> Result<Outcome, String> {
         }
     };
     let release = fetch_release(&channel)?;
+    let current = env!("CARGO_PKG_VERSION");
+    if is_not_newer(&channel, BUILD_CHANNEL, &release.tag, current) {
+        return Ok(Outcome::new(
+            "uptodate",
+            format!("You have the latest version ({current})."),
+        ));
+    }
     let arch = std::env::consts::ARCH;
     let name = asset_name(target.kind, &channel, arch, &release.tag);
     let url = release_asset_url(&release.tag, &name);
@@ -1300,6 +1333,18 @@ mod tests {
             rate_limit_message(1181, 940),
             "GitHub rate limit reached. Try again in 5 minutes."
         );
+    }
+
+    #[test]
+    fn a_stable_build_is_never_offered_an_older_or_equal_release() {
+        assert!(is_not_newer("stable", "stable", "v0.5.3", "0.6.0"));
+        assert!(is_not_newer("stable", "stable", "v0.6.0", "0.6.0"));
+        assert!(!is_not_newer("stable", "stable", "v0.10.0", "0.9.1"));
+        assert!(!is_not_newer("stable", "stable", "v0.6.1", "0.6.0"));
+        assert!(!is_not_newer("stable", "nightly", "v0.6.0", "0.6.0"));
+        assert!(!is_not_newer("nightly", "stable", "nightly", "0.6.0"));
+        assert_eq!(version_numbers("v0.6"), Some([0, 6, 0]));
+        assert_eq!(version_numbers("nightly"), None);
     }
 
     #[test]

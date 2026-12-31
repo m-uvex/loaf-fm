@@ -18,6 +18,8 @@ pub mod qobject {
         #[qml_element]
         #[qproperty(bool, is_dark)]
         #[qproperty(QString, wallpaper_colors_json)]
+        #[qproperty(QString, palettes_json)]
+        #[qproperty(QString, keybinding_files_json)]
         #[qproperty(QString, hostname)]
         /// User-chosen label for the "This PC" page; empty uses the hostname.
         #[qproperty(QString, pc_name)]
@@ -188,6 +190,42 @@ pub mod qobject {
         fn wallpaperPaletteSourcesJson(self: &LoafCore) -> QString;
         #[qinvokable]
         fn derive_palette_json(self: &LoafCore, hex: &QString) -> QString;
+        #[qinvokable]
+        fn reload_palettes(self: Pin<&mut LoafCore>);
+        #[qinvokable]
+        fn palette_generate(self: &LoafCore, seed_json: &QString) -> QString;
+        #[qinvokable]
+        fn palette_save(self: Pin<&mut LoafCore>, id: &QString, draft_json: &QString) -> QString;
+        #[qinvokable]
+        fn palette_delete(self: Pin<&mut LoafCore>, id: &QString) -> QString;
+        #[qinvokable]
+        fn palette_import(self: Pin<&mut LoafCore>, path: &QString) -> QString;
+        #[qinvokable]
+        fn palette_export(self: &LoafCore, id: &QString, path: &QString) -> QString;
+        #[qinvokable]
+        fn palette_folder(self: &LoafCore) -> QString;
+        /// Reads one .loaf file for Quick Look and the editor tab.
+        #[qinvokable]
+        fn loaf_file(self: &LoafCore, path: &QString) -> QString;
+        /// Saves a palette draft back over the file it was opened from.
+        #[qinvokable]
+        fn loaf_save_to(self: Pin<&mut LoafCore>, path: &QString, draft_json: &QString) -> QString;
+        #[qinvokable]
+        fn reload_keybinding_files(self: Pin<&mut LoafCore>);
+        #[qinvokable]
+        fn keybindings_save(
+            self: Pin<&mut LoafCore>,
+            id: &QString,
+            draft_json: &QString,
+        ) -> QString;
+        #[qinvokable]
+        fn keybindings_delete(self: Pin<&mut LoafCore>, id: &QString) -> QString;
+        #[qinvokable]
+        fn keybindings_import(self: Pin<&mut LoafCore>, path: &QString) -> QString;
+        #[qinvokable]
+        fn keybindings_export(self: &LoafCore, id: &QString, path: &QString) -> QString;
+        #[qinvokable]
+        fn keybindings_folder(self: &LoafCore) -> QString;
         #[qinvokable]
         fn resolve_icon(self: &LoafCore, theme: &QString, name: &QString) -> QString;
         #[qinvokable]
@@ -817,8 +855,8 @@ use crate::opened;
 use crate::share;
 use crate::transfer;
 use crate::{
-    apps, disk_usage, drives, games, icons, info, native, network, smb, state, theme, trash, util,
-    watcher, xdg,
+    apps, disk_usage, drives, games, icons, info, native, network, palette, smb, state, theme,
+    trash, util, watcher, xdg,
 };
 use core::pin::Pin;
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
@@ -1039,6 +1077,8 @@ impl Outcome {
 pub struct CoreRust {
     is_dark: bool,
     wallpaper_colors_json: QString,
+    palettes_json: QString,
+    keybinding_files_json: QString,
     wallpaper_sources_json: QString,
     hostname: QString,
     pc_name: QString,
@@ -1083,6 +1123,8 @@ pub struct CoreRust {
     disk_usage_running: bool,
     disk_usage_pending: Option<PathBuf>,
     device_watcher: Option<watcher::DeviceWatcher>,
+    palette_watcher: Option<watcher::DirWatcher>,
+    keybinding_watcher: Option<watcher::DirWatcher>,
     /// Owns the `gdbus monitor` child; dropping it kills the monitor so no
     /// process is left behind when the core is destroyed.
     theme_monitor: Option<ThemeMonitor>,
@@ -1119,6 +1161,9 @@ impl Default for CoreRust {
             // not block the first frame. refresh_system_theme() corrects them.
             is_dark,
             wallpaper_colors_json,
+            // Read here so the saved palette exists when settings load.
+            palettes_json: QString::from(&*palette::catalog_json()),
+            keybinding_files_json: QString::from(&*palette::keybindings_catalog_json()),
             wallpaper_sources_json: QString::from(&*state::get_or("wallpaperSources", "[]")),
             hostname: QString::from(&*theme::read_system_hostname()),
             pc_name: QString::from(&*state::get("pcName").unwrap_or_default()),
@@ -1163,6 +1208,8 @@ impl Default for CoreRust {
             disk_usage_running: false,
             disk_usage_pending: None,
             device_watcher: None,
+            palette_watcher: None,
+            keybinding_watcher: None,
             theme_monitor: None,
         }
     }
@@ -1170,6 +1217,15 @@ impl Default for CoreRust {
 
 fn q(s: &str) -> QString {
     QString::from(s)
+}
+
+/// `{"value": ..}` or `{"error": ..}` for the palette calls.
+fn palette_reply(result: Result<String, String>) -> QString {
+    q(&match result {
+        Ok(value) => serde_json::json!({ "value": value }),
+        Err(error) => serde_json::json!({ "error": error }),
+    }
+    .to_string())
 }
 
 fn parse_paths(json: &QString) -> Vec<PathBuf> {
@@ -1921,6 +1977,112 @@ impl qobject::LoafCore {
     pub fn derive_palette_json(&self, hex: &QString) -> QString {
         let payload = serde_json::json!({ "primary": hex.to_string() }).to_string();
         q(&theme::normalize_wallpaper_colors(&payload))
+    }
+
+    pub fn reload_palettes(mut self: Pin<&mut Self>) {
+        let catalog = palette::catalog_json();
+        if self.palettes_json().to_string() != catalog {
+            self.as_mut().set_palettes_json(q(&catalog));
+        }
+    }
+
+    pub fn palette_generate(&self, seed_json: &QString) -> QString {
+        q(&palette::generate_json(&seed_json.to_string()))
+    }
+
+    pub fn palette_save(mut self: Pin<&mut Self>, id: &QString, draft_json: &QString) -> QString {
+        let result = serde_json::from_str::<palette::Draft>(&draft_json.to_string())
+            .map_err(|e| e.to_string())
+            .and_then(|draft| palette::save(&palette::user_dir(), &id.to_string(), &draft));
+        self.as_mut().reload_palettes();
+        palette_reply(result)
+    }
+
+    pub fn palette_delete(mut self: Pin<&mut Self>, id: &QString) -> QString {
+        let result = palette::delete(&palette::user_dir(), &id.to_string()).map(|()| String::new());
+        self.as_mut().reload_palettes();
+        palette_reply(result)
+    }
+
+    pub fn palette_import(mut self: Pin<&mut Self>, path: &QString) -> QString {
+        let from = palette::expand_home(&path.to_string());
+        let result = palette::import(&palette::user_dir(), &from);
+        self.as_mut().reload_palettes();
+        palette_reply(result)
+    }
+
+    pub fn palette_export(&self, id: &QString, path: &QString) -> QString {
+        let to = palette::expand_home(&path.to_string());
+        palette_reply(palette::export(&palette::user_dir(), &id.to_string(), &to))
+    }
+
+    pub fn palette_folder(&self) -> QString {
+        let folder = palette::user_dir();
+        let _ = std::fs::create_dir_all(&folder);
+        q(&folder.to_string_lossy())
+    }
+
+    pub fn loaf_file(&self, path: &QString) -> QString {
+        let view = palette::view_file(Path::new(&path.to_string()));
+        q(&serde_json::to_string(&view).unwrap_or_else(|_| "{}".to_string()))
+    }
+
+    pub fn loaf_save_to(mut self: Pin<&mut Self>, path: &QString, draft_json: &QString) -> QString {
+        let result = serde_json::from_str::<palette::Draft>(&draft_json.to_string())
+            .map_err(|e| e.to_string())
+            .and_then(|draft| palette::save_to_path(Path::new(&path.to_string()), &draft));
+        self.as_mut().reload_palettes();
+        palette_reply(result)
+    }
+
+    pub fn reload_keybinding_files(mut self: Pin<&mut Self>) {
+        let catalog = palette::keybindings_catalog_json();
+        if self.keybinding_files_json().to_string() != catalog {
+            self.as_mut().set_keybinding_files_json(q(&catalog));
+        }
+    }
+
+    pub fn keybindings_save(
+        mut self: Pin<&mut Self>,
+        id: &QString,
+        draft_json: &QString,
+    ) -> QString {
+        let result = serde_json::from_str::<palette::KeybindingsDraft>(&draft_json.to_string())
+            .map_err(|e| e.to_string())
+            .and_then(|draft| {
+                palette::keybindings_save(&palette::keybindings_dir(), &id.to_string(), &draft)
+            });
+        self.as_mut().reload_keybinding_files();
+        palette_reply(result)
+    }
+
+    pub fn keybindings_delete(mut self: Pin<&mut Self>, id: &QString) -> QString {
+        let result = palette::keybindings_delete(&palette::keybindings_dir(), &id.to_string())
+            .map(|()| String::new());
+        self.as_mut().reload_keybinding_files();
+        palette_reply(result)
+    }
+
+    pub fn keybindings_import(mut self: Pin<&mut Self>, path: &QString) -> QString {
+        let from = palette::expand_home(&path.to_string());
+        let result = palette::keybindings_import(&palette::keybindings_dir(), &from);
+        self.as_mut().reload_keybinding_files();
+        palette_reply(result)
+    }
+
+    pub fn keybindings_export(&self, id: &QString, path: &QString) -> QString {
+        let to = palette::expand_home(&path.to_string());
+        palette_reply(palette::keybindings_export(
+            &palette::keybindings_dir(),
+            &id.to_string(),
+            &to,
+        ))
+    }
+
+    pub fn keybindings_folder(&self) -> QString {
+        let folder = palette::keybindings_dir();
+        let _ = std::fs::create_dir_all(&folder);
+        q(&folder.to_string_lossy())
     }
 
     pub fn resolve_icon(&self, theme_name: &QString, name: &QString) -> QString {
@@ -7406,6 +7568,28 @@ impl cxx_qt::Initialize for qobject::LoafCore {
             let _ = t.queue(|core| core.load_drives());
         });
         self.as_mut().rust_mut().device_watcher = dw;
+        let folder = palette::user_dir();
+        if !state::is_effective_root() && std::fs::create_dir_all(&folder).is_ok() {
+            let t = self.qt_thread();
+            let watcher = watcher::DirWatcher::new(move || {
+                let _ = t.queue(|core| core.reload_palettes());
+            });
+            if let Some(watcher) = &watcher {
+                watcher.watch(&folder);
+            }
+            self.as_mut().rust_mut().palette_watcher = watcher;
+        }
+        let kb_folder = palette::keybindings_dir();
+        if !state::is_effective_root() && std::fs::create_dir_all(&kb_folder).is_ok() {
+            let t = self.qt_thread();
+            let watcher = watcher::DirWatcher::new(move || {
+                let _ = t.queue(|core| core.reload_keybinding_files());
+            });
+            if let Some(watcher) = &watcher {
+                watcher.watch(&kb_folder);
+            }
+            self.as_mut().rust_mut().keybinding_watcher = watcher;
+        }
         // The device watcher only reports later changes.
         // Populate the sidebar on a fresh launch, before the first hotplug or
         // mount-table event. Discovery runs off the GUI thread.

@@ -36,6 +36,7 @@ pub mod netaddr;
 pub mod network;
 pub mod office;
 mod opened;
+pub mod palette;
 pub mod pane;
 mod pane_tools;
 pub mod pdfcontent;

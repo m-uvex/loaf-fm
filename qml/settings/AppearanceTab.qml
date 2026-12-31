@@ -22,7 +22,7 @@ ColumnLayout {
     }
 
     readonly property bool matchTheme: matches(qsTr("theme appearance light dark auto mode color scheme"))
-    readonly property bool matchPalette: matches(qsTr("theme palette accent colors wallpaper catppuccin nord tokyonight gruvbox rosepine amber lavender violet ricing"))
+    readonly property bool matchPalette: matches(qsTr("theme theme accent colors wallpaper catppuccin nord tokyonight gruvbox rosepine amber lavender violet ricing"))
     readonly property bool matchOpacity: matches(qsTr("background opacity panel backing transparency translucent translucency frosted blur appearance submenu submenus menus"))
     readonly property bool matchOutlines: matches(qsTr("outline outlines border borders edge edges chrome intensity thickness stroke strength"))
     readonly property bool matchCorners: matches(qsTr("corner corners radius round square sharp pixel"))
@@ -33,17 +33,25 @@ ColumnLayout {
     readonly property bool matchSidebar: matches(qsTr("sidebar customize places bookmarks tabs folders drives network trash navigation order hide"))
     readonly property bool matchMenus: matches(qsTr("context menu menus right click preset full minimal keyboard custom buttons entries submenu reorder drag hide show"))
 
-    readonly property var paletteOptions: [
-        { id: "wallpaper", label: qsTr("Wallpaper") },
-        { id: "lavender", label: qsTr("Loaf Violet") },
-        { id: "amber", label: qsTr("Loaf Amber") },
-        { id: "catppuccin", label: qsTr("Catppuccin") },
-        { id: "nord", label: qsTr("Nord") },
-        { id: "tokyonight", label: qsTr("Tokyo Night") },
-        { id: "gruvbox", label: qsTr("Gruvbox") },
-        { id: "rosepine", label: qsTr("Rosé Pine") },
-        { id: "custom", label: qsTr("Custom") }
-    ]
+    // Translated names of the built-ins; a user's file shows its own.
+    readonly property var builtinPaletteNames: ({
+        "lavender": qsTr("Loaf Violet"),
+        "amber": qsTr("Loaf Amber"),
+        "catppuccin": qsTr("Catppuccin"),
+        "nord": qsTr("Nord"),
+        "tokyonight": qsTr("Tokyo Night"),
+        "gruvbox": qsTr("Gruvbox"),
+        "rosepine": qsTr("Rosé Pine"),
+        "everforest": qsTr("Everforest"),
+        "breeze": qsTr("Breeze")
+    })
+    readonly property string selectedPaletteName: {
+        var entry = theme.paletteEntry(theme.accentName);
+        if (entry)
+            return entry.builtin && !entry.shadows && builtinPaletteNames[entry.id]
+                ? builtinPaletteNames[entry.id] : entry.name;
+        return theme.accentName === "custom" ? qsTr("Custom") : qsTr("Wallpaper");
+    }
 
     readonly property bool matchFileTypeIcons: matches("file type icons thumbnail images videos documents folders audio archives code text fonts applications")
 
@@ -132,122 +140,15 @@ ColumnLayout {
     SettingCard {
         visible: root.matchTheme || root.matchPalette
         title: qsTr("Theme")
-        subtitle: qsTr("Color scheme and accent palette")
+        subtitle: qsTr("Color scheme and accent theme")
         icon: "palette"
 
-        SettingRow {
-            id: schemeRow
-            visible: root.matchTheme
-            icon: "circle-half"
-            title: qsTr("Color scheme")
-
-            LoafSegmented {
-                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
-                options: [
-                    { value: "auto", label: qsTr("Auto"), icon: "circle-half" },
-                    { value: "light", label: qsTr("Light"), icon: "sun" },
-                    { value: "dark", label: qsTr("Dark"), icon: "moon" }
-                ]
-                value: theme.themeMode
-                onSelected: function(v) { theme.themeMode = v; }
-            }
+        PaletteFiles {
+            selectedName: root.selectedPaletteName
+            builtinNames: root.builtinPaletteNames
         }
 
-        SettingDivider { visible: schemeRow.visible && root.matchPalette }
-
-        SettingRow {
-            id: paletteRow
-            visible: root.matchPalette
-            icon: "paint-brush"
-            title: qsTr("Accent palette")
-            subtitle: {
-                for (var i = 0; i < root.paletteOptions.length; ++i)
-                    if (root.paletteOptions[i].id === theme.accentName) return root.paletteOptions[i].label;
-                return "";
-            }
-
-            Flow {
-                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                Layout.maximumWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 5 * 40 : 9 * 40
-                Layout.preferredWidth: Layout.maximumWidth
-                spacing: 8
-                layoutDirection: Qt.RightToLeft
-
-                Repeater {
-                    // Reversed so the right-to-left flow reads left to right.
-                    model: root.paletteOptions.slice().reverse()
-
-                    delegate: Item {
-                        id: palSwatch
-                        width: 32
-                        height: 32
-                        readonly property var pal: theme.palettes[modelData.id] || theme.palettes["lavender"]
-                        readonly property bool isSelected: theme.accentName === modelData.id
-                        readonly property color primaryColor: modelData.id === "custom"
-                            ? theme.customAccentColor
-                            : (modelData.id === "wallpaper" && isSelected
-                                ? theme.primary : (theme.isDark ? pal.darkPrimary : pal.lightPrimary))
-                        readonly property color surfaceColor: modelData.id === "custom"
-                            ? (theme.isDark ? Qt.darker(theme.customAccentColor, 2.6) : Qt.lighter(theme.customAccentColor, 1.85))
-                            : (theme.isDark ? pal.darkSurfaceHighest : pal.lightSurfaceHighest)
-
-                        // Selection ring sits outside the swatch.
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: parent.width + 6
-                            height: width
-                            radius: width / 2
-                            color: "transparent"
-                            border.width: 2
-                            border.color: theme.primary
-                            opacity: palSwatch.isSelected ? 1 : 0
-                            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
-                        }
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: width / 2
-                            color: palSwatch.surfaceColor
-                            border.width: 1
-                            border.color: theme.outlineAlpha(theme.outlineVariant)
-                            scale: palMouse.pressed ? 0.9 : (palMouse.containsMouse ? 1.08 : 1.0)
-                            Behavior on scale { enabled: theme.animate; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: 18
-                                height: 18
-                                radius: 9
-                                color: palSwatch.primaryColor
-                            }
-
-                            LoafIcon {
-                                anchors.centerIn: parent
-                                visible: modelData.id === "wallpaper" || modelData.id === "custom" || palSwatch.isSelected
-                                name: palSwatch.isSelected ? "check" : (modelData.id === "custom" ? "eyedropper" : "image")
-                                size: 12
-                                color: theme.onColor(palSwatch.primaryColor)
-                            }
-                        }
-
-                        MouseArea {
-                            id: palMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onEntered: if (typeof tooltip !== "undefined") tooltip.show(palMouse, modelData.label)
-                            onExited: if (typeof tooltip !== "undefined") tooltip.hide(palMouse)
-                            onClicked: theme.accentName = modelData.id
-                        }
-                        Accessible.role: Accessible.RadioButton
-                        Accessible.name: modelData.label
-                        Accessible.checked: isSelected
-                    }
-                }
-            }
-        }
-
-        SettingDivider { visible: paletteRow.visible && (wallpaperSourceRow.visible || customAccentRow.visible) }
+        SettingDivider { visible: root.matchPalette && (wallpaperSourceRow.visible || customAccentRow.visible) }
 
         SettingRow {
             id: customAccentRow
@@ -300,14 +201,14 @@ ColumnLayout {
             visible: root.matchPalette && theme.accentName === "wallpaper"
                 && theme.availableWallpaperPaletteSources.length > 0
             icon: "image"
-            title: qsTr("Wallpaper palette source")
+            title: qsTr("Wallpaper theme source")
             subtitle: qsTr("Where the wallpaper colors are read from")
 
             LoafSelect {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact)
                     ? 180
                     : 260
-                accessibleName: qsTr("Wallpaper palette source")
+                accessibleName: qsTr("Wallpaper theme source")
                 options: [
                     { value: "auto", label: qsTr("Automatic") }
                 ].concat(theme.availableWallpaperPaletteSources.map(function (s) {

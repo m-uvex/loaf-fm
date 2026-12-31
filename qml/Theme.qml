@@ -40,7 +40,8 @@ Item {
             return color;
         return Qt.rgba(color.r, color.g, color.b, effectivePanelOpacity);
     }
-    property string accentName: "wallpaper" // "wallpaper", "lavender", "amber", "catppuccin", "nord", "tokyonight", "gruvbox", "rosepine", "custom"
+    // "wallpaper", "custom" or the id of a .loaf palette.
+    property string accentName: "wallpaper"
     property string customAccentColor: "#8b5cf6"
     // Which wallpaper palette source to extract colors from when accentName is "wallpaper".
     // "auto" uses the first detected generated palette or KDE accent source.
@@ -503,7 +504,7 @@ Item {
     })
     function shareScheme(dark) {
         var p = activePalette;
-        function c(name) { return p[(dark ? "dark" : "light") + name]; }
+        function c(name) { return p[dark ? "dark" : "light"][name]; }
         // Qt prints translucent colours as #aarrggbb, which CSS reads differently.
         function hex(v) {
             var k = Qt.lighter(v, 1.0);
@@ -511,36 +512,36 @@ Item {
                 return ("0" + Math.round(n * 255).toString(16)).slice(-2);
             }).join("");
         }
-        var primary = hex(c("Primary"));
-        var onPrimary = c("Fg");
+        var primary = hex(c("primary"));
+        var onPrimary = c("on_primary");
         if (contrast(onPrimary, primary) < 4)
             onPrimary = contrast("#ffffff", primary) >= contrast("#101014", primary) ? "#ffffff" : "#101014";
         return {
-            "bg": hex(c("Bg")),
-            "panel": hex(c("SurfaceLow")),
-            "item": hex(dark ? c("Surface") : c("SurfaceLowest")),
-            "item-hover": hex(dark ? c("SurfaceHigh") : c("Surface")),
-            "field": hex(c("SurfaceHigh")),
-            "field-hover": hex(c("SurfaceHighest")),
-            "raised": hex(dark ? c("SurfaceHigh") : c("SurfaceLowest")),
+            "bg": hex(c("background")),
+            "panel": hex(c("surface_container_low")),
+            "item": hex(dark ? c("surface_container") : c("surface_container_lowest")),
+            "item-hover": hex(dark ? c("surface_container_high") : c("surface_container")),
+            "field": hex(c("surface_container_high")),
+            "field-hover": hex(c("surface_container_highest")),
+            "raised": hex(dark ? c("surface_container_high") : c("surface_container_lowest")),
             "primary": primary,
             "on-primary": hex(onPrimary),
-            "primary-container": hex(c("Container")),
-            "on-primary-container": hex(c("ContainerFg")),
-            "secondary-container": hex(c("SecondaryContainer")),
-            "on-secondary-container": hex(c("SecondaryContainerFg")),
-            "text": hex(c("TextMain")),
-            "text-muted": hex(c("TextMuted")),
-            "outline": hex(c("Outline")),
-            "outline-variant": hex(c("OutlineVariant")),
+            "primary-container": hex(c("primary_container")),
+            "on-primary-container": hex(c("on_primary_container")),
+            "secondary-container": hex(c("secondary_container")),
+            "on-secondary-container": hex(c("on_secondary_container")),
+            "text": hex(c("on_surface")),
+            "text-muted": hex(c("on_surface_variant")),
+            "outline": hex(c("outline")),
+            "outline-variant": hex(c("outline_variant")),
             "state-hover": primary + "14",
             "state-press": primary + "24",
-            "folder-bg": hex(c("Container")),
-            "folder-fg": hex(c("ContainerFg")),
-            "misc-bg": hex(c("SecondaryContainer")),
-            "misc-fg": hex(c("SecondaryContainerFg")),
-            "viewer-accent": hex(p.darkPrimary),
-            "viewer-on-accent": hex(p.darkFg)
+            "folder-bg": hex(c("primary_container")),
+            "folder-fg": hex(c("on_primary_container")),
+            "misc-bg": hex(c("secondary_container")),
+            "misc-fg": hex(c("on_secondary_container")),
+            "viewer-accent": hex(p.dark.primary),
+            "viewer-on-accent": hex(p.dark.on_primary)
         };
     }
     function pushShareColors() {
@@ -749,309 +750,141 @@ Item {
         return fallback;
     }
 
-    function paletteFrom(d) {
-        return {
-            darkBg: wp("background", "#121214", true, d),
-            darkSurfaceLowest: wp("surface_container_lowest", "#0d0e0f", true, d),
-            darkSurfaceLow: wp("surface_container_low", "#18191a", true, d),
-            darkSurface: wp("surface_container", "#1e2021", true, d),
-            darkSurfaceHigh: wp("surface_container_high", "#282a2b", true, d),
-            darkSurfaceHighest: wp("surface_container_highest", "#333537", true, d),
-            darkPrimary: wp("primary", "#cfc6ab", true, d),
-            darkFg: wp("on_primary", "#201b0a", true, d),
-            darkContainer: wp("primary_container", "#4c4732", true, d),
-            darkContainerFg: wp("on_primary_container", "#ece2c6", true, d),
-            darkSecondaryContainer: wp("secondary_container", "#454336", true, d),
-            darkSecondaryContainerFg: wp("on_secondary_container", "#ece2c6", true, d),
-            darkTertiaryContainer: wp("tertiary_container", "#524332", true, d),
-            darkTextMain: wp("on_surface", "#e6e2dd", true, d),
-            darkTextMuted: wp("on_surface_variant", "#cac6c1", true, d),
-            darkOutline: wp("outline", "#92908a", true, d),
-            darkOutlineVariant: wp("outline_variant", "#484742", true, d),
+    // What a source leaves out is filled from these.
+    readonly property var darkDefaults: ({
+        background: "#121214",
+        surface_container_lowest: "#0d0e0f",
+        surface_container_low: "#18191a",
+        surface_container: "#1e2021",
+        surface_container_high: "#282a2b",
+        surface_container_highest: "#333537",
+        primary: "#cfc6ab",
+        on_primary: "#201b0a",
+        primary_container: "#4c4732",
+        on_primary_container: "#ece2c6",
+        secondary_container: "#454336",
+        on_secondary_container: "#ece2c6",
+        tertiary_container: "#524332",
+        on_surface: "#e6e2dd",
+        on_surface_variant: "#cac6c1",
+        outline: "#92908a",
+        outline_variant: "#484742",
+        error: "#e8a191",
+        on_error: "#690005",
+        error_container: "#4d211a",
+        on_error_container: "#ffdad6"
+    })
+    readonly property var lightDefaults: ({
+        background: "#fcf8f4",
+        surface_container_lowest: "#ffffff",
+        surface_container_low: "#f7f2ed",
+        surface_container: "#f1ece6",
+        surface_container_high: "#ebe5df",
+        surface_container_highest: "#e5dfd8",
+        primary: "#655e48",
+        on_primary: "#ffffff",
+        primary_container: "#ece2c6",
+        on_primary_container: "#201b0a",
+        secondary_container: "#ece2cf",
+        on_secondary_container: "#201b0a",
+        tertiary_container: "#f0ddd0",
+        on_surface: "#1d1c16",
+        on_surface_variant: "#525048",
+        outline: "#7a7770",
+        outline_variant: "#cbc7be",
+        error: "#a33d2a",
+        on_error: "#ffffff",
+        error_container: "#f5ded6",
+        on_error_container: "#410e0b"
+    })
 
-            lightBg: wp("background", "#fcf8f4", false, d),
-            lightSurfaceLowest: wp("surface_container_lowest", "#ffffff", false, d),
-            lightSurfaceLow: wp("surface_container_low", "#f7f2ed", false, d),
-            lightSurface: wp("surface_container", "#f1ece6", false, d),
-            lightSurfaceHigh: wp("surface_container_high", "#ebe5df", false, d),
-            lightSurfaceHighest: wp("surface_container_highest", "#e5dfd8", false, d),
-            lightPrimary: wp("primary", "#655e48", false, d),
-            lightFg: wp("on_primary", "#ffffff", false, d),
-            lightContainer: wp("primary_container", "#ece2c6", false, d),
-            lightContainerFg: wp("on_primary_container", "#201b0a", false, d),
-            lightSecondaryContainer: wp("secondary_container", "#ece2cf", false, d),
-            lightSecondaryContainerFg: wp("on_secondary_container", "#201b0a", false, d),
-            lightTertiaryContainer: wp("tertiary_container", "#f0ddd0", false, d),
-            lightTextMain: wp("on_surface", "#1d1c16", false, d),
-            lightTextMuted: wp("on_surface_variant", "#525048", false, d),
-            lightOutline: wp("outline", "#7a7770", false, d),
-            lightOutlineVariant: wp("outline_variant", "#cbc7be", false, d)
-        };
+    // A palette is { dark, light }, each keyed by the .loaf token names.
+    function paletteFrom(d) {
+        function fill(defaults, dark) {
+            var out = {};
+            for (var key in defaults)
+                out[key] = wp(key, defaults[key], dark, d);
+            return out;
+        }
+        return { dark: fill(darkDefaults, true), light: fill(lightDefaults, false) };
     }
 
-    readonly property var palettes: ({
-        "wallpaper": paletteFrom(wallpaperData),
-        "custom": paletteFrom(customPaletteData),
-        "lavender": {
-            darkBg: "#121214",
-            darkSurfaceLowest: "#0d0e0f",
-            darkSurfaceLow: "#18181b",
-            darkSurface: "#1f1f23",
-            darkSurfaceHigh: "#29292f",
-            darkSurfaceHighest: "#35343c",
-            darkPrimary: "#d0bcff",
-            darkFg: "#381e72",
-            darkContainer: "#4f378b",
-            darkContainerFg: "#eaddff",
-            darkSecondaryContainer: "#4a4458",
-            darkSecondaryContainerFg: "#eaddff",
-            darkTertiaryContainer: "#633b48",
-            darkTextMain: "#e6e6e8",
-            darkTextMuted: "#b2adb9",
-            darkOutline: "#938f99",
-            darkOutlineVariant: "#49454f",
-
-            lightBg: "#faf8fc",
-            lightSurfaceLowest: "#ffffff",
-            lightSurfaceLow: "#f4eef7",
-            lightSurface: "#eee8f1",
-            lightSurfaceHigh: "#e8e2eb",
-            lightSurfaceHighest: "#e2dce5",
-            lightPrimary: "#65558f",
-            lightFg: "#ffffff",
-            lightContainer: "#eaddff",
-            lightContainerFg: "#210f47",
-            lightSecondaryContainer: "#e8def8",
-            lightSecondaryContainerFg: "#1d192b",
-            lightTertiaryContainer: "#ffd8e4",
-            lightTextMain: "#1d1b20",
-            lightTextMuted: "#5e5765",
-            lightOutline: "#79747e",
-            lightOutlineVariant: "#cac4d0"
-        },
-        "amber": {
-            darkBg: "#131315",
-            darkSurfaceLowest: "#0d0e0f",
-            darkSurfaceLow: "#19181a",
-            darkSurface: "#212023",
-            darkSurfaceHigh: "#2c2a2f",
-            darkSurfaceHighest: "#38363c",
-            darkPrimary: "#f5bd6d",
-            darkFg: "#432c00",
-            darkContainer: "#5e4100",
-            darkContainerFg: "#ffdea7",
-            darkSecondaryContainer: "#443a29",
-            darkSecondaryContainerFg: "#ffdea7",
-            darkTertiaryContainer: "#52361c",
-            darkTextMain: "#f5ede4",
-            darkTextMuted: "#cbbfae",
-            darkOutline: "#958978",
-            darkOutlineVariant: "#484136",
-
-            lightBg: "#fdf8f4",
-            lightSurfaceLowest: "#ffffff",
-            lightSurfaceLow: "#f7efe7",
-            lightSurface: "#ede4db",
-            lightSurfaceHigh: "#e2d8cd",
-            lightSurfaceHighest: "#d6cbc0",
-            lightPrimary: "#825500",
-            lightFg: "#ffffff",
-            lightContainer: "#ffdea7",
-            lightContainerFg: "#2a1800",
-            lightSecondaryContainer: "#f0dfc8",
-            lightSecondaryContainerFg: "#2f1e00",
-            lightTertiaryContainer: "#ffdcc1",
-            lightTextMain: "#221b14",
-            lightTextMuted: "#544b3f",
-            lightOutline: "#867b6e",
-            lightOutlineVariant: "#c4b7a7"
-        },
-        "catppuccin": {
-            darkBg: "#1e1e2e",
-            darkSurfaceLowest: "#11111b",
-            darkSurfaceLow: "#181825",
-            darkSurface: "#24253a",
-            darkSurfaceHigh: "#313244",
-            darkSurfaceHighest: "#45475a",
-            darkPrimary: "#cba6f7",
-            darkFg: "#11111b",
-            darkContainer: "#45475a",
-            darkContainerFg: "#cdd6f4",
-            darkSecondaryContainer: "#313244",
-            darkSecondaryContainerFg: "#89b4fa",
-            darkTertiaryContainer: "#453347",
-            darkTextMain: "#cdd6f4",
-            darkTextMuted: "#a6adc8",
-            darkOutline: "#7f849c",
-            darkOutlineVariant: "#45475a",
-
-            lightBg: "#eff1f5",
-            lightSurfaceLowest: "#ffffff",
-            lightSurfaceLow: "#f5f6f8",
-            lightSurface: "#e6e9ef",
-            lightSurfaceHigh: "#dce0e8",
-            lightSurfaceHighest: "#ccd0da",
-            lightPrimary: "#8839ef",
-            lightFg: "#ffffff",
-            lightContainer: "#dce0e8",
-            lightContainerFg: "#5c1db6",
-            lightSecondaryContainer: "#ccd0da",
-            lightSecondaryContainerFg: "#0c4ecf",
-            lightTertiaryContainer: "#e8c0cc",
-            lightTextMain: "#4c4f69",
-            lightTextMuted: "#5c5f77",
-            lightOutline: "#8c8fa1",
-            lightOutlineVariant: "#bcc0cc"
-        },
-        "nord": {
-            darkBg: "#2e3440",
-            darkSurfaceLowest: "#1e222a",
-            darkSurfaceLow: "#242933",
-            darkSurface: "#353c4a",
-            darkSurfaceHigh: "#3b4252",
-            darkSurfaceHighest: "#434c5e",
-            darkPrimary: "#88c0d0",
-            darkFg: "#1f232a",
-            darkContainer: "#434c5e",
-            darkContainerFg: "#eceff4",
-            darkSecondaryContainer: "#3b4252",
-            darkSecondaryContainerFg: "#8fbcbb",
-            darkTertiaryContainer: "#4c3a42",
-            darkTextMain: "#eceff4",
-            darkTextMuted: "#abb5c7",
-            darkOutline: "#616e88",
-            darkOutlineVariant: "#434c5e",
-
-            lightBg: "#eceff4",
-            lightSurfaceLowest: "#ffffff",
-            lightSurfaceLow: "#f4f6f9",
-            lightSurface: "#e5e9f0",
-            lightSurfaceHigh: "#d8dee9",
-            lightSurfaceHighest: "#cbd3df",
-            lightPrimary: "#3b608a",
-            lightFg: "#ffffff",
-            lightContainer: "#d8dee9",
-            lightContainerFg: "#2e3440",
-            lightSecondaryContainer: "#ccd5e2",
-            lightSecondaryContainerFg: "#234167",
-            lightTertiaryContainer: "#dfc5c5",
-            lightTextMain: "#2e3440",
-            lightTextMuted: "#434c5e",
-            lightOutline: "#6b778f",
-            lightOutlineVariant: "#c2cbda"
-        },
-        "tokyonight": {
-            darkBg: "#1a1b26",
-            darkSurfaceLowest: "#13141c",
-            darkSurfaceLow: "#16161e",
-            darkSurface: "#1f2335",
-            darkSurfaceHigh: "#24283b",
-            darkSurfaceHighest: "#292e42",
-            darkPrimary: "#7aa2f7",
-            darkFg: "#15161e",
-            darkContainer: "#292e42",
-            darkContainerFg: "#c0caf5",
-            darkSecondaryContainer: "#232c45",
-            darkSecondaryContainerFg: "#7dcfff",
-            darkTertiaryContainer: "#4a2c3d",
-            darkTextMain: "#c0caf5",
-            darkTextMuted: "#8994bd",
-            darkOutline: "#565f89",
-            darkOutlineVariant: "#343b58",
-
-            lightBg: "#e6e7ed",
-            lightSurfaceLowest: "#ffffff",
-            lightSurfaceLow: "#edeef3",
-            lightSurface: "#dfe0e8",
-            lightSurfaceHigh: "#d1d3de",
-            lightSurfaceHighest: "#c4c6d3",
-            lightPrimary: "#34548a",
-            lightFg: "#ffffff",
-            lightContainer: "#d1d3de",
-            lightContainerFg: "#1a1b26",
-            lightSecondaryContainer: "#c4cae0",
-            lightSecondaryContainerFg: "#192e59",
-            lightTertiaryContainer: "#dbb8c3",
-            lightTextMain: "#2e3347",
-            lightTextMuted: "#4e546e",
-            lightOutline: "#6d738f",
-            lightOutlineVariant: "#b6b9cb"
-        },
-        "gruvbox": {
-            darkBg: "#282828",
-            darkSurfaceLowest: "#1d2021",
-            darkSurfaceLow: "#222425",
-            darkSurface: "#32302f",
-            darkSurfaceHigh: "#3c3836",
-            darkSurfaceHighest: "#504945",
-            darkPrimary: "#fabd2f",
-            darkFg: "#1d2021",
-            darkContainer: "#504945",
-            darkContainerFg: "#fabd2f",
-            darkSecondaryContainer: "#3e3832",
-            darkSecondaryContainerFg: "#fadb7f",
-            darkTertiaryContainer: "#4c2c2a",
-            darkTextMain: "#ebdbb2",
-            darkTextMuted: "#bdae93",
-            darkOutline: "#7c6f64",
-            darkOutlineVariant: "#48433f",
-
-            lightBg: "#fbf1c7",
-            lightSurfaceLowest: "#ffffff",
-            lightSurfaceLow: "#f6ebc1",
-            lightSurface: "#ebdbb2",
-            lightSurfaceHigh: "#d5c4a1",
-            lightSurfaceHighest: "#bdae93",
-            lightPrimary: "#af3a03",
-            lightFg: "#ffffff",
-            lightContainer: "#d5c4a1",
-            lightContainerFg: "#282828",
-            lightSecondaryContainer: "#ddcdab",
-            lightSecondaryContainerFg: "#7c3504",
-            lightTertiaryContainer: "#e0b4a4",
-            lightTextMain: "#282828",
-            lightTextMuted: "#504945",
-            lightOutline: "#7c6f64",
-            lightOutlineVariant: "#bdae93"
-        },
-        "rosepine": {
-            darkBg: "#191724",
-            darkSurfaceLowest: "#110f1a",
-            darkSurfaceLow: "#151320",
-            darkSurface: "#1f1d2e",
-            darkSurfaceHigh: "#26233a",
-            darkSurfaceHighest: "#393552",
-            darkPrimary: "#ebbcba",
-            darkFg: "#191724",
-            darkContainer: "#393552",
-            darkContainerFg: "#e0def4",
-            darkSecondaryContainer: "#2a273f",
-            darkSecondaryContainerFg: "#9ccfd8",
-            darkTertiaryContainer: "#3e2b3d",
-            darkTextMain: "#e0def4",
-            darkTextMuted: "#a29eb8",
-            darkOutline: "#6e6a86",
-            darkOutlineVariant: "#38344e",
-
-            lightBg: "#faf4ed",
-            lightSurfaceLowest: "#ffffff",
-            lightSurfaceLow: "#f6ede3",
-            lightSurface: "#fffaf3",
-            lightSurfaceHigh: "#f2e9de",
-            lightSurfaceHighest: "#e4dcd0",
-            lightPrimary: "#b85854",
-            lightFg: "#ffffff",
-            lightContainer: "#f2e9de",
-            lightContainerFg: "#575279",
-            lightSecondaryContainer: "#e8dfd3",
-            lightSecondaryContainerFg: "#184f65",
-            lightTertiaryContainer: "#dfbebe",
-            lightTextMain: "#575279",
-            lightTextMuted: "#68637e",
-            lightOutline: "#797593",
-            lightOutlineVariant: "#d2c9bd"
+    // Every .loaf palette, built-in and the user's own, resolved to full
+    // colour sets, plus the files that could not be read.
+    readonly property var paletteCatalog: {
+        try {
+            var catalog = JSON.parse(typeof core !== "undefined" && core ? core.palettes_json : "{}");
+            return { palettes: catalog.palettes || [], errors: catalog.errors || [] };
+        } catch (e) {
+            return { palettes: [], errors: [] };
         }
-    })
+    }
+
+    readonly property var palettes: {
+        var all = {
+            "wallpaper": paletteFrom(wallpaperData),
+            "custom": paletteFrom(customPaletteData)
+        };
+        var files = paletteCatalog.palettes;
+        for (var i = 0; i < files.length; ++i)
+            all[files[i].id] = paletteFrom({ dark: files[i].dark || {}, light: files[i].light || {} });
+        return all;
+    }
+
+    function paletteTokens(id, dark) {
+        var p = palettes[id];
+        return p ? (dark ? p.dark : p.light) : {};
+    }
+
+    function paletteEntry(id) {
+        var files = paletteCatalog.palettes;
+        for (var i = 0; i < files.length; ++i)
+            if (files[i].id === id)
+                return files[i];
+        return null;
+    }
+    function paletteExists(id) {
+        return id === "wallpaper" || id === "custom" || paletteEntry(id) !== null;
+    }
+    // A palette may cover only dark or only light.
+    function paletteFits(id, dark) {
+        var entry = paletteEntry(id);
+        return entry ? !!(dark ? entry.dark : entry.light) : paletteExists(id);
+    }
+    // What is on screen: the chosen palette, or the wallpaper one while the
+    // choice has no colours for this mode.
+    readonly property string shownPalette: paletteFits(accentName, isDark) ? accentName : "wallpaper"
+
+    // The palette to return to if the chosen one is deleted or breaks.
+    property string heldPalette: ""
+    signal paletteLost(string name)
+    property string heldPaletteName: ""
+    function holdPalette() {
+        var entry = paletteEntry(accentName);
+        heldPalette = accentName;
+        heldPaletteName = entry ? entry.name : accentName;
+    }
+    function checkPalette() {
+        if (!loaded)
+            return;
+        if (paletteExists(accentName)) {
+            holdPalette();
+            return;
+        }
+        // An elevated window has no palette folder of its own and must not
+        // save over the choice.
+        if (typeof nativeBridge !== "undefined" && nativeBridge && nativeBridge.isAdmin)
+            return;
+        var lost = heldPalette === accentName && heldPaletteName ? heldPaletteName : accentName;
+        var previous = readSetting("previousAccentName");
+        accentName = previous && paletteExists(previous) ? previous : "wallpaper";
+        paletteLost(lost);
+    }
+    onPaletteCatalogChanged: checkPalette()
+    onShownPaletteChanged: {
+        if (shownPalette === "wallpaper" && typeof core !== "undefined" && core)
+            core.reload_wallpaper_colors();
+    }
 
     // Phosphor glyph codepoints (generated from the bundled font's ligature
     // table), shared by every LoafIcon: one copy instead of one per icon.
@@ -2761,47 +2594,62 @@ Item {
         "": "\uee82"
     })
 
-    readonly property var activePalette: palettes[accentName] || palettes["lavender"]
+    readonly property var activePalette: palettes[shownPalette] || paletteFrom(wallpaperData)
+    readonly property var tones: isDark ? activePalette.dark : activePalette.light
 
     // Background & Surfaces
     readonly property color background: highContrast
         ? (isDark ? "#000000" : "#ffffff")
-        : (isDark ? activePalette.darkBg : activePalette.lightBg)
+        : tones.background
     readonly property color surfaceDim: highContrast
         ? (isDark ? "#080808" : "#f0f0f0")
-        : (isDark ? activePalette.darkBg : activePalette.lightSurfaceLow)
+        : (isDark ? tones.background : tones.surface_container_low)
     readonly property color surface: highContrast
         ? (isDark ? "#0c0c0e" : "#f8f8fa")
-        : (isDark ? activePalette.darkBg : activePalette.lightBg)
+        : tones.background
     readonly property color surfaceBright: highContrast
         ? (isDark ? "#2a2a30" : "#ffffff")
-        : (isDark ? activePalette.darkSurfaceHighest : activePalette.lightSurfaceLowest)
+        : (isDark ? tones.surface_container_highest : tones.surface_container_lowest)
     readonly property color surfaceContainerLowest: highContrast
         ? (isDark ? "#050505" : "#ffffff")
-        : (isDark ? activePalette.darkSurfaceLowest : activePalette.lightSurfaceLowest)
+        : tones.surface_container_lowest
     readonly property color surfaceContainerLow: highContrast
         ? (isDark ? "#101014" : "#f2f2f4")
-        : (isDark ? activePalette.darkSurfaceLow : activePalette.lightSurfaceLow)
+        : tones.surface_container_low
     readonly property color surfaceContainer: highContrast
         ? (isDark ? "#18181c" : "#e8e8ec")
-        : (isDark ? activePalette.darkSurface : activePalette.lightSurface)
+        : tones.surface_container
     readonly property color surfaceContainerHigh: highContrast
         ? (isDark ? "#222228" : "#dedee4")
-        : (isDark ? activePalette.darkSurfaceHigh : activePalette.lightSurfaceHigh)
+        : tones.surface_container_high
     readonly property color surfaceContainerHighest: highContrast
         ? (isDark ? "#2c2c34" : "#d4d4dc")
-        : (isDark ? activePalette.darkSurfaceHighest : activePalette.lightSurfaceHighest)
+        : tones.surface_container_highest
 
     // Primary Accents
-    readonly property color rawPrimary: isDark ? activePalette.darkPrimary : activePalette.lightPrimary
+    readonly property color rawPrimary: tones.primary
     readonly property color primary: highContrast
-        ? (isDark ? Qt.lighter(rawPrimary, 1.25) : Qt.darker(rawPrimary, 1.35))
+        ? contrasted(isDark ? Qt.lighter(rawPrimary, 1.25) : Qt.darker(rawPrimary, 1.35), background)
         : rawPrimary
+    // High contrast keeps a palette's hues but not its lightness: c moves away
+    // from the mode's tone until it stands out from `against`.
+    function contrasted(c, against) {
+        for (var i = 0; i < 24 && contrast(c, against) < 7; ++i)
+            c = Qt.tint(c, isDark ? "#26ffffff" : "#26000000");
+        return c;
+    }
+    // A filled area that has to carry the high contrast text colour.
+    function contrastedFill(c) {
+        if (!highContrast) return c;
+        for (var i = 0; i < 24 && contrast(c, textMain) < 7; ++i)
+            c = Qt.tint(c, isDark ? "#26000000" : "#26ffffff");
+        return c;
+    }
     // Accents taken from a wallpaper can be too dark or too light for the
     // palette's own text colour, so fall back to whichever end stays readable.
     readonly property color primaryFg: {
-        var own = isDark ? activePalette.darkFg : activePalette.lightFg;
-        if (contrast(own, primary) >= 4) return own;
+        var own = tones.on_primary;
+        if (contrast(own, primary) >= (highContrast ? 7 : 4)) return own;
         return contrast("#ffffff", primary) >= contrast("#101014", primary) ? "#ffffff" : "#101014";
     }
     // The accent as text or thin marks on a surface.
@@ -2821,34 +2669,35 @@ Item {
         var x = lum(a), y = lum(b);
         return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
     }
-    readonly property color primaryContainer: isDark ? activePalette.darkContainer : activePalette.lightContainer
+    readonly property color primaryContainer: contrastedFill(tones.primary_container)
     readonly property color primaryContainerFg: highContrast
         ? (isDark ? "#ffffff" : "#000000")
-        : (isDark ? activePalette.darkContainerFg : activePalette.lightContainerFg)
+        : tones.on_primary_container
 
     // Secondary Accents
-    readonly property color secondaryContainer: isDark ? activePalette.darkSecondaryContainer : activePalette.lightSecondaryContainer
+    readonly property color secondaryContainer: contrastedFill(tones.secondary_container)
     readonly property color secondaryContainerFg: highContrast
         ? (isDark ? "#ffffff" : "#000000")
-        : (isDark ? activePalette.darkSecondaryContainerFg : activePalette.lightSecondaryContainerFg)
-    readonly property color tertiaryContainer: isDark ? activePalette.darkTertiaryContainer : activePalette.lightTertiaryContainer
+        : tones.on_secondary_container
+    readonly property color tertiaryContainer: contrastedFill(tones.tertiary_container)
 
     // Text & Outlines
     readonly property color textMain: highContrast
         ? (isDark ? "#ffffff" : "#000000")
-        : (isDark ? activePalette.darkTextMain : activePalette.lightTextMain)
+        : tones.on_surface
     readonly property color textMuted: highContrast
         ? (isDark ? "#e4e4e8" : "#242428")
-        : (isDark ? activePalette.darkTextMuted : activePalette.lightTextMuted)
+        : tones.on_surface_variant
     readonly property color outline: highContrast
         ? (isDark ? "#dcdce2" : "#24242c")
-        : (isDark ? activePalette.darkOutline : activePalette.lightOutline)
+        : tones.outline
     readonly property color outlineVariant: highContrast
         ? (isDark ? "#8e8e98" : "#60606a")
-        : (isDark ? activePalette.darkOutlineVariant : activePalette.lightOutlineVariant)
+        : tones.outline_variant
 
     // Semantic component tokens (derived so components never pick raw surface tokens)
-    readonly property color menuSurface: isDark ? activePalette.darkSurfaceHigh : activePalette.lightSurfaceLowest
+    readonly property color menuSurface: highContrast ? surfaceContainerHigh
+        : (isDark ? tones.surface_container_high : tones.surface_container_lowest)
     readonly property color hoverOverlay: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : Qt.rgba(0.0, 0.0, 0.0, 0.06)
     readonly property color activeOverlay: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.14) : Qt.rgba(0.0, 0.0, 0.0, 0.10)
     readonly property color menuItemHover: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.09) : Qt.rgba(0.0, 0.0, 0.0, 0.05)
@@ -2858,10 +2707,14 @@ Item {
     readonly property color syntaxString: readable(isDark ? tertiaryContainer : primary)
     readonly property color syntaxNumber: isDark ? secondaryContainerFg : primary
     readonly property color syntaxKeyword: accentText
-    readonly property color danger: isDark ? "#e8a191" : "#a33d2a"
-    readonly property color dangerContainer: isDark ? "#4d211a" : "#f5ded6"
-    readonly property color dangerFg: isDark ? "#690005" : "#ffffff"
-    readonly property color track: isDark ? activePalette.darkSurfaceHighest : activePalette.lightSurfaceHigh
+    readonly property color rawDanger: tones.error
+    readonly property color danger: highContrast ? contrasted(rawDanger, background) : rawDanger
+    readonly property color dangerContainer: contrastedFill(tones.error_container)
+    readonly property color dangerFg: highContrast
+        ? (contrast("#ffffff", danger) >= contrast("#000000", danger) ? "#ffffff" : "#000000")
+        : tones.on_error
+    readonly property color track: highContrast ? surfaceContainerHighest
+        : (isDark ? tones.surface_container_highest : tones.surface_container_high)
     readonly property color borderSubtle: outlineVariant
     readonly property color separator: outlineVariant
 
@@ -3325,6 +3178,8 @@ Item {
 
     Component.onCompleted: {
         loadSettings();
+        holdPalette();
+        checkPalette();
         pushShareColors();
     }
 
@@ -3332,6 +3187,10 @@ Item {
     onBackgroundOpacityChanged: writeSetting("backgroundOpacity", backgroundOpacity)
     onPanelOpacityChanged: writeSetting("panelOpacity", panelOpacity)
     onAccentNameChanged: {
+        if (loaded && heldPalette !== accentName && paletteExists(heldPalette))
+            writeSetting("previousAccentName", heldPalette);
+        if (paletteExists(accentName))
+            holdPalette();
         writeSetting("accentName", accentName);
         if (accentName === "wallpaper" && typeof core !== "undefined" && core)
             core.reload_wallpaper_colors();
@@ -3343,7 +3202,7 @@ Item {
     property Timer wallpaperPoll: Timer {
         interval: 10000
         repeat: true
-        running: theme.accentName === "wallpaper"
+        running: theme.shownPalette === "wallpaper"
         onTriggered: if (typeof core !== "undefined" && core) core.reload_wallpaper_colors()
     }
 

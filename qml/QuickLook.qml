@@ -136,6 +136,11 @@ LoafPopup {
     readonly property bool isEpub: info.kind === "epub"
     readonly property bool isDocument: info.kind === "document"
     readonly property bool isOffice: info.kind === "office"
+    readonly property bool isLoaf: info.kind === "loaf"
+    readonly property var loaf: info.loaf || ({})
+    readonly property bool isLoafPalette: isLoaf && loaf.kind === "theme"
+    readonly property bool isLoafKeybindings: isLoaf && loaf.kind === "keybindings"
+    readonly property var loafKeys: loaf.keys || []
     // Zoom for images, documents and text; 1 fits the window.
     property real zoom: 1
     readonly property bool zoomable: info.kind === "image" || hasThumb || isDocument || isOffice || isEpub || info.kind === "text"
@@ -297,6 +302,8 @@ LoafPopup {
 
     function mediaIcon() {
         if (isGif) return "gif";
+        if (isLoaf)
+            return loaf.kind === "keybindings" ? "keyboard" : "palette";
         return info.kind === "archive" ? "file-zip" : info.kind === "folder" ? "folder"
             : (info.kind === "image" ? "image"
             : (info.kind === "media" || info.kind === "video" ? (isAudio ? "music" : "video") : "file-text"));
@@ -621,8 +628,8 @@ LoafPopup {
             if (["docx", "docm", "dotx", "odt", "ott", "rtf"].includes(ext)) return "document";
             return "unknown";
         }
-        var kind = guessKind(path);
-        var needsSizeCalc = (kind === "audio" || kind === "document" || kind === "video" || kind === "gif" || kind === "slides" || kind === "sheet");
+        var kind = path.toLowerCase().endsWith(".loaf") ? "loaf" : guessKind(path);
+        var needsSizeCalc = (kind === "audio" || kind === "document" || kind === "video" || kind === "gif" || kind === "slides" || kind === "sheet" || kind === "loaf");
         if (needsSizeCalc) {
             if (kind === "audio") {
                 var aspectA = 1;
@@ -638,6 +645,9 @@ LoafPopup {
                     contentWA = (h - chromeHA) * aspectA;
                     w = Math.round(contentWA + paddingA);
                 }
+            } else if (kind === "loaf") {
+                w = Math.min(winW - 120, 820);
+                h = Math.min(winH - 120, 760);
             } else if (kind === "slides" || kind === "sheet") {
                 w = Math.min(winW - 120, 980);
                 h = Math.min(winH - 140, kind === "slides" ? Math.round((w - 20) * 9 / 16 + 80) : 640);
@@ -2462,9 +2472,41 @@ LoafPopup {
             }
         }
 
+        Item {
+            visible: quickLook.isLoaf
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            PaletteStudio {
+                anchors.fill: parent
+                anchors.margins: 12
+                visible: quickLook.isLoafPalette && quickLook.loaf.ok === true
+                palette: quickLook.loaf
+                dark: quickLook.loaf.dark || null
+                light: quickLook.loaf.light || null
+            }
+            KeyList {
+                anchors.fill: parent
+                anchors.margins: 12
+                visible: quickLook.isLoafKeybindings && quickLook.loaf.ok === true
+                keys: quickLook.loafKeys
+            }
+            Text {
+                anchors.centerIn: parent
+                width: parent.width - 48
+                visible: quickLook.isLoaf && quickLook.loaf.ok !== true
+                text: quickLook.loaf.error || qsTr("It is not a theme or keybinding file.")
+                color: theme.textMuted
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fs(13)
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+            }
+        }
+
         ColumnLayout {
             visible: quickLook.info.kind !== "image" && quickLook.info.kind !== "text"
-                && !quickLook.isArchive && !quickLook.isEpub && !quickLook.hasThumb && !quickLook.isPlayableMedia && !quickLook.isFolder && !quickLook.isDocument && !quickLook.isOffice
+                && !quickLook.isArchive && !quickLook.isEpub && !quickLook.hasThumb && !quickLook.isPlayableMedia && !quickLook.isFolder && !quickLook.isDocument && !quickLook.isOffice && !quickLook.isLoaf
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 8

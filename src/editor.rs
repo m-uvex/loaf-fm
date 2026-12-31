@@ -69,6 +69,7 @@ pub fn kind_for(path: &Path) -> &'static str {
         "epub" => return "epub",
         "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" | "ico" | "avif" => return "image",
         "ttf" | "otf" | "woff" | "woff2" | "ttc" => return "font",
+        "loaf" => return "loaf",
         _ => {}
     }
     if crate::office::supported(path) {
@@ -166,7 +167,7 @@ pub fn open(path: &Path) -> OpenedFile {
     if out.kind == "image" {
         out.writable_format = crate::native::ffi::image_writable(&path.to_string_lossy());
     }
-    if out.kind != "text" {
+    if out.kind != "text" && out.kind != "loaf" {
         out.ok = true;
         return out;
     }
@@ -421,6 +422,7 @@ mod tests {
         assert!(o.ok && o.binary && o.read_only);
         assert_eq!(kind_for(Path::new("x.PDF")), "pdf");
         assert_eq!(kind_for(Path::new("x.png")), "image");
+        assert_eq!(kind_for(Path::new("x.loaf")), "loaf");
         assert_eq!(language_for(Path::new("README.md")), "markdown");
     }
 }

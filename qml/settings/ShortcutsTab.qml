@@ -9,6 +9,41 @@ ColumnLayout {
     property string capturingId: ""
     property string pendingChord: ""
     property string captureError: ""
+    property string keybindingsError: ""
+    property var exportTarget: null
+    property var deleteTarget: null
+
+    readonly property var keybindingCatalog: {
+        try {
+            var parsed = JSON.parse(typeof core !== "undefined" && core ? core.keybinding_files_json : "{}");
+            return { files: parsed.files || [], errors: parsed.errors || [] };
+        } catch (e) {
+            return { files: [], errors: [] };
+        }
+    }
+
+    readonly property bool filesMatch: {
+        var q = (searchQuery || "").trim().toLowerCase();
+        if (q.length === 0) return true;
+        var hay = "keybinding keybindings file files preset profile apply export import save shortcut shortcuts";
+        var parts = q.split(/\s+/);
+        for (var i = 0; i < parts.length; ++i)
+            if (parts[i].length > 0 && hay.indexOf(parts[i]) === -1)
+                return false;
+        return true;
+    }
+
+    function applyKeybindings(file) {
+        root.cancelCapture();
+        theme.resetAllKeybindings();
+        var keys = file.keys || {};
+        for (var id in keys) {
+            if (typeof keys[id] === "string" && keys[id].length > 0)
+                theme.setShortcut(id, keys[id]);
+        }
+        if (typeof window !== "undefined" && window && window.toast)
+            window.toast("info", qsTr("Applied %1").arg(file.name));
+    }
 
     function cancelCapture() {
         chordTimer.stop();
@@ -202,6 +237,118 @@ ColumnLayout {
     }
 
     SettingCard {
+        visible: !searchQuery || searchQuery.trim().length === 0 || root.filesMatch
+        title: qsTr("Keybinding Files")
+        subtitle: qsTr("Load a saved .loaf keybinding file")
+        icon: "keyboard"
+
+        Repeater {
+            model: root.keybindingCatalog.files
+            delegate: ColumnLayout {
+                required property var modelData
+                required property int index
+                Layout.fillWidth: true
+                spacing: 0
+
+                SettingDivider { visible: index > 0 }
+
+                SettingRow {
+                    title: modelData.name
+                    subtitle: qsTr("%1 shortcuts · %2").arg(Object.keys(modelData.keys || {}).length).arg(modelData.id + ".loaf")
+
+                    RowLayout {
+                        spacing: 6
+
+                        LoafButton {
+                            text: qsTr("Apply")
+                            icon: "check"
+                            variant: "tonal"
+                            onClicked: root.applyKeybindings(modelData)
+                        }
+                        LoafButton {
+                            text: qsTr("Export")
+                            icon: "export"
+                            variant: "text"
+                            onClicked: {
+                                root.exportTarget = modelData;
+                                exportKeysPrompt.open();
+                            }
+                        }
+                        LoafButton {
+                            text: qsTr("Delete")
+                            icon: "trash"
+                            variant: "danger"
+                            onClicked: {
+                                root.deleteTarget = modelData;
+                                confirmDeleteKeys.open();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Text {
+            visible: root.keybindingCatalog.files.length === 0 && root.keybindingCatalog.errors.length === 0
+            Layout.fillWidth: true
+            Layout.topMargin: 4
+            Layout.bottomMargin: 4
+            text: qsTr("No saved keybinding files yet.")
+            color: theme.textMuted
+            font.family: theme.fontFamily
+            font.pixelSize: theme.fs(12)
+        }
+
+        Repeater {
+            model: root.keybindingCatalog.errors
+            delegate: Text {
+                required property var modelData
+                Layout.fillWidth: true
+                text: modelData.line > 0
+                    ? qsTr("%1, line %2: %3").arg(modelData.file.split("/").pop()).arg(modelData.line).arg(modelData.message)
+                    : qsTr("%1: %2").arg(modelData.file.split("/").pop()).arg(modelData.message)
+                color: theme.danger
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fs(12)
+                wrapMode: Text.Wrap
+            }
+        }
+
+        SettingDivider { Layout.topMargin: 8 }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: 4
+            spacing: 8
+
+            LoafButton {
+                text: qsTr("Save current")
+                icon: "floppy-disk"
+                variant: "tonal"
+                onClicked: saveKeysPrompt.open()
+            }
+            LoafButton {
+                text: qsTr("Import")
+                icon: "download-simple"
+                variant: "outlined"
+                onClicked: importKeysPrompt.open()
+            }
+            Item { Layout.fillWidth: true }
+        }
+
+        Text {
+            visible: root.keybindingsError.length > 0
+            Layout.fillWidth: true
+            Layout.topMargin: 4
+            text: root.keybindingsError
+            color: theme.danger
+            font.family: theme.fontFamily
+            font.pixelSize: theme.fs(12)
+            wrapMode: Text.Wrap
+        }
+    }
+
+    SettingCard {
         visible: !searchQuery || searchQuery.trim().length === 0 || root.matchCount > 0
         title: qsTr("Keyboard Shortcuts")
         subtitle: qsTr("Click any shortcut to record a new key combination (Esc to cancel, Backspace to reset)")
@@ -322,6 +469,95 @@ ColumnLayout {
                                 onClicked: theme.resetShortcut(modelData.id)
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    LoafTextPrompt {
+        id: saveKeysPrompt
+        title: qsTr("Save current keybindings")
+        label: qsTr("Name")
+        initialText: qsTr("My shortcuts")
+        selectBasename: true
+        confirmText: qsTr("Save")
+        onAccepted: function(text) {
+            var keys = Object.assign({}, theme.defaultKeybindings);
+            var overrides = theme.keybindings || {};
+            for (var id in overrides) {
+                if (typeof overrides[id] === "string" && overrides[id].length > 0)
+                    keys[id] = overrides[id];
+            }
+            var reply = JSON.parse(core.keybindings_save("", JSON.stringify({
+                name: text.trim(), keys: keys
+            })));
+            root.keybindingsError = reply.error !== undefined ? reply.error : "";
+            if (reply.error === undefined && typeof window !== "undefined" && window && window.toast)
+                window.toast("info", qsTr("Keybindings saved as %1").arg(reply.value));
+        }
+    }
+
+    LoafTextPrompt {
+        id: importKeysPrompt
+        title: qsTr("Import keybindings")
+        label: qsTr("Path of a .loaf file")
+        initialText: "~/"
+        selectBasename: true
+        confirmText: qsTr("Import")
+        onAccepted: function(text) {
+            var reply = JSON.parse(core.keybindings_import(text.trim()));
+            root.keybindingsError = reply.error !== undefined ? reply.error : "";
+            if (reply.error === undefined && typeof window !== "undefined" && window && window.toast)
+                window.toast("info", qsTr("Keybindings imported"));
+        }
+    }
+
+    LoafTextPrompt {
+        id: exportKeysPrompt
+        title: qsTr("Export keybindings")
+        label: qsTr("Save the file as")
+        initialText: root.exportTarget ? "~/" + root.exportTarget.id + ".loaf" : "~/"
+        selectBasename: true
+        confirmText: qsTr("Export")
+        onAccepted: function(text) {
+            if (!root.exportTarget)
+                return;
+            var reply = JSON.parse(core.keybindings_export(root.exportTarget.id, text.trim()));
+            root.keybindingsError = reply.error !== undefined ? reply.error : "";
+            if (reply.error === undefined && typeof window !== "undefined" && window && window.toast)
+                window.toast("info", qsTr("Keybindings saved to %1").arg(reply.value));
+        }
+    }
+
+    LoafDialog {
+        id: confirmDeleteKeys
+        title: qsTr("Delete keybinding file?")
+
+        Text {
+            Layout.fillWidth: true
+            text: qsTr("The file for “%1” will be removed.").arg(root.deleteTarget ? root.deleteTarget.name : "")
+            color: theme.textMain
+            font.family: theme.fontFamily
+            font.pixelSize: theme.fs(13)
+            wrapMode: Text.Wrap
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            Item { Layout.fillWidth: true }
+            LoafButton {
+                text: qsTr("Cancel")
+                onClicked: confirmDeleteKeys.close()
+            }
+            LoafButton {
+                text: qsTr("Remove")
+                variant: "danger"
+                onClicked: {
+                    confirmDeleteKeys.close();
+                    if (root.deleteTarget) {
+                        var reply = JSON.parse(core.keybindings_delete(root.deleteTarget.id));
+                        root.keybindingsError = reply.error !== undefined ? reply.error : "";
                     }
                 }
             }

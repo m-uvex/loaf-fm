@@ -114,7 +114,7 @@ pub fn read_system_hostname() -> String {
     "PC".to_string()
 }
 
-fn parse_hex(s: &str) -> Option<(u8, u8, u8)> {
+pub(crate) fn parse_hex(s: &str) -> Option<(u8, u8, u8)> {
     let s = s.trim().trim_start_matches('#');
     if s.len() == 3 {
         let r = u8::from_str_radix(&s[0..1], 16).ok()? * 17;
@@ -131,11 +131,11 @@ fn parse_hex(s: &str) -> Option<(u8, u8, u8)> {
     }
 }
 
-fn to_hex((r, g, b): (u8, u8, u8)) -> String {
+pub(crate) fn to_hex((r, g, b): (u8, u8, u8)) -> String {
     format!("#{:02x}{:02x}{:02x}", r, g, b)
 }
 
-fn rgb_to_hsl((r, g, b): (u8, u8, u8)) -> (f32, f32, f32) {
+pub(crate) fn rgb_to_hsl((r, g, b): (u8, u8, u8)) -> (f32, f32, f32) {
     let rf = (r as f32) / 255.0;
     let gf = (g as f32) / 255.0;
     let bf = (b as f32) / 255.0;
@@ -181,7 +181,7 @@ fn hue_to_rgb(p: f32, q: f32, mut t: f32) -> f32 {
     p
 }
 
-fn hsl_to_rgb((h, s, l): (f32, f32, f32)) -> (u8, u8, u8) {
+pub(crate) fn hsl_to_rgb((h, s, l): (f32, f32, f32)) -> (u8, u8, u8) {
     let l_clamped = l.clamp(0.0, 1.0);
     if s <= 1e-4 {
         let val = (l_clamped * 255.0).round() as u8;
@@ -213,7 +213,7 @@ fn relative_lum(rgb: (u8, u8, u8)) -> f32 {
     0.2126 * channel_lum(rgb.0) + 0.7152 * channel_lum(rgb.1) + 0.0722 * channel_lum(rgb.2)
 }
 
-fn contrast_ratio(c1: (u8, u8, u8), c2: (u8, u8, u8)) -> f32 {
+pub(crate) fn contrast_ratio(c1: (u8, u8, u8), c2: (u8, u8, u8)) -> f32 {
     let l1 = relative_lum(c1);
     let l2 = relative_lum(c2);
     let (bright, dark) = if l1 > l2 { (l1, l2) } else { (l2, l1) };

@@ -1250,6 +1250,21 @@
         <source>Show internal drives</source>
         <translation type="vanished">Show internal drives</translation>
     </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="45"/>
+        <source>Everforest</source>
+        <translation>Everforest</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="46"/>
+        <source>Breeze</source>
+        <translation>Breeze</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/AppearanceTab.qml" line="185"/>
+        <source>%1 has no colours for this mode, showing the wallpaper palette</source>
+        <translation>%1 has no colours for this mode, showing the wallpaper palette</translation>
+    </message>
 </context>
 <context>
     <name>ArrangeList</name>
@@ -14140,6 +14155,344 @@
     <message>
         <source>Reset to Default</source>
         <translation type="vanished">Reset to Default</translation>
+    </message>
+    <message>
+        <location filename="../qml/main.qml" line="2634"/>
+        <source>The palette “%1” is not available, so Loaf switched to another</source>
+        <translation>The palette “%1” is not available, so Loaf switched to another</translation>
+    </message>
+</context>
+<context>
+    <name>PaletteEditorDialog</name>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="11"/>
+        <source>Edit palette</source>
+        <translation>Edit palette</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="11"/>
+        <source>New palette</source>
+        <translation>New palette</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="33"/>
+        <source>Background</source>
+        <translation>Background</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="34"/>
+        <source>Surface, lowest</source>
+        <translation>Surface, lowest</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="35"/>
+        <source>Surface, low</source>
+        <translation>Surface, low</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="36"/>
+        <source>Surface</source>
+        <translation>Surface</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="37"/>
+        <source>Surface, high</source>
+        <translation>Surface, high</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="38"/>
+        <source>Surface, highest</source>
+        <translation>Surface, highest</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="39"/>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="274"/>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="341"/>
+        <source>Accent</source>
+        <translation>Accent</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="40"/>
+        <source>Text on accent</source>
+        <translation>Text on accent</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="41"/>
+        <source>Accent container</source>
+        <translation>Accent container</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="42"/>
+        <source>Text on accent container</source>
+        <translation>Text on accent container</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="43"/>
+        <source>Secondary container</source>
+        <translation>Secondary container</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="44"/>
+        <source>Text on secondary container</source>
+        <translation>Text on secondary container</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="45"/>
+        <source>Tertiary container</source>
+        <translation>Tertiary container</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="46"/>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="47"/>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="250"/>
+        <source>Muted text</source>
+        <translation>Muted text</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="48"/>
+        <source>Outline</source>
+        <translation>Outline</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="49"/>
+        <source>Faint outline</source>
+        <translation>Faint outline</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="50"/>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="276"/>
+        <source>Error</source>
+        <translation>Error</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="51"/>
+        <source>Text on error</source>
+        <translation>Text on error</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="52"/>
+        <source>Error container</source>
+        <translation>Error container</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="53"/>
+        <source>Text on error container</source>
+        <translation>Text on error container</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="127"/>
+        <source>Automatic</source>
+        <translation>Automatic</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="203"/>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="264"/>
+        <source>Palette name</source>
+        <translation>Palette name</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="235"/>
+        <source>Home</source>
+        <translation>Home</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="243"/>
+        <source>Documents</source>
+        <translation>Documents</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="275"/>
+        <source>Selected</source>
+        <translation>Selected</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="305"/>
+        <source>Search</source>
+        <translation>Search</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="319"/>
+        <source>Simple</source>
+        <translation>Simple</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="320"/>
+        <source>Advanced</source>
+        <translation>Advanced</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="327"/>
+        <source>Dark</source>
+        <translation>Dark</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="328"/>
+        <source>Light</source>
+        <translation>Light</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="348"/>
+        <source>Background tone</source>
+        <translation>Background tone</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="353"/>
+        <source>Second accent</source>
+        <translation>Second accent</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="363"/>
+        <source>Material</source>
+        <translation>Material</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="364"/>
+        <source>Tinted</source>
+        <translation>Tinted</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="365"/>
+        <source>Muted</source>
+        <translation>Muted</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="366"/>
+        <source>Neutral</source>
+        <translation>Neutral</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="375"/>
+        <source>This palette has no colours for this mode. Picking one adds it.</source>
+        <translation>This palette has no colours for this mode. Picking one adds it.</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="417"/>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteEditorDialog.qml" line="421"/>
+        <source>Save</source>
+        <translation>Save</translation>
+    </message>
+</context>
+<context>
+    <name>PaletteFiles</name>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="35"/>
+        <source>New palette</source>
+        <translation>New palette</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="41"/>
+        <location filename="../qml/settings/PaletteFiles.qml" line="121"/>
+        <source>Import</source>
+        <translation>Import</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="48"/>
+        <source>Edit</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="48"/>
+        <source>Customize</source>
+        <translation>Customize</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="55"/>
+        <source>Duplicate</source>
+        <translation>Duplicate</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="58"/>
+        <source>%1 copy</source>
+        <translation>%1 copy</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="62"/>
+        <location filename="../qml/settings/PaletteFiles.qml" line="135"/>
+        <source>Export</source>
+        <translation>Export</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="68"/>
+        <source>Show files</source>
+        <translation>Show files</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="75"/>
+        <source>Reset to default</source>
+        <translation>Reset to default</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="75"/>
+        <source>Delete</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="98"/>
+        <source>%1, line %2: %3</source>
+        <translation>%1, line %2: %3</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="99"/>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="117"/>
+        <source>Import palette</source>
+        <translation>Import palette</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="118"/>
+        <source>Path of a .loaf file</source>
+        <translation>Path of a .loaf file</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="131"/>
+        <source>Export palette</source>
+        <translation>Export palette</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="132"/>
+        <source>Save the file as</source>
+        <translation>Save the file as</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="139"/>
+        <source>Palette saved to %1</source>
+        <translation>Palette saved to %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="145"/>
+        <source>Reset to default?</source>
+        <translation>Reset to default?</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="145"/>
+        <source>Delete palette?</source>
+        <translation>Delete palette?</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="149"/>
+        <source>The file for “%1” will be removed.</source>
+        <translation>The file for “%1” will be removed.</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="160"/>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PaletteFiles.qml" line="164"/>
+        <source>Remove</source>
+        <translation>Remove</translation>
     </message>
 </context>
 </TS>
