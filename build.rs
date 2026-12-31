@@ -231,6 +231,7 @@ fn main() {
             .qml_file("qml/components/ArrangeList.qml")
             .qml_file("qml/components/MenuCatalog.qml")
             .qml_file("qml/components/LoafDialog.qml")
+            .qml_file("qml/components/LazyOverlayLoader.qml")
             .qml_file("qml/components/ArchiveDirectoryTree.qml")
             .qml_file("qml/components/LoafColorPicker.qml")
             .qml_file("qml/components/GestureRecognizer.qml")

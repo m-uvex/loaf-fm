@@ -690,8 +690,13 @@ ApplicationWindow {
         if (quickLook && quickLook.visible)
             quickLook.close();
     }
-    // Opens a lazily loaded dialog or menu: creates it on first use, then calls fn(args).
+    // Opens a lazily loaded dialog or menu: creates it on first use, cancels
+    // any pending unload timer, then calls fn(args).
     function openLazy(loader, fn, args) {
+        if (typeof loader.openWith === "function") {
+            loader.openWith(fn, args);
+            return;
+        }
         loader.active = true;
         var it = loader.item;
         if (it) it[fn].apply(it, args);
@@ -719,11 +724,10 @@ ApplicationWindow {
         openLazy(rmbDropMenuLoader, "showAt", [px, py, paths, dest, supported]);
     }
     function openPropsDialog(paths, initialAnalysis) {
-        propsDialogLoader.active = true;
-        propsDialogLoader.item.showFor(paths, !!initialAnalysis);
+        openLazy(propsDialogLoader, "showFor", [paths, !!initialAnalysis]);
     }
-    function openBatchRename(items) { batchRenameLoader.active = true; batchRenameLoader.item.showFor(items); }
-    function openConflictDialog(conflicts, paths, dest, mode, fromCut) { conflictDialogLoader.active = true; conflictDialogLoader.item.showFor(conflicts, paths, dest, mode, fromCut); }
+    function openBatchRename(items) { openLazy(batchRenameLoader, "showFor", [items]); }
+    function openConflictDialog(conflicts, paths, dest, mode, fromCut) { openLazy(conflictDialogLoader, "showFor", [conflicts, paths, dest, mode, fromCut]); }
 
     readonly property bool isAuxView: activeView === "settings" || activeView === "pc" || activeView === "device" || activeView === "file"
     readonly property bool anyModalOpen: paneTools.dialogOpen || !!(inputModalLoader.item && inputModalLoader.item.visible)
@@ -916,8 +920,7 @@ ApplicationWindow {
                 window.visible = true;
             window.raise();
             window.requestActivate();
-            shareDialogLoader.active = true;
-            shareDialogLoader.item.showShare(shareId);
+            window.openLazy(shareDialogLoader, "showShare", [shareId]);
         }
         function onPickerRequested(handle, spec) { window.openPicker(handle, spec); }
         function onPickerDismissed(handle) { window.closePicker(handle); }
@@ -1764,8 +1767,7 @@ ApplicationWindow {
     // Save / Don't Save / Cancel for one or more editors. done(true) means
     // go ahead (saved or discarded), done(false) means stay.
     function askUnsaved(views, done) {
-        unsavedDialogLoader.active = true;
-        unsavedDialogLoader.item.ask(views, done);
+        openLazy(unsavedDialogLoader, "ask", [views, done]);
     }
 
     function closeTab(i) {
@@ -2589,8 +2591,7 @@ ApplicationWindow {
             engine.set_path(path);
         }
         onShare_link_ready: function(shareId, url) {
-            shareDialogLoader.active = true;
-            shareDialogLoader.item.showReady(shareId);
+            window.openLazy(shareDialogLoader, "showReady", [shareId]);
         }
         onShare_links_changed: function(shareId) {
             if (shareDialogLoader.item && shareDialogLoader.item.visible)
@@ -4944,8 +4945,7 @@ ApplicationWindow {
                     itemKey: "flash",
                     icon: "usb",
                     action: function() {
-                        flashImageDialogLoader.active = true;
-                        flashImageDialogLoader.item.showFor(item.path);
+                        window.openLazy(flashImageDialogLoader, "showFor", [item.path]);
                     }
                 });
             }
@@ -5003,8 +5003,7 @@ ApplicationWindow {
                             window.toast("info", qsTr("Installing Cloudflare Tunnel agent..."));
                             core.install_cloudflared();
                         }
-                        shareDialogLoader.active = true;
-                        shareDialogLoader.item.showLoading();
+                        window.openLazy(shareDialogLoader, "showLoading", []);
                         core.start_share(JSON.stringify(paths));
                     }
                 });
@@ -5830,33 +5829,21 @@ ApplicationWindow {
     }
     // Rarely used dialogs: unloaded again a moment after they close so their
     // item trees (and bindings) don't stay alive for the rest of the session.
-    Loader {
+    LazyOverlayLoader {
         id: propsDialogLoader
-        active: false
         sourceComponent: PropertiesDialog {}
-        Connections { target: propsDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { propsUnload.restart(); } }
-        Timer { id: propsUnload; interval: 1500; onTriggered: if (propsDialogLoader.item && !propsDialogLoader.item.visible) propsDialogLoader.active = false }
     }
-    Loader {
+    LazyOverlayLoader {
         id: flashImageDialogLoader
-        active: false
         sourceComponent: FlashImageDialog {}
-        Connections { target: flashImageDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { flashImageDialogUnload.restart(); } }
-        Timer { id: flashImageDialogUnload; interval: 1500; onTriggered: if (flashImageDialogLoader.item && !flashImageDialogLoader.item.visible) flashImageDialogLoader.active = false }
     }
-    Loader {
+    LazyOverlayLoader {
         id: batchRenameLoader
-        active: false
         sourceComponent: BatchRenameDialog {}
-        Connections { target: batchRenameLoader.item; ignoreUnknownSignals: true; function onClosed() { batchUnload.restart(); } }
-        Timer { id: batchUnload; interval: 1500; onTriggered: if (batchRenameLoader.item && !batchRenameLoader.item.visible) batchRenameLoader.active = false }
     }
-    Loader {
+    LazyOverlayLoader {
         id: cloudAccountsLoader
-        active: false
         sourceComponent: CloudAccountsDialog {}
-        Connections { target: cloudAccountsLoader.item; ignoreUnknownSignals: true; function onClosed() { cloudAccountsUnload.restart(); } }
-        Timer { id: cloudAccountsUnload; interval: 1500; onTriggered: if (cloudAccountsLoader.item && !cloudAccountsLoader.item.visible) cloudAccountsLoader.active = false }
         Connections {
             target: cloudAccountsLoader.item
             ignoreUnknownSignals: true
@@ -5871,12 +5858,9 @@ ApplicationWindow {
             }
         }
     }
-    Loader {
+    LazyOverlayLoader {
         id: localSendDialogLoader
-        active: false
         sourceComponent: LocalSendDialog {}
-        Connections { target: localSendDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { localSendUnload.restart(); } }
-        Timer { id: localSendUnload; interval: 1500; onTriggered: if (localSendDialogLoader.item && !localSendDialogLoader.item.visible) localSendDialogLoader.active = false }
         // A receiver asked for a PIN after the dialog closed: bring it back.
         Connections {
             target: core
@@ -5885,24 +5869,17 @@ ApplicationWindow {
             }
         }
     }
-    Loader {
+    LazyOverlayLoader {
         id: syncthingDialogLoader
-        active: false
         sourceComponent: SyncthingDialog {}
-        Connections { target: syncthingDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { syncthingUnload.restart(); } }
-        Timer { id: syncthingUnload; interval: 1500; onTriggered: if (syncthingDialogLoader.item && !syncthingDialogLoader.item.visible) syncthingDialogLoader.active = false }
     }
-    Loader {
+    LazyOverlayLoader {
         id: shareDialogLoader
-        active: false
         sourceComponent: ShareLinkDialog {}
     }
-    Loader {
+    LazyOverlayLoader {
         id: conflictDialogLoader
-        active: false
         sourceComponent: ConflictDialog {}
-        Connections { target: conflictDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { conflictUnload.restart(); } }
-        Timer { id: conflictUnload; interval: 1500; onTriggered: if (conflictDialogLoader.item && !conflictDialogLoader.item.visible) conflictDialogLoader.active = false }
     }
     Loader {
         id: extractDialogLoader
@@ -5918,30 +5895,23 @@ ApplicationWindow {
         Connections { target: compressDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { compressDialogUnload.restart(); } }
         Timer { id: compressDialogUnload; interval: 1500; onTriggered: if (compressDialogLoader.item && !compressDialogLoader.item.visible) compressDialogLoader.active = false }
     }
-    Loader {
+    LazyOverlayLoader {
         id: updateNotesLoader
-        active: false
         sourceComponent: UpdateNotesDialog {}
-        Connections { target: updateNotesLoader.item; ignoreUnknownSignals: true; function onClosed() { updateNotesUnload.restart(); } }
-        Timer { id: updateNotesUnload; interval: 1500; onTriggered: if (updateNotesLoader.item && !updateNotesLoader.item.visible) updateNotesLoader.active = false }
     }
-    Loader {
+    LazyOverlayLoader {
         id: updateAvailableLoader
-        active: false
         sourceComponent: UpdateAvailableDialog {}
         Connections {
             target: updateAvailableLoader.item
             ignoreUnknownSignals: true
             function onIgnoreRequested(version) { core.set_setting("ignoredUpdateVersion", version); }
             function onLaterRequested(version) { window.deferredUpdateVersion = version; }
-            function onClosed() { updateAvailableUnload.restart(); }
         }
-        Timer { id: updateAvailableUnload; interval: 1500; onTriggered: if (updateAvailableLoader.item && !updateAvailableLoader.item.visible) updateAvailableLoader.active = false }
     }
 
-    Loader {
+    LazyOverlayLoader {
         id: inputModalLoader
-        active: false
         sourceComponent: Component {
     LoafTextPrompt {
         id: inputModal
@@ -5981,22 +5951,18 @@ ApplicationWindow {
         }
     }
         }
-        Connections { target: inputModalLoader.item; ignoreUnknownSignals: true; function onClosed() { inputModalUnload.restart(); } }
-        Timer { id: inputModalUnload; interval: 1500; onTriggered: if (inputModalLoader.item && !inputModalLoader.item.visible) inputModalLoader.active = false }
     }
 
-    Loader {
+    LazyOverlayLoader {
         id: openWithDialogLoader
-        active: false
         sourceComponent: Component {
             OpenWithDialog {
                 onCustomCommand: function(path) { window.openLazy(commandModalLoader, "showFor", [path]); }
             }
         }
     }
-    Loader {
+    LazyOverlayLoader {
         id: commandModalLoader
-        active: false
         sourceComponent: Component {
     LoafTextPrompt {
         id: commandModal
@@ -6020,13 +5986,10 @@ ApplicationWindow {
         }
     }
         }
-        Connections { target: commandModalLoader.item; ignoreUnknownSignals: true; function onClosed() { commandModalUnload.restart(); } }
-        Timer { id: commandModalUnload; interval: 1500; onTriggered: if (commandModalLoader.item && !commandModalLoader.item.visible) commandModalLoader.active = false }
     }
 
-    Loader {
+    LazyOverlayLoader {
         id: cloneModalLoader
-        active: false
         sourceComponent: Component {
     LoafTextPrompt {
         property string dest: ""
@@ -6045,13 +6008,10 @@ ApplicationWindow {
         }
     }
         }
-        Connections { target: cloneModalLoader.item; ignoreUnknownSignals: true; function onClosed() { cloneModalUnload.restart(); } }
-        Timer { id: cloneModalUnload; interval: 1500; onTriggered: if (cloneModalLoader.item && !cloneModalLoader.item.visible) cloneModalLoader.active = false }
     }
 
-    Loader {
+    LazyOverlayLoader {
         id: patternModalLoader
-        active: false
         sourceComponent: Component {
     LoafTextPrompt {
         id: patternModal
@@ -6066,12 +6026,9 @@ ApplicationWindow {
         }
     }
         }
-        Connections { target: patternModalLoader.item; ignoreUnknownSignals: true; function onClosed() { patternModalUnload.restart(); } }
-        Timer { id: patternModalUnload; interval: 1500; onTriggered: if (patternModalLoader.item && !patternModalLoader.item.visible) patternModalLoader.active = false }
     }
-    Loader {
+    LazyOverlayLoader {
         id: passwordModalLoader
-        active: false
         sourceComponent: Component {
     LoafDialog {
         id: passwordModal
@@ -6184,12 +6141,9 @@ ApplicationWindow {
         }
     }
         }
-        Connections { target: passwordModalLoader.item; ignoreUnknownSignals: true; function onClosed() { passwordModalUnload.restart(); } }
-        Timer { id: passwordModalUnload; interval: 1500; onTriggered: if (passwordModalLoader.item && !passwordModalLoader.item.visible) passwordModalLoader.active = false }
     }
-    Loader {
+    LazyOverlayLoader {
         id: networkDialogLoader
-        active: false
         sourceComponent: Component {
     LoafDialog {
         id: networkDialog
@@ -6433,12 +6387,10 @@ ApplicationWindow {
         }
     }
         }
-        Connections { target: networkDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { networkDialogUnload.restart(); } }
-        Timer { id: networkDialogUnload; interval: 1500; onTriggered: if (networkDialogLoader.item && !networkDialogLoader.item.visible) networkDialogLoader.active = false }
     }
-    Loader {
+    LazyOverlayLoader {
         id: confirmDialogLoader
-        active: false
+        canUnload: !item || item.queue.length === 0
         sourceComponent: Component {
     LoafDialog {
         id: confirmDialog
@@ -6493,12 +6445,9 @@ ApplicationWindow {
         }
     }
         }
-        Connections { target: confirmDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { confirmDialogUnload.restart(); } }
-        Timer { id: confirmDialogUnload; interval: 1500; onTriggered: if (confirmDialogLoader.item && !confirmDialogLoader.item.visible && confirmDialogLoader.item.queue.length === 0) confirmDialogLoader.active = false }
     }
-    Loader {
+    LazyOverlayLoader {
         id: placeEditLoader
-        active: false
         sourceComponent: Component {
     LoafDialog {
         id: placeEdit
@@ -6537,12 +6486,9 @@ ApplicationWindow {
         }
     }
         }
-        Connections { target: placeEditLoader.item; ignoreUnknownSignals: true; function onClosed() { placeEditUnload.restart(); } }
-        Timer { id: placeEditUnload; interval: 1500; onTriggered: if (placeEditLoader.item && !placeEditLoader.item.visible) placeEditLoader.active = false }
     }
-    Loader {
+    LazyOverlayLoader {
         id: customizePlacesLoader
-        active: false
         sourceComponent: Component {
     LoafDialog {
         id: customizePlaces
@@ -6566,13 +6512,10 @@ ApplicationWindow {
     }
 
         }
-        Connections { target: customizePlacesLoader.item; ignoreUnknownSignals: true; function onClosed() { customizePlacesUnload.restart(); } }
-        Timer { id: customizePlacesUnload; interval: 1500; onTriggered: if (customizePlacesLoader.item && !customizePlacesLoader.item.visible) customizePlacesLoader.active = false }
     }
 
-    Loader {
+    LazyOverlayLoader {
         id: newCustomTabPromptLoader
-        active: false
         sourceComponent: Component {
             LoafTextPrompt {
                 id: newCustomTabPrompt
@@ -6586,13 +6529,10 @@ ApplicationWindow {
                 }
             }
         }
-        Connections { target: newCustomTabPromptLoader.item; ignoreUnknownSignals: true; function onClosed() { newCustomTabPromptUnload.restart(); } }
-        Timer { id: newCustomTabPromptUnload; interval: 1500; onTriggered: if (newCustomTabPromptLoader.item && !newCustomTabPromptLoader.item.visible) newCustomTabPromptLoader.active = false }
     }
 
-    Loader {
+    LazyOverlayLoader {
         id: renameCustomTabPromptLoader
-        active: false
         sourceComponent: Component {
             LoafTextPrompt {
                 id: renameCustomTabPrompt
@@ -6609,13 +6549,10 @@ ApplicationWindow {
                 }
             }
         }
-        Connections { target: renameCustomTabPromptLoader.item; ignoreUnknownSignals: true; function onClosed() { renameCustomTabPromptUnload.restart(); } }
-        Timer { id: renameCustomTabPromptUnload; interval: 1500; onTriggered: if (renameCustomTabPromptLoader.item && !renameCustomTabPromptLoader.item.visible) renameCustomTabPromptLoader.active = false }
     }
 
-    Loader {
+    LazyOverlayLoader {
         id: addFolderToTabPromptLoader
-        active: false
         sourceComponent: Component {
             LoafTextPrompt {
                 id: addFolderToTabPrompt
@@ -6634,13 +6571,10 @@ ApplicationWindow {
                 }
             }
         }
-        Connections { target: addFolderToTabPromptLoader.item; ignoreUnknownSignals: true; function onClosed() { addFolderToTabPromptUnload.restart(); } }
-        Timer { id: addFolderToTabPromptUnload; interval: 1500; onTriggered: if (addFolderToTabPromptLoader.item && !addFolderToTabPromptLoader.item.visible) addFolderToTabPromptLoader.active = false }
     }
 
-    Loader {
+    LazyOverlayLoader {
         id: addPlacePromptLoader
-        active: false
         sourceComponent: Component {
     LoafTextPrompt {
         id: addPlacePrompt
@@ -6657,12 +6591,9 @@ ApplicationWindow {
         }
     }
         }
-        Connections { target: addPlacePromptLoader.item; ignoreUnknownSignals: true; function onClosed() { addPlacePromptUnload.restart(); } }
-        Timer { id: addPlacePromptUnload; interval: 1500; onTriggered: if (addPlacePromptLoader.item && !addPlacePromptLoader.item.visible) addPlacePromptLoader.active = false }
     }
-    Loader {
+    LazyOverlayLoader {
         id: unsavedDialogLoader
-        active: false
         sourceComponent: UnsavedChangesDialog {}
     }
 
