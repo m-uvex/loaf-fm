@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QDBusAbstractAdaptor>
+#include <QFont>
 #include <QObject>
 #include <QColor>
 #include <QQuickItem>
@@ -123,6 +124,8 @@ public:
     Q_INVOKABLE void setApplicationFont(const QString &family, int weight = 400);
     Q_INVOKABLE QStringList systemFontFamilies() const;
     Q_INVOKABLE QStringList monospaceFontFamilies() const;
+    Q_INVOKABLE QString elideFileName(const QString &name, const QFont &font, qreal maxWidth,
+                                      int maxLines = 1, bool isDir = false) const;
     Q_INVOKABLE void computeChecksums(const QString &path);
     // Image tab: applies markup, crop and rotation. Returns an error or "".
     Q_INVOKABLE QString saveImage(const QString &src, const QString &dest, const QString &spec) const;
