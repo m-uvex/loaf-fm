@@ -140,13 +140,11 @@ Item {
         root.opacity = 1.0;
     }
 
-    Rectangle {
+    LoafSegmentBg {
         id: itemBg
         anchors.fill: parent
-        topLeftRadius: theme.scaledRadius(root.firstInGroup ? 12 : 4)
-        topRightRadius: topLeftRadius
-        bottomLeftRadius: theme.scaledRadius(root.lastInGroup ? 12 : 4)
-        bottomRightRadius: bottomLeftRadius
+        topRadius: theme.scaledRadius(root.firstInGroup ? 12 : 4)
+        bottomRadius: theme.scaledRadius(root.lastInGroup ? 12 : 4)
         color: (itemMouse.containsMouse || root.highlighted)
             ? (root.danger ? theme.dangerContainer : theme.menuItemHover)
             : "transparent"

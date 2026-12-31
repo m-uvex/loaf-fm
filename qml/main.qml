@@ -2749,20 +2749,22 @@ ApplicationWindow {
         GridLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            Layout.topMargin: 14
-            Layout.leftMargin: 20
-            Layout.rightMargin: 20
-            columnSpacing: window.width < 760 ? 8 : 10
+            id: topBar
+            Layout.topMargin: 12
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            columnSpacing: 2
             rows: 1
 
-            Rectangle {
+            LoafJoinedRect {
                 Layout.row: 0
                 Layout.column: 0
                 id: adminBadge
+                leftEnd: x < 1
+                rightEnd: x + width > topBar.width - 1
                 visible: nativeBridge.isAdmin
                 Layout.preferredWidth: adminRow.implicitWidth + 24
-                Layout.preferredHeight: 42
-                radius: theme.pillRadius(width, height)
+                Layout.preferredHeight: 52
                 color: theme.dangerContainer
                 RowLayout {
                     id: adminRow
@@ -2774,8 +2776,10 @@ ApplicationWindow {
             }
             Repeater {
                 model: window.topBarLayout.pills
-                delegate: Rectangle {
+                delegate: LoafJoinedRect {
                     id: pill
+                    leftEnd: x < 1
+                    rightEnd: x + width > topBar.width - 1
                     required property var modelData
                     readonly property bool canBack: engine.can_go_back || window.isAuxView || window.searchActive
                     readonly property bool canForward: engine.can_go_forward && !window.isAuxView
@@ -2788,15 +2792,10 @@ ApplicationWindow {
                     Layout.row: 0
                     Layout.column: modelData.column
                     visible: actionCount > 0
-                    Layout.preferredHeight: 42
-                    Layout.preferredWidth: actionCount === 1 ? 44 : (36 * actionCount + 10)
+                    Layout.preferredHeight: 52
+                    Layout.preferredWidth: actionCount === 1 ? 52 : (42 * actionCount + 10)
                     Layout.minimumWidth: Layout.preferredWidth
-                    radius: theme.pillRadius(width, height)
                     color: theme.backdropSurface(theme.surfaceContainer)
-                    // Ruleset: every floating pill carries a 1px outlineVariant
-                    // border at rest; focus/active upgrades to 2px primary.
-                    border.width: 1
-                    border.color: theme.outlineAlpha(theme.outlineVariant)
                     opacity: (modelData.buttons.join() !== "nav" || canBack || canForward) ? 1.0 : 0.45
                     Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
 
@@ -2846,18 +2845,19 @@ ApplicationWindow {
                 Layout.column: window.topBarLayout.columns.pathBar
                 Layout.fillWidth: true
             }
-            Rectangle {
+            LoafJoinedRect {
                 id: pathBar
+                leftEnd: x < 1
+                rightEnd: x + width > topBar.width - 1
                 visible: window.pathBarShown
                 Layout.row: 0
                 Layout.column: window.topBarLayout.columns.pathBar
                 Layout.fillWidth: true
                 Layout.minimumWidth: 140
-                Layout.preferredHeight: 42
-                radius: theme.pillRadius(width, height)
+                Layout.preferredHeight: 52
                 color: theme.backdropSurface(window.isEditingPath ? theme.surfaceContainerHighest : theme.surfaceContainer)
-                border.width: window.isEditingPath ? 2 : 1
-                border.color: window.isEditingPath ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
+                border.width: window.isEditingPath ? 2 : 0
+                border.color: theme.primary
                 Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                 Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
                 clip: true
@@ -2903,7 +2903,7 @@ ApplicationWindow {
                         Layout.fillHeight: true
                         visible: window.isEditingPath
                         color: theme.textMain
-                        font.pixelSize: theme.fs(13)
+                        font.pixelSize: theme.fs(14)
                         font.family: theme.monoFont
                         selectByMouse: true
                         verticalAlignment: TextInput.AlignVCenter
@@ -2994,7 +2994,7 @@ ApplicationWindow {
                                 : ((engine.location_kind === "dir" || engine.location_kind === "archive" || engine.location_kind === "mtp")
                                     ? engine.current_path : engine.location_kind + "://"))
                         color: theme.textMain
-                        font.pixelSize: theme.fs(13)
+                        font.pixelSize: theme.fs(14)
                         font.family: theme.monoFont
                         elide: Text.ElideMiddle
                         verticalAlignment: Text.AlignVCenter
@@ -3312,21 +3312,22 @@ ApplicationWindow {
 
             // Search: typing filters this folder; the pills search below
             // this folder or the whole home folder in the background.
-            Rectangle {
+            LoafJoinedRect {
                 id: searchBar
+                leftEnd: x < 1
+                rightEnd: x + width > topBar.width - 1
                 visible: window.searchBarShown
                 Layout.row: 0
                 Layout.column: window.topBarLayout.columns.search
                 Layout.fillWidth: true
-                Layout.preferredHeight: 42
+                Layout.preferredHeight: 52
                 Layout.preferredWidth: (searchInput.activeFocus || engine.is_searching_everywhere)
                     ? (window.width < 900 ? 280 : 380) : (window.width < 900 ? 180 : 220)
                 Layout.minimumWidth: window.width < 760 ? 80 : 120
                 Layout.maximumWidth: searchBar.Layout.preferredWidth
-                radius: theme.pillRadius(width, height)
                 color: theme.backdropSurface(searchInput.activeFocus ? theme.surfaceContainerHighest : theme.surfaceContainer)
-                border.width: searchInput.activeFocus ? 2 : 1
-                border.color: searchInput.activeFocus ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
+                border.width: searchInput.activeFocus ? 2 : 0
+                border.color: theme.primary
 
                 Behavior on Layout.preferredWidth { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
@@ -3349,7 +3350,7 @@ ApplicationWindow {
                         id: searchInput
                         Layout.fillWidth: true
                         color: theme.textMain
-                        font.pixelSize: theme.fs(13)
+                        font.pixelSize: theme.fs(14)
                         selectByMouse: true
                         clip: true
                         verticalAlignment: TextInput.AlignVCenter
@@ -3363,7 +3364,7 @@ ApplicationWindow {
                                 : (window.searchScope === "folder" && window.canSearchSubfolders ? qsTr("Search subfolders…")
                                 : qsTr("Filter this folder…")))
                             color: theme.outline
-                            font.pixelSize: theme.fs(13)
+                            font.pixelSize: theme.fs(14)
                             visible: !searchInput.text && !searchInput.preeditText
                             width: parent.width
                             elide: Text.ElideRight
@@ -3500,22 +3501,17 @@ ApplicationWindow {
                     }
                 }
             }
-            // M3E segmented pair: one pill silhouette, two independent
-            // buttons. The group clip gives the outer corners the full pill
-            // radius while each half paints its own small radius, so the seam
-            // corners read square and the pair reads as connected.
-            Rectangle {
+            LoafJoinedRect {
                 id: viewBtnGroup
+                leftEnd: x < 1
+                rightEnd: x + width > topBar.width - 1
                 visible: window.activeView === "files"
                 Layout.row: 0
                 Layout.column: window.topBarLayout.columns.view
-                Layout.preferredHeight: 42
+                Layout.preferredHeight: 52
                 Layout.preferredWidth: viewBtnRow.implicitWidth + 8
                 Layout.minimumWidth: Layout.preferredWidth
-                radius: theme.pillRadius(width, height)
                 color: theme.backdropSurface(theme.surfaceContainer)
-                border.width: 1
-                border.color: theme.outlineAlpha(theme.outlineVariant)
 
                 RowLayout {
                     id: viewBtnRow
@@ -3547,19 +3543,18 @@ ApplicationWindow {
                     }
                 }
             }
-            Rectangle {
+            LoafJoinedRect {
                 id: notificationsChip
+                leftEnd: x < 1
+                rightEnd: x + width > topBar.width - 1
                 visible: theme.notificationsButton === "always"
                     || (theme.notificationsButton !== "off" && notificationLog.count > 0)
                 Layout.row: 0
                 Layout.column: window.topBarLayout.columns.notifications
-                Layout.preferredHeight: 42
-                Layout.preferredWidth: 44
-                Layout.minimumWidth: 44
-                radius: theme.pillRadius(width, height)
+                Layout.preferredHeight: 52
+                Layout.preferredWidth: 52
+                Layout.minimumWidth: 52
                 color: theme.backdropSurface(theme.surfaceContainer)
-                border.width: 1
-                border.color: theme.outlineAlpha(theme.outlineVariant)
 
                 TopIconButton {
                     id: notificationsButton
@@ -3594,18 +3589,19 @@ ApplicationWindow {
                     }
                 }
             }
-            Rectangle {
+            LoafJoinedRect {
                 id: mainEmptyTrashChip
+                leftEnd: x < 1
+                rightEnd: x + width > topBar.width - 1
                 Layout.row: 0
                 Layout.column: 99
                 visible: window.activeView === "files" && engine.location_kind === "trash" && engine.item_count > 0
-                Layout.preferredHeight: 42
+                Layout.preferredHeight: 52
                 Layout.preferredWidth: emptyTrashRow.implicitWidth + 24
                 Layout.minimumWidth: Layout.preferredWidth
-                radius: theme.pillRadius(width, height)
                 color: emptyTrashMouse.containsMouse ? theme.hoverOverlay : theme.backdropSurface(theme.surfaceContainer)
-                border.width: 1
-                border.color: emptyTrashMouse.containsMouse || window.emptyTrashArmed ? theme.danger : theme.outlineAlpha(theme.outlineVariant)
+                border.width: window.emptyTrashArmed ? 2 : 0
+                border.color: theme.danger
                 clip: true
 
                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
@@ -3627,7 +3623,7 @@ ApplicationWindow {
                         visible: window.width >= 900
                         text: window.emptyTrashArmed ? qsTr("Click again to confirm") : qsTr("Empty Trash")
                         color: emptyTrashMouse.containsMouse || window.emptyTrashArmed ? theme.danger : theme.textMain
-                        font.pixelSize: theme.fs(13)
+                        font.pixelSize: theme.fs(14)
                         font.bold: true
                         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                     }
@@ -3651,10 +3647,10 @@ ApplicationWindow {
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.leftMargin: 20
-            Layout.rightMargin: 20
-            Layout.bottomMargin: 20
-            spacing: 16
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            Layout.bottomMargin: 12
+            spacing: 8
 
             Sidebar {
                 id: sidebar
@@ -3772,10 +3768,10 @@ ApplicationWindow {
                     opacity: wanted ? 1 : 0
                     Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180 } }
                     Layout.fillWidth: true
-                    Layout.preferredHeight: wanted ? 36 : 0
+                    Layout.preferredHeight: wanted ? 40 : 0
                     Behavior on Layout.preferredHeight { enabled: theme.animate; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                     orientation: ListView.Horizontal
-                    spacing: 8
+                    spacing: 2
                     clip: true
                     model: tabKeys
                     Component.onCompleted: window.syncTabKeys()
@@ -3906,7 +3902,7 @@ ApplicationWindow {
                         z: -1
                         x: target ? target.x + target.shift : 0
                         width: target ? target.width : 0
-                        height: 34
+                        height: 40
                         radius: theme.pillRadius(width, height)
                         color: theme.backdropSurface(theme.secondaryContainer)
                         border.width: 1
@@ -3933,8 +3929,10 @@ ApplicationWindow {
                         NumberAnimation { properties: "opacity,scale"; to: 1.0; duration: 160 }
                     }
 
-                    delegate: Rectangle {
+                    delegate: LoafJoinedRect {
                         id: tabDelegate
+                        leftEnd: index === 0 || current
+                        rightEnd: current
                         required property int index
                         required property int uid
                         // Kept while the tab fades out, after it left the list.
@@ -3992,10 +3990,9 @@ ApplicationWindow {
                         width: isSplit
                             ? Math.min(440, Math.max(260, tabLeftMetrics.advanceWidth + tabRightMetrics.advanceWidth + 140))
                             : Math.min(240, Math.max(120, tabLeftMetrics.advanceWidth + 84))
-                        height: 34
-                        radius: theme.pillRadius(width, height)
-                        border.width: current ? 0 : 1
-                        border.color: visualDragSource ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
+                        height: 40
+                        border.width: visualDragSource ? 1 : 0
+                        border.color: theme.primary
                         Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
                         color: visualDragSource ? (current ? theme.secondaryContainer : theme.surfaceContainerHigh)
                             : (current ? "transparent" : (tabMouse.containsMouse ? theme.hoverOverlay : theme.backdropSurface(theme.surfaceContainer)))
@@ -4236,10 +4233,17 @@ ApplicationWindow {
                     }
 
                     footer: Item {
-                        width: 40
-                        height: 34
+                        width: 42
+                        height: 40
+                        LoafJoinedRect {
+                            anchors.right: parent.right
+                            width: 40
+                            height: 40
+                            rightEnd: true
+                            color: theme.backdropSurface(theme.surfaceContainer)
+                        }
                         TopIconButton {
-                            anchors.centerIn: parent
+                            anchors.right: parent.right
                             iconName: "plus"
                             accessibleName: qsTr("New tab")
                             onClicked: window.newTab((engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "")
