@@ -57,6 +57,10 @@ pub mod ffi {
         fn list_kmtp_devices_json() -> String;
         fn list_mtp_directory(url: &str) -> String;
         fn mtp_operation_json(action: &str, url: &str, argument: &str) -> String;
+        fn qt_system_color_scheme() -> i32;
+        fn qt_system_icon_theme() -> String;
+        fn portal_color_scheme() -> i32;
+        fn portal_icon_theme() -> String;
         fn verify_m3shapes() -> bool;
 
         /// Tells the share tray the active links changed. Any thread.
@@ -124,6 +128,42 @@ pub fn mime_type(path: &std::path::Path, sniff: bool) -> String {
 
 pub fn mime_comment(mime: &str) -> String {
     ffi::mime_comment_for(mime)
+}
+
+pub fn qt_system_color_scheme() -> Option<bool> {
+    match ffi::qt_system_color_scheme() {
+        1 => Some(true),
+        2 => Some(false),
+        _ => None,
+    }
+}
+
+pub fn qt_system_icon_theme() -> Option<String> {
+    let theme = ffi::qt_system_icon_theme();
+    let trimmed = theme.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
+}
+
+pub fn portal_color_scheme() -> Option<bool> {
+    match ffi::portal_color_scheme() {
+        1 => Some(true),
+        2 => Some(false),
+        _ => None,
+    }
+}
+
+pub fn portal_icon_theme() -> Option<String> {
+    let theme = ffi::portal_icon_theme();
+    let trimmed = theme.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
 }
 
 #[cfg(test)]

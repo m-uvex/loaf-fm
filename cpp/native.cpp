@@ -44,6 +44,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QImage>
 #include <QImageReader>
 #include <QPainter>
@@ -75,6 +76,7 @@
 #include <QKeyEvent>
 #include <QDateTime>
 #include <QStyleHints>
+#include <QThread>
 #include <QTimer>
 #include <QTranslator>
 #include <QStandardPaths>
@@ -361,6 +363,16 @@ void LoafNative::onPowerProfilesChanged(const QString &interface, const QVariant
         setPowerSaver(it->toString() == QLatin1String("power-saver"));
 }
 
+void LoafNative::onPortalSettingChanged(const QString &ns, const QString &key, const QDBusVariant &)
+{
+    const bool appearanceScheme =
+        ns == QLatin1String("org.freedesktop.appearance") && key == QLatin1String("color-scheme");
+    const bool gnomeTheme = ns == QLatin1String("org.gnome.desktop.interface")
+        && (key == QLatin1String("color-scheme") || key == QLatin1String("icon-theme"));
+    if (appearanceScheme || gnomeTheme)
+        Q_EMIT systemThemeChanged();
+}
+
 // Without a daemon the firmware profile is the only source, and sysfs sends
 // no change events that Qt can watch, so it is read on a slow timer.
 void LoafNative::watchPlatformProfile()
@@ -457,6 +469,20 @@ LoafNative::LoafNative(QObject *parent)
             QStringLiteral("/modules/kmtpd"), QStringLiteral("org.kde.kmtp.Daemon"),
             QStringLiteral("devicesChanged"), this, SLOT(notifyMtpDevicesChanged()));
     }
+    if (auto *guiApp = qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
+        if (QStyleHints *hints = guiApp->styleHints()) {
+            connect(hints, &QStyleHints::colorSchemeChanged, this, [this](Qt::ColorScheme) {
+                Q_EMIT systemThemeChanged();
+            });
+        }
+    }
+    QDBusConnection::sessionBus().connect(
+        QStringLiteral("org.freedesktop.portal.Desktop"),
+        QStringLiteral("/org/freedesktop/portal/desktop"),
+        QStringLiteral("org.freedesktop.portal.Settings"),
+        QStringLiteral("SettingChanged"),
+        this,
+        SLOT(onPortalSettingChanged(QString, QString, QDBusVariant)));
     if (QClipboard *cb = QGuiApplication::clipboard()) {
         // Parse once per change: reading another app's clipboard can block,
         // so menus must never do it synchronously.
@@ -2492,6 +2518,91 @@ rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argum
         const QJsonObject err{{QStringLiteral("error"), Mtp::tr("Unknown action: %1").arg(actionStr)}};
         return toRust(QString::fromUtf8(QJsonDocument(err).toJson(QJsonDocument::Compact)));
     }
+}
+
+static QVariant readPortalSetting(const QString &ns, const QString &key)
+{
+    if (!QCoreApplication::instance())
+        return {};
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return {};
+    QDBusMessage call = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.portal.Desktop"),
+        QStringLiteral("/org/freedesktop/portal/desktop"),
+        QStringLiteral("org.freedesktop.portal.Settings"),
+        QStringLiteral("Read"));
+    call << ns << key;
+    const QDBusMessage reply = bus.call(call, QDBus::Block, 500);
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty())
+        return {};
+
+    QVariant outer = reply.arguments().constFirst();
+    if (outer.canConvert<QDBusVariant>())
+        outer = outer.value<QDBusVariant>().variant();
+    if (outer.canConvert<QDBusVariant>())
+        outer = outer.value<QDBusVariant>().variant();
+    return outer;
+}
+
+int32_t qt_system_color_scheme()
+{
+    auto *app = qobject_cast<QGuiApplication *>(QCoreApplication::instance());
+    if (!app || QThread::currentThread() != app->thread())
+        return 0;
+    const Qt::ColorScheme scheme = app->styleHints()->colorScheme();
+    if (scheme == Qt::ColorScheme::Dark)
+        return 1;
+    if (scheme == Qt::ColorScheme::Light)
+        return 2;
+    return 0;
+}
+
+rust::String qt_system_icon_theme()
+{
+    auto *app = qobject_cast<QGuiApplication *>(QCoreApplication::instance());
+    if (!app || QThread::currentThread() != app->thread())
+        return rust::String();
+    const QString name = QIcon::themeName().trimmed();
+    if (name.isEmpty() || name == QLatin1String("hicolor"))
+        return rust::String();
+    return toRust(name);
+}
+
+int32_t portal_color_scheme()
+{
+    const QVariant appearance =
+        readPortalSetting(QStringLiteral("org.freedesktop.appearance"), QStringLiteral("color-scheme"));
+    if (appearance.isValid()) {
+        bool ok = false;
+        const uint val = appearance.toUInt(&ok);
+        if (ok) {
+            if (val == 1U)
+                return 1;
+            if (val == 2U)
+                return 2;
+        }
+    }
+    const QVariant gnome =
+        readPortalSetting(QStringLiteral("org.gnome.desktop.interface"), QStringLiteral("color-scheme"));
+    if (gnome.isValid()) {
+        const QString low = gnome.toString().toLower();
+        if (low.contains(QLatin1String("prefer-dark")))
+            return 1;
+        if (low.contains(QLatin1String("prefer-light")))
+            return 2;
+    }
+    return 0;
+}
+
+rust::String portal_icon_theme()
+{
+    const QVariant icon =
+        readPortalSetting(QStringLiteral("org.gnome.desktop.interface"), QStringLiteral("icon-theme"));
+    if (!icon.isValid())
+        return rust::String();
+    const QString name = icon.toString().trimmed();
+    return name.isEmpty() ? rust::String() : toRust(name);
 }
 
 bool verify_m3shapes()
