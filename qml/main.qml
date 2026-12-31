@@ -4108,6 +4108,8 @@ ApplicationWindow {
                             }
                             TopIconButton {
                                 id: leadClose
+                                implicitWidth: 24
+                                implicitHeight: 24
                                 anchors.centerIn: parent
                                 iconName: "x"
                                 small: true
@@ -4144,6 +4146,8 @@ ApplicationWindow {
                                 Layout.preferredHeight: 24
                                 TopIconButton {
                                     id: leftClose
+                                    implicitWidth: 24
+                                    implicitHeight: 24
                                     anchors.centerIn: parent
                                     iconName: "x"
                                     small: true
@@ -4180,6 +4184,8 @@ ApplicationWindow {
                                 }
                                 TopIconButton {
                                     id: rightClose
+                                    implicitWidth: 24
+                                    implicitHeight: 24
                                     anchors.centerIn: parent
                                     iconName: "x"
                                     small: true
@@ -4216,6 +4222,8 @@ ApplicationWindow {
                                 Layout.preferredHeight: 24
                                 TopIconButton {
                                     id: trailClose
+                                    implicitWidth: 24
+                                    implicitHeight: 24
                                     anchors.centerIn: parent
                                     iconName: "x"
                                     small: true
