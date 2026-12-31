@@ -1117,8 +1117,6 @@ ApplicationWindow {
             return;
         }
         core.transfer(JSON.stringify(paths), dest, mode, "rename");
-        if (fromCut)
-            afterCutPaste();
     }
 
     function handleDrop(paths, destDir, asCopy) {
@@ -2529,13 +2527,16 @@ ApplicationWindow {
             if (r && r.mtp) {
                 pane0.engine.refresh();
                 if (pane1Loader.item) pane1Loader.item.engine.refresh();
-                if (ok && r.mode === "move") {
-                    var clip = nativeBridge.clipboardFiles();
-                    if (clip.cut && JSON.stringify(clip.paths) === JSON.stringify(r.sources)) nativeBridge.clearClipboardIfOurs();
-                }
                 if (ok && r.mode === "move" && JSON.stringify(r.sources) === JSON.stringify(window.mtpClipboardPaths)) {
                     window.mtpClipboardPaths = [];
                     window.mtpClipboardCut = false;
+                    window.cutSet = {};
+                }
+            }
+            if (ok && r && r.mode === "move" && r.sources) {
+                var clip = nativeBridge.clipboardFiles();
+                if (clip.cut && JSON.stringify(clip.paths) === JSON.stringify(r.sources)) {
+                    window.afterCutPaste();
                     window.cutSet = {};
                 }
             }

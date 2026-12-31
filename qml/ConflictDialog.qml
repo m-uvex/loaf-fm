@@ -26,8 +26,6 @@ LoafDialog {
 
     function apply(resolution) {
         core.transfer(JSON.stringify(paths), dest, mode, resolution);
-        if (fromCut)
-            window.afterCutPaste();
         close();
     }
 
