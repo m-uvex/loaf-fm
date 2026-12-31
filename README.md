@@ -16,7 +16,7 @@
 
 <picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/commands-2-p1-dark.svg"><img src=".readme/assets/commands-2-p1-light.svg" width="100.000%" align="top" alt="Build from source Clone Clone this repo and cd into it git clone https://github.com/m-uvex/loaf &amp;&amp; cd loaf Build This will build the latest commit, may include bugs or unexpected behavior, if any please open an issue nix develop --command cargo build --release Run Pass -h for commands loaf"></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/commands-2-p2-dark.svg"><img src=".readme/assets/commands-2-p2-light.svg" width="90.476%" align="top" alt=""></picture><a href="https://readme.muvex.dev/copy.html#git%20clone%20https%3A%2F%2Fgithub.com%2Fm-uvex%2Floaf%20%26%26%20cd%20loaf"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/commands-2-p3-dark.svg"><img src=".readme/assets/commands-2-p3-light.svg" width="5.476%" align="top" alt="Copy: Clone"></picture></a><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/commands-2-p4-dark.svg"><img src=".readme/assets/commands-2-p4-light.svg" width="4.047%" align="top" alt=""></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/commands-2-p5-dark.svg"><img src=".readme/assets/commands-2-p5-light.svg" width="100.000%" align="top" alt=""></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/commands-2-p6-dark.svg"><img src=".readme/assets/commands-2-p6-light.svg" width="90.476%" align="top" alt=""></picture><a href="https://readme.muvex.dev/copy.html#nix%20develop%20--command%20cargo%20build%20--release"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/commands-2-p7-dark.svg"><img src=".readme/assets/commands-2-p7-light.svg" width="5.476%" align="top" alt="Copy: Build"></picture></a><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/commands-2-p8-dark.svg"><img src=".readme/assets/commands-2-p8-light.svg" width="4.047%" align="top" alt=""></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/commands-2-p9-dark.svg"><img src=".readme/assets/commands-2-p9-light.svg" width="100.000%" align="top" alt=""></picture><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/commands-2-p10-dark.svg"><img src=".readme/assets/commands-2-p10-light.svg" width="90.476%" align="top" alt=""></picture><a href="https://readme.muvex.dev/copy.html#loaf"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/commands-2-p11-dark.svg"><img src=".readme/assets/commands-2-p11-light.svg" width="5.476%" align="top" alt="Copy: Run"></picture></a><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/commands-2-p12-dark.svg"><img src=".readme/assets/commands-2-p12-light.svg" width="4.047%" align="top" alt=""></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/tiles-p1-dark.svg"><img src=".readme/assets/tiles-p1-light.svg" width="100.000%" align="top" alt="At a glance Stars earned: 340 Forks: 25 Open issues: 8 Latest release: v0.6.0"></picture><a href="https://github.com/m-uvex/loaf/stargazers"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/tiles-p2-dark.svg"><img src=".readme/assets/tiles-p2-light.svg" width="26.309%" align="top" alt="Stars earned: 340"></picture></a><a href="https://github.com/m-uvex/loaf/forks"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/tiles-p3-dark.svg"><img src=".readme/assets/tiles-p3-light.svg" width="23.690%" align="top" alt="Forks: 25"></picture></a><a href="https://github.com/m-uvex/loaf/issues"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/tiles-p4-dark.svg"><img src=".readme/assets/tiles-p4-light.svg" width="23.690%" align="top" alt="Open issues: 8"></picture></a><a href="https://github.com/m-uvex/loaf/releases"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/tiles-p5-dark.svg"><img src=".readme/assets/tiles-p5-light.svg" width="26.309%" align="top" alt="Latest release: v0.6.0"></picture></a><a href="https://github.com/m-uvex/loaf/actions"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/tiles-p6-dark.svg"><img src=".readme/assets/tiles-p6-light.svg" width="21.666%" align="top" alt="Build running"></picture></a><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/tiles-p7-dark.svg"><img src=".readme/assets/tiles-p7-light.svg" width="78.333%" align="top" alt=""></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/tiles-p1-dark.svg"><img src=".readme/assets/tiles-p1-light.svg" width="100.000%" align="top" alt="At a glance Stars earned: 340 Forks: 25 Open issues: 14 Latest release: v0.6.0"></picture><a href="https://github.com/m-uvex/loaf/stargazers"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/tiles-p2-dark.svg"><img src=".readme/assets/tiles-p2-light.svg" width="26.309%" align="top" alt="Stars earned: 340"></picture></a><a href="https://github.com/m-uvex/loaf/forks"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/tiles-p3-dark.svg"><img src=".readme/assets/tiles-p3-light.svg" width="23.690%" align="top" alt="Forks: 25"></picture></a><a href="https://github.com/m-uvex/loaf/issues"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/tiles-p4-dark.svg"><img src=".readme/assets/tiles-p4-light.svg" width="23.690%" align="top" alt="Open issues: 14"></picture></a><a href="https://github.com/m-uvex/loaf/releases"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/tiles-p5-dark.svg"><img src=".readme/assets/tiles-p5-light.svg" width="26.309%" align="top" alt="Latest release: v0.6.0"></picture></a><a href="https://github.com/m-uvex/loaf/actions"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/tiles-p6-dark.svg"><img src=".readme/assets/tiles-p6-light.svg" width="21.666%" align="top" alt="Build running"></picture></a><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/tiles-p7-dark.svg"><img src=".readme/assets/tiles-p7-light.svg" width="78.333%" align="top" alt=""></picture>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/cta-4-p1-dark.svg"><img src=".readme/assets/cta-4-p1-light.svg" width="77.619%" align="top" alt="Like Loaf? 340 people starred it already. One more would make the day. Star on GitHub"></picture><a href="https://github.com/m-uvex/loaf"><picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/cta-4-p2-dark.svg"><img src=".readme/assets/cta-4-p2-light.svg" width="22.380%" align="top" alt="Star on GitHub"></picture></a>
 
@@ -32,7 +32,7 @@
 
 <picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/list-3-dark.svg"><img src=".readme/assets/list-3-light.svg" width="100%" align="top" alt="Roadmap Pulled from the TODO.md which is updated and managed by AI, some info here may be wrong. 0.5.1: Properties dialog rebuild Redesigned Properties dialog for files and folders. More info: size on disk, item and folder counts, owner and group, editable permissions, created/modified/accessed dates, file type, link target, checksums, photo details and media info (length, resolution, format, bitrate). Icon editing: pick a custom icon or image for a file or folder, shown by other file managers too. Reset to default. 0.5.2: Hotfix for Ubuntu and Debian packages Fixed the missing package piece so the Ubuntu and Debian packages install cleanly. 0.5.3: Quick View formats PDF: page rendering with scrolling and page count. Video and GIF: playable, with a seek bar and mute. Audio: playable, with cover art and tags. (Waveform not done.) Folders: list of the files inside, with counts and total size. Archives (zip, tar, 7z, rar and more): browse the contents without extracting. (Basic preview..."></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/tree-dark.svg"><img src=".readme/assets/tree-light.svg" width="100%" align="top" alt="Architecture .github/ # Workflows and templates .github/ISSUE_TEMPLATE/ .github/ISSUE_TEMPLATE/bug_report.md .github/workflows/ .github/workflows/ci.yml .github/workflows/nightly.yml .github/workflows/release.yml .github/workflows/translations.yml .github/workflows/update-readme.yml .github/PULL_REQUEST_TEMPLATE.md assets/ # Images and other assets assets/fonts/ assets/fonts/GoogleSansFlex-Regular.ttf assets/fonts/OpenDyslexic-Regular.ttf assets/fonts/Phosphor-Bold.ttf assets/fonts/Phosphor-Duotone.ttf assets/fonts/Phosphor-Fill.ttf assets/fonts/Phosphor-Light.ttf assets/fonts/Phosphor-Thin.ttf assets/fonts/Phosphor.ttf assets/screenshots/ assets/screenshots/preview.png assets/shaders/ assets/shaders/terminal.frag assets/shaders/terminal.frag.qsb assets/resources.qrc cloudflare/ cloudflare/share-links/ cloudflare/share-links/src/ # Source code cloudflare/share-links/test/ # Tests cloudflare/share-links/package.json cloudflare/share-links/wrangler.jsonc cpp/ cpp/loaf/..."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/tree-dark.svg"><img src=".readme/assets/tree-light.svg" width="100%" align="top" alt="Architecture .github/ # Workflows and templates .github/ISSUE_TEMPLATE/ .github/ISSUE_TEMPLATE/bug_report.md .github/workflows/ .github/workflows/ci.yml .github/workflows/nightly.yml .github/workflows/release.yml .github/workflows/translations.yml .github/workflows/update-readme.yml .github/PULL_REQUEST_TEMPLATE.md assets/ # Images and other assets assets/fonts/ assets/fonts/GoogleSansFlex-Regular.ttf assets/fonts/OpenDyslexic-Regular.ttf assets/fonts/Phosphor-Bold.ttf assets/fonts/Phosphor-Duotone.ttf assets/fonts/Phosphor-Fill.ttf assets/fonts/Phosphor-Light.ttf assets/fonts/Phosphor-Thin.ttf assets/fonts/Phosphor.ttf assets/screenshots/ assets/screenshots/preview.png assets/shaders/ assets/shaders/terminal.frag assets/shaders/terminal.frag.qsb assets/themes/ assets/themes/amber.loaf assets/themes/breeze.loaf assets/themes/catppuccin.loaf assets/themes/everforest.loaf assets/themes/gruvbox.loaf assets/themes/lavender.loaf assets/themes/nord.loaf assets/themes/rosepine.loaf..."></picture>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset=".readme/assets/divider-wave-dark.svg"><img src=".readme/assets/divider-wave-light.svg" width="100%" alt="divider"></picture>
 
@@ -142,7 +142,7 @@ loaf
 
 - **Stars earned**: 340
 - **Forks**: 25
-- **Open issues**: 8
+- **Open issues**: 14
 - **Latest release**: v0.6.0
 
 ## Like Loaf?
@@ -218,11 +218,11 @@ Pulled from the TODO.md which is updated and managed by AI, some info here may b
 - [ ] Fill in PDF forms.
 
 **0.6.1: Palette files and a community palette store (next after 0.6)**
-- [ ] **Every color comes from the palette**: all colors in the interface, including warning reds and accents, come from the active palette. No hardcoded colors stay.
-- [ ] **Palettes as `.loaf` files**: built-in palettes ship as readable files. A file holds a name, an optional author and description, and light and dark colors. Missing colors can be inherited from another palette, and a palette may cover only dark or only light. A file carries colors only, never code, so sharing one is safe. Editing a file updates Loaf live.
-- [ ] **Create palettes in Loaf**: simple mode takes two or three colors and a style and fills in the rest with readable contrast. Advanced mode sets every color for light and dark by hand. Both show a live preview, and palettes can be saved, duplicated, edited, imported and exported as a file.
-- [ ] **Built-in palettes stay yours to tweak**: saving your own copy under a built-in palette's name overrides it. Reset to default removes your copy.
-- [ ] **Broken palettes never break the theme**: a bad file is skipped and explained with the line at fault. If the active palette is deleted or breaks, Loaf switches to the last palette that worked, then the wallpaper palette.
+- [ ] **Every color comes from the palette**: interface colors, including warning reds, come from the active palette. High contrast mode and the shading over pictures and video keep their own fixed colors.
+- [x] **Palettes as `.loaf` files**: built-in palettes ship as readable files. A file holds a name, an optional author and description, and light and dark colors. Missing colors can be inherited from another palette, and a palette may cover only dark or only light. A file carries colors only, never code, so sharing one is safe. Editing a file updates Loaf live.
+- [x] **Create palettes in Loaf**: simple mode takes two or three colors and a style and fills in the rest with readable contrast. Advanced mode sets every color for light and dark by hand. Both show a live preview, and palettes can be saved, duplicated, edited, imported and exported as a file.
+- [x] **Built-in palettes stay yours to tweak**: saving your own copy under a built-in palette's name overrides it. Reset to default removes your copy.
+- [x] **Broken palettes never break the theme**: a bad file is skipped and explained with the line at fault. If the active palette is deleted or breaks, Loaf switches to the last palette that worked, then the wallpaper palette.
 - [ ] **Community palette store**: browse, search and filter shared palettes with live previews, install in one click, get updates, remove, and keep hand-edited copies as your own. Opening the store loads only the catalogue, and a palette is downloaded only when picked. New submissions are checked automatically for file type, name, format and readability.
 
 **Navigation & Views**
@@ -262,21 +262,21 @@ assets/  # Images and other assets
   assets/shaders/
     assets/shaders/terminal.frag
     assets/shaders/terminal.frag.qsb
+  assets/themes/
+    assets/themes/amber.loaf
+    assets/themes/breeze.loaf
+    assets/themes/catppuccin.loaf
+    assets/themes/everforest.loaf
+    assets/themes/gruvbox.loaf
+    assets/themes/lavender.loaf
+    assets/themes/nord.loaf
+    assets/themes/rosepine.loaf
+    assets/themes/tokyonight.loaf
   assets/resources.qrc
 cloudflare/
   cloudflare/share-links/
     cloudflare/share-links/src/  # Source code
     cloudflare/share-links/test/  # Tests
-    cloudflare/share-links/package.json
-    cloudflare/share-links/wrangler.jsonc
-cpp/
-  cpp/loaf/
-    cpp/loaf/annotations.h
-    cpp/loaf/highlighter.h
-    cpp/loaf/native.h
-    cpp/loaf/portal.h
-    cpp/loaf/sharetray.h
-    cpp/loaf/thumbnails.h
 ```
 
 </div>
