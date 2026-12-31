@@ -11,7 +11,7 @@ import app.loaf
 LoafDialog {
     id: dlg
     objectName: "propertiesDialog"
-    dialogWidth: Math.min(window.width - 64, 640 + 220 * storageExpansion)
+    dialogWidth: Math.min(window.width - 64, 640 + 140 * storageExpansion)
     // Clicking outside closes it too, like a dismissible sheet.
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
@@ -359,6 +359,7 @@ LoafDialog {
 
     // Hero: icon, name, quick facts and icon actions.
     Rectangle {
+        id: heroCard
         Layout.fillWidth: true
         implicitHeight: heroRow.implicitHeight + 32
         radius: theme.radiusXl
@@ -556,6 +557,7 @@ LoafDialog {
     }
 
     LoafSegmented {
+        id: tabBar
         visible: dlg.tabs.length > 1
         Layout.fillWidth: true
         options: dlg.tabs
@@ -565,10 +567,14 @@ LoafDialog {
 
     ScrollView {
         id: body
-        readonly property real overviewHeight: Math.min(window.height * 0.52, 460)
-        readonly property real storageHeight: Math.min(window.height * 0.68, 640)
+        readonly property real chromeHeight: heroCard.implicitHeight
+            + (tabBar.visible ? tabBar.implicitHeight + 12 : 0)
+            + footerRow.implicitHeight + 36 + 2 * dlg.padding
+        readonly property real maxBodyHeight: Math.max(80, dlg.maximumHeight - chromeHeight)
+        readonly property real overviewHeight: Math.min(maxBodyHeight, Math.min(window.height * 0.52, 460))
+        readonly property real storageHeight: Math.min(maxBodyHeight, Math.min(window.height * 0.68, 640))
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.max(80, Math.min(window.height - 300,
+        Layout.preferredHeight: Math.max(80, Math.min(maxBodyHeight,
             overviewHeight + (storageHeight - overviewHeight) * dlg.storageExpansion))
         contentWidth: availableWidth
         clip: true
@@ -1079,6 +1085,7 @@ LoafDialog {
     }
 
     RowLayout {
+        id: footerRow
         Layout.fillWidth: true
         Item { Layout.fillWidth: true }
         LoafButton {
