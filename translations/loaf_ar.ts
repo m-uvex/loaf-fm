@@ -6,7 +6,7 @@
     <message>
         <location filename="../qml/settings/AboutTab.qml" line="13"/>
         <source>A beautiful and fast Rust-based Material 3 Expressive file manager for Linux.</source>
-        <translation type="unfinished"></translation>
+        <translation>مدير ملفات جميل وسريع، مبني بلغة Rust، ويعتمد تصميم Material 3 Expressive لنظام Linux.</translation>
     </message>
     <message>
         <source>Could not reach GitHub. Check your connection.</source>
