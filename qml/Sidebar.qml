@@ -320,6 +320,57 @@ Rectangle {
         }
     }
 
+    property bool pendingScrollToActive: false
+
+    function activeEntryIndex() {
+        var filtered = placeList.model || [];
+        for (var i = 0; i < filtered.length; ++i) {
+            if (filtered[i].id === rail.activeId)
+                return i;
+        }
+        return -1;
+    }
+
+    function isRowFullyVisible(rowIndex) {
+        if (rowIndex < 0 || placeList.height <= 0)
+            return false;
+        var it = placeList.itemAtIndex(rowIndex);
+        if (!it || it.height <= 0)
+            return false;
+        var rowHeight = Math.min(44, it.height);
+        var p = it.mapToItem(placeList, 0, it.height - rowHeight);
+        return p.y >= 0 && (p.y + rowHeight) <= placeList.height;
+    }
+
+    function ensureActiveVisible() {
+        if (!pendingScrollToActive)
+            return;
+        if (!rail.activeId || rail.activeId === "settings" || rail.activeId === "trash") {
+            pendingScrollToActive = false;
+            return;
+        }
+        var idx = activeEntryIndex();
+        if (idx < 0 || placeList.height <= 0)
+            return;
+        var filtered = placeList.model || [];
+        if (rail.isFolded(filtered[idx])) {
+            pendingScrollToActive = false;
+            return;
+        }
+        if (!isRowFullyVisible(idx)) {
+            placeList.cancelFlick();
+            placeList.positionViewAtIndex(idx, ListView.Contain);
+            placeList.forceLayout();
+        }
+        if (isRowFullyVisible(idx))
+            pendingScrollToActive = false;
+    }
+
+    function syncActivePosition() {
+        ensureActiveVisible();
+        updateHighlight();
+    }
+
     function updateHighlight() {
         if (!rail.activeId || rail.activeId.length === 0) {
             selectionHighlight.targetY = -100;
@@ -368,9 +419,12 @@ Rectangle {
         selectionHighlight.targetHeight = 44;
     }
 
-    onActiveIdChanged: Qt.callLater(updateHighlight)
+    onActiveIdChanged: {
+        pendingScrollToActive = true;
+        Qt.callLater(syncActivePosition);
+    }
     onShowTrashChanged: Qt.callLater(updateHighlight)
-    onHeightChanged: Qt.callLater(updateHighlight)
+    onHeightChanged: Qt.callLater(syncActivePosition)
     onExpandedChanged: {
         // Layout needs time to reflow after expand/collapse before mapToItem is accurate
         Qt.callLater(updateHighlight);
@@ -531,9 +585,12 @@ Rectangle {
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded; width: 6 }
 
             onContentYChanged: Qt.callLater(rail.updateHighlight)
-            onContentHeightChanged: Qt.callLater(rail.updateHighlight)
-            onCountChanged: Qt.callLater(rail.updateHighlight)
-            Component.onCompleted: Qt.callLater(rail.updateHighlight)
+            onContentHeightChanged: Qt.callLater(rail.syncActivePosition)
+            onCountChanged: Qt.callLater(rail.syncActivePosition)
+            Component.onCompleted: {
+                rail.pendingScrollToActive = true;
+                Qt.callLater(rail.syncActivePosition);
+            }
 
             // Every row has to exist for the highlight and for folding.
             cacheBuffer: 4000
