@@ -57,6 +57,26 @@ pub mod ffi {
         fn list_kmtp_devices_json() -> String;
         fn list_mtp_directory(url: &str) -> String;
         fn mtp_operation_json(action: &str, url: &str, argument: &str) -> String;
+        fn udisks_open_device_json(device: &str, mode: &str, flags: i32) -> String;
+        fn udisks_format_block_json(
+            device: &str,
+            fs_type: &str,
+            label: &str,
+            erase: bool,
+            update_partition_type: bool,
+            encrypt_passphrase: &str,
+        ) -> String;
+        fn udisks_create_partition_and_format_json(
+            disk: &str,
+            offset: u64,
+            size: u64,
+            name: &str,
+            fs_type: &str,
+            label: &str,
+            encrypt_passphrase: &str,
+        ) -> String;
+        fn udisks_active_job_json(device: &str) -> String;
+        fn udisks_cancel_job_json(job_path: &str) -> String;
         fn verify_m3shapes() -> bool;
 
         /// Tells the share tray the active links changed. Any thread.
@@ -116,6 +136,56 @@ pub fn mtp_operation_json(action: &str, url: &str, argument: &str) -> String {
         return crate::adb::operation_json(action, url, argument);
     }
     ffi::mtp_operation_json(action, url, argument)
+}
+
+pub fn udisks_open_device_json(device: &str, mode: &str, flags: i32) -> String {
+    ffi::udisks_open_device_json(device, mode, flags)
+}
+
+pub fn udisks_format_block_json(
+    device: &str,
+    fs_type: &str,
+    label: &str,
+    erase: bool,
+    update_partition_type: bool,
+    encrypt_passphrase: &str,
+) -> String {
+    ffi::udisks_format_block_json(
+        device,
+        fs_type,
+        label,
+        erase,
+        update_partition_type,
+        encrypt_passphrase,
+    )
+}
+
+pub fn udisks_create_partition_and_format_json(
+    disk: &str,
+    offset: u64,
+    size: u64,
+    name: &str,
+    fs_type: &str,
+    label: &str,
+    encrypt_passphrase: &str,
+) -> String {
+    ffi::udisks_create_partition_and_format_json(
+        disk,
+        offset,
+        size,
+        name,
+        fs_type,
+        label,
+        encrypt_passphrase,
+    )
+}
+
+pub fn udisks_active_job_json(device: &str) -> String {
+    ffi::udisks_active_job_json(device)
+}
+
+pub fn udisks_cancel_job_json(job_path: &str) -> String {
+    ffi::udisks_cancel_job_json(job_path)
 }
 
 pub fn mime_type(path: &std::path::Path, sniff: bool) -> String {
