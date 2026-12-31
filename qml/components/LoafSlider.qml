@@ -18,10 +18,10 @@ Item {
     signal moved(real value)
 
     Layout.fillWidth: false
-    Layout.preferredHeight: 44
+    Layout.preferredHeight: 36
     Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact) ? 170 : 260
     Layout.maximumWidth: Layout.preferredWidth
-    implicitHeight: 44
+    implicitHeight: 36
     implicitWidth: Layout.preferredWidth
 
     readonly property real range: Math.max(0.0001, root.to - root.from)
@@ -64,11 +64,11 @@ Item {
         Item {
             id: trackArea
             Layout.fillWidth: true
-            Layout.preferredHeight: 44
+            Layout.preferredHeight: 36
             Layout.alignment: Qt.AlignVCenter
             opacity: root.enabled ? 1.0 : 0.38
 
-            readonly property real handleX: root.normalized * (trackArea.width - 4)
+            readonly property real handleX: root.normalized * (trackArea.width - 6)
 
             // Active and inactive track, each stopping 6px short of the handle.
             SideRoundedRect {
@@ -107,8 +107,8 @@ Item {
                 id: thumb
                 x: trackArea.handleX + (4 - width) / 2
                 anchors.verticalCenter: parent.verticalCenter
-                width: trackMouse.pressed ? 2 : 4
-                height: 44
+                width: trackMouse.pressed ? 3 : 6
+                height: 30
                 radius: width / 2
                 color: theme.primary
 
@@ -119,11 +119,11 @@ Item {
                 x: trackArea.handleX - 6
                 anchors.verticalCenter: parent.verticalCenter
                 width: 16
-                height: 48
+                height: 34
                 radius: theme.scaledRadius(8)
                 color: "transparent"
                 border.width: 2
-                border.color: theme.primary
+                border.color: theme.secondary
                 visible: nativeBridge.keyboardNav && root.activeFocus
             }
 

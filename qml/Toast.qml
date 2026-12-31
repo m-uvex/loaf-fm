@@ -62,7 +62,7 @@ Rectangle {
     }
 
     width: Math.min(row.implicitWidth + 32, parent ? parent.width - 40 : 600)
-    height: 48
+    height: 46
     radius: theme.scaledRadius(4)
     color: kind === "error" ? theme.dangerContainer : theme.inverseSurface
     Accessible.role: Accessible.AlertMessage
@@ -84,7 +84,7 @@ Rectangle {
         Text {
             text: theme.resolveRustMessage(toast.message)
             color: toast.kind === "error" ? theme.danger : theme.inverseSurfaceFg
-            font.pixelSize: theme.fs(14)
+            font.pixelSize: theme.fs(12)
             elide: Text.ElideRight
             Layout.maximumWidth: 520
         }

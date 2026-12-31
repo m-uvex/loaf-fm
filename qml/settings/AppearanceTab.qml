@@ -460,8 +460,8 @@ ColumnLayout {
                 Repeater {
                     model: [
                         { value: "primary", label: qsTr("Primary"), color: theme.primary },
-                        { value: "secondary", label: qsTr("Secondary"), color: theme.secondaryContainerFg },
-                        { value: "tertiary", label: qsTr("Tertiary"), color: theme.tertiaryContainer },
+                        { value: "secondary", label: qsTr("Secondary"), color: theme.secondary },
+                        { value: "tertiary", label: qsTr("Tertiary"), color: theme.tertiary },
                         { value: "danger", label: qsTr("Error"), color: theme.danger },
                         { value: "textMain", label: qsTr("On Surface"), color: theme.textMain },
                         { value: "textMuted", label: qsTr("On Surface Variant"), color: theme.textMuted }

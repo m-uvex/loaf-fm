@@ -209,7 +209,7 @@ Item {
             Layout.fillHeight: true
             Layout.preferredWidth: settingsView.isCompact ? 68 : 220
             // Tabs are 56 tall with a label beside the icon, 44 in the icon-only rail.
-            readonly property real itemHeight: settingsView.isCompact ? 44 : Math.round(56 * theme.densityFactor)
+            readonly property real itemHeight: 44
             radius: theme.radiusXl
             color: theme.backdropSurface(theme.surfaceContainer)
             clip: true
@@ -354,7 +354,7 @@ Item {
                             LoafIcon {
                                 anchors.centerIn: parent
                                 name: modelData.iconName
-                                size: 24
+                                size: 20
                                 color: tabItem.isCurrent ? theme.secondaryContainerFg : (tabItem.isHovered ? theme.textMain : theme.textMuted)
                                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                             }
@@ -382,7 +382,7 @@ Item {
                             visible: !settingsView.isCompact
                             text: modelData.name
                             color: tabItem.isCurrent ? theme.secondaryContainerFg : (tabItem.isHovered ? theme.textMain : theme.textMuted)
-                            font.pixelSize: theme.fs(14)
+                            font.pixelSize: theme.fs(13)
                             font.bold: tabItem.isCurrent
                             font.family: theme.fontFamily
                             elide: Text.ElideRight
@@ -398,14 +398,14 @@ Item {
                             radius: theme.pillRadius(width, height)
                             color: isCurrent ? theme.surfaceContainerHighest : theme.primaryContainer
                             implicitHeight: 20
-                            implicitWidth: badgeTxt.implicitWidth + 10
+                            implicitWidth: Math.max(16, badgeTxt.implicitWidth + 8)
 
                             Text {
                                 id: badgeTxt
                                 anchors.centerIn: parent
                                 text: tabMatches.toString()
                                 color: isCurrent ? theme.textMain : theme.primaryContainerFg
-                                font.pixelSize: theme.fs(11)
+                                font.pixelSize: theme.fs(10)
                                 font.bold: true
                             }
                         }
@@ -477,7 +477,7 @@ Item {
                         LoafIcon {
                             anchors.centerIn: parent
                             name: "terminal-window"
-                            size: 24
+                            size: 20
                             color: devNavBtn.isCurrent ? theme.secondaryContainerFg : (devMouse.containsMouse ? theme.textMain : theme.textMuted)
                             Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                         }
@@ -505,7 +505,7 @@ Item {
                         visible: !settingsView.isCompact
                         text: qsTr("Dev Options")
                         color: devNavBtn.isCurrent ? theme.secondaryContainerFg : (devMouse.containsMouse ? theme.textMain : theme.textMuted)
-                        font.pixelSize: theme.fs(14)
+                        font.pixelSize: theme.fs(13)
                         font.bold: devNavBtn.isCurrent
                         elide: Text.ElideRight
                         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
@@ -569,7 +569,7 @@ Item {
                         LoafIcon {
                             anchors.centerIn: parent
                             name: "bread"
-                            size: 24
+                            size: 20
                             color: aboutNavBtn.isCurrent ? theme.secondaryContainerFg : (aboutMouse.containsMouse ? theme.textMain : theme.textMuted)
                             Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                         }
@@ -597,7 +597,7 @@ Item {
                         visible: !settingsView.isCompact
                         text: qsTr("About Loaf")
                         color: aboutNavBtn.isCurrent ? theme.secondaryContainerFg : (aboutMouse.containsMouse ? theme.textMain : theme.textMuted)
-                        font.pixelSize: theme.fs(14)
+                        font.pixelSize: theme.fs(13)
                         font.bold: aboutNavBtn.isCurrent
                         elide: Text.ElideRight
                         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
@@ -666,7 +666,7 @@ Item {
                                     ? qsTr("Settings search results")
                                     : currentTabInfo.name
                                 color: theme.textMain
-                                font.pixelSize: settingsView.isCompact ? theme.fs(22) : theme.fs(24)
+                                font.pixelSize: settingsView.isCompact ? theme.fs(20) : theme.fs(24)
                                 font.bold: true
                                 font.letterSpacing: -0.5
                                 wrapMode: Text.Wrap

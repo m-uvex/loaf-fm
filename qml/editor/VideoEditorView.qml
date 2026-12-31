@@ -519,7 +519,7 @@ Item {
                     text: player.errorString
                     color: theme.textMain
                     font.family: theme.fontFamily
-                    font.pixelSize: theme.fs(14)
+                    font.pixelSize: theme.fs(13)
                 }
 
                 // Time on the left, playing in the middle.
@@ -626,8 +626,8 @@ Item {
                     Layout.fillWidth: true
                     spacing: 10
                     LoafIcon { name: parent.icon; size: 18; color: theme.accentText }
-                    Text { Layout.fillWidth: true; text: parent.text; color: theme.textMain; elide: Text.ElideRight; font.family: theme.fontFamily; font.pixelSize: theme.fs(14); font.weight: Font.Medium }
-                    Text { text: parent.value; color: theme.accentText; font.family: theme.fontFamily; font.pixelSize: theme.fs(14); font.weight: Font.Bold }
+                    Text { Layout.fillWidth: true; text: parent.text; color: theme.textMain; elide: Text.ElideRight; font.family: theme.fontFamily; font.pixelSize: theme.fs(13); font.weight: Font.Medium }
+                    Text { text: parent.value; color: theme.accentText; font.family: theme.fontFamily; font.pixelSize: theme.fs(13); font.weight: Font.Bold }
                 }
 
                 Flickable {
@@ -653,7 +653,7 @@ Item {
                                 text: root.cropping ? qsTr("Crop") : qsTr("Clip %1").arg(root.target + 1)
                                 color: theme.textMain
                                 font.family: theme.fontFamily
-                                font.pixelSize: theme.fs(16)
+                                font.pixelSize: theme.fs(17)
                                 font.weight: Font.DemiBold
                             }
                             Text {

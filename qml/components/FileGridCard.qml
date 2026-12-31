@@ -78,7 +78,7 @@ Item {
         radius: theme.radiusM
         color: "transparent"
         border.width: card.isCursor ? 2 : 0
-        border.color: theme.primary
+        border.color: theme.secondary
         visible: card.isCursor
     }
 

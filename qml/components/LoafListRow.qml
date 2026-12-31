@@ -43,7 +43,7 @@ Item {
 
     Layout.fillWidth: true
     Layout.minimumWidth: 0
-    implicitHeight: Math.max(subtitle.length > 0 ? 72 : 56, labels.implicitHeight + 20)
+    implicitHeight: Math.max(64, labels.implicitHeight + 24)
     implicitWidth: 320
 
     // State layer over the group's tile, rounding further on hover and press.
@@ -60,9 +60,9 @@ Item {
     RowLayout {
         z: 1
         anchors.fill: parent
-        anchors.leftMargin: 16
+        anchors.leftMargin: 12
         anchors.rightMargin: 16
-        spacing: 12
+        spacing: 18
 
         Item {
             Layout.preferredWidth: 40
@@ -118,7 +118,7 @@ Item {
             Text {
                 text: root.title
                 color: root.active ? theme.textMain : theme.textMuted
-                font.pixelSize: theme.fs(16)
+                font.pixelSize: theme.fs(14)
                 font.weight: theme.fontWeight
                 font.family: theme.fontFamily
                 elide: Text.ElideRight
@@ -129,7 +129,7 @@ Item {
                 visible: root.subtitle.length > 0 && !root.compact
                 text: root.subtitle
                 color: theme.textMuted
-                font.pixelSize: theme.fs(14)
+                font.pixelSize: theme.fs(11)
                 font.weight: theme.fontWeight
                 font.family: theme.fontFamily
                 elide: Text.ElideMiddle

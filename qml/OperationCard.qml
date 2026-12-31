@@ -37,7 +37,7 @@ LoafSegmentBg {
                     text: theme.resolveRustMessage(card.op.title)
                     color: theme.textMain
                     font.family: theme.fontFamily
-                    font.pixelSize: theme.fs(14)
+                    font.pixelSize: theme.fs(13)
                     font.weight: Font.DemiBold
                     elide: Text.ElideMiddle
                 }
@@ -85,7 +85,7 @@ LoafSegmentBg {
             calm: card.op.paused
             barColor: card.op.paused ? theme.outline : theme.primary
             trackColor: theme.outlineVariant
-            thickness: 5
+            thickness: 4
         }
 
         RowLayout {

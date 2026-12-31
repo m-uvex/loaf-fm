@@ -838,7 +838,6 @@ Item {
                         color: theme.textMain
                         font.pixelSize: theme.fs(32)
                         font.bold: true
-                        font.letterSpacing: -0.8
                         Layout.fillWidth: true
                         Layout.maximumWidth: Math.ceil(implicitWidth)
                         elide: Text.ElideRight
@@ -1331,7 +1330,7 @@ Item {
                                                     Text {
                                                         text: theme.resolveRustMessage(modelData.name)
                                                         color: theme.textMain
-                                                        font.pixelSize: theme.fs(14)
+                                                        font.pixelSize: theme.fs(13)
                                                         font.bold: true
                                                         horizontalAlignment: Text.AlignHCenter
                                                         Layout.fillWidth: true
@@ -1438,7 +1437,6 @@ Item {
                                             height: 46
                                             radius: theme.pillRadius(width, height)
                                             color: theme.surfaceContainer
-                                            opacity: freqCMouse.containsMouse ? 1.0 : 0.85
                                             scale: freqCMouse.pressed ? 0.95 : 1.0
                                             Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
@@ -1479,7 +1477,6 @@ Item {
                                                 Layout.preferredHeight: 46
                                                 radius: theme.pillRadius(width, height)
                                                 color: theme.surfaceContainer
-                                                opacity: freqGMouse.containsMouse ? 1.0 : 0.85
                                                 scale: freqGMouse.pressed ? 0.95 : 1.0
                                                 Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 

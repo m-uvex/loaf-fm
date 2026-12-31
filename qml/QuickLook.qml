@@ -1362,7 +1362,7 @@ LoafPopup {
                     || (quickLookImage.status === Image.Ready && quickLookImage.implicitWidth <= 1 && quickLookImage.implicitHeight <= 1)
                 text: qsTr("Could not render this image")
                 color: theme.textMuted
-                font.pixelSize: theme.fs(14)
+                font.pixelSize: theme.fs(13)
             }
         }
 
@@ -1649,7 +1649,7 @@ LoafPopup {
                                     visible: text.length > 0
                                     text: quickLook.info.title || ""
                                     color: theme.textMain
-                                    font.pixelSize: theme.fs(16)
+                                    font.pixelSize: theme.fs(15)
                                     font.bold: true
                                     font.family: theme.fontFamily
                                     horizontalAlignment: Text.AlignHCenter
@@ -2156,7 +2156,7 @@ LoafPopup {
                         Text {
                             text: qsTr("Properties")
                             color: theme.textMuted
-                            font.pixelSize: theme.fs(11)
+                            font.pixelSize: theme.fs(10)
                             font.weight: Font.DemiBold
                             font.letterSpacing: 0.4
                         }
@@ -2323,7 +2323,7 @@ LoafPopup {
                         color: theme.textMain
                         selectionColor: theme.primaryContainer
                         selectedTextColor: theme.primaryContainerFg
-                        font.pixelSize: Math.round(theme.fs(14) * quickLook.zoom)
+                        font.pixelSize: Math.round(theme.fs(13) * quickLook.zoom)
                         font.family: previewFlick.codeLike ? theme.monoFont : theme.fontFamily
                         wrapMode: previewFlick.codeLike ? TextEdit.NoWrap : TextEdit.Wrap
                         // Copies plain text: the colours belong to this theme.
@@ -2498,7 +2498,7 @@ LoafPopup {
                 text: quickLook.loaf.error || qsTr("It is not a theme or keybinding file.")
                 color: theme.textMuted
                 font.family: theme.fontFamily
-                font.pixelSize: theme.fs(14)
+                font.pixelSize: theme.fs(13)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
             }
@@ -2525,7 +2525,7 @@ LoafPopup {
                 Layout.fillWidth: true
                 text: theme.resolveRustMessage(quickLook.info.note || "")
                 color: theme.textMuted
-                font.pixelSize: theme.fs(14)
+                font.pixelSize: theme.fs(13)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
             }

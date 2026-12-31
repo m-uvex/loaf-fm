@@ -85,7 +85,7 @@ Item {
             font.pixelSize: theme.fs(16)
             font.bold: true
         }
-        Text { Layout.alignment: Qt.AlignHCenter; text: root.file.error || ""; color: theme.textMuted; font.pixelSize: theme.fs(14) }
+        Text { Layout.alignment: Qt.AlignHCenter; text: root.file.error || ""; color: theme.textMuted; font.pixelSize: theme.fs(13) }
         LoafButton { Layout.alignment: Qt.AlignHCenter; text: qsTr("Try Again"); variant: "tonal"; onClicked: root.open() }
     }
 }

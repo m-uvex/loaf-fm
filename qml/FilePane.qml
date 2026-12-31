@@ -1082,7 +1082,7 @@ Item {
         Math.max(124 * chromeScale, iconBox + 48),
         pane.width > 148 ? pane.width - 8 : 124))
     readonly property int cellH: Math.round(iconBox + 68 * chromeScale * theme.densityFactor)
-    readonly property int listRowH: Math.round(56 * Math.max(0.85, Math.min(1.3, zoom)) * theme.densityFactor)
+    readonly property int listRowH: Math.round(38 * Math.max(0.85, Math.min(1.3, zoom)) * theme.densityFactor)
     readonly property int iconSize: Math.round(42 * zoom)
     // Bookshelf covers follow the icon size; sqrt keeps the 4x-8x levels usable.
     readonly property int discWidth: Math.round(140 * Math.sqrt(zoom))
@@ -1355,7 +1355,7 @@ Item {
 
             Text {
                 text: qsTr("Other files")
-                font.pixelSize: theme.fs(16)
+                font.pixelSize: theme.fs(17)
                 font.bold: true
                 font.family: theme.fontFamily
                 color: theme.textMain
@@ -1598,7 +1598,7 @@ Item {
                     };
                 }
 
-                function ctxRadius() { return theme.scaledRadius(pane.isList() ? 16 : 18); }
+                function ctxRadius() { return theme.scaledRadius(pane.isList() ? 11 : 18); }
 
                 // Canvas styles need CSS strings; the QML `color` type only has
                 // numeric r/g/b/a members, so build one.
@@ -2588,18 +2588,12 @@ Item {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: 40
-                radius: theme.scaledRadius(4)
-                color: "transparent"
+                height: 32
+                radius: theme.radiusM
+                color: theme.backdropSurface(theme.surfaceContainer)
+                border.width: 1
+                border.color: theme.outlineAlpha(theme.outlineVariant)
                 z: 2
-
-                // The top segment of the list.
-                LoafSegmentBg {
-                    anchors.fill: parent
-                    topRadius: theme.radiusL
-                    bottomRadius: theme.scaledRadius(4)
-                    color: theme.backdropSurface(theme.surfaceContainer)
-                }
 
                 RowLayout {
                     anchors.fill: parent
@@ -2711,11 +2705,11 @@ Item {
                 id: listView
                 z: 1
                 anchors.top: listHeader.bottom
-                anchors.topMargin: 2
+                anchors.topMargin: 6
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                spacing: 2
+                spacing: 3
                 clip: true
                 cacheBuffer: theme.lowPower ? 0 : 400
                 reuseItems: true
@@ -2994,33 +2988,32 @@ Item {
 
                     opacity: isCut ? 0.5 : 1.0
 
-                    // Ends of the list take the large corner; the header
-                    // above already rounds the top.
-                    readonly property bool lastRow: index === ListView.view.count - 1
-
-                    // Every row is its own segment; a selected one is filled
-                    // with the accent container and rounded all round.
-                    LoafSegmentBg {
+                    Rectangle {
                         anchors.fill: parent
-                        topRadius: row.isSelected ? theme.radiusL : theme.scaledRadius(4)
-                        bottomRadius: row.isSelected || row.lastRow ? theme.radiusL : theme.scaledRadius(4)
-                        color: row.isSelected ? theme.secondaryContainer
-                            : (row.isDropTarget ? theme.primaryContainer : theme.backdropSurface(theme.surfaceContainer))
+                        anchors.margins: 2
+                        radius: theme.radiusM
+                        color: row.isDropTarget ? theme.primaryContainer : (rowMouse.containsMouse ? theme.hoverOverlay : "transparent")
+                        visible: !row.isSelected && (rowMouse.containsMouse || row.isDropTarget)
+                        border.color: row.isCursor ? theme.primary : "transparent"
+                        border.width: row.isCursor ? 2 : 0
+                    }
 
-                        LoafSegmentBg {
-                            anchors.fill: parent
-                            topRadius: parent.topRadius
-                            bottomRadius: parent.bottomRadius
-                            color: rowMouse.containsMouse && !row.isDropTarget ? theme.hoverOverlay : "transparent"
-                            border.color: theme.primary
-                            border.width: row.isCursor ? 2 : 0
-                        }
+                    // Selected rows need a real fill, not just bold text: in
+                    // light themes secondaryContainerFg is too close to
+                    // textMain to signal bulk/keyboard selection on its own.
+                    // Inset past the outline painted behind, so it isn't covered.
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 3
+                        radius: theme.radiusM
+                        color: theme.secondaryContainer
+                        visible: row.isSelected
                     }
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 16
-                        anchors.rightMargin: 16
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
                         spacing: 12
 
                         RowLayout {
@@ -3040,7 +3033,7 @@ Item {
                                         : (row.isCut ? (row.is_dir ? "folder-dashed" : "file-dashed") : (row.icon || "file"))
                                     keepGlyph: row.customGlyph
                                     weight: row.customGlyph ? (row.customIcon.weight || "") : ""
-                                    size: 20
+                                    size: 18
                                     color: row.customGlyph && row.customIcon.color ? row.customIcon.color
                                         : row.isSelected ? theme.secondaryContainerFg
                                         : (theme.tintIcon(row.is_dir) ? theme.iconColorValue : theme.textMain)
@@ -3120,7 +3113,7 @@ Item {
                                             Layout.fillWidth: true
                                             text: theme.displayName(paneEngine.is_searching_everywhere ? (row.display_name || row.name) : row.name, row.is_dir)
                                             color: row.isSelected ? theme.secondaryContainerFg : theme.textMain
-                                            font.pixelSize: theme.fs(16)
+                                            font.pixelSize: theme.fs(13)
                                             font.bold: row.is_dir || row.isSelected
                                             font.weight: theme.fw(row.is_dir || row.isSelected)
                                             font.family: theme.fontFamily
@@ -3188,8 +3181,8 @@ Item {
                                 }
                                 color: row.isSelected
                                        ? theme.secondaryContainerFg
-                                       : theme.textMuted
-                                font.pixelSize: theme.fs(12)
+                                       : (modelData === "type" ? theme.outlineAlpha(theme.outline) : theme.textMuted)
+                                font.pixelSize: theme.fs(11)
                                 elide: Text.ElideRight
                             }
                         }
@@ -3321,7 +3314,7 @@ Item {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: qsTr("Other files")
-                                font.pixelSize: theme.fs(16)
+                                font.pixelSize: theme.fs(17)
                                 font.bold: true
                                 font.family: theme.fontFamily
                                 color: theme.textMain
@@ -3506,7 +3499,7 @@ Item {
                                 Layout.maximumWidth: implicitWidth
                                 Layout.fillWidth: true
                                 text: shelfRow.shelfTitle
-                                font.pixelSize: theme.fs(16)
+                                font.pixelSize: theme.fs(17)
                                 font.bold: true
                                 font.family: theme.fontFamily
                                 color: theme.textMain
@@ -3782,7 +3775,7 @@ Item {
                             Text {
                                 text: modelData.category
                                 color: theme.textMuted
-                                font.pixelSize: theme.fs(11)
+                                font.pixelSize: theme.fs(10)
                             }
                         }
                         MouseArea {

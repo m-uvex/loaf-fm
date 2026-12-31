@@ -54,7 +54,7 @@ LoafListRow {
         Layout.fillWidth: true
         Layout.alignment: Qt.AlignVCenter
         value: root.usage
-        thickness: 6
+        thickness: 4
         barColor: root.almostFull ? theme.danger : theme.primary
     }
 
@@ -62,7 +62,7 @@ LoafListRow {
         visible: root.showUsage
         text: qsTr("%1 free").arg(root.formatBytes(Math.max(0, root.totalBytes - root.usedBytes)))
         color: root.almostFull ? theme.danger : theme.textMuted
-        font.pixelSize: theme.fs(14)
+        font.pixelSize: theme.fs(13)
         font.weight: theme.fontWeight
         font.family: theme.fontFamily
     }

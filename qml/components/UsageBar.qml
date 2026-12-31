@@ -12,7 +12,7 @@ Item {
 
     property real value: 0
     property color barColor: theme.primary
-    property color trackColor: theme.track
+    property color trackColor: theme.secondaryContainer
     property bool wavy: true
     property real thickness: 4
     property real amplitude: 3
@@ -83,7 +83,7 @@ Item {
 
     readonly property real cap: root.thickness / 2
     readonly property real activeStart: root.cap + (root.width - root.thickness) * root.tail
-    readonly property real gap: root.thickness + 2
+    readonly property real gap: 4
     readonly property real activeEnd: root.cap + (root.width - root.thickness) * root.head
     readonly property real trackStart: Math.min(root.width - root.cap, root.activeEnd + root.gap + root.thickness)
 

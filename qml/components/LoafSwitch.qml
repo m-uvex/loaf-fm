@@ -7,9 +7,9 @@ Item {
     id: root
 
     Layout.fillWidth: label.length > 0
-    Layout.preferredHeight: 40
-    implicitHeight: 40
-    implicitWidth: label.length > 0 ? 180 : 52
+    Layout.preferredHeight: 32
+    implicitHeight: 32
+    implicitWidth: label.length > 0 ? 180 : 46
 
     opacity: enabled ? 1.0 : 0.38
     activeFocusOnTab: enabled
@@ -74,7 +74,7 @@ Item {
             text: root.label
             visible: root.label.length > 0
             color: theme.textMain
-            font.pixelSize: theme.fs(16)
+            font.pixelSize: theme.fs(13)
             Layout.fillWidth: root.label.length > 0
             elide: Text.ElideRight
         }
@@ -91,8 +91,8 @@ Item {
         Rectangle {
             id: track
             Layout.alignment: Qt.AlignVCenter
-            Layout.preferredWidth: 52
-            Layout.preferredHeight: 32
+            Layout.preferredWidth: 46
+            Layout.preferredHeight: 26
             // Soft hover halo, revealed when the pointer is over the switch
             // (a child drawn behind the track: anchors can't reach across the layout).
             Rectangle {
@@ -121,8 +121,8 @@ Item {
                 height: width
                 radius: theme.pillRadius(width, height)
                 y: (track.height - height) / 2
-                width: switchMouse.pressed ? 28 : (root.checked ? 24 : 16)
-                x: (root.checked ? track.width - 16 : 16) - width / 2
+                width: switchMouse.pressed ? 22 : (root.checked ? 20 : 14)
+                x: (root.checked ? track.width - 13 : 13) - width / 2
                 color: root.checked ? theme.primaryFg : theme.outline
 
                 Behavior on x { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
@@ -136,7 +136,7 @@ Item {
                 radius: theme.pillRadius(width, height)
                 color: "transparent"
                 border.width: 2
-                border.color: theme.primary
+                border.color: theme.secondary
                 visible: nativeBridge.keyboardNav && root.activeFocus
             }
 

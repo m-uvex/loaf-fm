@@ -228,7 +228,7 @@ ColumnLayout {
             Text {
                 text: root.newFolderId ? qsTr("Where should this folder go on this computer?") : qsTr("Pick a folder to keep in sync")
                 color: theme.textMain
-                font.pixelSize: theme.fs(14)
+                font.pixelSize: theme.fs(13)
                 font.bold: true
             }
             LoafTextField {
@@ -459,7 +459,7 @@ ColumnLayout {
                                             Layout.fillWidth: true
                                             text: modelData.name
                                             color: theme.textMain
-                                            font.pixelSize: theme.fs(14)
+                                            font.pixelSize: theme.fs(13)
                                             font.weight: theme.fw(true)
                                             elide: Text.ElideRight
                                         }

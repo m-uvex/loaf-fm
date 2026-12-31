@@ -295,7 +295,7 @@ Item {
                 text: (root.index + 1) + " / " + root.slides.length
                 color: theme.textMain
                 font.family: theme.fontFamily
-                font.pixelSize: theme.fs(14)
+                font.pixelSize: theme.fs(13)
                 font.weight: Font.DemiBold
             }
             TopIconButton {

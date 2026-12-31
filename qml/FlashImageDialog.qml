@@ -89,7 +89,7 @@ LoafDialog {
                 Text {
                     text: dlg.imageName
                     color: theme.textMain
-                    font.pixelSize: theme.fs(14)
+                    font.pixelSize: theme.fs(13)
                     font.bold: true
                     elide: Text.ElideMiddle
                     Layout.fillWidth: true
@@ -110,7 +110,7 @@ LoafDialog {
         Text {
             text: qsTr("USB drive")
             color: theme.textMain
-            font.pixelSize: theme.fs(14)
+            font.pixelSize: theme.fs(13)
             font.bold: true
             Layout.fillWidth: true
         }
@@ -135,10 +135,8 @@ LoafDialog {
             required property var modelData
             width: targetList.width
             height: 58
-            radius: theme.radiusM
+            radius: theme.radiusL
             color: dlg.selectedDisk === modelData.disk ? theme.secondaryContainer : theme.surfaceContainerLow
-            border.width: dlg.selectedDisk === modelData.disk ? 2 : 1
-            border.color: dlg.selectedDisk === modelData.disk ? theme.primary : theme.outlineAlpha(theme.borderSubtle)
 
             RowLayout {
                 anchors.fill: parent

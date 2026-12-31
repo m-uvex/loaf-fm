@@ -331,7 +331,7 @@ Item {
                 visible: img.status === Image.Error
                 text: qsTr("Could not render this image")
                 color: theme.textMuted
-                font.pixelSize: theme.fs(14)
+                font.pixelSize: theme.fs(13)
             }
 
             AnnotationBar {

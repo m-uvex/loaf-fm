@@ -8,8 +8,8 @@ Item {
     id: root
 
     Layout.fillWidth: true
-    Layout.preferredHeight: 44
-    implicitHeight: 44
+    Layout.preferredHeight: 36
+    implicitHeight: 36
     implicitWidth: 120
 
     transformOrigin: Item.Center
@@ -156,31 +156,31 @@ Item {
         anchors.fill: parent
         anchors.leftMargin: 12
         anchors.rightMargin: 12 + root.trailingSpace
-        spacing: 12
+        spacing: 10
         opacity: root.enabled ? 1.0 : 0.38
 
         LoafIcon {
             visible: root.icon.length > 0 && root.iconUrl.length === 0
             name: root.icon
-            size: 20
-            color: root.danger ? theme.danger : theme.textMuted
+            size: 16
+            color: root.danger ? (itemMouse.containsMouse || root.highlighted ? theme.dangerContainerFg : theme.danger) : theme.textMuted
         }
 
         Image {
             visible: root.iconUrl.length > 0
             source: root.iconUrl
-            Layout.preferredWidth: 20
-            Layout.preferredHeight: 20
-            sourceSize.width: 40
-            sourceSize.height: 40
+            Layout.preferredWidth: 16
+            Layout.preferredHeight: 16
+            sourceSize.width: 32
+            sourceSize.height: 32
             fillMode: Image.PreserveAspectFit
             asynchronous: true
         }
 
         Text {
             text: root.text
-            color: root.danger ? theme.danger : theme.textMain
-            font.pixelSize: theme.fs(14)
+            color: root.danger ? (itemMouse.containsMouse || root.highlighted ? theme.dangerContainerFg : theme.danger) : theme.textMain
+            font.pixelSize: theme.fs(13)
             font.family: theme.fontFamily
             Layout.fillWidth: true
             elide: Text.ElideRight

@@ -430,7 +430,7 @@ Window {
                 anchors.verticalCenter: parent.verticalCenter
                 text: (request.title || "").length > 0 ? request.title : (isSave ? qsTr("Save File") : qsTr("Open File"))
                 color: theme.textMain
-                font.pixelSize: theme.fs(16)
+                font.pixelSize: theme.fs(17)
                 font.bold: true
                 elide: Text.ElideRight
                 width: Math.min(implicitWidth, parent.width - (filterRow.visible ? filterRow.width + 32 : 20))
@@ -447,7 +447,7 @@ Window {
                 Text {
                     text: qsTr("Filter")
                     color: theme.textMuted
-                    font.pixelSize: theme.fs(14)
+                    font.pixelSize: theme.fs(13)
                 }
                 LoafSelect {
                     id: filterSelect
@@ -514,7 +514,7 @@ Window {
                         Layout.fillHeight: true
                         visible: pathEditing
                         color: theme.textMain
-                        font.pixelSize: theme.fs(14)
+                        font.pixelSize: theme.fs(13)
                         font.family: theme.monoFont
                         selectByMouse: true
                         verticalAlignment: TextInput.AlignVCenter
@@ -555,7 +555,7 @@ Window {
                         text: pane.engine.location_kind === "dir" || pane.engine.location_kind === "archive"
                             ? pane.engine.current_path : pane.engine.location_kind + "://"
                         color: theme.textMain
-                        font.pixelSize: theme.fs(14)
+                        font.pixelSize: theme.fs(13)
                         font.family: theme.monoFont
                         elide: Text.ElideMiddle
                         verticalAlignment: Text.AlignVCenter
@@ -666,7 +666,7 @@ Window {
                             visible: crumbDelegate.index < breadcrumbs.count - 1
                             name: "caret-right"
                             size: 11
-                            color: theme.outline
+                            color: theme.textMuted
                             Layout.alignment: Qt.AlignVCenter
                         }
                     }
@@ -700,7 +700,7 @@ Window {
                         id: searchField
                         Layout.fillWidth: true
                         color: theme.textMain
-                        font.pixelSize: theme.fs(14)
+                        font.pixelSize: theme.fs(13)
                         selectByMouse: true
                         verticalAlignment: TextInput.AlignVCenter
                         clip: true
@@ -709,8 +709,8 @@ Window {
 
                         Text {
                             text: pane.engine.location_kind === "search" ? qsTr("Search…") : qsTr("Filter this folder…")
-                            color: theme.outline
-                            font.pixelSize: theme.fs(14)
+                            color: theme.textMuted
+                            font.pixelSize: theme.fs(13)
                             visible: !searchField.text && !searchField.activeFocus
                             anchors.verticalCenter: parent.verticalCenter
                         }
@@ -835,7 +835,7 @@ Window {
                             Text {
                                 text: modelData.label
                                 color: theme.textMuted
-                                font.pixelSize: theme.fs(14)
+                                font.pixelSize: theme.fs(13)
                             }
                             LoafSelect {
                                 Layout.preferredWidth: 180
@@ -859,7 +859,7 @@ Window {
                 Text {
                     text: qsTr("Name")
                     color: theme.textMuted
-                    font.pixelSize: theme.fs(14)
+                    font.pixelSize: theme.fs(13)
                 }
                 LoafTextField {
                     id: nameField
@@ -883,7 +883,7 @@ Window {
                     Text {
                         text: qsTr("File type")
                         color: theme.textMuted
-                        font.pixelSize: theme.fs(14)
+                        font.pixelSize: theme.fs(13)
                     }
                     LoafSelect {
                         id: fileTypeSelect
@@ -926,7 +926,7 @@ Window {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     color: theme.textMain
-                    font.pixelSize: theme.fs(14)
+                    font.pixelSize: theme.fs(13)
                     text: overwriteDialog.many
                         ? qsTr("%n of the files already exists in this folder. Replace it?", "", overwriteDialog.existingCount)
                         : qsTr("“%1” already exists. Replace it?").arg(overwriteDialog.targets.length > 0 ? overwriteDialog.targets[0].split("/").pop() : "")

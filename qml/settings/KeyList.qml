@@ -67,7 +67,7 @@ Flickable {
                                 text: parent.modelData
                                 color: theme.primaryContainerFg
                                 font.family: theme.monoFont
-                                font.pixelSize: theme.fs(14)
+                                font.pixelSize: theme.fs(13)
                                 font.weight: Font.Bold
                             }
                         }

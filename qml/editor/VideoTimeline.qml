@@ -402,7 +402,7 @@ Rectangle {
                         text: root.editor ? root.editor.fmt(tick.t).replace(ruler.step >= 1000 ? /\.\d$/ : /$^/, "") : ""
                         color: theme.textMuted
                         font.family: theme.fontFamily
-                        font.pixelSize: theme.fs(11)
+                        font.pixelSize: theme.fs(10)
                     }
                 }
             }
@@ -678,6 +678,6 @@ Rectangle {
         text: qsTr("The timeline is empty. Undo to bring clips back.")
         color: theme.textMuted
         font.family: theme.fontFamily
-        font.pixelSize: theme.fs(14)
+        font.pixelSize: theme.fs(13)
     }
 }

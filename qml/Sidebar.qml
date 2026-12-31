@@ -266,9 +266,9 @@ Rectangle {
     border.width: 1
     border.color: theme.outlineAlpha(theme.outlineVariant)
     clip: true
-    implicitWidth: expanded ? 220 : 68
+    implicitWidth: expanded ? 200 : 68
     // Places are 56 tall with a label beside the icon, 44 in the icon-only rail.
-    readonly property real itemHeight: expanded ? Math.round(56 * theme.densityFactor) : 44
+    readonly property real itemHeight: 44
     Behavior on implicitWidth { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
     Accessible.role: Accessible.Pane
@@ -868,7 +868,7 @@ Rectangle {
             x: 12
             width: 44
             height: btn.height
-            opacity: btn.dimmed ? 0.45 : 1.0
+            opacity: btn.dimmed ? 0.38 : 1.0
             scale: mouse.pressed ? 0.88 : (mouse.containsMouse ? 1.08 : 1.0)
             Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
@@ -902,7 +902,7 @@ Rectangle {
                 name: btn.iconName
                 systemName: btn.systemIcon
                 weight: btn.iconWeight
-                size: 24
+                size: 20
                 color: btn.iconTint.length > 0 ? btn.iconTint
                     : btn.selected ? theme.secondaryContainerFg : (mouse.containsMouse ? theme.textMain : theme.textMuted)
             }
@@ -915,7 +915,7 @@ Rectangle {
             anchors.rightMargin: !btn.showLabel ? 16 : 24
             anchors.verticalCenter: parent.verticalCenter
             visible: opacity > 0.01
-            opacity: btn.showLabel ? (btn.dimmed ? 0.5 : 1.0) : 0.0
+            opacity: btn.showLabel ? (btn.dimmed ? 0.38 : 1.0) : 0.0
             scale: btn.showLabel ? 1.0 : 0.4
             transformOrigin: Item.Left
             transform: Translate {
@@ -926,7 +926,7 @@ Rectangle {
             Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
             text: btn.armed ? qsTr("Empty?") : btn.label
             color: btn.armed ? theme.danger : btn.selected ? theme.secondaryContainerFg : (mouse.containsMouse ? theme.textMain : theme.textMuted)
-            font.pixelSize: theme.fs(14)
+            font.pixelSize: theme.fs(13)
             font.bold: btn.selected
             font.weight: theme.fw(btn.selected)
             font.family: theme.fontFamily

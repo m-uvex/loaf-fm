@@ -82,7 +82,7 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 text: (root.info && root.info.title) || ""
-                font.pixelSize: theme.fs(16)
+                font.pixelSize: theme.fs(17)
                 font.bold: true
                 font.family: theme.fontFamily
                 color: theme.textMain

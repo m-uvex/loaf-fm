@@ -94,7 +94,7 @@ Flickable {
                         text: [root.palette.description, root.palette.author].filter(function(x) { return !!x; }).join(" · ")
                         color: root.token("on_surface_variant", theme.textMuted)
                         font.family: theme.fontFamily
-                        font.pixelSize: theme.fs(14)
+                        font.pixelSize: theme.fs(13)
                         wrapMode: Text.Wrap
                     }
                 }
@@ -134,7 +134,7 @@ Flickable {
                         text: group.modelData.title
                         color: root.token("on_surface", theme.textMain)
                         font.family: theme.fontFamily
-                        font.pixelSize: theme.fs(16)
+                        font.pixelSize: theme.fs(15)
                         font.weight: Font.DemiBold
                     }
 

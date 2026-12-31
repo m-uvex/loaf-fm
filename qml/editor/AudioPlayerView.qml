@@ -170,7 +170,7 @@ Item {
                     text: player.errorString
                     color: theme.danger
                     font.family: theme.fontFamily
-                    font.pixelSize: theme.fs(14)
+                    font.pixelSize: theme.fs(13)
                     wrapMode: Text.Wrap
                 }
             }

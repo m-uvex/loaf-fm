@@ -465,8 +465,8 @@ Item {
     // The foreground Material color the tint uses. Resolved once so every
     // view picks the same swatch for "Icon color".
     readonly property color iconColorValue: iconColor.indexOf("#") === 0 ? iconColor
-        : iconColor === "secondary" ? secondaryContainerFg
-        : iconColor === "tertiary" ? tertiaryContainer
+        : iconColor === "secondary" ? secondary
+        : iconColor === "tertiary" ? tertiary
         : iconColor === "danger" ? danger
         : iconColor === "textMain" ? textMain
         : iconColor === "textMuted" ? textMuted
@@ -2680,6 +2680,11 @@ Item {
         ? (isDark ? "#ffffff" : "#000000")
         : tones.on_secondary_container
     readonly property color tertiaryContainer: contrastedFill(tones.tertiary_container)
+    // Palettes hold the containers only, so the accents and the tertiary
+    // text colour come from them.
+    readonly property color tertiaryContainerFg: textMain
+    readonly property color secondary: readable(secondaryContainer)
+    readonly property color tertiary: readable(tertiaryContainer)
 
     // Text & Outlines
     readonly property color textMain: highContrast
@@ -2713,6 +2718,7 @@ Item {
     readonly property color rawDanger: tones.error
     readonly property color danger: highContrast ? contrasted(rawDanger, background) : rawDanger
     readonly property color dangerContainer: contrastedFill(tones.error_container)
+    readonly property color dangerContainerFg: highContrast ? textMain : tones.on_error_container
     readonly property color dangerFg: highContrast
         ? (contrast("#ffffff", danger) >= contrast("#000000", danger) ? "#ffffff" : "#000000")
         : tones.on_error

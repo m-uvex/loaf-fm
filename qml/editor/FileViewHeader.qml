@@ -23,8 +23,8 @@ RowLayout {
 
     LoafJoinedRect {
         leftEnd: true
-        implicitWidth: 56
-        implicitHeight: 56
+        implicitWidth: 44
+        implicitHeight: 44
         color: theme.surfaceContainer
         TopIconButton {
             anchors.centerIn: parent
@@ -39,14 +39,14 @@ RowLayout {
     LoafJoinedRect {
         Layout.fillWidth: true
         Layout.minimumWidth: 120
-        implicitHeight: 56
+        implicitHeight: 44
         rightEnd: toolRow.children.length === 0
         color: theme.surfaceContainer
 
     RowLayout {
         id: nameRow
         anchors.fill: parent
-        anchors.leftMargin: 12
+        anchors.leftMargin: 6
         anchors.rightMargin: 20
         spacing: 12
 
@@ -128,7 +128,7 @@ RowLayout {
         visible: toolRow.children.length > 0
         rightEnd: true
         implicitWidth: toolRow.implicitWidth + 16
-        implicitHeight: 56
+        implicitHeight: 44
         color: theme.surfaceContainer
         RowLayout {
             id: toolRow

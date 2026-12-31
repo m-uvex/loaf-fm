@@ -28,7 +28,7 @@ Item {
     readonly property bool open: menu.visible
 
     implicitWidth: 240
-    implicitHeight: 56
+    implicitHeight: 40
     Layout.preferredWidth: implicitWidth
     Layout.preferredHeight: implicitHeight
 
@@ -107,7 +107,7 @@ Item {
         Text {
             text: root.current ? root.current.label : root.placeholder
             color: root.current ? theme.textMain : theme.textMuted
-            font.pixelSize: theme.fs(16)
+            font.pixelSize: theme.fs(13)
             elide: Text.ElideRight
             Layout.fillWidth: true
         }

@@ -538,7 +538,6 @@ Item {
                         color: theme.textMain
                         font.pixelSize: theme.fs(32)
                         font.bold: true
-                        font.letterSpacing: -0.8
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                     }
@@ -676,7 +675,7 @@ Item {
                     restingShape: MaterialShape.Sunny
                     UsageBar {
                         value: batteryCard.level / 100
-                        thickness: 6
+                        thickness: 4
                         barColor: batteryCard.danger ? theme.danger : theme.primary
                     }
                 }
@@ -704,7 +703,7 @@ Item {
                         onActivated: deviceView.browse()
                         UsageBar {
                             value: storageCard.used
-                            thickness: 6
+                            thickness: 4
                             barColor: storageCard.danger ? theme.danger : theme.primary
                         }
                     }
@@ -729,7 +728,7 @@ Item {
                     TextMetrics {
                         id: sendLabel
                         text: qsTr("Send Copied Files")
-                        font.pixelSize: theme.fs(14)
+                        font.pixelSize: theme.fs(13)
                         font.weight: theme.fw(true)
                         font.family: theme.fontFamily
                     }
@@ -802,7 +801,7 @@ Item {
                     Text {
                         text: noticeCard.info ? noticeCard.info.title : qsTr("Looking at %1").arg(deviceView.deviceName)
                         color: theme.textMain
-                        font.pixelSize: theme.hfs(22)
+                        font.pixelSize: theme.hfs(20)
                         font.family: theme.headerFontFamily
                         font.weight: theme.hfw()
                         horizontalAlignment: Text.AlignHCenter
@@ -901,7 +900,7 @@ Item {
                                 Text {
                                     text: deviceView.placeName(placeTile.modelData)
                                     color: theme.textMain
-                                    font.pixelSize: theme.fs(14)
+                                    font.pixelSize: theme.fs(13)
                                     font.bold: true
                                     horizontalAlignment: Text.AlignHCenter
                                     Layout.fillWidth: true

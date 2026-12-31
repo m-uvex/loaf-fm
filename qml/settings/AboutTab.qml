@@ -279,7 +279,6 @@ ColumnLayout {
                         color: theme.textMain
                         font.pixelSize: root.isCompact ? theme.fs(28) : theme.fs(34)
                         font.bold: true
-                        font.letterSpacing: -0.8
                     }
 
                     Rectangle {
@@ -308,7 +307,7 @@ ColumnLayout {
                 horizontalAlignment: Text.AlignHCenter
                 text: root.repoDescription
                 color: theme.textMuted
-                font.pixelSize: theme.fs(14)
+                font.pixelSize: theme.fs(13)
                 lineHeight: 1.2
                 wrapMode: Text.Wrap
                 maximumLineCount: 4

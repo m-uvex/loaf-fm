@@ -267,7 +267,7 @@ LoafDialog {
                 Text {
                     text: dialog.currentTab ? dialog.hintFor(dialog.currentTab.kind) : ""
                     color: theme.textMuted
-                    font.pixelSize: theme.fs(14)
+                    font.pixelSize: theme.fs(13)
                 }
             }
 
@@ -287,7 +287,7 @@ LoafDialog {
                         Layout.fillWidth: true
                         text: dialog.currentTab ? dialog.currentTab.url : ""
                         color: theme.textMain
-                        font.pixelSize: theme.fs(14)
+                        font.pixelSize: theme.fs(13)
                         elide: Text.ElideMiddle
                         textFormat: Text.PlainText
                     }
@@ -385,7 +385,7 @@ LoafDialog {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 color: theme.textMuted
-                font.pixelSize: theme.fs(14)
+                font.pixelSize: theme.fs(13)
                 text: qsTr("Only devices on the same network or VPN can open this share.")
             }
         }

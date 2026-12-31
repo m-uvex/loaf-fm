@@ -83,7 +83,7 @@ LoafPopup {
                     textFormat: Text.PlainText
                     elide: Text.ElideMiddle
                     color: row.isCurrent ? theme.secondaryContainerFg : theme.textMain
-                    font.pixelSize: theme.fs(14)
+                    font.pixelSize: theme.fs(13)
                 }
             }
             MouseArea {

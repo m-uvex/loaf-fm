@@ -118,7 +118,7 @@ LoafPopup {
         }
     }
 
-    TextMetrics { id: tmLabel; font.pixelSize: theme.fs(14) }
+    TextMetrics { id: tmLabel; font.pixelSize: theme.fs(13) }
     TextMetrics { id: tmShortcut; font.pixelSize: theme.fs(11) }
 
     function computeMeasuredWidth() {
@@ -132,7 +132,7 @@ LoafPopup {
                 if (!it || !it.text)
                     continue;
                 tmLabel.text = String(it.text);
-                var w = 40; // left + right row margins
+                var w = 24; // left + right row margins
                 if (it.icon && String(it.icon).length > 0)
                     w += 32;
                 w += tmLabel.advanceWidth;
@@ -478,7 +478,7 @@ LoafPopup {
         id: headerHost
         Layout.fillWidth: true
         visible: menu.headerBar !== null
-        Layout.preferredHeight: visible ? menu.headerBar.implicitHeight + 12 : 0
+        Layout.preferredHeight: visible ? menu.headerBar.implicitHeight + 6 : 0
         Component.onCompleted: {
             if (!menu.headerBar)
                 return;
@@ -624,7 +624,7 @@ LoafPopup {
                     anchors.verticalCenter: parent.verticalCenter
                     width: menu.fieldWidth
                     sourceComponent: LoafTextField {
-                        height: 32
+                        height: 28
                         implicitHeight: 32
                         topPadding: 0
                         bottomPadding: 0

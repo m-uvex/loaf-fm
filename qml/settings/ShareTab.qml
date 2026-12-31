@@ -148,7 +148,7 @@ ColumnLayout {
                             Text {
                                 text: modelData.name
                                 color: theme.textMain
-                                font.pixelSize: theme.fs(14)
+                                font.pixelSize: theme.fs(13)
                                 font.bold: true
                                 elide: Text.ElideRight
                             }
@@ -166,7 +166,7 @@ ColumnLayout {
                                         : (modelData.status === "expired" ? qsTr("EXPIRED")
                                         : (modelData.status ? modelData.status.toUpperCase() : ""))))
                                     color: modelData.status === "ready" ? theme.primaryContainerFg : theme.textMuted
-                                    font.pixelSize: theme.fs(11)
+                                    font.pixelSize: theme.fs(9)
                                     font.bold: true
                                 }
                             }

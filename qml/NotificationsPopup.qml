@@ -140,7 +140,7 @@ LoafPopup {
                     maximumLineCount: 6
                     elide: Text.ElideRight
                     font.family: theme.fontFamily
-                    font.pixelSize: theme.fs(14)
+                    font.pixelSize: theme.fs(13)
                 }
                 Text {
                     text: card.when

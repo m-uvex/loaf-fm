@@ -48,7 +48,7 @@ Item {
     }
     readonly property int tone: seed % 3
     readonly property color toneBg: tone === 0 ? theme.primaryContainer : (tone === 1 ? theme.secondaryContainer : theme.tertiaryContainer)
-    readonly property color toneFg: tone === 0 ? theme.primaryContainerFg : (tone === 1 ? theme.secondaryContainerFg : theme.textMain)
+    readonly property color toneFg: tone === 0 ? theme.primaryContainerFg : (tone === 1 ? theme.secondaryContainerFg : theme.tertiaryContainerFg)
 
     readonly property var restingShapes: [MaterialShape.Cookie9Sided, MaterialShape.Clover4Leaf, MaterialShape.Flower, MaterialShape.Cookie6Sided, MaterialShape.SoftBurst]
     readonly property var hoveredShapes: [MaterialShape.Cookie12Sided, MaterialShape.Clover8Leaf, MaterialShape.Sunny, MaterialShape.Cookie9Sided, MaterialShape.Sunny]
@@ -301,7 +301,7 @@ Item {
             elide: Text.ElideRight
             maximumLineCount: 1
             color: card.selected ? theme.primary : theme.textMain
-            font.pixelSize: theme.fs(14)
+            font.pixelSize: theme.fs(13)
             font.bold: true
             font.family: theme.fontFamily
         }

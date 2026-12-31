@@ -86,7 +86,7 @@ Timer {
             window.width = 640;
             sidebar.expanded = true;
             deviceEvents.wait(300);
-            deviceCheck(sidebar.width === 220, "Expanded sidebar width");
+            deviceCheck(sidebar.width === 200, "Expanded sidebar width");
             deviceClick("mounted");
             deviceCheck(engine.current_path === testFolder("mounted"), "Mounted click did not open");
             deviceCheck(sidebar.activeId === "device:/dev/loaf-test-mounted", "Mounted highlight missing");

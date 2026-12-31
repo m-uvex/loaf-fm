@@ -90,7 +90,7 @@ Popup {
                 visible: dialog.title.length > 0
                 text: dialog.title
                 color: theme.textMain
-                font.pixelSize: theme.hfs(24)
+                font.pixelSize: theme.hfs(18)
                 font.family: theme.headerFontFamily
                 font.weight: Font.Normal
                 elide: Text.ElideRight

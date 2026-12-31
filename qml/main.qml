@@ -2750,9 +2750,9 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             id: topBar
-            Layout.topMargin: 12
-            Layout.leftMargin: 12
-            Layout.rightMargin: 12
+            Layout.topMargin: 14
+            Layout.leftMargin: 20
+            Layout.rightMargin: 20
             columnSpacing: 2
             rows: 1
 
@@ -2764,7 +2764,7 @@ ApplicationWindow {
                 rightEnd: x + width > topBar.width - 1
                 visible: nativeBridge.isAdmin
                 Layout.preferredWidth: adminRow.implicitWidth + 24
-                Layout.preferredHeight: 52
+                Layout.preferredHeight: 42
                 color: theme.dangerContainer
                 RowLayout {
                     id: adminRow
@@ -2792,11 +2792,11 @@ ApplicationWindow {
                     Layout.row: 0
                     Layout.column: modelData.column
                     visible: actionCount > 0
-                    Layout.preferredHeight: 52
-                    Layout.preferredWidth: actionCount === 1 ? 52 : (42 * actionCount + 10)
+                    Layout.preferredHeight: 42
+                    Layout.preferredWidth: actionCount === 1 ? 44 : (36 * actionCount + 10)
                     Layout.minimumWidth: Layout.preferredWidth
                     color: theme.backdropSurface(theme.surfaceContainer)
-                    opacity: (modelData.buttons.join() !== "nav" || canBack || canForward) ? 1.0 : 0.45
+                    opacity: (modelData.buttons.join() !== "nav" || canBack || canForward) ? 1.0 : 0.38
                     Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
 
                     RowLayout {
@@ -2854,7 +2854,7 @@ ApplicationWindow {
                 Layout.column: window.topBarLayout.columns.pathBar
                 Layout.fillWidth: true
                 Layout.minimumWidth: 140
-                Layout.preferredHeight: 52
+                Layout.preferredHeight: 42
                 color: theme.backdropSurface(window.isEditingPath ? theme.surfaceContainerHighest : theme.surfaceContainer)
                 border.width: window.isEditingPath ? 2 : 0
                 border.color: theme.primary
@@ -2903,7 +2903,7 @@ ApplicationWindow {
                         Layout.fillHeight: true
                         visible: window.isEditingPath
                         color: theme.textMain
-                        font.pixelSize: theme.fs(14)
+                        font.pixelSize: theme.fs(13)
                         font.family: theme.monoFont
                         selectByMouse: true
                         verticalAlignment: TextInput.AlignVCenter
@@ -2994,7 +2994,7 @@ ApplicationWindow {
                                 : ((engine.location_kind === "dir" || engine.location_kind === "archive" || engine.location_kind === "mtp")
                                     ? engine.current_path : engine.location_kind + "://"))
                         color: theme.textMain
-                        font.pixelSize: theme.fs(14)
+                        font.pixelSize: theme.fs(13)
                         font.family: theme.monoFont
                         elide: Text.ElideMiddle
                         verticalAlignment: Text.AlignVCenter
@@ -3178,7 +3178,7 @@ ApplicationWindow {
                             visible: crumbDelegate.index < breadcrumbs.count - 1
                             name: "caret-right"
                             size: 11
-                            color: theme.outline
+                            color: theme.textMuted
                             Layout.alignment: Qt.AlignVCenter
                         }
                     }
@@ -3261,7 +3261,7 @@ ApplicationWindow {
                         visible: window.activeView === "settings"
                         name: "caret-right"
                         size: 11
-                        color: theme.outline
+                        color: theme.textMuted
                         Layout.alignment: Qt.AlignVCenter
                     }
                     Rectangle {
@@ -3320,7 +3320,7 @@ ApplicationWindow {
                 Layout.row: 0
                 Layout.column: window.topBarLayout.columns.search
                 Layout.fillWidth: true
-                Layout.preferredHeight: 52
+                Layout.preferredHeight: 42
                 Layout.preferredWidth: (searchInput.activeFocus || engine.is_searching_everywhere)
                     ? (window.width < 900 ? 280 : 380) : (window.width < 900 ? 180 : 220)
                 Layout.minimumWidth: window.width < 760 ? 80 : 120
@@ -3343,14 +3343,14 @@ ApplicationWindow {
                     LoafIcon {
                         name: engine.searching ? "hourglass" : "magnifying-glass"
                         size: 16
-                        color: searchInput.activeFocus ? theme.primary : theme.outline
+                        color: searchInput.activeFocus ? theme.primary : theme.textMuted
                     }
 
                     TextInput {
                         id: searchInput
                         Layout.fillWidth: true
                         color: theme.textMain
-                        font.pixelSize: theme.fs(14)
+                        font.pixelSize: theme.fs(13)
                         selectByMouse: true
                         clip: true
                         verticalAlignment: TextInput.AlignVCenter
@@ -3363,8 +3363,8 @@ ApplicationWindow {
                                 : (window.activeView === "pc" || window.activeView === "device" || window.searchScope === "home" ? qsTr("Search everywhere…")
                                 : (window.searchScope === "folder" && window.canSearchSubfolders ? qsTr("Search subfolders…")
                                 : qsTr("Filter this folder…")))
-                            color: theme.outline
-                            font.pixelSize: theme.fs(14)
+                            color: theme.textMuted
+                            font.pixelSize: theme.fs(13)
                             visible: !searchInput.text && !searchInput.preeditText
                             width: parent.width
                             elide: Text.ElideRight
@@ -3508,7 +3508,7 @@ ApplicationWindow {
                 visible: window.activeView === "files"
                 Layout.row: 0
                 Layout.column: window.topBarLayout.columns.view
-                Layout.preferredHeight: 52
+                Layout.preferredHeight: 42
                 Layout.preferredWidth: viewBtnRow.implicitWidth + 8
                 Layout.minimumWidth: Layout.preferredWidth
                 color: theme.backdropSurface(theme.surfaceContainer)
@@ -3551,9 +3551,9 @@ ApplicationWindow {
                     || (theme.notificationsButton !== "off" && notificationLog.count > 0)
                 Layout.row: 0
                 Layout.column: window.topBarLayout.columns.notifications
-                Layout.preferredHeight: 52
-                Layout.preferredWidth: 52
-                Layout.minimumWidth: 52
+                Layout.preferredHeight: 42
+                Layout.preferredWidth: 44
+                Layout.minimumWidth: 44
                 color: theme.backdropSurface(theme.surfaceContainer)
 
                 TopIconButton {
@@ -3584,7 +3584,7 @@ ApplicationWindow {
                         text: Math.max(1, window.unseenNotifications)
                         color: theme.surface
                         font.family: theme.fontFamily
-                        font.pixelSize: theme.fs(11)
+                        font.pixelSize: theme.fs(10)
                         font.weight: Font.Bold
                     }
                 }
@@ -3596,7 +3596,7 @@ ApplicationWindow {
                 Layout.row: 0
                 Layout.column: 99
                 visible: window.activeView === "files" && engine.location_kind === "trash" && engine.item_count > 0
-                Layout.preferredHeight: 52
+                Layout.preferredHeight: 42
                 Layout.preferredWidth: emptyTrashRow.implicitWidth + 24
                 Layout.minimumWidth: Layout.preferredWidth
                 color: emptyTrashMouse.containsMouse ? theme.hoverOverlay : theme.backdropSurface(theme.surfaceContainer)
@@ -3623,7 +3623,7 @@ ApplicationWindow {
                         visible: window.width >= 900
                         text: window.emptyTrashArmed ? qsTr("Click again to confirm") : qsTr("Empty Trash")
                         color: emptyTrashMouse.containsMouse || window.emptyTrashArmed ? theme.danger : theme.textMain
-                        font.pixelSize: theme.fs(14)
+                        font.pixelSize: theme.fs(13)
                         font.bold: true
                         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                     }
@@ -3647,10 +3647,10 @@ ApplicationWindow {
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.leftMargin: 12
-            Layout.rightMargin: 12
-            Layout.bottomMargin: 12
-            spacing: 8
+            Layout.leftMargin: 20
+            Layout.rightMargin: 20
+            Layout.bottomMargin: 20
+            spacing: 16
 
             Sidebar {
                 id: sidebar
@@ -3768,7 +3768,7 @@ ApplicationWindow {
                     opacity: wanted ? 1 : 0
                     Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180 } }
                     Layout.fillWidth: true
-                    Layout.preferredHeight: wanted ? 40 : 0
+                    Layout.preferredHeight: wanted ? 36 : 0
                     Behavior on Layout.preferredHeight { enabled: theme.animate; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                     orientation: ListView.Horizontal
                     spacing: 2
@@ -3902,7 +3902,7 @@ ApplicationWindow {
                         z: -1
                         x: target ? target.x + target.shift : 0
                         width: target ? target.width : 0
-                        height: 40
+                        height: 34
                         radius: theme.pillRadius(width, height)
                         color: theme.backdropSurface(theme.secondaryContainer)
                         border.width: 1
@@ -3990,7 +3990,7 @@ ApplicationWindow {
                         width: isSplit
                             ? Math.min(440, Math.max(260, tabLeftMetrics.advanceWidth + tabRightMetrics.advanceWidth + 140))
                             : Math.min(240, Math.max(120, tabLeftMetrics.advanceWidth + 84))
-                        height: 40
+                        height: 34
                         border.width: visualDragSource ? 1 : 0
                         border.color: theme.primary
                         Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
@@ -4241,8 +4241,8 @@ ApplicationWindow {
                     }
 
                     footer: Item {
-                        width: 42
-                        height: 40
+                        width: 40
+                        height: 34
                         LoafJoinedRect {
                             anchors.right: parent.right
                             width: 40
@@ -4311,7 +4311,6 @@ ApplicationWindow {
                                 isActive: window.activePane === pane0
                                 Keys.forwardTo: [globalKeyHandler]
                                 onActivated: window.setActivePane(pane0)
-                                opacity: window.splitView && !isActive ? 0.90 : 1.0
                             }
 
                             // Focus highlight that rides along while the kept pane expands.
@@ -4382,7 +4381,6 @@ ApplicationWindow {
                                     Keys.forwardTo: [globalKeyHandler]
                                     onActivated: window.setActivePane(pane1)
                                     // Breaks the binding to the app-wide default.
-                                    opacity: !isActive ? 0.90 : 1.0
                                 }
                             }
                         }
@@ -6261,7 +6259,7 @@ ApplicationWindow {
                 LoafTextField { id: networkServerField; label: qsTr("Server / Host"); Layout.fillWidth: true; color: theme.textMain; placeholderText: networkDialog.editingProtocol === "webdav" || networkDialog.editingProtocol === "ftp" ? "files.example.com" : "192.168.1.20" }
             }
             ColumnLayout {
-                Layout.preferredWidth: 120
+                Layout.preferredWidth: 90
                 Layout.fillWidth: false
                 spacing: 6
                 LoafTextField { id: networkPortField; label: qsTr("Port (opt)"); Layout.fillWidth: true; color: theme.textMain; placeholderText: networkDialog.editingProtocol === "webdav" ? (networkSslSwitch.checked ? "443" : "80")
@@ -6284,7 +6282,7 @@ ApplicationWindow {
             Text {
                 text: networkDialog.editingProtocol === "ftp" ? qsTr("Use TLS (FTPS)") : qsTr("Use HTTPS (SSL)")
                 color: theme.textMain
-                font.pixelSize: theme.fs(14)
+                font.pixelSize: theme.fs(13)
                 Layout.fillWidth: true
             }
             LoafSwitch {

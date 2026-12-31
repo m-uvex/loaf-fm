@@ -43,7 +43,7 @@ Item {
         naturals = next;
     }
 
-    implicitHeight: 40
+    implicitHeight: 36
     implicitWidth: naturalTotal + gap * Math.max(0, buttons.length - 1)
 
     // Width of button i, adjusted while a button is pressed. The pressed one grows, adjacent ones give up the
@@ -136,7 +136,7 @@ Item {
                         text: slot.modelData.text || ""
                         elide: Text.ElideRight
                         color: slot.fgColor
-                        font.pixelSize: theme.fs(14)
+                        font.pixelSize: theme.fs(13)
                         font.weight: Font.Medium
                         font.family: theme.fontFamily
                     }

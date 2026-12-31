@@ -22,8 +22,8 @@ Item {
     Layout.fillWidth: true
     Layout.maximumWidth: naturalWidth > 0 ? naturalWidth : Number.POSITIVE_INFINITY
     Layout.preferredWidth: naturalWidth > 0 ? naturalWidth : -1
-    Layout.preferredHeight: 40
-    implicitHeight: 40
+    Layout.preferredHeight: 36
+    implicitHeight: 36
     implicitWidth: 160
 
     property var options: []
@@ -172,12 +172,12 @@ Item {
                         readonly property bool fullFits: fullMetrics.advanceWidth <= avail
                         readonly property string shownText: fullFits ? fullText : shortText
                         readonly property bool showIcon: hasIcon && (root.effectiveIconOnly
-                            || (fullFits ? fullMetrics.advanceWidth : shortMetrics.advanceWidth) + 24 <= avail)
+                            || (fullFits ? fullMetrics.advanceWidth : shortMetrics.advanceWidth) + 20 <= avail)
 
-                        TextMetrics { id: fullMetrics; text: segItem.fullText; font.pixelSize: theme.fs(14); font.weight: Font.DemiBold; font.family: theme.fontFamily }
-                        TextMetrics { id: shortMetrics; text: segItem.shortText; font.pixelSize: theme.fs(14); font.weight: Font.DemiBold; font.family: theme.fontFamily }
+                        TextMetrics { id: fullMetrics; text: segItem.fullText; font.pixelSize: theme.fs(12); font.weight: Font.DemiBold; font.family: theme.fontFamily }
+                        TextMetrics { id: shortMetrics; text: segItem.shortText; font.pixelSize: theme.fs(12); font.weight: Font.DemiBold; font.family: theme.fontFamily }
 
-                        opacity: isDisabled ? 0.4 : 1.0
+                        opacity: isDisabled ? 0.38 : 1.0
 
                         SideRoundedRect {
                             anchors.fill: parent
@@ -200,7 +200,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: segItem.showIcon
                                 name: segItem.hasIcon ? modelData.icon : ""
-                                size: root.effectiveIconOnly ? 20 : 18
+                                size: root.effectiveIconOnly ? 16 : 14
                                 color: segItem.fg
                                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: 140 } }
                             }
@@ -212,7 +212,7 @@ Item {
                                 elide: Text.ElideRight
                                 text: segItem.shownText
                                 color: segItem.fg
-                                font.pixelSize: theme.fs(14)
+                                font.pixelSize: theme.fs(12)
                                 font.weight: segItem.isCurrent ? Font.DemiBold : Font.Medium
                                 font.family: theme.fontFamily
                                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: 140 } }

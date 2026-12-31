@@ -19,8 +19,8 @@ Item {
 
     signal clicked()
 
-    implicitWidth: small ? 32 : 40
-    implicitHeight: small ? 32 : 40
+    implicitWidth: small ? 24 : 36
+    implicitHeight: small ? 24 : 36
     opacity: enabled ? 1.0 : 0.38
     activeFocusOnTab: enabled
     Keys.onReturnPressed: button.clicked()
@@ -39,7 +39,7 @@ Item {
              : mouseArea.pressed ? (button.tonal ? theme.activeOverlay : theme.secondaryContainer)
              : (mouseArea.containsMouse ? theme.hoverOverlay : "transparent")
         border.width: nativeBridge.keyboardNav && button.activeFocus ? 2 : 0
-        border.color: theme.primary
+        border.color: theme.secondary
 
         Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
@@ -49,7 +49,7 @@ Item {
         anchors.centerIn: parent
         name: button.iconName
         systemName: button.systemIcon
-        size: button.small ? 20 : 24
+        size: button.small ? 12 : 18
         color: button.fg
     }
 

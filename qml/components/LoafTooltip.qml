@@ -53,7 +53,7 @@ Item {
     readonly property real padX: theme.fs(11)
     readonly property real padY: theme.fs(6)
     readonly property real maxTipWidth: (typeof window !== "undefined" && window && window.width > 0)
-        ? window.width - 32 : 360
+        ? Math.min(theme.fs(320), window.width - 32) : 320
     implicitWidth: Math.min(label.implicitWidth + 2 * padX, maxTipWidth)
     implicitHeight: label.implicitHeight + 2 * padY
     width: implicitWidth
@@ -88,7 +88,7 @@ Item {
         if (!t || !t.mapToItem)
             return;
         var p = t.mapToItem(null, 0, 0);
-        var gap = 8;
+        var gap = 4;
         var margin = 8;
         var winW = (typeof window !== "undefined" && window && window.width > 0) ? window.width : 1920;
         var winH = (typeof window !== "undefined" && window && window.height > 0) ? window.height : 1080;
@@ -124,26 +124,13 @@ Item {
         NumberAnimation { duration: 190; easing.type: Easing.OutBack; easing.overshoot: 1.3 }
     }
 
-    // Soft drop shadow, offset like every other elevated surface.
-    Rectangle {
-        anchors.fill: parent
-        anchors.topMargin: 2
-        anchors.bottomMargin: -2
-        radius: theme.radiusM
-        color: theme.shadow
-        z: -1
-    }
-
     Rectangle {
         id: pill
         anchors.fill: parent
-        radius: theme.radiusM
-        color: theme.backdropSurface(theme.surfaceContainerHighest)
-        border.width: 1
-        border.color: theme.outlineAlpha(theme.outlineVariant)
+        radius: theme.scaledRadius(4)
+        color: theme.inverseSurface
 
         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
-        Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
     }
 
     Text {
@@ -151,11 +138,12 @@ Item {
         anchors.centerIn: parent
         width: Math.min(label.implicitWidth, tip.width - 2 * tip.padX)
         text: tip.tipText
-        color: theme.textMain
+        color: theme.inverseSurfaceFg
         font.family: theme.fontFamily
         font.weight: theme.fw(false)
         font.pixelSize: theme.fs(12)
         elide: Text.ElideRight
-        maximumLineCount: 1
+        wrapMode: Text.Wrap
+        maximumLineCount: 2
     }
 }

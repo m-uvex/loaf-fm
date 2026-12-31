@@ -192,6 +192,6 @@ FocusScope {
         spacing: 8
         LoafIcon { Layout.alignment: Qt.AlignHCenter; name: "book-open"; size: 36; color: theme.textMuted }
         Text { Layout.alignment: Qt.AlignHCenter; text: qsTr("Can't read this book"); color: theme.textMain; font.family: theme.fontFamily; font.pixelSize: theme.fs(16); font.weight: Font.DemiBold }
-        Text { Layout.alignment: Qt.AlignHCenter; text: root.book.error || ""; color: theme.textMuted; font.family: theme.fontFamily; font.pixelSize: theme.fs(14) }
+        Text { Layout.alignment: Qt.AlignHCenter; text: root.book.error || ""; color: theme.textMuted; font.family: theme.fontFamily; font.pixelSize: theme.fs(13) }
     }
 }

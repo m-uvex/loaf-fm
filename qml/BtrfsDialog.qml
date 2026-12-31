@@ -82,7 +82,7 @@ LoafDialog {
                 Text {
                     text: dlg.drive ? theme.resolveRustMessage(dlg.drive.name || "") : ""
                     color: theme.textMain
-                    font.pixelSize: theme.fs(14)
+                    font.pixelSize: theme.fs(13)
                     font.bold: true
                     elide: Text.ElideRight
                     Layout.fillWidth: true
@@ -135,10 +135,8 @@ LoafDialog {
             required property var modelData
             width: subvolumeList.width
             height: 48
-            radius: theme.radiusM
+            radius: theme.radiusL
             color: dlg.selectedPath === modelData.path ? theme.secondaryContainer : theme.surfaceContainerLow
-            border.width: dlg.selectedPath === modelData.path ? 2 : 1
-            border.color: dlg.selectedPath === modelData.path ? theme.primary : theme.outlineAlpha(theme.borderSubtle)
 
             RowLayout {
                 anchors.fill: parent
@@ -199,7 +197,7 @@ LoafDialog {
     Text {
         text: qsTr("New subvolume")
         color: theme.textMain
-        font.pixelSize: theme.fs(14)
+        font.pixelSize: theme.fs(13)
         font.bold: true
     }
 
@@ -228,7 +226,7 @@ LoafDialog {
     Text {
         text: qsTr("Snapshot")
         color: theme.textMain
-        font.pixelSize: theme.fs(14)
+        font.pixelSize: theme.fs(13)
         font.bold: true
     }
 

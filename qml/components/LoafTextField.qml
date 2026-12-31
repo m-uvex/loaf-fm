@@ -12,14 +12,14 @@ TextField {
     placeholderTextColor: label.length > 0 && !activeFocus ? "transparent" : theme.textMuted
     selectionColor: theme.primary
     selectedTextColor: theme.primaryFg
-    font.pixelSize: theme.fs(16)
-    implicitHeight: 56
+    font.pixelSize: theme.fs(13)
+    implicitHeight: label.length > 0 ? 44 : 34
     verticalAlignment: TextInput.AlignVCenter
     selectByMouse: true
-    leftPadding: 16
-    rightPadding: 16
-    topPadding: label.length > 0 ? 22 : 8
-    bottomPadding: label.length > 0 ? 4 : 8
+    leftPadding: 12
+    rightPadding: 12
+    topPadding: label.length > 0 ? 17 : 8
+    bottomPadding: label.length > 0 ? 3 : 8
     Accessible.name: label.length > 0 ? label : placeholderText
 
     background: Rectangle {
@@ -32,11 +32,11 @@ TextField {
             visible: field.label.length > 0
             x: field.leftPadding
             width: parent.width - field.leftPadding - field.rightPadding
-            y: field.floating ? 7 : (parent.height - height) / 2
+            y: field.floating ? 4 : (parent.height - height) / 2
             text: field.label
             elide: Text.ElideRight
             color: field.activeFocus ? theme.accentText : theme.textMuted
-            font.pixelSize: field.floating ? theme.fs(12) : theme.fs(16)
+            font.pixelSize: field.floating ? theme.fs(11) : theme.fs(13)
             font.family: theme.fontFamily
             Behavior on y { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
         }

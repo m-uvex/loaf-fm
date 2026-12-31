@@ -149,7 +149,7 @@ FocusScope {
             color: root.here ? theme.textMain : theme.textMuted
             elide: Text.ElideRight
             font.family: root.here && root.here.f ? theme.monoFont : theme.fontFamily
-            font.pixelSize: theme.fs(14)
+            font.pixelSize: theme.fs(13)
         }
     }
 
@@ -314,7 +314,7 @@ FocusScope {
                             return theme.isDark && c.hslLightness < 0.6 ? Qt.hsla(Math.max(0, c.hslHue), c.hslSaturation, 0.72, 1) : c;
                         }
                         font.family: theme.fontFamily
-                        font.pixelSize: theme.fs(14) * root.zoom
+                        font.pixelSize: theme.fs(13) * root.zoom
                         font.bold: !!cell.d.b
                         font.italic: !!cell.d.i
                     }

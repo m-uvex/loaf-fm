@@ -34,7 +34,7 @@ LoafDialog {
             horizontalAlignment: Text.AlignHCenter
             text: sample.label
             color: theme.textMuted
-            font.pixelSize: theme.fs(11)
+            font.pixelSize: theme.fs(10)
         }
     }
 
@@ -232,7 +232,7 @@ LoafDialog {
                         Text {
                             text: qsTr("Downloads")
                             color: theme.textMain
-                            font.pixelSize: theme.fs(14)
+                            font.pixelSize: theme.fs(13)
                             font.bold: true
                         }
                         Text {

@@ -113,7 +113,7 @@ LoafDialog {
                 Text {
                     text: dlg.drive ? theme.resolveRustMessage(dlg.drive.name || "") : ""
                     color: theme.textMain
-                    font.pixelSize: theme.fs(14)
+                    font.pixelSize: theme.fs(13)
                     font.bold: true
                     elide: Text.ElideRight
                     Layout.fillWidth: true
@@ -142,7 +142,7 @@ LoafDialog {
         visible: dlg.hasPartition
         text: qsTr("Format target")
         color: theme.textMain
-        font.pixelSize: theme.fs(14)
+        font.pixelSize: theme.fs(13)
         font.bold: true
     }
 
@@ -163,7 +163,7 @@ LoafDialog {
     Text {
         text: qsTr("Filesystem")
         color: theme.textMain
-        font.pixelSize: theme.fs(14)
+        font.pixelSize: theme.fs(13)
         font.bold: true
     }
 
@@ -185,7 +185,7 @@ LoafDialog {
         visible: dlg.wholeDisk
         text: qsTr("Partition table")
         color: theme.textMain
-        font.pixelSize: theme.fs(14)
+        font.pixelSize: theme.fs(13)
         font.bold: true
     }
 
@@ -208,7 +208,7 @@ LoafDialog {
         visible: dlg.wholeDisk
         text: qsTr("Partition size")
         color: theme.textMain
-        font.pixelSize: theme.fs(14)
+        font.pixelSize: theme.fs(13)
         font.bold: true
     }
 
@@ -244,7 +244,7 @@ LoafDialog {
     Text {
         text: qsTr("Label (optional)")
         color: theme.textMain
-        font.pixelSize: theme.fs(14)
+        font.pixelSize: theme.fs(13)
         font.bold: true
     }
 

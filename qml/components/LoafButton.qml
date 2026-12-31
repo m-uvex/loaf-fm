@@ -56,9 +56,9 @@ Item {
     readonly property alias containsMouse: mouse.containsMouse
     readonly property alias hovered: mouse.containsMouse
 
-    implicitHeight: 40
-    implicitWidth: iconOnly ? 40 : (contentRow.implicitWidth + 32)
-    Layout.preferredHeight: 40
+    implicitHeight: 34
+    implicitWidth: iconOnly ? 34 : (contentRow.implicitWidth + 28)
+    Layout.preferredHeight: 34
     Layout.preferredWidth: implicitWidth
 
     opacity: enabled ? 1.0 : 0.38
@@ -85,7 +85,7 @@ Item {
         switch (variant) {
         case "filled": return theme.primaryFg;
         case "tonal": return theme.secondaryContainerFg;
-        case "danger": return theme.danger;
+        case "danger": return theme.dangerContainerFg;
         case "outlined": return theme.textMuted;
         case "text": return theme.accentText;
         default: return theme.textMain;
@@ -132,7 +132,7 @@ Item {
         radius: root.cornerRadius
         color: "transparent"
         border.width: 2
-        border.color: theme.primary
+        border.color: theme.secondary
         visible: nativeBridge.keyboardNav && root.activeFocus
     }
 
@@ -144,7 +144,7 @@ Item {
         LoafIcon {
             visible: root.icon.length > 0
             name: root.icon
-            size: 20
+            size: 16
             color: root.fgColor
         }
 
@@ -152,7 +152,7 @@ Item {
             visible: root.text.length > 0
             text: root.text
             color: root.fgColor
-            font.pixelSize: theme.fs(14)
+            font.pixelSize: theme.fs(13)
             font.weight: Font.Medium
             font.family: theme.fontFamily
         }

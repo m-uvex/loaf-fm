@@ -13,6 +13,17 @@ RadioButton {
         implicitHeight: 18
         x: control.leftPadding
         y: (control.height - height) / 2
+        opacity: control.enabled ? 1.0 : 0.38
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -4
+            radius: theme.pillRadius(width, height)
+            color: "transparent"
+            border.width: 2
+            border.color: theme.secondary
+            visible: control.visualFocus
+        }
 
         // Hover halo, mirroring the switch and palette cards.
         Rectangle {
@@ -21,7 +32,7 @@ RadioButton {
             height: 32
             radius: theme.pillRadius(width, height)
             color: theme.primary
-            opacity: control.hovered ? 0.12 : 0.0
+            opacity: control.pressed ? 0.10 : (control.hovered ? 0.08 : 0.0)
             visible: opacity > 0.01
             Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
         }
@@ -31,15 +42,13 @@ RadioButton {
             anchors.centerIn: parent
             width: 18
             height: 18
-            radius: theme.scaledRadius(9)
+            radius: theme.pillRadius(width, height)
             color: "transparent"
             border.color: control.checked ? theme.primary
-                : (control.hovered ? theme.primary : theme.outlineAlpha(theme.outline))
+                : (control.hovered ? theme.textMain : theme.textMuted)
             border.width: 2
-            scale: control.hovered ? 1.08 : 1.0
 
             Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: 150 } }
-            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
             Rectangle {
                 anchors.centerIn: parent
@@ -55,12 +64,11 @@ RadioButton {
 
     contentItem: Text {
         text: control.text
-        color: control.hovered ? theme.primary : theme.textMain
+        color: theme.textMain
+        opacity: control.enabled ? 1.0 : 0.38
         font.pixelSize: theme.fs(12)
         leftPadding: control.indicator.width + control.spacing
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
-
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: 150 } }
     }
 }
