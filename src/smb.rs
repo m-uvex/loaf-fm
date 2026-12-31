@@ -246,21 +246,20 @@ fn add_found(
     }
 }
 
-fn parse_avahi_line(line: &str, found: &mut BTreeMap<String, Discovered>) {
-    let mut parts = line.split(';');
-    if parts.next() != Some("=") {
-        return;
-    }
-    let _interface = parts.next();
-    let _protocol = parts.next();
-    let name = parts.next().unwrap_or("").trim();
-    let service = parts.next().unwrap_or("").trim();
-    let _domain = parts.next();
-    let host = parts.next().unwrap_or("").trim();
-    let address = parts.next().unwrap_or("").trim();
+fn add_avahi_record(
+    name: &str,
+    service: &str,
+    host: &str,
+    address: &str,
+    found: &mut BTreeMap<String, Discovered>,
+) {
+    let service = service.trim();
     if !matches!(service, "_smb._tcp" | "_nmb._tcp" | "_workstation._tcp") {
         return;
     }
+    let name = name.trim();
+    let host = host.trim();
+    let address = address.trim();
     let server = if host.is_empty() {
         address.trim_end_matches('.').to_string()
     } else {
@@ -270,6 +269,19 @@ fn parse_avahi_line(line: &str, found: &mut BTreeMap<String, Discovered>) {
         return;
     }
     add_found(found, server, name.to_string(), address.to_string(), "mdns");
+}
+
+fn parse_avahi_records_json(json: &str, found: &mut BTreeMap<String, Discovered>) {
+    let Ok(items) = serde_json::from_str::<Vec<serde_json::Value>>(json) else {
+        return;
+    };
+    for item in items {
+        let name = item.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        let service = item.get("service").and_then(|v| v.as_str()).unwrap_or("");
+        let host = item.get("host").and_then(|v| v.as_str()).unwrap_or("");
+        let address = item.get("address").and_then(|v| v.as_str()).unwrap_or("");
+        add_avahi_record(name, service, host, address, found);
+    }
 }
 
 fn parse_nmblookup(out: &str, found: &mut BTreeMap<String, Discovered>) {
@@ -502,13 +514,10 @@ fn list_shares(server: &str) -> Vec<String> {
 fn discover_inner() -> Vec<Discovered> {
     let mut found: BTreeMap<String, Discovered> = BTreeMap::new();
 
-    // Avahi/mDNS: Samba and most NAS boxes advertise `_smb._tcp`.
+    // Avahi/mDNS over system D-Bus: Samba and most NAS boxes advertise `_smb._tcp`.
     for service in ["_smb._tcp", "_nmb._tcp", "_workstation._tcp"] {
-        if let Some(out) = run_timed("avahi-browse", &["-rtp", service], 4) {
-            for line in out.lines() {
-                parse_avahi_line(line, &mut found);
-            }
-        }
+        let json = crate::native::avahi_browse_service_json(service, 3500);
+        parse_avahi_records_json(&json, &mut found);
     }
 
     // NetBIOS broadcast: finds Windows machines that do not speak mDNS.
@@ -687,16 +696,13 @@ mod tests {
     #[test]
     fn reads_avahi_records() {
         let mut found = BTreeMap::new();
-        parse_avahi_line(
-            "=;eth0;IPv4;NAS;_smb._tcp;local;nas.local;192.168.1.5;445;",
-            &mut found,
-        );
-        parse_avahi_line(
-            "=;eth0;IPv4;NAS;_smb._tcp;local;nas.local;fe80::1;445;",
-            &mut found,
-        );
-        parse_avahi_line(
-            "=;eth0;IPv4;Printer;_ipp._tcp;local;printer.local;192.168.1.9;631;",
+        add_avahi_record("NAS", "_smb._tcp", "nas.local.", "192.168.1.5", &mut found);
+        add_avahi_record("NAS", "_smb._tcp", "nas.local", "fe80::1", &mut found);
+        add_avahi_record(
+            "Printer",
+            "_ipp._tcp",
+            "printer.local",
+            "192.168.1.9",
             &mut found,
         );
         let list: Vec<&Discovered> = found.values().collect();
@@ -704,6 +710,24 @@ mod tests {
         assert_eq!(list[0].server, "nas.local");
         assert_eq!(list[0].name, "NAS");
         assert_eq!(list[0].address, "192.168.1.5");
+    }
+
+    #[test]
+    fn parses_avahi_dbus_json_and_handles_missing_daemon() {
+        let json = r#"[
+            {"name":"NAS","service":"_smb._tcp","host":"nas.local.","address":"192.168.1.5"},
+            {"name":"Printer","service":"_ipp._tcp","host":"printer.local","address":"192.168.1.9"}
+        ]"#;
+        let mut found = BTreeMap::new();
+        parse_avahi_records_json(json, &mut found);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found.values().next().unwrap().server, "nas.local");
+
+        // Without a Qt event loop / Avahi daemon in unit tests, browsing returns empty JSON cleanly.
+        assert_eq!(
+            crate::native::avahi_browse_service_json("_smb._tcp", 400),
+            "[]"
+        );
     }
 
     #[test]
@@ -724,10 +748,7 @@ mod tests {
     fn merges_mdns_names_with_netbios_addresses() {
         let mut found = BTreeMap::new();
         parse_nmblookup("192.168.1.5 NAS<00>\n", &mut found);
-        parse_avahi_line(
-            "=;eth0;IPv4;NAS;_smb._tcp;local;nas.local;192.168.1.5;445;",
-            &mut found,
-        );
+        add_avahi_record("NAS", "_smb._tcp", "nas.local", "192.168.1.5", &mut found);
         let list: Vec<&Discovered> = found.values().collect();
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].server, "nas.local");
