@@ -93,11 +93,27 @@ ColumnLayout {
         color: theme.primaryContainer
         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
 
-        RowLayout {
+        ColumnLayout {
             id: heroRow
             anchors.fill: parent
             anchors.margins: 20
-            spacing: 20
+            spacing: 14
+
+            LoafSegmented {
+                Layout.fillWidth: true
+                segmentWidth: hero.width >= 520 ? 130 : 0
+                options: [
+                    { value: "auto", label: qsTr("Auto"), icon: "circle-half" },
+                    { value: "light", label: qsTr("Light"), icon: "sun" },
+                    { value: "dark", label: qsTr("Dark"), icon: "moon" }
+                ]
+                value: theme.themeMode
+                onSelected: function(v) { theme.themeMode = v; }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 20
 
             ColumnLayout {
                 Layout.fillWidth: true
@@ -117,7 +133,9 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     visible: text.length > 0
-                    text: root.current.entry ? root.current.entry.description : ""
+                    text: theme.shownPalette !== theme.accentName
+                        ? qsTr("%1 has no colours for this mode, showing the wallpaper theme").arg(root.current.label)
+                        : (root.current.entry ? root.current.entry.description : "")
                     color: theme.primaryContainerFg
                     opacity: 0.8
                     font.family: theme.fontFamily
@@ -146,7 +164,7 @@ ColumnLayout {
                         id: more
                         icon: "dots-three"
                         variant: "tonal"
-                        accessibleName: qsTr("Palette actions")
+                        accessibleName: qsTr("Theme actions")
                         onClicked: root.openCardMenu(root.current.entry, root.current.label, more)
                     }
                 }
@@ -160,6 +178,7 @@ ColumnLayout {
                 showName: false
                 colors: theme.paletteTokens(root.current.id, theme.isDark)
             }
+            }
         }
     }
 
@@ -168,7 +187,11 @@ ColumnLayout {
         spacing: 4
 
         Repeater {
-            model: root.cards.concat([{ id: "", label: qsTr("New palette"), entry: null }])
+            model: root.cards.concat([
+                { id: "", label: qsTr("New"), icon: "plus", entry: null },
+                { id: "", label: qsTr("Import"), icon: "download-simple", entry: null },
+                { id: "", label: qsTr("Files"), icon: "folder-open", entry: null }
+            ])
 
             delegate: Item {
                 id: chip
@@ -187,8 +210,12 @@ ColumnLayout {
                 Keys.onSpacePressed: pick()
 
                 function pick() {
-                    if (isNew)
+                    if (modelData.icon === "plus")
                         editor.openNew();
+                    else if (modelData.icon === "download-simple")
+                        importPrompt.open();
+                    else if (modelData.icon === "folder-open")
+                        window.openInNewTab(core.palette_folder());
                     else
                         theme.accentName = modelData.id;
                 }
@@ -221,7 +248,7 @@ ColumnLayout {
                 LoafIcon {
                     anchors.centerIn: outer
                     visible: chip.isNew
-                    name: "plus"
+                    name: chip.modelData.icon || ""
                     size: 22
                     color: theme.secondaryContainerFg
                 }
@@ -246,26 +273,6 @@ ColumnLayout {
                 }
             }
         }
-    }
-
-    RowLayout {
-        Layout.fillWidth: true
-        Layout.topMargin: 2
-        spacing: 4
-
-        LoafButton {
-            text: qsTr("Import")
-            icon: "download-simple"
-            variant: "text"
-            onClicked: importPrompt.open()
-        }
-        LoafButton {
-            text: qsTr("Show files")
-            icon: "folder-open"
-            variant: "text"
-            onClicked: window.openInNewTab(core.palette_folder())
-        }
-        Item { Layout.fillWidth: true }
     }
 
     Text {
@@ -313,7 +320,7 @@ ColumnLayout {
 
     LoafTextPrompt {
         id: importPrompt
-        title: qsTr("Import palette")
+        title: qsTr("Import theme")
         label: qsTr("Path of a .loaf file")
         initialText: "~/"
         selectBasename: true
@@ -327,7 +334,7 @@ ColumnLayout {
 
     LoafTextPrompt {
         id: exportPrompt
-        title: qsTr("Export palette")
+        title: qsTr("Export theme")
         label: qsTr("Save the file as")
         initialText: root.exportEntry ? "~/" + root.exportEntry.id + ".loaf" : "~/"
         selectBasename: true
@@ -336,13 +343,13 @@ ColumnLayout {
             var path = root.exportEntry
                 ? root.report(core.palette_export(root.exportEntry.id, text.trim())) : undefined;
             if (path !== undefined)
-                window.toast("info", qsTr("Palette saved to %1").arg(path));
+                window.toast("info", qsTr("Theme saved to %1").arg(path));
         }
     }
 
     LoafDialog {
         id: confirmDelete
-        title: root.deleteEntry && root.deleteEntry.builtin ? qsTr("Reset to default?") : qsTr("Delete palette?")
+        title: root.deleteEntry && root.deleteEntry.builtin ? qsTr("Reset to default?") : qsTr("Delete theme?")
 
         Text {
             Layout.fillWidth: true

@@ -22,7 +22,7 @@ ColumnLayout {
     }
 
     readonly property bool matchTheme: matches(qsTr("theme appearance light dark auto mode color scheme"))
-    readonly property bool matchPalette: matches(qsTr("theme palette accent colors wallpaper catppuccin nord tokyonight gruvbox rosepine amber lavender violet ricing"))
+    readonly property bool matchPalette: matches(qsTr("theme theme accent colors wallpaper catppuccin nord tokyonight gruvbox rosepine amber lavender violet ricing"))
     readonly property bool matchOpacity: matches(qsTr("background opacity panel backing transparency translucent translucency frosted blur appearance submenu submenus menus"))
     readonly property bool matchOutlines: matches(qsTr("outline outlines border borders edge edges chrome intensity thickness stroke strength"))
     readonly property bool matchCorners: matches(qsTr("corner corners radius round square sharp pixel"))
@@ -140,45 +140,15 @@ ColumnLayout {
     SettingCard {
         visible: root.matchTheme || root.matchPalette
         title: qsTr("Theme")
-        subtitle: qsTr("Color scheme and accent palette")
+        subtitle: qsTr("Color scheme and accent theme")
         icon: "palette"
 
-        SettingRow {
-            id: schemeRow
-            visible: root.matchTheme
-            icon: "circle-half"
-            title: qsTr("Color scheme")
-
-            LoafSegmented {
-                segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
-                options: [
-                    { value: "auto", label: qsTr("Auto"), icon: "circle-half" },
-                    { value: "light", label: qsTr("Light"), icon: "sun" },
-                    { value: "dark", label: qsTr("Dark"), icon: "moon" }
-                ]
-                value: theme.themeMode
-                onSelected: function(v) { theme.themeMode = v; }
-            }
-        }
-
-        SettingDivider { visible: schemeRow.visible && root.matchPalette }
-
-        SettingRow {
-            id: paletteRow
-            visible: root.matchPalette
-            icon: "paint-brush"
-            title: qsTr("Accent palette")
-            subtitle: theme.shownPalette === theme.accentName ? ""
-                : qsTr("%1 has no colours for this mode, showing the wallpaper palette").arg(root.selectedPaletteName)
-        }
-
         PaletteFiles {
-            visible: root.matchPalette
             selectedName: root.selectedPaletteName
             builtinNames: root.builtinPaletteNames
         }
 
-        SettingDivider { visible: paletteRow.visible && (wallpaperSourceRow.visible || customAccentRow.visible) }
+        SettingDivider { visible: root.matchPalette && (wallpaperSourceRow.visible || customAccentRow.visible) }
 
         SettingRow {
             id: customAccentRow
@@ -231,14 +201,14 @@ ColumnLayout {
             visible: root.matchPalette && theme.accentName === "wallpaper"
                 && theme.availableWallpaperPaletteSources.length > 0
             icon: "image"
-            title: qsTr("Wallpaper palette source")
+            title: qsTr("Wallpaper theme source")
             subtitle: qsTr("Where the wallpaper colors are read from")
 
             LoafSelect {
                 Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact)
                     ? 180
                     : 260
-                accessibleName: qsTr("Wallpaper palette source")
+                accessibleName: qsTr("Wallpaper theme source")
                 options: [
                     { value: "auto", label: qsTr("Automatic") }
                 ].concat(theme.availableWallpaperPaletteSources.map(function (s) {

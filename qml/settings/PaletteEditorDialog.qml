@@ -8,7 +8,7 @@ LoafDialog {
     id: editor
 
     dialogWidth: 560
-    title: editId.length > 0 || editPath.length > 0 ? qsTr("Edit palette") : qsTr("New palette")
+    title: editId.length > 0 || editPath.length > 0 ? qsTr("Edit theme") : qsTr("New theme")
 
     // Empty for a new file.
     property string editId: ""
@@ -231,7 +231,7 @@ LoafDialog {
     LoafTextField {
         id: nameField
         Layout.fillWidth: true
-        placeholderText: qsTr("Palette name")
+        placeholderText: qsTr("Theme name")
     }
 
     // Preview in the draft's own colours.
@@ -292,7 +292,7 @@ LoafDialog {
             anchors.margins: 12
             spacing: 8
             Text {
-                text: nameField.text.length > 0 ? nameField.text : qsTr("Palette name")
+                text: nameField.text.length > 0 ? nameField.text : qsTr("Theme name")
                 color: editor.shown.on_surface || "transparent"
                 font.family: theme.fontFamily
                 font.pixelSize: theme.fs(15)
@@ -403,7 +403,7 @@ LoafDialog {
     Text {
         visible: editor.tab === "advanced" && !(editor.previewDark ? editor.dark : editor.light)
         Layout.fillWidth: true
-        text: qsTr("This palette has no colours for this mode. Picking one adds it.")
+        text: qsTr("This theme has no colours for this mode. Picking one adds it.")
         color: theme.textMuted
         font.family: theme.fontFamily
         font.pixelSize: theme.fs(12)

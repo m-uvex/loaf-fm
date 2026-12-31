@@ -141,20 +141,6 @@ LoafPopup {
     readonly property bool isLoafPalette: isLoaf && loaf.kind === "palette"
     readonly property bool isLoafKeybindings: isLoaf && loaf.kind === "keybindings"
     readonly property var loafKeys: loaf.keys || []
-    readonly property var loafModes: {
-        var out = [];
-        if (!loaf)
-            return out;
-        if (loaf.dark)
-            out.push({ label: qsTr("Dark"), colors: loaf.dark });
-        if (loaf.light)
-            out.push({ label: qsTr("Light"), colors: loaf.light });
-        return out;
-    }
-    function loafActionLabel(id) {
-        var text = String(id || "").replace(/[_-]+/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2");
-        return text.length > 0 ? text.charAt(0).toUpperCase() + text.slice(1) : "";
-    }
     // Zoom for images, documents and text; 1 fits the window.
     property real zoom: 1
     readonly property bool zoomable: info.kind === "image" || hasThumb || isDocument || isOffice || isEpub || info.kind === "text"
@@ -642,8 +628,8 @@ LoafPopup {
             if (["docx", "docm", "dotx", "odt", "ott", "rtf"].includes(ext)) return "document";
             return "unknown";
         }
-        var kind = guessKind(path);
-        var needsSizeCalc = (kind === "audio" || kind === "document" || kind === "video" || kind === "gif" || kind === "slides" || kind === "sheet");
+        var kind = path.toLowerCase().endsWith(".loaf") ? "loaf" : guessKind(path);
+        var needsSizeCalc = (kind === "audio" || kind === "document" || kind === "video" || kind === "gif" || kind === "slides" || kind === "sheet" || kind === "loaf");
         if (needsSizeCalc) {
             if (kind === "audio") {
                 var aspectA = 1;
@@ -659,6 +645,9 @@ LoafPopup {
                     contentWA = (h - chromeHA) * aspectA;
                     w = Math.round(contentWA + paddingA);
                 }
+            } else if (kind === "loaf") {
+                w = Math.min(winW - 120, 820);
+                h = Math.min(winH - 120, 760);
             } else if (kind === "slides" || kind === "sheet") {
                 w = Math.min(winW - 120, 980);
                 h = Math.min(winH - 140, kind === "slides" ? Math.round((w - 20) * 9 / 16 + 80) : 640);
@@ -2483,168 +2472,35 @@ LoafPopup {
             }
         }
 
-        Flickable {
-            id: loafFlick
+        Item {
             visible: quickLook.isLoaf
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            contentWidth: width
-            contentHeight: Math.max(height, loafCol.implicitHeight + 24)
-            boundsBehavior: Flickable.StopAtBounds
 
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-
-            ColumnLayout {
-                id: loafCol
-                x: 12
-                y: 12
-                width: loafFlick.width - 24
-                spacing: 14
-
-                ColumnLayout {
-                    visible: !quickLook.loaf.ok || (!quickLook.isLoafPalette && !quickLook.isLoafKeybindings)
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    LoafIcon {
-                        Layout.alignment: Qt.AlignHCenter
-                        name: "warning"
-                        size: 36
-                        color: theme.textMuted
-                    }
-                    Text {
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.fillWidth: true
-                        text: qsTr("Can't preview this .loaf file")
-                        color: theme.textMain
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fs(14)
-                        font.bold: true
-                        horizontalAlignment: Text.AlignHCenter
-                    }
-                    Text {
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.fillWidth: true
-                        text: quickLook.loaf.error || qsTr("It is not a palette or keybinding file.")
-                        color: theme.textMuted
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fs(12)
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                    }
-                }
-
-                ColumnLayout {
-                    visible: quickLook.isLoafPalette && quickLook.loaf.ok
-                        && ((quickLook.loaf.description || "").length > 0 || (quickLook.loaf.author || "").length > 0)
-                    Layout.fillWidth: true
-                    spacing: 4
-
-                    Text {
-                        visible: (quickLook.loaf.description || "").length > 0
-                        Layout.fillWidth: true
-                        text: quickLook.loaf.description || ""
-                        color: theme.textMain
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fs(13)
-                        wrapMode: Text.Wrap
-                    }
-                    Text {
-                        visible: (quickLook.loaf.author || "").length > 0
-                        Layout.fillWidth: true
-                        text: qsTr("By %1").arg(quickLook.loaf.author || "")
-                        color: theme.textMuted
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fs(12)
-                        wrapMode: Text.Wrap
-                    }
-                }
-
-                GridLayout {
-                    visible: quickLook.isLoafPalette && quickLook.loaf.ok
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    columns: quickLook.loafModes.length > 1 ? 2 : 1
-                    columnSpacing: 18
-                    rowSpacing: 16
-
-                    Repeater {
-                        model: quickLook.loafModes
-                        delegate: PalettePreview {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            Layout.preferredWidth: 1
-                            colors: modelData.colors
-                            name: modelData.label
-                        }
-                    }
-                }
-
-                Text {
-                    visible: quickLook.isLoafPalette && quickLook.loaf.ok && quickLook.loafModes.length === 0
-                    Layout.fillWidth: true
-                    text: qsTr("This palette has no colours yet.")
-                    color: theme.textMuted
-                    font.family: theme.fontFamily
-                    font.pixelSize: theme.fs(12)
-                    wrapMode: Text.Wrap
-                }
-
-                ColumnLayout {
-                    visible: quickLook.isLoafKeybindings && quickLook.loaf.ok
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    Repeater {
-                        model: quickLook.loafKeys
-                        delegate: RowLayout {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            spacing: 12
-
-                            Text {
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                text: quickLook.loafActionLabel(modelData.action)
-                                color: theme.textMain
-                                font.family: theme.fontFamily
-                                font.pixelSize: theme.fs(13)
-                                elide: Text.ElideRight
-                            }
-
-                            Rectangle {
-                                implicitWidth: loafKeyText.implicitWidth + 20
-                                implicitHeight: 28
-                                radius: theme.radiusS
-                                color: theme.surfaceContainerHigh
-                                border.width: 1
-                                border.color: theme.outlineAlpha(theme.outlineVariant)
-
-                                Text {
-                                    id: loafKeyText
-                                    anchors.centerIn: parent
-                                    text: modelData.sequence
-                                    color: theme.textMain
-                                    font.family: theme.monoFont
-                                    font.pixelSize: theme.fs(12)
-                                }
-                            }
-                        }
-                    }
-
-                    Text {
-                        visible: quickLook.loafKeys.length === 0
-                        Layout.fillWidth: true
-                        text: qsTr("This keybinding file has no shortcuts.")
-                        color: theme.textMuted
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fs(12)
-                        wrapMode: Text.Wrap
-                    }
-                }
+            PaletteStudio {
+                anchors.fill: parent
+                anchors.margins: 12
+                visible: quickLook.isLoafPalette && quickLook.loaf.ok === true
+                palette: quickLook.loaf
+                dark: quickLook.loaf.dark || null
+                light: quickLook.loaf.light || null
+            }
+            KeyList {
+                anchors.fill: parent
+                anchors.margins: 12
+                visible: quickLook.isLoafKeybindings && quickLook.loaf.ok === true
+                keys: quickLook.loafKeys
+            }
+            Text {
+                anchors.centerIn: parent
+                width: parent.width - 48
+                visible: quickLook.isLoaf && quickLook.loaf.ok !== true
+                text: quickLook.loaf.error || qsTr("It is not a theme or keybinding file.")
+                color: theme.textMuted
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fs(13)
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
             }
         }
 

@@ -12,6 +12,7 @@ ColumnLayout {
     property string name: ""
     property bool selected: false
     property bool showName: true
+    property int previewHeight: 96
 
     Layout.fillWidth: true
     Layout.minimumWidth: 0
@@ -26,7 +27,7 @@ ColumnLayout {
 
     Item {
         Layout.fillWidth: true
-        Layout.preferredHeight: 96
+        Layout.preferredHeight: root.previewHeight
 
         // Selection ring sits outside the mini window.
         Rectangle {
@@ -39,152 +40,127 @@ ColumnLayout {
             visible: root.selected
         }
 
+        // Floating panels inset from the frame, so no square corner meets a
+        // rounded one.
         Rectangle {
             id: preview
             anchors.fill: parent
             anchors.margins: 4
-            radius: theme.radiusM
+            radius: theme.scaledRadius(20)
             color: root.token("background", theme.surfaceContainer)
             border.width: 1
             border.color: theme.outlineAlpha(theme.outlineVariant)
-            clip: true
 
-            Rectangle {
-                id: toolbar
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                height: 20
-                color: root.token("surface_container_high", theme.surfaceContainerHigh)
+            readonly property real gap: Math.max(5, height * 0.05)
+            readonly property real unit: Math.max(3, height * 0.035)
 
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 7
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 5
-                    height: 5
-                    radius: 3
-                    color: root.token("primary", theme.primary)
-                }
-
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 17
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width * 0.18
-                    height: 4
-                    radius: 2
-                    color: root.token("on_surface_variant", theme.textMuted)
-                    opacity: 0.55
-                }
-
-                Rectangle {
-                    anchors.right: parent.right
-                    anchors.rightMargin: 6
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width * 0.28
-                    height: 10
-                    radius: 5
-                    color: root.token("surface_container_lowest", theme.surfaceContainerLowest)
-                    border.width: 1
-                    border.color: root.token("outline_variant", theme.outlineVariant)
-
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 4
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width * 0.5
-                        height: 3
-                        radius: 2
-                        color: root.token("on_surface_variant", theme.textMuted)
-                        opacity: 0.45
-                    }
-                }
+            component Line: Rectangle {
+                height: preview.unit
+                radius: height / 2
+                color: root.token("on_surface", theme.textMain)
+                opacity: 0.6
             }
 
             Rectangle {
-                id: sidebar
-                anchors.left: parent.left
-                anchors.top: toolbar.bottom
-                anchors.bottom: parent.bottom
-                width: Math.max(36, parent.width * 0.3)
+                id: rail
+                x: preview.gap
+                y: preview.gap
+                width: preview.width * 0.26
+                height: preview.height - 2 * preview.gap
+                radius: preview.radius - preview.gap
                 color: root.token("surface_container_low", theme.surfaceContainerLow)
 
                 Column {
                     anchors.fill: parent
-                    anchors.margins: 6
-                    spacing: 5
+                    anchors.margins: preview.gap
+                    spacing: preview.unit * 1.6
 
                     Rectangle {
                         width: parent.width
-                        height: 9
-                        radius: 5
+                        height: preview.unit * 3.4
+                        radius: height / 2
                         color: root.token("secondary_container", theme.secondaryContainer)
+                        Line {
+                            anchors.centerIn: parent
+                            width: parent.width * 0.55
+                            color: root.token("on_secondary_container", theme.secondaryContainerFg)
+                        }
                     }
-
                     Repeater {
-                        model: [0.85, 0.65, 0.75]
-                        delegate: Rectangle {
+                        model: [0.6, 0.45, 0.55]
+                        delegate: Line {
                             required property var modelData
+                            x: preview.gap
                             width: parent.width * modelData
-                            height: 4
-                            radius: 2
-                            color: root.token("on_surface_variant", theme.textMuted)
-                            opacity: 0.6
                         }
                     }
                 }
             }
 
-            Column {
-                id: fileColumn
-                anchors.left: sidebar.right
+            Rectangle {
+                id: bar
+                anchors.left: rail.right
+                anchors.leftMargin: preview.gap
                 anchors.right: parent.right
-                anchors.top: toolbar.bottom
-                anchors.bottom: parent.bottom
-                anchors.margins: 7
-                spacing: 5
+                anchors.rightMargin: preview.gap
+                y: preview.gap
+                height: preview.height * 0.17
+                radius: height / 2
+                color: root.token("surface_container_high", theme.surfaceContainerHigh)
 
+                Line { x: parent.height / 2; anchors.verticalCenter: parent.verticalCenter; width: parent.width * 0.3 }
                 Rectangle {
-                    width: parent.width
-                    height: 12
-                    radius: theme.scaledRadius(5)
-                    color: root.token("primary_container", theme.primaryContainer)
-
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 6
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width * 0.45
-                        height: 4
-                        radius: 2
-                        color: root.token("on_primary_container", theme.primaryContainerFg)
-                        opacity: 0.85
-                    }
+                    anchors.right: parent.right
+                    anchors.rightMargin: 3
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.height - 6
+                    height: width
+                    radius: width / 2
+                    color: root.token("primary", theme.primary)
                 }
+            }
 
-                Repeater {
-                    model: ["primary", "tertiary_container", "primary"]
-                    delegate: Row {
-                        required property string modelData
-                        spacing: 5
-                        height: 9
+            Rectangle {
+                anchors.left: bar.left
+                anchors.right: bar.right
+                anchors.top: bar.bottom
+                anchors.topMargin: preview.gap
+                anchors.bottom: rail.bottom
+                radius: preview.radius - preview.gap
+                color: root.token("surface_container", theme.surfaceContainer)
 
-                        Rectangle {
-                            width: 9
-                            height: 9
-                            radius: 3
-                            color: modelData === "primary"
-                                ? root.token("primary", theme.primary)
-                                : root.token(modelData, theme.tertiaryContainer)
-                        }
-                        Rectangle {
-                            y: 2
-                            width: Math.max(18, fileColumn.width * (modelData === "primary" ? 0.55 : 0.4))
-                            height: 4
-                            radius: 2
-                            color: root.token("on_surface", theme.textMain)
-                            opacity: 0.72
+                Column {
+                    id: files
+                    anchors.fill: parent
+                    anchors.margins: preview.gap
+                    spacing: preview.gap * 0.6
+
+                    Repeater {
+                        model: [0.5, 0.38, 0.62]
+                        delegate: Rectangle {
+                            required property var modelData
+                            required property int index
+                            width: files.width
+                            height: (files.height - 2 * files.spacing) / 3
+                            radius: height / 2
+                            color: index === 0 ? root.token("primary_container", theme.primaryContainer) : "transparent"
+
+                            Rectangle {
+                                x: 3
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.height - 6
+                                height: width
+                                radius: width * 0.35
+                                color: index === 2 ? root.token("tertiary_container", theme.tertiaryContainer)
+                                    : root.token("primary", theme.primary)
+                            }
+                            Line {
+                                x: parent.height + 4
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width * modelData
+                                color: index === 0 ? root.token("on_primary_container", theme.primaryContainerFg)
+                                    : root.token("on_surface", theme.textMain)
+                            }
                         }
                     }
                 }

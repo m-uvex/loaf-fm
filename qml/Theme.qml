@@ -504,7 +504,7 @@ Item {
     })
     function shareScheme(dark) {
         var p = activePalette;
-        function c(name) { return p[(dark ? "dark" : "light") + name]; }
+        function c(name) { return p[dark ? "dark" : "light"][name]; }
         // Qt prints translucent colours as #aarrggbb, which CSS reads differently.
         function hex(v) {
             var k = Qt.lighter(v, 1.0);
@@ -512,36 +512,36 @@ Item {
                 return ("0" + Math.round(n * 255).toString(16)).slice(-2);
             }).join("");
         }
-        var primary = hex(c("Primary"));
-        var onPrimary = c("Fg");
+        var primary = hex(c("primary"));
+        var onPrimary = c("on_primary");
         if (contrast(onPrimary, primary) < 4)
             onPrimary = contrast("#ffffff", primary) >= contrast("#101014", primary) ? "#ffffff" : "#101014";
         return {
-            "bg": hex(c("Bg")),
-            "panel": hex(c("SurfaceLow")),
-            "item": hex(dark ? c("Surface") : c("SurfaceLowest")),
-            "item-hover": hex(dark ? c("SurfaceHigh") : c("Surface")),
-            "field": hex(c("SurfaceHigh")),
-            "field-hover": hex(c("SurfaceHighest")),
-            "raised": hex(dark ? c("SurfaceHigh") : c("SurfaceLowest")),
+            "bg": hex(c("background")),
+            "panel": hex(c("surface_container_low")),
+            "item": hex(dark ? c("surface_container") : c("surface_container_lowest")),
+            "item-hover": hex(dark ? c("surface_container_high") : c("surface_container")),
+            "field": hex(c("surface_container_high")),
+            "field-hover": hex(c("surface_container_highest")),
+            "raised": hex(dark ? c("surface_container_high") : c("surface_container_lowest")),
             "primary": primary,
             "on-primary": hex(onPrimary),
-            "primary-container": hex(c("Container")),
-            "on-primary-container": hex(c("ContainerFg")),
-            "secondary-container": hex(c("SecondaryContainer")),
-            "on-secondary-container": hex(c("SecondaryContainerFg")),
-            "text": hex(c("TextMain")),
-            "text-muted": hex(c("TextMuted")),
-            "outline": hex(c("Outline")),
-            "outline-variant": hex(c("OutlineVariant")),
+            "primary-container": hex(c("primary_container")),
+            "on-primary-container": hex(c("on_primary_container")),
+            "secondary-container": hex(c("secondary_container")),
+            "on-secondary-container": hex(c("on_secondary_container")),
+            "text": hex(c("on_surface")),
+            "text-muted": hex(c("on_surface_variant")),
+            "outline": hex(c("outline")),
+            "outline-variant": hex(c("outline_variant")),
             "state-hover": primary + "14",
             "state-press": primary + "24",
-            "folder-bg": hex(c("Container")),
-            "folder-fg": hex(c("ContainerFg")),
-            "misc-bg": hex(c("SecondaryContainer")),
-            "misc-fg": hex(c("SecondaryContainerFg")),
-            "viewer-accent": hex(p.darkPrimary),
-            "viewer-on-accent": hex(p.darkFg)
+            "folder-bg": hex(c("primary_container")),
+            "folder-fg": hex(c("on_primary_container")),
+            "misc-bg": hex(c("secondary_container")),
+            "misc-fg": hex(c("on_secondary_container")),
+            "viewer-accent": hex(p.dark.primary),
+            "viewer-on-accent": hex(p.dark.on_primary)
         };
     }
     function pushShareColors() {
@@ -750,52 +750,63 @@ Item {
         return fallback;
     }
 
-    function paletteFrom(d) {
-        return {
-            darkBg: wp("background", "#121214", true, d),
-            darkSurfaceLowest: wp("surface_container_lowest", "#0d0e0f", true, d),
-            darkSurfaceLow: wp("surface_container_low", "#18191a", true, d),
-            darkSurface: wp("surface_container", "#1e2021", true, d),
-            darkSurfaceHigh: wp("surface_container_high", "#282a2b", true, d),
-            darkSurfaceHighest: wp("surface_container_highest", "#333537", true, d),
-            darkPrimary: wp("primary", "#cfc6ab", true, d),
-            darkFg: wp("on_primary", "#201b0a", true, d),
-            darkContainer: wp("primary_container", "#4c4732", true, d),
-            darkContainerFg: wp("on_primary_container", "#ece2c6", true, d),
-            darkSecondaryContainer: wp("secondary_container", "#454336", true, d),
-            darkSecondaryContainerFg: wp("on_secondary_container", "#ece2c6", true, d),
-            darkTertiaryContainer: wp("tertiary_container", "#524332", true, d),
-            darkTextMain: wp("on_surface", "#e6e2dd", true, d),
-            darkTextMuted: wp("on_surface_variant", "#cac6c1", true, d),
-            darkOutline: wp("outline", "#92908a", true, d),
-            darkOutlineVariant: wp("outline_variant", "#484742", true, d),
-            darkError: wp("error", "#e8a191", true, d),
-            darkOnError: wp("on_error", "#690005", true, d),
-            darkErrorContainer: wp("error_container", "#4d211a", true, d),
-            darkOnErrorContainer: wp("on_error_container", "#ffdad6", true, d),
+    // What a source leaves out is filled from these.
+    readonly property var darkDefaults: ({
+        background: "#121214",
+        surface_container_lowest: "#0d0e0f",
+        surface_container_low: "#18191a",
+        surface_container: "#1e2021",
+        surface_container_high: "#282a2b",
+        surface_container_highest: "#333537",
+        primary: "#cfc6ab",
+        on_primary: "#201b0a",
+        primary_container: "#4c4732",
+        on_primary_container: "#ece2c6",
+        secondary_container: "#454336",
+        on_secondary_container: "#ece2c6",
+        tertiary_container: "#524332",
+        on_surface: "#e6e2dd",
+        on_surface_variant: "#cac6c1",
+        outline: "#92908a",
+        outline_variant: "#484742",
+        error: "#e8a191",
+        on_error: "#690005",
+        error_container: "#4d211a",
+        on_error_container: "#ffdad6"
+    })
+    readonly property var lightDefaults: ({
+        background: "#fcf8f4",
+        surface_container_lowest: "#ffffff",
+        surface_container_low: "#f7f2ed",
+        surface_container: "#f1ece6",
+        surface_container_high: "#ebe5df",
+        surface_container_highest: "#e5dfd8",
+        primary: "#655e48",
+        on_primary: "#ffffff",
+        primary_container: "#ece2c6",
+        on_primary_container: "#201b0a",
+        secondary_container: "#ece2cf",
+        on_secondary_container: "#201b0a",
+        tertiary_container: "#f0ddd0",
+        on_surface: "#1d1c16",
+        on_surface_variant: "#525048",
+        outline: "#7a7770",
+        outline_variant: "#cbc7be",
+        error: "#a33d2a",
+        on_error: "#ffffff",
+        error_container: "#f5ded6",
+        on_error_container: "#410e0b"
+    })
 
-            lightBg: wp("background", "#fcf8f4", false, d),
-            lightSurfaceLowest: wp("surface_container_lowest", "#ffffff", false, d),
-            lightSurfaceLow: wp("surface_container_low", "#f7f2ed", false, d),
-            lightSurface: wp("surface_container", "#f1ece6", false, d),
-            lightSurfaceHigh: wp("surface_container_high", "#ebe5df", false, d),
-            lightSurfaceHighest: wp("surface_container_highest", "#e5dfd8", false, d),
-            lightPrimary: wp("primary", "#655e48", false, d),
-            lightFg: wp("on_primary", "#ffffff", false, d),
-            lightContainer: wp("primary_container", "#ece2c6", false, d),
-            lightContainerFg: wp("on_primary_container", "#201b0a", false, d),
-            lightSecondaryContainer: wp("secondary_container", "#ece2cf", false, d),
-            lightSecondaryContainerFg: wp("on_secondary_container", "#201b0a", false, d),
-            lightTertiaryContainer: wp("tertiary_container", "#f0ddd0", false, d),
-            lightTextMain: wp("on_surface", "#1d1c16", false, d),
-            lightTextMuted: wp("on_surface_variant", "#525048", false, d),
-            lightOutline: wp("outline", "#7a7770", false, d),
-            lightOutlineVariant: wp("outline_variant", "#cbc7be", false, d),
-            lightError: wp("error", "#a33d2a", false, d),
-            lightOnError: wp("on_error", "#ffffff", false, d),
-            lightErrorContainer: wp("error_container", "#f5ded6", false, d),
-            lightOnErrorContainer: wp("on_error_container", "#410e0b", false, d)
-        };
+    // A palette is { dark, light }, each keyed by the .loaf token names.
+    function paletteFrom(d) {
+        function fill(defaults, dark) {
+            var out = {};
+            for (var key in defaults)
+                out[key] = wp(key, defaults[key], dark, d);
+            return out;
+        }
+        return { dark: fill(darkDefaults, true), light: fill(lightDefaults, false) };
     }
 
     // Every .loaf palette, built-in and the user's own, resolved to full
@@ -820,39 +831,9 @@ Item {
         return all;
     }
 
-    // One palette's colours keyed like the .loaf tokens, for previews.
     function paletteTokens(id, dark) {
         var p = palettes[id];
-        if (!p)
-            return {};
-        if (dark) {
-            return {
-                background: p.darkBg, surface_container_lowest: p.darkSurfaceLowest,
-                surface_container_low: p.darkSurfaceLow, surface_container: p.darkSurface,
-                surface_container_high: p.darkSurfaceHigh, surface_container_highest: p.darkSurfaceHighest,
-                primary: p.darkPrimary, on_primary: p.darkFg,
-                primary_container: p.darkContainer, on_primary_container: p.darkContainerFg,
-                secondary_container: p.darkSecondaryContainer, on_secondary_container: p.darkSecondaryContainerFg,
-                tertiary_container: p.darkTertiaryContainer, on_surface: p.darkTextMain,
-                on_surface_variant: p.darkTextMuted, outline: p.darkOutline,
-                outline_variant: p.darkOutlineVariant, error: p.darkError,
-                on_error: p.darkOnError, error_container: p.darkErrorContainer,
-                on_error_container: p.darkOnErrorContainer
-            };
-        }
-        return {
-            background: p.lightBg, surface_container_lowest: p.lightSurfaceLowest,
-            surface_container_low: p.lightSurfaceLow, surface_container: p.lightSurface,
-            surface_container_high: p.lightSurfaceHigh, surface_container_highest: p.lightSurfaceHighest,
-            primary: p.lightPrimary, on_primary: p.lightFg,
-            primary_container: p.lightContainer, on_primary_container: p.lightContainerFg,
-            secondary_container: p.lightSecondaryContainer, on_secondary_container: p.lightSecondaryContainerFg,
-            tertiary_container: p.lightTertiaryContainer, on_surface: p.lightTextMain,
-            on_surface_variant: p.lightTextMuted, outline: p.lightOutline,
-            outline_variant: p.lightOutlineVariant, error: p.lightError,
-            on_error: p.lightOnError, error_container: p.lightErrorContainer,
-            on_error_container: p.lightOnErrorContainer
-        };
+        return p ? (dark ? p.dark : p.light) : {};
     }
 
     function paletteEntry(id) {
@@ -2614,38 +2595,39 @@ Item {
     })
 
     readonly property var activePalette: palettes[shownPalette] || paletteFrom(wallpaperData)
+    readonly property var tones: isDark ? activePalette.dark : activePalette.light
 
     // Background & Surfaces
     readonly property color background: highContrast
         ? (isDark ? "#000000" : "#ffffff")
-        : (isDark ? activePalette.darkBg : activePalette.lightBg)
+        : tones.background
     readonly property color surfaceDim: highContrast
         ? (isDark ? "#080808" : "#f0f0f0")
-        : (isDark ? activePalette.darkBg : activePalette.lightSurfaceLow)
+        : (isDark ? tones.background : tones.surface_container_low)
     readonly property color surface: highContrast
         ? (isDark ? "#0c0c0e" : "#f8f8fa")
-        : (isDark ? activePalette.darkBg : activePalette.lightBg)
+        : tones.background
     readonly property color surfaceBright: highContrast
         ? (isDark ? "#2a2a30" : "#ffffff")
-        : (isDark ? activePalette.darkSurfaceHighest : activePalette.lightSurfaceLowest)
+        : (isDark ? tones.surface_container_highest : tones.surface_container_lowest)
     readonly property color surfaceContainerLowest: highContrast
         ? (isDark ? "#050505" : "#ffffff")
-        : (isDark ? activePalette.darkSurfaceLowest : activePalette.lightSurfaceLowest)
+        : tones.surface_container_lowest
     readonly property color surfaceContainerLow: highContrast
         ? (isDark ? "#101014" : "#f2f2f4")
-        : (isDark ? activePalette.darkSurfaceLow : activePalette.lightSurfaceLow)
+        : tones.surface_container_low
     readonly property color surfaceContainer: highContrast
         ? (isDark ? "#18181c" : "#e8e8ec")
-        : (isDark ? activePalette.darkSurface : activePalette.lightSurface)
+        : tones.surface_container
     readonly property color surfaceContainerHigh: highContrast
         ? (isDark ? "#222228" : "#dedee4")
-        : (isDark ? activePalette.darkSurfaceHigh : activePalette.lightSurfaceHigh)
+        : tones.surface_container_high
     readonly property color surfaceContainerHighest: highContrast
         ? (isDark ? "#2c2c34" : "#d4d4dc")
-        : (isDark ? activePalette.darkSurfaceHighest : activePalette.lightSurfaceHighest)
+        : tones.surface_container_highest
 
     // Primary Accents
-    readonly property color rawPrimary: isDark ? activePalette.darkPrimary : activePalette.lightPrimary
+    readonly property color rawPrimary: tones.primary
     readonly property color primary: highContrast
         ? contrasted(isDark ? Qt.lighter(rawPrimary, 1.25) : Qt.darker(rawPrimary, 1.35), background)
         : rawPrimary
@@ -2666,7 +2648,7 @@ Item {
     // Accents taken from a wallpaper can be too dark or too light for the
     // palette's own text colour, so fall back to whichever end stays readable.
     readonly property color primaryFg: {
-        var own = isDark ? activePalette.darkFg : activePalette.lightFg;
+        var own = tones.on_primary;
         if (contrast(own, primary) >= (highContrast ? 7 : 4)) return own;
         return contrast("#ffffff", primary) >= contrast("#101014", primary) ? "#ffffff" : "#101014";
     }
@@ -2687,35 +2669,35 @@ Item {
         var x = lum(a), y = lum(b);
         return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
     }
-    readonly property color primaryContainer: contrastedFill(isDark ? activePalette.darkContainer : activePalette.lightContainer)
+    readonly property color primaryContainer: contrastedFill(tones.primary_container)
     readonly property color primaryContainerFg: highContrast
         ? (isDark ? "#ffffff" : "#000000")
-        : (isDark ? activePalette.darkContainerFg : activePalette.lightContainerFg)
+        : tones.on_primary_container
 
     // Secondary Accents
-    readonly property color secondaryContainer: contrastedFill(isDark ? activePalette.darkSecondaryContainer : activePalette.lightSecondaryContainer)
+    readonly property color secondaryContainer: contrastedFill(tones.secondary_container)
     readonly property color secondaryContainerFg: highContrast
         ? (isDark ? "#ffffff" : "#000000")
-        : (isDark ? activePalette.darkSecondaryContainerFg : activePalette.lightSecondaryContainerFg)
-    readonly property color tertiaryContainer: contrastedFill(isDark ? activePalette.darkTertiaryContainer : activePalette.lightTertiaryContainer)
+        : tones.on_secondary_container
+    readonly property color tertiaryContainer: contrastedFill(tones.tertiary_container)
 
     // Text & Outlines
     readonly property color textMain: highContrast
         ? (isDark ? "#ffffff" : "#000000")
-        : (isDark ? activePalette.darkTextMain : activePalette.lightTextMain)
+        : tones.on_surface
     readonly property color textMuted: highContrast
         ? (isDark ? "#e4e4e8" : "#242428")
-        : (isDark ? activePalette.darkTextMuted : activePalette.lightTextMuted)
+        : tones.on_surface_variant
     readonly property color outline: highContrast
         ? (isDark ? "#dcdce2" : "#24242c")
-        : (isDark ? activePalette.darkOutline : activePalette.lightOutline)
+        : tones.outline
     readonly property color outlineVariant: highContrast
         ? (isDark ? "#8e8e98" : "#60606a")
-        : (isDark ? activePalette.darkOutlineVariant : activePalette.lightOutlineVariant)
+        : tones.outline_variant
 
     // Semantic component tokens (derived so components never pick raw surface tokens)
     readonly property color menuSurface: highContrast ? surfaceContainerHigh
-        : (isDark ? activePalette.darkSurfaceHigh : activePalette.lightSurfaceLowest)
+        : (isDark ? tones.surface_container_high : tones.surface_container_lowest)
     readonly property color hoverOverlay: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : Qt.rgba(0.0, 0.0, 0.0, 0.06)
     readonly property color activeOverlay: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.14) : Qt.rgba(0.0, 0.0, 0.0, 0.10)
     readonly property color menuItemHover: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.09) : Qt.rgba(0.0, 0.0, 0.0, 0.05)
@@ -2725,14 +2707,14 @@ Item {
     readonly property color syntaxString: readable(isDark ? tertiaryContainer : primary)
     readonly property color syntaxNumber: isDark ? secondaryContainerFg : primary
     readonly property color syntaxKeyword: accentText
-    readonly property color rawDanger: isDark ? activePalette.darkError : activePalette.lightError
+    readonly property color rawDanger: tones.error
     readonly property color danger: highContrast ? contrasted(rawDanger, background) : rawDanger
-    readonly property color dangerContainer: contrastedFill(isDark ? activePalette.darkErrorContainer : activePalette.lightErrorContainer)
+    readonly property color dangerContainer: contrastedFill(tones.error_container)
     readonly property color dangerFg: highContrast
         ? (contrast("#ffffff", danger) >= contrast("#000000", danger) ? "#ffffff" : "#000000")
-        : (isDark ? activePalette.darkOnError : activePalette.lightOnError)
+        : tones.on_error
     readonly property color track: highContrast ? surfaceContainerHighest
-        : (isDark ? activePalette.darkSurfaceHighest : activePalette.lightSurfaceHigh)
+        : (isDark ? tones.surface_container_highest : tones.surface_container_high)
     readonly property color borderSubtle: outlineVariant
     readonly property color separator: outlineVariant
 

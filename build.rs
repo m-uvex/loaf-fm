@@ -243,6 +243,8 @@ fn main() {
             .qml_file("qml/components/LoafTooltip.qml")
             .qml_file("qml/settings/PaletteEditorDialog.qml")
             .qml_file("qml/settings/PalettePreview.qml")
+            .qml_file("qml/settings/PaletteStudio.qml")
+            .qml_file("qml/settings/KeyList.qml")
             .qml_file("qml/settings/PaletteFiles.qml")
             .qml_file("qml/settings/SettingDivider.qml")
             .qml_file("qml/settings/SettingRow.qml")

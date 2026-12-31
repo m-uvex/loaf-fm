@@ -219,11 +219,11 @@ fn parse(text: &str) -> Result<Source, (usize, String)> {
     if header.loaf != 1 {
         return Err((
             0,
-            format!("This palette needs a newer Loaf (format {}).", header.loaf),
+            format!("This theme needs a newer Loaf (format {}).", header.loaf),
         ));
     }
     if header.kind != "palette" {
-        return Err((0, format!("\"{}\" is not a palette.", header.kind)));
+        return Err((0, format!("\"{}\" is not a theme.", header.kind)));
     }
     let shape: FileShape = toml::from_str(text).map_err(|e| {
         let line = e.span().map_or(0, |span| line_of(text, span.start));
@@ -232,11 +232,11 @@ fn parse(text: &str) -> Result<Source, (usize, String)> {
     if shape.loaf != 1 {
         return Err((
             0,
-            format!("This palette needs a newer Loaf (format {}).", shape.loaf),
+            format!("This theme needs a newer Loaf (format {}).", shape.loaf),
         ));
     }
     if shape.kind != "palette" {
-        return Err((0, format!("\"{}\" is not a palette.", shape.kind)));
+        return Err((0, format!("\"{}\" is not a theme.", shape.kind)));
     }
     if shape.name.trim().is_empty() {
         return Err((0, "The name is empty.".to_string()));
@@ -262,10 +262,7 @@ fn parse(text: &str) -> Result<Source, (usize, String)> {
     let dark = mode(shape.dark)?;
     let light = mode(shape.light)?;
     if dark.is_none() && light.is_none() {
-        return Err((
-            0,
-            "A palette needs a [dark] or [light] section.".to_string(),
-        ));
+        return Err((0, "A theme needs a [dark] or [light] section.".to_string()));
     }
     Ok(Source {
         name: shape.name,
@@ -664,7 +661,7 @@ pub fn save(dir: &Path, id: &str, draft: &Draft) -> Result<String, String> {
     } else if valid_id(id) {
         id.to_string()
     } else {
-        return Err("That palette id is not allowed.".to_string());
+        return Err("That theme id is not allowed.".to_string());
     };
     let text = render(draft);
     parse(&text).map_err(|(_, message)| message)?;
@@ -674,7 +671,7 @@ pub fn save(dir: &Path, id: &str, draft: &Draft) -> Result<String, String> {
 /// Removes the user's file. For a shadowed built-in this restores it.
 pub fn delete(dir: &Path, id: &str) -> Result<(), String> {
     if !valid_id(id) {
-        return Err("That palette id is not allowed.".to_string());
+        return Err("That theme id is not allowed.".to_string());
     }
     fs::remove_file(dir.join(format!("{id}.loaf"))).map_err(|e| e.to_string())
 }
@@ -707,14 +704,14 @@ pub fn import(dir: &Path, from: &Path) -> Result<String, String> {
 /// Writes the palette's file to `to`, which may be a folder. Never overwrites.
 pub fn export(dir: &Path, id: &str, to: &Path) -> Result<String, String> {
     if !valid_id(id) {
-        return Err("That palette id is not allowed.".to_string());
+        return Err("That theme id is not allowed.".to_string());
     }
     let own = dir.join(format!("{id}.loaf"));
     let text = if own.is_file() {
         read_limited(&own)?
     } else {
         builtin_text(id)
-            .ok_or("That palette was not found.")?
+            .ok_or("That theme was not found.")?
             .to_string()
     };
     export_text(to, &format!("{id}.loaf"), &text)
