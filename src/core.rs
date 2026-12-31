@@ -7567,7 +7567,8 @@ impl cxx_qt::Initialize for qobject::LoafCore {
         std::thread::spawn(move || {
             let _ = apps::all();
             games::warm_library_indexes();
-            let colors = theme::read_wallpaper_colors();
+            let preferred = state::get("wallpaperPaletteSource").unwrap_or_default();
+            let colors = theme::read_wallpaper_colors_for(&preferred);
             let sources = theme::wallpaper_color_sources_json();
             let _ = t_warm.queue(move |mut core| {
                 core.as_mut().rust_mut().wallpaper_sources_json = q(&sources);
