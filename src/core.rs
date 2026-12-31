@@ -4961,6 +4961,10 @@ impl qobject::LoafCore {
         if target.starts_with("mtp:") || locations.iter().any(|path| path.starts_with("mtp:")) {
             let mode = mode.to_string();
             self.spawn_op("mtp-transfer", Message::key(MessageKey::OpMtpTransferring).to_string(), move |op| {
+                let total = crate::mtp_ops::measure_transfer(&locations, &target, op);
+                if total > 0 {
+                    op.total.store(total, Ordering::Relaxed);
+                }
                 let result = crate::mtp_ops::transfer(&locations, &target, &mode, op);
                 let mut outcome = match &result {
                     Ok(_) => Outcome::ok(Message::key(MessageKey::OutcomeMtpTransferComplete).to_string()),
