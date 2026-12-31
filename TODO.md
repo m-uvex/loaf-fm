@@ -134,7 +134,7 @@ Each format has its own viewer, so files open in tabs and windows too.
 
 ## Theming & Personalization
 - [x] **Custom Icon Themes**: Phosphor, Adwaita, the system theme, or installed themes like Papirus, WhiteSur and Breeze, plus stroke weight and colorizing.
-- [~] **Popular Theme Presets**: Catppuccin, Rosé Pine, Tokyo Night, Gruvbox, Nord, Loaf Violet and Loaf Amber are built in. Everforest and Breeze are requested; the store in 0.6.1 lets anyone share more.
+- [x] **Popular Theme Presets**: Catppuccin, Rosé Pine, Tokyo Night, Gruvbox, Nord, Everforest, Breeze, Loaf Violet and Loaf Amber are built in. The community store will let anyone share more.
 - [x] **Wallpaper Colors**: colors generated from the current wallpaper in both dark and light versions, following Light, Dark or Auto mode, kept readable, and reading from common wallpaper color tools.
 - [~] **Custom Palette**: preset accents, a custom accent color, palette files and a palette creator. The community store is still to come.
 - [x] **Custom Font**: choose any installed font for the interface from Settings.
