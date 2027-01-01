@@ -525,6 +525,22 @@ pub mod qobject {
         /// Editor tabs: whole file + metadata as JSON (see editor::OpenedFile).
         #[qinvokable]
         fn editor_open(self: &LoafCore, path: &QString) -> QString;
+        /// Editor tabs: ELF header/sections overview as JSON (see
+        /// binary::Overview).
+        #[qinvokable]
+        fn binary_open(self: &LoafCore, path: &QString) -> QString;
+        /// Editor tabs: a page of ELF symbols (see binary::symbols).
+        #[qinvokable]
+        fn binary_symbols(
+            self: &LoafCore,
+            path: &QString,
+            table: &QString,
+            filter: &QString,
+            order: &QString,
+            query: &QString,
+            offset: i32,
+            limit: i32,
+        ) -> QString;
         /// Editor tabs: saves text; `expected_mtime` is the string from
         /// editor_open / the last save. Returns editor::SaveResult JSON.
         #[qinvokable]
@@ -4310,6 +4326,33 @@ impl qobject::LoafCore {
         let mut v = serde_json::to_value(&o).unwrap_or_default();
         v["mtime_ns"] = serde_json::Value::String(o.mtime_ns.to_string());
         q(&v.to_string())
+    }
+
+    pub fn binary_open(&self, path: &QString) -> QString {
+        let o = crate::binary::overview(Path::new(&path.to_string()));
+        q(&serde_json::to_string(&o).unwrap_or_default())
+    }
+
+    pub fn binary_symbols(
+        &self,
+        path: &QString,
+        table: &QString,
+        filter: &QString,
+        order: &QString,
+        query: &QString,
+        offset: i32,
+        limit: i32,
+    ) -> QString {
+        let p = crate::binary::symbols(
+            Path::new(&path.to_string()),
+            &table.to_string(),
+            &filter.to_string(),
+            &order.to_string(),
+            &query.to_string(),
+            offset.max(0) as usize,
+            limit.clamp(1, 1000) as usize,
+        );
+        q(&serde_json::to_string(&p).unwrap_or_default())
     }
 
     pub fn editor_save(
