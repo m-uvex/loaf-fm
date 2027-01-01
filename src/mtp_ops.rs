@@ -178,6 +178,14 @@ pub fn local_copy(url: &str, mon: &dyn Monitor) -> Result<PathBuf, String> {
         return Err(Message::key(MessageKey::ArchiveErrorCancelled).to_string());
     }
 
+    if crate::adb::is_adb_url(&loc.url()) {
+        crate::adb::pull_with_progress(&loc.url(), &target, meta.size, mon)?;
+        if fs::metadata(&target).map_err(|e| e.to_string())?.len() != meta.size {
+            return Err(Message::key(MessageKey::MtpErrorDownloadSize).to_string());
+        }
+        return Ok(target);
+    }
+
     let target_str = target
         .to_str()
         .ok_or_else(|| Message::key(MessageKey::MtpErrorInvalidUtf8).to_string())?;
@@ -359,6 +367,66 @@ fn verify_transferred(item_url: &str, reference: &Path, mon: &dyn Monitor) -> Re
     };
     let _ = fs::remove_dir_all(&staging);
     result
+}
+
+/// Measures total bytes to be transferred so the operation panel can display
+/// live progress percentages and ETA.
+pub fn measure_transfer(paths: &[String], dest: &str, mon: &dyn Monitor) -> u64 {
+    let dest_mtp = dest.starts_with("mtp://");
+    let mut total = 0u64;
+    let mut local_paths = Vec::new();
+    for p in paths {
+        if mon.cancelled() {
+            return 0;
+        }
+        if let Some(loc) = Location::parse(p) {
+            let mut bytes = measure_mtp_location(&loc, mon);
+            if dest_mtp {
+                // MTP-to-MTP stages locally (download + upload).
+                bytes = bytes.saturating_mul(2);
+            }
+            total = total.saturating_add(bytes);
+        } else {
+            local_paths.push(PathBuf::from(p));
+        }
+    }
+    if !local_paths.is_empty() {
+        let (local_bytes, _) = crate::fsops::measure(&local_paths, mon);
+        total = total.saturating_add(local_bytes);
+    }
+    total
+}
+
+fn measure_mtp_location(loc: &Location, mon: &dyn Monitor) -> u64 {
+    if mon.cancelled() {
+        return 0;
+    }
+    let Ok(Some(meta)) = metadata(&loc.url()) else {
+        return 0;
+    };
+    if !meta.is_dir {
+        return meta.size;
+    }
+    let mut total = 0u64;
+    let mut stack = vec![loc.clone()];
+    while let Some(dir) = stack.pop() {
+        if mon.cancelled() {
+            return 0;
+        }
+        let Ok(entries) = crate::mtp::list(&dir) else {
+            continue;
+        };
+        for entry in entries {
+            if entry.is_dir {
+                if let Some(child) = dir.child(&entry.name) {
+                    stack.push(child);
+                }
+            } else {
+                total = total.saturating_add(entry.size);
+            }
+        }
+    }
+    total
 }
 
 pub fn transfer(
@@ -569,6 +637,14 @@ fn upload_file(
     let target_loc = dest_loc
         .child(dest_name)
         .ok_or_else(|| Message::key(MessageKey::MtpErrorInvalidFilename).to_string())?;
+    let sz = fs::metadata(src_file).map(|m| m.len()).unwrap_or(0);
+    if crate::adb::is_adb_url(&target_loc.url()) {
+        crate::adb::push_with_progress(src_file, &target_loc.url(), sz, mon)?;
+        if metadata(&target_loc.url())?.map(|entry| entry.size) != Some(sz) {
+            return Err(Message::key(MessageKey::MtpErrorUploadVerify).to_string());
+        }
+        return Ok(target_loc.url());
+    }
     let src_str = src_file
         .to_str()
         .ok_or_else(|| Message::key(MessageKey::MtpErrorInvalidUtf8).to_string())?;
@@ -589,7 +665,6 @@ fn upload_file(
             .text(target_loc.url())
             .to_string());
     }
-    let sz = fs::metadata(src_file).map(|m| m.len()).unwrap_or(0);
     if metadata(&target_loc.url())?.map(|entry| entry.size) != Some(sz) {
         return Err(Message::key(MessageKey::MtpErrorUploadVerify).to_string());
     }
@@ -652,6 +727,13 @@ fn download_file(
 ) -> Result<(), String> {
     if mon.cancelled() {
         return Err(Message::key(MessageKey::ArchiveErrorCancelled).to_string());
+    }
+    if crate::adb::is_adb_url(&src_loc.url()) {
+        crate::adb::pull_with_progress(&src_loc.url(), dest_file, size, mon)?;
+        if fs::metadata(dest_file).map_err(|e| e.to_string())?.len() != size {
+            return Err(Message::key(MessageKey::MtpErrorDownloadIncomplete).to_string());
+        }
+        return Ok(());
     }
     let dest_str = dest_file
         .to_str()

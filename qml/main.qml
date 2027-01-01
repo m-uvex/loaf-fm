@@ -745,6 +745,8 @@ ApplicationWindow {
         || !!(commandModalLoader.item && commandModalLoader.item.visible)
         || !!(openWithDialogLoader.item && openWithDialogLoader.item.visible)
         || !!(batchRename && batchRename.visible)
+        || !!(extractDialogLoader.item && extractDialogLoader.item.visible)
+        || !!(compressDialogLoader.item && compressDialogLoader.item.visible)
         || !!(confirmDialogLoader.item && confirmDialogLoader.item.visible)
         || !!(updateNotesLoader.item && updateNotesLoader.item.visible)
         || !!(updateAvailableLoader.item && updateAvailableLoader.item.visible)
@@ -2571,6 +2573,11 @@ ApplicationWindow {
                         }
                     }
                 }
+            }
+            if (ok && r && r.open_dir && r.open_dir.length > 0) {
+                window.showFiles();
+                searchInput.text = "";
+                engine.set_path(r.open_dir);
             }
             if (r && r.created && r.created.length > 0) {
                 // Select what was just created in the pane showing its folder.
@@ -4827,7 +4834,8 @@ ApplicationWindow {
     function compressSubmenu(paths) {
         function go(fmt) { core.compress(JSON.stringify(paths), fmt, ""); }
         var sub = [
-            { itemKey: "compress.zip", text: qsTr(".zip Archive"), icon: "file-zip", action: function() { go("zip"); } },
+            { itemKey: "compress.dialog", text: qsTr("Compress…"), icon: "sliders-horizontal", action: function() { window.openLazy(compressDialogLoader, "openFor", [paths]); } },
+            { itemKey: "compress.zip", text: qsTr(".zip Archive"), icon: "file-zip", separatorBefore: true, action: function() { go("zip"); } },
             { itemKey: "compress.zip_encrypted", text: qsTr("Encrypted .zip…"), icon: "lock", action: function() { window.openPassword({ kind: "compress", paths: paths, format: "zip_encrypted" }); } },
             { itemKey: "compress.tar_gz", text: qsTr(".tar.gz Archive"), icon: "archive", separatorBefore: true, action: function() { go("tar.gz"); } },
             { itemKey: "compress.7z", text: qsTr(".7z Archive"), icon: "file-archive", action: function() { go("7z"); } },
@@ -4895,6 +4903,8 @@ ApplicationWindow {
             if (!item.is_dir) m.push({ itemKey: "quick_look", shortcutId: "quickLook", text: qsTr("Quick Look"), icon: "eye", action: function() { window.previewItem(item.path); } });
             m.push({ itemKey: "copy", text: qsTr("Copy"), icon: "copy", submenu: copySubmenu(paths, function() { window.copySelection(false); }) });
             if (!pane.engine.read_only) {
+                if (paths.length > 0 && core.is_adb_url(paths[0]))
+                    m.push({ itemKey: "compress", text: qsTr("Compress"), icon: "file-archive", submenu: compressSubmenu(paths) });
                 m.push({ itemKey: "cut", shortcutId: "cut", text: qsTr("Cut"), icon: "scissors", action: function() { window.copySelection(true); } });
                 if (single) m.push({ itemKey: "rename", shortcutId: "rename", text: qsTr("Rename…"), icon: "pencil-simple", action: function() { pane.startRename(); } });
                 m.push({ itemKey: "delete", shortcutId: "trash", text: qsTr("Delete Permanently"), icon: "trash", danger: true, action: function() { window.deleteSelection(); } });
@@ -4961,6 +4971,7 @@ ApplicationWindow {
             if (!item.is_dir && core.is_archive_file(item.path)) {
                 m.push({ text: qsTr("Extract Here"), icon: "archive", itemKey: "extract", action: function() { core.extract(item.path, false, ""); } });
                 m.push({ text: qsTr("Extract to Folder"), icon: "folder-plus", itemKey: "extract", action: function() { core.extract(item.path, true, ""); } });
+                m.push({ text: qsTr("Extract To…"), icon: "folder-open", itemKey: "extract", action: function() { window.openLazy(extractDialogLoader, "openFor", [item.path]); } });
             }
         }
         m.push({ text: qsTr("Quick Look"), icon: "eye", itemKey: "quick_look", shortcutId: "quickLook", action: function() { openQuickLook(item.path, window.currentPreviewAnchor()); } });
@@ -5904,6 +5915,20 @@ ApplicationWindow {
         Timer { id: conflictUnload; interval: 1500; onTriggered: if (conflictDialogLoader.item && !conflictDialogLoader.item.visible) conflictDialogLoader.active = false }
     }
     Loader {
+        id: extractDialogLoader
+        active: false
+        sourceComponent: ExtractDialog {}
+        Connections { target: extractDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { extractDialogUnload.restart(); } }
+        Timer { id: extractDialogUnload; interval: 1500; onTriggered: if (extractDialogLoader.item && !extractDialogLoader.item.visible) extractDialogLoader.active = false }
+    }
+    Loader {
+        id: compressDialogLoader
+        active: false
+        sourceComponent: CompressDialog {}
+        Connections { target: compressDialogLoader.item; ignoreUnknownSignals: true; function onClosed() { compressDialogUnload.restart(); } }
+        Timer { id: compressDialogUnload; interval: 1500; onTriggered: if (compressDialogLoader.item && !compressDialogLoader.item.visible) compressDialogLoader.active = false }
+    }
+    Loader {
         id: updateNotesLoader
         active: false
         sourceComponent: UpdateNotesDialog {}
@@ -6093,9 +6118,12 @@ ApplicationWindow {
             close();
             if (r.kind === "compress")
                 core.compress(JSON.stringify(r.paths), r.format, pw);
-            else if (r.kind === "archive")
-                core.extract(r.archive, r.into_subfolder, pw);
-            else if (r.kind === "archive_add")
+            else if (r.kind === "archive") {
+                if (r.destination && r.destination.length > 0)
+                    core.extract_to(r.archive, r.destination, r.into_subfolder, pw, !!r.open_after);
+                else
+                    core.extract(r.archive, r.into_subfolder, pw);
+            } else if (r.kind === "archive_add")
                 core.add_to_archive_with_password(JSON.stringify(r.paths), r.dest, pw);
             else if (r.kind === "archive_members")
                 core.extract_selected(JSON.stringify(r.paths), pw);
