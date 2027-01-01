@@ -12,6 +12,8 @@ LoafDialog {
     property string imagePath: ""
     property string selectedDisk: ""
     property bool eraseConfirmed: false
+    property bool verifyAfterWrite: true
+    property bool ejectWhenFinished: true
 
     readonly property string imageName: imagePath.split("/").pop()
     readonly property var targets: {
@@ -49,6 +51,8 @@ LoafDialog {
         imagePath = path;
         selectedDisk = "";
         eraseConfirmed = false;
+        verifyAfterWrite = true;
+        ejectWhenFinished = true;
         core.load_drives();
         open();
     }
@@ -226,6 +230,20 @@ LoafDialog {
 
     LoafCheckBox {
         Layout.fillWidth: true
+        text: qsTr("Verify image after writing (SHA-256)")
+        checked: dlg.verifyAfterWrite
+        onToggled: dlg.verifyAfterWrite = checked
+    }
+
+    LoafCheckBox {
+        Layout.fillWidth: true
+        text: qsTr("Eject drive when finished")
+        checked: dlg.ejectWhenFinished
+        onToggled: dlg.ejectWhenFinished = checked
+    }
+
+    LoafCheckBox {
+        Layout.fillWidth: true
         enabled: dlg.selectedTarget !== null
         text: dlg.selectedTarget
             ? qsTr("I understand that all data on %1 will be erased").arg(dlg.selectedTarget.disk)
@@ -247,7 +265,7 @@ LoafDialog {
                 var target = dlg.selectedTarget;
                 if (!target)
                     return;
-                core.flash_drive(dlg.imagePath, target.disk);
+                core.flash_drive(dlg.imagePath, target.disk, dlg.verifyAfterWrite, dlg.ejectWhenFinished);
                 dlg.close();
             }
         }

@@ -1,11 +1,16 @@
 //! Devices for the sidebar and This PC: block volumes via lsblk/UDisks,
 //! and optional USB MTP phones via KDE's session D-Bus service.
 
+use crate::fsops::Monitor;
 use crate::message::{Message, MessageKey};
 use crate::util::{self, which};
 use serde::Serialize;
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::path::Path;
-use std::process::Command;
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct Drive {
@@ -796,75 +801,120 @@ pub fn format_filesystems() -> Vec<serde_json::Value> {
         .collect()
 }
 
-fn gvariant_string(value: &str) -> String {
-    let mut out = String::from("'");
-    for c in value.chars() {
-        match c {
-            '\\' => out.push_str("\\\\"),
-            '\'' => out.push_str("\\'"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            _ => out.push(c),
+fn parse_udisks_dbus_result(json: &str) -> Result<serde_json::Value, String> {
+    let val: serde_json::Value = serde_json::from_str(json)
+        .map_err(|_| Message::key(MessageKey::DriveErrorUdisksFailed).to_string())?;
+    if val.get("ok").and_then(|v| v.as_bool()) == Some(true) {
+        return Ok(val);
+    }
+    if val.get("cancelled").and_then(|v| v.as_bool()) == Some(true) {
+        return Err("Operation cancelled".to_string());
+    }
+    if val.get("missing").and_then(|v| v.as_bool()) == Some(true) {
+        return Err(Message::key(MessageKey::DriveErrorUdisksMissing).to_string());
+    }
+    let detail = val
+        .get("error")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    Err(detail
+        .map(str::to_string)
+        .unwrap_or_else(|| Message::key(MessageKey::DriveErrorUdisksFailed).to_string()))
+}
+
+fn run_with_udisks_job_monitor<T: Send>(
+    device: &str,
+    mon: &dyn Monitor,
+    work: impl FnOnce() -> T + Send,
+) -> T {
+    let done = Arc::new(AtomicBool::new(false));
+    let done_bg = Arc::clone(&done);
+    let dev = device.to_string();
+    let cancel_flag = Arc::new(AtomicBool::new(false));
+    let cancel_bg = Arc::clone(&cancel_flag);
+    // Poll UDisks2 active job progress on a helper thread so cancel requests can
+    // abort long zero-erase / LUKS formats via org.freedesktop.UDisks2.Job.Cancel.
+    let watcher = std::thread::spawn(move || {
+        let mut last_job = String::new();
+        while !done_bg.load(Ordering::Relaxed) {
+            if cancel_bg.load(Ordering::Relaxed) && !last_job.is_empty() {
+                let _ = crate::native::udisks_cancel_job_json(&last_job);
+                break;
+            }
+            let raw = crate::native::udisks_active_job_json(&dev);
+            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
+                if let Some(path) = val.get("path").and_then(|v| v.as_str()) {
+                    last_job = path.to_string();
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(250));
         }
-    }
-    out.push('\'');
-    out
+    });
+
+    // Run `work` on its own thread while forwarding Monitor cancellation and
+    // job progress updates cleanly back to `mon`.
+    let dev_progress = device.to_string();
+    let done_prog = Arc::clone(&done);
+    let result = std::thread::scope(|scope| {
+        let handle = scope.spawn(work);
+        let mut last_units: u64 = 0;
+        let mut cancel_sent = false;
+        while !handle.is_finished() {
+            if mon.cancelled() && !cancel_sent {
+                cancel_sent = true;
+                cancel_flag.store(true, Ordering::Relaxed);
+                let raw = crate::native::udisks_active_job_json(&dev_progress);
+                if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
+                    if let Some(path) = val.get("path").and_then(|v| v.as_str()) {
+                        let _ = crate::native::udisks_cancel_job_json(path);
+                    }
+                }
+            } else {
+                let raw = crate::native::udisks_active_job_json(&dev_progress);
+                if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
+                    if val
+                        .get("progress_valid")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false)
+                    {
+                        let pct = val
+                            .get("progress")
+                            .and_then(|v| v.as_f64())
+                            .unwrap_or(0.0)
+                            .clamp(0.0, 1.0);
+                        let units = (pct * 1000.0).round() as u64;
+                        if units > last_units {
+                            mon.advance(units - last_units, Path::new(&dev_progress));
+                            last_units = units;
+                        }
+                    }
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        done_prog.store(true, Ordering::Relaxed);
+        handle.join().expect("udisks format worker panicked")
+    });
+    let _ = watcher.join();
+    result
 }
 
-fn udisks_call(object: &str, method: &str, args: &[String]) -> Result<String, String> {
-    let gdbus = which("gdbus")
-        .ok_or_else(|| Message::key(MessageKey::DriveErrorGdbusMissing).to_string())?;
-    let mut cmd = Command::new(gdbus);
-    cmd.args([
-        "call",
-        "--system",
-        "--dest",
-        "org.freedesktop.UDisks2",
-        "--object-path",
-        object,
-        "--method",
-        method,
-    ])
-    .args(args);
-    let (ok, out, err) = util::run_capture(cmd, None);
-    if ok {
-        Ok(out)
-    } else {
-        Err(err
-            .lines()
-            .chain(out.lines())
-            .map(str::trim)
-            .rfind(|line| !line.is_empty())
-            .map(|line| line.trim_start_matches("Error: ").to_string())
-            .unwrap_or_else(|| Message::key(MessageKey::DriveErrorUdisksFailed).to_string()))
+/// Resolves formatting target, mapping unlocked LUKS cleartext devices (`/dev/dm-*`)
+/// back to their underlying LUKS backing partition (`/dev/sdX1`) when formatting a partition.
+pub fn resolve_format_target<'a>(
+    device: &'a str,
+    disk: &'a str,
+    crypt_device: &'a str,
+    whole_disk: bool,
+) -> &'a str {
+    if whole_disk && disk.starts_with("/dev/") {
+        return disk;
     }
-}
-
-fn supports_take_ownership(filesystem: &str) -> bool {
-    matches!(filesystem, "ext4" | "btrfs" | "xfs" | "f2fs")
-}
-
-fn format_options(
-    label: &str,
-    erase: bool,
-    update_partition_type: bool,
-    take_ownership: bool,
-) -> String {
-    let mut items = Vec::new();
-    if !label.is_empty() {
-        items.push(format!("'label': <{}>", gvariant_string(label)));
+    if !whole_disk && crypt_device.starts_with("/dev/") {
+        return crypt_device;
     }
-    if erase {
-        items.push("'erase': <'zero'>".to_string());
-    }
-    if update_partition_type {
-        items.push("'update-partition-type': <true>".to_string());
-    }
-    if take_ownership {
-        items.push("'take-ownership': <true>".to_string());
-    }
-    format!("{{{}}}", items.join(", "))
+    device
 }
 
 fn lsblk_tree(target: &str) -> Result<serde_json::Value, String> {
@@ -966,18 +1016,24 @@ fn format_partition(
     filesystem: &str,
     label: &str,
     erase: bool,
-) -> Result<(), String> {
-    udisks_call(
-        &udisks_object(device),
-        "org.freedesktop.UDisks2.Block.Format",
-        &[
-            gvariant_string(filesystem),
-            format_options(label, erase, true, supports_take_ownership(filesystem)),
-        ],
-    )
-    .map(|_| ())
+    encrypt_passphrase: &str,
+    mon: &dyn Monitor,
+) -> Result<String, String> {
+    let json = run_with_udisks_job_monitor(device, mon, || {
+        crate::native::udisks_format_block_json(
+            device,
+            filesystem,
+            label,
+            erase,
+            true,
+            encrypt_passphrase,
+        )
+    });
+    parse_udisks_dbus_result(&json)?;
+    Ok(device.to_string())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn format_disk(
     disk: &str,
     table: &str,
@@ -985,64 +1041,85 @@ fn format_disk(
     label: &str,
     erase: bool,
     size_bytes: u64,
-) -> Result<(), String> {
-    udisks_call(
-        &udisks_object(disk),
-        "org.freedesktop.UDisks2.Block.Format",
-        &[
-            gvariant_string(table),
-            format_options("", erase, false, false),
-        ],
-    )?;
+    encrypt_passphrase: &str,
+    mon: &dyn Monitor,
+) -> Result<String, String> {
+    let table_json = run_with_udisks_job_monitor(disk, mon, || {
+        crate::native::udisks_format_block_json(disk, table, "", erase, false, "")
+    });
+    parse_udisks_dbus_result(&table_json)?;
+    if mon.cancelled() {
+        return Err("Operation cancelled".to_string());
+    }
     let partition_name = if label.is_empty() {
         "Loaf".to_string()
     } else {
         label.chars().take(36).collect()
     };
-    // Shh. The drive is plotting.
     let size = if size_bytes == 0 {
         0
     } else {
         size_bytes.max(1024 * 1024)
     };
-    let args = vec![
-        "uint64 1048576".to_string(),
-        format!("uint64 {size}"),
-        "''".to_string(),
-        gvariant_string(&partition_name),
-        "{}".to_string(),
-        gvariant_string(filesystem),
-        format_options(label, false, false, supports_take_ownership(filesystem)),
-    ];
-    udisks_call(
-        &udisks_object(disk),
-        "org.freedesktop.UDisks2.PartitionTable.CreatePartitionAndFormat",
-        &args,
-    )
-    .map(|_| ())
+    let part_json = run_with_udisks_job_monitor(disk, mon, || {
+        crate::native::udisks_create_partition_and_format_json(
+            disk,
+            1048576,
+            size,
+            &partition_name,
+            filesystem,
+            label,
+            encrypt_passphrase,
+        )
+    });
+    let val = parse_udisks_dbus_result(&part_json)?;
+    Ok(val
+        .get("partition_device")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string())
 }
 
 pub struct FormatRequest<'a> {
     pub device: &'a str,
     pub disk: &'a str,
+    pub crypt_device: &'a str,
     pub whole_disk: bool,
     pub filesystem: &'a str,
     pub label: &'a str,
     pub table: &'a str,
     pub erase: bool,
     pub size_bytes: u64,
+    pub encrypt_passphrase: &'a str,
+    pub auto_remount: bool,
 }
 
-pub fn format(request: FormatRequest<'_>) -> Result<(), String> {
+#[derive(Clone, Debug, Default)]
+pub struct FormatOutcome {
+    pub device: String,
+    pub mount_point: String,
+}
+
+pub fn format(request: FormatRequest<'_>) -> Result<FormatOutcome, String> {
+    format_with_monitor(request, &crate::fsops::Silent)
+}
+
+pub fn format_with_monitor(
+    request: FormatRequest<'_>,
+    mon: &dyn Monitor,
+) -> Result<FormatOutcome, String> {
     let FormatRequest {
         device,
         disk,
+        crypt_device,
         whole_disk,
         filesystem,
         label,
         table,
         erase,
         size_bytes,
+        encrypt_passphrase,
+        auto_remount,
     } = request;
     let Some((_, _, max_label, _)) = FORMAT_FILESYSTEMS.iter().find(|(id, ..)| *id == filesystem)
     else {
@@ -1057,11 +1134,7 @@ pub fn format(request: FormatRequest<'_>) -> Result<(), String> {
     if label.chars().any(char::is_control) {
         return Err("The drive label contains unsupported characters".to_string());
     }
-    let requested = if whole_disk && disk.starts_with("/dev/") {
-        disk
-    } else {
-        device
-    };
+    let requested = resolve_format_target(device, disk, crypt_device, whole_disk);
     if !requested.starts_with("/dev/") {
         return Err("Only local block devices can be formatted".to_string());
     }
@@ -1113,19 +1186,47 @@ pub fn format(request: FormatRequest<'_>) -> Result<(), String> {
     }
     mounts.sort_by(|a, b| a.0.cmp(&b.0));
     mounts.dedup_by(|a, b| a.0 == b.0);
-    for (path, mount) in &mounts {
-        unmount(path).map_err(|error| format!("Could not unmount {mount}: {error}"))?;
+    for (path, mount_path) in &mounts {
+        unmount(path).map_err(|error| format!("Could not unmount {mount_path}: {error}"))?;
     }
     for crypto in &crypts {
         let _ = lock(crypto);
     }
-    // 0x4C4F4146
-    if whole {
+    let formatted_dev = if whole {
         let table = if table == "dos" { "dos" } else { "gpt" };
-        format_disk(&target, table, filesystem, label, erase, size_bytes)
+        format_disk(
+            &target,
+            table,
+            filesystem,
+            label,
+            erase,
+            size_bytes,
+            encrypt_passphrase,
+            mon,
+        )?
     } else {
-        format_partition(&target, filesystem, label, erase)
+        format_partition(&target, filesystem, label, erase, encrypt_passphrase, mon)?
+    };
+
+    let mut mount_point = String::new();
+    if auto_remount && !formatted_dev.is_empty() && !mon.cancelled() {
+        let mount_dev = if !encrypt_passphrase.is_empty() {
+            unlock(&formatted_dev, encrypt_passphrase).unwrap_or_default()
+        } else {
+            formatted_dev.clone()
+        };
+        if !mount_dev.is_empty() {
+            mount_point = mount(&mount_dev).unwrap_or_default();
+        }
     }
+    Ok(FormatOutcome {
+        device: if formatted_dev.is_empty() {
+            target
+        } else {
+            formatted_dev
+        },
+        mount_point,
+    })
 }
 
 fn flash_disk_info(
@@ -1240,15 +1341,403 @@ fn mounted_source(path: &Path) -> Result<String, String> {
     Ok(source)
 }
 
-pub fn flash_image(image: &Path, target: &str) -> Result<(), String> {
-    let extension = image
-        .extension()
-        .and_then(|extension| extension.to_str())
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FlashCompression {
+    None,
+    Gzip,
+    Xz,
+    Zstd,
+    Bzip2,
+}
+
+impl FlashCompression {
+    pub fn tool_name(self) -> Option<&'static str> {
+        match self {
+            Self::None => None,
+            Self::Gzip => Some("gzip"),
+            Self::Xz => Some("xz"),
+            Self::Zstd => Some("zstd"),
+            Self::Bzip2 => Some("bzip2"),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FlashImageSpec {
+    pub compression: FlashCompression,
+}
+
+/// Classifies supported raw and compressed disk images.
+pub fn classify_flash_image(path: &Path) -> Result<FlashImageSpec, String> {
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
         .unwrap_or("")
         .to_ascii_lowercase();
-    if !matches!(extension.as_str(), "iso" | "img" | "raw" | "bin") {
-        return Err("Choose an ISO, IMG, RAW, or BIN disk image".to_string());
+    let (inner, compression) = if let Some(stem) = name.strip_suffix(".gz") {
+        (stem, FlashCompression::Gzip)
+    } else if let Some(stem) = name.strip_suffix(".xz") {
+        (stem, FlashCompression::Xz)
+    } else if let Some(stem) = name.strip_suffix(".zst") {
+        (stem, FlashCompression::Zstd)
+    } else if let Some(stem) = name.strip_suffix(".bz2") {
+        (stem, FlashCompression::Bzip2)
+    } else {
+        (name.as_str(), FlashCompression::None)
+    };
+    let ext = inner.rsplit_once('.').map(|(_, e)| e).unwrap_or("");
+    if !matches!(ext, "iso" | "img" | "raw" | "wic" | "hddimg" | "bin") {
+        return Err(
+            "Choose an ISO, IMG, RAW, WIC, HDDIMG, or BIN disk image (optionally .gz, .xz, .zst, or .bz2)"
+                .to_string(),
+        );
     }
+    Ok(FlashImageSpec { compression })
+}
+
+/// Compact FIPS 180-4 SHA-256 implementation for streaming image verification
+/// without adding an external crate dependency.
+#[derive(Clone)]
+struct Sha256 {
+    state: [u32; 8],
+    buf: [u8; 64],
+    buf_len: usize,
+    total_len: u64,
+}
+
+impl Sha256 {
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+        0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+        0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+        0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+        0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+        0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+        0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+        0xc67178f2,
+    ];
+
+    fn new() -> Self {
+        Self {
+            state: [
+                0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+                0x5be0cd19,
+            ],
+            buf: [0; 64],
+            buf_len: 0,
+            total_len: 0,
+        }
+    }
+
+    fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
+        let mut w = [0u32; 64];
+        for (i, chunk) in block.as_chunks::<4>().0.iter().enumerate() {
+            w[i] = u32::from_be_bytes(*chunk);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[i - 7])
+                .wrapping_add(s1);
+        }
+        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h] = *state;
+        for (&k, &wi) in Self::K.iter().zip(w.iter()) {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ ((!e) & g);
+            let t1 = h
+                .wrapping_add(s1)
+                .wrapping_add(ch)
+                .wrapping_add(k)
+                .wrapping_add(wi);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & b) ^ (a & c) ^ (b & c);
+            let t2 = s0.wrapping_add(maj);
+            h = g;
+            g = f;
+            f = e;
+            e = d.wrapping_add(t1);
+            d = c;
+            c = b;
+            b = a;
+            a = t1.wrapping_add(t2);
+        }
+        for (s, v) in state.iter_mut().zip([a, b, c, d, e, f, g, h]) {
+            *s = s.wrapping_add(v);
+        }
+    }
+
+    fn update(&mut self, mut data: &[u8]) {
+        self.total_len = self.total_len.wrapping_add(data.len() as u64);
+        if self.buf_len > 0 {
+            let take = (64 - self.buf_len).min(data.len());
+            self.buf[self.buf_len..self.buf_len + take].copy_from_slice(&data[..take]);
+            self.buf_len += take;
+            data = &data[take..];
+            if self.buf_len == 64 {
+                let block = self.buf;
+                Self::compress(&mut self.state, &block);
+                self.buf_len = 0;
+            }
+        }
+        let (blocks, rem) = data.as_chunks::<64>();
+        for block in blocks {
+            Self::compress(&mut self.state, block);
+        }
+        if !rem.is_empty() {
+            self.buf[..rem.len()].copy_from_slice(rem);
+            self.buf_len = rem.len();
+        }
+    }
+
+    fn finalize(mut self) -> [u8; 32] {
+        let bit_len = self.total_len.wrapping_mul(8);
+        self.buf[self.buf_len] = 0x80;
+        self.buf_len += 1;
+        if self.buf_len > 56 {
+            self.buf[self.buf_len..64].fill(0);
+            let block = self.buf;
+            Self::compress(&mut self.state, &block);
+            self.buf_len = 0;
+        }
+        self.buf[self.buf_len..56].fill(0);
+        self.buf[56..64].copy_from_slice(&bit_len.to_be_bytes());
+        let block = self.buf;
+        Self::compress(&mut self.state, &block);
+        let mut out = [0u8; 32];
+        for (i, word) in self.state.iter().enumerate() {
+            out[i * 4..i * 4 + 4].copy_from_slice(&word.to_be_bytes());
+        }
+        out
+    }
+}
+
+enum FlashReader {
+    Raw(std::fs::File),
+    Decompress {
+        child: Child,
+        stdout: std::process::ChildStdout,
+    },
+}
+
+impl FlashReader {
+    fn open(image: &Path, compression: FlashCompression) -> Result<Self, String> {
+        match compression {
+            FlashCompression::None => {
+                let file = std::fs::File::open(image)
+                    .map_err(|e| format!("Could not open the disk image: {e}"))?;
+                unsafe {
+                    libc::posix_fadvise(file.as_raw_fd(), 0, 0, libc::POSIX_FADV_SEQUENTIAL);
+                }
+                Ok(Self::Raw(file))
+            }
+            comp => {
+                let tool = comp.tool_name().unwrap_or("");
+                let bin = which(tool)
+                    .ok_or_else(|| format!("{tool} is required to decompress this disk image"))?;
+                let mut cmd = Command::new(bin);
+                cmd.arg("-dc");
+                if comp == FlashCompression::Zstd {
+                    cmd.arg("--no-progress");
+                }
+                cmd.arg("--")
+                    .arg(image)
+                    .stdout(Stdio::piped())
+                    .stderr(Stdio::piped());
+                let mut child = cmd
+                    .spawn()
+                    .map_err(|e| format!("Could not start {tool}: {e}"))?;
+                let stdout = child
+                    .stdout
+                    .take()
+                    .ok_or_else(|| format!("Could not read output from {tool}"))?;
+                Ok(Self::Decompress { child, stdout })
+            }
+        }
+    }
+
+    fn read_chunk(&mut self, buf: &mut [u8]) -> Result<usize, String> {
+        match self {
+            Self::Raw(f) => f
+                .read(buf)
+                .map_err(|e| format!("Could not read disk image: {e}")),
+            Self::Decompress { stdout, .. } => stdout
+                .read(buf)
+                .map_err(|e| format!("Could not decompress disk image: {e}")),
+        }
+    }
+
+    fn finish(self) -> Result<(), String> {
+        match self {
+            Self::Raw(_) => Ok(()),
+            Self::Decompress { child, stdout } => {
+                drop(stdout);
+                let out = child
+                    .wait_with_output()
+                    .map_err(|e| format!("Decompression failed: {e}"))?;
+                if out.status.success() {
+                    Ok(())
+                } else {
+                    let detail = String::from_utf8_lossy(&out.stderr).trim().to_string();
+                    Err(if detail.is_empty() {
+                        "Decompression failed".to_string()
+                    } else {
+                        detail
+                    })
+                }
+            }
+        }
+    }
+
+    fn abort(self) {
+        if let Self::Decompress { mut child, stdout } = self {
+            drop(stdout);
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FlashSummary {
+    pub bytes_written: u64,
+    pub verified: bool,
+    pub sha256: [u8; 32],
+}
+
+const FLASH_CHUNK_BYTES: usize = 1024 * 1024;
+const FLASH_SYNC_INTERVAL: u64 = 4 * 1024 * 1024;
+
+fn fdatasync_file(file: &std::fs::File) -> Result<(), String> {
+    let rc = unsafe { libc::fdatasync(file.as_raw_fd()) };
+    if rc == 0 {
+        Ok(())
+    } else {
+        Err(format!(
+            "Failed to flush data to USB drive: {}",
+            std::io::Error::last_os_error()
+        ))
+    }
+}
+
+fn stream_flash_to_file(
+    mut reader: FlashReader,
+    dest: &mut std::fs::File,
+    capacity: u64,
+    verify: bool,
+    label: &Path,
+    mon: &dyn Monitor,
+) -> Result<FlashSummary, String> {
+    let mut buf = vec![0u8; FLASH_CHUNK_BYTES];
+    let mut hasher = Sha256::new();
+    let mut written: u64 = 0;
+    let mut since_sync: u64 = 0;
+
+    loop {
+        if mon.cancelled() {
+            reader.abort();
+            return Err("Flashing cancelled".to_string());
+        }
+        let n = match reader.read_chunk(&mut buf) {
+            Ok(n) => n,
+            Err(e) => {
+                reader.abort();
+                return Err(e);
+            }
+        };
+        if n == 0 {
+            break;
+        }
+        if written.saturating_add(n as u64) > capacity {
+            reader.abort();
+            return Err("The decompressed image is larger than the selected USB drive".to_string());
+        }
+        if let Err(e) = dest.write_all(&buf[..n]) {
+            reader.abort();
+            return Err(format!("Failed writing to USB drive: {e}"));
+        }
+        if verify {
+            hasher.update(&buf[..n]);
+        }
+        written += n as u64;
+        since_sync += n as u64;
+        if since_sync >= FLASH_SYNC_INTERVAL {
+            if let Err(e) = fdatasync_file(dest) {
+                reader.abort();
+                return Err(e);
+            }
+            since_sync = 0;
+        }
+        mon.advance(n as u64, label);
+    }
+
+    reader.finish()?;
+    if written == 0 {
+        return Err("The disk image is empty".to_string());
+    }
+    fdatasync_file(dest)?;
+
+    let expected_hash = hasher.finalize();
+    if verify {
+        let verify_label = Path::new("Verifying written image");
+        unsafe {
+            libc::posix_fadvise(
+                dest.as_raw_fd(),
+                0,
+                written as libc::off_t,
+                libc::POSIX_FADV_DONTNEED,
+            );
+        }
+        dest.seek(SeekFrom::Start(0))
+            .map_err(|e| format!("Could not rewind USB drive for verification: {e}"))?;
+        let mut verify_hasher = Sha256::new();
+        let mut remaining = written;
+        while remaining > 0 {
+            if mon.cancelled() {
+                return Err("Flashing cancelled".to_string());
+            }
+            let want = (remaining as usize).min(buf.len());
+            let n = dest
+                .read(&mut buf[..want])
+                .map_err(|e| format!("Verification read failed: {e}"))?;
+            if n == 0 {
+                return Err("Verification failed: unexpected end of USB drive".to_string());
+            }
+            verify_hasher.update(&buf[..n]);
+            remaining -= n as u64;
+            mon.advance(n as u64, verify_label);
+        }
+        let actual_hash = verify_hasher.finalize();
+        if actual_hash != expected_hash {
+            return Err(
+                "Verification failed: data read back from the USB drive did not match the image"
+                    .to_string(),
+            );
+        }
+    }
+
+    Ok(FlashSummary {
+        bytes_written: written,
+        verified: verify,
+        sha256: expected_hash,
+    })
+}
+
+pub fn flash_image(image: &Path, target: &str) -> Result<(), String> {
+    flash_image_with_options(image, target, true, false, &crate::fsops::Silent).map(|_| ())
+}
+
+pub fn flash_image_with_options(
+    image: &Path,
+    target: &str,
+    verify: bool,
+    auto_eject: bool,
+    mon: &dyn Monitor,
+) -> Result<FlashSummary, String> {
+    let spec = classify_flash_image(image)?;
     let image = std::fs::canonicalize(image)
         .map_err(|error| format!("Could not open the disk image: {error}"))?;
     let metadata = std::fs::metadata(&image)
@@ -1276,7 +1765,7 @@ pub fn flash_image(image: &Path, target: &str) -> Result<(), String> {
         target,
         &sysfs_removable,
     )?;
-    if metadata.len() > capacity {
+    if spec.compression == FlashCompression::None && metadata.len() > capacity {
         return Err("The disk image is larger than the selected USB drive".to_string());
     }
 
@@ -1295,34 +1784,34 @@ pub fn flash_image(image: &Path, target: &str) -> Result<(), String> {
         return Err("Move the image off the USB drive before flashing it".to_string());
     }
 
-    let pkexec = which("pkexec")
-        .ok_or_else(|| "pkexec (polkit) is required to write to the USB drive".to_string())?;
-    let dd = which("dd").ok_or_else(|| "dd is required to write disk images".to_string())?;
     for partition in mounted {
         unmount(&partition)?;
     }
-
-    let output = Command::new(pkexec)
-        .arg(dd)
-        .arg(format!("if={}", image.display()))
-        .arg(format!("of={target}"))
-        .args(["bs=4M", "conv=fsync", "status=progress"])
-        .output()
-        .map_err(|error| format!("Could not start the authorized disk writer: {error}"))?;
-    if output.status.success() {
-        Ok(())
-    } else {
-        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-        let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-        let detail = stderr
-            .lines()
-            .chain(stdout.lines())
-            .map(str::trim)
-            .find(|line| !line.is_empty())
-            .map(str::to_string)
-            .unwrap_or_else(|| "The disk writer did not complete successfully".to_string());
-        Err(detail)
+    if mon.cancelled() {
+        return Err("Flashing cancelled".to_string());
     }
+
+    // Request a Polkit-authenticated exclusive descriptor via UDisks2 Block.OpenDevice.
+    let open_json = crate::native::udisks_open_device_json(target, "rw", libc::O_EXCL);
+    let open_val = parse_udisks_dbus_result(&open_json)?;
+    let raw_fd = open_val
+        .get("fd")
+        .and_then(|v| v.as_i64())
+        .map(|v| v as i32)
+        .filter(|fd| *fd >= 0)
+        .ok_or_else(|| "UDisks2 did not return a valid block device descriptor".to_string())?;
+    let owned_fd = unsafe { OwnedFd::from_raw_fd(raw_fd) };
+    let mut dest_file = std::fs::File::from(owned_fd);
+
+    let reader = FlashReader::open(&image, spec.compression)?;
+    let summary = stream_flash_to_file(reader, &mut dest_file, capacity, verify, &image, mon)?;
+    drop(dest_file);
+
+    if auto_eject && !mon.cancelled() {
+        let _ = crate::fsops::sync_filesystem(Path::new("/"));
+        let _ = udisks(&["power-off", "-b", target], None);
+    }
+    Ok(summary)
 }
 
 #[cfg(test)]
@@ -1410,7 +1899,149 @@ mod tests {
     fn flash_rejects_unsupported_image_extensions_before_device_access() {
         let error = flash_image(Path::new("/tmp/not-a-disk-image.txt"), "/dev/sdb")
             .expect_err("unsupported image should be rejected");
-        assert!(error.contains("ISO, IMG, RAW, or BIN"));
+        assert!(error.contains("ISO, IMG, RAW, WIC, HDDIMG, or BIN"));
+    }
+
+    #[test]
+    fn classifies_raw_and_compressed_flash_images() {
+        assert_eq!(
+            classify_flash_image(Path::new("/tmp/linux.iso"))
+                .unwrap()
+                .compression,
+            FlashCompression::None
+        );
+        assert_eq!(
+            classify_flash_image(Path::new("/tmp/os.img.gz"))
+                .unwrap()
+                .compression,
+            FlashCompression::Gzip
+        );
+        assert_eq!(
+            classify_flash_image(Path::new("/tmp/rpi.wic.xz"))
+                .unwrap()
+                .compression,
+            FlashCompression::Xz
+        );
+        assert_eq!(
+            classify_flash_image(Path::new("/tmp/disk.raw.zst"))
+                .unwrap()
+                .compression,
+            FlashCompression::Zstd
+        );
+        assert_eq!(
+            classify_flash_image(Path::new("/tmp/boot.hddimg.bz2"))
+                .unwrap()
+                .compression,
+            FlashCompression::Bzip2
+        );
+        assert!(classify_flash_image(Path::new("/tmp/archive.tar.gz")).is_err());
+    }
+
+    #[test]
+    fn sha256_matches_standard_test_vectors() {
+        let hex =
+            |bytes: [u8; 32]| -> String { bytes.iter().map(|b| format!("{b:02x}")).collect() };
+        let empty = Sha256::new().finalize();
+        assert_eq!(
+            hex(empty),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        let mut h = Sha256::new();
+        h.update(b"abc");
+        assert_eq!(
+            hex(h.finalize()),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
+
+    #[test]
+    fn stream_flash_writes_verifies_overflows_and_cancels() {
+        let dir = std::env::temp_dir().join(format!("loaf-flash-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("sample.img");
+        let dst = dir.join("usb.raw");
+        let payload: Vec<u8> = (0..131072u32).map(|i| (i % 251) as u8).collect();
+        std::fs::write(&src, &payload).unwrap();
+
+        let mut dest_file = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .read(true)
+            .write(true)
+            .open(&dst)
+            .unwrap();
+        let reader = FlashReader::open(&src, FlashCompression::None).unwrap();
+        let summary = stream_flash_to_file(
+            reader,
+            &mut dest_file,
+            payload.len() as u64,
+            true,
+            &src,
+            &crate::fsops::Silent,
+        )
+        .expect("verified raw write");
+        assert_eq!(summary.bytes_written, payload.len() as u64);
+        assert!(summary.verified);
+        assert_eq!(std::fs::read(&dst).unwrap(), payload);
+
+        // Overflow is rejected cleanly before exceeding target capacity.
+        let mut small_dest = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .read(true)
+            .write(true)
+            .open(dir.join("small.raw"))
+            .unwrap();
+        let reader = FlashReader::open(&src, FlashCompression::None).unwrap();
+        let err = stream_flash_to_file(
+            reader,
+            &mut small_dest,
+            1024,
+            false,
+            &src,
+            &crate::fsops::Silent,
+        )
+        .unwrap_err();
+        assert!(err.contains("larger than"), "{err}");
+
+        // Cancellation stops flashing immediately.
+        struct AlwaysCancel;
+        impl Monitor for AlwaysCancel {
+            fn cancelled(&self) -> bool {
+                true
+            }
+            fn advance(&self, _: u64, _: &Path) {}
+        }
+        let reader = FlashReader::open(&src, FlashCompression::None).unwrap();
+        let err = stream_flash_to_file(
+            reader,
+            &mut small_dest,
+            payload.len() as u64,
+            false,
+            &src,
+            &AlwaysCancel,
+        )
+        .unwrap_err();
+        assert!(err.contains("cancelled"), "{err}");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn resolves_luks_cleartext_to_backing_device_for_format() {
+        assert_eq!(
+            resolve_format_target("/dev/dm-0", "/dev/sdc", "/dev/sdc1", false),
+            "/dev/sdc1"
+        );
+        assert_eq!(
+            resolve_format_target("/dev/dm-0", "/dev/sdc", "/dev/sdc1", true),
+            "/dev/sdc"
+        );
+        assert_eq!(
+            resolve_format_target("/dev/sdb1", "/dev/sdb", "", false),
+            "/dev/sdb1"
+        );
     }
 
     #[test]
@@ -1560,35 +2191,20 @@ mod tests {
     }
 
     #[test]
-    fn format_options_are_valid_gvariant() {
-        let options = format_options("my 'drive'\\x", false, true, true);
-        assert!(options.starts_with('{') && options.ends_with('}'));
-        assert!(options.contains("'label': <'my \\'drive\\'\\\\x'>"));
-        assert!(options.contains("'update-partition-type': <true>"));
-        assert!(options.contains("'take-ownership': <true>"));
-        assert!(!options.contains("'erase'"));
-        let options = format_options("", true, false, false);
-        assert!(options.contains("'erase': <'zero'>"));
-        assert!(!options.contains("'label'"));
-        assert!(!options.contains("'take-ownership'"));
-        assert!(supports_take_ownership("ext4"));
-        assert!(!supports_take_ownership("vfat"));
-        assert!(!supports_take_ownership("exfat"));
-        assert!(!supports_take_ownership("ntfs"));
-    }
-
-    #[test]
     fn format_rejects_unlisted_filesystems_before_touching_the_device() {
         for filesystem in ["swap", "ext3", "ext2", ""] {
             let error = format(FormatRequest {
                 device: "/dev/null",
                 disk: "/dev/null",
+                crypt_device: "",
                 whole_disk: false,
                 filesystem,
                 label: "",
                 table: "gpt",
                 erase: false,
                 size_bytes: 0,
+                encrypt_passphrase: "",
+                auto_remount: false,
             })
             .unwrap_err();
             assert!(error.contains("supported filesystem"), "{error}");
@@ -1600,12 +2216,15 @@ mod tests {
         let error = format(FormatRequest {
             device: "/dev/null",
             disk: "/dev/null",
+            crypt_device: "",
             whole_disk: false,
             filesystem: "vfat",
             label: "a-label-that-is-too-long",
             table: "gpt",
             erase: false,
             size_bytes: 0,
+            encrypt_passphrase: "",
+            auto_remount: false,
         })
         .unwrap_err();
         assert!(error.contains("at most 11 characters"), "{error}");
