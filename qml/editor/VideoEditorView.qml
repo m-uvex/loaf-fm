@@ -561,7 +561,7 @@ Item {
                             implicitWidth: 72
                             implicitHeight: 44
                             radius: playArea.pressed ? 10 : (on ? 14 : 22)
-                            color: playArea.containsMouse ? Qt.lighter(theme.primary, 1.1) : theme.primary
+                            color: playArea.containsMouse ? theme.hoverOn(theme.primary, theme.primaryFg) : theme.primary
                             Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                             Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                             Accessible.role: Accessible.Button

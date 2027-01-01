@@ -63,7 +63,7 @@ Rectangle {
 
     width: Math.min(row.implicitWidth + 32, parent ? parent.width - 40 : 600)
     height: 46
-    radius: theme.scaledRadius(4)
+    radius: theme.scaledRadius(12)
     color: kind === "error" ? theme.dangerContainer : theme.inverseSurface
     Accessible.role: Accessible.AlertMessage
     Accessible.name: theme.resolveRustMessage(toast.message)

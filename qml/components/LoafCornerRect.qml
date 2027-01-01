@@ -12,7 +12,7 @@ Rectangle {
     property bool atLeft: false
     property bool atRight: false
     property real outerRadius: theme.radiusL
-    property real innerRadius: theme.scaledRadius(4)
+    property real innerRadius: theme.scaledRadius(8)
 
     radius: innerRadius
 

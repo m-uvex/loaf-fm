@@ -32,7 +32,7 @@ Item {
     Image {
         id: themed
         anchors.fill: parent
-        visible: !root.hasThumb && !root.customGlyph && (root.customTheme || theme.iconSource !== "phosphor")
+        visible: !root.hasThumb && !root.customGlyph && (root.customTheme || !theme.glyphIcons)
         source: !visible ? "" : window.systemIcon(root.customTheme ? root.custom.name : (root.spec.system_icon || "text-x-generic"))
         sourceSize.width: 64
         sourceSize.height: 64

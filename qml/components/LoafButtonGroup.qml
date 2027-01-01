@@ -16,7 +16,7 @@ Item {
     signal clicked(int index)
 
     readonly property real gap: 2
-    readonly property real innerRadius: 8
+    readonly property real innerRadius: theme.scaledRadius(10)
     readonly property real pressedInnerRadius: 4
     readonly property real pressGrow: 0.15
     property int pressedIndex: -1
@@ -104,7 +104,7 @@ Item {
 
                 SideRoundedRect {
                     anchors.fill: parent
-                    color: mouse.containsMouse ? Qt.lighter(slot.bgColor, 1.12) : slot.bgColor
+                    color: mouse.containsMouse ? theme.hoverOn(slot.bgColor, theme.textMain) : slot.bgColor
                     leftRadius: slot.first ? slot.outer : slot.inner
                     rightRadius: slot.last ? slot.outer : slot.inner
 

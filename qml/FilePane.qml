@@ -3027,7 +3027,7 @@ Item {
                                 Layout.alignment: Qt.AlignVCenter
 
                                 LoafIcon {
-                                    visible: !row.hasThumb && !row.customTheme && (theme.iconSource === "phosphor" || row.customGlyph)
+                                    visible: !row.hasThumb && !row.customTheme && (theme.glyphIcons || row.customGlyph)
                                     anchors.centerIn: parent
                                     name: row.customGlyph ? row.customIcon.name
                                         : (row.isCut ? (row.is_dir ? "folder-dashed" : "file-dashed") : (row.icon || "file"))
@@ -3039,10 +3039,10 @@ Item {
                                         : (theme.tintIcon(row.is_dir) ? theme.iconColorValue : theme.textMain)
                                 }
                                 Image {
-                                    visible: !row.hasThumb && !row.customGlyph && (theme.iconSource !== "phosphor" || row.customTheme)
+                                    visible: !row.hasThumb && !row.customGlyph && (!theme.glyphIcons || row.customTheme)
                                     anchors.centerIn: parent
                                     source: row.customTheme ? window.systemIcon(row.customIcon.name)
-                                        : theme.iconSource !== "phosphor" ? window.systemIcon(row.system_icon) : ""
+                                        : !theme.glyphIcons ? window.systemIcon(row.system_icon) : ""
                                     width: 18; height: 18
                                     sourceSize.width: 36; sourceSize.height: 36
                                     fillMode: Image.PreserveAspectFit

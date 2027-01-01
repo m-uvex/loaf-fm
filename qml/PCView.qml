@@ -796,7 +796,7 @@ Item {
                         }
                         Image {
                             id: themeIcon
-                            visible: theme.iconSource !== "phosphor" && pcView.pcIconSpec !== null && pcView.pcIconSpec.kind === "theme"
+                            visible: !theme.glyphIcons && pcView.pcIconSpec !== null && pcView.pcIconSpec.kind === "theme"
                             anchors.centerIn: parent
                             width: 56
                             height: 56

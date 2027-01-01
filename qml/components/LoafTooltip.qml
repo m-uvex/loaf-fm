@@ -127,7 +127,7 @@ Item {
     Rectangle {
         id: pill
         anchors.fill: parent
-        radius: theme.scaledRadius(4)
+        radius: theme.scaledRadius(12)
         color: theme.inverseSurface
 
         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }

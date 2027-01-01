@@ -378,7 +378,7 @@ FocusScope {
                 width: Math.min(240, sheetName.implicitWidth + 40)
                 height: names.height
                 radius: on ? 10 : height / 2
-                color: on ? theme.primary : (pillMouse.containsMouse ? Qt.lighter(theme.secondaryContainer, 1.12) : theme.secondaryContainer)
+                color: on ? theme.primary : (pillMouse.containsMouse ? theme.hoverOn(theme.secondaryContainer, theme.secondaryContainerFg) : theme.secondaryContainer)
                 Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                 Accessible.role: Accessible.PageTab

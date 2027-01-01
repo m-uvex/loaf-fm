@@ -101,7 +101,7 @@ Item {
             Layout.preferredHeight: viewPane ? viewPane.iconBox : 48
 
             LoafIcon {
-                visible: !card.hasThumb && !card.customTheme && (theme.iconSource === "phosphor" || card.customGlyph)
+                visible: !card.hasThumb && !card.customTheme && (theme.glyphIcons || card.customGlyph)
                 anchors.centerIn: parent
                 name: card.customGlyph ? card.customIcon.name
                     : (card.isCut ? (card.itemIsDir ? "folder-dashed" : "file-dashed") : (card.itemIcon || "file"))
@@ -114,11 +114,11 @@ Item {
             }
 
             Image {
-                visible: !card.hasThumb && !card.customGlyph && (theme.iconSource !== "phosphor" || card.customTheme)
+                visible: !card.hasThumb && !card.customGlyph && (!theme.glyphIcons || card.customTheme)
                 anchors.centerIn: parent
                 source: !hostWindow ? ""
                     : card.customTheme ? hostWindow.systemIcon(card.customIcon.name)
-                    : theme.iconSource !== "phosphor" ? hostWindow.systemIcon(card.itemSystemIcon) : ""
+                    : !theme.glyphIcons ? hostWindow.systemIcon(card.itemSystemIcon) : ""
                 width: (viewPane ? viewPane.iconSize : 24) + 2
                 height: (viewPane ? viewPane.iconSize : 24) + 2
                 sourceSize.width: 64 * (viewPane ? viewPane.zoom : 1)

@@ -35,7 +35,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: mouseArea.pressed || button.checked ? theme.scaledRadius(Math.min(width, height) * 0.3) : theme.pillRadius(width, height)
-        color: button.checked ? (mouseArea.containsMouse ? Qt.lighter(theme.primary, 1.12) : theme.primary)
+        color: button.checked ? (mouseArea.containsMouse ? theme.hoverOn(theme.primary, theme.primaryFg) : theme.primary)
              : mouseArea.pressed ? (button.tonal ? theme.activeOverlay : theme.secondaryContainer)
              : (mouseArea.containsMouse ? theme.hoverOverlay : "transparent")
         border.width: nativeBridge.keyboardNav && button.activeFocus ? 2 : 0

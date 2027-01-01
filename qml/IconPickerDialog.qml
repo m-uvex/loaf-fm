@@ -22,7 +22,7 @@ LoafDialog {
     property bool pcMode: false
     signal changed()
 
-    readonly property bool usesGlyphs: theme.iconSource === "phosphor"
+    readonly property bool usesGlyphs: theme.glyphIcons
     property string selected: ""
     property string colorValue: ""
     property int weightIndex: 2

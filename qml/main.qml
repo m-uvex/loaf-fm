@@ -3125,13 +3125,13 @@ ApplicationWindow {
                                 anchors.centerIn: parent
                                 spacing: 6
                                 LoafIcon {
-                                    visible: crumbDelegate.modelData.is_root_place && theme.iconSource === "phosphor"
+                                    visible: crumbDelegate.modelData.is_root_place && theme.glyphIcons
                                     name: crumbDelegate.modelData.icon || "folder"
                                     size: 15
                                     color: chip.isCurrent ? theme.secondaryContainerFg : theme.textMain
                                 }
                                 Image {
-                                    visible: crumbDelegate.modelData.is_root_place && theme.iconSource !== "phosphor"
+                                    visible: crumbDelegate.modelData.is_root_place && !theme.glyphIcons
                                     source: visible ? window.systemIcon(crumbDelegate.modelData.system_icon || "folder") : ""
                                     Layout.preferredWidth: 15
                                     Layout.preferredHeight: 15

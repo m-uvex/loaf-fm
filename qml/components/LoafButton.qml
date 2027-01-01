@@ -94,9 +94,9 @@ Item {
 
     readonly property color hoverBg: {
         switch (variant) {
-        case "filled": return Qt.lighter(theme.primary, 1.12);
-        case "tonal": return Qt.lighter(theme.secondaryContainer, 1.12);
-        case "danger": return Qt.lighter(theme.dangerContainer, 1.12);
+        case "filled": return theme.hoverOn(theme.primary, theme.primaryFg);
+        case "tonal": return theme.hoverOn(theme.secondaryContainer, theme.secondaryContainerFg);
+        case "danger": return theme.hoverOn(theme.dangerContainer, theme.textMain);
         case "elevated": return theme.hoverOverlay;
         default: return theme.hoverOverlay;
         }

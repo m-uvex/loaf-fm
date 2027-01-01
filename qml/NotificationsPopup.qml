@@ -101,8 +101,8 @@ LoafPopup {
             readonly property bool failed: kind === "error"
             width: ListView.view.width
             height: Math.max(60, words.implicitHeight + 24)
-            topRadius: index === 0 ? theme.radiusL : theme.scaledRadius(4)
-            bottomRadius: index === popup.count - 1 ? theme.radiusL : theme.scaledRadius(4)
+            topRadius: index === 0 ? theme.radiusL : theme.scaledRadius(8)
+            bottomRadius: index === popup.count - 1 ? theme.radiusL : theme.scaledRadius(8)
             color: theme.surfaceContainerHighest
             Accessible.role: Accessible.ListItem
             Accessible.name: text

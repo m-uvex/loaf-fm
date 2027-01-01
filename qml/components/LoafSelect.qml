@@ -68,8 +68,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         // Expressive: round at rest, tighter corners while pressed or open.
-        radius: theme.scaledRadius(4)
-        color: mouse.containsMouse || root.open ? Qt.lighter(theme.surfaceContainerHigh, 1.08) : theme.surfaceContainerHigh
+        radius: theme.pillRadius(width, height)
+        color: mouse.containsMouse || root.open ? theme.hoverOn(theme.surfaceContainerHigh, theme.textMain) : theme.surfaceContainerHigh
         readonly property bool focused: root.open || (nativeBridge.keyboardNav && root.activeFocus)
         border.width: focused ? 2 : 1
         border.color: focused ? theme.primary : theme.outline

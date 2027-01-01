@@ -367,6 +367,7 @@ ColumnLayout {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     { value: "phosphor", label: qsTr("Phosphor"), icon: "sparkle" },
+                    { value: "material", label: qsTr("Material"), icon: "shapes" },
                     { value: "system", label: qsTr("System"), icon: "desktop" },
                     { value: "adwaita", label: qsTr("Adwaita"), icon: "app-window" },
                     { value: "custom", label: qsTr("Custom"), icon: "palette" }
@@ -596,7 +597,7 @@ ColumnLayout {
                             readonly property bool customThemeIcon: !!spec && spec.kind === "theme" && !useThumb
 
                             LoafIcon {
-                                visible: parent.useThumb || (!parent.customThemeIcon && (theme.iconSource === "phosphor" || parent.customGlyph))
+                                visible: parent.useThumb || (!parent.customThemeIcon && (theme.glyphIcons || parent.customGlyph))
                                 anchors.centerIn: parent
                                 name: parent.useThumb ? "image" : (parent.customGlyph ? parent.spec.name : modelData.icon)
                                 keepGlyph: parent.customGlyph
@@ -606,12 +607,12 @@ ColumnLayout {
                                     : (parent.useThumb ? theme.primary : theme.textMain)
                             }
                             Image {
-                                visible: !parent.useThumb && !parent.customGlyph && (theme.iconSource !== "phosphor" || parent.customThemeIcon)
+                                visible: !parent.useThumb && !parent.customGlyph && (!theme.glyphIcons || parent.customThemeIcon)
                                 anchors.centerIn: parent
                                 width: 22
                                 height: 22
                                 source: parent.customThemeIcon ? window.systemIcon(parent.spec.name)
-                                    : theme.iconSource !== "phosphor" ? window.systemIcon(modelData.systemIcon) : ""
+                                    : !theme.glyphIcons ? window.systemIcon(modelData.systemIcon) : ""
                                 sourceSize.width: 44
                                 sourceSize.height: 44
                                 fillMode: Image.PreserveAspectFit

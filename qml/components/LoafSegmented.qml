@@ -182,7 +182,7 @@ Item {
                         SideRoundedRect {
                             anchors.fill: parent
                             color: segItem.isCurrent ? theme.primary
-                                : (segMouse.containsMouse ? Qt.lighter(theme.surfaceContainerHighest, 1.12) : theme.surfaceContainerHighest)
+                                : (segMouse.containsMouse ? theme.hoverOn(theme.surfaceContainerHighest, theme.textMain) : theme.surfaceContainerHighest)
                             leftRadius: segItem.first ? segItem.outer : segItem.inner
                             rightRadius: segItem.last ? segItem.outer : segItem.inner
 

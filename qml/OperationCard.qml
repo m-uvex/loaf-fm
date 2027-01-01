@@ -14,8 +14,8 @@ LoafSegmentBg {
     color: theme.surfaceContainerHighest
     property bool first: true
     property bool last: true
-    topRadius: first ? theme.radiusL : theme.scaledRadius(4)
-    bottomRadius: last ? theme.radiusL : theme.scaledRadius(4)
+    topRadius: first ? theme.radiusL : theme.scaledRadius(8)
+    bottomRadius: last ? theme.radiusL : theme.scaledRadius(8)
 
     ColumnLayout {
         id: body

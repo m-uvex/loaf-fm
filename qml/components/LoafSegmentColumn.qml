@@ -12,8 +12,8 @@ Item {
     property real verticalPadding: 0
     property real horizontalPadding: 0
     property color tileColor: theme.surfaceContainer
-    readonly property real outerRadius: theme.scaledRadius(16)
-    readonly property real innerRadius: theme.scaledRadius(4)
+    readonly property real outerRadius: theme.scaledRadius(20)
+    readonly property real innerRadius: theme.scaledRadius(8)
     // Zero-height items such as repeaters get no tile.
     readonly property var tiles: {
         var out = [];

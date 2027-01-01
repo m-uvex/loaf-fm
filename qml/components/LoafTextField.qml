@@ -23,7 +23,7 @@ TextField {
     Accessible.name: label.length > 0 ? label : placeholderText
 
     background: Rectangle {
-        radius: theme.scaledRadius(4)
+        radius: theme.scaledRadius(12)
         color: theme.surfaceContainerHighest
         border.width: field.activeFocus ? 2 : 1
         border.color: field.activeFocus ? theme.primary : theme.outline
