@@ -5202,6 +5202,10 @@ impl qobject::LoafCore {
         }
         if target.starts_with("mtp:") || locations.iter().any(|path| path.starts_with("mtp:")) {
             let mode = mode.to_string();
+            let locations = filter_mtp_move_sources(locations, &target, &mode);
+            if locations.is_empty() {
+                return;
+            }
             self.spawn_op("mtp-transfer", Message::key(MessageKey::OpMtpTransferring).to_string(), move |op| {
                 let total = crate::mtp_ops::measure_transfer(&locations, &target, op);
                 if total > 0 {
@@ -7643,6 +7647,32 @@ fn destination_version(meta: &std::fs::Metadata) -> String {
     )
 }
 
+fn is_same_mtp_destination(src: &str, dest_loc: &crate::mtp::Location) -> bool {
+    let Some(src_loc) = crate::mtp::Location::parse(src) else {
+        return false;
+    };
+    if src_loc.is_root() {
+        return false;
+    }
+    src_loc.parent().as_ref() == Some(dest_loc)
+        || dest_loc
+            .child(&src_loc.title())
+            .is_some_and(|candidate| candidate == src_loc)
+}
+
+fn filter_mtp_move_sources(locations: Vec<String>, dest: &str, mode: &str) -> Vec<String> {
+    if mode != "move" {
+        return locations;
+    }
+    let Some(dest_loc) = crate::mtp::Location::parse(dest) else {
+        return locations;
+    };
+    locations
+        .into_iter()
+        .filter(|src| !is_same_mtp_destination(src, &dest_loc))
+        .collect()
+}
+
 fn compute_conflicts(sources: &[PathBuf], dest: &Path) -> Vec<serde_json::Value> {
     let mut out = Vec::new();
     for src in sources {
@@ -9234,6 +9264,35 @@ mod tests {
         assert_eq!(mixed_res["ok"], false, "{mixed_res}");
 
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn mtp_move_filters_same_directory_sources() {
+        let dl = crate::adb::root("SER1")
+            .unwrap()
+            .child("Internal storage")
+            .unwrap()
+            .child("Download")
+            .unwrap();
+        let dcim = crate::adb::root("SER1")
+            .unwrap()
+            .child("Internal storage")
+            .unwrap()
+            .child("DCIM")
+            .unwrap();
+        let same_file = dl.child("a.txt").unwrap();
+        let other_file = dcim.child("b.txt").unwrap();
+
+        assert!(filter_mtp_move_sources(vec![same_file.url()], &dl.url(), "move").is_empty());
+        assert_eq!(
+            filter_mtp_move_sources(vec![same_file.url(), other_file.url()], &dl.url(), "move"),
+            vec![other_file.url()]
+        );
+        // Copy in the same directory is preserved.
+        assert_eq!(
+            filter_mtp_move_sources(vec![same_file.url()], &dl.url(), "copy"),
+            vec![same_file.url()]
+        );
     }
 }
 
