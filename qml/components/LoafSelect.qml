@@ -51,6 +51,7 @@ Item {
     function openMenu() {
         var p = root.mapToItem(null, 0, root.height + 6);
         menu.menuMinWidth = root.width;
+        menu.anchorWidth = root.width;
         menu.flipVerticalOffset = root.height + 12;
         menu.model = optionList.map(function (o) {
             return {

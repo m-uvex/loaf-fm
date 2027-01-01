@@ -3,11 +3,16 @@ import QtQuick.Layouts
 import app.loaf
 
 // The top bar's parts in order, with their options underneath.
-ColumnLayout {
+LoafSegmentColumn {
     id: editor
 
     Layout.fillWidth: true
-    spacing: 0
+    // Each row is its own tile, flush with the group it sits in.
+    readonly property bool bare: true
+    verticalPadding: 12
+    horizontalPadding: 16
+    Layout.leftMargin: -parent.x
+    Layout.rightMargin: -parent.x
 
     readonly property real segmentWidth: typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92
 

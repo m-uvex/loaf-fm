@@ -1078,10 +1078,11 @@ Item {
     readonly property int iconBox: Math.round(46 * zoom)
     // A cell must never be wider than the pane: at 800% zoom in a narrow split
     // GridView only scrolls vertically, so an oversized cell clips its card.
-    readonly property int cellW: Math.round(Math.min(
-        Math.max(124 * chromeScale, iconBox + 48),
-        pane.width > 148 ? pane.width - 8 : 124))
-    readonly property int cellH: Math.round(iconBox + 68 * chromeScale * theme.densityFactor)
+    // Grid cells are square: room for the icon and two lines of name, as wide as tall.
+    readonly property int cellSide: Math.round(Math.max(124 * chromeScale, iconBox + 48,
+        iconBox + 68 * chromeScale * theme.densityFactor))
+    readonly property int cellW: Math.min(cellSide, Math.round(pane.width > 148 ? pane.width - 8 : 124))
+    readonly property int cellH: cellSide
     readonly property int listRowH: Math.round(38 * Math.max(0.85, Math.min(1.3, zoom)) * theme.densityFactor)
     readonly property int iconSize: Math.round(42 * zoom)
     // Bookshelf covers follow the icon size; sqrt keeps the 4x-8x levels usable.

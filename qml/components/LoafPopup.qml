@@ -113,6 +113,8 @@ Popup {
     // The button that opens this popup. A press on it is left to the button,
     // which closes the popup, instead of closing it first and reopening it.
     property Item toggleItem: null
+    // Width of the control a dropdown hangs from; 0 when opened at the pointer.
+    property real anchorWidth: 0
 
     function openAt(px, py) {
         popup.requestedX = px;
@@ -133,8 +135,9 @@ Popup {
         var tx = popup.requestedX;
         var ty = popup.requestedY;
 
+        // A dropdown lines its right edge up with its control's right edge.
         if (tx + w > winW - margin)
-            tx = popup.requestedX - w;
+            tx = popup.requestedX + popup.anchorWidth - w;
         if (ty + h > winH - margin)
             ty = popup.requestedY - popup.flipVerticalOffset - h;
 

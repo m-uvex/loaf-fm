@@ -22,8 +22,8 @@ Item {
     id: list
 
     property var rows: []
-    readonly property int rowHeight: 50
-    readonly property int spacing: 4
+    readonly property int rowHeight: 48
+    readonly property int spacing: 2
     readonly property int moveDuration: theme.animate ? 220 : 0
 
     // beforeKey is "" to move to the end of the group.

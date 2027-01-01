@@ -3029,7 +3029,7 @@ ApplicationWindow {
                     anchors.leftMargin: 12
                     anchors.rightMargin: 12
                     orientation: ListView.Horizontal
-                    spacing: 4
+                    spacing: 2
                     clip: true
                     readonly property bool fileView: window.activeView === "file"
                     visible: !window.isEditingPath && (window.activeView === "files" || fileView) && theme.pathBarMode !== "text"
@@ -3090,12 +3090,16 @@ ApplicationWindow {
                         required property var modelData
                         required property int index
                         height: breadcrumbs.height
-                        spacing: 4
+                        spacing: 0
+                        // A long path folds its middle folders into one "…".
+                        readonly property bool folded: breadcrumbs.tight && index > 0 && index < breadcrumbs.currentCrumb - 1
+                        readonly property bool foldMark: folded && index === 1
+                        visible: !folded || foldMark
 
                         Item {
                             id: chip
-                            Layout.preferredHeight: 32
-                            Layout.preferredWidth: chipRow.implicitWidth + 22
+                            Layout.preferredHeight: 36
+                            Layout.preferredWidth: chipRow.implicitWidth + 28
                             readonly property var nextCrumb: breadcrumbs.model[crumbDelegate.index + 1]
                             readonly property bool isCurrent: !crumbDelegate.modelData.is_forward && (!nextCrumb || nextCrumb.is_forward)
                             readonly property bool dropHover: crumbDrop.containsDrag && crumbDrop.path === crumbDelegate.modelData.path
@@ -3111,13 +3115,12 @@ ApplicationWindow {
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: theme.pillRadius(width, height)
+                                radius: chip.isCurrent ? theme.pillRadius(width, height) : theme.scaledRadius(10)
                                 color: chip.dropHover ? theme.primaryContainer
-                                    : (crumbDelegate.modelData.is_forward ? "transparent" : (chip.isCurrent ? theme.secondaryContainer : theme.hoverOverlay))
+                                    : (crumbDelegate.modelData.is_forward ? "transparent" : (chip.isCurrent ? theme.secondaryContainer
+                                    : theme.backdropSurface(chipMouse.containsMouse ? theme.surfaceContainerHighest : theme.surfaceContainerHigh)))
                                 border.color: chip.dropHover ? theme.primary : (crumbDelegate.modelData.is_forward ? theme.outlineAlpha(theme.outline) : "transparent")
                                 border.width: (chip.dropHover || crumbDelegate.modelData.is_forward) ? 1 : 0
-                                opacity: (chip.dropHover || chip.isCurrent || crumbDelegate.modelData.is_forward || chipMouse.containsMouse) ? 1.0 : 0.0
-                                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
                             }
 
                             RowLayout {
@@ -3141,7 +3144,7 @@ ApplicationWindow {
                                 }
                                 Text {
                                     id: chipLabel
-                                    text: crumbDelegate.modelData.name
+                                    text: crumbDelegate.foldMark ? "…" : crumbDelegate.modelData.name
                                     textFormat: Text.PlainText
                                     elide: Text.ElideMiddle
                                     Layout.maximumWidth: !breadcrumbs.tight ? -1
@@ -3179,13 +3182,6 @@ ApplicationWindow {
                                     }
                                 }
                             }
-                        }
-                        LoafIcon {
-                            visible: crumbDelegate.index < breadcrumbs.count - 1
-                            name: "caret-right"
-                            size: 11
-                            color: theme.textMuted
-                            Layout.alignment: Qt.AlignVCenter
                         }
                     }
                 }
@@ -3325,19 +3321,33 @@ ApplicationWindow {
                 visible: window.searchBarShown
                 Layout.row: 0
                 Layout.column: window.topBarLayout.columns.search
-                Layout.fillWidth: true
+                Layout.fillWidth: false
                 Layout.preferredHeight: 42
-                Layout.preferredWidth: (searchInput.activeFocus || engine.is_searching_everywhere)
-                    ? (window.width < 900 ? 280 : 380) : (window.width < 900 ? 180 : 220)
-                Layout.minimumWidth: window.width < 760 ? 80 : 120
+                readonly property bool inUse: searchInput.activeFocus || searchInput.text.length > 0
+                    || window.searchActive || window.searchMenuOpen
+                Layout.preferredWidth: inUse ? (window.width < 900 ? 280 : 380) : 44
+                Layout.minimumWidth: inUse ? (window.width < 760 ? 80 : 120) : 44
                 Layout.maximumWidth: searchBar.Layout.preferredWidth
-                color: theme.backdropSurface(searchInput.activeFocus ? theme.surfaceContainerHighest : theme.surfaceContainer)
+                color: !inUse ? "transparent" : theme.backdropSurface(searchInput.activeFocus ? theme.surfaceContainerHighest : theme.surfaceContainerHigh)
+                clip: true
                 border.width: searchInput.activeFocus ? 2 : 0
                 border.color: theme.primary
 
                 Behavior on Layout.preferredWidth { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
                 Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                 Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+
+                MouseArea {
+                    anchors.fill: parent
+                    z: 2
+                    visible: !searchBar.inUse
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Search")
+                    Accessible.onPressAction: window.focusSearchInput()
+                    onClicked: window.focusSearchInput()
+                }
 
                 RowLayout {
                     id: searchRow
@@ -3484,7 +3494,7 @@ ApplicationWindow {
 
                     LoafButton {
                         id: searchSettingsBtn
-                        visible: window.activeView === "files"
+                        visible: window.activeView === "files" && searchBar.inUse
                         icon: "sliders-horizontal"
                         variant: window.searchMenuOpen ? "tonal" : "text"
                         accessibleName: qsTr("Search settings")
@@ -3762,7 +3772,7 @@ ApplicationWindow {
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: 8
+                spacing: 0
 
                 // Tab strip sits to the right of the sidebar, moving only mainStage down!
                 ListView {
@@ -3772,7 +3782,7 @@ ApplicationWindow {
                     opacity: wanted ? 1 : 0
                     Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180 } }
                     Layout.fillWidth: true
-                    Layout.preferredHeight: wanted ? 36 : 0
+                    Layout.preferredHeight: wanted ? 40 : 0
                     Behavior on Layout.preferredHeight { enabled: theme.animate; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                     orientation: ListView.Horizontal
                     spacing: 2
@@ -3894,6 +3904,15 @@ ApplicationWindow {
                         x: visible ? Math.max(0, Math.min(tabStrip.width - width, tabStrip.insertionEdge() - tabStrip.contentX)) : 0
                     }
 
+                    Rectangle {
+                        parent: tabStrip
+                        anchors.fill: parent
+                        anchors.bottomMargin: 6
+                        z: -2
+                        radius: theme.radiusL
+                        color: theme.backdropSurface(theme.surfaceContainerHigh)
+                    }
+
                     // One highlight that travels to the open tab, stretching to
                     // its width, instead of each tab lighting up on its own.
                     property Item currentDelegate: null
@@ -3906,11 +3925,15 @@ ApplicationWindow {
                         z: -1
                         x: target ? target.x + target.shift : 0
                         width: target ? target.width : 0
-                        height: 34
-                        radius: theme.pillRadius(width, height)
-                        color: theme.backdropSurface(theme.secondaryContainer)
-                        border.width: 1
-                        border.color: theme.primary
+                        height: 40
+                        radius: theme.radiusL
+                        color: theme.backdropSurface(theme.surfaceContainerLow)
+                        Component.onCompleted: {
+                            if (!("bottomLeftRadius" in tabHighlight))
+                                return;
+                            tabHighlight["bottomLeftRadius"] = 0;
+                            tabHighlight["bottomRightRadius"] = 0;
+                        }
                         onTargetChanged: if (target && !settled) Qt.callLater(function() { tabHighlight.settled = true; })
                         Behavior on x { enabled: theme.animate && tabHighlight.settled && !tabStrip.reordering; SpringAnimation { spring: theme.springFast; damping: 0.36; epsilon: 0.25 } }
                         Behavior on width { enabled: theme.animate && tabHighlight.settled && !tabStrip.reordering; SpringAnimation { spring: theme.springFast; damping: 0.4; epsilon: 0.25 } }
@@ -4274,8 +4297,12 @@ ApplicationWindow {
                         color: theme.backdropSurface(theme.surfaceContainerLow)
                         // Qt older than 6.7 has no per-corner radius and stays square.
                         Component.onCompleted: {
-                            if ("topLeftRadius" in sheet)
-                                sheet["topLeftRadius"] = Qt.binding(function() { return theme.radiusXl; });
+                            if (!("topLeftRadius" in sheet))
+                                return;
+                            // The first tab runs straight into this corner.
+                            sheet["topLeftRadius"] = Qt.binding(function() { return tabStrip.wanted && window.currentTab === 0 ? 0 : theme.radiusXl; });
+                            sheet["topRightRadius"] = Qt.binding(function() { return theme.radiusXl; });
+                            sheet["bottomLeftRadius"] = Qt.binding(function() { return theme.radiusXl; });
                         }
                     }
 

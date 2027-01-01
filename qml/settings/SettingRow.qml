@@ -20,6 +20,8 @@ RowLayout {
 
     Layout.fillWidth: true
     Layout.minimumWidth: 0
+    // One row height, with or without a subtitle or a control.
+    Layout.minimumHeight: 40
     spacing: 18
 
     RowLayout {
