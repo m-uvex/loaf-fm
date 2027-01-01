@@ -144,6 +144,31 @@ ColumnLayout {
                     font.pixelSize: theme.fs(13)
                     wrapMode: Text.Wrap
                 }
+ Flow {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 8
+                    spacing: 4
+
+                    Repeater {
+                        model: [
+                            { value: "", label: qsTr("Original") },
+                            { value: "tonal", label: qsTr("Tonal") },
+                            { value: "vibrant", label: qsTr("Vibrant") },
+                            { value: "expressive", label: qsTr("Expressive") },
+                            { value: "fidelity", label: qsTr("Fidelity") },
+                            { value: "neutral", label: qsTr("Neutral") },
+                            { value: "monochrome", label: qsTr("Monochrome") }
+                        ]
+                        delegate: LoafButton {
+                            required property var modelData
+                            readonly property bool chosen: theme.paletteStyle(theme.shownPalette) === modelData.value
+                            text: modelData.label
+                            variant: chosen ? "filled" : "tonal"
+                            checked: chosen
+                            onClicked: theme.setPaletteStyle(theme.shownPalette, modelData.value)
+                        }
+                    }
+                }
                 LoafSelect {
                     visible: theme.accentName === "wallpaper" && theme.availableWallpaperPaletteSources.length > 0
                     Layout.preferredWidth: 260

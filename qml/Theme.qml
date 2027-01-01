@@ -820,14 +820,36 @@ Item {
         }
     }
 
+    // The Material 3 colour style picked for each palette id; a palette with
+    // none shows the colours it was written with.
+    property var paletteStyles: ({})
+    function paletteStyle(id) {
+        return paletteStyles[id] || "";
+    }
+    function setPaletteStyle(id, style) {
+        var next = Object.assign({}, paletteStyles);
+        if (style)
+            next[id] = style;
+        else
+            delete next[id];
+        paletteStyles = next;
+        writeSetting("paletteStyles", JSON.stringify(next));
+    }
+    function styledPalette(id, palette) {
+        var style = paletteStyle(id);
+        if (!style || typeof core === "undefined" || !core)
+            return palette;
+        return JSON.parse(core.palette_restyle(JSON.stringify(palette), style));
+    }
+
     readonly property var palettes: {
         var all = {
-            "wallpaper": paletteFrom(wallpaperData),
-            "custom": paletteFrom(customPaletteData)
+            "wallpaper": styledPalette("wallpaper", paletteFrom(wallpaperData)),
+            "custom": styledPalette("custom", paletteFrom(customPaletteData))
         };
         var files = paletteCatalog.palettes;
         for (var i = 0; i < files.length; ++i)
-            all[files[i].id] = paletteFrom({ dark: files[i].dark || {}, light: files[i].light || {} });
+            all[files[i].id] = styledPalette(files[i].id, paletteFrom({ dark: files[i].dark || {}, light: files[i].light || {} }));
         return all;
     }
 
@@ -3150,6 +3172,10 @@ Item {
         value = readSetting("panelOpacity");
         if (value.trim().length > 0 && isFinite(Number(value)))
             panelOpacity = Math.max(0.0, Math.min(1.0, Number(value)));
+        value = readSetting("paletteStyles");
+        if (value.length > 0) {
+            try { paletteStyles = JSON.parse(value); } catch (e) {}
+        }
         value = readSetting("accentName");
         if (value.length > 0) accentName = value;
         value = readSetting("customAccentColor");

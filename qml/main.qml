@@ -2984,17 +2984,26 @@ ApplicationWindow {
                 // its width, instead of each tab lighting up on its own.
                 property Item currentDelegate: null
                 Rectangle {
+                    parent: tabStrip
+                    z: -2
+                    width: Math.max(0, Math.min(tabStrip.width, tabStrip.contentWidth - 46))
+                    height: 40
+                    radius: theme.pillRadius(width, height)
+                    color: theme.surfaceContainerHigh
+                }
+                Rectangle {
                     id: tabHighlight
                     parent: tabStrip.contentItem
                     readonly property Item target: tabStrip.currentDelegate
                     property bool settled: false
                     visible: target !== null
                     z: -1
-                    x: target ? target.x + target.shift : 0
-                    width: target ? target.width : 0
-                    height: 40
+                    x: target ? target.x + target.shift + 3 : 0
+                    y: 3
+                    width: target ? target.width - 6 : 0
+                    height: 34
                     radius: theme.pillRadius(width, height)
-                    color: theme.primary
+                    color: theme.secondaryContainer
                     onTargetChanged: if (target && !settled) Qt.callLater(function() { tabHighlight.settled = true; })
                     Behavior on x { enabled: theme.animate && tabHighlight.settled && !tabStrip.reordering; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                     Behavior on width { enabled: theme.animate && tabHighlight.settled && !tabStrip.reordering; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
@@ -3083,8 +3092,8 @@ ApplicationWindow {
                     border.width: visualDragSource ? 1 : 0
                     border.color: theme.primary
                     Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
-                    color: visualDragSource ? (current ? theme.primary : theme.surfaceContainerHigh)
-                        : (current ? "transparent" : (tabMouse.containsMouse ? theme.surfaceContainerHighest : theme.surfaceContainerHigh))
+                    color: visualDragSource ? (current ? theme.secondaryContainer : theme.surfaceContainerHigh)
+                        : (!current && tabMouse.containsMouse ? theme.surfaceContainerHighest : "transparent")
                     Behavior on width { enabled: theme.animate && !tabStrip.reordering; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                     Behavior on color { enabled: theme.animate && !tabStrip.reordering; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
@@ -3181,7 +3190,7 @@ ApplicationWindow {
                             rotation: 90 * lead.close
                             path: tabDelegate.view === "file" && tabDelegate.tab ? (tabDelegate.tab.filePath || "") : ""
                             size: 16
-                            color: tabDelegate.current ? theme.primaryFg : theme.textMuted
+                            color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMuted
                         }
                         LoafIcon {
                             anchors.centerIn: parent
@@ -3193,11 +3202,11 @@ ApplicationWindow {
                                 : tabDelegate.view === "device" ? (tabDelegate.current && window.pageDevice.icon || "device-mobile")
                                 : "folder")
                             size: 14
-                            color: tabDelegate.current ? theme.primaryFg : theme.textMuted
+                            color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMuted
                         }
                         TopIconButton {
                             id: leadClose
-                            fg: tabDelegate.current ? theme.primaryFg : theme.textMain
+                            fg: tabDelegate.current ? theme.secondaryContainerFg : theme.textMain
                             implicitWidth: 24
                             implicitHeight: 24
                             anchors.centerIn: parent
@@ -3220,7 +3229,7 @@ ApplicationWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width
                                 text: tabDelegate.leftName
-                                color: tabDelegate.current ? theme.primaryFg : theme.textMain
+                                color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMain
                                 font.pixelSize: theme.fs(12)
                                 font.bold: tabDelegate.current && (!tabDelegate.isSplit || window.activePane === pane0)
                                 font.weight: theme.fw(tabDelegate.current && (!tabDelegate.isSplit || window.activePane === pane0))
@@ -3236,7 +3245,7 @@ ApplicationWindow {
                             Layout.preferredHeight: 24
                             TopIconButton {
                                 id: leftClose
-                                fg: tabDelegate.current ? theme.primaryFg : theme.textMain
+                                fg: tabDelegate.current ? theme.secondaryContainerFg : theme.textMain
                                 implicitWidth: 24
                                 implicitHeight: 24
                                 anchors.centerIn: parent
@@ -3255,7 +3264,7 @@ ApplicationWindow {
                             visible: tabDelegate.isSplit
                             width: 1
                             height: 16
-                            color: tabDelegate.current ? theme.primaryFg : theme.outlineAlpha(theme.outlineVariant)
+                            color: tabDelegate.current ? theme.secondaryContainerFg : theme.outlineAlpha(theme.outlineVariant)
                             opacity: 0.35
                         }
                         Item {
@@ -3271,11 +3280,11 @@ ApplicationWindow {
                                 rotation: 90 * lead.close
                                 name: "folder"
                                 size: 14
-                                color: tabDelegate.current ? theme.primaryFg : theme.textMuted
+                                color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMuted
                             }
                             TopIconButton {
                                 id: rightClose
-                                fg: tabDelegate.current ? theme.primaryFg : theme.textMain
+                                fg: tabDelegate.current ? theme.secondaryContainerFg : theme.textMain
                                 implicitWidth: 24
                                 implicitHeight: 24
                                 anchors.centerIn: parent
@@ -3298,7 +3307,7 @@ ApplicationWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width
                                 text: tabDelegate.rightName
-                                color: tabDelegate.current ? theme.primaryFg : theme.textMain
+                                color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMain
                                 font.pixelSize: theme.fs(12)
                                 font.bold: tabDelegate.current && tabDelegate.isSplit && pane1Loader.item && window.activePane === pane1Loader.item
                                 font.weight: theme.fw(tabDelegate.current && tabDelegate.isSplit && pane1Loader.item && window.activePane === pane1Loader.item)
@@ -3314,7 +3323,7 @@ ApplicationWindow {
                             Layout.preferredHeight: 24
                             TopIconButton {
                                 id: trailClose
-                                fg: tabDelegate.current ? theme.primaryFg : theme.textMain
+                                fg: tabDelegate.current ? theme.secondaryContainerFg : theme.textMain
                                 implicitWidth: 24
                                 implicitHeight: 24
                                 anchors.centerIn: parent

@@ -245,9 +245,17 @@ ColumnLayout {
                 shape: badgeMouse.containsMouse ? MaterialShape.Sunny : MaterialShape.Cookie9Sided
                 color: theme.primary
                 animationDuration: theme.animate ? 450 : 0
+                NumberAnimation on rotation {
+                    from: 0
+                    to: 360
+                    duration: 18000
+                    loops: Animation.Infinite
+                    running: theme.animate && root.visible
+                }
 
                 LoafIcon {
                     anchors.centerIn: parent
+                    rotation: -parent.rotation
                     name: "bread"
                     size: Math.round(parent.width * 0.46)
                     color: theme.primaryFg
@@ -388,10 +396,11 @@ ColumnLayout {
             Repeater {
                 id: links
                 model: [
-                    { title: qsTr("Source code"), icon: "code", url: root.repoUrl },
+                    { title: "GitHub", icon: "github-logo", url: root.repoUrl },
                     { title: qsTr("Website"), icon: "globe", url: root.siteUrl },
+                    { title: "Discord", icon: "discord-logo", url: root.discordUrl },
                     { title: qsTr("Report a bug"), icon: "bug", url: root.repoUrl + "/issues/new?template=bug_report.md" },
-                    { title: qsTr("Community"), icon: "chats", url: root.discordUrl },
+                    { title: qsTr("Translate"), icon: "translate", url: "https://hosted.weblate.org/projects/loaf-fm/" },
                     { title: qsTr("Licenses"), icon: "gavel", url: root.repoUrl + "/blob/main/THIRD-PARTY-LICENSES.md" }
                 ]
                 delegate: LoafJoinedRect {
@@ -448,7 +457,7 @@ ColumnLayout {
         Rectangle {
             visible: root.matchContributors
             Layout.fillWidth: root.isCompact
-            Layout.preferredWidth: 232
+            Layout.preferredWidth: 300
             Layout.fillHeight: true
             implicitHeight: baked.implicitHeight + 44
             radius: theme.scaledRadius(28)
@@ -471,7 +480,7 @@ ColumnLayout {
                 }
                 Flow {
                     Layout.fillWidth: true
-                    spacing: -2
+                    spacing: 6
 
                     Repeater {
                         model: root.contributors.slice(0, 10)
@@ -480,15 +489,19 @@ ColumnLayout {
                             id: face
                             required property var modelData
                             required property int index
-                            readonly property real round: index % 2 ? theme.scaledRadius(12) : width / 2
-                            width: 40
-                            height: 40
+                            readonly property int shape: [MaterialShape.Cookie9Sided, MaterialShape.Clover4Leaf,
+                                MaterialShape.Sunny, MaterialShape.Pentagon, MaterialShape.Cookie6Sided,
+                                MaterialShape.Flower, MaterialShape.Circle, MaterialShape.Cookie4Sided,
+                                MaterialShape.SoftBurst, MaterialShape.Clover8Leaf][index % 10]
+                            width: 46
+                            height: 46
                             z: chipMouse.containsMouse ? 1 : 0
 
-                            Rectangle {
+                            MaterialShape {
                                 anchors.fill: parent
-                                radius: face.round
+                                shape: face.shape
                                 color: [theme.primary, theme.tertiaryContainer, theme.primaryContainer][face.index % 3]
+                                animationDuration: 0
                                 Text {
                                     anchors.centerIn: parent
                                     text: face.modelData.login ? face.modelData.login.charAt(0).toUpperCase() : "?"
@@ -502,7 +515,12 @@ ColumnLayout {
                                 anchors.fill: parent
                                 visible: false
                                 layer.enabled: true
-                                Rectangle { anchors.fill: parent; radius: face.round }
+                                MaterialShape {
+                                    anchors.fill: parent
+                                    shape: face.shape
+                                    color: "white"
+                                    animationDuration: 0
+                                }
                             }
                             Image {
                                 anchors.fill: parent
