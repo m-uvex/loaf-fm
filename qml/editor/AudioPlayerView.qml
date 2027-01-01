@@ -74,7 +74,7 @@ Item {
                 anchors.right: parent.right
                 anchors.margins: 24
                 scale: press.pressed ? 0.96 : (press.containsMouse ? 1.02 : 1.0)
-                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                 MaterialShape {
                     id: discShape
@@ -194,7 +194,7 @@ Item {
                     border.width: nativeBridge.keyboardNav && activeFocus ? 2 : 0
                     border.color: theme.textMain
                     activeFocusOnTab: true
-                    Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                     Accessible.role: Accessible.Button
                     Accessible.name: root.playing ? qsTr("Pause") : qsTr("Play")
                     Accessible.onPressAction: root.toggle()
@@ -413,11 +413,11 @@ Item {
 
                             Behavior on Layout.preferredWidth {
                                 enabled: theme.animate
-                                NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic }
+                                NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
                             }
                             Behavior on opacity {
                                 enabled: theme.animate
-                                NumberAnimation { duration: theme.durationFast }
+                                NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
                             }
 
                             Rectangle {

@@ -2803,7 +2803,7 @@ ApplicationWindow {
                     Layout.minimumWidth: Layout.preferredWidth
                     color: "transparent"
                     opacity: (modelData.buttons.join() !== "nav" || canBack || canForward) ? 1.0 : 0.38
-                    Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
                     RowLayout {
                         anchors.centerIn: parent
@@ -2864,8 +2864,8 @@ ApplicationWindow {
                 color: window.isEditingPath ? theme.backdropSurface(theme.surfaceContainerHighest) : "transparent"
                 border.width: window.isEditingPath ? 2 : 0
                 border.color: theme.primary
-                Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                 clip: true
 
                 MouseArea {
@@ -3076,13 +3076,13 @@ ApplicationWindow {
                     add: Transition {
                         enabled: theme.animate
                         ParallelAnimation {
-                            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
-                            NumberAnimation { property: "scale"; from: 0.8; to: 1.0; duration: 200; easing.type: Easing.OutBack }
+                            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
+                            NumberAnimation { property: "scale"; from: 0.8; to: 1.0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
                         }
                     }
                     displaced: Transition {
                         enabled: theme.animate
-                        NumberAnimation { properties: "x,y"; duration: 220; easing.type: Easing.OutCubic }
+                        NumberAnimation { properties: "x,y"; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
                     }
 
                     delegate: RowLayout {
@@ -3333,9 +3333,9 @@ ApplicationWindow {
                 border.width: searchInput.activeFocus ? 2 : 0
                 border.color: theme.primary
 
-                Behavior on Layout.preferredWidth { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                Behavior on Layout.preferredWidth { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
                 MouseArea {
                     anchors.fill: parent
@@ -3593,7 +3593,7 @@ ApplicationWindow {
                     color: theme.danger
                     scale: window.unseenNotifications > 0 ? 1 : 0
                     visible: scale > 0
-                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                     Text {
                         id: unseenCount
                         anchors.centerIn: parent
@@ -3620,8 +3620,8 @@ ApplicationWindow {
                 border.color: theme.danger
                 clip: true
 
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
                 RowLayout {
                     id: emptyTrashRow
@@ -3632,7 +3632,7 @@ ApplicationWindow {
                         name: "broom"
                         size: 16
                         color: emptyTrashMouse.containsMouse || window.emptyTrashArmed ? theme.danger : theme.textMuted
-                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
 
                     Text {
@@ -3641,7 +3641,7 @@ ApplicationWindow {
                         color: emptyTrashMouse.containsMouse || window.emptyTrashArmed ? theme.danger : theme.textMain
                         font.pixelSize: theme.fs(13)
                         font.bold: true
-                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
                 }
 
@@ -3670,7 +3670,7 @@ ApplicationWindow {
                 id: sidebar
                 Layout.fillHeight: true
                 Layout.preferredWidth: implicitWidth
-                Behavior on Layout.preferredWidth { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on Layout.preferredWidth { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                 activeId: {
                     if (window.activeView === "settings")
                         return "settings";
@@ -3780,10 +3780,10 @@ ApplicationWindow {
                     readonly property bool wanted: window.tabs.length > 1 && !slideShow.running
                     visible: wanted || Layout.preferredHeight > 0.5
                     opacity: wanted ? 1 : 0
-                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180 } }
+                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     Layout.fillWidth: true
                     Layout.preferredHeight: wanted ? 40 : 0
-                    Behavior on Layout.preferredHeight { enabled: theme.animate; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                    Behavior on Layout.preferredHeight { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                     orientation: ListView.Horizontal
                     spacing: 2
                     clip: true
@@ -3935,25 +3935,25 @@ ApplicationWindow {
                             tabHighlight["bottomRightRadius"] = 0;
                         }
                         onTargetChanged: if (target && !settled) Qt.callLater(function() { tabHighlight.settled = true; })
-                        Behavior on x { enabled: theme.animate && tabHighlight.settled && !tabStrip.reordering; SpringAnimation { spring: theme.springFast; damping: 0.36; epsilon: 0.25 } }
-                        Behavior on width { enabled: theme.animate && tabHighlight.settled && !tabStrip.reordering; SpringAnimation { spring: theme.springFast; damping: 0.4; epsilon: 0.25 } }
+                        Behavior on x { enabled: theme.animate && tabHighlight.settled && !tabStrip.reordering; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                        Behavior on width { enabled: theme.animate && tabHighlight.settled && !tabStrip.reordering; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                     }
 
                     add: Transition {
                         enabled: theme.animate
-                        NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 200 }
-                        NumberAnimation { property: "scale"; from: 0.6; to: 1.0; duration: 320; easing.type: Easing.OutBack }
+                        NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
+                        NumberAnimation { property: "scale"; from: 0.6; to: 1.0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
                     }
                     remove: Transition {
                         enabled: theme.animate
-                        NumberAnimation { property: "opacity"; to: 0.0; duration: 140 }
-                        NumberAnimation { property: "scale"; to: 0.6; duration: 180; easing.type: Easing.InCubic }
+                        NumberAnimation { property: "opacity"; to: 0.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
+                        NumberAnimation { property: "scale"; to: 0.6; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
                     }
                     // Also settles tabs that were still opening when they got moved.
                     displaced: Transition {
                         enabled: theme.animate
-                        NumberAnimation { properties: "x,y"; duration: 320; easing.type: Easing.OutQuint }
-                        NumberAnimation { properties: "opacity,scale"; to: 1.0; duration: 160 }
+                        NumberAnimation { properties: "x,y"; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+                        NumberAnimation { properties: "opacity,scale"; to: 1.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
                     }
 
                     delegate: LoafJoinedRect {
@@ -3978,7 +3978,7 @@ ApplicationWindow {
                             x: tabStrip.dragOffset(tabDelegate.index, tabDelegate.x, tabDelegate.width)
                             Behavior on x {
                                 enabled: theme.animate && tabStrip.visualReorder && !tabDelegate.visualDragSource
-                                NumberAnimation { duration: theme.durationFast; easing.type: Easing.OutCubic }
+                                NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
                             }
                         }
                         readonly property bool current: !closing && index === window.currentTab
@@ -4020,11 +4020,11 @@ ApplicationWindow {
                         height: 34
                         border.width: visualDragSource ? 1 : 0
                         border.color: theme.primary
-                        Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                        Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                         color: visualDragSource ? (current ? theme.secondaryContainer : theme.surfaceContainerHigh)
                             : (current ? "transparent" : (tabMouse.containsMouse ? theme.hoverOverlay : "transparent"))
-                        Behavior on width { enabled: theme.animate && !tabStrip.reordering; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                        Behavior on color { enabled: theme.animate && !tabStrip.reordering; ColorAnimation { duration: theme.durationFast } }
+                        Behavior on width { enabled: theme.animate && !tabStrip.reordering; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+                        Behavior on color { enabled: theme.animate && !tabStrip.reordering; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
                         MouseArea {
                             id: tabMouse
@@ -4110,7 +4110,7 @@ ApplicationWindow {
                                 implicitWidth: 16
                                 implicitHeight: 24
                                 property real close: tabDelegate.hovered && !tabDelegate.current ? 1 : 0
-                                Behavior on close { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                                Behavior on close { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                             FileIcon {
                                 anchors.centerIn: parent
                                 visible: tabDelegate.view === "file" && opacity > 0
@@ -4168,7 +4168,7 @@ ApplicationWindow {
                             Item {
                                 visible: tabDelegate.isSplit
                                 property real shown: tabDelegate.current ? 1 : 0
-                                Behavior on shown { enabled: theme.animate; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                Behavior on shown { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                                 Layout.preferredWidth: 24 * shown
                                 Layout.preferredHeight: 24
                                 TopIconButton {
@@ -4244,7 +4244,7 @@ ApplicationWindow {
 
                             Item {
                                 property real shown: tabDelegate.current ? 1 : 0
-                                Behavior on shown { enabled: theme.animate; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                Behavior on shown { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                                 Layout.preferredWidth: 24 * shown
                                 Layout.preferredHeight: 24
                                 TopIconButton {
@@ -4327,7 +4327,7 @@ ApplicationWindow {
                         readonly property real fullNewWidth: (width - gap) * (openingLeft || mirrored ? ratio : 1 - ratio)
                         // 0 = single pane, 1 = both panes at their share
                         property real split: window.splitView ? 1 : 0
-                        Behavior on split { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping; epsilon: 0.002 } }
+                        Behavior on split { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                         readonly property real newWidth: Math.max(0, Math.round(fullNewWidth * split))
                         readonly property real oldWidth: width - (newWidth > 0 ? newWidth + gap * Math.min(1, split) : 0)
                         readonly property real leftWidth: openingLeft ? newWidth : oldWidth
@@ -4345,8 +4345,8 @@ ApplicationWindow {
                             clip: true
                             border.width: window.keyboardNavActive || (window.splitView && window.activePane === pane0) ? 2 : (window.splitView ? 1 : 0)
                             border.color: (window.splitView && window.activePane === pane0) ? theme.primary : (window.keyboardNavActive ? theme.primary : theme.outlineAlpha(theme.outlineVariant))
-                            Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                            Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                            Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                            Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
                             FilePane {
                                 id: pane0
@@ -4372,8 +4372,9 @@ ApplicationWindow {
                                     target: keptGlow
                                     property: "opacity"
                                     to: 0
-                                    duration: 450
-                                    easing.type: Easing.InOutQuad
+                                    duration: theme.motionEffects
+                                    easing.type: Easing.BezierSpline
+                                    easing.bezierCurve: theme.curveEffects
                                 }
                             }
                         }
@@ -4390,8 +4391,8 @@ ApplicationWindow {
                             clip: true
                             border.width: (window.splitView && pane1Loader.item && window.activePane === pane1Loader.item) ? 2 : (window.splitView ? 1 : 0)
                             border.color: (window.splitView && pane1Loader.item && window.activePane === pane1Loader.item) ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
-                            Behavior on border.color { enabled: theme.animate && keptGlow.opacity === 0; ColorAnimation { duration: theme.durationFast } }
-                            Behavior on border.width { enabled: theme.animate && keptGlow.opacity === 0; NumberAnimation { duration: theme.durationFast } }
+                            Behavior on border.color { enabled: theme.animate && keptGlow.opacity === 0; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                            Behavior on border.width { enabled: theme.animate && keptGlow.opacity === 0; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
                             Loader {
                                 id: pane1Loader
@@ -4454,7 +4455,7 @@ ApplicationWindow {
                         color: "transparent"
                         visible: opacity > 0.01
                         opacity: window.activeView === "settings" ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
                         // Built on first open: keeps startup and memory light.
                         Loader {
@@ -4482,7 +4483,7 @@ ApplicationWindow {
                         clip: true
                         visible: opacity > 0.01
                         opacity: window.activeView === "pc" ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
                         Loader {
                             id: pcLoader
@@ -4502,7 +4503,7 @@ ApplicationWindow {
                         clip: true
                         visible: opacity > 0.01
                         opacity: window.activeView === "device" ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
                         Loader {
                             id: deviceLoader
@@ -4524,7 +4525,7 @@ ApplicationWindow {
                         clip: true
                         visible: opacity > 0.01
                         opacity: window.activeView === "file" ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
                         Repeater {
                             id: fileTabsRepeater
@@ -4551,7 +4552,7 @@ ApplicationWindow {
                     property real reveal: terminalLoader.open ? 1 : 0
                     // Half the column, and never so short that full-screen programs give up.
                     readonly property real fullHeight: Math.round(Math.min(parent.height * 0.65, Math.max(parent.height * 0.5, 420)))
-                    Behavior on reveal { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping; epsilon: 0.002 } }
+                    Behavior on reveal { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                     onRevealChanged: if (terminalLoader.ending && reveal <= 0.001) terminalLoader.finish()
                     visible: reveal > 0.001
                     clip: true
@@ -5474,7 +5475,8 @@ ApplicationWindow {
             tooltip.hide(searchSettingsBtn);
             // Closing gives the focus back to the item that had it.
             window.focusSearchInput();
-            openBelowRight(searchBar, searchSettingsBtn);
+            // Not the button: it moves while the search box opens out.
+            openBelowRight(searchBar, topBar);
         }
     }
         }

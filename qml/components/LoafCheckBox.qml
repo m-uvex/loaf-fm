@@ -14,7 +14,7 @@ CheckBox {
         x: control.leftPadding
         y: (control.height - height) / 2
         radius: theme.scaledRadius(2)
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
         color: control.checked ? theme.primary : "transparent"
         border.color: control.checked ? theme.primary : theme.textMuted
         border.width: 2
@@ -35,7 +35,7 @@ CheckBox {
             z: -1
             color: theme.primary
             opacity: control.pressed ? 0.10 : (control.hovered ? 0.08 : 0)
-            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
         }
         LoafIcon {
             anchors.centerIn: parent

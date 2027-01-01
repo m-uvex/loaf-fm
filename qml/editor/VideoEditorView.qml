@@ -472,7 +472,7 @@ Item {
                 readonly property real pad: 14 + 14 * room
                 readonly property real stageHeight: height - transport.height
                 Behavior on shown { enabled: theme.animate && glide.running; PropertyAnimation { duration: 380; easing.type: Easing.OutQuint } }
-                Behavior on room { enabled: theme.animate; NumberAnimation { duration: 380; easing.type: Easing.OutQuint } }
+                Behavior on room { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
                 Item {
                     id: frame
@@ -496,7 +496,7 @@ Item {
                         crop: root.cropDraft
                         opacity: root.cropping ? 1 : 0
                         visible: opacity > 0
-                        Behavior on opacity { enabled: theme.animate && root.cropping; NumberAnimation { duration: 200 } }
+                        Behavior on opacity { enabled: theme.animate && root.cropping; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
                 }
                 MouseArea {
@@ -562,8 +562,8 @@ Item {
                             implicitHeight: 44
                             radius: playArea.pressed ? 10 : (on ? 14 : 22)
                             color: playArea.containsMouse ? theme.hoverOn(theme.primary, theme.primaryFg) : theme.primary
-                            Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                            Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                             Accessible.role: Accessible.Button
                             Accessible.name: on ? qsTr("Pause") : qsTr("Play")
                             Accessible.onPressAction: root.togglePlay()
@@ -593,7 +593,7 @@ Item {
                 // 0 to 1: how far the panel is in.
                 property real shownBy: open ? 1 : 0
                 readonly property real space: (width + 12) * shownBy
-                Behavior on shownBy { enabled: theme.animate; NumberAnimation { duration: 320; easing.type: Easing.OutQuint } }
+                Behavior on shownBy { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                 width: root.width < 860 ? 236 : 300
                 height: parent.height
                 x: parent.width - width * shownBy + 12 * (1 - shownBy)

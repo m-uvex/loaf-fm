@@ -84,21 +84,21 @@ FocusScope {
 
     ParallelAnimation {
         id: appear
-        NumberAnimation { target: sheet; property: "opacity"; from: 0; to: 1; duration: theme.animate ? 260 : 1 }
-        NumberAnimation { target: sheet; property: "rise"; from: 24; to: 0; duration: theme.animate ? 420 : 1; easing.type: Easing.OutQuint }
+        NumberAnimation { target: sheet; property: "opacity"; from: 0; to: 1; duration: theme.animate ? 260 : 1; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
+        NumberAnimation { target: sheet; property: "rise"; from: 24; to: 0; duration: theme.animate ? 420 : 1; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
     }
     // The old chapter leaves to one side and the new one comes from the other.
     SequentialAnimation {
         id: turning
         property int way: 1
         ParallelAnimation {
-            NumberAnimation { target: sheet; property: "side"; to: -70 * turning.way; duration: 130; easing.type: Easing.InCubic }
-            NumberAnimation { target: sheet; property: "opacity"; to: 0; duration: 130 }
+            NumberAnimation { target: sheet; property: "side"; to: -70 * turning.way; duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
+            NumberAnimation { target: sheet; property: "opacity"; to: 0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
         }
         ScriptAction { script: { root.fill(); sheet.side = 90 * turning.way; } }
         ParallelAnimation {
-            NumberAnimation { target: sheet; property: "side"; to: 0; duration: 380; easing.type: Easing.OutQuint }
-            NumberAnimation { target: sheet; property: "opacity"; to: 1; duration: 220 }
+            NumberAnimation { target: sheet; property: "side"; to: 0; duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
+            NumberAnimation { target: sheet; property: "opacity"; to: 1; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
         }
     }
 
@@ -169,7 +169,7 @@ FocusScope {
                     radius: 3
                     color: theme.accentText
                     width: parent.width * (root.chapter + 1) / Math.max(1, root.count)
-                    Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                 }
             }
             Text {

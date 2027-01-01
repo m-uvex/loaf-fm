@@ -41,8 +41,8 @@ Item {
         border.width: nativeBridge.keyboardNav && button.activeFocus ? 2 : 0
         border.color: theme.secondary
 
-        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+        Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
     }
 
     LoafIcon {

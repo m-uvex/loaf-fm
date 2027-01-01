@@ -37,16 +37,16 @@ Popup {
     enter: Transition {
         enabled: theme.animate
         ParallelAnimation {
-            NumberAnimation { property: "scale"; from: 0.9; to: 1.0; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
-            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 140; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "scale"; from: 0.9; to: 1.0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
         }
     }
 
     exit: Transition {
         enabled: theme.animate
         ParallelAnimation {
-            NumberAnimation { property: "scale"; from: 1.0; to: 0.9; duration: 120; easing.type: Easing.InCubic }
-            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 120; easing.type: Easing.InCubic }
+            NumberAnimation { property: "scale"; from: 1.0; to: 0.9; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
         }
     }
 
@@ -60,8 +60,8 @@ Popup {
         border.color: theme.outlineAlpha(theme.borderSubtle)
         border.width: 1
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
-        Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+        Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
     }
 
     contentItem: Flickable {

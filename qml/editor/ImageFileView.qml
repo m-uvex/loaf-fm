@@ -62,7 +62,7 @@ Item {
         property real dy: 0
         function at(from, to) { return to + (from - to) * left; }
     }
-    NumberAnimation { id: moving; target: motion; property: "left"; from: 1; to: 0; duration: 420; easing.type: Easing.OutQuint }
+    NumberAnimation { id: moving; target: motion; property: "left"; from: 1; to: 0; duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
     function undo() { layer.finishText(); animated(history.undo); }
     function redo() { layer.finishText(); animated(history.redo); }
     function beginCrop() {
@@ -304,7 +304,7 @@ Item {
                                 opacity: root.cropping ? 1 : 0
                                 visible: opacity > 0
                                 crop: root.cropDraft
-                                Behavior on opacity { enabled: theme.animate && root.cropping; NumberAnimation { duration: 220 } }
+                                Behavior on opacity { enabled: theme.animate && root.cropping; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                             }
                         }
                     }
@@ -351,7 +351,7 @@ Item {
                 spacing: 8
                 visible: anchors.bottomMargin > -60
                 enabled: root.cropping
-                Behavior on anchors.bottomMargin { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on anchors.bottomMargin { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                 LoafButton { text: qsTr("Cancel"); variant: "text"; onClicked: root.cancelCrop() }
                 LoafButton { text: qsTr("Crop"); icon: "crop"; variant: "filled"; onClicked: root.applyCrop() }
             }

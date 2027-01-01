@@ -19,7 +19,7 @@ Rectangle {
     radius: theme.radiusXl
     color: cardColor
 
-    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
     onMatrixChanged: canvas.requestPaint()
     onModuleColorChanged: canvas.requestPaint()

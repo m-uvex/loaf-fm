@@ -293,7 +293,7 @@ Item {
             readonly property real previewTarget: root.mode === "split" ? width - half - gap : width
             // 1 shows only the editor, 0 only the preview.
             property real share: root.mode === "edit" ? 1 : (root.mode === "preview" ? 0 : 0.5)
-            Behavior on share { enabled: theme.animate; NumberAnimation { duration: 420; easing.type: Easing.OutQuint } }
+            Behavior on share { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
             readonly property real edge: (width + gap) * share
 
             Rectangle {

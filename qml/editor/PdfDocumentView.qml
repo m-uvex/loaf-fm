@@ -339,7 +339,7 @@ Item {
                                 readonly property real pageH: pageW / root.aspectOf(number)
                                 width: pageW
                                 height: leaving ? 0 : pageH
-                                Behavior on height { enabled: theme.animate && (turning.running || pageItem.leaving); NumberAnimation { duration: 240; easing.type: Easing.InOutCubic } }
+                                Behavior on height { enabled: theme.animate && (turning.running || pageItem.leaving); NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
                                 // Turned at once, then swung over from how it was.
                                 readonly property bool leaving: root.leaving === number
@@ -359,7 +359,7 @@ Item {
                                     lag = 1;
                                     turning.restart();
                                 }
-                                NumberAnimation { id: turning; target: pageItem; property: "lag"; from: 1; to: 0; duration: 420; easing.type: Easing.OutQuint }
+                                NumberAnimation { id: turning; target: pageItem; property: "lag"; from: 1; to: 0; duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
 
                                 Rectangle {
                                     id: sheet
@@ -369,8 +369,8 @@ Item {
                                     rotation: pageItem.turn * 90 + pageItem.spin * pageItem.lag
                                     scale: (pageItem.leaving ? 0.6 : 1) * (1 + (pageItem.grown - 1) * pageItem.lag)
                                     opacity: pageItem.leaving ? 0 : 1
-                                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200 } }
-                                    Behavior on scale { enabled: theme.animate && pageItem.leaving; NumberAnimation { duration: 240; easing.type: Easing.InCubic } }
+                                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                                    Behavior on scale { enabled: theme.animate && pageItem.leaving; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                                     color: "white"
 
                                     readonly property int renderWidth: Math.min(3600, Math.ceil(Math.max(400, width * Screen.devicePixelRatio) / 200) * 200)

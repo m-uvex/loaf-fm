@@ -13,7 +13,7 @@ Item {
     signal dragMoved(real dx, real dy)
     // 0 = handle, 1 = open tools. Every part of the shape follows this.
     property real morph: open ? 1 : 0
-    Behavior on morph { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping; epsilon: 0.002 } }
+    Behavior on morph { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
     readonly property real bubbleWidth: transferGroup.implicitWidth + 12
     function blend(from, to) { return from + (to - from) * morph; }
     function blendColor(from, to) {

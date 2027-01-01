@@ -60,7 +60,7 @@ Item {
     // 0..1 for the controls outside the sections; sections run their own,
     // staggered, copy of it.
     property real editHero: pcView.customizing ? 1 : 0
-    Behavior on editHero { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal + 100; easing.type: Easing.OutBack } }
+    Behavior on editHero { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
     property bool renamingPc: false
     // The drive just renamed, so its rebuilt row can animate in.
@@ -762,7 +762,7 @@ Item {
                         color: theme.primaryContainer
                         animationDuration: theme.animate ? 350 : 0
                         rotation: heroMouse.containsMouse ? 30 : 0
-                        Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                        Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                     }
                     Rectangle {
                         anchors.fill: parent
@@ -780,9 +780,9 @@ Item {
 
                         ParallelAnimation {
                             id: iconSwap
-                            NumberAnimation { target: heroGlyph; property: "scale"; from: 0.3; to: 1; duration: 320; easing.type: Easing.OutBack }
-                            NumberAnimation { target: heroGlyph; property: "rotation"; from: -60; to: 0; duration: 320; easing.type: Easing.OutCubic }
-                            NumberAnimation { target: heroGlyph; property: "opacity"; from: 0; to: 1; duration: 160 }
+                            NumberAnimation { target: heroGlyph; property: "scale"; from: 0.3; to: 1; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+                            NumberAnimation { target: heroGlyph; property: "rotation"; from: -60; to: 0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+                            NumberAnimation { target: heroGlyph; property: "opacity"; from: 0; to: 1; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
                         }
 
                         LoafIcon {
@@ -846,8 +846,8 @@ Item {
 
                         ParallelAnimation {
                             id: nameSwap
-                            NumberAnimation { target: nameShift; property: "y"; from: 10; to: 0; duration: 260; easing.type: Easing.OutCubic }
-                            NumberAnimation { target: pcNameText; property: "opacity"; from: 0; to: 1; duration: 260 }
+                            NumberAnimation { target: nameShift; property: "y"; from: 10; to: 0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+                            NumberAnimation { target: pcNameText; property: "opacity"; from: 0; to: 1; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
                         }
 
                         // Only the name itself opens the page context menu.
@@ -917,8 +917,8 @@ Item {
 
                     ParallelAnimation {
                         id: customizeSwap
-                        NumberAnimation { target: customizeBtn; property: "rotation"; from: -90; to: 0; duration: 300; easing.type: Easing.OutBack }
-                        NumberAnimation { target: customizeBtn; property: "scale"; from: 0.7; to: 1; duration: 300; easing.type: Easing.OutBack }
+                        NumberAnimation { target: customizeBtn; property: "rotation"; from: -90; to: 0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+                        NumberAnimation { target: customizeBtn; property: "scale"; from: 0.7; to: 1; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
                     }
                     Connections {
                         target: pcView
@@ -939,7 +939,7 @@ Item {
                 property bool reordering: false
                 move: Transition {
                     enabled: theme.animate && sectionColumn.reordering
-                    NumberAnimation { property: "y"; duration: theme.durationNormal; easing.type: Easing.OutCubic }
+                    NumberAnimation { property: "y"; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
                 }
                 Timer {
                     id: reorderDone
@@ -987,7 +987,7 @@ Item {
                         SequentialAnimation {
                             id: editAnim
                             PauseAnimation { id: editPause }
-                            NumberAnimation { id: editTween; target: sectionDelegate; property: "edit" }
+                            NumberAnimation { id: editTween; target: sectionDelegate; property: "edit"; duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
                         }
                         NumberAnimation {
                             id: flashAnim
@@ -995,8 +995,9 @@ Item {
                             property: "flash"
                             from: 1
                             to: 0
-                            duration: 600
-                            easing.type: Easing.InCubic
+                            duration: theme.motionSpatial
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: theme.curveSize
                         }
                         Connections {
                             target: pcView
@@ -1020,7 +1021,7 @@ Item {
                             appear = visible ? 1 : 0;
                         }
                         onVisibleChanged: appear = visible ? 1 : 0
-                        Behavior on appear { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic } }
+                        Behavior on appear { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
                         Rectangle {
                             width: parent.width
@@ -1162,7 +1163,7 @@ Item {
                                 // being arranged.
                                 enabled: !pcView.customizing
                                 opacity: sectionDelegate.shown ? 1 : 0.4
-                                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic } }
+                                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
                                 Item {
                                     id: gamesBlock
@@ -1253,7 +1254,7 @@ Item {
                                                 radius: height / 2
                                                 color: gamesScrollBar.pressed ? theme.primary : (gamesScrollBar.hovered ? theme.outline : theme.outlineVariant)
                                                 opacity: gamesScrollBar.active || gamesScrollBar.hovered ? 1.0 : 0.0
-                                                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200 } }
+                                                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                                             }
                                         }
                                     }
@@ -1300,7 +1301,7 @@ Item {
                                                 Layout.fillWidth: true
                                                 Layout.preferredHeight: 116
                                                 color: placeMouse.containsMouse ? theme.surfaceContainerHigh : theme.surfaceContainer
-                                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
                                                 ColumnLayout {
                                                     anchors.centerIn: parent
@@ -1318,7 +1319,7 @@ Item {
                                                             color: pcView.placeContainer(index)
                                                             animationDuration: theme.animate ? 350 : 0
                                                             rotation: placeMouse.containsMouse ? 45 : 0
-                                                            Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                                                            Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                                                         }
                                                         LoafIcon {
                                                             anchors.centerIn: parent
@@ -1367,8 +1368,8 @@ Item {
                                             radius: theme.pillRadius(width, height)
                                             color: cPlaceMouse.containsMouse ? theme.surfaceContainerHigh : theme.surfaceContainer
                                             scale: cPlaceMouse.pressed ? 0.95 : 1.0
-                                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                                            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                                            Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                                             RowLayout {
                                                 anchors.fill: parent
@@ -1386,7 +1387,7 @@ Item {
                                                         color: pcView.placeContainer(index)
                                                         animationDuration: theme.animate ? 350 : 0
                                                         rotation: cPlaceMouse.containsMouse ? 45 : 0
-                                                        Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                                                        Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                                                     }
                                                     LoafIcon {
                                                         anchors.centerIn: parent
@@ -1438,7 +1439,7 @@ Item {
                                             radius: theme.pillRadius(width, height)
                                             color: theme.surfaceContainer
                                             scale: freqCMouse.pressed ? 0.95 : 1.0
-                                            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                                            Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                                             RowLayout {
                                                 id: freqCardRow
@@ -1478,7 +1479,7 @@ Item {
                                                 radius: theme.pillRadius(width, height)
                                                 color: theme.surfaceContainer
                                                 scale: freqGMouse.pressed ? 0.95 : 1.0
-                                                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                                                Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                                                 RowLayout {
                                                     anchors.centerIn: parent
@@ -1608,8 +1609,8 @@ Item {
 
             ParallelAnimation {
                 id: renamedPop
-                NumberAnimation { target: driveCard; property: "scale"; from: 0.94; to: 1; duration: 320; easing.type: Easing.OutBack }
-                NumberAnimation { target: driveCard; property: "opacity"; from: 0; to: 1; duration: 320 }
+                NumberAnimation { target: driveCard; property: "scale"; from: 0.94; to: 1; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+                NumberAnimation { target: driveCard; property: "opacity"; from: 0; to: 1; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
             }
             Component.onCompleted: {
                 var r = pcView.renamedDrive;

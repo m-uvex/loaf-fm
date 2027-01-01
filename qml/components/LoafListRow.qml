@@ -53,7 +53,7 @@ Item {
         color: rowMouse.pressed ? theme.activeOverlay
                : rowMouse.containsMouse || root.activeFocus ? theme.hoverOverlay : "transparent"
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
     }
 
     // Above the MouseArea; only the trailing buttons take clicks.
@@ -81,8 +81,8 @@ Item {
                        : root.busy ? theme.primary : root.shapeColor
                 animationDuration: theme.animate ? (root.busy ? 500 : 350) : 0
                 scale: root.busy ? 1.12 : 1
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
-                Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutBack } }
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                 Timer {
                     interval: 500; repeat: true; triggeredOnStart: true
                     running: root.busy && theme.animate

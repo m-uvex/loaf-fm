@@ -59,7 +59,7 @@ RowLayout {
             color: root.dirty ? theme.tertiaryContainer : theme.secondaryContainer
             animationDuration: theme.animate ? 450 : 0
             rotation: root.dirty ? 20 : 0
-            Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
         }
         LoafIcon {
             anchors.centerIn: parent

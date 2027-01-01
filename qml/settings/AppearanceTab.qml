@@ -480,8 +480,8 @@ ColumnLayout {
                         border.color: theme.iconColor === modelData.value ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
                         scale: swatchDotMouse.pressed ? 0.9 : (swatchDotMouse.containsMouse ? 1.12 : 1.0)
 
-                        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                        Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                        Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                        Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
                         LoafIcon {
                             anchors.centerIn: parent
@@ -513,7 +513,7 @@ ColumnLayout {
                     border.width: isCustom ? 2 : 1
                     border.color: isCustom ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
                     scale: customIconMouse.pressed ? 0.9 : (customIconMouse.containsMouse ? 1.12 : 1.0)
-                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                     LoafIcon {
                         anchors.centerIn: parent

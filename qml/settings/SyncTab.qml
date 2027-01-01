@@ -317,7 +317,7 @@ ColumnLayout {
                 implicitHeight: cardCol.implicitHeight + 24
                 radius: theme.radiusL
                 color: cardHover.hovered ? theme.surfaceContainerHighest : theme.surfaceContainerHigh
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                 HoverHandler { id: cardHover }
 
                 ColumnLayout {
@@ -416,8 +416,8 @@ ColumnLayout {
                                 SequentialAnimation on x {
                                     running: folderCard.busy && theme.animate && folderCard.visible
                                     loops: Animation.Infinite
-                                    NumberAnimation { from: linkIcon.x - 2; to: linkIcon.x + 2; duration: 600; easing.type: Easing.InOutSine }
-                                    NumberAnimation { from: linkIcon.x + 2; to: linkIcon.x - 2; duration: 600; easing.type: Easing.InOutSine }
+                                    NumberAnimation { from: linkIcon.x - 2; to: linkIcon.x + 2; duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
+                                    NumberAnimation { from: linkIcon.x + 2; to: linkIcon.x - 2; duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
                                 }
                             }
                         }
@@ -444,7 +444,7 @@ ColumnLayout {
                                         Layout.preferredHeight: 32
                                         radius: modelData.connected ? theme.radiusM : width / 2
                                         color: modelData.connected ? theme.secondaryContainer : theme.surfaceContainer
-                                        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                                        Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                                         LoafIcon {
                                             anchors.centerIn: parent
                                             size: 16

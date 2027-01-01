@@ -145,8 +145,9 @@ Rectangle {
         property: "opacity"
         from: 0.25
         to: 1.0
-        duration: 170
-        easing.type: Easing.OutCubic
+        duration: theme.motionEffects
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: theme.curveEffects
     }
 
     Connections {
@@ -410,8 +411,9 @@ Rectangle {
                             id: highlightMotion
                             target: chartCanvas
                             property: "highlight"
-                            duration: theme.durationFast
-                            easing.type: Easing.OutCubic
+                            duration: theme.motionSpatial
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: theme.curveSize
                         }
 
                         function segmentIndexAt(mx, my) {
@@ -617,7 +619,7 @@ Rectangle {
                             : (rowMouse.containsMouse ? theme.hoverOverlay : "transparent")
                         Behavior on color {
                             enabled: theme.animate
-                            ColorAnimation { duration: theme.durationFast }
+                            ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
                         }
 
                         Accessible.role: Accessible.ListItem

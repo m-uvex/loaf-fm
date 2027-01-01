@@ -45,7 +45,7 @@ Item {
             bottomRadius: index === root.tiles.length - 1 ? root.outerRadius : root.innerRadius
             color: root.tileColor
 
-            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
         }
     }
 

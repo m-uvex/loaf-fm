@@ -14,7 +14,7 @@ Rectangle {
     default property alias content: inner.data
 
     radius: cardMouse.pressed ? theme.radiusM : theme.radiusL
-    Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+    Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
     color: cardColor
     border.width: outline ? 1 : 0
     border.color: theme.outlineAlpha(theme.borderSubtle)
@@ -22,7 +22,7 @@ Rectangle {
     implicitHeight: inner.implicitHeight + 2 * padding
     implicitWidth: inner.implicitWidth + 2 * padding
 
-    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
     Rectangle {
         id: hoverLayer
@@ -31,7 +31,7 @@ Rectangle {
         color: cardMouse.containsMouse ? theme.menuItemHover : "transparent"
         visible: root.interactive
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: 120 } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
     }
 
     ColumnLayout {

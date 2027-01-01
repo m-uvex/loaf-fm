@@ -83,12 +83,12 @@ Item {
     }
 
     scale: cardMouse.pressed ? 0.94 : ((cardMouse.containsMouse && !card.isSelected) ? 1.03 : 1.0)
-    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+    Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
     ColumnLayout {
         id: cardContentCol
         opacity: card.isCut ? 0.52 : ((card.itemName.startsWith(".") || card.itemGit === "I") && !card.isRenaming ? 0.75 : 1.0)
-        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
         anchors.fill: parent
         anchors.margins: 12 * (viewPane ? viewPane.chromeScale : 1)
         spacing: 6

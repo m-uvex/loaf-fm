@@ -325,9 +325,9 @@ Item {
             enabled: !leaving
             clip: height < slotHeight
 
-            Behavior on y { enabled: delegate.animated && !delegate.dragged; NumberAnimation { duration: list.moveDuration; easing.type: Easing.OutCubic } }
-            Behavior on height { enabled: delegate.animated; NumberAnimation { duration: list.moveDuration; easing.type: Easing.OutCubic } }
-            Behavior on opacity { enabled: delegate.animated; NumberAnimation { duration: list.moveDuration; easing.type: Easing.OutCubic } }
+            Behavior on y { enabled: delegate.animated && !delegate.dragged; NumberAnimation { duration: list.moveDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+            Behavior on height { enabled: delegate.animated; NumberAnimation { duration: list.moveDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+            Behavior on opacity { enabled: delegate.animated; NumberAnimation { duration: list.moveDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
             Timer {
                 interval: list.moveDuration + 20
@@ -369,7 +369,7 @@ Item {
                 width: parent.width - x
                 height: delegate.slotHeight
                 scale: delegate.dragged ? 1.02 : 1
-                Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.durationFast; easing.type: Easing.OutCubic } }
+                Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                 Rectangle {
                     anchors.fill: parent
@@ -378,7 +378,7 @@ Item {
                     radius: theme.radiusM
                     color: theme.shadow
                     opacity: delegate.dragged ? 1 : 0
-                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                 }
 
                 Rectangle {
@@ -388,7 +388,7 @@ Item {
                     color: delegate.dragged ? theme.surfaceContainerHighest
                         : Qt.rgba(theme.hoverOverlay.r, theme.hoverOverlay.g, theme.hoverOverlay.b,
                                   rowHover.hovered ? theme.hoverOverlay.a : 0)
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                 }
 
                 HoverHandler {
@@ -453,7 +453,7 @@ Item {
                         size: 18
                         color: delegate.shown ? theme.textMain : theme.outline
                         opacity: delegate.shown ? 1 : 0.6
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
 
                     ColumnLayout {
@@ -461,7 +461,7 @@ Item {
                         Layout.minimumWidth: 0
                         spacing: 2
                         opacity: delegate.shown ? 1 : 0.5
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
                         Text {
                             Layout.fillWidth: true
@@ -512,7 +512,7 @@ Item {
                         icon: "caret-right"
                         variant: "text"
                         rotation: delegate.row.expanded ? 90 : 0
-                        Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: list.moveDuration; easing.type: Easing.OutCubic } }
+                        Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: list.moveDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                         accessibleName: delegate.row.expanded ? qsTr("Close the %1 submenu").arg(delegate.row.label || "")
                                                               : qsTr("Open the %1 submenu").arg(delegate.row.label || "")
                         onClicked: list.expandToggled(delegate.row.key)

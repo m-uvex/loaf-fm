@@ -110,7 +110,7 @@ Item {
         anchors.leftMargin: 1
         anchors.rightMargin: 1
         radius: root.cornerRadius
-        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+        Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
         color: theme.outlineVariant
         opacity: 0.55
     }
@@ -123,8 +123,8 @@ Item {
         border.width: root.variant === "outlined" ? 1 : 0
         border.color: theme.outlineVariant
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: 120 } }
-        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+        Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
     }
 
     Rectangle {

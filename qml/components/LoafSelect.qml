@@ -75,8 +75,8 @@ Item {
         border.width: focused ? 2 : 1
         border.color: focused ? theme.primary : theme.outline
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-        Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+        Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
     }
 
     RowLayout {
@@ -118,7 +118,7 @@ Item {
             size: 14
             color: root.open ? theme.primary : theme.textMuted
             rotation: root.open ? 180 : 0
-            Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
         }
     }
 

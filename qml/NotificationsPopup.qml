@@ -87,10 +87,10 @@ LoafPopup {
         ScrollBar.vertical: ScrollBar {}
         remove: Transition {
             enabled: theme.animate
-            NumberAnimation { property: "x"; to: list.width; duration: 200; easing.type: Easing.InCubic }
-            NumberAnimation { property: "opacity"; to: 0; duration: 200 }
+            NumberAnimation { property: "x"; to: list.width; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+            NumberAnimation { property: "opacity"; to: 0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
         }
-        displaced: Transition { enabled: theme.animate; NumberAnimation { property: "y"; duration: 260; easing.type: Easing.OutQuint } }
+        displaced: Transition { enabled: theme.animate; NumberAnimation { property: "y"; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
         delegate: LoafSegmentBg {
             id: card
@@ -155,7 +155,7 @@ LoafPopup {
                 anchors.rightMargin: 8
                 y: 14
                 opacity: cardHover.hovered || nativeBridge.keyboardNav ? 1 : 0
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 120 } }
+                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                 LoafButton {
                     visible: card.failed
                     icon: "copy"

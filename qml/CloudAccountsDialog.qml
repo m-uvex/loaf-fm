@@ -266,8 +266,8 @@ LoafDialog {
                     radius: theme.radiusL
                     color: tileMouse.containsMouse ? theme.surfaceContainerHigh : theme.surfaceContainer
                     scale: tileMouse.pressed ? 0.96 : 1
-                    Behavior on color { ColorAnimation { duration: 120 } }
-                    Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } }
+                    Behavior on color { ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                    Behavior on scale { NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                     MaterialShape {
                         id: tileShape
@@ -277,7 +277,7 @@ LoafDialog {
                         shape: tileMouse.containsMouse ? MaterialShape.Cookie12Sided : MaterialShape.Cookie9Sided
                         color: tile.modelData.gnome ? theme.secondaryContainer : theme.primaryContainer
                         rotation: tileMouse.containsMouse ? 30 : 0
-                        Behavior on rotation { NumberAnimation { duration: 320; easing.type: Easing.OutBack } }
+                        Behavior on rotation { NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                     }
                     LoafIcon {
                         anchors.centerIn: tileShape

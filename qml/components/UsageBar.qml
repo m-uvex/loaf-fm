@@ -29,7 +29,7 @@ Item {
 
     readonly property real clampedValue: Math.max(0, Math.min(1, isNaN(root.value) ? 0 : root.value))
     property real shown: root.clampedValue
-    Behavior on shown { enabled: theme.animate; NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+    Behavior on shown { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
     // Animates the wave phase.
     // Stops in low-power mode and with reduced motion.
@@ -53,7 +53,7 @@ Item {
         radius: theme.pillRadius(width, height)
         color: root.trackColor
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
     }
 
     Rectangle {
@@ -63,12 +63,12 @@ Item {
         color: root.barColor
         width: parent.width * root.shown
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
     }
 
     // How much of the wave is left, 0 is a straight line.
     property real swell: root.calm ? 0 : 1
-    Behavior on swell { enabled: theme.animate; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+    Behavior on swell { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
     // Place of the running piece. Its end trails its start, so it stretches
     // while it speeds up and closes at the far side.

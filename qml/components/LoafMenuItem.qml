@@ -58,25 +58,27 @@ Item {
                     property: "y"
                     from: -10
                     to: 0
-                    duration: 200
-                    easing.type: Easing.OutCubic
+                    duration: theme.motionFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: theme.curveSpatialFast
                 }
                 NumberAnimation {
                     target: root
                     property: "scale"
                     from: 0.90
                     to: 1.0
-                    duration: 220
-                    easing.type: Easing.OutBack
-                    easing.overshoot: 1.2
+                    duration: theme.motionFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: theme.curveSpatialFast
                 }
                 NumberAnimation {
                     target: root
                     property: "opacity"
                     from: 0.0
                     to: 1.0
-                    duration: 160
-                    easing.type: Easing.OutCubic
+                    duration: theme.motionEffects
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: theme.curveEffects
                 }
             }
         }
@@ -94,16 +96,18 @@ Item {
                     property: "y"
                     from: 0
                     to: -4
-                    duration: 90
-                    easing.type: Easing.InCubic
+                    duration: theme.motionFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: theme.curveSpatialFast
                 }
                 NumberAnimation {
                     target: root
                     property: "opacity"
                     from: 1.0
                     to: 0.0
-                    duration: 90
-                    easing.type: Easing.InCubic
+                    duration: theme.motionEffects
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: theme.curveEffects
                 }
             }
         }
@@ -149,7 +153,7 @@ Item {
             ? (root.danger ? theme.dangerContainer : theme.menuItemHover)
             : "transparent"
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: 100 } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
     }
 
     RowLayout {

@@ -93,7 +93,7 @@ ColumnLayout {
         implicitHeight: heroRow.implicitHeight + 40
         radius: theme.scaledRadius(32)
         color: theme.primaryContainer
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
         ColumnLayout {
             id: heroRow
@@ -235,8 +235,8 @@ ColumnLayout {
                     animationDuration: theme.animate ? 450 : 0
                     rotation: chip.selected ? 40 : 0
                     scale: chipMouse.pressed ? 0.9 : (chip.selected ? 1.08 : 1.0)
-                    Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                    Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                 }
                 MaterialShape {
                     width: 30

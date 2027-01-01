@@ -20,14 +20,14 @@ Rectangle {
     property bool shown: false
     property real reveal: 0
     onShownChanged: { revealing.to = shown ? 1 : 0; revealing.duration = !theme.animate ? 1 : (shown ? 620 : 160); revealing.restart(); }
-    NumberAnimation { id: revealing; target: root; property: "reveal" }
+    NumberAnimation { id: revealing; target: root; property: "reveal"; duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
     function pop(i) {
         var t = Math.max(0, Math.min(1, reveal * 2.6 - i * 0.075)) - 1;
         return 1 + 2.7 * t * t * t + 1.7 * t * t;
     }
     anchors.bottomMargin: shown ? 16 : -80
     visible: anchors.bottomMargin > -80
-    Behavior on anchors.bottomMargin { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+    Behavior on anchors.bottomMargin { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
     readonly property var tools: [
         { id: "select", icon: "cursor", name: qsTr("Select and Move") },
@@ -86,10 +86,10 @@ Rectangle {
             color: !choice.on && choiceArea.containsMouse ? theme.hoverOverlay : "transparent"
             scale: root.pop(choice.order) * press
             property real press: choiceArea.pressed ? 0.84 : (choiceArea.containsMouse && !choice.on ? 1.08 : 1)
-            Behavior on press { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            Behavior on press { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
             border.width: nativeBridge.keyboardNav && choice.activeFocus ? 2 : 0
             border.color: theme.primary
-            Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
         }
         MouseArea {
             id: choiceArea
@@ -112,7 +112,7 @@ Rectangle {
         color: theme.primary
         scale: Math.min(1, root.reveal * 1.6)
         // Only between choices, not while the bar itself is laid out.
-        Behavior on x { enabled: theme.animate && root.reveal === 1; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+        Behavior on x { enabled: theme.animate && root.reveal === 1; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
     }
     component Divider: Rectangle {
         implicitWidth: 1
@@ -146,7 +146,7 @@ Rectangle {
                     name: toolChoice.modelData.icon
                     size: 18
                     color: toolChoice.on ? theme.primaryFg : theme.textMain
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: 160 } }
+                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                 }
             }
         }
@@ -176,8 +176,8 @@ Rectangle {
                     radius: 14
                     opacity: swatch.on ? 1 : 0
                     scale: swatch.on ? 1 : 0.5
-                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140 } }
-                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                    Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                     color: "transparent"
                     border.width: 2
                     border.color: theme.primary
@@ -188,11 +188,11 @@ Rectangle {
                     height: 20
                     radius: swatch.on ? 7 : 10
                     scale: swatchArea.pressed ? 0.82 : (swatchArea.containsMouse && !swatch.on ? 1.15 : 1)
-                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                     color: swatch.modelData.value
                     border.width: 1
                     border.color: theme.outlineAlpha(theme.outlineVariant)
-                    Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                 }
                 MouseArea {
                     id: swatchArea

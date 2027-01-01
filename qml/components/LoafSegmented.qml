@@ -57,9 +57,9 @@ Item {
         SequentialAnimation {
             PauseAnimation { duration: segPopAnim.delayMs }
             ParallelAnimation {
-                NumberAnimation { target: segTranslate; property: "y"; from: -10; to: 0; duration: 200; easing.type: Easing.OutCubic }
-                NumberAnimation { target: root; property: "scale"; from: 0.90; to: 1.0; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
-                NumberAnimation { target: root; property: "opacity"; from: 0.0; to: 1.0; duration: 160; easing.type: Easing.OutCubic }
+                NumberAnimation { target: segTranslate; property: "y"; from: -10; to: 0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+                NumberAnimation { target: root; property: "scale"; from: 0.90; to: 1.0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+                NumberAnimation { target: root; property: "opacity"; from: 0.0; to: 1.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
             }
         }
     }
@@ -153,7 +153,7 @@ Item {
                         id: segItem
                         width: track.segWidth(index)
                         height: track.height
-                        Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        Behavior on width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
                         readonly property bool isCurrent: index === root.currentIndex
                         readonly property bool hasIcon: !!(modelData && modelData.icon && String(modelData.icon).length > 0)
@@ -186,9 +186,9 @@ Item {
                             leftRadius: segItem.first ? segItem.outer : segItem.inner
                             rightRadius: segItem.last ? segItem.outer : segItem.inner
 
-                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                            Behavior on leftRadius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                            Behavior on rightRadius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                            Behavior on leftRadius { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+                            Behavior on rightRadius { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                         }
 
                         Row {
@@ -202,7 +202,7 @@ Item {
                                 name: segItem.hasIcon ? modelData.icon : ""
                                 size: root.effectiveIconOnly ? 16 : 14
                                 color: segItem.fg
-                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: 140 } }
+                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                             }
 
                             Text {
@@ -215,7 +215,7 @@ Item {
                                 font.pixelSize: theme.fs(12)
                                 font.weight: segItem.isCurrent ? Font.DemiBold : Font.Medium
                                 font.family: theme.fontFamily
-                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: 140 } }
+                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                             }
                         }
 

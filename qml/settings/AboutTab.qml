@@ -231,7 +231,7 @@ ColumnLayout {
         border.color: theme.outlineAlpha(theme.borderSubtle)
         implicitHeight: heroCol.implicitHeight + (root.isCompact ? 36 : 56)
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
         ColumnLayout {
             id: heroCol
@@ -447,9 +447,9 @@ ColumnLayout {
                     border.color: hovered ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
                     scale: chipMouse.pressed ? 0.97 : (hovered ? 1.03 : 1.0)
 
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                    Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                    Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                    Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                     Accessible.role: Accessible.Link
                     Accessible.name: displayName
@@ -511,7 +511,7 @@ ColumnLayout {
                             font.pixelSize: theme.fs(12)
                             font.bold: hovered
 
-                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                         }
                     }
 

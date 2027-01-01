@@ -34,13 +34,13 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: Math.max(40, headerRow.implicitHeight + 8)
             Layout.bottomMargin: root.collapsed ? 0 : 8
-            Behavior on Layout.bottomMargin { enabled: theme.animate; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on Layout.bottomMargin { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
             Rectangle {
                 anchors.fill: parent
                 radius: theme.radiusM
                 color: headerMouse.containsMouse && root.collapsible ? theme.hoverOverlay : "transparent"
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
             }
 
             MouseArea {
@@ -114,8 +114,8 @@ Item {
                     rotation: root.collapsed ? -90 : 0
                     Layout.alignment: Qt.AlignVCenter
 
-                    Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                 }
             }
         }
@@ -137,7 +137,7 @@ Item {
                 enabled: theme.animate
                 SequentialAnimation {
                     PropertyAction { target: bodyClip; property: "animating"; value: true }
-                    NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+                    NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
                     PropertyAction { target: bodyClip; property: "animating"; value: false }
                 }
             }
@@ -149,7 +149,7 @@ Item {
                 verticalPadding: root.isCompact ? 10 : 12
                 horizontalPadding: root.padding
                 opacity: root.collapsed ? 0 : 1
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
             }
         }
     }

@@ -31,13 +31,13 @@ Item {
         rotation: restAngle + (root.hovered ? turn : 0) - (1 - pop) * 90
         scale: pop
         opacity: pop
-        Behavior on rotation { enabled: theme.animate && !entrance.running; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+        Behavior on rotation { enabled: theme.animate && !entrance.running; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
         SequentialAnimation {
             id: entrance
             PauseAnimation { duration: piece.order * 60 }
-            NumberAnimation { target: piece; property: "pop"; from: 0; to: 1; duration: 380; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
+            NumberAnimation { target: piece; property: "pop"; from: 0; to: 1; duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
         }
 
         function enter() {

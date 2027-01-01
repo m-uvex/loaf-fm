@@ -34,7 +34,7 @@ RadioButton {
             color: theme.primary
             opacity: control.pressed ? 0.10 : (control.hovered ? 0.08 : 0.0)
             visible: opacity > 0.01
-            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
         }
 
         Rectangle {
@@ -48,7 +48,7 @@ RadioButton {
                 : (control.hovered ? theme.textMain : theme.textMuted)
             border.width: 2
 
-            Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: 150 } }
+            Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
             Rectangle {
                 anchors.centerIn: parent

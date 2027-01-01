@@ -112,7 +112,7 @@ Item {
                 radius: width / 2
                 color: theme.primary
 
-                Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
             }
 
             Rectangle {
@@ -157,7 +157,7 @@ Item {
             radius: theme.pillRadius(width, height)
             color: theme.surfaceContainerHighest
 
-            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
             Text {
                 id: valText

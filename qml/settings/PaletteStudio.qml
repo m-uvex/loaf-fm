@@ -62,7 +62,7 @@ Flickable {
         height: Math.max(root.height, column.implicitHeight + 48)
         radius: theme.scaledRadius(28)
         color: root.token("background", theme.surfaceContainer)
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
         ColumnLayout {
             id: column
@@ -163,7 +163,7 @@ Flickable {
                                 Accessible.onPressAction: tile.pick()
                                 Keys.onReturnPressed: tile.pick()
                                 Keys.onSpacePressed: tile.pick()
-                                Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                                Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                                 function pick() {
                                     if (root.editable)

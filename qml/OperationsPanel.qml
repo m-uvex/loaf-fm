@@ -64,15 +64,15 @@ Item {
     readonly property real roomHeight: Math.max(160, window.height - 140)
     width: Math.min(expanded ? 400 : 320, window.width - 32)
     height: expanded ? Math.min(headHeight + cards.implicitHeight + 12, roomHeight) : headHeight
-    Behavior on width { enabled: theme.animate && panel.shown; NumberAnimation { duration: 340; easing.type: Easing.OutQuint } }
-    Behavior on height { enabled: theme.animate && panel.shown; NumberAnimation { duration: 340; easing.type: Easing.OutQuint } }
+    Behavior on width { enabled: theme.animate && panel.shown; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+    Behavior on height { enabled: theme.animate && panel.shown; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
     opacity: shown ? 1 : 0
     visible: opacity > 0
     scale: shown ? 1 : 0.85
     transformOrigin: Item.BottomRight
-    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+    Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
     onVisibleChanged: if (!visible) { expanded = false; keys.clear(); }
 
     Accessible.role: Accessible.ProgressBar
@@ -82,7 +82,7 @@ Item {
         id: surface
         anchors.fill: parent
         radius: panel.expanded ? theme.radiusL : theme.pillRadius(width, panel.headHeight)
-        Behavior on radius { enabled: theme.animate; NumberAnimation { duration: 340; easing.type: Easing.OutQuint } }
+        Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
         color: theme.surfaceContainerHigh
         border.color: theme.outlineAlpha(theme.outlineVariant)
         border.width: 1
@@ -112,7 +112,7 @@ Item {
                 color: headMouse.containsMouse ? theme.hoverOverlay : "transparent"
                 border.width: nativeBridge.keyboardNav && header.activeFocus ? 2 : 0
                 border.color: theme.primary
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
             }
             MouseArea {
                 id: headMouse
@@ -207,7 +207,7 @@ Item {
                     size: 14
                     color: theme.textMuted
                     rotation: panel.expanded ? 180 : 0
-                    Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                 }
             }
         }
@@ -227,14 +227,14 @@ Item {
             opacity: panel.expanded ? 1 : 0
             visible: opacity > 0
             enabled: panel.expanded
-            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: panel.expanded ? 260 : 120; easing.type: Easing.OutCubic } }
+            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: panel.expanded ? 260 : 120; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
             Column {
                 id: cards
                 // The open width, so text doesn't rewrap while the panel grows.
                 width: Math.min(400, window.width - 32) - 24
                 spacing: 2
-                move: Transition { enabled: theme.animate; NumberAnimation { property: "y"; duration: 260; easing.type: Easing.OutQuint } }
+                move: Transition { enabled: theme.animate; NumberAnimation { property: "y"; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                 Repeater {
                     model: keys
                     delegate: OperationCard {

@@ -3110,6 +3110,15 @@ Item {
     readonly property real effectsSlow: 3.0
     readonly property real effectsSlowDamping: 0.35
 
+    // M3 Expressive motion as bezier curves. Spatial ones move things and may
+    // overshoot; effects ones fade colour and opacity and never do.
+    readonly property var curveSpatialFast: [0.42, 1.67, 0.21, 0.90, 1, 1]
+    readonly property var curveSpatial: [0.38, 1.21, 0.22, 1.00, 1, 1]
+    readonly property var curveSize: [0.05, 0.70, 0.10, 1.00, 1, 1]
+    readonly property var curveEffects: [0.31, 0.94, 0.34, 1.00, 1, 1]
+    readonly property int motionFast: animate ? 350 : 0
+    readonly property int motionSpatial: animate ? 500 : 0
+    readonly property int motionEffects: animate ? 200 : 0
     readonly property int durationFast: animate ? 150 : 0
     readonly property int durationNormal: animate ? 250 : 0
 

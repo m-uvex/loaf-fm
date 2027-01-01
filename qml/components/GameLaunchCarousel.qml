@@ -64,7 +64,7 @@ Rectangle {
                 animationDuration: theme.animate ? 350 : 0
                 rotation: headerHover.hovered ? 30 : 0
                 color: theme.secondaryContainer
-                Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
             }
 
             LoafIcon {
@@ -165,7 +165,7 @@ Rectangle {
 
             width: expanded ? strip.largeWidth : strip.smallWidth
             height: strip.height
-            Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+            Behavior on width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
             Rectangle {
                 id: body
@@ -174,9 +174,9 @@ Rectangle {
                 clip: true
                 color: tile.expanded ? theme.primaryContainer : theme.backdropSurface(theme.surfaceContainerHigh)
                 scale: tileMouse.pressed ? 0.97 : 1.0
-                Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
-                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                 Item {
                     id: artMask
@@ -197,7 +197,7 @@ Rectangle {
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     opacity: tile.expanded ? 0.22 : 0.5
-                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal } }
+                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                 }
 
                 Rectangle {
@@ -212,8 +212,8 @@ Rectangle {
                     height: 48
                     x: tile.expanded ? 16 : (tile.width - width) / 2
                     y: tile.expanded ? 16 : (tile.height - height) / 2 - 12
-                    Behavior on x { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
-                    Behavior on y { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                    Behavior on x { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                    Behavior on y { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                     MaterialShape {
                         anchors.fill: parent
@@ -221,8 +221,8 @@ Rectangle {
                         animationDuration: theme.animate ? 350 : 0
                         rotation: tile.hovered ? 30 : 0
                         color: tile.expanded ? theme.primary : theme.secondaryContainer
-                        Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
-                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+                        Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
 
                     LoafIcon {
@@ -252,7 +252,7 @@ Rectangle {
                 ColumnLayout {
                     visible: opacity > 0.01
                     opacity: tile.expanded && tile.width > strip.largeWidth * 0.8 ? 1.0 : 0.0
-                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     anchors.left: emblem.right
                     anchors.leftMargin: 12
                     anchors.right: parent.right
@@ -287,7 +287,7 @@ Rectangle {
                 RowLayout {
                     visible: opacity > 0.01
                     opacity: tile.expanded && tile.width > strip.largeWidth * 0.8 ? 1.0 : 0.0
-                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom

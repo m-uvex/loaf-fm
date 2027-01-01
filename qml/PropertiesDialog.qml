@@ -58,8 +58,9 @@ LoafDialog {
         id: storageResize
         target: dlg
         property: "storageExpansion"
-        duration: theme.durationNormal
-        easing.type: Easing.OutCubic
+        duration: theme.motionSpatial
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: theme.curveSize
     }
 
     Connections {
@@ -389,7 +390,7 @@ LoafDialog {
                     color: dlg.info.is_dir ? theme.primaryContainer : theme.tertiaryContainer
                     animationDuration: theme.animate ? 450 : 0
                     rotation: iconTile.hot ? 20 : 0
-                    Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                    Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                 }
                 LoafIcon {
                     visible: !iconTile.hasImage && !(dlg.iconSpec && dlg.iconSpec.kind === "theme")
@@ -418,7 +419,7 @@ LoafDialog {
                     radius: iconTile.hot ? theme.scaledRadius(40) : theme.radiusXl
                     color: theme.surfaceContainerHighest
                     clip: true
-                    Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                     Image {
                         id: thumb
                         anchors.fill: parent
@@ -442,8 +443,8 @@ LoafDialog {
                     border.width: 3
                     border.color: theme.surfaceContainer
                     scale: iconTile.hot ? 1.08 : 1.0
-                    Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                    Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                     LoafIcon { anchors.centerIn: parent; name: "pencil-simple"; size: 16; color: theme.primaryFg }
                 }
                 MouseArea {
@@ -473,7 +474,7 @@ LoafDialog {
                         : (nameHover.hovered && dlg.canEdit ? theme.hoverOverlay : "transparent")
                     border.width: nameField.activeFocus ? 2 : 0
                     border.color: theme.primary
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     HoverHandler { id: nameHover }
 
                     TextInput {

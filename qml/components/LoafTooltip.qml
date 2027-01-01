@@ -117,11 +117,11 @@ Item {
 
     Behavior on opacity {
         enabled: theme.animate
-        NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
     }
     Behavior on scale {
         enabled: theme.animate
-        NumberAnimation { duration: 190; easing.type: Easing.OutBack; easing.overshoot: 1.3 }
+        NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
     }
 
     Rectangle {
@@ -130,7 +130,7 @@ Item {
         radius: theme.scaledRadius(12)
         color: theme.inverseSurface
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
     }
 
     Text {

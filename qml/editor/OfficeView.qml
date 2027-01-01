@@ -154,7 +154,7 @@ Item {
             property int goal: 0
             onStripChanged: { held = scroll.running ? goal : current; sliding.to = strip ? 1 : 0; sliding.restart(); }
             Component.onCompleted: if (strip) sliding.restart()
-            NumberAnimation { id: sliding; target: deck; property: "side"; to: 1; duration: theme.animate ? 380 : 1; easing.type: Easing.OutQuint }
+            NumberAnimation { id: sliding; target: deck; property: "side"; to: 1; duration: theme.animate ? 380 : 1; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
 
             function show(i) {
                 goal = Math.max(0, Math.min(slides.count - 1, i));
@@ -178,7 +178,7 @@ Item {
                 var w = slides.slideWidth;
                 return Qt.rect(slides.x + item.x - slides.contentX + (item.width - w) / 2, item.y - slides.contentY, w, item.height);
             }
-            NumberAnimation { id: scroll; target: slides; property: "contentY"; duration: 380; easing.type: Easing.OutQuint }
+            NumberAnimation { id: scroll; target: slides; property: "contentY"; duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
 
             ListView {
                 id: thumbs
@@ -218,7 +218,7 @@ Item {
                         font.family: theme.fontFamily
                         font.pixelSize: theme.fs(11)
                         font.weight: thumb.here ? Font.Bold : Font.Normal
-                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: 200 } }
+                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
                     Rectangle {
                         x: 32
@@ -229,7 +229,7 @@ Item {
                         border.width: !thumb.here && thumbMouse.containsMouse ? 1 : 0
                         border.color: theme.outline
                         scale: thumbMouse.pressed ? 0.94 : (thumbMouse.containsMouse && !thumb.here ? 1.03 : 1)
-                        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                         OfficeSlide {
                             anchors.centerIn: parent
                             width: 132

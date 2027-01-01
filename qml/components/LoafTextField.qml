@@ -38,7 +38,7 @@ TextField {
             color: field.activeFocus ? theme.accentText : theme.textMuted
             font.pixelSize: field.floating ? theme.fs(11) : theme.fs(13)
             font.family: theme.fontFamily
-            Behavior on y { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+            Behavior on y { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
         }
     }
 }

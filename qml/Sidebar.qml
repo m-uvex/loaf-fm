@@ -267,7 +267,7 @@ Rectangle {
     implicitWidth: expanded ? 200 : 68
     // Places are 56 tall with a label beside the icon, 44 in the icon-only rail.
     readonly property real itemHeight: 44
-    Behavior on implicitWidth { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+    Behavior on implicitWidth { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
     Accessible.role: Accessible.Pane
     Accessible.name: qsTr("Sidebar")
@@ -302,21 +302,21 @@ Rectangle {
         Behavior on y {
             enabled: theme.animate && !placeList.moving && !placeList.flicking && !rail.folding
             // OutBack NumberAnimation paces with the display refresh while keeping the overshoot bounce.
-            NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
+            NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
         }
         Behavior on height {
             enabled: theme.animate && !placeList.moving && !placeList.flicking && !rail.folding
             // Track height at display refresh without overflowing viewport clip during scroll.
-            NumberAnimation { duration: theme.durationFast; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
         }
         Behavior on width {
             enabled: theme.animate
             // Match the sidebar width transition so expand and collapse move together.
-            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
         }
         Behavior on opacity {
             enabled: theme.animate
-            NumberAnimation { duration: 100; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
         }
     }
 
@@ -429,8 +429,8 @@ Rectangle {
                 height: 44
                 radius: theme.scaledRadius(22)
                 color: headerToggleItem.isHovered ? theme.hoverOverlay : "transparent"
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                Behavior on width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
             }
 
             RowLayout {
@@ -474,10 +474,10 @@ Rectangle {
                     transformOrigin: Item.Left
                     transform: Translate {
                         x: rail.expanded ? 0 : -10
-                        Behavior on x { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        Behavior on x { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                     }
-                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180 } }
-                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                    Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                     clip: true
 
                     // The name rolls up and away as the action rolls in.
@@ -552,7 +552,7 @@ Rectangle {
                 // 0 folded away, 1 open. The height includes the gap above the
                 // row, so a folded one leaves no space behind.
                 property real openness: folded ? 0 : 1
-                Behavior on openness { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic } }
+                Behavior on openness { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                 height: (isSection ? 22 : rail.itemHeight + 4) * openness
                 // Gone by half height, so no slivers of rows linger.
                 opacity: Math.max(0, openness * 2 - 1)
@@ -584,7 +584,7 @@ Rectangle {
                             height: 1
                             color: theme.separator
                             opacity: secMouse.containsMouse ? 0.6 : 0.3
-                            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                         }
 
                         Rectangle {
@@ -594,7 +594,7 @@ Rectangle {
                             radius: 7
                             color: theme.surfaceContainer
                             opacity: (secMouse.containsMouse || sectionHeader.isCollapsed) ? 1 : 0
-                            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
                             LoafIcon {
                                 anchors.centerIn: parent
@@ -602,7 +602,7 @@ Rectangle {
                                 size: 10
                                 color: secMouse.containsMouse ? theme.primary : theme.outline
                                 rotation: sectionHeader.isCollapsed ? -90 : 0
-                                Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                                Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                             }
                         }
                     }
@@ -727,8 +727,8 @@ Rectangle {
             clip: true
             opacity: rail.showTrash ? 1.0 : 0.0
 
-            Behavior on Layout.preferredHeight { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on Layout.preferredHeight { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
             RailButton {
                 id: trashButton
@@ -822,7 +822,7 @@ Rectangle {
         implicitHeight: rail.itemHeight
         height: rail.itemHeight
         scale: mouse.pressed ? 0.94 : (mouse.containsMouse ? 1.015 : 1.0)
-        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: 7.0; damping: 0.55; epsilon: 0.001 } }
+        Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
         activeFocusOnTab: true
         onActiveFocusChanged: {
             if (activeFocus)
@@ -850,15 +850,15 @@ Rectangle {
             height: btn.height
             // Expressive: pill morphs toward a rounded square while pressed.
             radius: theme.scaledRadius(mouse.pressed ? 14 : height / 2)
-            Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
             color: btn.dropHover ? theme.secondaryContainer
                 : (btn.selected ? "transparent"
                 : (mouse.containsMouse ? theme.hoverOverlay : "transparent"))
             border.width: btn.dropHover || (nativeBridge.keyboardNav && btn.activeFocus) ? 2 : 0
             border.color: theme.primary
             // The travelling highlight takes over a selected row, so its own fill drops at once.
-            Behavior on color { enabled: theme.animate && !btn.selected; ColorAnimation { duration: theme.durationFast } }
-            Behavior on width { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            Behavior on color { enabled: theme.animate && !btn.selected; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+            Behavior on width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
         }
 
         Item {
@@ -868,7 +868,7 @@ Rectangle {
             height: btn.height
             opacity: btn.dimmed ? 0.38 : 1.0
             scale: mouse.pressed ? 0.88 : (mouse.containsMouse ? 1.08 : 1.0)
-            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
             MaterialShape {
                 anchors.centerIn: parent
@@ -880,9 +880,9 @@ Rectangle {
                 opacity: btn.showBroom ? 1.0 : 0.0
                 rotation: btn.showBroom ? 135 : 0
                 color: btn.armed ? theme.danger : theme.backdropSurface(theme.surfaceContainer)
-                Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
             }
 
             LoafIcon {
@@ -891,7 +891,7 @@ Rectangle {
                 name: "broom"
                 size: 18
                 color: btn.armed ? theme.onColor(theme.danger) : btn.overBroom ? theme.danger : theme.textMuted
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
             }
 
             LoafIcon {
@@ -918,10 +918,10 @@ Rectangle {
             transformOrigin: Item.Left
             transform: Translate {
                 x: btn.showLabel ? 0 : -14
-                Behavior on x { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on x { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
             }
-            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 160 } }
-            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+            Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
             text: btn.armed ? qsTr("Empty?") : btn.label
             color: btn.armed ? theme.danger : btn.selected ? theme.secondaryContainerFg : (mouse.containsMouse ? theme.textMain : theme.textMuted)
             font.pixelSize: theme.fs(13)
@@ -990,9 +990,9 @@ Rectangle {
         opacity: shown ? 1 : 0
         scale: shown ? 1 : 0.6
         rotation: shown ? 0 : hiddenTurn
-        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
-        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-        Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+        Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+        Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
     }
 
     component HeaderWord: Text {
@@ -1003,7 +1003,7 @@ Rectangle {
         opacity: shown ? 1 : 0
         font.pixelSize: theme.fs(14)
         elide: Text.ElideRight
-        Behavior on y { enabled: theme.animate; NumberAnimation { duration: theme.durationFast; easing.type: Easing.OutCubic } }
-        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+        Behavior on y { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
     }
 }

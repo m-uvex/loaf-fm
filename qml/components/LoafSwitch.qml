@@ -42,9 +42,9 @@ Item {
         SequentialAnimation {
             PauseAnimation { duration: switchPopAnim.delayMs }
             ParallelAnimation {
-                NumberAnimation { target: switchTranslate; property: "y"; from: -10; to: 0; duration: 200; easing.type: Easing.OutCubic }
-                NumberAnimation { target: root; property: "scale"; from: 0.90; to: 1.0; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
-                NumberAnimation { target: root; property: "opacity"; from: 0.0; to: 1.0; duration: 160; easing.type: Easing.OutCubic }
+                NumberAnimation { target: switchTranslate; property: "y"; from: -10; to: 0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+                NumberAnimation { target: root; property: "scale"; from: 0.90; to: 1.0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+                NumberAnimation { target: root; property: "opacity"; from: 0.0; to: 1.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
             }
         }
     }
@@ -104,7 +104,7 @@ Item {
                 opacity: switchMouse.containsMouse ? (root.checked ? 0.16 : 0.09) : 0.0
                 visible: opacity > 0.01
 
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
             }
 
             radius: theme.pillRadius(width, height)
@@ -112,9 +112,9 @@ Item {
             border.width: root.checked ? 0 : 2
             border.color: theme.outline
 
-            Behavior on color { enabled: theme.animate; ColorAnimation { duration: 140 } }
-            Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: 140 } }
-            Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: 140 } }
+            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+            Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+            Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
             Rectangle {
                 id: thumb
@@ -125,9 +125,9 @@ Item {
                 x: (root.checked ? track.width - 13 : 13) - width / 2
                 color: root.checked ? theme.primaryFg : theme.outline
 
-                Behavior on x { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: 140 } }
+                Behavior on x { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                Behavior on width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
             }
 
             Rectangle {

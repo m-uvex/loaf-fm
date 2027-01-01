@@ -215,7 +215,7 @@ Item {
 
             Behavior on Layout.preferredWidth {
                 enabled: theme.animate
-                NumberAnimation { duration: 230; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
             }
             // Selection highlight that springs to the current tab.
             Rectangle {
@@ -233,15 +233,15 @@ Item {
 
                 Behavior on y {
                     enabled: theme.animate
-                    SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping }
+                    NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
                 }
                 Behavior on width {
                     enabled: theme.animate
-                    SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping }
+                    NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
                 }
                 Behavior on opacity {
                     enabled: theme.animate
-                    NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                    NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
                 }
             }
 
@@ -333,11 +333,11 @@ Item {
                             width: settingsView.isCompact ? 44 : (tabItem.width - 24)
                             height: navRail.itemHeight
                             radius: theme.scaledRadius(tabMouse.pressed ? 14 : height / 2)
-                            Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                            Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                             color: tabItem.isHovered && !tabItem.isCurrent ? theme.hoverOverlay : "transparent"
                             // Fade in only; drop instantly so it never overlaps the travelling highlight.
-                            Behavior on color { enabled: theme.animate && tabItem.isHovered && !tabItem.isCurrent; ColorAnimation { duration: theme.durationFast } }
-                            Behavior on width { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                            Behavior on color { enabled: theme.animate && tabItem.isHovered && !tabItem.isCurrent; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                            Behavior on width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                         }
 
                         Item {
@@ -346,14 +346,14 @@ Item {
                             width: 44
                             height: navRail.itemHeight
                             scale: tabMouse.pressed ? 0.88 : (tabItem.isHovered ? 1.08 : 1.0)
-                            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                            Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                             LoafIcon {
                                 anchors.centerIn: parent
                                 name: modelData.iconName
                                 size: 20
                                 color: tabItem.isCurrent ? theme.secondaryContainerFg : (tabItem.isHovered ? theme.textMain : theme.textMuted)
-                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                             }
 
                             // Search match count.
@@ -383,7 +383,7 @@ Item {
                             font.bold: tabItem.isCurrent
                             font.family: theme.fontFamily
                             elide: Text.ElideRight
-                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                         }
 
                         Rectangle {
@@ -457,10 +457,10 @@ Item {
                         width: settingsView.isCompact ? 44 : (devNavBtn.width - 24)
                         height: navRail.itemHeight
                         radius: theme.scaledRadius(devMouse.pressed ? 14 : height / 2)
-                        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                         color: (devNavBtn.isHovered && !devNavBtn.isCurrent) ? theme.hoverOverlay : "transparent"
-                        Behavior on color { enabled: theme.animate && devNavBtn.isHovered && !devNavBtn.isCurrent; ColorAnimation { duration: theme.durationFast } }
-                        Behavior on width { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                        Behavior on color { enabled: theme.animate && devNavBtn.isHovered && !devNavBtn.isCurrent; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                        Behavior on width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                     }
 
                     Item {
@@ -469,14 +469,14 @@ Item {
                         width: 44
                         height: navRail.itemHeight
                         scale: devMouse.pressed ? 0.88 : (devNavBtn.isHovered ? 1.08 : 1.0)
-                        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                         LoafIcon {
                             anchors.centerIn: parent
                             name: "terminal-window"
                             size: 20
                             color: devNavBtn.isCurrent ? theme.secondaryContainerFg : (devMouse.containsMouse ? theme.textMain : theme.textMuted)
-                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                         }
 
                         // Search match count.
@@ -505,7 +505,7 @@ Item {
                         font.pixelSize: theme.fs(13)
                         font.bold: devNavBtn.isCurrent
                         elide: Text.ElideRight
-                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
 
                     MouseArea {
@@ -549,10 +549,10 @@ Item {
                         width: settingsView.isCompact ? 44 : (aboutNavBtn.width - 24)
                         height: navRail.itemHeight
                         radius: theme.scaledRadius(aboutMouse.pressed ? 14 : height / 2)
-                        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                         color: (aboutNavBtn.isHovered && !aboutNavBtn.isCurrent) ? theme.hoverOverlay : "transparent"
-                        Behavior on color { enabled: theme.animate && aboutNavBtn.isHovered && !aboutNavBtn.isCurrent; ColorAnimation { duration: theme.durationFast } }
-                        Behavior on width { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                        Behavior on color { enabled: theme.animate && aboutNavBtn.isHovered && !aboutNavBtn.isCurrent; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                        Behavior on width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                     }
 
                     Item {
@@ -561,14 +561,14 @@ Item {
                         width: 44
                         height: navRail.itemHeight
                         scale: aboutMouse.pressed ? 0.88 : (aboutNavBtn.isHovered ? 1.08 : 1.0)
-                        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                         LoafIcon {
                             anchors.centerIn: parent
                             name: "bread"
                             size: 20
                             color: aboutNavBtn.isCurrent ? theme.secondaryContainerFg : (aboutMouse.containsMouse ? theme.textMain : theme.textMuted)
-                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                         }
 
                         // Search match count.
@@ -597,7 +597,7 @@ Item {
                         font.pixelSize: theme.fs(13)
                         font.bold: aboutNavBtn.isCurrent
                         elide: Text.ElideRight
-                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
 
                     MouseArea {
@@ -709,7 +709,7 @@ Item {
                         visible: settingsView.tabShown(0, settingsView.countOf(tabAppearance))
                         sourceComponent: Component { AppearanceTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(0) ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
 
                     Loader {
@@ -720,7 +720,7 @@ Item {
                         visible: settingsView.tabShown(1, settingsView.countOf(tabText))
                         sourceComponent: Component { TextTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(1) ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
 
                     Loader {
@@ -731,7 +731,7 @@ Item {
                         visible: settingsView.tabShown(2, settingsView.countOf(tabFiles))
                         sourceComponent: Component { FilesTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(2) ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
 
                     Loader {
@@ -742,7 +742,7 @@ Item {
                         visible: settingsView.tabShown(3, settingsView.countOf(tabBehavior))
                         sourceComponent: Component { BehaviorTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(3) ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
 
                     Loader {
@@ -753,7 +753,7 @@ Item {
                         visible: settingsView.tabShown(4, settingsView.countOf(tabApps))
                         sourceComponent: Component { DefaultAppsTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(4) ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
 
                     Loader {
@@ -764,7 +764,7 @@ Item {
                         visible: settingsView.tabShown(5, settingsView.countOf(tabAccessibility))
                         sourceComponent: Component { AccessibilityTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(5) ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
 
                     Loader {
@@ -775,7 +775,7 @@ Item {
                         visible: settingsView.tabShown(6, settingsView.countOf(tabNetwork))
                         sourceComponent: Component { NetworkTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(6) ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                         Connections {
                             target: tabNetwork.item
                             ignoreUnknownSignals: true
@@ -792,7 +792,7 @@ Item {
                         visible: settingsView.tabShown(11, settingsView.countOf(tabSync))
                         sourceComponent: Component { SyncTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(11) ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
 
                     Loader {
@@ -803,7 +803,7 @@ Item {
                         visible: settingsView.tabShown(7, settingsView.countOf(tabShare))
                         sourceComponent: Component { ShareTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(7) ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
 
                     Loader {
@@ -814,7 +814,7 @@ Item {
                         visible: settingsView.tabShown(8, settingsView.countOf(tabShortcuts))
                         sourceComponent: Component { ShortcutsTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(8) ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
 
                     Loader {
@@ -825,7 +825,7 @@ Item {
                         visible: settingsView.tabShown(9, settingsView.countOf(tabExperimental))
                         sourceComponent: Component { ExperimentalTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(9) ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
 
                     Loader {
@@ -836,7 +836,7 @@ Item {
                         visible: settingsView.tabShown(settingsView.aboutIndex, settingsView.countOf(tabAbout))
                         sourceComponent: Component { AboutTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.tabRevealed(settingsView.aboutIndex) ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                         Connections {
                             target: tabAbout.item
                             ignoreUnknownSignals: true
@@ -852,7 +852,7 @@ Item {
                         visible: settingsView.devOptionsAvailable && settingsView.tabShown(settingsView.devOptionsIndex, settingsView.countOf(tabDevOptions))
                         sourceComponent: Component { DevOptionsTab { searchQuery: settingsView.searchQuery } }
                         opacity: settingsView.devOptionsAvailable && settingsView.tabRevealed(settingsView.devOptionsIndex) ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
                 }
             }

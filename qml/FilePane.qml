@@ -79,11 +79,11 @@ Item {
 
         ParallelAnimation {
             id: settle
-            NumberAnimation { id: toX; target: box; property: "x"; duration: theme.durationNormal; easing.type: Easing.OutCubic }
-            NumberAnimation { id: toY; target: box; property: "y"; duration: theme.durationNormal; easing.type: Easing.OutCubic }
-            NumberAnimation { id: toW; target: box; property: "width"; duration: theme.durationNormal; easing.type: Easing.OutCubic }
-            NumberAnimation { id: toH; target: box; property: "height"; duration: theme.durationNormal; easing.type: Easing.OutCubic }
-            NumberAnimation { target: box; property: "opacity"; to: 0; duration: theme.durationNormal; easing.type: Easing.InCubic }
+            NumberAnimation { id: toX; target: box; property: "x"; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+            NumberAnimation { id: toY; target: box; property: "y"; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+            NumberAnimation { id: toW; target: box; property: "width"; duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
+            NumberAnimation { id: toH; target: box; property: "height"; duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
+            NumberAnimation { target: box; property: "opacity"; to: 0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
             onFinished: box.visible = false
         }
     }
@@ -1070,7 +1070,7 @@ Item {
     }
 
     property real animZoom: theme.zoom
-    Behavior on animZoom { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+    Behavior on animZoom { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
     readonly property real zoom: animZoom
     // Only the icon follows the zoom: the padding and the two-line name keep
     // their size, so a bigger zoom makes the icons fill the cells.
@@ -1093,8 +1093,8 @@ Item {
 
     ParallelAnimation {
         id: enterAnim
-        NumberAnimation { target: stage; property: "opacity"; from: 0.25; to: 1.0; duration: 170; easing.type: Easing.OutCubic }
-        NumberAnimation { target: stageShift; property: "y"; from: 10; to: 0; duration: 190; easing.type: Easing.OutCubic }
+        NumberAnimation { target: stage; property: "opacity"; from: 0.25; to: 1.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
+        NumberAnimation { target: stageShift; property: "y"; from: 10; to: 0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
     }
 
     // Touchpad pinch changes the icon size.
@@ -2103,8 +2103,8 @@ Item {
                     onTriggered: if (!gridViewLoader.wantModel) gridViewLoader.active = false
                 }
                 onLoaded: if (pane.selectedCount > 0) repaintTimer.restart()
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
-                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                 sourceComponent: Component {
             GridView {
                 id: gridView
@@ -2125,13 +2125,13 @@ Item {
                 add: Transition {
                     enabled: theme.animate
                     ParallelAnimation {
-                        NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 200 }
-                        NumberAnimation { property: "scale"; from: 0.75; to: 1.0; duration: 240; easing.type: Easing.OutBack }
+                        NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
+                        NumberAnimation { property: "scale"; from: 0.75; to: 1.0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
                     }
                 }
                 displaced: Transition {
                     enabled: theme.animate
-                    NumberAnimation { properties: "x,y"; duration: 240; easing.type: Easing.OutCubic }
+                    NumberAnimation { properties: "x,y"; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
                 }
 
                 ScrollBar.vertical: ScrollBar {
@@ -2144,7 +2144,7 @@ Item {
                         radius: theme.scaledRadius(3)
                         color: gridScroll.pressed ? theme.primary : (gridScroll.hovered ? theme.outline : theme.outlineVariant)
                         opacity: gridScroll.active ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200 } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
                 }
 
@@ -2350,7 +2350,7 @@ Item {
                         radius: theme.scaledRadius(3)
                         color: groupedGridScroll.pressed ? theme.primary : (groupedGridScroll.hovered ? theme.outline : theme.outlineVariant)
                         opacity: groupedGridScroll.active ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200 } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
                 }
 
@@ -2574,8 +2574,8 @@ Item {
                     onTriggered: if (!listViewLoader.wantModel) listViewLoader.active = false
                 }
                 onLoaded: if (pane.selectedCount > 0) repaintTimer.restart()
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
-                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                 sourceComponent: Component {
             Item {
                 id: listContainer
@@ -2633,7 +2633,7 @@ Item {
                                     color: resizeMouse.containsMouse || resizeMouse.pressed
                                            ? theme.primary
                                            : theme.outlineAlpha(theme.outlineVariant)
-                                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: 100 } }
+                                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                                 }
 
                                 MouseArea {
@@ -2747,11 +2747,11 @@ Item {
 
                 add: Transition {
                     enabled: theme.animate
-                    NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
+                    NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
                 }
                 displaced: Transition {
                     enabled: theme.animate
-                    NumberAnimation { property: "y"; duration: 200; easing.type: Easing.OutCubic }
+                    NumberAnimation { property: "y"; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
                 }
 
                 ScrollBar.vertical: ScrollBar {
@@ -2764,7 +2764,7 @@ Item {
                         radius: theme.scaledRadius(3)
                         color: listScroll.pressed ? theme.primary : (listScroll.hovered ? theme.outline : theme.outlineVariant)
                         opacity: listScroll.active ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200 } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
                 }
 
@@ -3369,10 +3369,10 @@ Item {
                 Accessible.role: Accessible.List
                 Accessible.name: paneEngine.current_dir_name
 
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
-                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
-                NumberAnimation { id: bookshelfWheelAnim; target: bookshelfView; property: "contentY"; duration: theme.animate ? 220 : 0; easing.type: Easing.OutCubic }
+                NumberAnimation { id: bookshelfWheelAnim; target: bookshelfView; property: "contentY"; duration: theme.animate ? 220 : 0; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
 
                 // Wheel scrolling for the whole bookshelf, shelves included.
                 function wheelBy(event) {
@@ -3412,7 +3412,7 @@ Item {
                         radius: theme.scaledRadius(3)
                         color: bookshelfScroll.pressed ? theme.primary : (bookshelfScroll.hovered ? theme.outline : theme.outlineVariant)
                         opacity: bookshelfScroll.active ? 1.0 : 0.0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200 } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
                 }
 
@@ -3436,7 +3436,7 @@ Item {
                         shelfScrollAnim.restart();
                     }
 
-                    NumberAnimation { id: shelfScrollAnim; target: shelfStrip; property: "contentX"; duration: theme.animate ? 380 : 0; easing.type: Easing.OutQuart }
+                    NumberAnimation { id: shelfScrollAnim; target: shelfStrip; property: "contentX"; duration: theme.animate ? 380 : 0; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
 
                     readonly property var shelfEntry: ({ path: modelData.path || "", is_dir: true, name: shelfRow.shelfTitle })
                     readonly property bool opensFolder: (modelData.name || "").length > 0
@@ -3480,7 +3480,7 @@ Item {
                                 animationDuration: theme.animate ? 350 : 0
                                 rotation: headerHover.hovered ? 30 : 0
                                 color: theme.secondaryContainer
-                                Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                                Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                             }
 
                             LoafIcon {
@@ -3543,7 +3543,7 @@ Item {
                         anchors.margins: -6
                         radius: theme.radiusL
                         color: shelfRow.opensFolder && shelfHeaderMouse.containsMouse ? theme.hoverOverlay : "transparent"
-                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
 
                     MouseArea {
@@ -3618,7 +3618,7 @@ Item {
                                 radius: height / 2
                                 color: shelfScrollBar.pressed ? theme.primary : (shelfScrollBar.hovered ? theme.outline : theme.outlineVariant)
                                 opacity: shelfScrollBar.active || shelfScrollBar.hovered ? 1.0 : 0.0
-                                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200 } }
+                                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                             }
                         }
 
