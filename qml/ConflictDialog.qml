@@ -187,7 +187,6 @@ LoafDialog {
 
     LoafSegmented {
         Layout.fillWidth: true
-        label: dlg.allSelected ? qsTr("All items") : qsTr("This item")
         options: [
             { value: "skip", label: qsTr("Skip") },
             { value: "rename", label: qsTr("Keep Both") },
