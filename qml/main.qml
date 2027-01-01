@@ -2742,6 +2742,12 @@ ApplicationWindow {
         return true;
     }
 
+    // The frame: top bar, tabs and sidebar share this one surface.
+    Rectangle {
+        anchors.fill: parent
+        color: theme.backdropSurface(theme.surfaceContainer)
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 10
@@ -2795,7 +2801,7 @@ ApplicationWindow {
                     Layout.preferredHeight: 42
                     Layout.preferredWidth: actionCount === 1 ? 44 : (36 * actionCount + 10)
                     Layout.minimumWidth: Layout.preferredWidth
-                    color: theme.backdropSurface(theme.surfaceContainer)
+                    color: "transparent"
                     opacity: (modelData.buttons.join() !== "nav" || canBack || canForward) ? 1.0 : 0.38
                     Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
 
@@ -3511,7 +3517,7 @@ ApplicationWindow {
                 Layout.preferredHeight: 42
                 Layout.preferredWidth: viewBtnRow.implicitWidth + 8
                 Layout.minimumWidth: Layout.preferredWidth
-                color: theme.backdropSurface(theme.surfaceContainer)
+                color: "transparent"
 
                 RowLayout {
                     id: viewBtnRow
@@ -3554,7 +3560,7 @@ ApplicationWindow {
                 Layout.preferredHeight: 42
                 Layout.preferredWidth: 44
                 Layout.minimumWidth: 44
-                color: theme.backdropSurface(theme.surfaceContainer)
+                color: "transparent"
 
                 TopIconButton {
                     id: notificationsButton
@@ -3648,9 +3654,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.leftMargin: 20
-            Layout.rightMargin: 20
-            Layout.bottomMargin: 20
-            spacing: 16
+            spacing: 12
 
             Sidebar {
                 id: sidebar
@@ -4248,7 +4252,7 @@ ApplicationWindow {
                             width: 40
                             height: 40
                             rightEnd: true
-                            color: theme.backdropSurface(theme.surfaceContainer)
+                            color: "transparent"
                         }
                         TopIconButton {
                             anchors.right: parent.right
@@ -4264,9 +4268,22 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
+                    Rectangle {
+                        id: sheet
+                        anchors.fill: parent
+                        color: theme.backdropSurface(theme.surfaceContainerLow)
+                        // Qt older than 6.7 has no per-corner radius and stays square.
+                        Component.onCompleted: {
+                            if ("topLeftRadius" in sheet)
+                                sheet["topLeftRadius"] = Qt.binding(function() { return theme.radiusXl; });
+                        }
+                    }
+
                     Item {
                         id: paneRow
                         anchors.fill: parent
+                        anchors.rightMargin: window.splitView ? 8 : 0
+                        anchors.bottomMargin: window.splitView ? 8 : 0
                         visible: window.activeView === "files"
                         readonly property real gap: 14
                         // Set while closing onto the right pane: pane0 is drawn on the right.
@@ -4297,9 +4314,9 @@ ApplicationWindow {
                             visible: width > 2
                             opacity: paneRow.openingLeft ? Math.min(1, paneRow.split * 1.6) : 1
                             radius: theme.radiusXl
-                            color: theme.backdropSurface(theme.surfaceContainerLow)
+                            color: "transparent"
                             clip: true
-                            border.width: (window.splitView && window.activePane === pane0) ? 2 : (window.keyboardNavActive ? 2 : 1)
+                            border.width: window.keyboardNavActive || (window.splitView && window.activePane === pane0) ? 2 : (window.splitView ? 1 : 0)
                             border.color: (window.splitView && window.activePane === pane0) ? theme.primary : (window.keyboardNavActive ? theme.primary : theme.outlineAlpha(theme.outlineVariant))
                             Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
                             Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
@@ -4342,9 +4359,9 @@ ApplicationWindow {
                             visible: width > 2
                             opacity: paneRow.openingLeft ? 1 : Math.min(1, paneRow.split * 1.6)
                             radius: theme.radiusXl
-                            color: theme.backdropSurface(theme.surfaceContainerLow)
+                            color: "transparent"
                             clip: true
-                            border.width: (window.splitView && pane1Loader.item && window.activePane === pane1Loader.item) ? 2 : 1
+                            border.width: (window.splitView && pane1Loader.item && window.activePane === pane1Loader.item) ? 2 : (window.splitView ? 1 : 0)
                             border.color: (window.splitView && pane1Loader.item && window.activePane === pane1Loader.item) ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
                             Behavior on border.color { enabled: theme.animate && keptGlow.opacity === 0; ColorAnimation { duration: theme.durationFast } }
                             Behavior on border.width { enabled: theme.animate && keptGlow.opacity === 0; NumberAnimation { duration: theme.durationFast } }
@@ -4416,6 +4433,7 @@ ApplicationWindow {
                         Loader {
                             id: settingsLoader
                             anchors.fill: parent
+                            anchors.margins: 12
                             active: window.settingsOpened
                             sourceComponent: SettingsView {
                                 id: settingsView
@@ -4433,7 +4451,7 @@ ApplicationWindow {
                         id: pcContainer
                         anchors.fill: parent
                         radius: theme.radiusXl
-                        color: theme.backdropSurface(theme.surfaceContainerLow)
+                        color: "transparent"
                         clip: true
                         visible: opacity > 0.01
                         opacity: window.activeView === "pc" ? 1.0 : 0.0
@@ -4453,7 +4471,7 @@ ApplicationWindow {
                     Rectangle {
                         anchors.fill: parent
                         radius: theme.radiusXl
-                        color: theme.backdropSurface(theme.surfaceContainerLow)
+                        color: "transparent"
                         clip: true
                         visible: opacity > 0.01
                         opacity: window.activeView === "device" ? 1.0 : 0.0
@@ -4475,7 +4493,7 @@ ApplicationWindow {
                         id: fileContainer
                         anchors.fill: parent
                         radius: theme.radiusXl
-                        color: theme.backdropSurface(theme.surfaceContainerLow)
+                        color: "transparent"
                         clip: true
                         visible: opacity > 0.01
                         opacity: window.activeView === "file" ? 1.0 : 0.0
@@ -4513,6 +4531,8 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Math.round(fullHeight * reveal)
                     Layout.topMargin: Math.round((Math.min(1, reveal) - 1) * parent.spacing)
+                    Layout.rightMargin: 12
+                    Layout.bottomMargin: Math.round(12 * Math.min(1, reveal))
 
                     // Kept at full height so the shell is not resized on every frame.
                     Loader {

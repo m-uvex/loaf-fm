@@ -620,15 +620,18 @@ Item {
             }
         }
 
+        Rectangle {
+            Layout.fillHeight: true
+            Layout.preferredWidth: 1
+            color: theme.outlineAlpha(theme.separator)
+        }
+
         // Page content.
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: theme.radiusL
-            color: theme.backdropSurface(theme.surfaceContainerLow)
+            color: "transparent"
             clip: true
-
-            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
 
             ScrollView {
                 id: contentScroll

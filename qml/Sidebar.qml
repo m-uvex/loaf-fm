@@ -262,9 +262,7 @@ Rectangle {
         && (!theme.hideTrashWhenEmpty || (typeof core !== "undefined" && core && !core.trash_empty) || (typeof dragManager !== "undefined" && dragManager && dragManager.active))
 
     radius: theme.radiusXl
-    color: theme.backdropSurface(theme.surfaceContainer)
-    border.width: 1
-    border.color: theme.outlineAlpha(theme.outlineVariant)
+    color: "transparent"
     clip: true
     implicitWidth: expanded ? 200 : 68
     // Places are 56 tall with a label beside the icon, 44 in the icon-only rail.
