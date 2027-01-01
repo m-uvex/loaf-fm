@@ -30,9 +30,38 @@ Item {
     property string itemThumbId: ""
     property string itemDisplayName: ""
     property bool itemStarred: false
+    property bool isPooled: false
 
-    GridView.onPooled: cardMouse.dragging = false
-    ListView.onPooled: cardMouse.dragging = false
+    function clearFolderHover() {
+        if (folderDrop.hoveredPath.length > 0) {
+            if (card.fileDragManager)
+                card.fileDragManager.unhover(folderDrop.hoveredPath, card.engineModel);
+            folderDrop.hoveredPath = "";
+        }
+    }
+
+    GridView.onPooled: {
+        card.isPooled = true;
+        cardMouse.dragging = false;
+        card.clearFolderHover();
+        renameDelay.stop();
+    }
+    GridView.onReused: card.isPooled = false
+    ListView.onPooled: {
+        card.isPooled = true;
+        cardMouse.dragging = false;
+        card.clearFolderHover();
+        renameDelay.stop();
+    }
+    ListView.onReused: card.isPooled = false
+    onVisibleChanged: {
+        if (!visible) {
+            cardMouse.dragging = false;
+            card.clearFolderHover();
+            renameDelay.stop();
+        }
+    }
+    Component.onDestruction: card.clearFolderHover()
     width: viewPane ? viewPane.cellW : 100
     height: viewPane ? viewPane.cellH : 100
 
@@ -53,12 +82,28 @@ Item {
 
     DropArea {
         id: folderDrop
+        property string hoveredPath: ""
+
         anchors.fill: parent
-        enabled: card.itemIsDir && engineModel && !engineModel.read_only
+        enabled: !card.isPooled && card.itemIsDir && card.itemPath.length > 0 && engineModel && !engineModel.read_only
         keys: ["text/uri-list"]
-        onEntered: if (fileDragManager) fileDragManager.hover(card.itemPath, engineModel)
-        onExited: if (fileDragManager && fileDragManager.hoverTarget === card.itemPath) fileDragManager.hoverTarget = ""
-        onDropped: function(drop) { if (viewPane) viewPane.handleDropOn(drop, card.itemPath, card); }
+        onEntered: function(drag) {
+            hoveredPath = card.itemPath;
+            if (fileDragManager)
+                fileDragManager.hover(card.itemPath, engineModel, drag);
+        }
+        onPositionChanged: function(drag) {
+            if (hoveredPath !== card.itemPath)
+                hoveredPath = card.itemPath;
+            if (fileDragManager)
+                fileDragManager.hover(card.itemPath, engineModel, drag);
+        }
+        onExited: card.clearFolderHover()
+        onDropped: function(drop) {
+            hoveredPath = "";
+            if (viewPane)
+                viewPane.handleDropOn(drop, card.itemPath, card);
+        }
     }
 
     Rectangle {
@@ -284,8 +329,8 @@ Item {
                 }
             }
         }
-        onReleased: if (dragging) { if (fileDragManager) fileDragManager.end(); dragging = false; }
-        onCanceled: if (dragging) { if (fileDragManager) fileDragManager.end(); dragging = false; }
+        onReleased: if (dragging) { if (fileDragManager) fileDragManager.cancelPending(); dragging = false; }
+        onCanceled: if (dragging) { if (fileDragManager) fileDragManager.cancelPending(); dragging = false; }
         onClicked: function(mouse) {
             if (mouse.button === Qt.MiddleButton) {
                 if (hostWindow) hostWindow.newTab(card.itemPath);

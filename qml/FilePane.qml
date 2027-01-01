@@ -229,6 +229,8 @@ Item {
         onCurrent_pathChanged: {
             if (typeof nativeBridge !== "undefined" && nativeBridge && "cancelScrollAnimation" in nativeBridge)
                 nativeBridge.cancelScrollAnimation();
+            if (typeof dragManager !== "undefined" && dragManager)
+                dragManager.clearHoverForEngine(paneEngine);
             pane.clearSelection();
             pane.renamingPath = "";
             // Pending selections belong to the folder they were made for.
@@ -237,7 +239,9 @@ Item {
             pane.syncInfo = ({});
             pane.gitInfo = ({});
             pane.refreshSync();
-            if (theme.animate)
+            var dragInProgress = (typeof dragManager !== "undefined" && dragManager && dragManager.active)
+                || (typeof nativeBridge !== "undefined" && nativeBridge && nativeBridge.hasActiveDrag());
+            if (theme.animate && !dragInProgress)
                 enterAnim.restart();
         }
         onLoaded: {
@@ -245,6 +249,8 @@ Item {
             pane.refreshGit();
             if (pane.selectedCount > 0)
                 paneEngine.set_selected_size_paths(JSON.stringify(pane.selectedPaths()));
+            if (typeof nativeBridge !== "undefined" && nativeBridge && nativeBridge.hasActiveDrag())
+                Qt.callLater(pane.resyncDragAfterLoad);
         }
         // Filtering and hidden-file toggles hide rows without a reload:
         // hidden items must not stay selected (Delete would hit them).
@@ -1060,7 +1066,7 @@ Item {
     }
 
     function handleDropOn(drop, destPath, mouseItem) {
-        dragManager.hoverTarget = "";
+        dragManager.clearHover();
         if (!drop.hasUrls || paneEngine.read_only)
             return;
         var paths = urlsToPaths(drop.urls).filter(function(p) { return p !== destPath; });
@@ -1077,6 +1083,21 @@ Item {
         } else {
             window.handleDrop(paths, destPath, asCopy);
         }
+    }
+
+    function resyncDragAfterLoad() {
+        if (typeof nativeBridge === "undefined" || !nativeBridge || !nativeBridge.hasActiveDrag())
+            return;
+        if (isList()) {
+            if (listView)
+                listView.forceLayout();
+        } else if (isGroupedGrid()) {
+            if (groupedListView)
+                groupedListView.forceLayout();
+        } else if (gridView) {
+            gridView.forceLayout();
+        }
+        nativeBridge.resyncDragHover(pane.Window.window || window);
     }
 
     function dropTargetDir() {
@@ -2084,8 +2105,13 @@ Item {
                 id: emptyDrop
                 anchors.fill: parent
                 keys: ["text/uri-list"]
+                onEntered: dragManager.clearHover()
                 onDropped: function(drop) {
-                    if (dragManager.hoverTarget.length > 0 || pane.dropTargetDir().length === 0)
+                    if (dragManager.hoverEngine === paneEngine && dragManager.hoverTarget.length > 0) {
+                        drop.accepted = false;
+                        return;
+                    }
+                    if (pane.dropTargetDir().length === 0)
                         return;
                     pane.handleDropOn(drop, pane.dropTargetDir(), emptyDrop);
                 }
@@ -2965,7 +2991,28 @@ Item {
 
                 delegate: Item {
                     id: row
-                    ListView.onPooled: rowMouse.dragging = false
+                    property bool pooled: false
+
+                    function clearFolderHover() {
+                        if (listDrop.hoveredPath.length > 0) {
+                            dragManager.unhover(listDrop.hoveredPath, paneEngine);
+                            listDrop.hoveredPath = "";
+                        }
+                    }
+
+                    ListView.onPooled: {
+                        row.pooled = true;
+                        rowMouse.dragging = false;
+                        row.clearFolderHover();
+                    }
+                    ListView.onReused: row.pooled = false
+                    onVisibleChanged: {
+                        if (!visible) {
+                            rowMouse.dragging = false;
+                            row.clearFolderHover();
+                        }
+                    }
+                    Component.onDestruction: row.clearFolderHover()
                     width: listView.width
                     height: pane.listRowH
 
@@ -3209,12 +3256,25 @@ Item {
 
                     DropArea {
                         id: listDrop
+                        property string hoveredPath: ""
+
                         anchors.fill: parent
-                        enabled: row.is_dir && !paneEngine.read_only
+                        enabled: !row.pooled && row.is_dir && row.path.length > 0 && !paneEngine.read_only
                         keys: ["text/uri-list"]
-                        onEntered: dragManager.hover(row.path, paneEngine)
-                        onExited: if (dragManager.hoverTarget === row.path) dragManager.hoverTarget = ""
-                        onDropped: function(drop) { pane.handleDropOn(drop, row.path, row); }
+                        onEntered: function(drag) {
+                            hoveredPath = row.path;
+                            dragManager.hover(row.path, paneEngine, drag);
+                        }
+                        onPositionChanged: function(drag) {
+                            if (hoveredPath !== row.path)
+                                hoveredPath = row.path;
+                            dragManager.hover(row.path, paneEngine, drag);
+                        }
+                        onExited: row.clearFolderHover()
+                        onDropped: function(drop) {
+                            hoveredPath = "";
+                            pane.handleDropOn(drop, row.path, row);
+                        }
                     }
 
                     MouseArea {
@@ -3265,8 +3325,8 @@ Item {
                                 dragManager.begin(pane.selectedPaths(), mouse);
                             }
                         }
-                        onReleased: if (dragging) { dragManager.end(); dragging = false; }
-                        onCanceled: if (dragging) { dragManager.end(); dragging = false; }
+                        onReleased: if (dragging) { dragManager.cancelPending(); dragging = false; }
+                        onCanceled: if (dragging) { dragManager.cancelPending(); dragging = false; }
                         onClicked: function(mouse) {
                             if (mouse.button === Qt.MiddleButton) {
                                 window.newTab(row.path);

@@ -910,6 +910,7 @@ ApplicationWindow {
             if (pane0.engine.location_kind === "mtp") pane0.engine.refresh();
             if (pane1Loader.item && pane1Loader.item.engine.location_kind === "mtp") pane1Loader.item.engine.refresh();
         }
+        function onDragLeftWindow() { dragManager.clearHover(); }
         function onOpenRequested(paths, mode) { window.handleOpenRequest(paths, mode); }
         function onShareDialogRequested(shareId) {
             if (!window.visible)
@@ -1123,6 +1124,7 @@ ApplicationWindow {
     }
 
     function handleTabDrop(drop, paths, destDir, px, py) {
+        dragManager.clearHover();
         if (!destDir || !paths || paths.length === 0) {
             if (drop) drop.accept(Qt.IgnoreAction);
             return false;
@@ -4577,44 +4579,109 @@ ApplicationWindow {
     QtObject {
         id: dragManager
         property bool active: false
+        property bool pendingGrab: false
         property bool asCopy: false
         property bool isRmb: false
         property var paths: []
         property string hoverTarget: ""
         // Engine of the pane the hovered folder is in (split view).
         property var hoverEngine: null
+        property bool hoverTimerArmed: false
         property point cursorPos: Qt.point(0, 0)
 
-        // Never spring-open a folder that is itself being dragged.
-        function hover(path, eng) {
-            if (paths.indexOf(path) >= 0)
+        function isDraggedOrDescendant(path, drag) {
+            var list = active ? paths : (drag && drag.hasUrls ? window.urlsToPaths(drag.urls) : []);
+            for (var i = 0; i < list.length; ++i) {
+                var p = list[i];
+                if (!p)
+                    continue;
+                if (p === path || (p.endsWith("/") ? path.indexOf(p) === 0 : path.indexOf(p + "/") === 0))
+                    return true;
+            }
+            return false;
+        }
+
+        function clearHover() {
+            hoverTimer.stop();
+            hoverTarget = "";
+            hoverEngine = null;
+            hoverTimerArmed = false;
+        }
+
+        function clearHoverForEngine(eng) {
+            if (!eng || hoverEngine === eng)
+                clearHover();
+        }
+
+        function unhover(path, eng) {
+            if (hoverTarget === path && (!eng || hoverEngine === eng))
+                clearHover();
+        }
+
+        // Never spring-open a folder that is itself (or inside) a dragged folder.
+        function hover(path, eng, drag) {
+            if (!path || !eng || eng.loading || (window.activeView === "files" && path === eng.current_path))
+                return;
+            var resyncing = typeof nativeBridge !== "undefined" && nativeBridge && nativeBridge.isResyncingDrag();
+            if (hoverTarget === path && hoverEngine === eng) {
+                if (!resyncing && !hoverTimerArmed) {
+                    hoverTimerArmed = true;
+                    hoverTimer.restart();
+                }
+                return;
+            }
+            if (isDraggedOrDescendant(path, drag))
                 return;
             hoverTarget = path;
             hoverEngine = eng;
+            if (resyncing) {
+                // Keep drop-target awareness for stationary drops, but wait for mouse movement before auto-entering.
+                hoverTimerArmed = false;
+                hoverTimer.stop();
+            } else {
+                hoverTimerArmed = true;
+                hoverTimer.restart();
+            }
         }
 
         function begin(list, mouse) {
             if (!list || list.length === 0)
                 return;
-            paths = list;
+            paths = list.slice ? list.slice() : list;
             isRmb = (mouse.button === Qt.RightButton || !!(mouse.buttons & Qt.RightButton));
             asCopy = !!(mouse.modifiers & Qt.ControlModifier);
             active = true;
-            hoverTarget = "";
+            pendingGrab = true;
+            clearHover();
             dragProxy.x = cursorPos.x;
             dragProxy.y = cursorPos.y;
             dragGhost.visible = true;
-            dragGhost.grabToImage(function(result) {
-                dragProxy.ghostImageSource = result.url;
+            var scheduled = dragGhost.grabToImage(function(result) {
                 dragGhost.visible = false;
-                if (dragManager.active)
-                    dragProxy.Drag.active = true;
+                if (!dragManager.active || !dragManager.pendingGrab)
+                    return;
+                dragManager.pendingGrab = false;
+                dragProxy.ghostImageSource = result.url;
+                dragProxy.Drag.active = true;
             });
+            if (!scheduled) {
+                dragGhost.visible = false;
+                end();
+            }
+        }
+
+        function cancelPending() {
+            if (pendingGrab)
+                end();
         }
 
         function end() {
             active = false;
-            hoverTarget = "";
+            pendingGrab = false;
+            asCopy = false;
+            isRmb = false;
+            paths = [];
+            clearHover();
             dragProxy.Drag.active = false;
         }
     }
@@ -4681,15 +4748,20 @@ ApplicationWindow {
 
     // Hovering a folder during a drag opens it.
     Timer {
+        id: hoverTimer
         interval: 750
-        running: dragManager.active && dragManager.hoverTarget.length > 0
         onTriggered: {
-            if (dragManager.active && dragManager.hoverTarget.length > 0) {
-                var t = dragManager.hoverTarget;
-                var eng = dragManager.hoverEngine || window.activePane.engine;
-                dragManager.hoverTarget = "";
+            if (!dragManager.hoverTimerArmed || dragManager.hoverTarget.length === 0)
+                return;
+            var t = dragManager.hoverTarget;
+            var eng = dragManager.hoverEngine || window.activePane.engine;
+            dragManager.clearHover();
+            if (eng && eng.current_path !== t)
                 eng.set_path(t);
-            }
+            if (window.activeView !== "files")
+                window.showFiles();
+            if (searchInput && searchInput.text.length > 0)
+                searchInput.text = "";
         }
     }
     // Two-step empty trash: first click arms, a hint toast follows half a
