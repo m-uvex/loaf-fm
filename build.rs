@@ -171,6 +171,7 @@ fn main() {
             .qml_file("qml/Toast.qml")
             .qml_file("qml/editor/FileTabView.qml")
             .qml_file("qml/editor/LoafFileView.qml")
+            .qml_file("qml/editor/BinaryView.qml")
             .qml_file("qml/editor/FileIcon.qml")
             .qml_file("qml/editor/MarkdownText.qml")
             .qml_file("qml/editor/MarkdownBlock.qml")
