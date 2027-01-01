@@ -1294,8 +1294,6 @@ ApplicationWindow {
         }
         paneRow.mirrored = false;
         paneRow.openingLeft = false;
-        keptGlowFade.stop();
-        keptGlow.opacity = 0;
         splitView = !!t.split;
         if (t.states && t.states[0])
             pane0.engine.restore_state(t.states[0]);
@@ -1868,8 +1866,6 @@ ApplicationWindow {
             return;
         if (splitView) {
             newPaneOnLeft = activePane !== pane0;
-            keptGlowFade.stop();
-            keptGlow.opacity = theme.animate ? 1 : 0;
             paneRow.openingLeft = false;
             // The focused pane survives. When it is the right one, the two trade folders
             // and sides, so pane0 takes over and grows from where the focused pane was.
@@ -1895,8 +1891,6 @@ ApplicationWindow {
             ? seedPath
             : (engine.location_kind === "dir" ? engine.current_path : core.user_dir("HOME"));
         paneRow.mirrored = false;
-        keptGlowFade.stop();
-        keptGlow.opacity = 0;
         if (newPaneOnLeft) {
             // pane0 is always the left one, so what is on screen moves over to
             // pane1 and pane0 becomes the new pane.
@@ -3813,16 +3807,21 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
+                    readonly property bool splitFiles: window.activeView === "files" && window.splitView && !!pane1Loader.item
+                    readonly property var focusedHalf: window.activePane === pane0 ? pane0Container : pane1Container
+                    readonly property var otherHalf: window.activePane === pane0 ? pane1Container : pane0Container
+                    readonly property var otherPane: window.activePane === pane0 ? pane1Loader.item : pane0
+
                     RowLayout {
                         id: sheetHeader
                         // Heads the sheet on the pane's own badge row, so no height is lost.
                         z: 1
-                        x: 14
+                        x: mainStage.splitFiles ? mainStage.focusedHalf.x + 14 : 14
                         y: 14
                         height: 42
                         visible: window.pathBarShown
-                        width: parent.width - 28 - (window.activeView === "files" && !window.splitView && window.activePane
-                            ? window.activePane.badgesWidth + 8 : 0)
+                        width: (mainStage.splitFiles ? mainStage.focusedHalf.width : parent.width) - 28
+                            - (window.activeView === "files" && window.activePane ? window.activePane.badgesWidth + 8 : 0)
 
                         LoafJoinedRect {
                             id: pathBar
@@ -4066,6 +4065,8 @@ ApplicationWindow {
                                     readonly property bool folded: breadcrumbs.tight && index > 0 && index < breadcrumbs.currentCrumb - 1
                                     readonly property bool foldMark: folded && index === 1
                                     visible: !folded || foldMark
+                                    // A list keeps a hidden item's room unless told otherwise.
+                                    width: visible ? implicitWidth : -breadcrumbs.spacing
 
                                     Item {
                                         id: chip
@@ -4284,6 +4285,141 @@ ApplicationWindow {
                         }
                     }
 
+                    Item {
+                        id: otherBar
+                        z: 1
+                        visible: mainStage.splitFiles && window.pathBarShown
+                        x: mainStage.otherHalf.x + 14
+                        y: 14
+                        height: 42
+                        width: mainStage.otherHalf.width - 28
+                            - (mainStage.otherPane ? mainStage.otherPane.badgesWidth + 8 : 0)
+                        opacity: 0.55
+                        clip: true
+
+                        readonly property var eng: mainStage.otherPane ? mainStage.otherPane.engine : null
+                        readonly property var crumbs: eng ? JSON.parse(eng.breadcrumbs_json || "[]").filter(function(c) { return !c.is_forward; }) : []
+                        readonly property bool tight: {
+                            var w = 0;
+                            for (var i = 0; i < crumbs.length; ++i)
+                                w += crumbMetrics.advanceWidth(crumbs[i].name) + 30 + (crumbs[i].is_root_place ? 21 : 0);
+                            return w > width;
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: window.setActivePane(mainStage.otherPane)
+                        }
+
+                        Text {
+                            visible: theme.pathBarMode === "text"
+                            anchors.fill: parent
+                            anchors.leftMargin: 14
+                            text: otherBar.eng ? otherBar.eng.current_path : ""
+                            color: theme.textMain
+                            font.pixelSize: theme.fs(13)
+                            font.family: theme.monoFont
+                            elide: Text.ElideMiddle
+                            verticalAlignment: Text.AlignVCenter
+                        }
+
+                        Row {
+                            visible: theme.pathBarMode !== "text"
+                            // A path too long for its half keeps the current folder in view.
+                            x: Math.min(12, otherBar.width - implicitWidth)
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 2
+                            Repeater {
+                                model: otherBar.crumbs
+                                Rectangle {
+                                    id: otherCrumb
+                                    required property var modelData
+                                    required property int index
+                                    readonly property bool last: index === otherBar.crumbs.length - 1
+                                    readonly property bool folded: otherBar.tight && index > 0 && index < otherBar.crumbs.length - 2
+                                    visible: !folded || index === 1
+                                    height: 36
+                                    width: otherRow.implicitWidth + 28
+                                    radius: last ? theme.pillRadius(width, height) : theme.scaledRadius(10)
+                                    color: otherDrop.containsDrag ? theme.primaryContainer : theme.backdropSurface(theme.surfaceContainerHigh)
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: modelData.name
+                                    Row {
+                                        id: otherRow
+                                        anchors.centerIn: parent
+                                        spacing: 6
+                                        LoafIcon {
+                                            visible: otherCrumb.modelData.is_root_place
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            name: otherCrumb.modelData.icon || "folder"
+                                            size: 15
+                                            color: theme.textMain
+                                        }
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: otherCrumb.folded ? "…" : otherCrumb.modelData.name
+                                            textFormat: Text.PlainText
+                                            color: theme.textMain
+                                            font.pixelSize: theme.fs(12)
+                                            font.bold: otherCrumb.last
+                                        }
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                                        onClicked: function(m) {
+                                            var path = otherCrumb.modelData.path;
+                                            if (m.button === Qt.MiddleButton) {
+                                                window.openBackgroundTab(path);
+                                                return;
+                                            }
+                                            var pt = mapToItem(window.contentItem, m.x, m.y);
+                                            var last = otherCrumb.last;
+                                            var pane = mainStage.otherPane;
+                                            window.setActivePane(pane);
+                                            if (m.button === Qt.RightButton)
+                                                window.openLazy(crumbMenuLoader, "showFor", [path, pt.x, pt.y]);
+                                            else if (!last)
+                                                pane.engine.set_path(path);
+                                        }
+                                    }
+                                    DropArea {
+                                        id: otherDrop
+                                        anchors.fill: parent
+                                        keys: ["text/uri-list"]
+                                        onDropped: function(drop) {
+                                            var dest = otherCrumb.modelData.path;
+                                            var paths = window.urlsToPaths(drop.urls).filter(function(p) { return p !== dest; });
+                                            if (dest.indexOf("/") !== 0 || paths.length === 0)
+                                                return;
+                                            var asCopy = (drop.source === dragProxy) ? dragManager.asCopy : (drop.proposedAction === Qt.CopyAction);
+                                            drop.accept(asCopy ? Qt.CopyAction : Qt.MoveAction);
+                                            if (dragManager.isRmb) {
+                                                var pt = mapToItem(window.contentItem, drop.x, drop.y);
+                                                window.showRmbDropMenu(pt.x, pt.y, paths, dest);
+                                            } else {
+                                                window.handleDrop(paths, dest, asCopy);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // One sheet in split view: a thin line parts the halves.
+                    Rectangle {
+                        z: 1
+                        visible: mainStage.splitFiles
+                        x: Math.round(paneRow.leftWidth + paneRow.gap / 2)
+                        y: 14
+                        width: 1
+                        height: parent.height - 28
+                        color: theme.outlineAlpha(theme.outlineVariant)
+                    }
+
                     Rectangle {
                         id: sheet
                         anchors.fill: parent
@@ -4304,15 +4440,12 @@ ApplicationWindow {
                         anchors.fill: parent
                         anchors.rightMargin: window.splitView ? 8 : 0
                         anchors.bottomMargin: window.splitView ? 8 : 0
-                        anchors.topMargin: window.splitView && window.pathBarShown ? 58 : 0
                         visible: window.activeView === "files"
                         readonly property real gap: 14
                         // Set while closing onto the right pane: pane0 is drawn on the right.
                         property bool mirrored: false
                         // Set while the left pane is the one sliding in.
                         property bool openingLeft: false
-                        // Once the kept pane has all but filled the row, its highlight fades.
-                        onSplitChanged: if (!window.splitView && split < 0.04 && keptGlow.opacity === 1) keptGlowFade.start()
                         // Where the panes meet (left share of the row) and how far down the toolbar sits.
                         property real ratio: 0.5
                         property real toolPosition: 0.5
@@ -4333,14 +4466,13 @@ ApplicationWindow {
                             width: paneRow.leftWidth
                             height: parent.height
                             visible: width > 2
-                            opacity: paneRow.openingLeft ? Math.min(1, paneRow.split * 1.6) : 1
+                            opacity: (paneRow.openingLeft ? Math.min(1, paneRow.split * 1.6) : 1)
+                                * (window.splitView && window.activePane !== pane0 ? 0.8 : 1)
                             radius: theme.radiusXl
                             color: "transparent"
                             clip: true
-                            border.width: window.keyboardNavActive || (window.splitView && window.activePane === pane0) ? 2 : (window.splitView ? 1 : 0)
-                            border.color: (window.splitView && window.activePane === pane0) ? theme.primary : (window.keyboardNavActive ? theme.primary : theme.outlineAlpha(theme.outlineVariant))
-                            Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
-                            Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+                            border.width: window.keyboardNavActive && (!window.splitView || window.activePane === pane0) ? 2 : 0
+                            border.color: theme.primary
 
                             FilePane {
                                 id: pane0
@@ -4351,26 +4483,6 @@ ApplicationWindow {
                                 onActivated: window.setActivePane(pane0)
                             }
 
-                            // Focus highlight that rides along while the kept pane expands.
-                            Rectangle {
-                                id: keptGlow
-                                anchors.fill: parent
-                                radius: parent.radius
-                                color: "transparent"
-                                border.width: 2
-                                border.color: theme.primary
-                                opacity: 0
-                                visible: opacity > 0
-                                NumberAnimation {
-                                    id: keptGlowFade
-                                    target: keptGlow
-                                    property: "opacity"
-                                    to: 0
-                                    duration: theme.motionEffects
-                                    easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: theme.curveEffects
-                                }
-                            }
                         }
 
                         Rectangle {
@@ -4379,14 +4491,13 @@ ApplicationWindow {
                             width: paneRow.rightWidth
                             height: parent.height
                             visible: width > 2
-                            opacity: paneRow.openingLeft ? 1 : Math.min(1, paneRow.split * 1.6)
+                            opacity: (paneRow.openingLeft ? 1 : Math.min(1, paneRow.split * 1.6))
+                                * (window.splitView && window.activePane === pane0 ? 0.8 : 1)
                             radius: theme.radiusXl
                             color: "transparent"
                             clip: true
-                            border.width: (window.splitView && pane1Loader.item && window.activePane === pane1Loader.item) ? 2 : (window.splitView ? 1 : 0)
-                            border.color: (window.splitView && pane1Loader.item && window.activePane === pane1Loader.item) ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
-                            Behavior on border.color { enabled: theme.animate && keptGlow.opacity === 0; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
-                            Behavior on border.width { enabled: theme.animate && keptGlow.opacity === 0; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+                            border.width: window.keyboardNavActive && window.splitView && window.activePane !== pane0 ? 2 : 0
+                            border.color: theme.primary
 
                             Loader {
                                 id: pane1Loader
