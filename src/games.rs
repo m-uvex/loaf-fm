@@ -406,7 +406,24 @@ struct SteamInstall {
 }
 
 static STEAM_INDEX: OnceLock<Mutex<Option<HashMap<String, SteamInstall>>>> = OnceLock::new();
-type HeroicIndex = HashMap<String, (String, String)>;
+#[derive(Clone, Debug, Default)]
+struct HeroicInstall {
+    title: String,
+    app_name: String,
+    runner: String,
+}
+
+impl HeroicInstall {
+    fn launch_action(&self) -> Option<LaunchAction> {
+        (!self.app_name.is_empty()).then(|| LaunchAction {
+            kind: "heroic".into(),
+            target: format!("heroic://launch/{}/{}", self.runner, self.app_name),
+            label: "Play".into(),
+        })
+    }
+}
+
+type HeroicIndex = HashMap<String, HeroicInstall>;
 static HEROIC_INDEX: OnceLock<Mutex<Option<HeroicIndex>>> = OnceLock::new();
 
 fn steam_index() -> HashMap<String, SteamInstall> {
@@ -420,7 +437,7 @@ fn steam_index() -> HashMap<String, SteamInstall> {
     built
 }
 
-fn heroic_index() -> HashMap<String, (String, String)> {
+fn heroic_index() -> HeroicIndex {
     let m = HEROIC_INDEX.get_or_init(|| Mutex::new(None));
     let mut g = m.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(v) = g.as_ref() {
@@ -529,67 +546,121 @@ fn build_steam_index() -> HashMap<String, SteamInstall> {
     out
 }
 
-fn build_heroic_index() -> HashMap<String, (String, String)> {
-    let mut out = HashMap::new();
+fn build_heroic_index() -> HeroicIndex {
+    let mut out = HeroicIndex::new();
     let home = util::home();
-    let roots = [
+    for root in [
         home.join(".config/heroic"),
         home.join(".var/app/com.heroicgameslauncher.hgl/config/heroic"),
-    ];
-    for root in roots {
-        let store_dir = root.join("store_cache");
-        let Ok(rd) = fs::read_dir(&store_dir) else {
-            continue;
-        };
-        for e in rd.flatten() {
-            let p = e.path();
-            if p.extension().and_then(|x| x.to_str()) != Some("json") {
-                continue;
-            }
-            let Ok(s) = fs::read_to_string(&p) else {
-                continue;
-            };
-            let Ok(v) = serde_json::from_str::<serde_json::Value>(&s) else {
-                continue;
-            };
-            let Some(arr) = v
-                .as_array()
-                .or_else(|| v.get("library").and_then(|x| x.as_array()))
-            else {
-                continue;
-            };
-            for g in arr {
-                let title = g
-                    .get("title")
-                    .and_then(|x| x.as_str())
-                    .unwrap_or("")
-                    .to_string();
-                let app_name = g
-                    .get("app_name")
-                    .or_else(|| g.get("appName"))
-                    .and_then(|x| x.as_str())
-                    .unwrap_or("")
-                    .to_string();
-                let install_path = g
-                    .get("install")
-                    .and_then(|i| i.get("install_path").or_else(|| i.get("installPath")))
-                    .and_then(|x| x.as_str())
-                    .unwrap_or("")
-                    .to_string();
-                if title.is_empty() || install_path.is_empty() {
-                    continue;
-                }
-                let pb = PathBuf::from(&install_path);
-                let key = pb
-                    .canonicalize()
-                    .unwrap_or(pb)
-                    .to_string_lossy()
-                    .to_string();
-                out.insert(key, (title, app_name));
-            }
-        }
+    ] {
+        read_heroic_installs(&root, &mut out);
     }
     out
+}
+
+fn read_json(path: &Path) -> Option<serde_json::Value> {
+    serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
+}
+
+fn json_str<'a>(v: &'a serde_json::Value, keys: &[&str]) -> &'a str {
+    keys.iter()
+        .find_map(|k| v.get(k).and_then(|x| x.as_str()))
+        .unwrap_or("")
+}
+
+fn is_dlc(v: &serde_json::Value) -> bool {
+    v.get("is_dlc").and_then(|x| x.as_bool()).unwrap_or(false)
+}
+
+fn add_heroic_install(
+    out: &mut HeroicIndex,
+    install_path: &str,
+    title: &str,
+    app_name: &str,
+    runner: &str,
+) {
+    if install_path.is_empty() {
+        return;
+    }
+    let pb = PathBuf::from(install_path);
+    let title = match title {
+        "" => pb.file_name().and_then(|n| n.to_str()).unwrap_or(""),
+        t => t,
+    }
+    .to_string();
+    let key = pb
+        .canonicalize()
+        .unwrap_or(pb)
+        .to_string_lossy()
+        .to_string();
+    out.insert(
+        key,
+        HeroicInstall {
+            title,
+            app_name: app_name.to_string(),
+            runner: runner.to_string(),
+        },
+    );
+}
+
+/// Each store's installed list says what is on disk. The library caches can
+/// lag behind it, so they only supply titles.
+fn read_heroic_installs(root: &Path, out: &mut HeroicIndex) {
+    let mut titles = HashMap::new();
+    for (file, runner) in [
+        ("legendary_library.json", "legendary"),
+        ("gog_library.json", "gog"),
+        ("nile_library.json", "nile"),
+    ] {
+        let Some(v) = read_json(&root.join("store_cache").join(file)) else {
+            continue;
+        };
+        let Some(games) = ["library", "games"]
+            .iter()
+            .find_map(|k| v.get(k).and_then(|x| x.as_array()))
+        else {
+            continue;
+        };
+        for g in games {
+            let app_name = json_str(g, &["app_name", "appName"]);
+            let title = json_str(g, &["title"]);
+            titles.insert((runner, app_name.to_string()), title.to_string());
+        }
+    }
+
+    // Epic's list is an object keyed by app name.
+    let epic = read_json(&root.join("legendaryConfig/legendary/installed.json"));
+    for (app_name, g) in epic
+        .as_ref()
+        .and_then(|v| v.as_object())
+        .into_iter()
+        .flatten()
+    {
+        if !is_dlc(g) {
+            let path = json_str(g, &["install_path"]);
+            add_heroic_install(out, path, json_str(g, &["title"]), app_name, "legendary");
+        }
+    }
+
+    for (file, runner, app_key, path_key) in [
+        ("gog_store/installed.json", "gog", "appName", "install_path"),
+        ("nile_config/nile/installed.json", "nile", "id", "path"),
+    ] {
+        let Some(v) = read_json(&root.join(file)) else {
+            continue;
+        };
+        let Some(games) = v.get("installed").unwrap_or(&v).as_array() else {
+            continue;
+        };
+        for g in games.iter().filter(|g| !is_dlc(g)) {
+            let app_name = json_str(g, &[app_key]);
+            let title = titles
+                .get(&(runner, app_name.to_string()))
+                .map(String::as_str)
+                .unwrap_or("");
+            add_heroic_install(out, json_str(g, &[path_key]), title, app_name, runner);
+        }
+    }
 }
 
 fn find_steam_install(path: &Path) -> Option<SteamInstall> {
@@ -606,7 +677,7 @@ fn find_steam_install(path: &Path) -> Option<SteamInstall> {
     idx.get(&key2).cloned()
 }
 
-fn find_heroic_install(path: &Path) -> Option<(String, String)> {
+fn find_heroic_install(path: &Path) -> Option<HeroicInstall> {
     let canon = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     let key = canon.to_string_lossy().to_string();
     let key2 = path.to_string_lossy().to_string();
@@ -646,14 +717,8 @@ fn detect_launch(path: &Path, is_dir: bool) -> Option<LaunchAction> {
             label: "Play".into(),
         });
     }
-    if let Some((_title, app_name)) = find_heroic_install(path) {
-        if !app_name.is_empty() {
-            return Some(LaunchAction {
-                kind: "heroic".into(),
-                target: format!("heroic://launch/{}", app_name),
-                label: "Play".into(),
-            });
-        }
+    if let Some(action) = find_heroic_install(path).and_then(|h| h.launch_action()) {
+        return Some(action);
     }
     let (best, plat, _) = find_executables_in(path, 3, true).into_iter().next()?;
     let kind = if plat == "desktop" {
@@ -687,11 +752,11 @@ fn sgdb_query_name(
     is_dir: bool,
     base_name: &str,
     steam: Option<&SteamInstall>,
-    heroic: Option<&(String, String)>,
+    heroic: Option<&HeroicInstall>,
 ) -> String {
     let raw = steam
         .map(|s| s.name.as_str())
-        .or_else(|| heroic.map(|h| h.0.as_str()));
+        .or_else(|| heroic.map(|h| h.title.as_str()));
     match raw {
         Some(name) => clean_name(name),
         None if is_dir => clean_name(base_name),
@@ -923,7 +988,7 @@ fn enrich_disc(path: &Path, is_dir: bool, base_name: &str) -> (String, String, S
     let mut display = steam
         .as_ref()
         .map(|s| s.name.clone())
-        .or_else(|| heroic.as_ref().map(|h| h.0.clone()))
+        .or_else(|| heroic.as_ref().map(|h| h.title.clone()))
         .unwrap_or_else(|| base_name.to_string());
     let mut cover = String::new();
 
@@ -1318,14 +1383,8 @@ pub fn game_info(dir: &Path) -> GameInfo {
             target: format!("steam://rungameid/{}", inst.appid),
             label: "Play".into(),
         })
-    } else if let Some((_title, app_name)) = find_heroic_install(dir) {
-        (!app_name.is_empty()).then(|| LaunchAction {
-            kind: "heroic".into(),
-            target: format!("heroic://launch/{}", app_name),
-            label: "Play".into(),
-        })
     } else {
-        None
+        find_heroic_install(dir).and_then(|h| h.launch_action())
     };
     if let Some(l) = install_launch.as_ref() {
         execs.push(GameExec {
@@ -1706,7 +1765,7 @@ pub fn record_launch(kind: &str, target: &str) {
             let app = target.rsplit('/').next().unwrap_or("");
             heroic_index()
                 .into_iter()
-                .find(|(_, v)| v.1 == app)
+                .find(|(_, v)| v.app_name == app)
                 .map(|(k, _)| PathBuf::from(k))
         }
         _ => Path::new(target)
@@ -1742,8 +1801,8 @@ fn recent_game_paths(limit: usize) -> Vec<(String, u64)> {
         }
     }
     let heroic_lp = heroic_last_played();
-    for (path, (_title, app)) in heroic_index() {
-        if let Some(ts) = heroic_lp.get(&app) {
+    for (path, inst) in heroic_index() {
+        if let Some(ts) = heroic_lp.get(&inst.app_name) {
             bump(path, *ts);
         }
     }
@@ -1795,6 +1854,57 @@ pub fn recent_games_json(limit: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn heroic_games_launch_through_their_store() {
+        let base = std::env::temp_dir().join(format!("loaf-heroic-{}", std::process::id()));
+        let write = |file: &str, body: &str| {
+            let p = base.join(file);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, body).unwrap();
+        };
+        write(
+            "legendaryConfig/legendary/installed.json",
+            r#"{"Quail":{"title":"Epic Game","install_path":"/g/epic","is_dlc":false},
+                "Addon":{"title":"Addon","install_path":"/g/epic","is_dlc":true}}"#,
+        );
+        write(
+            "store_cache/gog_library.json",
+            r#"{"games":[{"app_name":"1207","title":"Gog Game","install":{}},
+                {"app_name":"9","title":"Removed","install":{"install_path":"/g/removed"}}]}"#,
+        );
+        write(
+            "gog_store/installed.json",
+            r#"{"installed":[{"appName":"1207","install_path":"/g/gog"},
+                {"appName":"1208","install_path":"/g/gog","is_dlc":true}]}"#,
+        );
+        write(
+            "nile_config/nile/installed.json",
+            r#"[{"id":"amzn","path":"/g/Amazon Game"}]"#,
+        );
+
+        let mut idx = HeroicIndex::new();
+        read_heroic_installs(&base, &mut idx);
+        let _ = fs::remove_dir_all(&base);
+
+        let found = |p: &str| {
+            let h = &idx[p];
+            (h.title.clone(), h.launch_action().unwrap().target)
+        };
+        assert_eq!(idx.len(), 3);
+        assert_eq!(
+            found("/g/epic"),
+            ("Epic Game".into(), "heroic://launch/legendary/Quail".into())
+        );
+        assert_eq!(
+            found("/g/gog"),
+            ("Gog Game".into(), "heroic://launch/gog/1207".into())
+        );
+        assert_eq!(
+            found("/g/Amazon Game"),
+            ("Amazon Game".into(), "heroic://launch/nile/amzn".into())
+        );
+    }
 
     #[test]
     fn key_answers() {
@@ -1898,7 +2008,11 @@ mod tests {
         assert_eq!(rom_q, "Super Mario World");
         assert_eq!(sgdb_cache_key(&rom_q, None), "name:super mario world");
 
-        let heroic = ("Cyberpunk 2077".to_string(), "cyberpunk".to_string());
+        let heroic = HeroicInstall {
+            title: "Cyberpunk 2077".to_string(),
+            app_name: "cyberpunk".to_string(),
+            runner: "gog".to_string(),
+        };
         let heroic_q = sgdb_query_name(true, "Cyberpunk2077", None, Some(&heroic));
         assert_eq!(heroic_q, "Cyberpunk 2077");
         assert_eq!(sgdb_cache_key(&heroic_q, None), "name:cyberpunk 2077");
