@@ -50,7 +50,7 @@ Item {
 
     // The pill drives the size, so it is known synchronously -- no popup
     // open/measure/reposition round trip, which keeps the first frame exact.
-    readonly property real padX: theme.fs(11)
+    readonly property real padX: theme.fs(13)
     readonly property real padY: theme.fs(6)
     readonly property real maxTipWidth: (typeof window !== "undefined" && window && window.width > 0)
         ? Math.min(theme.fs(320), window.width - 32) : 320
@@ -127,8 +127,10 @@ Item {
     Rectangle {
         id: pill
         anchors.fill: parent
-        radius: theme.scaledRadius(12)
-        color: theme.inverseSurface
+        radius: theme.pillRadius(width, height)
+        color: theme.surfaceContainerHighest
+        border.width: 1
+        border.color: theme.outlineAlpha(theme.outlineVariant)
 
         Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
     }
@@ -138,7 +140,7 @@ Item {
         anchors.centerIn: parent
         width: Math.min(label.implicitWidth, tip.width - 2 * tip.padX)
         text: tip.tipText
-        color: theme.inverseSurfaceFg
+        color: theme.textMain
         font.family: theme.fontFamily
         font.weight: theme.fw(false)
         font.pixelSize: theme.fs(12)

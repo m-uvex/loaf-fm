@@ -144,6 +144,20 @@ ColumnLayout {
                     font.pixelSize: theme.fs(13)
                     wrapMode: Text.Wrap
                 }
+                LoafSelect {
+                    visible: theme.accentName === "wallpaper" && theme.availableWallpaperPaletteSources.length > 0
+                    Layout.preferredWidth: 260
+                    Layout.maximumWidth: parent.width
+                    Layout.topMargin: 6
+                    accessibleName: qsTr("Wallpaper theme source")
+                    options: [
+                        { value: "auto", label: qsTr("Automatic source") }
+                    ].concat(theme.availableWallpaperPaletteSources.map(function (s) {
+                        return { value: s.id, label: s.label };
+                    }))
+                    value: theme.wallpaperPaletteSource
+                    onSelected: function (v) { theme.wallpaperPaletteSource = v; }
+                }
                 Flow {
                     Layout.fillWidth: true
                     Layout.topMargin: 10

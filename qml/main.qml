@@ -1016,6 +1016,8 @@ ApplicationWindow {
     function openItem(pane, item) {
         if (!item || !item.path)
             return;
+        if (!item.is_dir)
+            core.set_setting("statsFilesOpened", String(Number(core.get_setting("statsFilesOpened") || "0") + 1));
         if (item.is_dir) {
             var openMode = theme.openFolderMode || "current";
             if (openMode === "tab") {
@@ -2122,6 +2124,8 @@ ApplicationWindow {
     }
 
     Component.onCompleted: {
+        if (!core.get_setting("statsFirstRun"))
+            core.set_setting("statsFirstRun", String(Date.now()));
         viewPrefs.load();
         Qt.callLater(core.resume_jobs);
         refreshCutSet();
@@ -2759,15 +2763,15 @@ ApplicationWindow {
             Layout.topMargin: 14
             Layout.leftMargin: 20
             Layout.rightMargin: 20
-            columnSpacing: 2
+            columnSpacing: 8
             rows: 1
 
             LoafJoinedRect {
                 Layout.row: 0
                 Layout.column: 0
                 id: adminBadge
-                leftEnd: x < 1
-                rightEnd: x + width > topBar.width - 1
+                leftEnd: true
+                rightEnd: true
                 visible: nativeBridge.isAdmin
                 Layout.preferredWidth: adminRow.implicitWidth + 24
                 Layout.preferredHeight: 42
@@ -2784,8 +2788,8 @@ ApplicationWindow {
                 model: window.topBarLayout.pills
                 delegate: LoafJoinedRect {
                     id: pill
-                    leftEnd: x < 1
-                    rightEnd: x + width > topBar.width - 1
+                    leftEnd: true
+                    rightEnd: true
                     required property var modelData
                     readonly property bool canBack: engine.can_go_back || window.isAuxView || window.searchActive
                     readonly property bool canForward: engine.can_go_forward && !window.isAuxView
@@ -3330,17 +3334,19 @@ ApplicationWindow {
                 }
 
                 footer: Item {
-                    width: 40
-                    height: 34
-                    LoafJoinedRect {
+                    width: 46
+                    height: 40
+                    Rectangle {
                         anchors.right: parent.right
                         width: 40
                         height: 40
-                        rightEnd: true
+                        radius: theme.pillRadius(width, height)
                         color: theme.surfaceContainerHigh
                     }
                     TopIconButton {
                         anchors.right: parent.right
+                        anchors.rightMargin: 2
+                        anchors.verticalCenter: parent.verticalCenter
                         iconName: "plus"
                         accessibleName: qsTr("New tab")
                         onClicked: window.newTab((engine.location_kind === "dir" || engine.location_kind === "mtp") ? engine.current_path : "")
@@ -3352,8 +3358,8 @@ ApplicationWindow {
             // this folder or the whole home folder in the background.
             LoafJoinedRect {
                 id: searchBar
-                leftEnd: x < 1
-                rightEnd: x + width > topBar.width - 1
+                leftEnd: true
+                rightEnd: true
                 visible: window.searchBarShown
                 Layout.row: 0
                 Layout.column: window.topBarLayout.columns.search
@@ -3555,8 +3561,8 @@ ApplicationWindow {
             }
             LoafJoinedRect {
                 id: viewBtnGroup
-                leftEnd: x < 1
-                rightEnd: x + width > topBar.width - 1
+                leftEnd: true
+                rightEnd: true
                 visible: window.activeView === "files"
                 Layout.row: 0
                 Layout.column: window.topBarLayout.columns.view
@@ -3597,8 +3603,8 @@ ApplicationWindow {
             }
             LoafJoinedRect {
                 id: notificationsChip
-                leftEnd: x < 1
-                rightEnd: x + width > topBar.width - 1
+                leftEnd: true
+                rightEnd: true
                 visible: theme.notificationsButton === "always"
                     || (theme.notificationsButton !== "off" && notificationLog.count > 0)
                 Layout.row: 0
@@ -3643,8 +3649,8 @@ ApplicationWindow {
             }
             LoafJoinedRect {
                 id: mainEmptyTrashChip
-                leftEnd: x < 1
-                rightEnd: x + width > topBar.width - 1
+                leftEnd: true
+                rightEnd: true
                 Layout.row: 0
                 Layout.column: 99
                 visible: window.activeView === "files" && engine.location_kind === "trash" && engine.item_count > 0

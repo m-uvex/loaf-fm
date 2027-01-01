@@ -150,7 +150,7 @@ ColumnLayout {
             builtinNames: root.builtinPaletteNames
         }
 
-        SettingDivider { visible: root.matchPalette && (wallpaperSourceRow.visible || customAccentRow.visible) }
+        SettingDivider { visible: customAccentRow.visible }
 
         SettingRow {
             id: customAccentRow
@@ -198,28 +198,6 @@ ColumnLayout {
             }
         }
 
-        SettingRow {
-            id: wallpaperSourceRow
-            visible: root.matchPalette && theme.accentName === "wallpaper"
-                && theme.availableWallpaperPaletteSources.length > 0
-            icon: "image"
-            title: qsTr("Wallpaper theme source")
-            subtitle: qsTr("Where the wallpaper colors are read from")
-
-            LoafSelect {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact)
-                    ? 180
-                    : 260
-                accessibleName: qsTr("Wallpaper theme source")
-                options: [
-                    { value: "auto", label: qsTr("Automatic") }
-                ].concat(theme.availableWallpaperPaletteSources.map(function (s) {
-                    return { value: s.id, label: s.label };
-                }))
-                value: theme.wallpaperPaletteSource
-                onSelected: function (v) { theme.wallpaperPaletteSource = v; }
-            }
-        }
     }
 
     // Surfaces: window translucency and outlines
