@@ -1129,6 +1129,8 @@ struct Outcome {
     requeue: Option<UndoEntry>,
     /// The operation was reset: nothing it did is left.
     is_reset: bool,
+    /// Suppresses toast, undo history, and `operation_finished` (e.g. no-op move).
+    silent: bool,
 }
 
 impl Outcome {
@@ -1142,6 +1144,7 @@ impl Outcome {
             is_redo: false,
             requeue: None,
             is_reset: false,
+            silent: false,
         }
     }
     fn err(message: impl Into<String>) -> Self {
@@ -2020,6 +2023,9 @@ impl qobject::LoafCore {
     ) {
         self.as_mut().rust_mut().ops.retain(|o| o.id != id);
         self.as_mut().publish_ops();
+        if outcome.silent {
+            return;
+        }
         if let Some(entry) = outcome.undo.clone() {
             if outcome.is_undo {
                 self.as_mut().rust_mut().redo_stack.push(entry);
@@ -5122,21 +5128,26 @@ impl qobject::LoafCore {
         {
             return self.transfer(paths_json, dest, mode, &q("rename"));
         }
-        let sources = parse_paths(paths_json);
-        let dest_path = PathBuf::from(&target);
+        let dest_path = lexically_normalize(Path::new(&target));
+        let mode_str = mode.to_string();
+        let sources =
+            filter_local_move_sources(parse_paths(paths_json), &dest_path, &mode_str, false);
         if sources.is_empty() || !dest_path.is_dir() {
             return;
         }
-        let paths_str = paths_json.to_string();
-        let mode_str = mode.to_string();
         let thread = self.qt_thread();
         std::thread::spawn(move || {
+            let sources = filter_local_move_sources(sources, &dest_path, &mode_str, true);
+            if sources.is_empty() {
+                return;
+            }
+            let effective_paths = encode_path_list(&sources);
             let conflicts = compute_conflicts(&sources, &dest_path);
             let conflicts_json = serde_json::to_string(&conflicts).unwrap_or_else(|_| "[]".into());
             let _ = thread.queue(move |mut core| {
                 if conflicts.is_empty() {
                     core.as_mut().transfer_inner(
-                        &q(&paths_str),
+                        &q(&effective_paths),
                         &q(&target),
                         &q(&mode_str),
                         &q("rename"),
@@ -5146,7 +5157,7 @@ impl qobject::LoafCore {
                 } else {
                     core.as_mut().conflicts_found(
                         q(&conflicts_json),
-                        q(&paths_str),
+                        q(&effective_paths),
                         q(&target),
                         q(&mode_str),
                         from_cut,
@@ -5221,9 +5232,9 @@ impl qobject::LoafCore {
             });
             return;
         }
-        let sources = parse_paths(paths_json);
-        let dest = PathBuf::from(dest.to_string());
+        let dest = lexically_normalize(Path::new(&target));
         let mode = mode.to_string();
+        let sources = filter_local_move_sources(parse_paths(paths_json), &dest, &mode, false);
         let res = resolution.to_string();
         if sources.is_empty() || !dest.is_dir() {
             return;
@@ -7673,11 +7684,92 @@ fn filter_mtp_move_sources(locations: Vec<String>, dest: &str, mode: &str) -> Ve
         .collect()
 }
 
+fn lexically_normalize(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for comp in path.components() {
+        match comp {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                if matches!(
+                    out.components().next_back(),
+                    Some(std::path::Component::Normal(_))
+                ) {
+                    out.pop();
+                } else if !out.has_root() {
+                    out.push(comp);
+                }
+            }
+            _ => out.push(comp),
+        }
+    }
+    out
+}
+
+fn is_lexically_same_destination(raw_src: &Path, raw_dest_dir: &Path) -> bool {
+    let src = lexically_normalize(raw_src);
+    let dst = lexically_normalize(raw_dest_dir);
+    let Some(name) = src.file_name() else {
+        return false;
+    };
+    src == dst.join(name)
+}
+
+fn is_same_local_destination(raw_src: &Path, raw_dest_dir: &Path) -> bool {
+    if is_lexically_same_destination(raw_src, raw_dest_dir) {
+        return true;
+    }
+    let src = lexically_normalize(raw_src);
+    if src.file_name().is_none() {
+        return false;
+    }
+    let Some(src_parent) = src.parent() else {
+        return false;
+    };
+    let Ok(canon_parent) = std::fs::canonicalize(src_parent) else {
+        return false;
+    };
+    let Ok(canon_dest) = std::fs::canonicalize(raw_dest_dir) else {
+        return false;
+    };
+    canon_parent == canon_dest
+}
+
+fn filter_local_move_sources(
+    sources: Vec<PathBuf>,
+    dest: &Path,
+    mode: &str,
+    canonical: bool,
+) -> Vec<PathBuf> {
+    if mode != "move" {
+        return sources;
+    }
+    sources
+        .into_iter()
+        .filter(|src| {
+            if canonical {
+                !is_same_local_destination(src, dest)
+            } else {
+                !is_lexically_same_destination(src, dest)
+            }
+        })
+        .collect()
+}
+
+fn encode_path_list(paths: &[PathBuf]) -> String {
+    let raw: Vec<String> = paths
+        .iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect();
+    serde_json::to_string(&raw).unwrap_or_else(|_| "[]".into())
+}
+
 fn compute_conflicts(sources: &[PathBuf], dest: &Path) -> Vec<serde_json::Value> {
+    let dest = lexically_normalize(dest);
     let mut out = Vec::new();
-    for src in sources {
-        if src.parent() == Some(dest) {
-            continue; // same folder: becomes a duplicate, not a conflict
+    for raw_src in sources {
+        let src = lexically_normalize(raw_src);
+        if is_same_local_destination(&src, &dest) {
+            continue; // same folder: becomes a duplicate on copy or a no-op on move, not a conflict
         }
         let Some(name) = src.file_name() else {
             continue;
@@ -7690,7 +7782,7 @@ fn compute_conflicts(sources: &[PathBuf], dest: &Path) -> Vec<serde_json::Value>
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
             Err(e) => (None, Some(e.to_string())),
         };
-        let smeta = std::fs::symlink_metadata(src).ok();
+        let smeta = std::fs::symlink_metadata(&src).ok();
         let mtime = |m: &std::fs::Metadata| std::os::unix::fs::MetadataExt::mtime(m);
         out.push(serde_json::json!({
             "name": name.to_string_lossy(),
@@ -7771,6 +7863,14 @@ fn run_transfer(
     resolutions: Option<&std::collections::HashMap<PathBuf, String>>,
     reviewed_json: Option<&str>,
 ) -> Outcome {
+    let dest = lexically_normalize(&dest);
+    let sources = filter_local_move_sources(sources, &dest, mode, true);
+    if mode == "move" && sources.is_empty() {
+        return Outcome {
+            silent: true,
+            ..Outcome::ok(String::new())
+        };
+    }
     let mut approved = reviewed_json.map(parse_approved_versions);
     let (bytes, _) = if mode == "link" {
         (0, 0)
@@ -7785,16 +7885,17 @@ fn run_transfer(
     let mut planned: Vec<transfer::Item> = Vec::new();
     // Names promised to earlier items: not on disk yet, but not free.
     let mut promised: std::collections::HashSet<PathBuf> = Default::default();
-    for src in &sources {
+    for raw_src in &sources {
         if op.cancelled() {
             break;
         }
-        let name = file_name(src);
-        let same_dir = src.parent() == Some(dest.as_path());
+        let src = lexically_normalize(raw_src);
+        let name = file_name(&src);
+        let same_dir = is_same_local_destination(&src, &dest);
         if mode == "move" && same_dir {
             continue;
         }
-        if fsops::is_inside(&dest, src) && mode != "link" {
+        if fsops::is_inside(&dest, &src) && mode != "link" {
             errors.push(Message::key(MessageKey::OutcomeInsideItself).text(name.clone()));
             continue;
         }
@@ -7814,7 +7915,7 @@ fn run_transfer(
         };
         let twice = promised.contains(&plain);
         let item_res = resolutions
-            .and_then(|map| map.get(src))
+            .and_then(|map| map.get(raw_src).or_else(|| map.get(&src)))
             .map(String::as_str)
             .unwrap_or(res);
         let (target, overwrite) = if twice || same_dir || (exists && item_res == "rename") {
@@ -7846,13 +7947,13 @@ fn run_transfer(
         };
         if mode != "link" {
             promised.insert(target.clone());
-            planned.push(transfer::Item::new(src.clone(), target, overwrite));
+            planned.push(transfer::Item::new(src, target, overwrite));
             continue;
         }
         let result = if overwrite {
-            fsops::replace_with_link(src, &target).map(Some)
+            fsops::replace_with_link(&src, &target).map(Some)
         } else {
-            std::os::unix::fs::symlink(src, &target).map(|()| None)
+            std::os::unix::fs::symlink(&src, &target).map(|()| None)
         };
         match result {
             Ok(old) => {
@@ -7864,7 +7965,7 @@ fn run_transfer(
                     });
                 }
                 if undoable_pair(mode, overwrite) {
-                    pairs.push((src.clone(), target));
+                    pairs.push((src, target));
                 }
             }
             Err(e) => errors.push(
@@ -7988,6 +8089,9 @@ fn transfer_outcome(
         .map(|p| p.to_string_lossy().into_owned())
         .collect();
     o.result = serde_json::json!({"created": created, "mode": mode, "sources": src_list});
+    if mode == "move" && n == 0 && skipped == 0 && o.ok && !op.cancelled() {
+        o.silent = true;
+    }
     o
 }
 
@@ -9293,6 +9397,84 @@ mod tests {
             filter_mtp_move_sources(vec![same_file.url()], &dl.url(), "copy"),
             vec![same_file.url()]
         );
+    }
+
+    #[test]
+    fn same_directory_local_move_is_noop_while_copy_duplicates() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
+        let base =
+            std::env::temp_dir().join(format!("loaf-same-dir-{}-{unique}", std::process::id()));
+        let real = base.join("real");
+        let other = base.join("other");
+        let linked = base.join("linked");
+        std::fs::create_dir_all(real.join("folder")).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        std::os::unix::fs::symlink(&real, &linked).unwrap();
+        let doc = real.join("doc.txt");
+        let nested = real.join("folder/inside.txt");
+        let extra = other.join("extra.txt");
+        let clash = other.join("doc.txt");
+        std::fs::write(&doc, b"keep").unwrap();
+        std::fs::write(&nested, b"nested").unwrap();
+        std::fs::write(&extra, b"move-me").unwrap();
+        std::fs::write(&clash, b"other").unwrap();
+
+        let folder_trailing = PathBuf::from(format!("{}/folder/", real.display()));
+        let real_trailing = PathBuf::from(format!("{}/", real.display()));
+
+        // Lexical checks handle trailing slashes and dot-segments.
+        assert!(is_lexically_same_destination(&doc, &real));
+        assert!(is_lexically_same_destination(
+            &folder_trailing,
+            &real_trailing
+        ));
+        assert!(is_lexically_same_destination(&doc, &real.join("folder/..")));
+        assert!(!is_lexically_same_destination(&doc, &linked));
+
+        // Canonical checks also catch symlinked directory aliases without false positives.
+        assert!(is_same_local_destination(&doc, &linked));
+        assert!(is_same_local_destination(&folder_trailing, &linked));
+        assert!(!is_same_local_destination(&extra, &real));
+        assert!(!is_same_local_destination(&nested, &real));
+
+        // Conflict checks ignore same-directory items (including symlinked dest)
+        // while still flagging real collisions from another folder.
+        assert!(
+            compute_conflicts(&[doc.clone(), folder_trailing.clone()], &real_trailing).is_empty()
+        );
+        assert!(compute_conflicts(std::slice::from_ref(&doc), &linked).is_empty());
+        let real_conflicts = compute_conflicts(std::slice::from_ref(&clash), &real);
+        assert_eq!(real_conflicts.len(), 1);
+        assert_eq!(real_conflicts[0]["name"], "doc.txt");
+
+        // Move filtering skips same-directory items (including symlinks) and keeps external items.
+        assert!(filter_local_move_sources(
+            vec![doc.clone(), folder_trailing],
+            &real,
+            "move",
+            false
+        )
+        .is_empty());
+        assert!(filter_local_move_sources(vec![doc.clone()], &linked, "move", true).is_empty());
+        assert_eq!(
+            filter_local_move_sources(vec![doc.clone(), extra.clone()], &linked, "move", true),
+            vec![extra.clone()]
+        );
+
+        // Copy in the same directory or symlink alias stays intact so unique_name duplicates it.
+        assert_eq!(
+            filter_local_move_sources(vec![doc.clone()], &real, "copy", true),
+            vec![doc.clone()]
+        );
+        assert_eq!(
+            filter_local_move_sources(vec![doc.clone()], &linked, "copy", true),
+            vec![doc]
+        );
+
+        std::fs::remove_dir_all(&base).unwrap();
     }
 }
 
