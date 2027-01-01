@@ -2,6 +2,7 @@ pub mod accounts;
 pub mod adb;
 pub mod apps;
 pub mod archive;
+pub mod binary;
 pub mod btrfs;
 pub mod cache;
 pub mod complete;
