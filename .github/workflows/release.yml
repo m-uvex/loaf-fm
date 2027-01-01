@@ -192,12 +192,21 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ steps.version.outputs.tag }}
         run: |
+          # The container runs as root while actions/checkout leaves the
+          # workspace owned by the runner user, so gh's git discovery needs
+          # this repository explicitly marked safe.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           cd packaging/dist
-          gh release upload "$TAG_NAME" loaf-*-x86_64.pkg.tar.zst
-          gh release download "$TAG_NAME" --pattern SHA256SUMS || true
-          [ -f SHA256SUMS ] || touch SHA256SUMS
-          sha256sum loaf-*-x86_64.pkg.tar.zst >> SHA256SUMS
-          gh release upload --clobber "$TAG_NAME" SHA256SUMS
+          PKG_FILE=$(ls -1 loaf-*-x86_64.pkg.tar.zst | head -n1)
+          gh release upload --clobber "$TAG_NAME" "$PKG_FILE"
+
+          CHECKSUM_DIR=$(mktemp -d)
+          gh release download "$TAG_NAME" --pattern SHA256SUMS --dir "$CHECKSUM_DIR"
+          grep -vF "  $PKG_FILE" "$CHECKSUM_DIR/SHA256SUMS" \
+            > "$CHECKSUM_DIR/SHA256SUMS.new" || true
+          mv "$CHECKSUM_DIR/SHA256SUMS.new" "$CHECKSUM_DIR/SHA256SUMS"
+          sha256sum "$PKG_FILE" >> "$CHECKSUM_DIR/SHA256SUMS"
+          gh release upload --clobber "$TAG_NAME" "$CHECKSUM_DIR/SHA256SUMS"
 
   build-arm64-packages:
     name: Build Linux ARM64 Release Packages
