@@ -9,8 +9,11 @@
 #include "m3shapes/shapes.h"
 
 #include <fcntl.h>
+#include <chrono>
 #include <cmath>
+#include <future>
 #include <memory>
+#include <mutex>
 #include <string_view>
 #include <unistd.h>
 #include <qqml.h>
@@ -31,6 +34,7 @@
 #include <QDBusInterface>
 #include <QDBusReply>
 #include <QDBusMessage>
+#include <QDBusMetaType>
 #include <QDBusVariant>
 #include <QDBusPendingReply>
 #include <QDBusPendingCallWatcher>
@@ -75,6 +79,7 @@
 #include <QKeyEvent>
 #include <QDateTime>
 #include <QStyleHints>
+#include <QThread>
 #include <QTimer>
 #include <QTranslator>
 #include <QStandardPaths>
@@ -84,6 +89,35 @@
 #include <QAbstractItemModel>
 #include <algorithm>
 #include <optional>
+
+namespace loaf {
+
+struct SecretPayload {
+    QDBusObjectPath session;
+    QByteArray parameters;
+    QByteArray value;
+    QString contentType;
+};
+
+QDBusArgument &operator<<(QDBusArgument &argument, const SecretPayload &secret)
+{
+    argument.beginStructure();
+    argument << secret.session << secret.parameters << secret.value << secret.contentType;
+    argument.endStructure();
+    return argument;
+}
+
+const QDBusArgument &operator>>(const QDBusArgument &argument, SecretPayload &secret)
+{
+    argument.beginStructure();
+    argument >> secret.session >> secret.parameters >> secret.value >> secret.contentType;
+    argument.endStructure();
+    return argument;
+}
+
+} // namespace loaf
+
+Q_DECLARE_METATYPE(loaf::SecretPayload)
 
 namespace loaf {
 
@@ -2491,6 +2525,465 @@ rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argum
     } else {
         const QJsonObject err{{QStringLiteral("error"), Mtp::tr("Unknown action: %1").arg(actionStr)}};
         return toRust(QString::fromUtf8(QJsonDocument(err).toJson(QJsonDocument::Compact)));
+    }
+}
+
+namespace {
+
+using SecretAttributes = QMap<QString, QString>;
+using SecretObjectPathList = QList<QDBusObjectPath>;
+using SecretMap = QMap<QDBusObjectPath, SecretPayload>;
+
+constexpr int kSecretTimeoutMs = 4000;
+constexpr int kSecretPromptTimeoutMs = 60000;
+
+QString secretServiceName()
+{
+    return QStringLiteral("org.freedesktop.secrets");
+}
+
+QString secretServicePath()
+{
+    return QStringLiteral("/org/freedesktop/secrets");
+}
+
+QString secretDefaultCollectionPath()
+{
+    return QStringLiteral("/org/freedesktop/secrets/aliases/default");
+}
+
+void registerSecretMetaTypes()
+{
+    static std::once_flag once;
+    std::call_once(once, []() {
+        qDBusRegisterMetaType<SecretAttributes>();
+        qDBusRegisterMetaType<SecretObjectPathList>();
+        qDBusRegisterMetaType<SecretPayload>();
+        qDBusRegisterMetaType<SecretMap>();
+    });
+}
+
+SecretAttributes buildSecretAttributeMap(const rust::Vec<rust::String> &pairs)
+{
+    SecretAttributes map;
+    for (size_t i = 0; i + 1 < pairs.size(); i += 2) {
+        const QString key = QString::fromUtf8(pairs[i].data(), static_cast<qsizetype>(pairs[i].size()));
+        const QString val = QString::fromUtf8(pairs[i + 1].data(), static_cast<qsizetype>(pairs[i + 1].size()));
+        map.insert(key, val);
+    }
+    return map;
+}
+
+QString secretDemarshalObjectPath(const QVariant &value)
+{
+    if (!value.isValid())
+        return {};
+    if (value.userType() == qMetaTypeId<QDBusArgument>()) {
+        QDBusObjectPath path;
+        value.value<QDBusArgument>() >> path;
+        return path.path();
+    }
+    if (value.canConvert<QDBusObjectPath>())
+        return value.value<QDBusObjectPath>().path();
+    return value.toString();
+}
+
+SecretObjectPathList secretDemarshalObjectPathList(const QVariant &value)
+{
+    SecretObjectPathList out;
+    if (!value.isValid())
+        return out;
+    if (value.userType() == qMetaTypeId<QDBusArgument>()) {
+        const QDBusArgument arg = value.value<QDBusArgument>();
+        arg.beginArray();
+        while (!arg.atEnd()) {
+            QDBusObjectPath path;
+            arg >> path;
+            out.append(path);
+        }
+        arg.endArray();
+        return out;
+    }
+    return value.value<SecretObjectPathList>();
+}
+
+void closeSecretSessionNoBlock(const QString &sessionPath)
+{
+    if (sessionPath.isEmpty() || sessionPath == QLatin1String("/"))
+        return;
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return;
+    bus.send(QDBusMessage::createMethodCall(
+        secretServiceName(), sessionPath,
+        QStringLiteral("org.freedesktop.Secret.Session"), QStringLiteral("Close")));
+}
+
+class ScopedSecretSession
+{
+public:
+    explicit ScopedSecretSession(QString path) : m_path(std::move(path)) {}
+    ~ScopedSecretSession() { closeSecretSessionNoBlock(m_path); }
+    ScopedSecretSession(const ScopedSecretSession &) = delete;
+    ScopedSecretSession &operator=(const ScopedSecretSession &) = delete;
+    const QString &path() const { return m_path; }
+
+private:
+    QString m_path;
+};
+
+QDBusMessage makeSecretOpenSessionMsg()
+{
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        secretServiceName(), secretServicePath(),
+        QStringLiteral("org.freedesktop.Secret.Service"), QStringLiteral("OpenSession"));
+    msg << QStringLiteral("plain") << QVariant::fromValue(QDBusVariant(QString()));
+    return msg;
+}
+
+QDBusMessage makeSecretSearchItemsMsg(const SecretAttributes &attrs)
+{
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        secretServiceName(), secretServicePath(),
+        QStringLiteral("org.freedesktop.Secret.Service"), QStringLiteral("SearchItems"));
+    msg << QVariant::fromValue(attrs);
+    return msg;
+}
+
+QDBusMessage makeSecretUnlockMsg(const SecretObjectPathList &objects)
+{
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        secretServiceName(), secretServicePath(),
+        QStringLiteral("org.freedesktop.Secret.Service"), QStringLiteral("Unlock"));
+    msg << QVariant::fromValue(objects);
+    return msg;
+}
+
+QDBusMessage makeSecretGetSecretsMsg(const SecretObjectPathList &items, const QString &sessionPath)
+{
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        secretServiceName(), secretServicePath(),
+        QStringLiteral("org.freedesktop.Secret.Service"), QStringLiteral("GetSecrets"));
+    msg << QVariant::fromValue(items) << QVariant::fromValue(QDBusObjectPath(sessionPath));
+    return msg;
+}
+
+struct SecretPromptOutcome {
+    bool completed = false;
+    bool dismissed = true;
+    QVariant result;
+};
+
+SecretPromptOutcome runSecretPromptSync(const QString &promptPath)
+{
+    SecretPromptOutcome outcome;
+    QCoreApplication *app = QCoreApplication::instance();
+    if (!app || promptPath.isEmpty() || promptPath == QLatin1String("/"))
+        return outcome;
+
+    auto startOnMain = [promptPath](QObject *parent, std::function<void(SecretPromptOutcome)> finish) {
+        auto done = std::make_shared<bool>(false);
+        auto *watcher = new SecretPromptWatcher(parent);
+        auto *timer = new QTimer(parent);
+        timer->setSingleShot(true);
+        auto complete = [done, watcher, timer, finish = std::move(finish)](SecretPromptOutcome res) mutable {
+            if (*done)
+                return;
+            *done = true;
+            timer->stop();
+            timer->deleteLater();
+            watcher->cancel();
+            watcher->deleteLater();
+            if (finish)
+                finish(std::move(res));
+        };
+        QObject::connect(timer, &QTimer::timeout, timer, [complete]() mutable {
+            complete(SecretPromptOutcome{});
+        });
+        timer->start(kSecretPromptTimeoutMs);
+        if (!watcher->start(promptPath, [complete](bool dismissed, const QDBusVariant &res) mutable {
+                SecretPromptOutcome out;
+                out.completed = true;
+                out.dismissed = dismissed;
+                out.result = res.variant();
+                complete(std::move(out));
+            })) {
+            complete(SecretPromptOutcome{});
+        }
+    };
+
+    if (QThread::currentThread() == app->thread()) {
+        QEventLoop loop;
+        bool finished = false;
+        startOnMain(app, [&outcome, &loop, &finished](SecretPromptOutcome res) {
+            outcome = std::move(res);
+            finished = true;
+            loop.quit();
+        });
+        if (!finished)
+            loop.exec();
+        return outcome;
+    }
+
+    auto promise = std::make_shared<std::promise<SecretPromptOutcome>>();
+    auto future = promise->get_future();
+    QPointer<QCoreApplication> guard(app);
+    QMetaObject::invokeMethod(
+        app,
+        [guard, startOnMain, promise]() mutable {
+            if (!guard) {
+                promise->set_value(SecretPromptOutcome{});
+                return;
+            }
+            startOnMain(guard.data(), [promise](SecretPromptOutcome res) {
+                promise->set_value(std::move(res));
+            });
+        },
+        Qt::QueuedConnection);
+    if (future.wait_for(std::chrono::milliseconds(kSecretPromptTimeoutMs + 1000)) == std::future_status::ready)
+        return future.get();
+    return outcome;
+}
+
+QString extractFirstSecretValue(const QDBusMessage &reply)
+{
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty())
+        return {};
+    const QVariant first = reply.arguments().constFirst();
+    if (first.userType() != qMetaTypeId<QDBusArgument>())
+        return {};
+    const QDBusArgument arg = first.value<QDBusArgument>();
+    QByteArray value;
+    arg.beginMap();
+    while (!arg.atEnd()) {
+        arg.beginMapEntry();
+        QDBusObjectPath itemPath;
+        SecretPayload payload;
+        arg >> itemPath >> payload;
+        arg.endMapEntry();
+        if (value.isEmpty() && !payload.value.isEmpty())
+            value = payload.value;
+    }
+    arg.endMap();
+    while (value.endsWith('\n') || value.endsWith('\r'))
+        value.chop(1);
+    return QString::fromUtf8(value);
+}
+
+} // namespace
+
+SecretPromptWatcher::SecretPromptWatcher(QObject *parent)
+    : QObject(parent)
+{
+}
+
+SecretPromptWatcher::~SecretPromptWatcher()
+{
+    cancel();
+}
+
+bool SecretPromptWatcher::start(const QString &promptPath, CompletedFn onCompleted)
+{
+    cancel();
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected() || promptPath.isEmpty() || promptPath == QLatin1String("/"))
+        return false;
+
+    m_promptPath = promptPath;
+    m_onCompleted = std::move(onCompleted);
+    if (!bus.connect(secretServiceName(), m_promptPath,
+                     QStringLiteral("org.freedesktop.Secret.Prompt"), QStringLiteral("Completed"),
+                     this, SLOT(onPromptCompleted(bool, QDBusVariant)))) {
+        m_promptPath.clear();
+        m_onCompleted = {};
+        return false;
+    }
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        secretServiceName(), m_promptPath,
+        QStringLiteral("org.freedesktop.Secret.Prompt"), QStringLiteral("Prompt"));
+    msg << QString();
+    if (!bus.send(msg)) {
+        cancel();
+        return false;
+    }
+    return true;
+}
+
+void SecretPromptWatcher::cancel()
+{
+    if (!m_promptPath.isEmpty()) {
+        QDBusConnection::sessionBus().disconnect(
+            secretServiceName(), m_promptPath,
+            QStringLiteral("org.freedesktop.Secret.Prompt"), QStringLiteral("Completed"),
+            this, SLOT(onPromptCompleted(bool, QDBusVariant)));
+        m_promptPath.clear();
+    }
+    m_onCompleted = {};
+}
+
+void SecretPromptWatcher::onPromptCompleted(bool dismissed, const QDBusVariant &result)
+{
+    CompletedFn cb = std::move(m_onCompleted);
+    cancel();
+    if (cb)
+        cb(dismissed, result);
+}
+
+rust::String secret_lookup(const rust::Vec<rust::String> &attrs)
+{
+    if (!QCoreApplication::instance())
+        return rust::String();
+    registerSecretMetaTypes();
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return rust::String();
+
+    const QDBusMessage sessionReply = bus.call(makeSecretOpenSessionMsg(), QDBus::Block, kSecretTimeoutMs);
+    if (sessionReply.type() != QDBusMessage::ReplyMessage || sessionReply.arguments().size() < 2)
+        return rust::String();
+    const QString sessionPath = secretDemarshalObjectPath(sessionReply.arguments().at(1));
+    if (sessionPath.isEmpty() || sessionPath == QLatin1String("/"))
+        return rust::String();
+    ScopedSecretSession session(sessionPath);
+
+    const QDBusMessage searchReply =
+        bus.call(makeSecretSearchItemsMsg(buildSecretAttributeMap(attrs)), QDBus::Block, kSecretTimeoutMs);
+    if (searchReply.type() != QDBusMessage::ReplyMessage || searchReply.arguments().size() < 2)
+        return rust::String();
+
+    const SecretObjectPathList unlocked = secretDemarshalObjectPathList(searchReply.arguments().at(0));
+    const SecretObjectPathList locked = secretDemarshalObjectPathList(searchReply.arguments().at(1));
+
+    QDBusObjectPath targetItem;
+    if (!unlocked.isEmpty()) {
+        targetItem = unlocked.constFirst();
+    } else if (!locked.isEmpty()) {
+        const QDBusMessage unlockReply =
+            bus.call(makeSecretUnlockMsg({locked.constFirst()}), QDBus::Block, kSecretTimeoutMs);
+        if (unlockReply.type() != QDBusMessage::ReplyMessage || unlockReply.arguments().size() < 2)
+            return rust::String();
+        SecretObjectPathList nowUnlocked = secretDemarshalObjectPathList(unlockReply.arguments().at(0));
+        if (nowUnlocked.isEmpty()) {
+            const QString promptPath = secretDemarshalObjectPath(unlockReply.arguments().at(1));
+            const SecretPromptOutcome prompted = runSecretPromptSync(promptPath);
+            if (!prompted.completed || prompted.dismissed)
+                return rust::String();
+            nowUnlocked = secretDemarshalObjectPathList(prompted.result);
+        }
+        if (nowUnlocked.isEmpty())
+            return rust::String();
+        targetItem = nowUnlocked.constFirst();
+    } else {
+        return rust::String();
+    }
+
+    const QDBusMessage secretReply =
+        bus.call(makeSecretGetSecretsMsg({targetItem}, session.path()), QDBus::Block, kSecretTimeoutMs);
+    return toRust(extractFirstSecretValue(secretReply));
+}
+
+bool secret_store(rust::Str label, const rust::Vec<rust::String> &attrs, rust::Str secret)
+{
+    if (!QCoreApplication::instance() || secret.empty())
+        return false;
+    registerSecretMetaTypes();
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return false;
+
+    const QDBusMessage sessionReply = bus.call(makeSecretOpenSessionMsg(), QDBus::Block, kSecretTimeoutMs);
+    if (sessionReply.type() != QDBusMessage::ReplyMessage || sessionReply.arguments().size() < 2)
+        return false;
+    const QString sessionPath = secretDemarshalObjectPath(sessionReply.arguments().at(1));
+    if (sessionPath.isEmpty() || sessionPath == QLatin1String("/"))
+        return false;
+    ScopedSecretSession session(sessionPath);
+
+    const QDBusMessage unlockReply = bus.call(
+        makeSecretUnlockMsg({QDBusObjectPath(secretDefaultCollectionPath())}),
+        QDBus::Block, kSecretTimeoutMs);
+    if (unlockReply.type() == QDBusMessage::ReplyMessage && unlockReply.arguments().size() >= 2) {
+        const SecretObjectPathList nowUnlocked = secretDemarshalObjectPathList(unlockReply.arguments().at(0));
+        const QString promptPath = secretDemarshalObjectPath(unlockReply.arguments().at(1));
+        if (nowUnlocked.isEmpty() && !promptPath.isEmpty() && promptPath != QLatin1String("/")) {
+            const SecretPromptOutcome prompted = runSecretPromptSync(promptPath);
+            if (!prompted.completed || prompted.dismissed)
+                return false;
+        }
+    }
+
+    QVariantMap props;
+    props.insert(QStringLiteral("org.freedesktop.Secret.Item.Label"), toQString(label));
+    props.insert(QStringLiteral("org.freedesktop.Secret.Item.Attributes"),
+                 QVariant::fromValue(buildSecretAttributeMap(attrs)));
+
+    SecretPayload payload;
+    payload.session = QDBusObjectPath(session.path());
+    payload.value = QByteArray(secret.data(), static_cast<qsizetype>(secret.size()));
+    payload.contentType = QStringLiteral("text/plain");
+
+    QDBusMessage createMsg = QDBusMessage::createMethodCall(
+        secretServiceName(), secretDefaultCollectionPath(),
+        QStringLiteral("org.freedesktop.Secret.Collection"), QStringLiteral("CreateItem"));
+    createMsg << props << QVariant::fromValue(payload) << true;
+    const QDBusMessage createReply = bus.call(createMsg, QDBus::Block, kSecretTimeoutMs);
+    if (createReply.type() != QDBusMessage::ReplyMessage || createReply.arguments().isEmpty())
+        return false;
+
+    const QString createdPath = secretDemarshalObjectPath(createReply.arguments().constFirst());
+    if (!createdPath.isEmpty() && createdPath != QLatin1String("/"))
+        return true;
+    if (createReply.arguments().size() >= 2) {
+        const QString promptPath = secretDemarshalObjectPath(createReply.arguments().at(1));
+        const SecretPromptOutcome prompted = runSecretPromptSync(promptPath);
+        if (prompted.completed && !prompted.dismissed) {
+            const QString promptedPath = secretDemarshalObjectPath(prompted.result);
+            return !promptedPath.isEmpty() && promptedPath != QLatin1String("/");
+        }
+    }
+    return false;
+}
+
+void secret_clear(const rust::Vec<rust::String> &attrs)
+{
+    if (!QCoreApplication::instance())
+        return;
+    registerSecretMetaTypes();
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return;
+
+    const QDBusMessage searchReply =
+        bus.call(makeSecretSearchItemsMsg(buildSecretAttributeMap(attrs)), QDBus::Block, kSecretTimeoutMs);
+    if (searchReply.type() != QDBusMessage::ReplyMessage || searchReply.arguments().size() < 2)
+        return;
+
+    SecretObjectPathList items = secretDemarshalObjectPathList(searchReply.arguments().at(0));
+    const SecretObjectPathList locked = secretDemarshalObjectPathList(searchReply.arguments().at(1));
+    if (!locked.isEmpty()) {
+        const QDBusMessage unlockReply = bus.call(makeSecretUnlockMsg(locked), QDBus::Block, kSecretTimeoutMs);
+        if (unlockReply.type() == QDBusMessage::ReplyMessage && !unlockReply.arguments().isEmpty()) {
+            items.append(secretDemarshalObjectPathList(unlockReply.arguments().at(0)));
+            if (items.isEmpty() && unlockReply.arguments().size() >= 2) {
+                const QString promptPath = secretDemarshalObjectPath(unlockReply.arguments().at(1));
+                const SecretPromptOutcome prompted = runSecretPromptSync(promptPath);
+                if (prompted.completed && !prompted.dismissed)
+                    items.append(secretDemarshalObjectPathList(prompted.result));
+            }
+        }
+    }
+    for (const QDBusObjectPath &item : std::as_const(items)) {
+        if (item.path().isEmpty() || item.path() == QLatin1String("/"))
+            continue;
+        const QDBusMessage delMsg = QDBusMessage::createMethodCall(
+            secretServiceName(), item.path(),
+            QStringLiteral("org.freedesktop.Secret.Item"), QStringLiteral("Delete"));
+        const QDBusMessage delReply = bus.call(delMsg, QDBus::Block, kSecretTimeoutMs);
+        if (delReply.type() == QDBusMessage::ReplyMessage && !delReply.arguments().isEmpty()) {
+            const QString promptPath = secretDemarshalObjectPath(delReply.arguments().constFirst());
+            if (!promptPath.isEmpty() && promptPath != QLatin1String("/"))
+                runSecretPromptSync(promptPath);
+        }
     }
 }
 

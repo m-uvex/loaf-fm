@@ -57,6 +57,9 @@ pub mod ffi {
         fn list_kmtp_devices_json() -> String;
         fn list_mtp_directory(url: &str) -> String;
         fn mtp_operation_json(action: &str, url: &str, argument: &str) -> String;
+        fn secret_lookup(attrs: &Vec<String>) -> String;
+        fn secret_store(label: &str, attrs: &Vec<String>, secret: &str) -> bool;
+        fn secret_clear(attrs: &Vec<String>);
         fn verify_m3shapes() -> bool;
 
         /// Tells the share tray the active links changed. Any thread.
@@ -116,6 +119,21 @@ pub fn mtp_operation_json(action: &str, url: &str, argument: &str) -> String {
         return crate::adb::operation_json(action, url, argument);
     }
     ffi::mtp_operation_json(action, url, argument)
+}
+
+pub fn secret_lookup(attrs: &[String]) -> String {
+    let owned: Vec<String> = attrs.to_vec();
+    ffi::secret_lookup(&owned)
+}
+
+pub fn secret_store(label: &str, attrs: &[String], secret: &str) -> bool {
+    let owned: Vec<String> = attrs.to_vec();
+    ffi::secret_store(label, &owned, secret)
+}
+
+pub fn secret_clear(attrs: &[String]) {
+    let owned: Vec<String> = attrs.to_vec();
+    ffi::secret_clear(&owned);
 }
 
 pub fn mime_type(path: &std::path::Path, sniff: bool) -> String {

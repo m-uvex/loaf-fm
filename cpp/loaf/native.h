@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QDBusAbstractAdaptor>
+#include <QDBusVariant>
 #include <QFont>
 #include <QObject>
 #include <QColor>
@@ -17,6 +18,7 @@
 #include <QMimeDatabase>
 #include <QMimeType>
 
+#include <functional>
 #include <memory>
 class QQmlApplicationEngine;
 class QQuickWindow;
@@ -262,6 +264,32 @@ rust::String list_mtp_directory(rust::Str url);
 // Performs an MTP operation (stat, mkdir, rename, delete, download, upload).
 // Returns JSON object: { "ok": true, ... } or { "error": "..." }
 rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argument);
+
+// Secret Service (org.freedesktop.secrets) keyring helpers over session D-Bus.
+// `attrs` is a flat list of key/value pairs: [k0, v0, k1, v1, ...].
+rust::String secret_lookup(const rust::Vec<rust::String> &attrs);
+bool secret_store(rust::Str label, const rust::Vec<rust::String> &attrs, rust::Str secret);
+void secret_clear(const rust::Vec<rust::String> &attrs);
+
+class SecretPromptWatcher : public QObject
+{
+    Q_OBJECT
+public:
+    using CompletedFn = std::function<void(bool dismissed, const QDBusVariant &result)>;
+
+    explicit SecretPromptWatcher(QObject *parent = nullptr);
+    ~SecretPromptWatcher() override;
+
+    bool start(const QString &promptPath, CompletedFn onCompleted);
+    void cancel();
+
+private Q_SLOTS:
+    void onPromptCompleted(bool dismissed, const QDBusVariant &result);
+
+private:
+    QString m_promptPath;
+    CompletedFn m_onCompleted;
+};
 
 class MtpTransferReceiver : public QObject
 {

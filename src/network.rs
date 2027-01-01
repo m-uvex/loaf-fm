@@ -217,10 +217,6 @@ pub fn set_remember(id: &str, remember: bool) {
 
 pub(crate) const GVFS_SCHEMA: &str = "org.gnome.keyring.NetworkPassword";
 
-fn secret_tool() -> Option<PathBuf> {
-    util::which("secret-tool")
-}
-
 pub fn split_server(value: &str) -> (&str, Option<u16>) {
     let value = value.trim();
     if let Some(rest) = value.strip_prefix('[') {
@@ -302,49 +298,23 @@ pub fn saved_password(profile: &NetworkProfile) -> String {
     if profile.username.trim().is_empty() {
         return String::new();
     }
-    let Some(tool) = secret_tool() else {
-        return String::new();
-    };
-    let mut cmd = Command::new(tool);
-    cmd.arg("lookup");
-    cmd.args(keyring_attributes(profile));
-    let (ok, out, _) = util::run_capture(cmd, None);
-    if ok {
-        out.trim_end_matches('\n').to_string()
-    } else {
-        String::new()
-    }
+    crate::native::secret_lookup(&keyring_attributes(profile))
 }
 
 pub fn store_password(profile: &NetworkProfile, password: &str) -> bool {
     if profile.username.trim().is_empty() || password.is_empty() {
         return false;
     }
-    let Some(tool) = secret_tool() else {
-        return false;
-    };
-    let mut clear = Command::new(&tool);
-    clear.arg("clear");
-    clear.args(keyring_attributes(profile));
-    let _ = util::run_capture(clear, None);
     let label = format!(
         "Loaf: {} share {}",
         profile.protocol.display_name(),
         profile.label()
     );
-    let mut cmd = Command::new(tool);
-    cmd.args(["store", "--label", &label, "--collection", "default"]);
-    cmd.args(keyring_attributes(profile));
-    let (ok, _, _) = util::run_capture(cmd, Some(password.as_bytes()));
-    ok
+    crate::native::secret_store(&label, &keyring_attributes(profile), password)
 }
 
 pub fn clear_password(profile: &NetworkProfile) {
-    let Some(tool) = secret_tool() else { return };
-    let mut cmd = Command::new(tool);
-    cmd.arg("clear");
-    cmd.args(keyring_attributes(profile));
-    let _ = util::run_capture(cmd, None);
+    crate::native::secret_clear(&keyring_attributes(profile));
 }
 
 fn runtime_dir() -> PathBuf {
@@ -1213,5 +1183,22 @@ mod tests {
         assert_eq!(entry.server, "nas.local");
         assert_eq!(entry.share, "My Share");
         assert_eq!(entry.user, "alice b");
+    }
+
+    #[test]
+    fn secret_service_helpers_fail_gracefully_without_daemon() {
+        let probe = NetworkProfile {
+            id: "probe".into(),
+            protocol: Protocol::Smb,
+            name: "Probe".into(),
+            server: "loaf-nonexistent-test-host.invalid".into(),
+            share: "none".into(),
+            username: "loaf-test-nobody".into(),
+            ..NetworkProfile::default()
+        };
+        assert!(!store_password(&probe, ""));
+        assert!(!store_password(&probe, "unused"));
+        assert!(saved_password(&probe).is_empty());
+        clear_password(&probe);
     }
 }

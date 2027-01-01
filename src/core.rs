@@ -1831,16 +1831,17 @@ fn build_places(hostname: &str, device_type: &str) -> Vec<serde_json::Value> {
         .collect()
 }
 
-fn secret_tool() -> Option<PathBuf> {
-    util::which("secret-tool")
+fn secret_attributes(key: &str) -> Vec<String> {
+    vec![
+        "application".to_string(),
+        "loaf".to_string(),
+        "key".to_string(),
+        key.to_string(),
+    ]
 }
 
 fn secret_store(key: &str, label: &str, secret: &str) {
-    if let Some(tool) = secret_tool() {
-        let mut cmd = std::process::Command::new(tool);
-        cmd.args(["store", "--label", label, "application", "loaf", "key", key]);
-        let _ = util::run_capture(cmd, Some(secret.as_bytes()));
-    }
+    let _ = crate::native::secret_store(label, &secret_attributes(key), secret);
 }
 
 /// Private folder for files taken out of an archive to look at or open.
@@ -1861,17 +1862,7 @@ fn archive_temp_dir(file: &Path, purpose: &str) -> PathBuf {
 }
 
 fn secret_get(key: &str) -> String {
-    let Some(tool) = secret_tool() else {
-        return String::new();
-    };
-    let mut cmd = std::process::Command::new(tool);
-    cmd.args(["lookup", "application", "loaf", "key", key]);
-    let (ok, out, _) = util::run_capture(cmd, None);
-    if ok {
-        out.trim_end_matches('\n').to_string()
-    } else {
-        String::new()
-    }
+    crate::native::secret_lookup(&secret_attributes(key))
 }
 
 fn disk_usage_scan_id(generation: u64) -> i32 {
