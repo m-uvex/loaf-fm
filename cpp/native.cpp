@@ -66,6 +66,9 @@
 #include <QQuickItem>
 #include <QFont>
 #include <QFontDatabase>
+#include <QFontMetricsF>
+#include <QTextLayout>
+#include <QTextOption>
 #include <QWheelEvent>
 #include <QPointingDevice>
 #include <QInputDevice>
@@ -80,8 +83,113 @@
 #include <QEasingCurve>
 #include <QAbstractItemModel>
 #include <algorithm>
+#include <optional>
 
 namespace loaf {
+
+namespace {
+
+constexpr qsizetype kMaxElideExtensionLength = 16;
+
+qsizetype extensionStartIndex(QStringView name, bool isDir) noexcept
+{
+    if (isDir || name.isEmpty())
+        return -1;
+    const qsizetype slash = name.lastIndexOf(QLatin1Char('/'));
+    const qsizetype baseStart = slash + 1;
+    const qsizetype dot = name.lastIndexOf(QLatin1Char('.'));
+    if (dot <= baseStart || dot + 1 >= name.size())
+        return -1;
+
+    const QStringView extPart = name.sliced(dot + 1);
+    if (extPart.size() > kMaxElideExtensionLength)
+        return -1;
+    for (const QChar ch : extPart) {
+        if (ch.isSpace())
+            return -1;
+    }
+
+    // Preserve compound .tar.<ext> archive extensions when a non-empty stem precedes .tar.
+    if (dot - baseStart > 4
+        && name.sliced(dot - 4, 4).compare(QLatin1String(".tar"), Qt::CaseInsensitive) == 0) {
+        const qsizetype tarDot = dot - 4;
+        if (tarDot > baseStart && (name.size() - tarDot - 1) <= kMaxElideExtensionLength)
+            return tarDot;
+    }
+    return dot;
+}
+
+std::optional<qsizetype> overflowLastLineStart(const QString &text, const QFont &font, qreal maxWidth, int maxLines)
+{
+    QTextLayout layout(text, font);
+    QTextOption option;
+    option.setWrapMode(QTextOption::WrapAnywhere);
+    layout.setTextOption(option);
+    layout.beginLayout();
+
+    qsizetype lastLineStart = 0;
+    for (int i = 0; i < maxLines; ++i) {
+        QTextLine line = layout.createLine();
+        if (!line.isValid()) {
+            layout.endLayout();
+            return std::nullopt;
+        }
+        line.setLineWidth(maxWidth);
+        lastLineStart = line.textStart();
+    }
+    const bool overflows = layout.createLine().isValid();
+    layout.endLayout();
+    return overflows ? std::optional<qsizetype>(lastLineStart) : std::nullopt;
+}
+
+QString elideLineWithExtension(const QString &text, qsizetype extStart, const QFontMetricsF &fm,
+                               const QFont &font, qreal maxWidth)
+{
+    const QString ellipsis = QStringLiteral("\u2026");
+    auto fitsOne = [&](const QString &s) {
+        return !overflowLastLineStart(s, font, maxWidth, 1).has_value();
+    };
+    if (extStart < 0 || extStart >= text.size()) {
+        QString elided = fm.elidedText(text, Qt::ElideRight, maxWidth);
+        if (!fitsOne(elided))
+            elided = fm.elidedText(text, Qt::ElideRight, std::max<qreal>(0.0, maxWidth - 1.0));
+        return elided;
+    }
+
+    const QString stem = text.left(extStart);
+    const QString ext = text.sliced(extStart);
+    const qreal extWidth = fm.horizontalAdvance(ext);
+    const qreal ellipsisWidth = fm.horizontalAdvance(ellipsis);
+    if (extWidth + ellipsisWidth > maxWidth)
+        return fm.elidedText(text, Qt::ElideRight, maxWidth);
+
+    qreal budget = maxWidth - extWidth;
+    for (int attempt = 0; attempt < 6; ++attempt) {
+        QString elidedStem = fm.elidedText(stem, Qt::ElideRight, budget);
+        if (elidedStem == stem && !stem.isEmpty()) {
+            budget = std::max<qreal>(ellipsisWidth, fm.horizontalAdvance(stem) - 1.0);
+            elidedStem = fm.elidedText(stem, Qt::ElideRight, budget);
+            if (elidedStem == stem)
+                elidedStem = ellipsis;
+        }
+        if (elidedStem.isEmpty())
+            elidedStem = ellipsis;
+        QString candidate = elidedStem + ext;
+        if (fitsOne(candidate))
+            return candidate;
+        const qreal overflow = std::max<qreal>(1.0, fm.horizontalAdvance(candidate) - maxWidth);
+        budget = std::min(budget - overflow, fm.horizontalAdvance(elidedStem) - 0.5);
+        if (budget < ellipsisWidth)
+            break;
+    }
+
+    const QString minimal = ellipsis + ext;
+    if (fitsOne(minimal))
+        return minimal;
+    return fm.elidedText(text, Qt::ElideRight, maxWidth);
+}
+
+} // namespace
 
 static const char *kService = "io.github.m_uvex.Loaf";
 static const char *kPath = "/io/github/m_uvex/Loaf";
@@ -833,6 +941,32 @@ QString LoafNative::systemFontFamily() const
 QStringList LoafNative::systemFontFamilies() const
 {
     return QFontDatabase::families();
+}
+
+QString LoafNative::elideFileName(const QString &name, const QFont &font, qreal maxWidth,
+                                  int maxLines, bool isDir) const
+{
+    if (name.isEmpty() || maxWidth <= 0.0)
+        return name;
+
+    const int lines = std::max(1, maxLines);
+    const QFontMetricsF fm(font);
+    const qreal advance = fm.horizontalAdvance(name);
+    if (advance <= maxWidth - 4.0)
+        return name;
+
+    const std::optional<qsizetype> lastStart = overflowLastLineStart(name, font, maxWidth, lines);
+    if (!lastStart.has_value())
+        return name;
+
+    const qsizetype extStart = extensionStartIndex(name, isDir);
+    if (lines == 1)
+        return elideLineWithExtension(name, extStart, fm, font, maxWidth);
+
+    const QString prefix = name.left(*lastStart);
+    const QString remainder = name.sliced(*lastStart);
+    const qsizetype remExt = (extStart >= *lastStart) ? (extStart - *lastStart) : -1;
+    return prefix + QLatin1Char('\n') + elideLineWithExtension(remainder, remExt, fm, font, maxWidth);
 }
 
 QStringList LoafNative::monospaceFontFamilies() const

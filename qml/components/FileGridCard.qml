@@ -206,8 +206,10 @@ Item {
                 Text {
                     id: gridNameLabel
                     readonly property string shownName: theme.displayName((engineModel && engineModel.is_searching_everywhere) ? (card.itemDisplayName || card.itemName) : card.itemName, card.itemIsDir)
+                    readonly property string elidedName: nativeBridge.elideFileName(shownName, font, width, 2, card.itemIsDir || !theme.showExtensions)
                     // Qt does not break at "_" or ".", so zero-width spaces give it somewhere to.
-                    text: shownName.replace(/([_.])(?=.)/g, "$1\u200b")
+                    text: elidedName !== shownName ? elidedName : shownName.replace(/([_.])(?=.)/g, "$1\u200b")
+                    textFormat: Text.PlainText
                     color: card.isSelected ? theme.secondaryContainerFg : theme.textMain
                     font.pixelSize: theme.fs(11)
                     font.bold: card.itemIsDir || card.isSelected
@@ -223,7 +225,7 @@ Item {
                         anchors.fill: parent
                         acceptedButtons: Qt.NoButton
                         hoverEnabled: true
-                        onEntered: if (gridNameLabel.truncated && typeof tooltip !== "undefined") tooltip.show(gridNameLabel, gridNameLabel.shownName)
+                        onEntered: if ((gridNameLabel.truncated || gridNameLabel.elidedName !== gridNameLabel.shownName) && typeof tooltip !== "undefined") tooltip.show(gridNameLabel, gridNameLabel.shownName)
                         onExited: if (typeof tooltip !== "undefined") tooltip.hide(gridNameLabel)
                     }
                 }
