@@ -15,16 +15,50 @@ Item {
     // with the same button count line up row to row. The group still
     // shrinks if the row is too narrow.
     property real segmentWidth: 0
-    readonly property real naturalWidth: segmentWidth > 0
-        ? segmentWidth * Math.max(1, (options ? options.length : 1)) + 2 * Math.max(0, (options ? options.length : 1) - 1)
-        : -1
+
+    FontMetrics {
+        id: labelMetrics
+        font.pixelSize: theme.fs(12)
+        font.weight: Font.DemiBold
+        font.family: theme.fontFamily
+    }
+
+    // Natural width of the group. Used by Flow/Row (which size to
+    // implicitWidth) when no fixed segmentWidth is given, so labels aren't
+    // squeezed into a fixed 160px box. Every segment gets the same width as
+    // the track divides evenly, so measure the widest label.
+    readonly property real contentWidth: {
+        var opts = root.options || [];
+        var count = opts.length;
+        if (root.segmentWidth > 0) {
+            var n = Math.max(1, count);
+            return root.segmentWidth * n + 2 * Math.max(0, n - 1);
+        }
+        if (count === 0 || labelMetrics.font.pixelSize <= 0)
+            return 160;
+        var maxSeg = 48;
+        if (!root.iconOnly) {
+            var iconPad = root.hasIcons ? 20 : 0;
+            for (var i = 0; i < count; i++) {
+                var o = opts[i];
+                if (!o) continue;
+                var label = o.label ? String(o.label) : "";
+                var need = labelMetrics.advanceWidth(label) + 16 + iconPad;
+                if (need > maxSeg)
+                    maxSeg = need;
+            }
+        }
+        return Math.ceil(maxSeg) * count + 2 * Math.max(0, count - 1);
+    }
+
+    readonly property real naturalWidth: segmentWidth > 0 ? contentWidth : -1
 
     Layout.fillWidth: true
     Layout.maximumWidth: naturalWidth > 0 ? naturalWidth : Number.POSITIVE_INFINITY
     Layout.preferredWidth: naturalWidth > 0 ? naturalWidth : -1
     Layout.preferredHeight: 36
     implicitHeight: 36
-    implicitWidth: 160
+    implicitWidth: contentWidth
 
     property var options: []
     property var value
