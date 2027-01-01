@@ -144,6 +144,72 @@ After moving Steam/Heroic index warming off the UI thread and avoiding full inde
 
 ---
 
+## Benchmark Suite 4: Startup QML Compilation
+
+* **Date**: 2026-12-31
+* **Focus**: Why prebuilt packages launch slower than local builds, and the `.qmlc` rewrites seen during QML load.
+
+### Findings
+
+**Ahead-of-time units are rejected unless the Qt version matches exactly.**
+`cxx-qt-build` runs `qmlcachegen` at build time and links the compiled QML
+units into the binary. At startup Qt only accepts a unit whose recorded Qt
+version equals the running Qt *exactly* (`Unit::verifyHeader` in
+`qtdeclarative`). A package binary built against one Qt and run against a
+distro's Qt discards **all** of its units and falls back to compiling QML at
+runtime. On a fresh cache that writes the whole corpus (119 `.qmlc` files in
+the measurement below); every later launch still recompiles and rewrites 28
+startup documents until the package is rebuilt against the running Qt. This
+is the gap between the system install and the local build, and matches the
+earlier observation of ~28 `.qmlc` rewrites per launch. The Arch package is
+therefore now built inside an Arch container against Arch's own Qt; the
+AppImage bundles its Qt and is unaffected.
+
+### Measurements
+
+* **Environment**: Arch Linux, Linux 7.3.11-arch1-2, Intel Core i3-1115G4 (4 threads), 7.4 GiB RAM, Niri (Wayland), Qt 6.12.1, `powersave` governor.
+* **Fixture**: `~/loaf-bench/big` (12,020 entries).
+* **Method**: 9 cold-start samples per configuration in rotating, interleaved order on an active desktop session. The installed package is `/usr/bin/loaf` (`loaf 0.6.0-1`, built before this change and against an older Qt); the local build is the release binary of this branch linking the system's Qt 6.12.1.
+
+#### Cold start to rendered folder (`bench-open.sh`)
+
+| Configuration | AOT QML units | Samples (ms) | Median |
+| --- | --- | --- | ---: |
+| Installed 0.6.0 package (pre-fix) | rejected (recompiled) | 1506–2613 | **1541 ms** |
+| Local release build | accepted | 530–716 | **602 ms** |
+
+The installed package launches about 2.6x slower than the local build.
+
+#### QML disk cache (`XDG_CACHE_HOME` pointed at a fresh directory)
+
+| Binary | First launch `.qmlc` files written | Second launch rewritten |
+| --- | ---: | ---: |
+| Installed 0.6.0 package | 119 | 28 |
+| Local release build | 0 | 0 |
+
+This reproduces the mismatch mechanism directly: the packaged binary compiles the QML corpus on the first launch and still rewrites 28 cache files on every subsequent launch, while the local build serves every document from its embedded AOT units.
+
+#### JIT threshold experiment (not adopted)
+
+Raising `QV4_JIT_CALL_THRESHOLD` from Qt's default 3 to 16 reduced executable-permission `mprotect` calls from 364 to 220 per run (~40%; total `mprotect` calls, including loader and library traffic, fell from 4574–4596 to 4290–4300), but did not measurably improve startup. Cold-start medians were 602 ms at threshold 3 and 586 ms at 16 (overlapping ranges 530–716 and 527–713), and a 9-sample CPU-time probe at window map gave 600 ms vs 660 ms. The change was dropped.
+
+### Verifying
+
+```bash
+# Which path each QML document took (AOT unit / disk cache / fresh compile;
+# "version mismatch" means the binary's units are stale for this Qt):
+loaf -v 2>&1 | grep -i 'diskcache'
+
+# Count QML cache files written in a throwaway cache directory:
+XDG_CACHE_HOME=/tmp/loaf-cache loaf --new-window ~/loaf-bench/big
+find /tmp/loaf-cache -name '*.qmlc' | wc -l
+
+# Cold start after a Qt update vs a warm cache:
+bash docs/bench/bench-open.sh $(which loaf) loaf ~/loaf-bench/big
+```
+
+---
+
 ## Reproducing Benchmarks
 
 ### 1. Build Fixture & Release Binary

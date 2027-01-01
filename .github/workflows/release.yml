@@ -104,8 +104,12 @@ jobs:
       - name: Build QMLTermWidget
         run: bash packaging/build-qmltermwidget.sh
 
+      # The Arch package is built by the build-arch-package job in an Arch
+      # container: its QML has to be ahead-of-time compiled by the Qt that
+      # Arch users actually run, or Qt rejects the embedded units at startup
+      # and every launch recompiles the startup QML cache.
       - name: Build distribution packages
-        run: bash packaging/build-packages.sh
+        run: PACKAGES="tarball deb rpm" bash packaging/build-packages.sh
 
       - name: Build standalone AppImage
         run: bash packaging/build-appimage.sh
@@ -126,13 +130,83 @@ jobs:
           files: |
             packaging/dist/loaf_*.deb
             packaging/dist/loaf-*.rpm
-            packaging/dist/loaf-*.pkg.tar.zst
             packaging/dist/loaf-*.tar.gz
             packaging/dist/loaf-v*-linux-x86_64
             packaging/dist/Loaf-*.AppImage
             packaging/dist/SHA256SUMS
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Arch is rolling, so this only matches at release time. After a Qt update
+  # the embedded units are rejected and every launch recompiles and rewrites
+  # 28 startup .qmlc files until the package is rebuilt against the new Qt.
+  # A binary built against a foreign Qt (as before) could never use its
+  # embedded units at all.
+  build-arch-package:
+    name: Build Arch package (native Qt)
+    needs: build-and-package
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+
+    steps:
+      - name: Install dependencies
+        run: |
+          pacman -Syu --noconfirm \
+            git rust github-cli \
+            qt6-base qt6-declarative qt6-multimedia qt6-5compat \
+            qt6-shadertools qt6-tools qt6-svg \
+            cmake ninja mold zstd
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine version from tag
+        id: version
+        run: |
+          if [ -n "${{ github.event.inputs.tag_name }}" ]; then
+            TAG="${{ github.event.inputs.tag_name }}"
+          else
+            TAG="${GITHUB_REF#refs/tags/}"
+          fi
+          VERSION="${TAG#v}"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+
+      - name: Update Cargo.toml version
+        run: sed -i "s/^version = \".*\"/version = \"${{ steps.version.outputs.version }}\"/" Cargo.toml
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Build QMLTermWidget
+        run: bash packaging/build-qmltermwidget.sh
+
+      - name: Build Arch package
+        run: PACKAGES=arch bash packaging/build-packages.sh
+
+      - name: Upload Arch package and refresh checksums
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.version.outputs.tag }}
+        run: |
+          # The container runs as root while actions/checkout leaves the
+          # workspace owned by the runner user, so gh's git discovery needs
+          # this repository explicitly marked safe.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          cd packaging/dist
+          PKG_FILE=$(ls -1 loaf-*-x86_64.pkg.tar.zst | head -n1)
+          gh release upload --clobber "$TAG_NAME" "$PKG_FILE"
+
+          CHECKSUM_DIR=$(mktemp -d)
+          gh release download "$TAG_NAME" --pattern SHA256SUMS --dir "$CHECKSUM_DIR"
+          grep -vF "  $PKG_FILE" "$CHECKSUM_DIR/SHA256SUMS" \
+            > "$CHECKSUM_DIR/SHA256SUMS.new" || true
+          mv "$CHECKSUM_DIR/SHA256SUMS.new" "$CHECKSUM_DIR/SHA256SUMS"
+          sha256sum "$PKG_FILE" >> "$CHECKSUM_DIR/SHA256SUMS"
+          gh release upload --clobber "$TAG_NAME" "$CHECKSUM_DIR/SHA256SUMS"
 
   build-arm64-packages:
     name: Build Linux ARM64 Release Packages

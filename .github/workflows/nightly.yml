@@ -22,6 +22,7 @@ jobs:
       commit: ${{ steps.find_commit.outputs.commit }}
       short: ${{ steps.find_commit.outputs.short }}
       subject: ${{ steps.find_commit.outputs.subject }}
+      message: ${{ steps.find_commit.outputs.message }}
 
     steps:
       - name: Checkout repository
@@ -152,9 +153,13 @@ jobs:
       - name: Build QMLTermWidget
         run: bash packaging/build-qmltermwidget.sh
 
+      # The Arch package is built by build-arch-nightly in an Arch container
+      # so its embedded ahead-of-time QML units are compiled by the Qt that
+      # Arch users actually run; units built against another Qt are rejected
+      # at startup and every launch recompiles the startup QML cache.
       - name: Build distribution packages
         run: |
-          bash packaging/build-packages.sh
+          PACKAGES="tarball deb rpm" bash packaging/build-packages.sh
           bash packaging/build-appimage.sh
 
       - name: Stage canonical nightly assets
@@ -169,32 +174,121 @@ jobs:
 
           [ -n "$DEB_FILE" ] && cp -f "$DEB_FILE" loaf_nightly_amd64.deb
           [ -n "$RPM_FILE" ] && cp -f "$RPM_FILE" loaf-nightly.x86_64.rpm
-          [ -n "$PKG_FILE" ] && cp -f "$PKG_FILE" loaf-nightly-x86_64.pkg.tar.zst
           [ -n "$TAR_FILE" ] && cp -f "$TAR_FILE" loaf-nightly-linux-x86_64.tar.gz
           [ -n "$BIN_FILE" ] && cp -f "$BIN_FILE" loaf-nightly-linux-x86_64
           [ -n "$APPIMAGE_FILE" ] && cp -f "$APPIMAGE_FILE" Loaf-nightly-x86_64.AppImage
+          # The Arch package is staged by build-arch-nightly; SHA256SUMS is
+          # written by publish-nightly once both sets are complete.
 
+      - name: Upload staged assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-assets
+          path: packaging/dist/*
+          if-no-files-found: error
+
+  # Built against Arch's own Qt so the ahead-of-time QML units in the binary
+  # match what Arch users run at launch.
+  build-arch-nightly:
+    name: Build Arch nightly (native Qt)
+    needs: build-and-test-nightly
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+
+    steps:
+      - name: Install dependencies
+        run: |
+          pacman -Syu --noconfirm \
+            git rust \
+            qt6-base qt6-declarative qt6-multimedia qt6-5compat \
+            qt6-shadertools qt6-tools qt6-svg \
+            cmake ninja mold zstd
+
+      - name: Checkout verified commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.build-and-test-nightly.outputs.commit }}
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          # Keep the cache separate from the Qt 6.6.3 build on the VM runner.
+          key: arch-native-qt
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Build QMLTermWidget
+        run: bash packaging/build-qmltermwidget.sh
+
+      - name: Build Arch package
+        run: PACKAGES=arch bash packaging/build-packages.sh
+
+      - name: Stage canonical nightly Arch package
+        run: |
+          cd packaging/dist
+          PKG_FILE=$(ls -1 loaf-*-x86_64.pkg.tar.zst 2>/dev/null | grep -v 'nightly' | head -n1)
+          [ -n "$PKG_FILE" ] && cp -f "$PKG_FILE" loaf-nightly-x86_64.pkg.tar.zst
+
+      - name: Upload staged Arch package
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-arch-package
+          path: packaging/dist/loaf-nightly-x86_64.pkg.tar.zst
+          if-no-files-found: error
+
+  publish-nightly:
+    name: Publish Nightly Release
+    needs: [build-and-test-nightly, build-arch-nightly]
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout verified commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build-and-test-nightly.outputs.commit }}
+
+      - name: Download staged assets
+        uses: actions/download-artifact@v4
+        with:
+          name: nightly-assets
+          path: dist-assets
+
+      - name: Download staged Arch package
+        uses: actions/download-artifact@v4
+        with:
+          name: nightly-arch-package
+          path: dist-arch
+
+      - name: Write checksums
+        run: |
+          mkdir -p nightly-dist
+          mv dist-assets/* dist-arch/* nightly-dist/
+          rmdir dist-assets dist-arch
+          cd nightly-dist
           sha256sum loaf* Loaf* > SHA256SUMS
 
       - name: Update git nightly tag
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag -f nightly ${{ steps.find_commit.outputs.commit }}
+          git tag -f nightly ${{ needs.build-and-test-nightly.outputs.commit }}
           git push -f origin nightly || true
 
       - name: Publish Nightly GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: nightly
-          target_commitish: ${{ steps.find_commit.outputs.commit }}
-          name: "Loaf Nightly (${{ steps.find_commit.outputs.short }})"
+          target_commitish: ${{ needs.build-and-test-nightly.outputs.commit }}
+          name: "Loaf Nightly (${{ needs.build-and-test-nightly.outputs.short }})"
           body: |
             ## What changed
 
-            Rolling nightly of commit [${{ steps.find_commit.outputs.short }}](https://github.com/m-uvex/loaf/commit/${{ steps.find_commit.outputs.commit }}) on `main`:
+            Rolling nightly of commit [${{ needs.build-and-test-nightly.outputs.short }}](https://github.com/m-uvex/loaf/commit/${{ needs.build-and-test-nightly.outputs.commit }}) on `main`:
 
-            ${{ steps.find_commit.outputs.message }}
+            ${{ needs.build-and-test-nightly.outputs.message }}
 
             This build was compiled in release mode and passed an automated startup smoke test before publishing.
 
@@ -242,14 +336,14 @@ jobs:
           # `loaf_nightly*` and `loaf_*.deb`) produced duplicate upload tasks that
           # raced on the same asset id, so the second delete returned 404.
           files: |
-            packaging/dist/loaf_*.deb
-            packaging/dist/loaf-*.rpm
-            packaging/dist/loaf-*.pkg.tar.zst
-            packaging/dist/loaf-*.tar.gz
-            packaging/dist/loaf-v*-linux-x86_64
-            packaging/dist/loaf-nightly-linux-x86_64
-            packaging/dist/Loaf-*.AppImage
-            packaging/dist/SHA256SUMS
+            nightly-dist/loaf_*.deb
+            nightly-dist/loaf-*.rpm
+            nightly-dist/loaf-*.pkg.tar.zst
+            nightly-dist/loaf-*.tar.gz
+            nightly-dist/loaf-v*-linux-x86_64
+            nightly-dist/loaf-nightly-linux-x86_64
+            nightly-dist/Loaf-*.AppImage
+            nightly-dist/SHA256SUMS
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

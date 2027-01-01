@@ -373,6 +373,30 @@ fn sanitize_display_env() {
     }
 }
 
+/// With `-v`, ask Qt to log how each QML document is loaded: from an
+/// ahead-of-time unit compiled into the binary, from the on-disk qmlcache, or
+/// from a fresh compilation. "version mismatch" lines mean the embedded units
+/// were built against a different Qt than the one running, so every launch
+/// recompiles and rewrites the startup `.qmlc` files.
+fn enable_qml_diagnostics() {
+    if std::env::var_os("LOAF_VERBOSE").is_some() {
+        const RULE: &str = "qt.qml.diskcache.debug=true";
+        let merged = match std::env::var("QT_LOGGING_RULES") {
+            Ok(rules) if rules.split(';').any(|r| r.trim() == RULE) => None,
+            Ok(rules) if rules.trim().is_empty() => Some(RULE.to_string()),
+            Ok(rules) => Some(format!("{rules};{RULE}")),
+            Err(_) => Some(RULE.to_string()),
+        };
+        if let Some(rules) = merged {
+            // SAFETY: runs on the main thread before Qt and worker threads exist.
+            #[allow(unused_unsafe)]
+            unsafe {
+                std::env::set_var("QT_LOGGING_RULES", rules);
+            }
+        }
+    }
+}
+
 fn main() {
     let args = match parse_args() {
         Ok(a) => a,
@@ -381,6 +405,7 @@ fn main() {
             std::process::exit(2);
         }
     };
+    enable_qml_diagnostics();
     let admin = state::is_effective_root();
     native::ffi::set_application_identity(env!("CARGO_PKG_VERSION"), &args.class);
     let env_lang = env_language();
