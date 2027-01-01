@@ -17,13 +17,29 @@ LoafDialog {
     property string dest: ""
     property string mode: "copy"
     property bool fromCut: false
+    // -1 selects "All conflicts" in the review dropdown.
     property int reviewIndex: 0
+    readonly property bool allSelected: conflicts.length > 1 && reviewIndex < 0
     readonly property var reviewed: conflicts.length > 0
         ? conflicts[Math.max(0, Math.min(reviewIndex, conflicts.length - 1))]
         : ({})
-    readonly property string currentResolution: reviewIndex >= 0 && reviewIndex < resolutions.length
-        ? resolutions[reviewIndex]
-        : "rename"
+    readonly property string allResolution: {
+        if (resolutions.length === 0)
+            return "";
+        var first = resolutions[0];
+        for (var i = 1; i < resolutions.length; ++i) {
+            if (resolutions[i] !== first)
+                return "";
+        }
+        return first;
+    }
+    readonly property string allLabel: resolutions.length === 0
+        ? "" : (allResolution.length > 0 ? resolutionLabel(allResolution) : qsTr("Mixed"))
+    readonly property string currentResolution: allSelected
+        ? allResolution
+        : (reviewIndex >= 0 && reviewIndex < resolutions.length
+            ? resolutions[reviewIndex]
+            : "rename")
     readonly property int replaceCount: {
         var n = 0;
         for (var i = 0; i < resolutions.length; ++i) {
@@ -48,11 +64,15 @@ LoafDialog {
         dest = destDir;
         mode = opMode;
         fromCut = !!cut;
-        reviewIndex = 0;
+        reviewIndex = list.length > 1 ? -1 : 0;
         open();
     }
 
     function setResolution(value) {
+        if (allSelected) {
+            resolutions = conflicts.map(function() { return value; });
+            return;
+        }
         if (reviewIndex < 0 || reviewIndex >= conflicts.length)
             return;
         var next = resolutions.slice();
@@ -74,7 +94,7 @@ LoafDialog {
             ? (dlg.reviewed.is_dir && dlg.reviewed.src_is_dir
                 ? qsTr("A folder with this name already exists. Replacing it removes its current contents.")
                 : qsTr("An item with this name already exists in the destination."))
-            : qsTr("Choose what to do with each item. Items without a conflict are transferred normally.")
+            : qsTr("Choose what to do with all of them or one at a time. Items without a conflict are transferred normally.")
         color: theme.textMuted
         font.pixelSize: theme.fs(12)
         wrapMode: Text.Wrap
@@ -84,23 +104,30 @@ LoafDialog {
         Layout.fillWidth: true
         visible: dlg.conflicts.length > 1
         accessibleName: qsTr("Review conflict")
-        options: dlg.conflicts.map(function(item, index) {
-            return {
-                value: String(index),
-                label: (item.name || "") + " - " + dlg.resolutionLabel(dlg.resolutions[index])
-            };
-        })
+        options: {
+            var opts = [{
+                value: "-1",
+                label: qsTr("All conflicts") + (dlg.allLabel.length > 0 ? " - " + dlg.allLabel : "")
+            }];
+            for (var i = 0; i < dlg.conflicts.length; ++i) {
+                opts.push({
+                    value: String(i),
+                    label: (dlg.conflicts[i].name || "") + " - " + dlg.resolutionLabel(dlg.resolutions[i])
+                });
+            }
+            return opts;
+        }
         value: String(dlg.reviewIndex)
         onSelected: function(value) { dlg.reviewIndex = Number(value); }
     }
 
     // Side by side comparison of the currently selected conflict.
     RowLayout {
-        visible: dlg.conflicts.length > 0
+        visible: dlg.conflicts.length > 0 && !dlg.allSelected
         Layout.fillWidth: true
         spacing: 10
         Repeater {
-            model: dlg.conflicts.length > 0 ? [
+            model: dlg.conflicts.length > 0 && !dlg.allSelected ? [
                 {
                     title: qsTr("Existing"),
                     path: dlg.reviewed.dest_path || dlg.reviewed.name || "",
@@ -160,13 +187,14 @@ LoafDialog {
 
     LoafSegmented {
         Layout.fillWidth: true
-        label: qsTr("This item")
+        label: dlg.allSelected ? qsTr("All items") : qsTr("This item")
         options: [
             { value: "skip", label: qsTr("Skip") },
             { value: "rename", label: qsTr("Keep Both") },
             { value: "overwrite", label: qsTr("Replace") }
         ]
         value: dlg.currentResolution
+        allowNone: true
         onSelected: function(value) { dlg.setResolution(value); }
     }
 
