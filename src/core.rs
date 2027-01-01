@@ -148,6 +148,15 @@ pub mod qobject {
         fn cloudflared_status_changed(self: Pin<&mut LoafCore>, installed: bool);
         #[qsignal]
         fn rclone_link_ready(self: Pin<&mut LoafCore>, url: QString);
+        #[qsignal]
+        fn conflicts_found(
+            self: Pin<&mut LoafCore>,
+            conflicts_json: QString,
+            paths_json: QString,
+            dest: QString,
+            mode: QString,
+            from_cut: bool,
+        );
     }
 
     unsafe extern "RustQt" {
@@ -169,6 +178,12 @@ pub mod qobject {
         /// update_status_json.
         #[qinvokable]
         fn fetch_release_notes(self: Pin<&mut LoafCore>);
+        /// Size of Loaf's own cache folder, formatted for display.
+        #[qinvokable]
+        fn cache_size_text(self: &LoafCore) -> QString;
+        /// Empties Loaf's cache folder and returns the new size, formatted.
+        #[qinvokable]
+        fn clear_cache(self: Pin<&mut LoafCore>) -> QString;
         /// Sets (or clears, with an empty string) the custom "This PC" label.
         #[qinvokable]
         fn set_pc_custom_name(self: Pin<&mut LoafCore>, name: &QString);
@@ -674,6 +689,16 @@ pub mod qobject {
         fn secret_lookup(self: &LoafCore, key: &QString) -> QString;
         #[qinvokable]
         fn check_conflicts(self: &LoafCore, paths_json: &QString, dest: &QString) -> QString;
+        /// Checks conflicts off the UI thread and either starts the transfer or
+        /// emits `conflicts_found`.
+        #[qinvokable]
+        fn check_and_transfer(
+            self: Pin<&mut LoafCore>,
+            paths_json: &QString,
+            dest: &QString,
+            mode: &QString,
+            from_cut: bool,
+        );
         /// mode: copy | move | link; resolution: rename | skip | overwrite.
         #[qinvokable]
         fn transfer(
@@ -682,6 +707,19 @@ pub mod qobject {
             dest: &QString,
             mode: &QString,
             resolution: &QString,
+        );
+        /// Like `transfer`, using per-item resolutions from `resolutions_json`
+        /// (`{ src_path: rename | skip | overwrite }`) and verifying that any
+        /// overwritten destination still matches the `dest_version` captured
+        /// in `reviewed_json`.
+        #[qinvokable]
+        fn transfer_reviewed(
+            self: Pin<&mut LoafCore>,
+            paths_json: &QString,
+            dest: &QString,
+            mode: &QString,
+            resolutions_json: &QString,
+            reviewed_json: &QString,
         );
         #[qinvokable]
         fn trash_items(self: Pin<&mut LoafCore>, paths_json: &QString);
@@ -1873,6 +1911,15 @@ impl qobject::LoafCore {
 
     pub fn fetch_release_notes(self: Pin<&mut Self>) {
         crate::selfupdate::fetch_notes();
+    }
+
+    pub fn cache_size_text(&self) -> QString {
+        q(&crate::util::format_size(crate::cache::size()))
+    }
+
+    pub fn clear_cache(self: Pin<&mut Self>) -> QString {
+        crate::cache::clear();
+        q(&crate::util::format_size(crate::cache::size()))
     }
 
     pub fn set_pc_custom_name(mut self: Pin<&mut Self>, name: &QString) {
@@ -4785,38 +4832,60 @@ impl qobject::LoafCore {
         {
             return q("[]");
         }
+        let sources = parse_paths(paths_json);
         let dest = PathBuf::from(dest.to_string());
-        let mut out = Vec::new();
-        for src in parse_paths(paths_json) {
-            if src.parent() == Some(dest.as_path()) {
-                continue; // same folder: becomes a duplicate, not a conflict
-            }
-            let Some(name) = src.file_name() else {
-                continue;
-            };
-            let target = dest.join(name);
-            // Only a confirmed absence means there is no conflict. A denied
-            // stat must be surfaced, never mistaken for a free name.
-            let (dmeta, dest_error) = match std::fs::symlink_metadata(&target) {
-                Ok(m) => (Some(m), None),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
-                Err(e) => (None, Some(e.to_string())),
-            };
-            let smeta = std::fs::symlink_metadata(&src).ok();
-            let mtime = |m: &std::fs::Metadata| std::os::unix::fs::MetadataExt::mtime(m);
-            out.push(serde_json::json!({
-                "name": name.to_string_lossy(),
-                "src_path": src.to_string_lossy(),
-                "dest_path": target.to_string_lossy(),
-                "src_size": smeta.as_ref().map(|m| if m.is_dir() { "-".to_string() } else { util::format_size(m.len()) }).unwrap_or_default(),
-                "dest_size": dmeta.as_ref().map(|m| if m.is_dir() { "-".to_string() } else { util::format_size(m.len()) }).or(dest_error).unwrap_or_default(),
-                "src_modified": smeta.as_ref().map(mtime).unwrap_or_default(),
-                "dest_modified": dmeta.as_ref().map(mtime).unwrap_or_default(),
-                "is_dir": dmeta.as_ref().is_some_and(|m| m.is_dir()),
-                "src_is_dir": smeta.map(|m| m.is_dir()).unwrap_or(false),
-            }));
-        }
+        let out = compute_conflicts(&sources, &dest);
         q(&serde_json::to_string(&out).unwrap_or_else(|_| "[]".into()))
+    }
+
+    pub fn check_and_transfer(
+        self: Pin<&mut Self>,
+        paths_json: &QString,
+        dest: &QString,
+        mode: &QString,
+        from_cut: bool,
+    ) {
+        let locations =
+            serde_json::from_str::<Vec<String>>(&paths_json.to_string()).unwrap_or_default();
+        let target = dest.to_string();
+        if target.starts_with(crate::pane::ARCHIVE_SCHEME)
+            || target.starts_with("mtp:")
+            || locations.iter().any(|path| path.starts_with("mtp:"))
+        {
+            return self.transfer(paths_json, dest, mode, &q("rename"));
+        }
+        let sources = parse_paths(paths_json);
+        let dest_path = PathBuf::from(&target);
+        if sources.is_empty() || !dest_path.is_dir() {
+            return;
+        }
+        let paths_str = paths_json.to_string();
+        let mode_str = mode.to_string();
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let conflicts = compute_conflicts(&sources, &dest_path);
+            let conflicts_json = serde_json::to_string(&conflicts).unwrap_or_else(|_| "[]".into());
+            let _ = thread.queue(move |mut core| {
+                if conflicts.is_empty() {
+                    core.as_mut().transfer_inner(
+                        &q(&paths_str),
+                        &q(&target),
+                        &q(&mode_str),
+                        &q("rename"),
+                        None,
+                        None,
+                    );
+                } else {
+                    core.as_mut().conflicts_found(
+                        q(&conflicts_json),
+                        q(&paths_str),
+                        q(&target),
+                        q(&mode_str),
+                        from_cut,
+                    );
+                }
+            });
+        });
     }
 
     pub fn transfer(
@@ -4825,6 +4894,37 @@ impl qobject::LoafCore {
         dest: &QString,
         mode: &QString,
         resolution: &QString,
+    ) {
+        self.transfer_inner(paths_json, dest, mode, resolution, None, None);
+    }
+
+    pub fn transfer_reviewed(
+        self: Pin<&mut Self>,
+        paths_json: &QString,
+        dest: &QString,
+        mode: &QString,
+        resolutions_json: &QString,
+        reviewed_json: &QString,
+    ) {
+        let resolutions = parse_resolutions(&resolutions_json.to_string());
+        self.transfer_inner(
+            paths_json,
+            dest,
+            mode,
+            &q("skip"),
+            Some(resolutions),
+            Some(reviewed_json.to_string()),
+        );
+    }
+
+    fn transfer_inner(
+        self: Pin<&mut Self>,
+        paths_json: &QString,
+        dest: &QString,
+        mode: &QString,
+        resolution: &QString,
+        resolutions: Option<std::collections::HashMap<PathBuf, String>>,
+        reviewed_json: Option<String>,
     ) {
         let locations =
             serde_json::from_str::<Vec<String>>(&paths_json.to_string()).unwrap_or_default();
@@ -4863,7 +4963,15 @@ impl qobject::LoafCore {
             .to_string();
         let kind = mode.clone();
         self.spawn_op(&kind, title, move |op| {
-            run_transfer(op, sources, dest, &mode, &res)
+            run_transfer(
+                op,
+                sources,
+                dest,
+                &mode,
+                &res,
+                resolutions.as_ref(),
+                reviewed_json.as_deref(),
+            )
         });
     }
 
@@ -6902,7 +7010,116 @@ fn reset_outcome(errors: Vec<Message>) -> Outcome {
     o
 }
 
-fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: &str) -> Outcome {
+fn destination_version(meta: &std::fs::Metadata) -> String {
+    use std::os::unix::fs::MetadataExt;
+    format!(
+        "{}:{}:{}:{}",
+        meta.dev(),
+        meta.ino(),
+        meta.ctime(),
+        meta.ctime_nsec()
+    )
+}
+
+fn compute_conflicts(sources: &[PathBuf], dest: &Path) -> Vec<serde_json::Value> {
+    let mut out = Vec::new();
+    for src in sources {
+        if src.parent() == Some(dest) {
+            continue; // same folder: becomes a duplicate, not a conflict
+        }
+        let Some(name) = src.file_name() else {
+            continue;
+        };
+        let target = dest.join(name);
+        // Only a confirmed absence means there is no conflict. A denied
+        // stat must be surfaced, never mistaken for a free name.
+        let (dmeta, dest_error) = match std::fs::symlink_metadata(&target) {
+            Ok(m) => (Some(m), None),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => (None, Some(e.to_string())),
+        };
+        let smeta = std::fs::symlink_metadata(src).ok();
+        let mtime = |m: &std::fs::Metadata| std::os::unix::fs::MetadataExt::mtime(m);
+        out.push(serde_json::json!({
+            "name": name.to_string_lossy(),
+            "src_path": src.to_string_lossy(),
+            "dest_path": target.to_string_lossy(),
+            "dest_version": dmeta.as_ref().map(destination_version).unwrap_or_default(),
+            "src_size": smeta
+                .as_ref()
+                .map(|m| if m.is_dir() { "-".to_string() } else { util::format_size(m.len()) })
+                .unwrap_or_default(),
+            "dest_size": dmeta
+                .as_ref()
+                .map(|m| if m.is_dir() { "-".to_string() } else { util::format_size(m.len()) })
+                .or(dest_error)
+                .unwrap_or_default(),
+            "src_modified": smeta.as_ref().map(mtime).unwrap_or_default(),
+            "dest_modified": dmeta.as_ref().map(mtime).unwrap_or_default(),
+            "is_dir": dmeta.as_ref().is_some_and(|m| m.is_dir()),
+            "src_is_dir": smeta.map(|m| m.is_dir()).unwrap_or(false),
+        }));
+    }
+    out
+}
+
+fn parse_resolutions(resolutions_json: &str) -> std::collections::HashMap<PathBuf, String> {
+    serde_json::from_str::<std::collections::HashMap<String, String>>(resolutions_json)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(path, resolution)| (PathBuf::from(path), resolution))
+        .collect()
+}
+
+fn parse_approved_versions(reviewed_json: &str) -> std::collections::HashMap<PathBuf, String> {
+    let mut approved = std::collections::HashMap::new();
+    let Ok(items) = serde_json::from_str::<Vec<serde_json::Value>>(reviewed_json) else {
+        return approved;
+    };
+    for item in items {
+        let Some(dst) = item
+            .get("dest_path")
+            .or_else(|| item.get("dst"))
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+        else {
+            continue;
+        };
+        let version = item
+            .get("dest_version")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string();
+        approved.insert(PathBuf::from(dst), version);
+    }
+    approved
+}
+
+fn destination_matches_approved(
+    target: &Path,
+    approved: &mut std::collections::HashMap<PathBuf, String>,
+) -> bool {
+    let Some(expected) = approved.remove(target) else {
+        return false;
+    };
+    if expected.is_empty() {
+        return false;
+    }
+    std::fs::symlink_metadata(target)
+        .map(|meta| destination_version(&meta) == expected)
+        .unwrap_or(false)
+}
+
+fn run_transfer(
+    op: &Op,
+    sources: Vec<PathBuf>,
+    dest: PathBuf,
+    mode: &str,
+    res: &str,
+    resolutions: Option<&std::collections::HashMap<PathBuf, String>>,
+    reviewed_json: Option<&str>,
+) -> Outcome {
+    let mut approved = reviewed_json.map(parse_approved_versions);
     let (bytes, _) = if mode == "link" {
         (0, 0)
     } else {
@@ -6944,13 +7161,30 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
             }
         };
         let twice = promised.contains(&plain);
-        let (target, overwrite) = if twice || same_dir || (exists && res == "rename") {
+        let item_res = resolutions
+            .and_then(|map| map.get(src))
+            .map(String::as_str)
+            .unwrap_or(res);
+        let (target, overwrite) = if twice || same_dir || (exists && item_res == "rename") {
             let free = fsops::unique_name_avoiding(&dest, &name, &|p| promised.contains(p));
             (free, false)
-        } else if exists && res == "skip" {
+        } else if exists && item_res == "skip" {
             skipped += 1;
             continue;
-        } else if exists && res == "overwrite" {
+        } else if exists && item_res == "overwrite" {
+            if let Some(reviewed) = approved.as_mut() {
+                // Another tab or process may have changed this path while the
+                // conflict dialog was open.
+                if !destination_matches_approved(&plain, reviewed) {
+                    errors.push(
+                        Message::key(MessageKey::OutcomeItemFailed)
+                            .text(name.clone())
+                            .text("Destination changed during review".to_string()),
+                    );
+                    skipped += 1;
+                    continue;
+                }
+            }
             (plain, true)
         } else if exists {
             skipped += 1;
@@ -7007,7 +7241,7 @@ fn run_transfer(op: &Op, sources: Vec<PathBuf>, dest: PathBuf, mode: &str, res: 
             ),
         }
     }
-    transfer_outcome(op, &dest, mode, placed, pairs, errors, skipped)
+    transfer_outcome(op, &dest, mode, &sources, placed, pairs, errors, skipped)
 }
 
 /// Replaced items take up space until the end. When the rest needs it, they
@@ -7051,6 +7285,7 @@ fn transfer_outcome(
     op: &Op,
     dest: &Path,
     mode: &str,
+    sources: &[PathBuf],
     mut placed: Vec<Placed>,
     pairs: Vec<(PathBuf, PathBuf)>,
     mut errors: Vec<Message>,
@@ -7096,7 +7331,11 @@ fn transfer_outcome(
         )
     };
     o.undo = transfer_undo(mode, pairs);
-    o.result = serde_json::json!({"created": created, "mode": mode});
+    let src_list: Vec<String> = sources
+        .iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect();
+    o.result = serde_json::json!({"created": created, "mode": mode, "sources": src_list});
     o
 }
 
@@ -7120,7 +7359,7 @@ fn resume_transfer(op: &Op, job: inplace::Job, dest: &Path, mode: &str) -> Outco
                 .text(e.to_string()),
         ),
     }
-    transfer_outcome(op, dest, mode, placed, pairs, errors, 0)
+    transfer_outcome(op, dest, mode, &sources, placed, pairs, errors, 0)
 }
 
 /// Result of undoing or redoing an action that may stop partway.
@@ -7561,7 +7800,8 @@ impl cxx_qt::Initialize for qobject::LoafCore {
         std::thread::spawn(move || {
             let _ = apps::all();
             games::warm_library_indexes();
-            let colors = theme::read_wallpaper_colors();
+            let preferred = state::get("wallpaperPaletteSource").unwrap_or_default();
+            let colors = theme::read_wallpaper_colors_for(&preferred);
             let sources = theme::wallpaper_color_sources_json();
             let _ = t_warm.queue(move |mut core| {
                 core.as_mut().rust_mut().wallpaper_sources_json = q(&sources);
@@ -8207,6 +8447,59 @@ mod tests {
             resolve_embedded_shell(Some("  "), Some("/nonexistent/shell")),
             Some(sh)
         );
+    }
+
+    #[test]
+    fn conflicts_capture_dest_version_and_reject_stale_overwrite() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
+        let root =
+            std::env::temp_dir().join(format!("loaf-toctou-{}-{unique}", std::process::id()));
+        let src_dir = root.join("src");
+        let dst_dir = root.join("dst");
+        std::fs::create_dir_all(&src_dir).unwrap();
+        std::fs::create_dir_all(&dst_dir).unwrap();
+
+        let src_file = src_dir.join("note.txt");
+        let dst_file = dst_dir.join("note.txt");
+        std::fs::write(&src_file, "incoming").unwrap();
+        std::fs::write(&dst_file, "original").unwrap();
+
+        let conflicts = compute_conflicts(std::slice::from_ref(&src_file), &dst_dir);
+        assert_eq!(conflicts.len(), 1);
+        let version = conflicts[0]["dest_version"].as_str().unwrap();
+        assert!(!version.is_empty());
+
+        let resolutions = parse_resolutions(r#"{"note.txt":"overwrite","other.txt":"skip"}"#);
+        assert_eq!(
+            resolutions.get(Path::new("note.txt")).map(String::as_str),
+            Some("overwrite")
+        );
+        assert_eq!(
+            resolutions.get(Path::new("other.txt")).map(String::as_str),
+            Some("skip")
+        );
+        assert!(parse_resolutions("not json").is_empty());
+
+        let reviewed_json = serde_json::to_string(&conflicts).unwrap();
+        let mut approved = parse_approved_versions(&reviewed_json);
+        assert!(destination_matches_approved(&dst_file, &mut approved));
+        // Each reviewed destination version is consumed once.
+        assert!(!destination_matches_approved(&dst_file, &mut approved));
+
+        // Replacing the destination with a new inode invalidates the reviewed version.
+        let mut approved_stale = parse_approved_versions(&reviewed_json);
+        let replacement = dst_dir.join("replacement.txt");
+        std::fs::write(&replacement, "newer-file").unwrap();
+        std::fs::rename(&replacement, &dst_file).unwrap();
+        assert!(!destination_matches_approved(
+            &dst_file,
+            &mut approved_stale
+        ));
+
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }
 

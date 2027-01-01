@@ -12,21 +12,27 @@ LoafDialog {
     property string placeholder: ""
     property string confirmText: qsTr("Save")
     property bool selectBasename: false
+    property string errorText: ""
+    property bool closeOnAccept: true
 
     signal accepted(string text)
     signal cancelled()
 
     function accept() {
+        prompt.errorText = "";
         prompt.accepted(field.text);
-        prompt.close();
+        if (prompt.closeOnAccept && prompt.errorText.length === 0)
+            prompt.close();
     }
 
     function cancel() {
+        prompt.errorText = "";
         prompt.cancelled();
         prompt.close();
     }
 
     onOpened: {
+        prompt.errorText = "";
         field.text = prompt.initialText;
         field.forceActiveFocus();
         if (prompt.selectBasename) {
@@ -55,12 +61,23 @@ LoafDialog {
         placeholderText: prompt.placeholder
         font.pixelSize: theme.fs(14)
 
+        onTextEdited: prompt.errorText = ""
         onAccepted: prompt.accept()
 
         Keys.onEscapePressed: {
             prompt.cancel();
             event.accepted = true;
         }
+    }
+
+    Text {
+        visible: prompt.errorText.length > 0
+        text: prompt.errorText
+        textFormat: Text.PlainText
+        color: theme.danger
+        font.pixelSize: theme.fs(11)
+        wrapMode: Text.Wrap
+        Layout.fillWidth: true
     }
 
     RowLayout {

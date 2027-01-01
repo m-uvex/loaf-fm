@@ -1250,7 +1250,10 @@ pub fn wallpaper_color_sources(home: &Path) -> Vec<WallpaperSourceEntry> {
         (
             "dms",
             "Dank Material Shell",
-            &[".cache/DankMaterialShell/dms-colors.json"],
+            &[
+                ".cache/dms/dms-colors.json",
+                ".cache/DankMaterialShell/dms-colors.json",
+            ],
         ),
         (
             "current-wallpaper-palette",
@@ -1600,6 +1603,10 @@ pub fn read_wallpaper_colors_source_for(preferred: &str) -> Option<(String, Stri
 fn read_source_for_inner(preferred: &str) -> Option<(String, String, u64)> {
     let home_string = std::env::var("HOME").unwrap_or_default();
     let home = Path::new(&home_string);
+    read_source_for_home(preferred, home)
+}
+
+fn read_source_for_home(preferred: &str, home: &Path) -> Option<(String, String, u64)> {
     let sources = wallpaper_color_sources(home);
     if sources.is_empty() {
         return None;
@@ -1646,7 +1653,11 @@ fn neutral_wallpaper_colors() -> String {
 }
 
 pub fn read_wallpaper_colors() -> String {
-    read_wallpaper_colors_source()
+    read_wallpaper_colors_for("auto")
+}
+
+pub fn read_wallpaper_colors_for(preferred: &str) -> String {
+    read_wallpaper_colors_source_for(preferred)
         .map(|(_, content, _)| content)
         .unwrap_or_else(neutral_wallpaper_colors)
 }

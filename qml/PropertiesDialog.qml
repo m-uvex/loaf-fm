@@ -11,7 +11,7 @@ import app.loaf
 LoafDialog {
     id: dlg
     objectName: "propertiesDialog"
-    dialogWidth: Math.min(window.width - 64, 640 + 220 * storageExpansion)
+    dialogWidth: Math.min(window.width - 64, 640 + 140 * storageExpansion)
     // Clicking outside closes it too, like a dismissible sheet.
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
@@ -361,7 +361,7 @@ LoafDialog {
 
     // Hero: icon, name, quick facts and icon actions.
     Rectangle {
-        id: hero
+        id: heroCard
         Layout.fillWidth: true
         implicitHeight: heroRow.implicitHeight + 32
         radius: theme.radiusXl
@@ -569,13 +569,14 @@ LoafDialog {
 
     ScrollView {
         id: body
-        readonly property real overviewHeight: Math.min(window.height * 0.52, 460)
-        readonly property real storageHeight: Math.min(window.height * 0.68, 640)
+        readonly property real chromeHeight: heroCard.implicitHeight
+            + (tabBar.visible ? tabBar.implicitHeight + 12 : 0)
+            + footerRow.implicitHeight + 36 + 2 * dlg.padding
+        readonly property real maxBodyHeight: Math.max(80, dlg.maximumHeight - chromeHeight)
+        readonly property real overviewHeight: Math.min(maxBodyHeight, Math.min(window.height * 0.52, 460))
+        readonly property real storageHeight: Math.min(maxBodyHeight, Math.min(window.height * 0.68, 640))
         Layout.fillWidth: true
-        // Padding, title, hero, tabs, footer and the gaps between them.
-        readonly property real chrome: 2 * dlg.padding + 32 + hero.implicitHeight
-            + (tabBar.visible ? tabBar.implicitHeight + 14 : 0) + footer.implicitHeight + 3 * 14
-        Layout.preferredHeight: Math.max(80, Math.min(dlg.maximumHeight - chrome,
+        Layout.preferredHeight: Math.max(80, Math.min(maxBodyHeight,
             overviewHeight + (storageHeight - overviewHeight) * dlg.storageExpansion))
         contentWidth: availableWidth
         clip: true
@@ -1091,7 +1092,7 @@ LoafDialog {
     }
 
     RowLayout {
-        id: footer
+        id: footerRow
         Layout.fillWidth: true
         Item { Layout.fillWidth: true }
         LoafButton {
