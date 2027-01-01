@@ -46,7 +46,7 @@ Rectangle {
     property string entriesFingerprint: ""
 
     function isDevice(d) {
-        return d.provider === "mtp" || d.provider === "kdeconnect" || d.provider === "nectarlink";
+        return d.provider === "mtp" || d.provider === "gvfs-mtp" || d.provider === "kdeconnect" || d.provider === "nectarlink";
     }
 
     function rebuildEntries() {
@@ -708,6 +708,7 @@ Rectangle {
                     label: theme.resolveRustMessage(entry.modelData.name)
                     showLabel: rail.expanded
                     selected: rail.activeId === entry.modelData.id
+                    connected: (entry.modelData.kind === "smb" || entry.modelData.kind === "network") && entry.modelData.connected === true
                     dimmed: entry.isDevice ? (entry.modelData.drive.provider !== "mtp" && entry.modelData.drive.provider !== "kdeconnect" && entry.modelData.drive.provider !== "nectarlink" && !entry.modelData.drive.is_mounted)
                         : entry.modelData.missing === true || ((entry.modelData.kind === "smb" || entry.modelData.kind === "network") && entry.modelData.connected !== true)
                     dropPath: entry.isDevice ? (entry.modelData.drive.is_mounted ? entry.modelData.path : "")
@@ -835,6 +836,7 @@ Rectangle {
         property string label: ""
         property bool showLabel: false
         property bool selected: false
+        property bool connected: false
         property bool dimmed: false
         property string dropPath: ""
         property bool acceptsTrashDrop: false
@@ -960,6 +962,20 @@ Rectangle {
                 size: 20
                 color: btn.iconTint.length > 0 ? btn.iconTint
                     : btn.selected ? theme.primaryContainerFg : (mouse.containsMouse ? theme.textMain : theme.textMuted)
+            }
+
+            Rectangle {
+                visible: btn.connected && !btn.showBroom
+                width: 8
+                height: 8
+                radius: 4
+                color: "#4CAF50"
+                border.color: btn.selected ? theme.primaryContainer : theme.surfaceContainer
+                border.width: 1.5
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.rightMargin: 6
+                anchors.bottomMargin: 6
             }
         }
 

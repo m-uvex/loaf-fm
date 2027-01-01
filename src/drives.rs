@@ -342,6 +342,7 @@ pub fn list() -> Vec<Drive> {
 pub fn list_remote() -> Vec<Drive> {
     let mtp_json = crate::native::list_kmtp_devices_json();
     let mut drives = parse_mtp_devices(&mtp_json);
+    drives.extend(crate::gvfs_mtp::to_drives());
     drives.extend(adb_drives());
     drives.extend(crate::kdeconnect::to_drives());
     drives.extend(crate::nectarlink::to_drives());
@@ -408,8 +409,9 @@ fn open_rank(d: &Drive) -> u8 {
     away + match (d.provider.as_str(), d.fs_type.as_str()) {
         (_, "adb") => 0,
         ("mtp", _) => 1,
-        ("nectarlink", _) => 2,
-        _ => 3,
+        ("gvfs-mtp", _) => 2,
+        ("nectarlink", _) => 3,
+        _ => 4,
     }
 }
 
@@ -432,7 +434,12 @@ pub fn merge_phones(drives: Vec<Drive>) -> Vec<Drive> {
             .flat_map(char::to_lowercase)
             .collect()
     }
-    let is_phone = |d: &Drive| matches!(d.provider.as_str(), "mtp" | "kdeconnect" | "nectarlink");
+    let is_phone = |d: &Drive| {
+        matches!(
+            d.provider.as_str(),
+            "mtp" | "gvfs-mtp" | "kdeconnect" | "nectarlink"
+        )
+    };
     let mut out: Vec<Drive> = Vec::new();
     let mut groups: Vec<(String, Vec<Drive>)> = Vec::new();
     for d in drives {

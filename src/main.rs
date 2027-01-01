@@ -21,6 +21,7 @@ pub mod epub;
 pub mod fsops;
 pub mod games;
 pub mod git;
+pub mod gvfs_mtp;
 pub mod icons;
 pub mod info;
 mod inplace;
