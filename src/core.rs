@@ -706,15 +706,17 @@ pub mod qobject {
             mode: &QString,
             resolution: &QString,
         );
-        /// Like `transfer`, verifying that any overwritten destination still
-        /// matches the `dest_version` captured in `reviewed_json`.
+        /// Like `transfer`, using per-item resolutions from `resolutions_json`
+        /// (`{ src_path: rename | skip | overwrite }`) and verifying that any
+        /// overwritten destination still matches the `dest_version` captured
+        /// in `reviewed_json`.
         #[qinvokable]
         fn transfer_reviewed(
             self: Pin<&mut LoafCore>,
             paths_json: &QString,
             dest: &QString,
             mode: &QString,
-            resolution: &QString,
+            resolutions_json: &QString,
             reviewed_json: &QString,
         );
         #[qinvokable]
@@ -4862,6 +4864,7 @@ impl qobject::LoafCore {
                         &q(&mode_str),
                         &q("rename"),
                         None,
+                        None,
                     );
                 } else {
                     core.as_mut().conflicts_found(
@@ -4883,7 +4886,7 @@ impl qobject::LoafCore {
         mode: &QString,
         resolution: &QString,
     ) {
-        self.transfer_inner(paths_json, dest, mode, resolution, None);
+        self.transfer_inner(paths_json, dest, mode, resolution, None, None);
     }
 
     pub fn transfer_reviewed(
@@ -4891,14 +4894,16 @@ impl qobject::LoafCore {
         paths_json: &QString,
         dest: &QString,
         mode: &QString,
-        resolution: &QString,
+        resolutions_json: &QString,
         reviewed_json: &QString,
     ) {
+        let resolutions = parse_resolutions(&resolutions_json.to_string());
         self.transfer_inner(
             paths_json,
             dest,
             mode,
-            resolution,
+            &q("skip"),
+            Some(resolutions),
             Some(reviewed_json.to_string()),
         );
     }
@@ -4909,6 +4914,7 @@ impl qobject::LoafCore {
         dest: &QString,
         mode: &QString,
         resolution: &QString,
+        resolutions: Option<std::collections::HashMap<PathBuf, String>>,
         reviewed_json: Option<String>,
     ) {
         let locations =
@@ -4948,7 +4954,15 @@ impl qobject::LoafCore {
             .to_string();
         let kind = mode.clone();
         self.spawn_op(&kind, title, move |op| {
-            run_transfer(op, sources, dest, &mode, &res, reviewed_json.as_deref())
+            run_transfer(
+                op,
+                sources,
+                dest,
+                &mode,
+                &res,
+                resolutions.as_ref(),
+                reviewed_json.as_deref(),
+            )
         });
     }
 
@@ -7040,6 +7054,14 @@ fn compute_conflicts(sources: &[PathBuf], dest: &Path) -> Vec<serde_json::Value>
     out
 }
 
+fn parse_resolutions(resolutions_json: &str) -> std::collections::HashMap<PathBuf, String> {
+    serde_json::from_str::<std::collections::HashMap<String, String>>(resolutions_json)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(path, resolution)| (PathBuf::from(path), resolution))
+        .collect()
+}
+
 fn parse_approved_versions(reviewed_json: &str) -> std::collections::HashMap<PathBuf, String> {
     let mut approved = std::collections::HashMap::new();
     let Ok(items) = serde_json::from_str::<Vec<serde_json::Value>>(reviewed_json) else {
@@ -7085,11 +7107,10 @@ fn run_transfer(
     dest: PathBuf,
     mode: &str,
     res: &str,
+    resolutions: Option<&std::collections::HashMap<PathBuf, String>>,
     reviewed_json: Option<&str>,
 ) -> Outcome {
-    let mut approved = reviewed_json
-        .filter(|_| res == "overwrite")
-        .map(parse_approved_versions);
+    let mut approved = reviewed_json.map(parse_approved_versions);
     let (bytes, _) = if mode == "link" {
         (0, 0)
     } else {
@@ -7131,13 +7152,17 @@ fn run_transfer(
             }
         };
         let twice = promised.contains(&plain);
-        let (target, overwrite) = if twice || same_dir || (exists && res == "rename") {
+        let item_res = resolutions
+            .and_then(|map| map.get(src))
+            .map(String::as_str)
+            .unwrap_or(res);
+        let (target, overwrite) = if twice || same_dir || (exists && item_res == "rename") {
             let free = fsops::unique_name_avoiding(&dest, &name, &|p| promised.contains(p));
             (free, false)
-        } else if exists && res == "skip" {
+        } else if exists && item_res == "skip" {
             skipped += 1;
             continue;
-        } else if exists && res == "overwrite" {
+        } else if exists && item_res == "overwrite" {
             if let Some(reviewed) = approved.as_mut() {
                 // Another tab or process may have changed this path while the
                 // conflict dialog was open.
@@ -8437,6 +8462,17 @@ mod tests {
         assert_eq!(conflicts.len(), 1);
         let version = conflicts[0]["dest_version"].as_str().unwrap();
         assert!(!version.is_empty());
+
+        let resolutions = parse_resolutions(r#"{"note.txt":"overwrite","other.txt":"skip"}"#);
+        assert_eq!(
+            resolutions.get(Path::new("note.txt")).map(String::as_str),
+            Some("overwrite")
+        );
+        assert_eq!(
+            resolutions.get(Path::new("other.txt")).map(String::as_str),
+            Some("skip")
+        );
+        assert!(parse_resolutions("not json").is_empty());
 
         let reviewed_json = serde_json::to_string(&conflicts).unwrap();
         let mut approved = parse_approved_versions(&reviewed_json);

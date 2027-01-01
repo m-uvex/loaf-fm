@@ -2534,11 +2534,6 @@ ApplicationWindow {
             }
             if (r && r.reload_drives)
                 core.load_drives();
-            if (ok && kind === "move" && r && r.sources && !r.mtp) {
-                var localClip = nativeBridge.clipboardFiles();
-                if (localClip.cut && JSON.stringify(localClip.paths) === JSON.stringify(r.sources))
-                    window.afterCutPaste();
-            }
             if (r && r.mtp) {
                 pane0.engine.refresh();
                 if (pane1Loader.item) pane1Loader.item.engine.refresh();

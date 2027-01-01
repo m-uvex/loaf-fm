@@ -6,10 +6,13 @@ import app.loaf
 // Shown when pasting / dropping onto names that already exist.
 LoafDialog {
     id: dlg
-    title: conflicts.length === 1 ? qsTr("Replace “%1”?").arg(conflicts[0].name) : qsTr("%n item(s) already exist", "", conflicts.length)
+    title: conflicts.length === 1
+        ? qsTr("“%1” already exists").arg(conflicts[0].name)
+        : qsTr("%n item(s) already exist", "", conflicts.length)
     dialogWidth: Math.min(window.width - 80, 480)
 
     property var conflicts: []
+    property var resolutions: []
     property var paths: []
     property string dest: ""
     property string mode: "copy"
@@ -18,9 +21,29 @@ LoafDialog {
     readonly property var reviewed: conflicts.length > 0
         ? conflicts[Math.max(0, Math.min(reviewIndex, conflicts.length - 1))]
         : ({})
+    readonly property string currentResolution: reviewIndex >= 0 && reviewIndex < resolutions.length
+        ? resolutions[reviewIndex]
+        : "rename"
+    readonly property int replaceCount: {
+        var n = 0;
+        for (var i = 0; i < resolutions.length; ++i) {
+            if (resolutions[i] === "overwrite")
+                n++;
+        }
+        return n;
+    }
+
+    function resolutionLabel(value) {
+        if (value === "skip")
+            return qsTr("Skip");
+        if (value === "overwrite")
+            return qsTr("Replace");
+        return qsTr("Keep Both");
+    }
 
     function showFor(list, srcPaths, destDir, opMode, cut) {
         conflicts = list;
+        resolutions = list.map(function() { return "rename"; });
         paths = srcPaths;
         dest = destDir;
         mode = opMode;
@@ -29,20 +52,20 @@ LoafDialog {
         open();
     }
 
-    function apply(resolution) {
-        core.transfer_reviewed(JSON.stringify(paths), dest, mode, resolution, JSON.stringify(conflicts));
-        close();
+    function setResolution(value) {
+        if (reviewIndex < 0 || reviewIndex >= conflicts.length)
+            return;
+        var next = resolutions.slice();
+        next[reviewIndex] = value;
+        resolutions = next;
     }
 
-    LoafSelect {
-        Layout.fillWidth: true
-        visible: dlg.conflicts.length > 1
-        accessibleName: qsTr("Review conflict")
-        options: dlg.conflicts.map(function(item, index) {
-            return { value: String(index), label: item.name || "" };
-        })
-        value: String(dlg.reviewIndex)
-        onSelected: function(value) { dlg.reviewIndex = Number(value); }
+    function applyAll() {
+        var bySource = {};
+        for (var i = 0; i < conflicts.length; ++i)
+            bySource[conflicts[i].src_path] = resolutions[i] || "rename";
+        core.transfer_reviewed(JSON.stringify(paths), dest, mode, JSON.stringify(bySource), JSON.stringify(conflicts));
+        close();
     }
 
     Text {
@@ -51,10 +74,24 @@ LoafDialog {
             ? (dlg.reviewed.is_dir && dlg.reviewed.src_is_dir
                 ? qsTr("A folder with this name already exists. Replacing it removes its current contents.")
                 : qsTr("An item with this name already exists in the destination."))
-            : qsTr("Choose what to do with all of them. Items without a conflict are transferred normally.")
+            : qsTr("Choose what to do with each item. Items without a conflict are transferred normally.")
         color: theme.textMuted
         font.pixelSize: theme.fs(12)
         wrapMode: Text.Wrap
+    }
+
+    LoafSelect {
+        Layout.fillWidth: true
+        visible: dlg.conflicts.length > 1
+        accessibleName: qsTr("Review conflict")
+        options: dlg.conflicts.map(function(item, index) {
+            return {
+                value: String(index),
+                label: (item.name || "") + " - " + dlg.resolutionLabel(dlg.resolutions[index])
+            };
+        })
+        value: String(dlg.reviewIndex)
+        onSelected: function(value) { dlg.reviewIndex = Number(value); }
     }
 
     // Side by side comparison of the currently selected conflict.
@@ -121,40 +158,46 @@ LoafDialog {
         }
     }
 
+    LoafSegmented {
+        Layout.fillWidth: true
+        label: qsTr("This item")
+        options: [
+            { value: "skip", label: qsTr("Skip") },
+            { value: "rename", label: qsTr("Keep Both") },
+            { value: "overwrite", label: qsTr("Replace") }
+        ]
+        value: dlg.currentResolution
+        onSelected: function(value) { dlg.setResolution(value); }
+    }
+
     // Replacing has no undo entry (src/core.rs only records undo pairs when
     // the destination is preserved), so say so before the destructive choice.
     Text {
         Layout.fillWidth: true
-        visible: dlg.conflicts.length > 0
-        text: qsTr("Replacing permanently deletes the existing %n item(s). This cannot be undone.", "", conflicts.length)
+        visible: dlg.replaceCount > 0
+        text: qsTr("Replacing permanently deletes the existing %n item(s). This cannot be undone.", "", dlg.replaceCount)
         color: theme.danger
         font.pixelSize: theme.fs(11)
         wrapMode: Text.Wrap
     }
 
-    RowLayout {
+    footer: RowLayout {
         Layout.fillWidth: true
         spacing: 8
         LoafButton { text: qsTr("Cancel"); variant: "text"; onClicked: dlg.close() }
         Item { Layout.fillWidth: true }
-        LoafButton { text: qsTr("Skip"); variant: "tonal"; onClicked: dlg.apply("skip") }
         LoafButton {
-            id: keepBoth
-            text: qsTr("Keep Both")
+            id: applyBtn
+            text: qsTr("Apply")
             variant: "filled"
-            onClicked: dlg.apply("rename")
-        }
-        LoafButton {
-            text: dlg.conflicts.length > 1 ? qsTr("Replace All") : qsTr("Replace")
-            variant: "danger"
-            Accessible.name: qsTr("Replace and permanently delete existing items")
-            onClicked: dlg.apply("overwrite")
+            onClicked: dlg.applyAll()
         }
     }
 
     Component.onCompleted: {
-        // Default focus on the non-destructive action for keyboard users.
-        if (keepBoth.enabled)
-            keepBoth.forceActiveFocus();
+        // Applying keeps every conflicting item by default, so it is safe to
+        // start focused for keyboard users.
+        if (applyBtn.enabled)
+            applyBtn.forceActiveFocus();
     }
 }
