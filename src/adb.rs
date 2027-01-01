@@ -76,8 +76,7 @@ fn server_running() -> bool {
     std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(150)).is_ok()
 }
 
-fn run(serial: &str, args: &[&str]) -> Result<String, String> {
-    let bin = adb().ok_or("adb isn't installed")?;
+fn run_with_bin(bin: &Path, serial: &str, args: &[&str]) -> Result<String, String> {
     let mut cmd = Command::new(bin);
     cmd.args(["-s", serial]).args(args);
     let (ok, out, err) = util::run_capture(cmd, None);
@@ -94,9 +93,18 @@ fn run(serial: &str, args: &[&str]) -> Result<String, String> {
     }
 }
 
+fn run(serial: &str, args: &[&str]) -> Result<String, String> {
+    let bin = adb().ok_or("adb isn't installed")?;
+    run_with_bin(&bin, serial, args)
+}
+
 /// Quotes a value for the phone's shell.
 fn sh_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+fn shell_with_bin(bin: &Path, serial: &str, script: &str) -> Result<String, String> {
+    run_with_bin(bin, serial, &["shell", script])
 }
 
 fn shell(serial: &str, script: &str) -> Result<String, String> {
@@ -820,12 +828,66 @@ impl Drop for ScopedTempDir {
     }
 }
 
+#[derive(Clone, Debug)]
+pub struct LocalToAdbCompressRequest {
+    pub sources: Vec<PathBuf>,
+    pub remote_dest_dir: crate::mtp::Location,
+    pub file_name: String,
+    pub format: String,
+    pub password: String,
+}
+
+fn clean_posix_path(raw: &str) -> PathBuf {
+    use std::path::Component;
+    let mut out = PathBuf::new();
+    for comp in Path::new(raw).components() {
+        match comp {
+            Component::RootDir => out.push("/"),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            Component::Normal(p) => out.push(p),
+            Component::Prefix(p) => out.push(p.as_os_str()),
+        }
+    }
+    if out.as_os_str().is_empty() {
+        PathBuf::from("/")
+    } else {
+        out
+    }
+}
+
+/// True when `dest` is equal to or inside any selected ADB source on the same device.
+pub fn remote_dest_inside_sources(
+    dest: &crate::mtp::Location,
+    sources: &[crate::mtp::Location],
+) -> bool {
+    let (Some(dest_serial), Some(dest_phone)) = (serial_of(dest.udi()), phone_path(dest)) else {
+        return false;
+    };
+    let dest_clean = clean_posix_path(&dest_phone);
+    sources.iter().any(|src| {
+        if serial_of(src.udi()) != Some(dest_serial) {
+            return false;
+        }
+        let Some(src_phone) = phone_path(src) else {
+            return false;
+        };
+        let src_clean = clean_posix_path(&src_phone);
+        dest_clean.starts_with(&src_clean)
+    })
+}
+
 /// True when an ADB compress request can run natively on-device with Toybox `tar`/`gzip`.
 pub fn can_use_on_device_tar(req: &AdbCompressRequest) -> bool {
     let Some(dest) = req.remote_dest_dir.as_ref() else {
         return false;
     };
     if req.sources.is_empty() || dest.is_root() || phone_path(dest).is_none() {
+        return false;
+    }
+    if remote_dest_inside_sources(dest, &req.sources) {
         return false;
     }
     if !req.password.is_empty() || !matches!(req.format.as_str(), "tar" | "tar.gz") {
@@ -896,6 +958,7 @@ fn split_archive_stem_and_ext(file_name: &str) -> (&str, &str) {
 }
 
 fn unique_remote_child(
+    bin: &Path,
     serial: &str,
     dest_dir: &crate::mtp::Location,
     file_name: &str,
@@ -910,7 +973,7 @@ fn unique_remote_child(
         };
         let child_phone = format!("{dest_phone}/{candidate}");
         let script = format!("test -e {} && echo exists; true", sh_quote(&child_phone));
-        let exists = shell(serial, &script)
+        let exists = shell_with_bin(bin, serial, &script)
             .map(|out| out.lines().any(|l| l.trim() == "exists"))
             .unwrap_or(false);
         if !exists {
@@ -920,8 +983,8 @@ fn unique_remote_child(
     None
 }
 
-fn cleanup_remote_file(serial: &str, remote_file: &str) {
-    let _ = shell(serial, &format!("rm -f -- {}", sh_quote(remote_file)));
+fn cleanup_remote_file(bin: &Path, serial: &str, remote_file: &str) {
+    let _ = shell_with_bin(bin, serial, &format!("rm -f -- {}", sh_quote(remote_file)));
 }
 
 fn ensure_remote_dir(
@@ -953,6 +1016,10 @@ fn compress_on_device(
         outcome.error = "Invalid ADB destination".to_string();
         return outcome;
     };
+    if remote_dest_inside_sources(dest_dir, &req.sources) {
+        outcome.error = "Destination folder cannot be inside a selected source".to_string();
+        return outcome;
+    }
     let Some(serial) = serial_of(dest_dir.udi()) else {
         outcome.error = "Not an ADB phone".to_string();
         return outcome;
@@ -974,7 +1041,7 @@ fn compress_on_device(
         outcome.error = err;
         return outcome;
     }
-    let Some(final_loc) = unique_remote_child(serial, dest_dir, &req.file_name) else {
+    let Some(final_loc) = unique_remote_child(bin, serial, dest_dir, &req.file_name) else {
         outcome.error = "Could not pick a free archive name on the device".to_string();
         return outcome;
     };
@@ -1008,11 +1075,85 @@ fn compress_on_device(
             outcome.dest_dir = dest_dir.url();
         }
         Err(err) => {
-            cleanup_remote_file(serial, &tmp_phone);
+            cleanup_remote_file(bin, serial, &tmp_phone);
             outcome.cancelled = mon.cancelled();
             outcome.error = err;
         }
     }
+    outcome
+}
+
+fn push_archive_to_device(
+    bin: &Path,
+    dest_dir: &crate::mtp::Location,
+    file_name: &str,
+    local_archive: &Path,
+    push_start_pct: u64,
+    advance_to: &mut dyn FnMut(u64, &Path),
+    mon: &dyn Monitor,
+) -> AdbCompressOutcome {
+    let mut outcome = AdbCompressOutcome::default();
+    let Some(serial) = serial_of(dest_dir.udi()) else {
+        outcome.error = "Not an ADB phone".to_string();
+        return outcome;
+    };
+    let Some(dest_phone) = phone_path(dest_dir) else {
+        outcome.error = "Choose a folder inside device storage".to_string();
+        return outcome;
+    };
+    if let Err(err) = ensure_remote_dir(bin, serial, &dest_phone, mon) {
+        outcome.cancelled = mon.cancelled();
+        outcome.error = err;
+        return outcome;
+    }
+    let Some(final_loc) = unique_remote_child(bin, serial, dest_dir, file_name) else {
+        outcome.error = "Could not pick a free archive name on the device".to_string();
+        return outcome;
+    };
+    let Some(tmp_loc) = dest_dir.child(&make_temp_archive_name()) else {
+        outcome.error = "Invalid temporary archive path".to_string();
+        return outcome;
+    };
+    let (Some(final_phone), Some(tmp_phone)) = (phone_path(&final_loc), phone_path(&tmp_loc))
+    else {
+        outcome.error = "Invalid remote archive path".to_string();
+        return outcome;
+    };
+    let Some(local_str) = local_archive.to_str() else {
+        outcome.error = Message::key(MessageKey::MtpErrorInvalidUtf8).to_string();
+        return outcome;
+    };
+    let push_span = 98u64.saturating_sub(push_start_pct);
+    if let Err(err) = run_pty_with_progress(
+        bin,
+        &["-s", serial, "push", local_str, &tmp_phone],
+        mon,
+        |pct| {
+            advance_to(
+                push_start_pct + (u64::from(pct) * push_span) / 100,
+                local_archive,
+            );
+        },
+    ) {
+        cleanup_remote_file(bin, serial, &tmp_phone);
+        outcome.cancelled = mon.cancelled();
+        outcome.error = err;
+        return outcome;
+    }
+    let mv_cmd = format!("mv -- {} {}", sh_quote(&tmp_phone), sh_quote(&final_phone));
+    if let Err(err) =
+        run_pty_with_progress(bin, &["-s", serial, "shell", "-T", &mv_cmd], mon, |_| {})
+    {
+        cleanup_remote_file(bin, serial, &tmp_phone);
+        outcome.cancelled = mon.cancelled();
+        outcome.error = err;
+        return outcome;
+    }
+
+    advance_to(100, local_archive);
+    outcome.ok = true;
+    outcome.created_path = final_loc.url();
+    outcome.dest_dir = dest_dir.url();
     outcome
 }
 
@@ -1118,64 +1259,98 @@ fn compress_via_host(
         outcome.error = "Missing compression destination".to_string();
         return outcome;
     };
-    let Some(serial) = serial_of(dest_dir.udi()) else {
-        outcome.error = "Not an ADB phone".to_string();
-        return outcome;
-    };
-    let Some(dest_phone) = phone_path(dest_dir) else {
-        outcome.error = "Choose a folder inside device storage".to_string();
-        return outcome;
-    };
-    if let Err(err) = ensure_remote_dir(bin, serial, &dest_phone, mon) {
-        outcome.cancelled = mon.cancelled();
-        outcome.error = err;
-        return outcome;
-    }
-    let Some(final_loc) = unique_remote_child(serial, dest_dir, &req.file_name) else {
-        outcome.error = "Could not pick a free archive name on the device".to_string();
-        return outcome;
-    };
-    let Some(tmp_loc) = dest_dir.child(&make_temp_archive_name()) else {
-        outcome.error = "Invalid temporary archive path".to_string();
-        return outcome;
-    };
-    let (Some(final_phone), Some(tmp_phone)) = (phone_path(&final_loc), phone_path(&tmp_loc))
-    else {
-        outcome.error = "Invalid remote archive path".to_string();
-        return outcome;
-    };
-    let Some(local_str) = local_archive.to_str() else {
-        outcome.error = Message::key(MessageKey::MtpErrorInvalidUtf8).to_string();
-        return outcome;
-    };
-    if let Err(err) = run_pty_with_progress(
+    push_archive_to_device(
         bin,
-        &["-s", serial, "push", local_str, &tmp_phone],
+        dest_dir,
+        &req.file_name,
+        &local_archive,
+        55,
+        &mut advance_to,
         mon,
-        |pct| {
-            advance_to(55 + (u64::from(pct) * 43) / 100, &local_archive);
-        },
-    ) {
-        cleanup_remote_file(serial, &tmp_phone);
-        outcome.cancelled = mon.cancelled();
-        outcome.error = err;
+    )
+}
+
+fn compress_local_to_device_with_bin(
+    bin: &Path,
+    req: LocalToAdbCompressRequest,
+    mon: &dyn Monitor,
+) -> AdbCompressOutcome {
+    let mut outcome = AdbCompressOutcome::default();
+    if req.sources.is_empty()
+        || req.file_name.is_empty()
+        || req.remote_dest_dir.is_root()
+        || phone_path(&req.remote_dest_dir).is_none()
+    {
+        outcome.error = "Invalid ADB compression request".to_string();
         return outcome;
     }
-    let mv_cmd = format!("mv -- {} {}", sh_quote(&tmp_phone), sh_quote(&final_phone));
-    if let Err(err) =
-        run_pty_with_progress(bin, &["-s", serial, "shell", "-T", &mv_cmd], mon, |_| {})
-    {
-        cleanup_remote_file(serial, &tmp_phone);
-        outcome.cancelled = mon.cancelled();
-        outcome.error = err;
+    let parent = req.sources[0]
+        .parent()
+        .unwrap_or(Path::new("/"))
+        .to_path_buf();
+    let items: Vec<PathBuf> = req
+        .sources
+        .into_iter()
+        .filter(|p| p.parent() == Some(parent.as_path()))
+        .collect();
+    if items.is_empty() {
+        outcome.error = "Invalid ADB compression request".to_string();
         return outcome;
     }
 
-    advance_to(100, &local_archive);
-    outcome.ok = true;
-    outcome.created_path = final_loc.url();
-    outcome.dest_dir = dest_dir.url();
-    outcome
+    let seq = ARCHIVE_SEQ.fetch_add(1, Ordering::Relaxed);
+    let stage_root = util::cache_home()
+        .join("loaf")
+        .join(format!("adb-compress-{}-{seq}", std::process::id()));
+    if let Err(err) = std::fs::create_dir_all(&stage_root) {
+        outcome.error = err.to_string();
+        return outcome;
+    }
+    let _stage_guard = ScopedTempDir(stage_root.clone());
+
+    let mut reported_pct: u64 = 0;
+    let mut advance_to = |target_pct: u64, label: &Path| {
+        let clamped = target_pct.min(100);
+        if clamped > reported_pct {
+            mon.advance(clamped - reported_pct, label);
+            reported_pct = clamped;
+        }
+    };
+
+    let local_archive = stage_root.join(&req.file_name);
+    let stop = || mon.cancelled();
+    if let Err(err) =
+        crate::archive::compress(&local_archive, &items, &req.format, &req.password, &stop)
+    {
+        outcome.cancelled = mon.cancelled();
+        outcome.error = err.to_string();
+        return outcome;
+    }
+
+    advance_to(35, &local_archive);
+    push_archive_to_device(
+        bin,
+        &req.remote_dest_dir,
+        &req.file_name,
+        &local_archive,
+        35,
+        &mut advance_to,
+        mon,
+    )
+}
+
+/// Compresses local files/folders into a host staging archive, then pushes the
+/// finished archive to an ADB device destination with atomic rename.
+pub fn compress_local_to_device(
+    req: LocalToAdbCompressRequest,
+    mon: &dyn Monitor,
+) -> AdbCompressOutcome {
+    let mut outcome = AdbCompressOutcome::default();
+    let Some(bin) = adb() else {
+        outcome.error = "adb isn't installed".to_string();
+        return outcome;
+    };
+    compress_local_to_device_with_bin(&bin, req, mon)
 }
 
 /// Two-tier ADB compression: tries native on-device `tar`/`gzip` when eligible,
@@ -1192,6 +1367,14 @@ pub fn compress(req: AdbCompressRequest, mon: &dyn Monitor) -> AdbCompressOutcom
         || (req.remote_dest_dir.is_some() == req.local_dest_dir.is_some())
     {
         outcome.error = "Invalid ADB compression request".to_string();
+        return outcome;
+    }
+    if req
+        .remote_dest_dir
+        .as_ref()
+        .is_some_and(|dest| remote_dest_inside_sources(dest, &req.sources))
+    {
+        outcome.error = "Destination folder cannot be inside a selected source".to_string();
         return outcome;
     }
     if can_use_on_device_tar(&req) {
@@ -1423,9 +1606,125 @@ exit 0\n",
         mixed_parents.sources = vec![item1.clone(), other_dir];
         assert!(!can_use_on_device_tar(&mixed_parents));
 
+        let mut dest_same_as_source = base.clone();
+        dest_same_as_source.remote_dest_dir = Some(item1.clone());
+        assert!(remote_dest_inside_sources(&item1, &base.sources));
+        assert!(!can_use_on_device_tar(&dest_same_as_source));
+
+        let nested_in_source = item1.child("2026").unwrap();
+        let mut dest_inside_source = base.clone();
+        dest_inside_source.remote_dest_dir = Some(nested_in_source.clone());
+        assert!(remote_dest_inside_sources(&nested_in_source, &base.sources));
+        assert!(!can_use_on_device_tar(&dest_inside_source));
+        let on_dev_err = compress_on_device(
+            Path::new("/bin/false"),
+            &dest_inside_source,
+            &crate::fsops::Silent,
+        );
+        assert!(!on_dev_err.ok);
+        assert!(
+            on_dev_err.error.contains("inside a selected source"),
+            "{}",
+            on_dev_err.error
+        );
+
+        // Sibling with shared prefix and same path on a different phone must stay allowed.
+        let sibling_prefix = dcim_a.child("Camera2").unwrap();
+        assert!(!remote_dest_inside_sources(&sibling_prefix, &base.sources));
+        assert!(!remote_dest_inside_sources(
+            &other_phone_item,
+            &base.sources
+        ));
+
         let mut mixed_phones = base;
         mixed_phones.sources = vec![item1, other_phone_item];
         assert!(!can_use_on_device_tar(&mixed_phones));
+    }
+
+    #[test]
+    fn compresses_local_sources_to_adb_device_destination() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = std::env::temp_dir().join(format!("loaf-local-to-adb-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let src_dir = dir.join("src");
+        let phone_fs = dir.join("phone_fs");
+        std::fs::create_dir_all(&src_dir).unwrap();
+        std::fs::create_dir_all(phone_fs.join("sdcard/Download")).unwrap();
+        let sample = src_dir.join("hello.txt");
+        std::fs::write(&sample, b"hello phone").unwrap();
+
+        let fake = dir.join("fake-adb");
+        let phone_root = phone_fs.to_string_lossy().to_string();
+        std::fs::write(
+            &fake,
+            format!(
+                "#!/bin/sh\n\
+ROOT={root}\n\
+# Expect -s <serial> <cmd> ...\n\
+shift 2\n\
+case \"$1\" in\n\
+  push)\n\
+    SRC=\"$2\"\n\
+    DST=\"$ROOT$3\"\n\
+    mkdir -p \"$(dirname \"$DST\")\"\n\
+    cp -- \"$SRC\" \"$DST\"\n\
+    printf '\\r\\033[K[100%%] %s\\n' \"$3\" >&2\n\
+    exit 0\n\
+    ;;\n\
+  shell)\n\
+    shift\n\
+    if [ \"$1\" = \"-T\" ]; then shift; fi\n\
+    CMD=\"$1\"\n\
+    case \"$CMD\" in\n\
+      *\"test -e\"*)\n\
+        exit 0\n\
+        ;;\n\
+      \"mkdir -p -- \"*)\n\
+        exit 0\n\
+        ;;\n\
+      \"mv -- \"*)\n\
+        MAPPED=$(printf '%s' \"$CMD\" | sed \"s|'/sdcard/|'$ROOT/sdcard/|g\")\n\
+        sh -c \"$MAPPED\"\n\
+        exit $?\n\
+        ;;\n\
+    esac\n\
+    exit 0\n\
+    ;;\n\
+esac\n\
+exit 1\n",
+                root = sh_quote(&phone_root)
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let dest = root("SER1")
+            .unwrap()
+            .child(INTERNAL)
+            .unwrap()
+            .child("Download")
+            .unwrap();
+        let res = compress_local_to_device_with_bin(
+            &fake,
+            LocalToAdbCompressRequest {
+                sources: vec![sample],
+                remote_dest_dir: dest.clone(),
+                file_name: "notes.zip".into(),
+                format: "zip".into(),
+                password: String::new(),
+            },
+            &crate::fsops::Silent,
+        );
+        assert!(res.ok, "error: {}", res.error);
+        assert_eq!(res.dest_dir, dest.url());
+        assert_eq!(res.created_path, dest.child("notes.zip").unwrap().url());
+        let pushed = phone_fs.join("sdcard/Download/notes.zip");
+        assert!(pushed.is_file());
+        let entries = crate::archive::list(&pushed, "").expect("valid zip");
+        assert!(entries.iter().any(|e| e.path == "hello.txt"), "{entries:?}");
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

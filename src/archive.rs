@@ -207,6 +207,51 @@ fn clean_abs(path: &Path) -> PathBuf {
     }
 }
 
+fn resolve_for_containment(path: &Path) -> PathBuf {
+    let cleaned = clean_abs(path);
+    let mut existing = cleaned.as_path();
+    let mut tail: Vec<std::ffi::OsString> = Vec::new();
+    loop {
+        if let Ok(canon) = fs::canonicalize(existing) {
+            let mut out = canon;
+            for part in tail.into_iter().rev() {
+                out.push(part);
+            }
+            return out;
+        }
+        let Some(name) = existing.file_name() else {
+            return cleaned;
+        };
+        tail.push(name.to_os_string());
+        match existing.parent() {
+            Some(parent) => existing = parent,
+            None => return cleaned,
+        }
+    }
+}
+
+/// True when `dest_dir` is equal to or nested inside any selected source path
+/// (checking both lexical and symlink-resolved paths, including non-existent
+/// destination subdirectories).
+pub fn destination_inside_sources(dest_dir: &Path, sources: &[PathBuf]) -> bool {
+    if dest_dir.as_os_str().is_empty() {
+        return false;
+    }
+    let dest_clean = clean_abs(dest_dir);
+    let dest_resolved = resolve_for_containment(&dest_clean);
+    sources.iter().any(|src| {
+        if src.as_os_str().is_empty() {
+            return false;
+        }
+        let src_clean = clean_abs(src);
+        if dest_clean.starts_with(&src_clean) {
+            return true;
+        }
+        let src_resolved = resolve_for_containment(&src_clean);
+        dest_resolved.starts_with(&src_resolved)
+    })
+}
+
 fn dir_writable(path: &Path) -> bool {
     let Ok(c) = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()) else {
         return false;
@@ -467,6 +512,14 @@ pub fn compress(
             ArchiveError::Failed(Message::key(MessageKey::ArchiveErrorEmpty).to_string())
         })?
         .to_path_buf();
+    if archive
+        .parent()
+        .is_some_and(|dir| destination_inside_sources(dir, items))
+    {
+        return Err(ArchiveError::Failed(
+            "Destination folder cannot be inside a selected source".to_string(),
+        ));
+    }
     let members = member_args(items, &parent);
     let pw = if password.is_empty() {
         None
@@ -1172,6 +1225,47 @@ mod tests {
         assert!(check_format_tool("zip").is_ok());
         assert!(check_format_tool("zip_encrypted").is_ok());
         assert!(check_format_tool("unknown").is_err());
+
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn destination_inside_sources_detects_self_nesting_and_symlinks() {
+        let d = sandbox("selfnest");
+        let src = d.join("project");
+        let sub = src.join("sub");
+        let sibling = d.join("project2");
+        let alias = d.join("alias");
+        fs::create_dir_all(&sub).unwrap();
+        fs::create_dir_all(&sibling).unwrap();
+        fs::write(src.join("a.txt"), b"hello").unwrap();
+        std::os::unix::fs::symlink(&src, &alias).unwrap();
+
+        let sources = vec![src.clone()];
+        // Equal, nested existing, nested non-existent, dotdot, and symlinked destinations must be rejected.
+        assert!(destination_inside_sources(&src, &sources));
+        assert!(destination_inside_sources(&sub, &sources));
+        assert!(destination_inside_sources(&src.join("new/deep"), &sources));
+        assert!(destination_inside_sources(
+            &sibling.join("../project/sub"),
+            &sources
+        ));
+        assert!(destination_inside_sources(&alias, &sources));
+        assert!(destination_inside_sources(&alias.join("new-sub"), &sources));
+
+        // Parent and sibling directories must remain allowed.
+        assert!(!destination_inside_sources(&d, &sources));
+        assert!(!destination_inside_sources(&sibling, &sources));
+        assert!(!destination_inside_sources(&d, &[src.join("a.txt")]));
+
+        // `archive::compress` itself refuses writing inside any selected source.
+        let nested_out = sub.join("out.zip");
+        let err = compress(&nested_out, &sources, "zip", "", &|| false).unwrap_err();
+        assert!(
+            err.to_string().contains("inside a selected source"),
+            "{err}"
+        );
+        assert!(!nested_out.exists());
 
         fs::remove_dir_all(&d).unwrap();
     }

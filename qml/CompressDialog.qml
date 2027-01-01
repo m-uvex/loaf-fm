@@ -46,7 +46,13 @@ LoafDialog {
     }
 
     function revalidate(revealTree) {
-        var raw = core.validate_archive_destination(destField.text, nameField.text, effectiveFormat(), true);
+        var raw = core.validate_archive_destination(
+            destField.text,
+            nameField.text,
+            effectiveFormat(),
+            true,
+            JSON.stringify(sourcePaths)
+        );
         try { validation = JSON.parse(raw || "{}"); } catch (e) { validation = {}; }
         if (revealTree && validation && validation.pickerStartDir)
             tree.folders.reveal(String(validation.pickerStartDir));
