@@ -48,7 +48,8 @@ Item {
         sourceComponent: root.kind === "loaf"
             ? (root.textMode ? textView : loafView)
             : (({ pdf: pdfView, image: imageView, video: videoView, audio: audioView,
-                 font: fontView, epub: epubView, office: officeView })[root.kind] || textView)
+                 font: fontView, epub: epubView, office: officeView,
+                 binary: binaryView })[root.kind] || textView)
         onLoaded: {
             item.load(root.file);
             if (root.active)
@@ -71,6 +72,7 @@ Item {
     Component { id: fontView; FontView {} }
     Component { id: epubView; EpubReaderView {} }
     Component { id: officeView; OfficeFileView {} }
+    Component { id: binaryView; BinaryView {} }
 
     // Could not open (deleted, no permission, ...).
     ColumnLayout {

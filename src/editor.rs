@@ -72,6 +72,9 @@ pub fn kind_for(path: &Path) -> &'static str {
         "loaf" => return "loaf",
         _ => {}
     }
+    if crate::binary::is_elf(path) {
+        return "binary";
+    }
     if crate::office::supported(path) {
         return "office";
     }

@@ -212,6 +212,7 @@ Pulled from the TODO.md which is updated and managed by AI, some info here may b
 - [x] **Fonts and EPUB**: font samples, sizes and install; EPUB chapters and text size.
 - [x] **Zoom**: zoom images, PDFs and text in file tabs and Quick Look with Ctrl+scroll, pinch and buttons.
 - [x] **Office files**: Word, Excel, PowerPoint, OpenDocument and RTF files view in tabs and Quick Look, read by Loaf itself. View only; old binary doc, xls and ppt files need LibreOffice.
+- [x] **Binaries**: executables and libraries (ELF) open in a symbol inspector — the header (format, machine, type, entry point, interpreter, build ID) plus the symbol tables with Rust and C++ names demangled, filterable (functions, objects, imports, exports), sortable and searchable, paginated for huge tables. Click a symbol to copy it.
 - [ ] Charts and SmartArt in office files (shown as a placeholder).
 - [ ] Edit office files.
 - [ ] Edit text inside PDF form fields (some exporters wrap whole pages in one).
