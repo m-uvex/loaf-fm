@@ -261,13 +261,19 @@ fn restyle(base: &Colors, style: &str, dark: bool) -> Colors {
     set("primary", oklch(primary_l, p, ph));
     set("on_primary", oklch(pick(0.25, 1.0), p * 0.5, ph));
     let (container, on) = (pick(0.42, 0.90), pick(0.94, 0.27));
-    set("primary_container", oklch(container, p * pick(0.8, 0.65), ph));
+    set(
+        "primary_container",
+        oklch(container, p * pick(0.8, 0.65), ph),
+    );
     set("on_primary_container", oklch(on, p * 0.5, ph));
     set("secondary_container", oklch(pick(0.37, 0.90), s, sh));
     set("on_secondary_container", oklch(on, s * 0.6, sh));
     set("tertiary_container", oklch(container, p * 0.6, th));
     set("on_surface", oklch(pick(0.94, 0.22), n.min(0.015), nh));
-    set("on_surface_variant", oklch(pick(0.80, 0.43), n.min(0.03), nh));
+    set(
+        "on_surface_variant",
+        oklch(pick(0.80, 0.43), n.min(0.03), nh),
+    );
     set("outline", oklch(pick(0.64, 0.57), n, nh));
     set("outline_variant", oklch(pick(0.40, 0.82), n, nh));
     enforce(&mut c);
