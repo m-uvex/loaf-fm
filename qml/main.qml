@@ -3201,7 +3201,14 @@ ApplicationWindow {
                     // Folder of the crumb the drag is on.
                     property string path: ""
 
-                    function follow(x) {
+                    function clearHover() {
+                        if (path.length > 0) {
+                            dragManager.unhover(path, window.engine);
+                            path = "";
+                        }
+                    }
+
+                    function follow(x, drag) {
                         var i = breadcrumbs.indexAt(x + breadcrumbs.contentX, breadcrumbs.height / 2);
                         // Between two crumbs.
                         if (i < 0 && x < breadcrumbs.contentWidth)
@@ -3209,24 +3216,24 @@ ApplicationWindow {
                         var p = i < 0 ? "" : breadcrumbs.model[i].path;
                         if (p.indexOf("/") !== 0 || (breadcrumbs.fileView && i === breadcrumbs.count - 1))
                             p = "";
-                        if (p === path)
-                            return;
-                        path = p;
-                        dragManager.hoverTarget = "";
+                        if (p !== path) {
+                            clearHover();
+                            path = p;
+                        }
                         // Resting on a crumb opens it, like a folder in the view.
                         if (p.length > 0 && i !== breadcrumbs.currentCrumb)
-                            dragManager.hover(p, window.engine);
+                            dragManager.hover(p, window.engine, drag);
+                        else if (p.length > 0)
+                            dragManager.unhover(p, window.engine);
                     }
 
-                    onEntered: function(drag) { path = ""; follow(drag.x); }
-                    onPositionChanged: function(drag) { follow(drag.x); }
-                    onExited: {
-                        if (dragManager.hoverTarget === path)
-                            dragManager.hoverTarget = "";
-                    }
+                    onEntered: function(drag) { clearHover(); follow(drag.x, drag); }
+                    onPositionChanged: function(drag) { follow(drag.x, drag); }
+                    onExited: clearHover()
                     onDropped: function(drop) {
-                        dragManager.hoverTarget = "";
                         var dest = path;
+                        clearHover();
+                        dragManager.clearHover();
                         var paths = window.urlsToPaths(drop.urls).filter(function(p) { return p !== dest; });
                         if (dest.length === 0 || paths.length === 0)
                             return;
@@ -3239,6 +3246,7 @@ ApplicationWindow {
                             window.handleDrop(paths, dest, asCopy);
                         }
                     }
+                    Component.onDestruction: clearHover()
                 }
 
                 // PC / Settings breadcrumbs: the place, then the settings tab.
@@ -3690,6 +3698,12 @@ ApplicationWindow {
                             return "device:" + drives[d].device;
                     }
                     return "";
+                }
+                onDragHovered: function(path, drag) {
+                    dragManager.hover(path, window.engine, drag);
+                }
+                onDragExited: function(path) {
+                    dragManager.unhover(path, window.engine);
                 }
                 onPlaceClicked: function(place, inNewTab) {
                     window.cancelDriveOpen();
