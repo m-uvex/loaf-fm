@@ -53,6 +53,7 @@ LoafDialog {
     }
 
     onExpandedStorageChanged: resizeForTab()
+    onTabChanged: if (body.contentItem) body.contentItem.contentY = 0
 
     NumberAnimation {
         id: storageResize

@@ -182,6 +182,8 @@ Item {
             return;
         }
         ensureLoaded(activeTab);
+        if (contentScroll.contentItem)
+            contentScroll.contentItem.contentY = 0;
         Qt.callLater(updateHighlight);
     }
     onDevOptionsAvailableChanged: {

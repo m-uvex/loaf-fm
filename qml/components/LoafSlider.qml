@@ -113,6 +113,7 @@ Item {
                 anchors.fill: parent
                 enabled: root.enabled
                 hoverEnabled: root.enabled
+                preventStealing: true
                 cursorShape: root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
 
                 onPressed: function(mouse) {

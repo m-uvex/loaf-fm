@@ -1058,25 +1058,33 @@ protected:
 
             auto *window = static_cast<QQuickWindow *>(watched);
             if (window->contentItem()) {
-                QQuickItem *flickable = findScrollableAt(window->contentItem(), we->position());
+                int lines = m_native->systemScrollLines();
+                qreal stepPerLine = 40.0;
+                qreal dy = 0.0;
+                qreal dx = 0.0;
+
+                // Wayland reports a small 15px pixelDelta alongside angleDelta for discrete mouse wheels;
+                // prefer angleDelta for discrete wheels so scroll speed stays consistent.
+                if (!isDiscreteMouseWheel && we->pixelDelta().y() != 0) {
+                    dy = we->pixelDelta().y() * (lines / 3.0);
+                } else if (we->angleDelta().y() != 0) {
+                    dy = (we->angleDelta().y() / 120.0) * lines * stepPerLine;
+                } else if (we->pixelDelta().y() != 0) {
+                    dy = we->pixelDelta().y() * (lines / 3.0);
+                }
+
+                if (!isDiscreteMouseWheel && we->pixelDelta().x() != 0) {
+                    dx = we->pixelDelta().x() * (lines / 3.0);
+                } else if (we->angleDelta().x() != 0) {
+                    dx = (we->angleDelta().x() / 120.0) * lines * stepPerLine;
+                } else if (we->pixelDelta().x() != 0) {
+                    dx = we->pixelDelta().x() * (lines / 3.0);
+                }
+
+                QQuickItem *flickable = findScrollableAt(window->contentItem(), we->position(), dy, dx, false);
+                if (!flickable && dy != 0.0)
+                    flickable = findScrollableAt(window->contentItem(), we->position(), dy, dx, true);
                 if (flickable) {
-                    int lines = m_native->systemScrollLines();
-                    qreal stepPerLine = 40.0;
-                    qreal dy = 0.0;
-                    qreal dx = 0.0;
-
-                    if (we->pixelDelta().y() != 0) {
-                        dy = we->pixelDelta().y() * (lines / 3.0);
-                    } else if (we->angleDelta().y() != 0) {
-                        dy = (we->angleDelta().y() / 120.0) * lines * stepPerLine;
-                    }
-
-                    if (we->pixelDelta().x() != 0) {
-                        dx = we->pixelDelta().x() * (lines / 3.0);
-                    } else if (we->angleDelta().x() != 0) {
-                        dx = (we->angleDelta().x() / 120.0) * lines * stepPerLine;
-                    }
-
                     const qreal strength = m_native->scrollStrength();
                     // 33 is 1.0x; above it the slider ramps up to 125/33 at 100.
                     const qreal extendedStrength = strength <= 33.0 ? strength
@@ -1269,23 +1277,38 @@ private:
         }
     }
 
-    static QQuickItem *findScrollableAt(QQuickItem *parent, const QPointF &pos)
+    static bool canScrollFor(QQuickItem *item, qreal dy, qreal dx, bool allowCrossAxis)
+    {
+        if (!item->inherits("QQuickFlickable"))
+            return false;
+        const bool canY = getMaxOffset(item, Axis::Y) > getMinOffset(item, Axis::Y);
+        const bool canX = getMaxOffset(item, Axis::X) > getMinOffset(item, Axis::X);
+        if (!allowCrossAxis)
+            return (dy != 0.0 && canY) || (dx != 0.0 && canX);
+        return dy != 0.0 && canX;
+    }
+
+    static QQuickItem *findScrollableAt(QQuickItem *parent, const QPointF &pos,
+                                        qreal dy, qreal dx, bool allowCrossAxis)
     {
         if (!parent || !parent->isVisible() || !parent->isEnabled())
             return nullptr;
-        const auto children = parent->childItems();
+        auto children = parent->childItems();
+        std::stable_sort(children.begin(), children.end(), [](const QQuickItem *a, const QQuickItem *b) {
+            return a->z() < b->z();
+        });
         for (int i = children.size() - 1; i >= 0; --i) {
             QQuickItem *child = children.at(i);
             if (!child->isVisible() || !child->isEnabled())
                 continue;
             QPointF childPos = child->mapFromItem(parent, pos);
             if (child->contains(childPos)) {
-                QQuickItem *found = findScrollableAt(child, childPos);
+                QQuickItem *found = findScrollableAt(child, childPos, dy, dx, allowCrossAxis);
                 if (found)
                     return found;
             }
         }
-        if (parent->inherits("QQuickFlickable"))
+        if (canScrollFor(parent, dy, dx, allowCrossAxis))
             return parent;
         return nullptr;
     }
