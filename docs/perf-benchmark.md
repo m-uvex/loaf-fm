@@ -147,37 +147,23 @@ After moving Steam/Heroic index warming off the UI thread and avoiding full inde
 ## Benchmark Suite 4: Startup QML Compilation
 
 * **Date**: 2026-12-31
-* **Focus**: Why prebuilt packages launch slower than local builds, and the wave of `mprotect` calls plus `.qmlc` rewrites seen during QML load.
+* **Focus**: Why prebuilt packages launch slower than local builds, and the `.qmlc` rewrites seen during QML load.
 
 ### Findings
 
-Two separate mechanisms tax every launch:
-
-1. **Ahead-of-time units are rejected unless the Qt version matches exactly.**
-   `cxx-qt-build` runs `qmlcachegen` at build time and links the compiled QML
-   units into the binary. At startup Qt only accepts a unit whose recorded Qt
-   version equals the running Qt *exactly* (`Unit::verifyHeader` in
-   `qtdeclarative`). A package binary built against one Qt and run against a
-   distro's Qt discards **all** of its units, parses and compiles every QML
-   document from scratch, and writes the results to the on-disk qmlcache
-   (`~/.cache/loaf/qmlcache/*.qmlc`). Each Qt update invalidates that cache
-   again, so on rolling distros many launches pay the full compile plus a
-   rewrite of every startup document. This is the gap between the system
-   install (538 ms) and the local build (364 ms) in Suite 2, and why ~28
-   `.qmlc` files were rewritten per launch. The Arch package is therefore now
-   built inside an Arch container against Arch's own Qt; the AppImage bundles
-   its Qt and is unaffected.
-
-2. **QV4 JIT tier-up happens on every launch.** Qt compiles a JS function to
-   machine code after it has been called three times (`QV4_JIT_CALL_THRESHOLD`
-   default). Startup evaluates hundreds of small bindings a few times each, so
-   every launch spends a burst of JIT compilations — the ~1,200 `mprotect`
-   calls observed under `strace` — for code that never becomes hot. Loaf now
-   raises the threshold to 16 by default, keeping one-shot startup code
-   interpreted (cheap for the few times it runs) while delegate bindings,
-   filters, and animation code still tier up after a few more calls. Override
-   with `QV4_JIT_CALL_THRESHOLD` in the environment.
-
+**Ahead-of-time units are rejected unless the Qt version matches exactly.**
+`cxx-qt-build` runs `qmlcachegen` at build time and links the compiled QML
+units into the binary. At startup Qt only accepts a unit whose recorded Qt
+version equals the running Qt *exactly* (`Unit::verifyHeader` in
+`qtdeclarative`). A package binary built against one Qt and run against a
+distro's Qt discards **all** of its units and falls back to compiling QML at
+runtime. On a fresh cache that writes the whole corpus (119 `.qmlc` files in
+the measurement below); every later launch still recompiles and rewrites 28
+startup documents until the package is rebuilt against the running Qt. This
+is the gap between the system install and the local build, and matches the
+earlier observation of ~28 `.qmlc` rewrites per launch. The Arch package is
+therefore now built inside an Arch container against Arch's own Qt; the
+AppImage bundles its Qt and is unaffected.
 
 ### Measurements
 
@@ -187,22 +173,12 @@ Two separate mechanisms tax every launch:
 
 #### Cold start to rendered folder (`bench-open.sh`)
 
-| Configuration | AOT QML units | `QV4_JIT_CALL_THRESHOLD` | Samples (ms) | Median |
-| --- | --- | ---: | --- | ---: |
-| Installed 0.6.0 package (pre-fix) | rejected (recompiled) | 3 (Qt default) | 1506–2613 | **1541 ms** |
-| Local release build | accepted | 3 | 530–716 | **602 ms** |
-| Local release build | accepted | 16 (new default) | 527–713 | **586 ms** |
+| Configuration | AOT QML units | Samples (ms) | Median |
+| --- | --- | --- | ---: |
+| Installed 0.6.0 package (pre-fix) | rejected (recompiled) | 1506–2613 | **1541 ms** |
+| Local release build | accepted | 530–716 | **602 ms** |
 
-The installed package launches about 2.6x slower than the local build. Between the local build at threshold 3 and the new default of 16 the median difference is only 16 ms (2.7%), well inside the sample ranges; a separate 9-sample CPU-time probe (`/proc/<pid>/stat` at window map) was similarly inconclusive (median 600 ms at threshold 3 vs 660 ms at 16). The threshold change does not produce a reliable whole-startup speedup at this sample size.
-
-#### JIT memory-protection activity (`strace -f -e trace=mprotect`, fixed 4 s startup window)
-
-| `QV4_JIT_CALL_THRESHOLD` | `mprotect` calls (3 runs) | `PROT_EXEC` calls per run |
-| ---: | --- | ---: |
-| 3 (old default) | 4574, 4574, 4596 | 364 |
-| 16 (new default) | 4297, 4300, 4290 | 220 |
-
-Raising the threshold removes 144 executable-permission `mprotect` transitions (~40%); total `mprotect` calls, including loader and library traffic, drop by ~280 (~6%). Leaving the variable unset produced the same counts as threshold 16 (4295 total, 220 `PROT_EXEC`), confirming the new default is applied. Absolute totals include every traced thread and loader/library protection changes, so they differ from the earlier ~1,200 observation; only the delta between thresholds on the same binary and Qt is comparable.
+The installed package launches about 2.6x slower than the local build.
 
 #### QML disk cache (`XDG_CACHE_HOME` pointed at a fresh directory)
 
@@ -211,7 +187,11 @@ Raising the threshold removes 144 executable-permission `mprotect` transitions (
 | Installed 0.6.0 package | 119 | 28 |
 | Local release build | 0 | 0 |
 
-This reproduces the mismatch mechanism directly: the packaged binary compiles the QML corpus on the first launch and still rewrites 28 cache files on every subsequent launch, while the local build serves every document from its embedded AOT units. The 28 rewritten files match the earlier observation.
+This reproduces the mismatch mechanism directly: the packaged binary compiles the QML corpus on the first launch and still rewrites 28 cache files on every subsequent launch, while the local build serves every document from its embedded AOT units.
+
+#### JIT threshold experiment (not adopted)
+
+Raising `QV4_JIT_CALL_THRESHOLD` from Qt's default 3 to 16 reduced executable-permission `mprotect` calls from 364 to 220 per run (~40%; total `mprotect` calls, including loader and library traffic, fell from 4574–4596 to 4290–4300), but did not measurably improve startup. Cold-start medians were 602 ms at threshold 3 and 586 ms at 16 (overlapping ranges 530–716 and 527–713), and a 9-sample CPU-time probe at window map gave 600 ms vs 660 ms. The change was dropped.
 
 ### Verifying
 
@@ -220,9 +200,9 @@ This reproduces the mismatch mechanism directly: the packaged binary compiles th
 # "version mismatch" means the binary's units are stale for this Qt):
 loaf -v 2>&1 | grep -i 'diskcache'
 
-# JIT work at startup, before and after the threshold change:
-strace -c -f -e trace=mprotect loaf --new-window /tmp 2>&1 | tail -5
-QV4_JIT_CALL_THRESHOLD=3 loaf --new-window /tmp   # old behavior for A/B runs
+# Count QML cache files written in a throwaway cache directory:
+XDG_CACHE_HOME=/tmp/loaf-cache loaf --new-window ~/loaf-bench/big
+find /tmp/loaf-cache -name '*.qmlc' | wc -l
 
 # Cold start after a Qt update vs a warm cache:
 bash docs/bench/bench-open.sh $(which loaf) loaf ~/loaf-bench/big

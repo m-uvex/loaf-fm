@@ -371,33 +371,12 @@ fn sanitize_display_env() {
     }
 }
 
-/// Tunes Qt's QML runtime so a launch is not dominated by just-in-time work
-/// that every previous launch already paid for.
-///
-/// `QV4_JIT_CALL_THRESHOLD` decides how many times a QML/JS function must run
-/// interpreted before Qt compiles it to machine code (Qt default: 3). Startup
-/// evaluates hundreds of small bindings only a handful of times each, so with
-/// the default every launch spends a burst of JIT compilations — visible as a
-/// wave of mprotect calls while the QML loads — on code that never becomes
-/// hot. Raising the threshold keeps one-shot startup code interpreted (which
-/// is cheap for the few times it runs) while genuinely hot functions such as
-/// delegate bindings, filters, and animation code still tier up after a few
-/// more calls and then run at full JIT speed.
-///
-/// Set `QV4_JIT_CALL_THRESHOLD` in the environment to measure or override.
-fn tune_qml_runtime() {
-    if std::env::var_os("QV4_JIT_CALL_THRESHOLD").is_none() {
-        // SAFETY: runs on the main thread before Qt and worker threads exist.
-        #[allow(unused_unsafe)]
-        unsafe {
-            std::env::set_var("QV4_JIT_CALL_THRESHOLD", "16");
-        }
-    }
-    // With -v, surface how each QML document is loaded: from an ahead-of-time
-    // unit compiled into the binary, from the on-disk qmlcache, or freshly
-    // compiled. "version mismatch" lines mean the embedded units were built
-    // against a different Qt than the one running, so every launch recompiles
-    // and rewrites the .qmlc disk cache.
+/// With `-v`, ask Qt to log how each QML document is loaded: from an
+/// ahead-of-time unit compiled into the binary, from the on-disk qmlcache, or
+/// from a fresh compilation. "version mismatch" lines mean the embedded units
+/// were built against a different Qt than the one running, so every launch
+/// recompiles and rewrites the startup `.qmlc` files.
+fn enable_qml_diagnostics() {
     if std::env::var_os("LOAF_VERBOSE").is_some() {
         const RULE: &str = "qt.qml.diskcache.debug=true";
         let merged = match std::env::var("QT_LOGGING_RULES") {
@@ -424,7 +403,7 @@ fn main() {
             std::process::exit(2);
         }
     };
-    tune_qml_runtime();
+    enable_qml_diagnostics();
     let admin = state::is_effective_root();
     native::ffi::set_application_identity(env!("CARGO_PKG_VERSION"), &args.class);
     let env_lang = env_language();

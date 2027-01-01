@@ -156,7 +156,7 @@ jobs:
       # The Arch package is built by build-arch-nightly in an Arch container
       # so its embedded ahead-of-time QML units are compiled by the Qt that
       # Arch users actually run; units built against another Qt are rejected
-      # at startup and every launch recompiles the QML from scratch.
+      # at startup and every launch recompiles the startup QML cache.
       - name: Build distribution packages
         run: |
           PACKAGES="tarball deb rpm" bash packaging/build-packages.sh

@@ -107,7 +107,7 @@ jobs:
       # The Arch package is built by the build-arch-package job in an Arch
       # container: its QML has to be ahead-of-time compiled by the Qt that
       # Arch users actually run, or Qt rejects the embedded units at startup
-      # and every launch recompiles the QML from scratch.
+      # and every launch recompiles the startup QML cache.
       - name: Build distribution packages
         run: PACKAGES="tarball deb rpm" bash packaging/build-packages.sh
 
@@ -137,9 +137,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # Arch is rolling, so this only matches at release time: after a Qt update
-  # the first launch recompiles once into the user's qmlcache and the rest use
-  # that. A binary built against a foreign Qt (as before) could never use its
+  # Arch is rolling, so this only matches at release time. After a Qt update
+  # the embedded units are rejected and every launch recompiles and rewrites
+  # 28 startup .qmlc files until the package is rebuilt against the new Qt.
+  # A binary built against a foreign Qt (as before) could never use its
   # embedded units at all.
   build-arch-package:
     name: Build Arch package (native Qt)
