@@ -263,6 +263,15 @@ rust::String list_mtp_directory(rust::Str url);
 // Returns JSON object: { "ok": true, ... } or { "error": "..." }
 rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argument);
 
+// UDisks2 (org.freedesktop.UDisks2) system D-Bus helpers.
+rust::String udisks_list_objects_json();
+rust::String udisks_action_json(rust::Str action, rust::Str device, rust::Str argument);
+rust::String udisks_format_block_json(rust::Str device, rust::Str fs_type, rust::Str label,
+                                      bool erase, bool update_partition_type);
+rust::String udisks_create_partition_and_format_json(rust::Str disk, uint64_t offset, uint64_t size,
+                                                     rust::Str name, rust::Str fs_type,
+                                                     rust::Str label);
+
 class MtpTransferReceiver : public QObject
 {
     Q_OBJECT
