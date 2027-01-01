@@ -11,6 +11,7 @@ pub mod complete;
 #[allow(clippy::too_many_arguments)]
 pub mod core;
 pub mod custom_icons;
+pub mod demangle;
 pub mod device_page;
 pub mod diagnostics;
 pub mod disk_usage;
