@@ -15,7 +15,7 @@ Item {
     // A switch that is on.
     property bool checked: false
     readonly property alias hovered: mouseArea.containsMouse
-    readonly property color fg: checked ? theme.primaryFg : (tonal ? theme.secondaryContainerFg : theme.textMain)
+    property color fg: checked ? theme.primaryFg : (tonal ? theme.secondaryContainerFg : theme.textMain)
 
     signal clicked()
 

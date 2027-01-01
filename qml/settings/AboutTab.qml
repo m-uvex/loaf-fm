@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
+import M3Shapes
 import app.loaf
 
 ColumnLayout {
@@ -225,122 +226,116 @@ ColumnLayout {
         visible: root.matchAbout
         Layout.fillWidth: true
         Layout.minimumWidth: 0
-        radius: theme.radiusXl
-        color: theme.surfaceContainer
-        border.width: 1
-        border.color: theme.outlineAlpha(theme.borderSubtle)
-        implicitHeight: heroCol.implicitHeight + (root.isCompact ? 36 : 56)
+        radius: theme.scaledRadius(36)
+        color: theme.primaryContainer
+        implicitHeight: heroRow.implicitHeight + (root.isCompact ? 36 : 56)
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
-
-        ColumnLayout {
-            id: heroCol
+        GridLayout {
+            id: heroRow
             anchors.fill: parent
             anchors.margins: root.isCompact ? 18 : 28
-            spacing: root.isCompact ? 14 : 18
+            columns: root.isCompact ? 1 : 2
+            columnSpacing: 28
+            rowSpacing: 16
 
-            // Icon + wordmark + version, all sharing one vertical band.
-            RowLayout {
-                Layout.alignment: Qt.AlignHCenter
-                spacing: root.isCompact ? 14 : 18
+            MaterialShape {
+                implicitWidth: root.isCompact ? 96 : 140
+                implicitHeight: implicitWidth
+                Layout.alignment: Qt.AlignCenter
+                shape: badgeMouse.containsMouse ? MaterialShape.Sunny : MaterialShape.Cookie9Sided
+                color: theme.primary
+                animationDuration: theme.animate ? 450 : 0
 
-                Rectangle {
-                    id: logoBadge
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.preferredWidth: heroText.implicitHeight + 4
-                    Layout.preferredHeight: heroText.implicitHeight + 4
-                    radius: theme.scaledRadius(width * 0.28)
-                    color: theme.primaryContainer
-                    border.width: 2
-                    border.color: theme.primary
-
-                    LoafIcon {
-                        anchors.centerIn: parent
-                        name: "bread"
-                        size: Math.round(parent.width * 0.52)
-                        color: theme.primaryContainerFg
-                    }
-
-                    // Five quick clicks reveal Dev Options.
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: root.logoClicked()
-                    }
+                LoafIcon {
+                    anchors.centerIn: parent
+                    name: "bread"
+                    size: Math.round(parent.width * 0.46)
+                    color: theme.primaryFg
                 }
 
-                ColumnLayout {
-                    id: heroText
-                    Layout.alignment: Qt.AlignVCenter
-                    spacing: root.isCompact ? 5 : 8
-
-                    Text {
-                        Layout.alignment: Qt.AlignLeft
-                        text: "Loaf"
-                        color: theme.textMain
-                        font.pixelSize: root.isCompact ? theme.fs(28) : theme.fs(34)
-                        font.bold: true
-                    }
-
-                    Rectangle {
-                        Layout.alignment: Qt.AlignLeft
-                        radius: theme.pillRadius(width, height)
-                        color: theme.secondaryContainer
-                        implicitHeight: 25
-                        implicitWidth: verTxt.implicitWidth + 18
-
-                        Text {
-                            id: verTxt
-                            anchors.centerIn: parent
-                            text: root.versionText
-                            color: theme.secondaryContainerFg
-                            font.pixelSize: theme.fs(11)
-                            font.bold: true
-                        }
-                    }
+                // Five quick clicks reveal Dev Options.
+                MouseArea {
+                    id: badgeMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: root.logoClicked()
                 }
             }
 
-            // Repository description (mirrors the GitHub repo blurb).
-            Text {
+            ColumnLayout {
                 Layout.fillWidth: true
-                Layout.alignment: Qt.AlignHCenter
-                horizontalAlignment: Text.AlignHCenter
-                text: root.repoDescription
-                color: theme.textMuted
-                font.pixelSize: theme.fs(13)
-                lineHeight: 1.2
-                wrapMode: Text.Wrap
-                maximumLineCount: 4
-                elide: Text.ElideRight
-            }
+                Layout.minimumWidth: 0
+                spacing: 6
 
-            // Actions: one connected, expressive button row.
-            LoafButtonGroup {
-                Layout.preferredWidth: Math.min(implicitWidth, parent.width)
-                Layout.alignment: Qt.AlignHCenter
-                Layout.preferredHeight: implicitHeight
-                buttons: [
-                    { text: qsTr("Repository"), icon: "github-logo", variant: "filled" },
-                    { text: qsTr("Website"), icon: "globe", variant: "filled" },
-                    { text: qsTr("Discord"), icon: "discord-logo", variant: "filled" },
-                    { text: qsTr("Report an issue"), icon: "bug", variant: "tonal" }
-                ]
-                onClicked: function(index) {
-                    Qt.openUrlExternally([
-                        root.repoUrl,
-                        root.siteUrl,
-                        root.discordUrl,
-                        root.repoUrl + "/issues/new?template=bug_report.md"
-                    ][index]);
+                Text {
+                    text: "Loaf"
+                    color: theme.primaryContainerFg
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fs(48)
+                    font.bold: true
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: root.versionText
+                    color: theme.primaryContainerFg
+                    font.pixelSize: theme.fs(12)
+                    font.bold: true
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: root.repoDescription
+                    color: theme.primaryContainerFg
+                    opacity: 0.8
+                    font.pixelSize: theme.fs(13)
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                }
+                LoafButton {
+                    Layout.topMargin: 10
+                    text: qsTr("What's new")
+                    icon: "sparkle"
+                    variant: "filled"
+                    onClicked: window.openLazy(updateNotesLoader, "showCurrent", [])
                 }
             }
+        }
+    }
 
-            LoafButton {
-                Layout.alignment: Qt.AlignHCenter
-                text: qsTr("What's new")
-                icon: "sparkle"
-                variant: "text"
-                onClicked: window.openLazy(updateNotesLoader, "showCurrent", [])
+    SettingCard {
+        visible: root.matchAbout
+        title: qsTr("Links")
+        icon: "link"
+
+        Repeater {
+            model: [
+                { title: qsTr("Repository"), icon: "github-logo", url: root.repoUrl },
+                { title: qsTr("Website"), icon: "globe", url: root.siteUrl },
+                { title: qsTr("Discord"), icon: "discord-logo", url: root.discordUrl },
+                { title: qsTr("Report an issue"), icon: "bug", url: root.repoUrl + "/issues/new?template=bug_report.md" }
+            ]
+            delegate: RowLayout {
+                id: link
+                required property var modelData
+                Layout.fillWidth: true
+                Layout.minimumHeight: 32
+                spacing: 14
+
+                LoafIcon { name: link.modelData.icon; size: 20; color: theme.primary }
+                Text {
+                    Layout.fillWidth: true
+                    text: link.modelData.title
+                    color: theme.textMain
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fs(13)
+                }
+                LoafButton {
+                    icon: "arrow-up-right"
+                    variant: "tonal"
+                    accessibleName: link.modelData.title
+                    onClicked: Qt.openUrlExternally(link.modelData.url)
+                }
             }
         }
     }

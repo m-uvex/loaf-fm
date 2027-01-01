@@ -1113,12 +1113,18 @@ Item {
         }
     }
 
+    // What the badges take of the title row, for the path bar lying beside them.
+    readonly property real badgesWidth: titleRow.visible ? Math.max(0, titleRow.width - heroTitle.width) : 0
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 12
 
         // Title, item count and selection count.
         GridLayout {
+            id: titleRow
+            // With one pane the path bar lies over the title's space.
+            Layout.minimumHeight: window.splitView === false ? 42 : 0
             visible: pane.showHeader && !pane.showGameCarousel
             Layout.fillWidth: true
             columns: pane.compactHeader ? 1 : 7
@@ -1127,6 +1133,8 @@ Item {
 
             Text {
                 id: heroTitle
+                // With one pane the path bar names the folder; this only holds the space.
+                opacity: window.splitView === false ? 0 : 1
                 text: paneEngine.is_searching_everywhere
                     ? (paneEngine.searching ? qsTr("Searching…") : qsTr("Search results"))
                     : paneEngine.current_dir_name

@@ -281,6 +281,9 @@ function runTabDropTests() {
     waitMs(200);
     console.log("TAB_SPLIT_TARGETING_PASS");
     // Real native left-button drops also target inactive and split tabs directly.
+    // The strip shares the top bar, so bring the split tab fully into view.
+    tabStrip.positionViewAtIndex(2, ListView.Contain);
+    waitMs(100);
     var directTargets = [
         [drop1, drop1.width/2, "file_left_inactive.txt", destInactive],
         [drop2, 20, "file_left_split_l.txt", destSplitL],
@@ -345,6 +348,8 @@ function runTabDropTests() {
     // -------------------------------------------------------------
     // Test 7: Source Capability Filtering on Tab Drop
     // -------------------------------------------------------------
+    tabStrip.positionViewAtBeginning();
+    waitMs(100);
     var tab0Current = findTabDelegate(tabStripItem, 0);
     var drop0Current = getTabDrop(tab0Current);
     var linkSource = sDir + "/file_copy_offer_link.txt";

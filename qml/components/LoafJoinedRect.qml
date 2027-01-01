@@ -11,7 +11,7 @@ Rectangle {
     property bool leftEnd: false
     property bool rightEnd: false
     readonly property real outerRadius: theme.pillRadius(width, height)
-    readonly property real innerRadius: theme.scaledRadius(8)
+    property real innerRadius: theme.scaledRadius(8)
     readonly property real leftRadius: leftEnd ? outerRadius : innerRadius
     readonly property real rightRadius: rightEnd ? outerRadius : innerRadius
 
