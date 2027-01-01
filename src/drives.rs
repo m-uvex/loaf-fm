@@ -141,6 +141,20 @@ pub fn parse_lsblk(
     usage: &dyn Fn(&str) -> Option<(u64, u64)>,
     removable: &dyn Fn(&str) -> bool,
 ) -> Vec<Drive> {
+    parse_lsblk_with_loops(
+        json,
+        usage,
+        removable,
+        &crate::disk_image::backing_file_for_loop,
+    )
+}
+
+pub fn parse_lsblk_with_loops(
+    json: &str,
+    usage: &dyn Fn(&str) -> Option<(u64, u64)>,
+    removable: &dyn Fn(&str) -> bool,
+    loop_backing: &dyn Fn(&str) -> Option<String>,
+) -> Vec<Drive> {
     let Ok(val) = serde_json::from_str::<serde_json::Value>(json) else {
         return vec![];
     };
@@ -153,6 +167,8 @@ pub fn parse_lsblk(
         disk_size: u64,
         model: String,
         external: bool,
+        provider: &'static str,
+        icon: &'static str,
         usage: &'a dyn Fn(&str) -> Option<(u64, u64)>,
     }
     fn walk(v: &serde_json::Value, ctx: &Ctx, crypt: &str, out: &mut Vec<Drive>) {
@@ -182,7 +198,13 @@ pub fn parse_lsblk(
             return;
         }
         let mount = mountpoint_of(v);
-        if mount == "[SWAP]" || mount.starts_with("/boot") || mount == "/nix/store" {
+        if mount == "[SWAP]"
+            || mount.starts_with("/boot")
+            || mount == "/nix/store"
+            || (ctx.provider == "loop"
+                && !mount.is_empty()
+                && crate::disk_image::is_system_path(&mount))
+        {
             return;
         }
         let path = if s(v, "path").is_empty() {
@@ -248,26 +270,47 @@ pub fn parse_lsblk(
             free_str: util::format_size(free),
             percent: pct,
             model: ctx.model.clone(),
-            provider: "block".to_string(),
-            icon: String::new(),
+            provider: ctx.provider.to_string(),
+            icon: ctx.icon.to_string(),
             online: true,
             routes: Vec::new(),
         });
     }
     for d in devs {
         let ty = s(d, "type");
-        if ty == "loop" || ty == "rom" && d.get("children").is_none() && s(d, "fstype").is_empty() {
+        if ty == "rom" && d.get("children").is_none() && s(d, "fstype").is_empty() {
             continue;
         }
         let name = s(d, "name");
-        let tran = s(d, "tran").to_lowercase();
-        let external = b(d, "rm")
-            || b(d, "hotplug")
-            || matches!(
-                tran.as_str(),
-                "usb" | "mmc" | "sdio" | "firewire" | "1394" | "memstick"
-            )
-            || removable(name);
+        let mut provider = "block";
+        let mut icon = "";
+        let mut model = s(d, "model").trim().to_string();
+        let external = if ty == "loop" {
+            let Some(backing) = loop_backing(name) else {
+                continue;
+            };
+            if crate::disk_image::is_system_path(&backing) {
+                continue;
+            }
+            provider = "loop";
+            icon = "disc";
+            if model.is_empty() {
+                model = Path::new(&backing)
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or(backing);
+            }
+            true
+        } else {
+            let tran = s(d, "tran").to_lowercase();
+            b(d, "rm")
+                || b(d, "hotplug")
+                || matches!(
+                    tran.as_str(),
+                    "usb" | "mmc" | "sdio" | "firewire" | "1394" | "memstick"
+                )
+                || removable(name)
+        };
         let ctx = Ctx {
             disk: if s(d, "path").is_empty() {
                 format!("/dev/{}", name)
@@ -278,8 +321,10 @@ pub fn parse_lsblk(
                 .get("size")
                 .and_then(serde_json::Value::as_u64)
                 .unwrap_or(0),
-            model: s(d, "model").trim().to_string(),
+            model,
             external,
+            provider,
+            icon,
             usage,
         };
         walk(d, &ctx, "", &mut out);
@@ -1609,6 +1654,28 @@ mod tests {
         })
         .unwrap_err();
         assert!(error.contains("at most 11 characters"), "{error}");
+    }
+
+    #[test]
+    fn includes_user_loop_images_and_skips_system_loops() {
+        let json = r#"{
+            "blockdevices": [
+                {"name":"loop0","path":"/dev/loop0","type":"loop","fstype":"squashfs","size":1048576,"mountpoints":["/snap/core/1"]},
+                {"name":"loop1","path":"/dev/loop1","type":"loop","fstype":"iso9660","label":"NIXOS","size":4096000,"mountpoints":["/run/media/u/NIXOS"]}
+            ]
+        }"#;
+        let backing = |name: &str| match name {
+            "loop0" => Some("/var/lib/snapd/snaps/core.snap".into()),
+            "loop1" => Some("/home/u/Downloads/nixos.iso".into()),
+            _ => None,
+        };
+        let drives = parse_lsblk_with_loops(json, &|_| Some((4096000, 0)), &|_| false, &backing);
+        assert_eq!(drives.len(), 1);
+        assert_eq!(drives[0].device, "/dev/loop1");
+        assert_eq!(drives[0].provider, "loop");
+        assert_eq!(drives[0].icon, "disc");
+        assert!(drives[0].is_external);
+        assert!(drives[0].is_mounted);
     }
 
     #[test]

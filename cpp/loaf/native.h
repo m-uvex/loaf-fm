@@ -263,6 +263,15 @@ rust::String list_mtp_directory(rust::Str url);
 // Returns JSON object: { "ok": true, ... } or { "error": "..." }
 rust::String mtp_operation_json(rust::Str action, rust::Str url, rust::Str argument);
 
+// Sets up a loop block device for a local disk image via UDisks2 Manager.LoopSetup
+// using file descriptor passing. Returns JSON: {"ok":true,"object":"...","device":"..."}
+// or {"ok":false,"error":"..."}.
+rust::String udisks_loop_setup_json(rust::Str imagePath, bool readOnly);
+
+// Deletes a UDisks2 loop device via org.freedesktop.UDisks2.Loop.Delete.
+// Accepts either "/dev/loopN" or "/org/freedesktop/UDisks2/block_devices/loopN".
+rust::String udisks_loop_delete_json(rust::Str loopDevice);
+
 class MtpTransferReceiver : public QObject
 {
     Q_OBJECT
