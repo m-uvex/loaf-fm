@@ -3218,27 +3218,17 @@ ApplicationWindow {
                             // Left pane top-left, right pane bottom-right.
                             Repeater {
                                 model: 2
-                                Rectangle {
+                                LoafIcon {
                                     required property int index
                                     readonly property bool focused: (index === 1) === tabDelegate.focusRight
-                                    x: index * 10
-                                    y: index * 4
-                                    z: focused ? 1 : 0
-                                    width: 20
-                                    height: 20
-                                    radius: theme.scaledRadius(7)
+                                    x: index * 11 + 3
+                                    y: index * 8 + 1
+                                    name: index === 1 ? "folder" : tabDelegate.leftIcon
+                                    size: 14
                                     scale: focused ? 1.1 : 0.82
-                                    color: focused ? theme.primary : theme.surfaceContainerHighest
-                                    border.width: 1
-                                    border.color: theme.surfaceContainerHigh
+                                    color: focused ? theme.primary : theme.textMuted
                                     Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                                     Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects } }
-                                    LoafIcon {
-                                        anchors.centerIn: parent
-                                        name: parent.index === 1 ? "folder" : tabDelegate.leftIcon
-                                        size: 12
-                                        color: parent.focused ? theme.primaryFg : theme.textMain
-                                    }
                                 }
                             }
                         }
