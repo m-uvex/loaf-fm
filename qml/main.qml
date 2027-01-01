@@ -3056,8 +3056,7 @@ ApplicationWindow {
                     readonly property bool isSplit: view !== "file" && (current ? window.splitView
                         : !!(tab && tab.split))
                     readonly property bool hovered: !tabStrip.reordering
-                        && (tabMouse.containsMouse || leadClose.hovered || trailClose.hovered
-                            || leftClose.hovered || rightClose.hovered)
+                        && (tabMouse.containsMouse || leadClose.hovered || trailClose.hovered)
                     Accessible.role: Accessible.Button
                     Accessible.name: leftName + (isSplit ? " / " + rightName : "")
                     Accessible.onPressAction: window.switchTab(tabDelegate.index)
@@ -3075,6 +3074,17 @@ ApplicationWindow {
                         ? pane1Loader.item.engine.current_dir_name
                         : ((tab && tab.split ? window.titleFromState(tab.states[1]) : "") || qsTr("Split"))
 
+                    // A split tab stacks its panes, the focused one on top.
+                    readonly property bool focusRight: isSplit && (current
+                        ? !!pane1Loader.item && window.activePane === pane1Loader.item
+                        : !!(tab && tab.active === 1))
+                    readonly property string topName: focusRight ? rightName : leftName
+                    readonly property string leftIcon: view === "settings" ? "gear" : (view === "pc" ? core.pc_icon
+                        : view === "device" ? (current && window.pageDevice.icon || "device-mobile") : "folder")
+                    onFocusRightChanged: if (theme.animate) flip.restart()
+                    property real flipped: 1
+                    NumberAnimation { id: flip; target: tabDelegate; property: "flipped"; from: 0; to: 1; duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
+
                     TextMetrics {
                         id: tabLeftMetrics
                         text: tabDelegate.leftName
@@ -3086,7 +3096,7 @@ ApplicationWindow {
                         font: tabRightLabel.font
                     }
                     width: isSplit
-                        ? Math.min(440, Math.max(260, tabLeftMetrics.advanceWidth + tabRightMetrics.advanceWidth + 140))
+                        ? Math.min(260, Math.max(140, Math.max(tabLeftMetrics.advanceWidth, tabRightMetrics.advanceWidth) + 98))
                         : Math.min(240, Math.max(120, tabLeftMetrics.advanceWidth + 84))
                     height: 40
                     border.width: visualDragSource ? 1 : 0
@@ -3124,8 +3134,11 @@ ApplicationWindow {
                         }
                         onCanceled: { suppressClick = true; tabStrip.cancelReorder(); }
                         onDoubleClicked: function(m) {
-                            if (m.button === Qt.LeftButton && !suppressClick)
-                                window.duplicateTab(tabDelegate.index);
+                            if (m.button !== Qt.LeftButton || suppressClick) return;
+                            // Undo the first click's pane swap.
+                            if (tabDelegate.isSplit && pane1Loader.item)
+                                window.setActivePane(window.activePane === pane0 ? pane1Loader.item : pane0);
+                            window.duplicateTab(tabDelegate.index);
                         }
                         onClicked: function(m) {
                             if (suppressClick) return;
@@ -3133,13 +3146,13 @@ ApplicationWindow {
                                 window.closeTab(tabDelegate.index);
                                 return;
                             }
-                            var right = tabDelegate.isSplit
-                                && mapToItem(tabDelegate, m.x, m.y).x > rightIcon.mapToItem(tabDelegate, 0, 0).x;
+                            // Clicking the open split tab swaps the focused pane.
+                            var wasCurrent = tabDelegate.current;
                             window.switchTab(tabDelegate.index);
-                            if (right && pane1Loader.item)
-                                window.setActivePane(pane1Loader.item);
-                            else
+                            if (!tabDelegate.isSplit)
                                 window.setActivePane(pane0);
+                            else if (wasCurrent && pane1Loader.item)
+                                window.setActivePane(window.activePane === pane0 ? pane1Loader.item : pane0);
                         }
                     }
 
@@ -3148,8 +3161,9 @@ ApplicationWindow {
                         anchors.fill: parent
                         keys: ["text/uri-list"]
                         function dropUrls(urls, dropX, dropY, dropEvent) {
+                            // The lower line takes drops for the other pane.
                             var isRight = tabDelegate.isSplit
-                                && mapToItem(tabDelegate, dropX, dropY).x > rightIcon.mapToItem(tabDelegate, 0, 0).x;
+                                && (dropY > tabDelegate.height / 2) !== tabDelegate.focusRight;
                             var dest = window.resolveTabDestination(tabDelegate.index, isRight);
                             if (!dest) {
                                 if (dropEvent) dropEvent.accept(Qt.IgnoreAction);
@@ -3178,7 +3192,7 @@ ApplicationWindow {
                         // The open tab has its own at the other end.
                         Item {
                             id: lead
-                            implicitWidth: 16
+                            implicitWidth: tabDelegate.isSplit ? 30 : 16
                             implicitHeight: 24
                             property real close: tabDelegate.hovered && !tabDelegate.current ? 1 : 0
                             Behavior on close { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
@@ -3192,15 +3206,41 @@ ApplicationWindow {
                             size: 16
                             color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMuted
                         }
+                        Item {
+                            anchors.fill: parent
+                            visible: tabDelegate.isSplit && opacity > 0
+                            opacity: 1 - lead.close
+                            Repeater {
+                                model: 2
+                                Rectangle {
+                                    required property int index
+                                    readonly property bool front: index === 1
+                                    readonly property bool rightPane: tabDelegate.focusRight === front
+                                    x: front ? 10 : 0
+                                    y: front ? 4 : 0
+                                    width: 20
+                                    height: 20
+                                    radius: theme.scaledRadius(7)
+                                    scale: front ? 0.7 + 0.3 * tabDelegate.flipped : 1
+                                    color: front ? theme.primary : theme.surfaceContainerHighest
+                                    border.width: 1
+                                    border.color: theme.surfaceContainerHigh
+                                    LoafIcon {
+                                        anchors.centerIn: parent
+                                        name: parent.rightPane ? "folder" : tabDelegate.leftIcon
+                                        size: 12
+                                        color: parent.front ? theme.primaryFg : theme.textMain
+                                    }
+                                }
+                            }
+                        }
                         LoafIcon {
                             anchors.centerIn: parent
-                            visible: tabDelegate.view !== "file" && opacity > 0
+                            visible: !tabDelegate.isSplit && tabDelegate.view !== "file" && opacity > 0
                             opacity: 1 - lead.close
                             scale: 1 - 0.5 * lead.close
                             rotation: 90 * lead.close
-                            name: tabDelegate.view === "settings" ? "gear" : (tabDelegate.view === "pc" ? core.pc_icon
-                                : tabDelegate.view === "device" ? (tabDelegate.current && window.pageDevice.icon || "device-mobile")
-                                : "folder")
+                            name: tabDelegate.leftIcon
                             size: 14
                             color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMuted
                         }
@@ -3216,103 +3256,41 @@ ApplicationWindow {
                             opacity: lead.close
                             scale: 0.5 + 0.5 * lead.close
                             rotation: 90 * (lead.close - 1)
-                            accessibleName: tabDelegate.isSplit ? qsTr("Close left pane") : qsTr("Close tab")
-                            onClicked: tabDelegate.isSplit ? window.closeSplitHalf(tabDelegate.index, 0)
+                            accessibleName: tabDelegate.isSplit ? qsTr("Close focused pane") : qsTr("Close tab")
+                            onClicked: tabDelegate.isSplit ? window.closeSplitHalf(tabDelegate.index, tabDelegate.focusRight ? 1 : 0)
                                 : window.closeTab(tabDelegate.index)
                         }
                         }
                         Item {
                             Layout.fillWidth: true
                             height: parent.height
-                            Text {
-                                id: tabLeftLabel
+                            Column {
                                 anchors.verticalCenter: parent.verticalCenter
+                                anchors.verticalCenterOffset: tabDelegate.isSplit ? 5 * (1 - tabDelegate.flipped) : 0
                                 width: parent.width
-                                text: tabDelegate.leftName
-                                color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMain
-                                font.pixelSize: theme.fs(12)
-                                font.bold: tabDelegate.current && (!tabDelegate.isSplit || window.activePane === pane0)
-                                font.weight: theme.fw(tabDelegate.current && (!tabDelegate.isSplit || window.activePane === pane0))
-                                font.family: theme.fontFamily
-                                elide: Text.ElideRight
-                            }
-                        }
-                        Item {
-                            visible: tabDelegate.isSplit
-                            property real shown: tabDelegate.current ? 1 : 0
-                            Behavior on shown { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
-                            Layout.preferredWidth: 24 * shown
-                            Layout.preferredHeight: 24
-                            TopIconButton {
-                                id: leftClose
-                                fg: tabDelegate.current ? theme.secondaryContainerFg : theme.textMain
-                                implicitWidth: 24
-                                implicitHeight: 24
-                                anchors.centerIn: parent
-                                iconName: "x"
-                                small: true
-                                tonal: true
-                                visible: opacity > 0
-                                enabled: tabDelegate.current
-                                opacity: parent.shown
-                                scale: 0.4 + 0.6 * parent.shown
-                                accessibleName: qsTr("Close left pane")
-                                onClicked: window.closeSplitHalf(tabDelegate.index, 0)
-                            }
-                        }
-                        Rectangle {
-                            visible: tabDelegate.isSplit
-                            width: 1
-                            height: 16
-                            color: tabDelegate.current ? theme.secondaryContainerFg : theme.outlineAlpha(theme.outlineVariant)
-                            opacity: 0.35
-                        }
-                        Item {
-                            id: rightIcon
-                            visible: tabDelegate.isSplit
-                            implicitWidth: 16
-                            implicitHeight: 24
-                            LoafIcon {
-                                anchors.centerIn: parent
-                                visible: opacity > 0
-                                opacity: 1 - lead.close
-                                scale: 1 - 0.5 * lead.close
-                                rotation: 90 * lead.close
-                                name: "folder"
-                                size: 14
-                                color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMuted
-                            }
-                            TopIconButton {
-                                id: rightClose
-                                fg: tabDelegate.current ? theme.secondaryContainerFg : theme.textMain
-                                implicitWidth: 24
-                                implicitHeight: 24
-                                anchors.centerIn: parent
-                                iconName: "x"
-                                small: true
-                                visible: opacity > 0
-                                opacity: lead.close
-                                scale: 0.5 + 0.5 * lead.close
-                                rotation: 90 * (lead.close - 1)
-                                accessibleName: qsTr("Close right pane")
-                                onClicked: window.closeSplitHalf(tabDelegate.index, 1)
-                            }
-                        }
-                        Item {
-                            visible: tabDelegate.isSplit
-                            Layout.fillWidth: true
-                            height: parent.height
-                            Text {
-                                id: tabRightLabel
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width
-                                text: tabDelegate.rightName
-                                color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMain
-                                font.pixelSize: theme.fs(12)
-                                font.bold: tabDelegate.current && tabDelegate.isSplit && pane1Loader.item && window.activePane === pane1Loader.item
-                                font.weight: theme.fw(tabDelegate.current && tabDelegate.isSplit && pane1Loader.item && window.activePane === pane1Loader.item)
-                                font.family: theme.fontFamily
-                                elide: Text.ElideRight
+                                opacity: tabDelegate.isSplit ? 0.3 + 0.7 * tabDelegate.flipped : 1
+                                Text {
+                                    id: tabLeftLabel
+                                    width: parent.width
+                                    text: tabDelegate.topName
+                                    color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMain
+                                    font.pixelSize: theme.fs(12)
+                                    font.bold: tabDelegate.current
+                                    font.weight: theme.fw(tabDelegate.current)
+                                    font.family: theme.fontFamily
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    id: tabRightLabel
+                                    visible: tabDelegate.isSplit
+                                    width: parent.width
+                                    text: tabDelegate.focusRight ? tabDelegate.leftName : tabDelegate.rightName
+                                    color: tabLeftLabel.color
+                                    opacity: 0.7
+                                    font.pixelSize: theme.fs(10)
+                                    font.family: theme.fontFamily
+                                    elide: Text.ElideRight
+                                }
                             }
                         }
 
@@ -3334,8 +3312,8 @@ ApplicationWindow {
                                 enabled: tabDelegate.current
                                 opacity: parent.shown
                                 scale: 0.4 + 0.6 * parent.shown
-                                accessibleName: tabDelegate.isSplit ? qsTr("Close right pane") : qsTr("Close tab")
-                                onClicked: tabDelegate.isSplit ? window.closeSplitHalf(tabDelegate.index, 1)
+                                accessibleName: tabDelegate.isSplit ? qsTr("Close focused pane") : qsTr("Close tab")
+                                onClicked: tabDelegate.isSplit ? window.closeSplitHalf(tabDelegate.index, tabDelegate.focusRight ? 1 : 0)
                                     : window.closeTab(tabDelegate.index)
                             }
                         }
