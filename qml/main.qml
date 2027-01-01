@@ -3078,22 +3078,27 @@ ApplicationWindow {
                     readonly property bool focusRight: isSplit && (current
                         ? !!pane1Loader.item && window.activePane === pane1Loader.item
                         : !!(tab && tab.active === 1))
-                    readonly property string topName: focusRight ? rightName : leftName
                     readonly property string leftIcon: view === "settings" ? "gear" : (view === "pc" ? core.pc_icon
                         : view === "device" ? (current && window.pageDevice.icon || "device-mobile") : "folder")
-                    onFocusRightChanged: if (theme.animate) flip.restart()
-                    property real flipped: 1
-                    NumberAnimation { id: flip; target: tabDelegate; property: "flipped"; from: 0; to: 1; duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
+                    // 0 with the left name on top, 1 with the right one there.
+                    property real swap: focusRight ? 1 : 0
+                    Behavior on swap { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial + 120; easing.type: Easing.InOutCubic } }
 
                     TextMetrics {
                         id: tabLeftMetrics
                         text: tabDelegate.leftName
-                        font: tabLeftLabel.font
+                        // Always measured bold, so a swap never resizes the tab.
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fs(12)
+                        font.bold: tabDelegate.current
                     }
                     TextMetrics {
                         id: tabRightMetrics
                         text: tabDelegate.rightName
-                        font: tabRightLabel.font
+                        // Always measured bold, so a swap never resizes the tab.
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fs(12)
+                        font.bold: tabDelegate.current
                     }
                     width: isSplit
                         ? Math.min(260, Math.max(140, Math.max(tabLeftMetrics.advanceWidth, tabRightMetrics.advanceWidth) + 98))
@@ -3210,26 +3215,29 @@ ApplicationWindow {
                             anchors.fill: parent
                             visible: tabDelegate.isSplit && opacity > 0
                             opacity: 1 - lead.close
+                            // Left pane top-left, right pane bottom-right.
                             Repeater {
                                 model: 2
                                 Rectangle {
                                     required property int index
-                                    readonly property bool front: index === 1
-                                    readonly property bool rightPane: tabDelegate.focusRight === front
-                                    x: front ? 10 : 0
-                                    y: front ? 4 : 0
+                                    readonly property bool focused: (index === 1) === tabDelegate.focusRight
+                                    x: index * 10
+                                    y: index * 4
+                                    z: focused ? 1 : 0
                                     width: 20
                                     height: 20
                                     radius: theme.scaledRadius(7)
-                                    scale: front ? 0.7 + 0.3 * tabDelegate.flipped : 1
-                                    color: front ? theme.primary : theme.surfaceContainerHighest
+                                    scale: focused ? 1.1 : 0.82
+                                    color: focused ? theme.primary : theme.surfaceContainerHighest
                                     border.width: 1
                                     border.color: theme.surfaceContainerHigh
+                                    Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects } }
                                     LoafIcon {
                                         anchors.centerIn: parent
-                                        name: parent.rightPane ? "folder" : tabDelegate.leftIcon
+                                        name: parent.index === 1 ? "folder" : tabDelegate.leftIcon
                                         size: 12
-                                        color: parent.front ? theme.primaryFg : theme.textMain
+                                        color: parent.focused ? theme.primaryFg : theme.textMain
                                     }
                                 }
                             }
@@ -3264,33 +3272,40 @@ ApplicationWindow {
                         Item {
                             Layout.fillWidth: true
                             height: parent.height
-                            Column {
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.verticalCenterOffset: tabDelegate.isSplit ? 5 * (1 - tabDelegate.flipped) : 0
-                                width: parent.width
-                                opacity: tabDelegate.isSplit ? 0.3 + 0.7 * tabDelegate.flipped : 1
-                                Text {
-                                    id: tabLeftLabel
-                                    width: parent.width
-                                    text: tabDelegate.topName
-                                    color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMain
-                                    font.pixelSize: theme.fs(12)
-                                    font.bold: tabDelegate.current
-                                    font.weight: theme.fw(tabDelegate.current)
-                                    font.family: theme.fontFamily
-                                    elide: Text.ElideRight
-                                }
-                                Text {
-                                    id: tabRightLabel
-                                    visible: tabDelegate.isSplit
-                                    width: parent.width
-                                    text: tabDelegate.focusRight ? tabDelegate.leftName : tabDelegate.rightName
-                                    color: tabLeftLabel.color
-                                    opacity: 0.7
-                                    font.pixelSize: theme.fs(10)
-                                    font.family: theme.fontFamily
-                                    elide: Text.ElideRight
-                                }
+                            // Each name keeps its own line of text and travels between the
+                            // two lines. The one going down steps aside and fades, so it
+                            // passes behind the one coming up.
+                            component PaneName: Text {
+                                id: paneName
+                                property real low: 0 // 0 is the top line, 1 the bottom
+                                property bool sinking: false
+                                readonly property real dip: sinking ? Math.sin(Math.PI * low) : 0
+                                x: 16 * dip
+                                y: tabDelegate.isSplit ? 13 + 14 * low - height / 2 : (parent.height - height) / 2
+                                z: sinking ? 0 : 1
+                                width: parent.width - x
+                                scale: 1 - 0.17 * low - 0.1 * dip
+                                transformOrigin: Item.Left
+                                opacity: (1 - 0.3 * low) * (1 - 0.85 * dip)
+                                color: tabDelegate.current ? theme.secondaryContainerFg : theme.textMain
+                                font.pixelSize: theme.fs(12)
+                                font.bold: tabDelegate.current && low < 0.5
+                                font.weight: theme.fw(tabDelegate.current && low < 0.5)
+                                font.family: theme.fontFamily
+                                elide: Text.ElideRight
+                            }
+                            PaneName {
+                                id: tabLeftLabel
+                                text: tabDelegate.leftName
+                                low: tabDelegate.isSplit ? tabDelegate.swap : 0
+                                sinking: tabDelegate.focusRight
+                            }
+                            PaneName {
+                                id: tabRightLabel
+                                visible: tabDelegate.isSplit
+                                text: tabDelegate.rightName
+                                low: 1 - tabDelegate.swap
+                                sinking: !tabDelegate.focusRight
                             }
                         }
 
