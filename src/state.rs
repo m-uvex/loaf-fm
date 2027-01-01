@@ -4,10 +4,121 @@
 use crate::util::{self, lock};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 
 static SETTINGS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 static VISITS: Mutex<Option<HashMap<String, u32>>> = Mutex::new(None);
+
+struct PendingWrites {
+    settings_edits: HashMap<String, String>,
+    settings_snapshot: Option<HashMap<String, String>>,
+    visits: Option<HashMap<String, u32>>,
+    busy: bool,
+}
+
+struct PersistWorker {
+    state: Mutex<PendingWrites>,
+    cond: Condvar,
+}
+
+static PERSIST_WORKER: OnceLock<Arc<PersistWorker>> = OnceLock::new();
+
+fn persist_worker() -> &'static Arc<PersistWorker> {
+    PERSIST_WORKER.get_or_init(|| {
+        let worker = Arc::new(PersistWorker {
+            state: Mutex::new(PendingWrites {
+                settings_edits: HashMap::new(),
+                settings_snapshot: None,
+                visits: None,
+                busy: false,
+            }),
+            cond: Condvar::new(),
+        });
+        let bg = Arc::clone(&worker);
+        let _ = std::thread::Builder::new()
+            .name("loaf-state-writer".into())
+            .spawn(move || persist_loop(bg));
+        worker
+    })
+}
+
+fn merge_settings_snapshot(
+    on_disk: HashMap<String, String>,
+    fallback: HashMap<String, String>,
+    edits: &HashMap<String, String>,
+) -> HashMap<String, String> {
+    let mut merged = if on_disk.is_empty() {
+        fallback
+    } else {
+        on_disk
+    };
+    for (k, v) in edits {
+        merged.insert(k.clone(), v.clone());
+    }
+    merged
+}
+
+fn persist_loop(worker: Arc<PersistWorker>) {
+    loop {
+        let (edits, snapshot, visits) = {
+            let mut guard = lock(&worker.state);
+            while guard.settings_edits.is_empty() && guard.visits.is_none() {
+                guard = worker.cond.wait(guard).unwrap_or_else(|e| e.into_inner());
+            }
+            guard.busy = true;
+            (
+                std::mem::take(&mut guard.settings_edits),
+                guard.settings_snapshot.take(),
+                guard.visits.take(),
+            )
+        };
+
+        if !edits.is_empty() {
+            // Other windows are separate processes writing the same file, so their
+            // changes are merged in. An admin window keeps its imported values.
+            let on_disk = if imported_admin_snapshot().is_none() {
+                read_settings_file()
+            } else {
+                HashMap::new()
+            };
+            let merged = merge_settings_snapshot(on_disk, snapshot.unwrap_or_default(), &edits);
+            let mut sorted: Vec<(&String, &String)> = merged.iter().collect();
+            sorted.sort();
+            let obj: serde_json::Map<String, serde_json::Value> = sorted
+                .into_iter()
+                .map(|(k, v)| (k.clone(), serde_json::Value::String(v.clone())))
+                .collect();
+            let json = serde_json::to_string_pretty(&obj).unwrap_or_else(|_| "{}".into());
+            if let Err(e) = util::write_atomic(&settings_file(), json.as_bytes()) {
+                eprintln!("loaf: could not save settings: {}", e);
+            }
+        }
+
+        if let Some(visits_map) = visits {
+            let _ = util::write_atomic(
+                &visits_file(),
+                serde_json::to_string(&visits_map)
+                    .unwrap_or_default()
+                    .as_bytes(),
+            );
+        }
+
+        let mut guard = lock(&worker.state);
+        guard.busy = false;
+        worker.cond.notify_all();
+    }
+}
+
+/// Blocks until all queued settings and visit writes have finished on disk.
+pub fn flush() {
+    let Some(worker) = PERSIST_WORKER.get() else {
+        return;
+    };
+    let mut guard = lock(&worker.state);
+    while guard.busy || !guard.settings_edits.is_empty() || guard.visits.is_some() {
+        guard = worker.cond.wait(guard).unwrap_or_else(|e| e.into_inner());
+    }
+}
 
 fn config_dir() -> PathBuf {
     util::config_home().join("loaf")
@@ -64,7 +175,8 @@ pub fn get_bool(key: &str, default: bool) -> bool {
     }
 }
 
-/// Stores a setting (written atomically; unchanged values are not rewritten).
+/// Stores a setting (written atomically in the background; unchanged values
+/// are not rewritten).
 pub fn set(key: &str, value: &str) {
     let snapshot = {
         let mut guard = lock(&SETTINGS);
@@ -73,30 +185,15 @@ pub fn set(key: &str, value: &str) {
             return;
         }
         map.insert(key.to_string(), value.to_string());
-        // Other windows are separate processes writing the same file, so their
-        // changes are merged in. An admin window keeps its imported values.
-        let mut on_disk = if imported_admin_snapshot().is_none() {
-            read_settings_file()
-        } else {
-            HashMap::new()
-        };
-        if on_disk.is_empty() {
-            map.clone()
-        } else {
-            on_disk.insert(key.to_string(), value.to_string());
-            on_disk
-        }
+        map.clone()
     };
-    let mut sorted: Vec<(&String, &String)> = snapshot.iter().collect();
-    sorted.sort();
-    let obj: serde_json::Map<String, serde_json::Value> = sorted
-        .into_iter()
-        .map(|(k, v)| (k.clone(), serde_json::Value::String(v.clone())))
-        .collect();
-    let json = serde_json::to_string_pretty(&obj).unwrap_or_else(|_| "{}".into());
-    if let Err(e) = util::write_atomic(&settings_file(), json.as_bytes()) {
-        eprintln!("loaf: could not save settings: {}", e);
-    }
+    let worker = persist_worker();
+    let mut pending = lock(&worker.state);
+    pending
+        .settings_edits
+        .insert(key.to_string(), value.to_string());
+    pending.settings_snapshot = Some(snapshot);
+    worker.cond.notify_one();
 }
 
 pub fn set_bool(key: &str, value: bool) {
@@ -131,12 +228,10 @@ pub fn record_visit(path: &str) {
         }
         map.clone()
     };
-    let _ = util::write_atomic(
-        &visits_file(),
-        serde_json::to_string(&snapshot)
-            .unwrap_or_default()
-            .as_bytes(),
-    );
+    let worker = persist_worker();
+    let mut pending = lock(&worker.state);
+    pending.visits = Some(snapshot);
+    worker.cond.notify_one();
 }
 
 /// Most visited folders that still exist, most visited first.
@@ -514,5 +609,33 @@ mod tests {
         assert!(!tabs.contains("secret"));
         assert!(!tabs.contains("remote"));
         assert!(!tabs.contains("password"));
+    }
+
+    #[test]
+    fn merge_settings_snapshot_preserves_other_window_keys_and_applies_batch() {
+        let on_disk = HashMap::from([
+            ("otherWindowKey".to_owned(), "keep".to_owned()),
+            ("sort_by".to_owned(), "name".to_owned()),
+        ]);
+        let fallback = HashMap::from([("sort_by".to_owned(), "size".to_owned())]);
+        let edits = HashMap::from([
+            ("sort_by".to_owned(), "modified".to_owned()),
+            ("view_mode".to_owned(), "list".to_owned()),
+        ]);
+        let merged = merge_settings_snapshot(on_disk, fallback, &edits);
+        assert_eq!(
+            merged.get("otherWindowKey").map(String::as_str),
+            Some("keep")
+        );
+        assert_eq!(merged.get("sort_by").map(String::as_str), Some("modified"));
+        assert_eq!(merged.get("view_mode").map(String::as_str), Some("list"));
+
+        let from_fallback = merge_settings_snapshot(
+            HashMap::new(),
+            HashMap::from([("a".to_owned(), "1".to_owned())]),
+            &HashMap::from([("b".to_owned(), "2".to_owned())]),
+        );
+        assert_eq!(from_fallback.get("a").map(String::as_str), Some("1"));
+        assert_eq!(from_fallback.get("b").map(String::as_str), Some("2"));
     }
 }

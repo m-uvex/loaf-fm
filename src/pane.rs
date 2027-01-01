@@ -192,6 +192,8 @@ pub mod qobject {
         #[qinvokable]
         fn toggle_view_mode(self: Pin<&mut LoafEngine>);
         #[qinvokable]
+        fn apply_view_prefs(self: Pin<&mut LoafEngine>, prefs_json: &QString);
+        #[qinvokable]
         fn reload_starred(self: Pin<&mut LoafEngine>);
         #[qinvokable]
         fn set_extra_columns(self: Pin<&mut LoafEngine>, keys_json: &QString);
@@ -1295,6 +1297,11 @@ impl qobject::LoafEngine {
                 self.as_mut().set_search_query(QString::default());
             }
         }
+        if let Loc::Dir(prev) = &self.loc {
+            if !matches!(&loc, Loc::Dir(next) if next == prev) {
+                crate::native::ffi::cancel_thumbnails_for_dir(&prev.to_string_lossy());
+            }
+        }
         if let Loc::Dir(p) = &loc {
             state::record_visit(&p.to_string_lossy());
             // Other places (search, trash, archives) leave the trail alone.
@@ -1308,6 +1315,12 @@ impl qobject::LoafEngine {
         self.as_mut().rust_mut().loc = loc;
         if !self.filter_text().is_empty() {
             self.as_mut().set_filter_text(QString::default());
+        }
+        // Clear old entries before emitting current_pathChanged so per-folder
+        // view preference sync does not resort or diff the departed directory.
+        if !self.all.is_empty() || !self.rows.is_empty() {
+            self.as_mut().rust_mut().all.clear();
+            self.as_mut().apply_rows(Vec::new(), true);
         }
         self.as_mut().update_location_props();
         self.start_scan(true);
@@ -1374,8 +1387,10 @@ impl qobject::LoafEngine {
             self.as_mut().set_selection_size_text(QString::default());
             self.as_mut().set_selection_size_state(QString::default());
             // Show the new location right away instead of the old rows.
-            self.as_mut().rust_mut().all.clear();
-            self.as_mut().apply_rows(Vec::new(), true);
+            if !self.all.is_empty() || !self.rows.is_empty() {
+                self.as_mut().rust_mut().all.clear();
+                self.as_mut().apply_rows(Vec::new(), true);
+            }
         }
         let started = std::time::Instant::now();
         std::thread::spawn(move || {
@@ -2033,6 +2048,90 @@ impl qobject::LoafEngine {
     pub fn set_view(mut self: Pin<&mut Self>, mode: &QString) {
         self.as_mut().set_view_mode(mode.clone());
         state::set("view_mode", &mode.to_string());
+    }
+
+    /// Applies per-directory view preferences in one batch so switching folders
+    /// triggers at most one resort/refilter instead of one per setting.
+    pub fn apply_view_prefs(mut self: Pin<&mut Self>, prefs_json: &QString) {
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&prefs_json.to_string()) else {
+            return;
+        };
+        let transient = v
+            .get("transient")
+            .and_then(|x| x.as_bool())
+            .unwrap_or(false);
+        let mut need_resort = false;
+        let mut hidden_changed = false;
+
+        if let Some(view) = v.get("view").and_then(|x| x.as_str()) {
+            if self.view_mode().to_string() != view {
+                self.as_mut().set_view_mode(QString::from(view));
+                if !transient {
+                    state::set("view_mode", view);
+                }
+            }
+        }
+
+        let next_sort = v
+            .get("sort")
+            .and_then(|x| x.as_str())
+            .map(str::to_string)
+            .unwrap_or_else(|| self.sort_by().to_string());
+        let next_sort_asc = v
+            .get("sortAsc")
+            .and_then(|x| x.as_bool())
+            .unwrap_or(*self.sort_ascending());
+        if self.sort_by().to_string() != next_sort || *self.sort_ascending() != next_sort_asc {
+            self.as_mut().set_sort_by(QString::from(&*next_sort));
+            self.as_mut().set_sort_ascending(next_sort_asc);
+            state::set("sort_by", &next_sort);
+            state::set_bool("sort_ascending", next_sort_asc);
+            self.as_mut().rust_mut().results_sorted = true;
+            need_resort = true;
+        }
+
+        let next_group = v
+            .get("group")
+            .and_then(|x| x.as_str())
+            .map(str::to_string)
+            .unwrap_or_else(|| self.group_by().to_string());
+        let next_group_asc = v
+            .get("groupAsc")
+            .and_then(|x| x.as_bool())
+            .unwrap_or(*self.group_ascending());
+        if self.group_by().to_string() != next_group || *self.group_ascending() != next_group_asc {
+            self.as_mut().set_group_by(QString::from(&*next_group));
+            self.as_mut().set_group_ascending(next_group_asc);
+            state::set("group_by", &next_group);
+            state::set_bool("group_ascending", next_group_asc);
+            need_resort = true;
+        }
+
+        if let Some(folders) = v.get("folders").and_then(|x| x.as_str()) {
+            if self.folder_position().to_string() != folders {
+                self.as_mut().set_folder_position(QString::from(folders));
+                state::set("folder_position", folders);
+                need_resort = true;
+            }
+        }
+
+        if let Some(hidden) = v.get("hidden").and_then(|x| x.as_bool()) {
+            if *self.show_hidden() != hidden {
+                self.as_mut().set_show_hidden(hidden);
+                state::set_bool("show_hidden", hidden);
+                hidden_changed = true;
+            }
+        }
+
+        if hidden_changed && matches!(self.loc, Loc::Search { .. }) {
+            self.run_search();
+        } else if need_resort {
+            if !self.all.is_empty() {
+                self.resort();
+            }
+        } else if hidden_changed && !self.all.is_empty() {
+            self.refilter(true);
+        }
     }
 
     pub fn toggle_view_mode(self: Pin<&mut Self>) {

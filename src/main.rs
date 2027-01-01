@@ -467,6 +467,7 @@ fn main() {
     }
     if let Some(app) = app.as_mut() {
         app.exec();
+        state::flush();
         pdfedit::remove_previews();
     }
 }

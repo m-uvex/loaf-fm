@@ -621,6 +621,8 @@ pub mod qobject {
         #[qinvokable]
         fn get_item_info(self: &LoafCore, path: &QString) -> QString;
         #[qinvokable]
+        fn probe_path(self: &LoafCore, path: &QString) -> QString;
+        #[qinvokable]
         fn start_dir_size(self: Pin<&mut LoafCore>, key: &QString, paths_json: &QString);
         #[qinvokable]
         fn start_pane_tools(
@@ -4787,6 +4789,10 @@ impl qobject::LoafCore {
 
     pub fn get_item_info(&self, path: &QString) -> QString {
         q(&info::item_info(Path::new(&path.to_string())).to_string())
+    }
+
+    pub fn probe_path(&self, path: &QString) -> QString {
+        q(&info::probe_path(Path::new(&path.to_string())).to_string())
     }
 
     pub fn start_item_details(self: Pin<&mut Self>, path: &QString) {

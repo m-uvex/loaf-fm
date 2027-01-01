@@ -61,6 +61,9 @@ pub mod ffi {
 
         /// Tells the share tray the active links changed. Any thread.
         fn share_tray_changed();
+
+        /// Cancels queued/in-flight thumbnail requests belonging to `dir`.
+        fn cancel_thumbnails_for_dir(dir: &str);
     }
 
     #[namespace = "loaf_share"]
