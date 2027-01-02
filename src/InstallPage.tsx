@@ -43,7 +43,12 @@ function fmtDate(iso: string) {
 function ChannelCard({ release, kind }: { release: Release; kind: "stable" | "nightly" }) {
   const isNightly = kind === "nightly";
   const title = isNightly ? release.target_commitish.slice(0, 7) : release.tag_name;
-  const assets = WANTED.map((w) => ({ label: w.label, asset: release.assets.find((a) => w.match(a.name)) })).filter(
+  // x86_64 builds only, and on nightly only the current ones: the release can
+  // still hold packages of past versions.
+  const own = release.assets.filter(
+    (a) => !/aarch64|arm64/.test(a.name) && (!isNightly || a.name.includes("nightly")),
+  );
+  const assets = WANTED.map((w) => ({ label: w.label, asset: own.find((a) => w.match(a.name)) })).filter(
     (x): x is { label: string; asset: Asset } => Boolean(x.asset),
   );
   return (
