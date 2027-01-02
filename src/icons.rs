@@ -349,20 +349,16 @@ pub fn resolve(theme: &str, name: &str, size: u32) -> String {
     url
 }
 
-fn gsettings_icon_theme() -> Option<String> {
-    let out = std::process::Command::new(util::which("gsettings")?)
-        .args(["get", "org.gnome.desktop.interface", "icon-theme"])
-        .output()
-        .ok()?;
-    let s = String::from_utf8_lossy(&out.stdout)
-        .trim()
-        .trim_matches('\'')
-        .to_string();
-    if out.status.success() && !s.is_empty() {
-        Some(s)
-    } else {
-        None
+fn portal_icon_theme() -> Option<String> {
+    crate::native::portal_icon_theme()
+}
+
+fn qt_icon_theme(hint: &str) -> Option<String> {
+    let trimmed = hint.trim();
+    if !trimmed.is_empty() && trimmed != "hicolor" {
+        return Some(trimmed.to_string());
     }
+    crate::native::qt_system_icon_theme()
 }
 
 fn ini_value(path: &Path, group: &str, key: &str) -> Option<String> {
@@ -444,15 +440,19 @@ pub fn reload_system_theme() {
 
 /// The desktop's icon theme name.
 pub fn system_theme() -> String {
+    system_theme_with_hint("")
+}
+
+pub fn system_theme_with_hint(qt_theme_hint: &str) -> String {
     if let Some(t) = lock(&SYSTEM_THEME).as_ref() {
         return t.clone();
     }
-    let t = detect_system_theme();
+    let t = detect_system_theme(qt_theme_hint);
     *lock(&SYSTEM_THEME) = Some(t.clone());
     t
 }
 
-fn detect_system_theme() -> String {
+fn detect_system_theme(qt_theme_hint: &str) -> String {
     if let Ok(t) = std::env::var("LOAF_ICON_THEME") {
         if !t.is_empty() {
             return t;
@@ -478,9 +478,15 @@ fn detect_system_theme() -> String {
         })
     };
     let picked = if desktop.contains("KDE") {
-        kde().or_else(gsettings_icon_theme).or_else(gtk)
+        kde()
+            .or_else(|| qt_icon_theme(qt_theme_hint))
+            .or_else(portal_icon_theme)
+            .or_else(gtk)
     } else {
-        gsettings_icon_theme().or_else(gtk).or_else(kde)
+        portal_icon_theme()
+            .or_else(|| qt_icon_theme(qt_theme_hint))
+            .or_else(gtk)
+            .or_else(kde)
     };
     picked
         .filter(|t| load_theme(t).is_some())

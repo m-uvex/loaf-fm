@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QDBusAbstractAdaptor>
+#include <QDBusVariant>
 #include <QFont>
 #include <QObject>
 #include <QColor>
@@ -145,6 +146,7 @@ Q_SIGNALS:
     void spaceReleased(qint64 heldDuration);
     void clipboardChanged();
     void mtpDevicesChanged();
+    void systemThemeChanged();
     // mode: "tab" (open folders), "select" (show items), "properties",
     // "window" (raise / new window request).
     void openRequested(const QStringList &paths, const QString &mode);
@@ -161,6 +163,7 @@ protected:
 private Q_SLOTS:
     void notifyMtpDevicesChanged() { Q_EMIT mtpDevicesChanged(); }
     void onPowerProfilesChanged(const QString &interface, const QVariantMap &changed, const QStringList &invalidated);
+    void onPortalSettingChanged(const QString &ns, const QString &key, const QDBusVariant &value);
 
 private:
     QVariantMap readClipboard() const;
@@ -306,6 +309,13 @@ rust::String image_dimensions(rust::Str path);
 // Sets the application name / desktop file id (Wayland app id, X11 window
 // class) from `window_class`.
 void set_application_identity(rust::Str version, rust::Str window_class);
+
+// System theme and icon theme probes via Qt platform hints and XDG portal D-Bus.
+// Color scheme returns 1 for dark, 2 for light, and 0 when unknown.
+int32_t qt_system_color_scheme();
+rust::String qt_system_icon_theme();
+int32_t portal_color_scheme();
+rust::String portal_icon_theme();
 
 bool verify_m3shapes();
 

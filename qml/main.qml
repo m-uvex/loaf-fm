@@ -910,6 +910,7 @@ ApplicationWindow {
             if (pane0.engine.location_kind === "mtp") pane0.engine.refresh();
             if (pane1Loader.item && pane1Loader.item.engine.location_kind === "mtp") pane1Loader.item.engine.refresh();
         }
+        function onSystemThemeChanged() { core.refresh_system_theme(); }
         function onOpenRequested(paths, mode) { window.handleOpenRequest(paths, mode); }
         function onShareDialogRequested(shareId) {
             if (!window.visible)
