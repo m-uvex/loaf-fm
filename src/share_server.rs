@@ -4,9 +4,10 @@
 
 use crate::archive;
 use std::collections::HashMap;
-use std::fs::File;
+use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::net::{IpAddr, TcpListener, TcpStream};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
@@ -15,6 +16,18 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const MAX_MISSES_PER_MINUTE: u32 = 30;
 const MAX_PASSWORD_FAILS_PER_MINUTE: u32 = 10;
+const MAX_REQUEST_HEAD_BYTES: u64 = 8 * 1024;
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    let max_len = a.len().max(b.len());
+    let mut diff = a.len() ^ b.len();
+    for i in 0..max_len {
+        let x = a.get(i).copied().unwrap_or(0);
+        let y = b.get(i).copied().unwrap_or(0);
+        diff |= usize::from(x ^ y);
+    }
+    diff == 0
+}
 
 const PAGE_HTML: &str = include_str!("share_web/index.html");
 const PAGE_CSS: &str = include_str!("share_web/share.css");
@@ -202,7 +215,10 @@ impl ServerContext {
         {
             return Password::Throttled;
         }
-        if given.contains(&pw) {
+        if given
+            .iter()
+            .any(|g| constant_time_eq(g.as_bytes(), pw.as_bytes()))
+        {
             return Password::Accepted;
         }
         fails
@@ -296,19 +312,42 @@ impl Request {
     }
 }
 
+fn read_bounded_line(reader: &mut BufReader<&TcpStream>, remaining: &mut u64) -> Option<String> {
+    if *remaining == 0 {
+        return None;
+    }
+    let mut buf = Vec::new();
+    let n = reader
+        .by_ref()
+        .take(*remaining + 1)
+        .read_until(b'\n', &mut buf)
+        .ok()?;
+    if n == 0 {
+        return Some(String::new());
+    }
+    if (n as u64) > *remaining || !buf.ends_with(b"\n") {
+        return None;
+    }
+    *remaining -= n as u64;
+    String::from_utf8(buf).ok()
+}
+
 fn read_request(stream: &TcpStream) -> Option<Request> {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(15)));
     let mut reader = BufReader::new(stream);
-    let mut line = String::new();
-    reader.read_line(&mut line).ok()?;
+    let mut remaining = MAX_REQUEST_HEAD_BYTES;
+    let line = read_bounded_line(&mut reader, &mut remaining)?;
+    if line.is_empty() {
+        return None;
+    }
     let mut parts = line.split_whitespace();
     let method = parts.next()?.to_string();
     let target = parts.next()?.to_string();
 
     let mut headers = HashMap::new();
     loop {
-        let mut h = String::new();
-        if reader.read_line(&mut h).ok()? == 0 {
+        let h = read_bounded_line(&mut reader, &mut remaining)?;
+        if h.is_empty() {
             break;
         }
         let h = h.trim_end();
@@ -769,11 +808,23 @@ fn send_file(
     attachment: bool,
     head: bool,
 ) {
-    let Ok(mut file) = File::open(path) else {
+    let Ok(mut file) = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(path)
+    else {
         simple(stream, 500, "text/plain", b"Cannot open file");
         return;
     };
-    let total = file.metadata().map(|m| m.len()).unwrap_or(0);
+    let Ok(meta) = file.metadata() else {
+        simple(stream, 500, "text/plain", b"Cannot inspect file");
+        return;
+    };
+    if !meta.is_file() {
+        simple(stream, 403, "text/plain", b"Not a regular file");
+        return;
+    }
+    let total = meta.len();
     let range = req.headers.get("range").and_then(|r| parse_range(r, total));
     if req.headers.contains_key("range") && range.is_none() && total > 0 {
         let resp = format!(
@@ -1084,5 +1135,23 @@ mod tests {
             client_key(ip("127.0.0.1"), Some("2001:db8:1:2:3:4:5:6")),
             "2001:db8:1:2::/64"
         );
+    }
+
+    #[test]
+    fn constant_time_eq_and_bounded_request_head() {
+        assert!(constant_time_eq(b"secret", b"secret"));
+        assert!(!constant_time_eq(b"secret", b"secrex"));
+        assert!(!constant_time_eq(b"secret", b"sec"));
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let sender = thread::spawn(move || {
+            let mut client = TcpStream::connect(addr).unwrap();
+            let oversized = vec![b'A'; (MAX_REQUEST_HEAD_BYTES as usize) + 512];
+            let _ = client.write_all(&oversized);
+        });
+        let (server_stream, _) = listener.accept().unwrap();
+        assert!(read_request(&server_stream).is_none());
+        let _ = sender.join();
     }
 }

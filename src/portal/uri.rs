@@ -31,10 +31,17 @@ pub fn file_uri_to_path(uri: &str) -> Option<PathBuf> {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
+        if bytes[i] == 0 {
+            return None;
+        }
         if bytes[i] == b'%' && i + 2 < bytes.len() {
             let hex = |c: u8| (c as char).to_digit(16);
             if let (Some(high), Some(low)) = (hex(bytes[i + 1]), hex(bytes[i + 2])) {
-                out.push((high * 16 + low) as u8);
+                let decoded = (high * 16 + low) as u8;
+                if decoded == 0 {
+                    return None;
+                }
+                out.push(decoded);
                 i += 3;
                 continue;
             }
@@ -108,5 +115,11 @@ mod tests {
             file_uri_to_path("file:///tmp/50%.txt").unwrap(),
             PathBuf::from("/tmp/50%.txt")
         );
+    }
+
+    #[test]
+    fn decode_rejects_nul_bytes() {
+        assert!(file_uri_to_path("file:///tmp/a%00b").is_none());
+        assert!(file_uri_to_path("file:///tmp/a\0b").is_none());
     }
 }

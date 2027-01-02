@@ -44,11 +44,22 @@ pub fn can_read(archive: &Path) -> bool {
     })
 }
 
+const MAX_UNPACK_BYTES: u64 = 16 * 1024 * 1024 * 1024;
+
 /// Copies in chunks so a long file can be cancelled or paused midway.
 pub(crate) fn copy(
     from: &mut dyn Read,
     to: &mut dyn Write,
     cancelled: &dyn Fn() -> bool,
+) -> Result<(), ArchiveError> {
+    copy_limited(from, to, cancelled, None)
+}
+
+fn copy_limited(
+    from: &mut dyn Read,
+    to: &mut dyn Write,
+    cancelled: &dyn Fn() -> bool,
+    mut budget: Option<&mut u64>,
 ) -> Result<(), ArchiveError> {
     let mut buf = vec![0; CHUNK];
     loop {
@@ -57,7 +68,15 @@ pub(crate) fn copy(
         }
         match from.read(&mut buf) {
             Ok(0) => return Ok(()),
-            Ok(n) => to.write_all(&buf[..n]).map_err(failed)?,
+            Ok(n) => {
+                if let Some(rem) = budget.as_deref_mut() {
+                    if (n as u64) > *rem {
+                        return Err(failed("archive exceeds maximum extracted size"));
+                    }
+                    *rem -= n as u64;
+                }
+                to.write_all(&buf[..n]).map_err(failed)?;
+            }
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
             Err(e) => return Err(failed(e)),
         }
@@ -381,6 +400,7 @@ pub fn extract(
     fs::create_dir_all(target).map_err(failed)?;
     let mut links = Vec::new();
     let mut folders = Vec::new();
+    let mut remaining_budget = MAX_UNPACK_BYTES;
     for info in wanted {
         if cancelled() {
             return Err(ArchiveError::Cancelled);
@@ -393,7 +413,17 @@ pub fn extract(
         } else if info.is_symlink {
             links.push((rel, link_target(&mut zip, &info, password)?));
         } else {
-            write_file(&mut zip, &info, &out, password, cancelled)?;
+            if info.size > remaining_budget {
+                return Err(failed("archive exceeds maximum extracted size"));
+            }
+            write_file_limited(
+                &mut zip,
+                &info,
+                &out,
+                password,
+                cancelled,
+                Some(&mut remaining_budget),
+            )?;
         }
     }
     make_links(target, links)?;
@@ -450,6 +480,17 @@ pub(crate) fn write_file(
     password: &str,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(), ArchiveError> {
+    write_file_limited(zip, info, out, password, cancelled, None)
+}
+
+fn write_file_limited(
+    zip: &mut Reader,
+    info: &Info,
+    out: &Path,
+    password: &str,
+    cancelled: &dyn Fn() -> bool,
+    budget: Option<&mut u64>,
+) -> Result<(), ArchiveError> {
     let mut entry = entry(zip, info, password)?;
     let exact = entry.extra_data_fields().find_map(|f| match f {
         ExtraField::ExtendedTimestamp(t) => t.mod_time(),
@@ -464,7 +505,10 @@ pub(crate) fn write_file(
         .mode(info.mode.map_or(0o666, |m| m & 0o777 | 0o200))
         .open(out)
         .map_err(failed)?;
-    copy(&mut entry, &mut file, cancelled).map_err(|e| bad_data(info, e))?;
+    if let Err(e) = copy_limited(&mut entry, &mut file, cancelled, budget) {
+        let _ = fs::remove_file(out);
+        return Err(bad_data(info, e));
+    }
     let exact = exact.map(|t| UNIX_EPOCH + Duration::from_secs(t.into()));
     if let Some(t) = exact.or(info.modified) {
         let _ = file.set_modified(t);

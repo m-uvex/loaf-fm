@@ -25,6 +25,32 @@ fn icons_dir() -> PathBuf {
     util::data_home().join("loaf/custom-icons")
 }
 
+/// Only deletes a regular file living strictly inside `dir`, refusing symlinks
+/// or paths outside the managed icon directory.
+fn remove_managed_icon_in(dir: &Path, path_str: &str) {
+    let target = Path::new(path_str);
+    if !target.is_absolute() {
+        return;
+    }
+    let Ok(meta) = fs::symlink_metadata(target) else {
+        return;
+    };
+    if meta.file_type().is_symlink() || !meta.is_file() {
+        return;
+    }
+    let (Ok(canon_dir), Ok(canon_target)) = (fs::canonicalize(dir), fs::canonicalize(target))
+    else {
+        return;
+    };
+    if canon_target.starts_with(&canon_dir) && canon_target != canon_dir {
+        let _ = fs::remove_file(&canon_target);
+    }
+}
+
+fn remove_managed_icon(path_str: &str) {
+    remove_managed_icon_in(&icons_dir(), path_str);
+}
+
 fn load() -> HashMap<String, String> {
     state::get(KEY)
         .and_then(|s| serde_json::from_str(&s).ok())
@@ -123,7 +149,7 @@ pub fn set_spec(path: &str, spec_json: &str) -> Result<(), String> {
         old
     };
     if let Some(old) = old.filter(|o| o.starts_with('/')) {
-        let _ = fs::remove_file(old);
+        remove_managed_icon(&old);
     }
     gio_set(path, None);
     if kind == "theme" {
@@ -217,7 +243,7 @@ pub fn set(path: &str, image: &Path) -> Result<(), String> {
         old
     };
     if let Some(old) = old {
-        let _ = fs::remove_file(old);
+        remove_managed_icon(&old);
     }
     gio_set(path, Some(&dest));
     Ok(())
@@ -255,7 +281,7 @@ pub fn clear(path: &str) {
         old
     };
     if let Some(old) = old.filter(|o| o.starts_with('/')) {
-        let _ = fs::remove_file(old);
+        remove_managed_icon(&old);
     }
     gio_set(path, None);
     gio_set_name(path, None);
@@ -277,6 +303,32 @@ mod tests {
         assert_ne!(a, b);
         assert_eq!(a.extension().unwrap(), "png");
         assert_eq!(fs::read(&a).unwrap(), b"img");
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn remove_managed_icon_refuses_outside_and_symlinks() {
+        let tmp = std::env::temp_dir().join(format!("loaf-icons-guard-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let dir = tmp.join("managed");
+        fs::create_dir_all(&dir).unwrap();
+        let outside = tmp.join("precious.png");
+        fs::write(&outside, b"keep").unwrap();
+        let inside = dir.join("ok.png");
+        fs::write(&inside, b"del").unwrap();
+        let link = dir.join("link.png");
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+
+        remove_managed_icon_in(&dir, &outside.to_string_lossy());
+        remove_managed_icon_in(&dir, &link.to_string_lossy());
+        remove_managed_icon_in(&dir, &inside.to_string_lossy());
+
+        assert!(outside.exists(), "outside file must never be deleted");
+        assert!(
+            link.symlink_metadata().is_ok(),
+            "symlink must not be removed"
+        );
+        assert!(!inside.exists(), "managed icon should be removed");
         let _ = fs::remove_dir_all(&tmp);
     }
 }
