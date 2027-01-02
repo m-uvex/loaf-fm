@@ -482,8 +482,17 @@ fn managed(manager: &str, message: String) -> Unsupported {
     }
 }
 
-/// The package manager that owns this copy, and the command it uses to update.
-fn package_owner(exe: &Path) -> Option<(&'static str, &'static str)> {
+fn installer_command(channel: &str) -> String {
+    let base = format!("curl -sSL https://raw.githubusercontent.com/{REPO}/main/install.sh | bash");
+    if channel == "nightly" {
+        format!("{base} -s -- --nightly")
+    } else {
+        base
+    }
+}
+
+/// The package manager that owns this copy, and the command that updates it.
+fn package_owner(exe: &Path) -> Option<(&'static str, String)> {
     let shown = exe.to_string_lossy().into_owned();
     let owned = |cmd: &str, args: &[&str]| {
         Command::new(cmd)
@@ -494,16 +503,31 @@ fn package_owner(exe: &Path) -> Option<(&'static str, &'static str)> {
             .unwrap_or(false)
     };
     if std::env::var_os("FLATPAK_ID").is_some() || Path::new("/.flatpak-info").exists() {
-        return Some(("Flatpak", "flatpak update"));
+        return Some(("Flatpak", "flatpak update".to_string()));
     }
-    if owned("pacman", &["-Qo"]) {
-        return Some(("pacman", "sudo pacman -Syu"));
+    // The GitHub packages are in no repository, so only the installer
+    // updates them. AUR packages are named loaf-fm*.
+    let installer = installer_command(BUILD_CHANNEL);
+    let pacman_name = Command::new("pacman")
+        .arg("-Qoq")
+        .arg(&shown)
+        .output()
+        .ok()
+        .filter(|o| o.status.success());
+    if let Some(name) = pacman_name {
+        let aur = String::from_utf8_lossy(&name.stdout).starts_with("loaf-fm");
+        let command = if aur {
+            "yay -Syu".to_string()
+        } else {
+            installer
+        };
+        return Some(("pacman", command));
     }
     if owned("dpkg", &["-S"]) {
-        return Some(("apt", "sudo apt upgrade"));
+        return Some(("apt", installer));
     }
     if owned("rpm", &["-qf"]) {
-        return Some(("dnf", "sudo dnf upgrade"));
+        return Some(("dnf", installer));
     }
     None
 }
@@ -825,17 +849,48 @@ fn fetch_releases() -> Result<Vec<Release>, String> {
     parse_atom_feed(&body)
 }
 
+fn tag_from_url(url: &str) -> Option<&str> {
+    url.trim()
+        .strip_prefix(&format!("https://github.com/{REPO}/releases/tag/"))
+        .filter(|tag| version_numbers(tag).is_some() || tag.starts_with('v'))
+}
+
+/// The feed also lists tags whose release is still a draft, and is ordered by
+/// edit time. The releases/latest redirect has neither problem.
+fn latest_stable_tag() -> Result<String, String> {
+    let url = format!("https://github.com/{REPO}/releases/latest");
+    let out = Command::new("curl")
+        .args(["-sSLf", "--max-time", "60", "-A", "loaf-updater"])
+        .args(["-o", "/dev/null", "-w", "%{url_effective}", &url])
+        .output()
+        .map_err(|e| format!("Updates need curl: {e}"))?;
+    let landed = String::from_utf8_lossy(&out.stdout);
+    tag_from_url(&landed)
+        .filter(|_| out.status.success())
+        .map(str::to_string)
+        .ok_or_else(|| github_request_error(None))
+}
+
 fn fetch_release(channel: &str) -> Result<Release, String> {
-    fetch_releases()?
+    let tag = if channel == "nightly" {
+        "nightly".to_string()
+    } else {
+        latest_stable_tag()?
+    };
+    let found = fetch_releases()?
         .into_iter()
-        .find(|release| {
-            if channel == "nightly" {
-                release.tag == "nightly"
-            } else {
-                release.tag.starts_with('v')
-            }
-        })
-        .ok_or_else(|| format!("No {channel} release was found in the GitHub release feed."))
+        .find(|release| release.tag == tag);
+    match found {
+        Some(release) => Ok(release),
+        // An old release can drop out of the feed; only its notes are lost.
+        None if channel != "nightly" => Ok(Release {
+            url: format!("https://github.com/{REPO}/releases/tag/{tag}"),
+            tag,
+            commit: String::new(),
+            notes: String::new(),
+        }),
+        None => Err("No nightly release was found in the GitHub release feed.".to_string()),
+    }
 }
 
 fn html_to_markdown(html: &str) -> String {
@@ -1251,6 +1306,16 @@ mod tests {
         );
         assert_eq!(sums_name("x86_64"), "SHA256SUMS");
         assert_eq!(sums_name("aarch64"), "SHA256SUMS-aarch64");
+    }
+
+    #[test]
+    fn reads_the_tag_from_the_latest_redirect() {
+        let url = "https://github.com/m-uvex/loaf/releases/tag/v0.6.0";
+        assert_eq!(tag_from_url(url), Some("v0.6.0"));
+        assert_eq!(
+            tag_from_url("https://github.com/m-uvex/loaf/releases"),
+            None
+        );
     }
 
     #[test]
