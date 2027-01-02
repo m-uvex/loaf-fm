@@ -198,6 +198,7 @@ pub mod qobject {
         fn language_overridden_by_env(self: &LoafCore) -> bool;
         #[qinvokable]
         fn effective_language(self: &LoafCore) -> QString;
+        #[qinvokable]
         fn refresh_system_theme(self: Pin<&mut LoafCore>);
         #[qinvokable]
         fn reload_wallpaper_colors(self: Pin<&mut LoafCore>) -> bool;
