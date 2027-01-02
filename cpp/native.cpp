@@ -78,6 +78,7 @@
 #include <QStyleHints>
 #include <QThread>
 #include <QTimer>
+#include <QtGlobal>
 #include <QTranslator>
 #include <QStandardPaths>
 #include <QUrl>
@@ -469,6 +470,7 @@ LoafNative::LoafNative(QObject *parent)
             QStringLiteral("/modules/kmtpd"), QStringLiteral("org.kde.kmtp.Daemon"),
             QStringLiteral("devicesChanged"), this, SLOT(notifyMtpDevicesChanged()));
     }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     if (auto *guiApp = qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
         if (QStyleHints *hints = guiApp->styleHints()) {
             connect(hints, &QStyleHints::colorSchemeChanged, this, [this](Qt::ColorScheme) {
@@ -476,6 +478,7 @@ LoafNative::LoafNative(QObject *parent)
             });
         }
     }
+#endif
     QDBusConnection::sessionBus().connect(
         QStringLiteral("org.freedesktop.portal.Desktop"),
         QStringLiteral("/org/freedesktop/portal/desktop"),
@@ -2547,6 +2550,7 @@ static QVariant readPortalSetting(const QString &ns, const QString &key)
 
 int32_t qt_system_color_scheme()
 {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     auto *app = qobject_cast<QGuiApplication *>(QCoreApplication::instance());
     if (!app || QThread::currentThread() != app->thread())
         return 0;
@@ -2555,6 +2559,7 @@ int32_t qt_system_color_scheme()
         return 1;
     if (scheme == Qt::ColorScheme::Light)
         return 2;
+#endif
     return 0;
 }
 
