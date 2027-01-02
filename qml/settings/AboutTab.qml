@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
+import M3Shapes
 import app.loaf
 
 ColumnLayout {
@@ -10,7 +11,6 @@ ColumnLayout {
 
     property string searchQuery: ""
 
-    property string repoDescription: qsTr("A beautiful and fast Rust-based Material 3 Expressive file manager for Linux.")
     property var contributors: []
     property bool contributorsLoading: false
 
@@ -79,6 +79,27 @@ ColumnLayout {
         onTriggered: root.refreshUpdateStatus()
     }
 
+    property int filesOpened: 0
+    property int daysWithLoaf: 1
+    property int devicesPaired: 0
+    function refreshStats() {
+        if (typeof core === "undefined" || !core)
+            return;
+        filesOpened = Number(core.get_setting("statsFilesOpened") || "0");
+        var first = Number(core.get_setting("statsFirstRun") || "0");
+        daysWithLoaf = first > 0 ? Math.floor((Date.now() - first) / 86400000) + 1 : 1;
+        var drives = [];
+        try { drives = JSON.parse(core.drives_json || "[]"); } catch (e) {}
+        devicesPaired = drives.filter(function(d) {
+            return d.provider === "mtp" || d.provider === "kdeconnect" || d.provider === "nectarlink";
+        }).length;
+    }
+    function compact(n) {
+        return n < 1000 ? String(n) : (n < 10000 ? (Math.floor(n / 100) / 10) + "k" : Math.floor(n / 1000) + "k");
+    }
+    readonly property string versionChip: updateStatus.build_kind === "nightly"
+        ? updateStatus.label : "v" + (updateStatus.version || Qt.application.version)
+
     readonly property bool matchAbout: matches("about loaf version credits github contributors license repo description website discord community issue bug report")
     readonly property bool matchUpdates: matches("update updates version nightly channel automatic auto release build")
     readonly property bool matchContributors: contributors.length > 0 && matches("contributors people team authors credits github")
@@ -130,8 +151,6 @@ ColumnLayout {
         root.retryAfterMs = Number(core.get_setting("aboutBlockedUntil") || "0");
         try {
             var cached = JSON.parse(core.get_setting("aboutCache") || "{}");
-            if (cached && typeof cached.description === "string" && cached.description.length > 0)
-                root.repoDescription = cached.description;
             if (cached && Array.isArray(cached.contributors))
                 root.contributors = cached.contributors;
             if (cached && typeof cached.fetchedAt === "number" && cached.fetchedAt > root.lastRefreshMs)
@@ -143,7 +162,6 @@ ColumnLayout {
         if (typeof core === "undefined" || !core)
             return;
         core.set_setting("aboutCache", JSON.stringify({
-            description: root.repoDescription,
             contributors: root.contributors,
             fetchedAt: root.lastRefreshMs
         }));
@@ -161,30 +179,12 @@ ColumnLayout {
         refreshRepository();
     }
 
-    // Pulls the live repository description and contributor list.
+    // Pulls the live contributor list.
     function refreshRepository() {
         if (root.contributorsLoading)
             return;
         root.contributorsLoading = true;
         requestTimeout.restart();
-
-        var repo = new XMLHttpRequest();
-        repo.onreadystatechange = function() {
-            if (repo.readyState !== XMLHttpRequest.DONE)
-                return;
-            if (repo.status !== 200)
-                return;
-            try {
-                var info = JSON.parse(repo.responseText);
-                if (info && typeof info.description === "string" && info.description.length > 0) {
-                    root.repoDescription = info.description;
-                    root.saveCache();
-                }
-            } catch (e) { /* keep the bundled description */ }
-        };
-        repo.open("GET", "https://api.github.com/repos/m-uvex/loaf");
-        repo.setRequestHeader("Accept", "application/vnd.github+json");
-        repo.send();
 
         var people = new XMLHttpRequest();
         people.onreadystatechange = function() {
@@ -228,12 +228,13 @@ ColumnLayout {
     // Only when the About tab is shown: no network requests just for opening Settings.
     Component.onCompleted: {
         root.loadCache();
+        root.refreshStats();
         if (visible) {
             maybeRefresh();
             refreshCacheSize();
         }
     }
-    onVisibleChanged: if (visible) { maybeRefresh(); refreshCacheSize(); }
+    onVisibleChanged: if (visible) { refreshStats(); maybeRefresh(); refreshCacheSize(); }
 
     Layout.fillWidth: true
     spacing: 16
@@ -242,123 +243,333 @@ ColumnLayout {
         visible: root.matchAbout
         Layout.fillWidth: true
         Layout.minimumWidth: 0
-        radius: theme.radiusXl
-        color: theme.surfaceContainer
-        border.width: 1
-        border.color: theme.outlineAlpha(theme.borderSubtle)
-        implicitHeight: heroCol.implicitHeight + (root.isCompact ? 36 : 56)
+        radius: theme.scaledRadius(36)
+        color: theme.primaryContainer
+        implicitHeight: heroRow.implicitHeight + (root.isCompact ? 36 : 44)
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
-
-        ColumnLayout {
-            id: heroCol
+        GridLayout {
+            id: heroRow
             anchors.fill: parent
-            anchors.margins: root.isCompact ? 18 : 28
-            spacing: root.isCompact ? 14 : 18
+            anchors.margins: root.isCompact ? 18 : 22
+            columns: root.isCompact ? 1 : 2
+            columnSpacing: 30
+            rowSpacing: 16
 
-            // Icon + wordmark + version, all sharing one vertical band.
-            RowLayout {
-                Layout.alignment: Qt.AlignHCenter
-                spacing: root.isCompact ? 14 : 18
-
-                Rectangle {
-                    id: logoBadge
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.preferredWidth: heroText.implicitHeight + 4
-                    Layout.preferredHeight: heroText.implicitHeight + 4
-                    radius: theme.scaledRadius(width * 0.28)
-                    color: theme.primaryContainer
-                    border.width: 2
-                    border.color: theme.primary
-
-                    LoafIcon {
-                        anchors.centerIn: parent
-                        name: "bread"
-                        size: Math.round(parent.width * 0.52)
-                        color: theme.primaryContainerFg
-                    }
-
-                    // Five quick clicks reveal Dev Options.
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: root.logoClicked()
-                    }
+            MaterialShape {
+                implicitWidth: root.isCompact ? 96 : 144
+                implicitHeight: implicitWidth
+                Layout.alignment: Qt.AlignCenter
+                shape: badgeMouse.containsMouse ? MaterialShape.Sunny : MaterialShape.Cookie9Sided
+                color: theme.primary
+                animationDuration: theme.animate ? 450 : 0
+                NumberAnimation on rotation {
+                    from: 0
+                    to: 360
+                    duration: 18000
+                    loops: Animation.Infinite
+                    running: theme.animate && root.visible
                 }
 
-                ColumnLayout {
-                    id: heroText
-                    Layout.alignment: Qt.AlignVCenter
-                    spacing: root.isCompact ? 5 : 8
+                LoafIcon {
+                    anchors.centerIn: parent
+                    rotation: -parent.rotation
+                    name: "bread"
+                    size: Math.round(parent.width * 0.46)
+                    color: theme.primaryFg
+                }
 
-                    Text {
-                        Layout.alignment: Qt.AlignLeft
-                        text: "Loaf"
-                        color: theme.textMain
-                        font.pixelSize: root.isCompact ? theme.fs(28) : theme.fs(34)
-                        font.bold: true
-                        font.letterSpacing: -0.8
+                // Five quick clicks reveal Dev Options.
+                MouseArea {
+                    id: badgeMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: root.logoClicked()
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                spacing: 4
+
+                Text {
+                    text: "Loaf"
+                    color: theme.primaryContainerFg
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fs(52)
+                    font.bold: true
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("A file manager that feels warm.")
+                    color: theme.primaryContainerFg
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fs(14)
+                    wrapMode: Text.Wrap
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 12
+                    spacing: 8
+
+                    LoafButton {
+                        visible: !root.updateUnsupported && root.updateStatus.state !== "ready"
+                        enabled: !root.updateBusy
+                        variant: "filled"
+                        icon: root.updateStatus.state === "available" ? "download-simple" : "arrow-clockwise"
+                        text: root.updateStatus.state === "available" ? qsTr("Install update") : (root.updateBusy ? qsTr("Checking…") : qsTr("Check for updates"))
+                        onClicked: root.checkForUpdates(root.updateStatus.state === "available")
                     }
+                    LoafButton {
+                        text: qsTr("What's new")
+                        icon: "article"
+                        variant: "tonal"
+                        onClicked: window.openLazy(updateNotesLoader, "showCurrent", [])
+                    }
+                }
+            }
+        }
 
-                    Rectangle {
-                        Layout.alignment: Qt.AlignLeft
-                        radius: theme.pillRadius(width, height)
-                        color: theme.secondaryContainer
-                        implicitHeight: 25
-                        implicitWidth: verTxt.implicitWidth + 18
+        Rectangle {
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.margins: 22
+            width: Math.min(chipText.implicitWidth + 28, parent.width / 2)
+            height: 36
+            radius: theme.pillRadius(width, height)
+            color: theme.secondaryContainer
+            Text {
+                id: chipText
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, parent.width - 16)
+                elide: Text.ElideRight
+                text: root.versionChip
+                color: theme.secondaryContainerFg
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fs(12)
+            }
+        }
+    }
 
+    RowLayout {
+        visible: root.matchAbout
+        Layout.fillWidth: true
+        spacing: 12
+
+        Repeater {
+            model: [
+                { value: root.compact(root.filesOpened), label: qsTr("files opened") },
+                { value: String(root.daysWithLoaf), label: qsTr("days with Loaf") },
+                { value: String(root.devicesPaired), label: qsTr("devices paired") }
+            ]
+            delegate: Rectangle {
+                id: stat
+                required property var modelData
+                required property int index
+                readonly property bool middle: index === 1
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: 100
+                radius: middle ? theme.pillRadius(width, height) : theme.scaledRadius(28)
+                color: middle ? theme.secondaryContainer : theme.surfaceContainer
+
+                Column {
+                    anchors.left: stat.middle ? undefined : parent.left
+                    anchors.leftMargin: 24
+                    anchors.horizontalCenter: stat.middle ? parent.horizontalCenter : undefined
+                    anchors.verticalCenter: parent.verticalCenter
+                    Text {
+                        anchors.horizontalCenter: stat.middle ? parent.horizontalCenter : undefined
+                        text: stat.modelData.value
+                        color: stat.middle ? theme.secondaryContainerFg : theme.textMain
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fs(34)
+                        font.bold: true
+                    }
+                    Text {
+                        anchors.horizontalCenter: stat.middle ? parent.horizontalCenter : undefined
+                        text: stat.modelData.label
+                        color: stat.middle ? theme.secondaryContainerFg : theme.textMuted
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fs(13)
+                    }
+                }
+            }
+        }
+    }
+
+    GridLayout {
+        visible: root.matchAbout || root.matchContributors
+        Layout.fillWidth: true
+        columns: root.isCompact ? 1 : 2
+        columnSpacing: 12
+        rowSpacing: 12
+
+        ColumnLayout {
+            visible: root.matchAbout
+            Layout.fillWidth: true
+            spacing: 2
+
+            Repeater {
+                id: links
+                model: [
+                    { title: "GitHub", icon: "github-logo", url: root.repoUrl },
+                    { title: qsTr("Website"), icon: "globe", url: root.siteUrl },
+                    { title: "Discord", icon: "discord-logo", url: root.discordUrl },
+                    { title: qsTr("Report a bug"), icon: "bug", url: root.repoUrl + "/issues/new?template=bug_report.md" },
+                    { title: qsTr("Translate"), icon: "translate", url: "https://hosted.weblate.org/projects/loaf-fm/" },
+                    { title: qsTr("Licenses"), icon: "gavel", url: root.repoUrl + "/blob/main/THIRD-PARTY-LICENSES.md" }
+                ]
+                delegate: LoafJoinedRect {
+                    id: link
+                    required property var modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 52
+                    readonly property real big: theme.scaledRadius(24)
+                    readonly property real small: theme.scaledRadius(8)
+                    radius: small
+                    color: linkMouse.containsMouse ? theme.surfaceContainerHigh : theme.surfaceContainer
+                    Component.onCompleted: {
+                        if (!("topLeftRadius" in link))
+                            return;
+                        link["topLeftRadius"] = Qt.binding(function() { return link.index === 0 ? link.big : link.small; });
+                        link["topRightRadius"] = Qt.binding(function() { return link.index === 0 ? link.big : link.small; });
+                        link["bottomLeftRadius"] = Qt.binding(function() { return link.index === links.count - 1 ? link.big : link.small; });
+                        link["bottomRightRadius"] = Qt.binding(function() { return link.index === links.count - 1 ? link.big : link.small; });
+                    }
+                    Accessible.role: Accessible.Link
+                    Accessible.name: modelData.title
+                    activeFocusOnTab: true
+                    Keys.onReturnPressed: Qt.openUrlExternally(modelData.url)
+                    border.width: nativeBridge.keyboardNav && activeFocus ? 2 : 0
+                    border.color: theme.secondary
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 22
+                        anchors.rightMargin: 22
+                        spacing: 16
+                        LoafIcon { name: link.modelData.icon; size: 18; color: theme.textMain }
                         Text {
-                            id: verTxt
-                            anchors.centerIn: parent
-                            text: root.versionText
-                            color: theme.secondaryContainerFg
-                            font.pixelSize: theme.fs(11)
-                            font.bold: true
+                            Layout.fillWidth: true
+                            text: link.modelData.title
+                            color: theme.textMain
+                            font.family: theme.fontFamily
+                            font.pixelSize: theme.fs(13)
+                        }
+                        LoafIcon { name: "arrow-up-right"; size: 16; color: theme.textMain }
+                    }
+                    MouseArea {
+                        id: linkMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Qt.openUrlExternally(link.modelData.url)
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            visible: root.matchContributors
+            Layout.fillWidth: root.isCompact
+            Layout.preferredWidth: 300
+            Layout.fillHeight: true
+            implicitHeight: baked.implicitHeight + 44
+            radius: theme.scaledRadius(28)
+            color: theme.secondaryContainer
+
+            ColumnLayout {
+                id: baked
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 22
+                spacing: 14
+
+                Text {
+                    text: qsTr("Baked by")
+                    color: theme.secondaryContainerFg
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fs(14)
+                    font.bold: true
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Repeater {
+                        model: root.contributors.slice(0, 10)
+
+                        delegate: Item {
+                            id: face
+                            required property var modelData
+                            required property int index
+                            readonly property int shape: [MaterialShape.Cookie9Sided, MaterialShape.Clover4Leaf,
+                                MaterialShape.Sunny, MaterialShape.Pentagon, MaterialShape.Cookie6Sided,
+                                MaterialShape.Flower, MaterialShape.Circle, MaterialShape.Cookie4Sided,
+                                MaterialShape.SoftBurst, MaterialShape.Clover8Leaf][index % 10]
+                            width: 46
+                            height: 46
+                            z: chipMouse.containsMouse ? 1 : 0
+
+                            MaterialShape {
+                                anchors.fill: parent
+                                shape: face.shape
+                                color: [theme.primary, theme.tertiaryContainer, theme.primaryContainer][face.index % 3]
+                                animationDuration: 0
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: face.modelData.login ? face.modelData.login.charAt(0).toUpperCase() : "?"
+                                    color: face.index % 3 === 0 ? theme.primaryFg : theme.textMain
+                                    font.pixelSize: theme.fs(13)
+                                    font.bold: true
+                                }
+                            }
+                            Item {
+                                id: avatarMask
+                                anchors.fill: parent
+                                visible: false
+                                layer.enabled: true
+                                MaterialShape {
+                                    anchors.fill: parent
+                                    shape: face.shape
+                                    color: "white"
+                                    animationDuration: 0
+                                }
+                            }
+                            Image {
+                                anchors.fill: parent
+                                visible: status === Image.Ready
+                                source: face.modelData.avatar ? face.modelData.avatar + (face.modelData.avatar.indexOf("?") >= 0 ? "&" : "?") + "s=80" : ""
+                                asynchronous: true
+                                sourceSize.width: 80
+                                sourceSize.height: 80
+                                fillMode: Image.PreserveAspectCrop
+                                layer.enabled: status === Image.Ready
+                                layer.effect: OpacityMask { maskSource: avatarMask }
+                            }
+                            MouseArea {
+                                id: chipMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onEntered: tooltip.show(chipMouse, "@" + face.modelData.login)
+                                onExited: tooltip.hide(chipMouse)
+                                onClicked: Qt.openUrlExternally(root.repoUrl + "/graphs/contributors")
+                            }
                         }
                     }
                 }
-            }
-
-            // Repository description (mirrors the GitHub repo blurb).
-            Text {
-                Layout.fillWidth: true
-                Layout.alignment: Qt.AlignHCenter
-                horizontalAlignment: Text.AlignHCenter
-                text: root.repoDescription
-                color: theme.textMuted
-                font.pixelSize: theme.fs(13)
-                lineHeight: 1.2
-                wrapMode: Text.Wrap
-                maximumLineCount: 4
-                elide: Text.ElideRight
-            }
-
-            // Actions: one connected, expressive button row.
-            LoafButtonGroup {
-                Layout.preferredWidth: Math.min(implicitWidth, parent.width)
-                Layout.alignment: Qt.AlignHCenter
-                Layout.preferredHeight: implicitHeight
-                buttons: [
-                    { text: qsTr("Repository"), icon: "github-logo", variant: "filled" },
-                    { text: qsTr("Website"), icon: "globe", variant: "filled" },
-                    { text: qsTr("Discord"), icon: "discord-logo", variant: "filled" },
-                    { text: qsTr("Report an issue"), icon: "bug", variant: "tonal" }
-                ]
-                onClicked: function(index) {
-                    Qt.openUrlExternally([
-                        root.repoUrl,
-                        root.siteUrl,
-                        root.discordUrl,
-                        root.repoUrl + "/issues/new?template=bug_report.md"
-                    ][index]);
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Contributors, thank you.")
+                    color: theme.secondaryContainerFg
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fs(13)
+                    wrapMode: Text.Wrap
                 }
-            }
-
-            LoafButton {
-                Layout.alignment: Qt.AlignHCenter
-                text: qsTr("What's new")
-                icon: "sparkle"
-                variant: "text"
-                onClicked: window.openLazy(updateNotesLoader, "showCurrent", [])
             }
         }
     }
@@ -368,7 +579,7 @@ ColumnLayout {
         title: qsTr("Updates")
         subtitle: root.updateUnsupported
             ? qsTr("Updated outside Loaf")
-            : qsTr("Loaf checks GitHub and lets you review release notes before updating")
+            : (root.updateStatus.message || qsTr("Loaf checks GitHub and lets you review release notes before updating"))
         icon: "arrow-clockwise"
 
         // Shown instead of the controls when another tool owns this install.
@@ -393,29 +604,8 @@ ColumnLayout {
             }
         }
 
-        ColumnLayout {
+        SettingRow {
             visible: !root.updateUnsupported
-            Layout.fillWidth: true
-            spacing: 0
-
-        SettingRow {
-            icon: "download-simple"
-            title: root.versionText
-            subtitle: root.updateStatus.message || qsTr("Not checked yet")
-
-            LoafButton {
-                visible: root.updateStatus.state !== "ready"
-                enabled: !root.updateBusy && root.updateStatus.state !== "managed"
-                variant: root.updateStatus.state === "available" ? "filled" : "tonal"
-                icon: root.updateStatus.state === "available" ? "download-simple" : "arrow-clockwise"
-                text: root.updateStatus.state === "available" ? qsTr("Install update") : (root.updateBusy ? qsTr("Checking…") : qsTr("Check for updates"))
-                onClicked: root.checkForUpdates(root.updateStatus.state === "available")
-            }
-        }
-
-        SettingDivider { }
-
-        SettingRow {
             icon: "arrow-circle-down"
             title: qsTr("Download updates automatically")
             subtitle: qsTr("Download new builds in the background without asking")
@@ -426,9 +616,8 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { }
-
         SettingRow {
+            visible: !root.updateUnsupported
             icon: "git-branch"
             title: qsTr("Follow nightly builds")
             subtitle: qsTr("Use the rolling nightly instead of tagged releases")
@@ -440,7 +629,6 @@ ColumnLayout {
                     root.checkForUpdates(false);
                 }
             }
-        }
         }
     }
 
@@ -485,116 +673,6 @@ ColumnLayout {
                         root.cacheSize = core.clear_cache();
                         root.cacheJustCleared = true;
                         clearedReset.restart();
-                    }
-                }
-            }
-        }
-    }
-
-    SettingCard {
-        visible: root.matchContributors
-        title: qsTr("Contributors")
-        subtitle: qsTr("Everyone who has landed code in the repository, pulled live from GitHub")
-        icon: "users"
-
-        Flow {
-            Layout.fillWidth: true
-            spacing: 10
-
-            Repeater {
-                model: root.contributors
-
-                delegate: Rectangle {
-                    required property var modelData
-
-                    readonly property bool hovered: chipMouse.containsMouse
-                    readonly property string displayName: (modelData.name && modelData.name.length > 0)
-                        ? modelData.name : modelData.login
-
-                    width: chipRow.implicitWidth + 24
-                    height: 46
-                    radius: theme.radiusM
-                    color: hovered ? theme.primaryContainer : theme.surfaceContainerHigh
-                    border.width: 1
-                    border.color: hovered ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
-                    scale: chipMouse.pressed ? 0.97 : (hovered ? 1.03 : 1.0)
-
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                    Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-
-                    Accessible.role: Accessible.Link
-                    Accessible.name: displayName
-
-                    Row {
-                        id: chipRow
-                        anchors.left: parent.left
-                        anchors.leftMargin: 10
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 9
-
-                        Item {
-                            width: 28
-                            height: 28
-
-                            // Letter avatar: always available, even offline.
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: theme.pillRadius(width, height)
-                                color: theme.surfaceContainerHighest
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: modelData.login ? modelData.login.charAt(0).toUpperCase() : "?"
-                                    color: theme.textMuted
-                                    font.pixelSize: theme.fs(11)
-                                    font.bold: true
-                                }
-                            }
-
-                            // Circular GitHub avatar: an async image masked to a
-                            // circle (a Canvas per chip stalled the first open).
-                            Item {
-                                id: avatarMask
-                                anchors.fill: parent
-                                visible: false
-                                layer.enabled: true
-                                Rectangle { anchors.fill: parent; radius: width / 2 }
-                            }
-                            Image {
-                                anchors.fill: parent
-                                visible: status === Image.Ready
-                                source: modelData.avatar ? modelData.avatar + (modelData.avatar.indexOf("?") >= 0 ? "&" : "?") + "s=56" : ""
-                                asynchronous: true
-                                cache: true
-                                smooth: true
-                                fillMode: Image.PreserveAspectCrop
-                                sourceSize.width: 56
-                                sourceSize.height: 56
-                                layer.enabled: status === Image.Ready
-                                layer.effect: OpacityMask { maskSource: avatarMask }
-                            }
-                        }
-
-                        Text {
-                            text: displayName
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: hovered ? theme.primaryContainerFg : theme.textMain
-                            font.pixelSize: theme.fs(12)
-                            font.bold: hovered
-
-                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                        }
-                    }
-
-                    MouseArea {
-                        id: chipMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onEntered: tooltip.show(chipMouse, "@" + modelData.login)
-                        onExited: tooltip.hide(chipMouse)
-                        onClicked: Qt.openUrlExternally(root.repoUrl + "/graphs/contributors")
                     }
                 }
             }

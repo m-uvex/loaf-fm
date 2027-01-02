@@ -4,11 +4,16 @@ import app.loaf
 
 // Everything the sidebar lists, in the order it lists it. Used inline in
 // Settings and in the sidebar's Customize dialog.
-ColumnLayout {
+LoafSegmentColumn {
     id: editor
 
     Layout.fillWidth: true
-    spacing: 0
+    // Each row is its own tile, flush with the group it sits in.
+    readonly property bool bare: true
+    verticalPadding: 12
+    horizontalPadding: 16
+    Layout.leftMargin: -parent.x
+    Layout.rightMargin: -parent.x
 
     // Something else is about to take over the window.
     signal leaving()
@@ -219,7 +224,6 @@ ColumnLayout {
         onToggled: function(key, shown, group) { editor.setShown(key, shown, group); }
     }
 
-    SettingDivider { Layout.topMargin: 12 }
 
     SettingRow {
         title: qsTr("Hide Trash when empty")

@@ -144,11 +144,13 @@ ColumnLayout {
         icon: "palette"
 
         PaletteFiles {
+            Layout.leftMargin: -parent.x
+            Layout.rightMargin: -parent.x
             selectedName: root.selectedPaletteName
             builtinNames: root.builtinPaletteNames
         }
 
-        SettingDivider { visible: root.matchPalette && (wallpaperSourceRow.visible || customAccentRow.visible) }
+        SettingDivider { visible: customAccentRow.visible }
 
         SettingRow {
             id: customAccentRow
@@ -196,28 +198,6 @@ ColumnLayout {
             }
         }
 
-        SettingRow {
-            id: wallpaperSourceRow
-            visible: root.matchPalette && theme.accentName === "wallpaper"
-                && theme.availableWallpaperPaletteSources.length > 0
-            icon: "image"
-            title: qsTr("Wallpaper theme source")
-            subtitle: qsTr("Where the wallpaper colors are read from")
-
-            LoafSelect {
-                Layout.preferredWidth: (typeof settingsView !== "undefined" && settingsView.isCompact)
-                    ? 180
-                    : 260
-                accessibleName: qsTr("Wallpaper theme source")
-                options: [
-                    { value: "auto", label: qsTr("Automatic") }
-                ].concat(theme.availableWallpaperPaletteSources.map(function (s) {
-                    return { value: s.id, label: s.label };
-                }))
-                value: theme.wallpaperPaletteSource
-                onSelected: function (v) { theme.wallpaperPaletteSource = v; }
-            }
-        }
     }
 
     // Surfaces: window translucency and outlines
@@ -365,6 +345,7 @@ ColumnLayout {
                 segmentWidth: (typeof settingsView !== "undefined" ? settingsView.segmentWidth : 92)
                 options: [
                     { value: "phosphor", label: qsTr("Phosphor"), icon: "sparkle" },
+                    { value: "material", label: qsTr("Material"), icon: "shapes" },
                     { value: "system", label: qsTr("System"), icon: "desktop" },
                     { value: "adwaita", label: qsTr("Adwaita"), icon: "app-window" },
                     { value: "custom", label: qsTr("Custom"), icon: "palette" }
@@ -460,8 +441,8 @@ ColumnLayout {
                 Repeater {
                     model: [
                         { value: "primary", label: qsTr("Primary"), color: theme.primary },
-                        { value: "secondary", label: qsTr("Secondary"), color: theme.secondaryContainerFg },
-                        { value: "tertiary", label: qsTr("Tertiary"), color: theme.tertiaryContainer },
+                        { value: "secondary", label: qsTr("Secondary"), color: theme.secondary },
+                        { value: "tertiary", label: qsTr("Tertiary"), color: theme.tertiary },
                         { value: "danger", label: qsTr("Error"), color: theme.danger },
                         { value: "textMain", label: qsTr("On Surface"), color: theme.textMain },
                         { value: "textMuted", label: qsTr("On Surface Variant"), color: theme.textMuted }
@@ -477,8 +458,8 @@ ColumnLayout {
                         border.color: theme.iconColor === modelData.value ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
                         scale: swatchDotMouse.pressed ? 0.9 : (swatchDotMouse.containsMouse ? 1.12 : 1.0)
 
-                        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                        Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                        Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                        Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
                         LoafIcon {
                             anchors.centerIn: parent
@@ -510,7 +491,7 @@ ColumnLayout {
                     border.width: isCustom ? 2 : 1
                     border.color: isCustom ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
                     scale: customIconMouse.pressed ? 0.9 : (customIconMouse.containsMouse ? 1.12 : 1.0)
-                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                     LoafIcon {
                         anchors.centerIn: parent
@@ -594,7 +575,7 @@ ColumnLayout {
                             readonly property bool customThemeIcon: !!spec && spec.kind === "theme" && !useThumb
 
                             LoafIcon {
-                                visible: parent.useThumb || (!parent.customThemeIcon && (theme.iconSource === "phosphor" || parent.customGlyph))
+                                visible: parent.useThumb || (!parent.customThemeIcon && (theme.glyphIcons || parent.customGlyph))
                                 anchors.centerIn: parent
                                 name: parent.useThumb ? "image" : (parent.customGlyph ? parent.spec.name : modelData.icon)
                                 keepGlyph: parent.customGlyph
@@ -604,12 +585,12 @@ ColumnLayout {
                                     : (parent.useThumb ? theme.primary : theme.textMain)
                             }
                             Image {
-                                visible: !parent.useThumb && !parent.customGlyph && (theme.iconSource !== "phosphor" || parent.customThemeIcon)
+                                visible: !parent.useThumb && !parent.customGlyph && (!theme.glyphIcons || parent.customThemeIcon)
                                 anchors.centerIn: parent
                                 width: 22
                                 height: 22
                                 source: parent.customThemeIcon ? window.systemIcon(parent.spec.name)
-                                    : theme.iconSource !== "phosphor" ? window.systemIcon(modelData.systemIcon) : ""
+                                    : !theme.glyphIcons ? window.systemIcon(modelData.systemIcon) : ""
                                 sourceSize.width: 44
                                 sourceSize.height: 44
                                 fillMode: Image.PreserveAspectFit
@@ -714,7 +695,6 @@ ColumnLayout {
             }
         }
 
-        SettingDivider { Layout.topMargin: 12 }
 
         SettingRow {
             title: qsTr("Menu order")

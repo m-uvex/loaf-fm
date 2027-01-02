@@ -126,9 +126,9 @@ FocusScope {
             height: 34
             radius: root.fromRow < 0 ? 17 : 11
             color: root.fromRow < 0 ? theme.secondaryContainer : theme.primary
-            Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-            Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+            Behavior on width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+            Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
             Text {
                 id: cellName
                 anchors.centerIn: parent
@@ -177,8 +177,8 @@ FocusScope {
                     anchors.bottomMargin: root.gap + 1
                     radius: letter.on ? root.corner : height / 2
                     color: letter.on ? theme.primary : (letter.c < root.sheet.columns ? theme.secondaryContainer : theme.surfaceContainer)
-                    Behavior on radius { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                 }
                 Text {
                     anchors.centerIn: parent
@@ -219,7 +219,7 @@ FocusScope {
                     anchors.bottomMargin: root.gap
                     radius: number.on ? root.corner : height / 2
                     color: number.on ? theme.primary : (number.r < root.sheet.rows.length ? theme.secondaryContainer : theme.surfaceContainer)
-                    Behavior on radius { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                 }
                 Text {
                     anchors.centerIn: parent
@@ -331,10 +331,10 @@ FocusScope {
             y: Math.max(0, root.topRow) * root.rowHeight - 1
             width: root.edges[Math.max(0, root.rightColumn) + 1] - root.edges[Math.max(0, root.leftColumn)] - root.gap + 2
             height: (root.bottomRow - root.topRow + 1) * root.rowHeight - root.gap + 2
-            Behavior on x { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-            Behavior on y { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-            Behavior on width { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-            Behavior on height { enabled: theme.animate; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            Behavior on x { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+            Behavior on y { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+            Behavior on width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+            Behavior on height { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
             radius: root.corner + 1
             color: root.topRow === root.bottomRow && root.leftColumn === root.rightColumn ? "transparent" : Qt.rgba(theme.primary.r, theme.primary.g, theme.primary.b, 0.16)
             border.width: 2
@@ -378,9 +378,9 @@ FocusScope {
                 width: Math.min(240, sheetName.implicitWidth + 40)
                 height: names.height
                 radius: on ? 10 : height / 2
-                color: on ? theme.primary : (pillMouse.containsMouse ? Qt.lighter(theme.secondaryContainer, 1.12) : theme.secondaryContainer)
-                Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                color: on ? theme.primary : (pillMouse.containsMouse ? theme.hoverOn(theme.secondaryContainer, theme.secondaryContainerFg) : theme.secondaryContainer)
+                Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                 Accessible.role: Accessible.PageTab
                 Accessible.name: sheetName.text
                 Text {

@@ -49,8 +49,8 @@ Rectangle {
     scale: 0.85
     transformOrigin: Item.Center
 
-    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+    Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+    Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
     Timer {
         id: closeTimer
@@ -63,10 +63,8 @@ Rectangle {
 
     width: Math.min(row.implicitWidth + 32, parent ? parent.width - 40 : 600)
     height: 46
-    radius: theme.pillRadius(width, height)
-    color: kind === "error" ? theme.dangerContainer : theme.surfaceContainerHighest
-    border.color: theme.outlineAlpha(theme.outlineVariant)
-    border.width: 1
+    radius: theme.scaledRadius(12)
+    color: kind === "error" ? theme.dangerContainer : theme.inverseSurface
     Accessible.role: Accessible.AlertMessage
     Accessible.name: theme.resolveRustMessage(toast.message)
 
@@ -81,11 +79,11 @@ Rectangle {
         LoafIcon {
             name: toast.kind === "error" ? "warning" : (toast.kind === "undo" ? "check-circle" : "info")
             size: 18
-            color: toast.kind === "error" ? theme.danger : theme.primary
+            color: toast.kind === "error" ? theme.danger : theme.inverseSurfaceFg
         }
         Text {
             text: theme.resolveRustMessage(toast.message)
-            color: toast.kind === "error" ? theme.danger : theme.textMain
+            color: toast.kind === "error" ? theme.danger : theme.inverseSurfaceFg
             font.pixelSize: theme.fs(12)
             elide: Text.ElideRight
             Layout.maximumWidth: 520
@@ -93,7 +91,7 @@ Rectangle {
         LoafButton {
             visible: toast.kind === "undo" && core.can_undo
             text: qsTr("Undo")
-            variant: "tonal"
+            tint: toast.kind === "error" ? theme.danger : theme.inverseSurfaceFg
             onClicked: {
                 core.undo();
                 toast.dismiss();
@@ -101,7 +99,7 @@ Rectangle {
         }
         LoafButton {
             icon: "x"
-            variant: "text"
+            tint: toast.kind === "error" ? theme.danger : theme.inverseSurfaceFg
             accessibleName: qsTr("Dismiss")
             onClicked: toast.dismiss()
         }

@@ -74,8 +74,8 @@ LoafPopup {
     enter: Transition {
         enabled: theme.animate
         ParallelAnimation {
-            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
-            NumberAnimation { property: "scale"; from: 0.08; to: 1.0; duration: 420; easing.type: Easing.OutBack; easing.overshoot: 1.8 }
+            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
+            NumberAnimation { property: "scale"; from: 0.08; to: 1.0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
         }
     }
 
@@ -83,8 +83,8 @@ LoafPopup {
         id: openAnim
         property real toX: 0
         property real toY: 0
-        SpringAnimation { target: quickLook; property: "x"; to: openAnim.toX; spring: 4.0; damping: 0.23; mass: 1.0; epsilon: 0.5 }
-        SpringAnimation { target: quickLook; property: "y"; to: openAnim.toY; spring: 4.0; damping: 0.23; mass: 1.0; epsilon: 0.5 }
+        NumberAnimation { target: quickLook; property: "x"; to: openAnim.toX; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+        NumberAnimation { target: quickLook; property: "y"; to: openAnim.toY; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
         onFinished: {
             quickLook.suppressReposition = false;
             quickLook.moveTo(openAnim.toX, openAnim.toY);
@@ -94,8 +94,8 @@ LoafPopup {
     exit: Transition {
         enabled: theme.animate
         ParallelAnimation {
-            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 160; easing.type: Easing.InCubic }
-            NumberAnimation { property: "scale"; from: 1.0; to: 0.20; duration: 160; easing.type: Easing.InCubic }
+            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
+            NumberAnimation { property: "scale"; from: 1.0; to: 0.20; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
         }
     }
 
@@ -1573,7 +1573,7 @@ LoafPopup {
                             visible: quickLook.isAudio
                             anchors.fill: parent
                             scale: mediaPress.pressed ? 0.96 : (mediaPress.containsMouse ? 1.02 : 1.0)
-                            Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                            Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                             MaterialShape {
                                 id: audioShape
@@ -2034,11 +2034,11 @@ LoafPopup {
 
                                 Behavior on Layout.preferredWidth {
                                     enabled: theme.animate
-                                    NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic }
+                                    NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
                                 }
                                 Behavior on opacity {
                                     enabled: theme.animate
-                                    NumberAnimation { duration: theme.durationFast }
+                                    NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
                                 }
 
                                 Rectangle {
@@ -2377,8 +2377,8 @@ LoafPopup {
                 ParallelAnimation {
                     id: levelIn
                     property int way: 1
-                    NumberAnimation { target: levelShift; property: "x"; from: 60 * levelIn.way; to: 0; duration: 360; easing.type: Easing.OutQuint }
-                    NumberAnimation { target: folderGrid; property: "opacity"; from: 0; to: 1; duration: 200 }
+                    NumberAnimation { target: levelShift; property: "x"; from: 60 * levelIn.way; to: 0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+                    NumberAnimation { target: folderGrid; property: "opacity"; from: 0; to: 1; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
                 }
                 boundsBehavior: Flickable.StopAtBounds
 
@@ -2393,7 +2393,7 @@ LoafPopup {
                     property bool hovered: folderMouse.containsMouse
 
                     scale: folderMouse.pressed ? 0.94 : (folderMouse.containsMouse ? 1.03 : 1.0)
-                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                     Rectangle {
                         anchors.fill: parent
@@ -2402,7 +2402,7 @@ LoafPopup {
                         color: folderMouse.containsMouse ? theme.hoverOverlay : "transparent"
                         visible: folderMouse.containsMouse
 
-                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
 
                     Column {

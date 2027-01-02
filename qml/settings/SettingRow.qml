@@ -20,8 +20,8 @@ RowLayout {
 
     Layout.fillWidth: true
     Layout.minimumWidth: 0
-    Layout.topMargin: root.isCompact ? 9 : 12
-    Layout.bottomMargin: root.isCompact ? 9 : 12
+    // One row height, with or without a subtitle or a control.
+    Layout.minimumHeight: 40
     spacing: 18
 
     RowLayout {
@@ -40,8 +40,7 @@ RowLayout {
                 text: root.title
                 color: theme.textMain
                 font.pixelSize: theme.fs(13)
-                font.bold: true
-                font.weight: theme.fw(true)
+                font.weight: Font.Medium
                 font.family: theme.fontFamily
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true

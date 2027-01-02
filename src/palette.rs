@@ -1012,7 +1012,7 @@ pub fn save_to_path(path: &Path, draft: &Draft) -> Result<String, String> {
 }
 
 mod generate;
-pub use generate::{generate_json, Seed};
+pub use generate::{generate_json, restyle_json, Seed};
 
 #[cfg(test)]
 mod tests;

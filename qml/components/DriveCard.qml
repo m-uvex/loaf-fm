@@ -54,7 +54,7 @@ LoafListRow {
         Layout.fillWidth: true
         Layout.alignment: Qt.AlignVCenter
         value: root.usage
-        thickness: 6
+        thickness: 4
         barColor: root.almostFull ? theme.danger : theme.primary
     }
 

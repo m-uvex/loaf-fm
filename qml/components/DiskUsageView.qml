@@ -145,8 +145,9 @@ Rectangle {
         property: "opacity"
         from: 0.25
         to: 1.0
-        duration: 170
-        easing.type: Easing.OutCubic
+        duration: theme.motionEffects
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: theme.curveEffects
     }
 
     Connections {
@@ -225,33 +226,10 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 6
 
-            Rectangle {
+            UsageBar {
                 id: progressTrack
                 Layout.fillWidth: true
-                implicitHeight: 6
-                radius: 3
-                color: theme.track
-                clip: true
-
-                Rectangle {
-                    id: progressPulse
-                    width: Math.max(48, progressTrack.width * 0.32)
-                    height: parent.height
-                    radius: 3
-                    color: theme.primary
-                    x: 0
-
-                    SequentialAnimation on x {
-                        running: root.scanning && theme.animate && progressTrack.width > 0
-                        loops: Animation.Infinite
-                        NumberAnimation {
-                            from: -progressPulse.width
-                            to: progressTrack.width
-                            duration: 1100
-                            easing.type: Easing.InOutQuad
-                        }
-                    }
-                }
+                indeterminate: root.scanning
             }
 
             Text {
@@ -347,7 +325,7 @@ Rectangle {
                         implicitHeight: 24
                         radius: 12
                         clip: true
-                        color: isCurrent ? theme.primaryContainer : (crumbMouse.containsMouse ? theme.hoverOverlay : theme.surfaceContainerHighest)
+                        color: isCurrent ? theme.secondaryContainer : (crumbMouse.containsMouse ? theme.hoverOverlay : theme.surfaceContainerHighest)
 
                         Text {
                             id: crumbLabel
@@ -355,7 +333,7 @@ Rectangle {
                             width: Math.max(0, parent.width - 14)
                             horizontalAlignment: Text.AlignHCenter
                             text: modelData.name || "/"
-                            color: parent.isCurrent ? theme.primaryContainerFg : theme.textMain
+                            color: parent.isCurrent ? theme.secondaryContainerFg : theme.textMain
                             font.pixelSize: theme.fs(11)
                             font.bold: parent.isCurrent
                             elide: Text.ElideMiddle
@@ -435,8 +413,9 @@ Rectangle {
                             id: highlightMotion
                             target: chartCanvas
                             property: "highlight"
-                            duration: theme.durationFast
-                            easing.type: Easing.OutCubic
+                            duration: theme.motionSpatial
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: theme.curveSize
                         }
 
                         function segmentIndexAt(mx, my) {
@@ -636,13 +615,13 @@ Rectangle {
                         objectName: "diskUsageRow_" + index
                         width: entriesList.width - 8
                         height: 32
-                        radius: theme.radiusS
+                        radius: theme.radiusM
                         color: isCurrent
-                            ? theme.primaryContainer
+                            ? theme.secondaryContainer
                             : (rowMouse.containsMouse ? theme.hoverOverlay : "transparent")
                         Behavior on color {
                             enabled: theme.animate
-                            ColorAnimation { duration: theme.durationFast }
+                            ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
                         }
 
                         Accessible.role: Accessible.ListItem
@@ -658,14 +637,14 @@ Rectangle {
                                 name: modelData.is_dir ? "folder" : "file"
                                 size: 15
                                 color: isCurrent
-                                    ? theme.primaryContainerFg
+                                    ? theme.secondaryContainerFg
                                     : (modelData.is_dir ? theme.primary : theme.textMuted)
                             }
 
                             Text {
                                 Layout.fillWidth: true
                                 text: modelData.name || ""
-                                color: isCurrent ? theme.primaryContainerFg : theme.textMain
+                                color: isCurrent ? theme.secondaryContainerFg : theme.textMain
                                 font.pixelSize: theme.fs(12)
                                 font.bold: modelData.is_dir
                                 elide: Text.ElideMiddle
@@ -673,7 +652,7 @@ Rectangle {
 
                             Text {
                                 text: modelData.allocated_str || "0 B"
-                                color: isCurrent ? theme.primaryContainerFg : theme.textMain
+                                color: isCurrent ? theme.secondaryContainerFg : theme.textMain
                                 font.pixelSize: theme.fs(11)
                                 font.bold: true
                             }
@@ -684,7 +663,7 @@ Rectangle {
                                 text: modelData.allocated_bytes > 0
                                     ? (modelData.share_percent < 0.1 ? "<0.1%" : modelData.share_percent.toFixed(1) + "%")
                                     : "0%"
-                                color: isCurrent ? theme.primaryContainerFg : theme.textMuted
+                                color: isCurrent ? theme.secondaryContainerFg : theme.textMuted
                                 font.pixelSize: theme.fs(11)
                             }
                         }

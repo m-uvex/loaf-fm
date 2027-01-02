@@ -57,9 +57,9 @@ Item {
         SequentialAnimation {
             PauseAnimation { duration: segPopAnim.delayMs }
             ParallelAnimation {
-                NumberAnimation { target: segTranslate; property: "y"; from: -10; to: 0; duration: 200; easing.type: Easing.OutCubic }
-                NumberAnimation { target: root; property: "scale"; from: 0.90; to: 1.0; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
-                NumberAnimation { target: root; property: "opacity"; from: 0.0; to: 1.0; duration: 160; easing.type: Easing.OutCubic }
+                NumberAnimation { target: segTranslate; property: "y"; from: -10; to: 0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+                NumberAnimation { target: root; property: "scale"; from: 0.90; to: 1.0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+                NumberAnimation { target: root; property: "opacity"; from: 0.0; to: 1.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
             }
         }
     }
@@ -111,9 +111,11 @@ Item {
         }
     }
 
-    activeFocusOnTab: true
-    Keys.onLeftPressed: function(event) { moveSelection(-1); event.accepted = true; }
-    Keys.onRightPressed: function(event) { moveSelection(1); event.accepted = true; }
+    // One Tab stop for the group; the arrow keys move the choice.
+    activeFocusOnTab: enabled
+    readonly property int forward: LayoutMirroring.enabled || Qt.application.layoutDirection === Qt.RightToLeft ? -1 : 1
+    Keys.onLeftPressed: function(event) { moveSelection(-forward); event.accepted = true; }
+    Keys.onRightPressed: function(event) { moveSelection(forward); event.accepted = true; }
     Keys.onSpacePressed: function(event) {
         var opts = root.options || [];
         if (root.currentIndex >= 0 && root.currentIndex < opts.length && !opts[root.currentIndex].disabled)
@@ -172,7 +174,7 @@ Item {
                         id: segItem
                         // Animate a dimensionless factor so parent resize follows immediately without overflow lag.
                         property real widthFactor: track.segFactor(index)
-                        Behavior on widthFactor { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                        Behavior on widthFactor { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                         width: Math.max(0, track.baseWidth * widthFactor)
                         height: track.height
                         clip: true
@@ -199,18 +201,18 @@ Item {
                         TextMetrics { id: fullMetrics; text: segItem.fullText; font.pixelSize: theme.fs(12); font.weight: Font.DemiBold; font.family: theme.fontFamily }
                         TextMetrics { id: shortMetrics; text: segItem.shortText; font.pixelSize: theme.fs(12); font.weight: Font.DemiBold; font.family: theme.fontFamily }
 
-                        opacity: isDisabled ? 0.4 : 1.0
+                        opacity: isDisabled ? 0.38 : 1.0
 
                         SideRoundedRect {
                             anchors.fill: parent
                             color: segItem.isCurrent ? theme.primary
-                                : (segMouse.containsMouse ? Qt.lighter(theme.surfaceContainerHighest, 1.12) : theme.surfaceContainerHighest)
+                                : (segMouse.containsMouse ? theme.hoverOn(theme.surfaceContainerHighest, theme.textMain) : theme.surfaceContainerHighest)
                             leftRadius: segItem.first ? segItem.outer : segItem.inner
                             rightRadius: segItem.last ? segItem.outer : segItem.inner
 
-                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                            Behavior on leftRadius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                            Behavior on rightRadius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                            Behavior on leftRadius { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+                            Behavior on rightRadius { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                         }
 
                         Row {
@@ -224,7 +226,7 @@ Item {
                                 name: segItem.hasIcon ? modelData.icon : ""
                                 size: root.effectiveIconOnly ? 16 : 14
                                 color: segItem.fg
-                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: 140 } }
+                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                             }
 
                             Text {
@@ -237,8 +239,17 @@ Item {
                                 font.pixelSize: theme.fs(12)
                                 font.weight: segItem.isCurrent ? Font.DemiBold : Font.Medium
                                 font.family: theme.fontFamily
-                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: 140 } }
+                                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                             }
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: segItem.isCurrent ? theme.pillRadius(width, height) : theme.scaledRadius(8)
+                            color: "transparent"
+                            border.width: 2
+                            border.color: segItem.isCurrent ? theme.primaryFg : theme.primary
+                            visible: nativeBridge.keyboardNav && root.activeFocus && segItem.isCurrent
                         }
 
                         Accessible.role: Accessible.RadioButton

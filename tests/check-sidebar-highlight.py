@@ -142,7 +142,7 @@ Timer { interval: 200; running: true; onTriggered: {
         var baseContentY = placeList.contentY;
         placeList.contentY = baseContentY - 20;
         sidebar.updateHighlight();
-        check(highlight.targetY > 0 && Math.abs(highlight.targetHeight - 24) < 1.0,
+        check(highlight.targetY > 0 && Math.abs(highlight.targetHeight - (sidebar.itemHeight - 20)) < 1.0,
             "Partial bottom highlight height mismatch: " + highlight.targetHeight);
         placeList.contentY = baseContentY - 100;
         sidebar.updateHighlight();

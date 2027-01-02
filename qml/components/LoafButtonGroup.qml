@@ -16,7 +16,7 @@ Item {
     signal clicked(int index)
 
     readonly property real gap: 2
-    readonly property real innerRadius: 8
+    readonly property real innerRadius: theme.scaledRadius(10)
     readonly property real pressedInnerRadius: 4
     readonly property real pressGrow: 0.15
     property int pressedIndex: -1
@@ -94,7 +94,7 @@ Item {
 
                 Behavior on width {
                     enabled: theme.animate && root.settled
-                    SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping; epsilon: 0.25 }
+                    NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
                 }
 
                 readonly property color bgColor: variant === "filled" ? theme.primary
@@ -104,13 +104,13 @@ Item {
 
                 SideRoundedRect {
                     anchors.fill: parent
-                    color: mouse.containsMouse ? Qt.lighter(slot.bgColor, 1.12) : slot.bgColor
+                    color: mouse.containsMouse ? theme.hoverOn(slot.bgColor, theme.textMain) : slot.bgColor
                     leftRadius: slot.first ? slot.outer : slot.inner
                     rightRadius: slot.last ? slot.outer : slot.inner
 
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: 120 } }
-                    Behavior on leftRadius { enabled: theme.animate && root.settled; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                    Behavior on rightRadius { enabled: theme.animate && root.settled; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                    Behavior on leftRadius { enabled: theme.animate && root.settled; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+                    Behavior on rightRadius { enabled: theme.animate && root.settled; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                 }
 
                 Row {

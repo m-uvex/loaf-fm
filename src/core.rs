@@ -210,6 +210,8 @@ pub mod qobject {
         #[qinvokable]
         fn palette_generate(self: &LoafCore, seed_json: &QString) -> QString;
         #[qinvokable]
+        fn palette_restyle(self: &LoafCore, palette_json: &QString, style: &QString) -> QString;
+        #[qinvokable]
         fn palette_save(self: Pin<&mut LoafCore>, id: &QString, draft_json: &QString) -> QString;
         #[qinvokable]
         fn palette_delete(self: Pin<&mut LoafCore>, id: &QString) -> QString;
@@ -2305,6 +2307,13 @@ impl qobject::LoafCore {
 
     pub fn palette_generate(&self, seed_json: &QString) -> QString {
         q(&palette::generate_json(&seed_json.to_string()))
+    }
+
+    pub fn palette_restyle(&self, palette_json: &QString, style: &QString) -> QString {
+        q(&palette::restyle_json(
+            &palette_json.to_string(),
+            &style.to_string(),
+        ))
     }
 
     pub fn palette_save(mut self: Pin<&mut Self>, id: &QString, draft_json: &QString) -> QString {

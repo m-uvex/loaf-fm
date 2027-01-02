@@ -8,6 +8,8 @@ import app.loaf
 ColumnLayout {
     id: root
     objectName: "paletteFiles"
+    // Draws its own surfaces, so the settings group gives it no tile.
+    readonly property bool bare: true
 
     function newPalette() {
         editor.openNew();
@@ -46,7 +48,7 @@ ColumnLayout {
         return cards[0];
     }
 
-    spacing: 12
+    spacing: 2
     Layout.fillWidth: true
 
     function report(json) {
@@ -89,9 +91,9 @@ ColumnLayout {
         id: hero
         Layout.fillWidth: true
         implicitHeight: heroRow.implicitHeight + 40
-        radius: theme.scaledRadius(32)
-        color: theme.primaryContainer
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+        radius: theme.scaledRadius(20)
+        color: theme.surfaceContainer
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
         ColumnLayout {
             id: heroRow
@@ -124,7 +126,7 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     text: root.current.label
-                    color: theme.primaryContainerFg
+                    color: theme.textMain
                     font.family: theme.fontFamily
                     font.pixelSize: theme.fs(30)
                     font.weight: Font.Bold
@@ -136,11 +138,50 @@ ColumnLayout {
                     text: theme.shownPalette !== theme.accentName
                         ? qsTr("%1 has no colours for this mode, showing the wallpaper theme").arg(root.current.label)
                         : (root.current.entry ? root.current.entry.description : "")
-                    color: theme.primaryContainerFg
+                    color: theme.textMain
                     opacity: 0.8
                     font.family: theme.fontFamily
                     font.pixelSize: theme.fs(13)
                     wrapMode: Text.Wrap
+                }
+ Flow {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 8
+                    spacing: 4
+
+                    Repeater {
+                        model: [
+                            { value: "", label: qsTr("Original") },
+                            { value: "tonal", label: qsTr("Tonal") },
+                            { value: "vibrant", label: qsTr("Vibrant") },
+                            { value: "expressive", label: qsTr("Expressive") },
+                            { value: "fidelity", label: qsTr("Fidelity") },
+                            { value: "neutral", label: qsTr("Neutral") },
+                            { value: "monochrome", label: qsTr("Monochrome") }
+                        ]
+                        delegate: LoafButton {
+                            required property var modelData
+                            readonly property bool chosen: theme.paletteStyle(theme.shownPalette) === modelData.value
+                            text: modelData.label
+                            variant: chosen ? "filled" : "tonal"
+                            checked: chosen
+                            onClicked: theme.setPaletteStyle(theme.shownPalette, modelData.value)
+                        }
+                    }
+                }
+                LoafSelect {
+                    visible: theme.accentName === "wallpaper" && theme.availableWallpaperPaletteSources.length > 0
+                    Layout.preferredWidth: 260
+                    Layout.maximumWidth: parent.width
+                    Layout.topMargin: 6
+                    accessibleName: qsTr("Wallpaper theme source")
+                    options: [
+                        { value: "auto", label: qsTr("Automatic source") }
+                    ].concat(theme.availableWallpaperPaletteSources.map(function (s) {
+                        return { value: s.id, label: s.label };
+                    }))
+                    value: theme.wallpaperPaletteSource
+                    onSelected: function (v) { theme.wallpaperPaletteSource = v; }
                 }
                 Flow {
                     Layout.fillWidth: true
@@ -182,94 +223,106 @@ ColumnLayout {
         }
     }
 
-    Flow {
+    Rectangle {
         Layout.fillWidth: true
-        spacing: 4
+        implicitHeight: swatches.implicitHeight + 32
+        radius: theme.scaledRadius(20)
+        color: theme.surfaceContainer
 
-        Repeater {
-            model: root.cards.concat([
-                { id: "", label: qsTr("New"), icon: "plus", entry: null },
-                { id: "", label: qsTr("Import"), icon: "download-simple", entry: null },
-                { id: "", label: qsTr("Files"), icon: "folder-open", entry: null }
-            ])
+        Flow {
+            id: swatches
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 16
+            Layout.fillWidth: true
+            spacing: 4
 
-            delegate: Item {
-                id: chip
-                required property var modelData
-                readonly property bool isNew: modelData.id.length === 0
-                readonly property bool selected: theme.accentName === modelData.id
-                readonly property var colors: isNew ? ({}) : theme.paletteTokens(modelData.id, theme.isDark)
-                width: 84
-                height: 100
-                activeFocusOnTab: true
-                Accessible.role: isNew ? Accessible.Button : Accessible.RadioButton
-                Accessible.name: modelData.label
-                Accessible.checked: selected
-                Accessible.onPressAction: pick()
-                Keys.onReturnPressed: pick()
-                Keys.onSpacePressed: pick()
+            Repeater {
+                model: root.cards.concat([
+                    { id: "", label: qsTr("New"), icon: "plus", entry: null },
+                    { id: "", label: qsTr("Import"), icon: "download-simple", entry: null },
+                    { id: "", label: qsTr("Files"), icon: "folder-open", entry: null }
+                ])
 
-                function pick() {
-                    if (modelData.icon === "plus")
-                        editor.openNew();
-                    else if (modelData.icon === "download-simple")
-                        importPrompt.open();
-                    else if (modelData.icon === "folder-open")
-                        window.openInNewTab(core.palette_folder());
-                    else
-                        theme.accentName = modelData.id;
-                }
+                delegate: Item {
+                    id: chip
+                    required property var modelData
+                    readonly property bool isNew: modelData.id.length === 0
+                    readonly property bool selected: theme.accentName === modelData.id
+                    readonly property var colors: isNew ? ({}) : theme.paletteTokens(modelData.id, theme.isDark)
+                    width: 84
+                    height: 100
+                    activeFocusOnTab: true
+                    Accessible.role: isNew ? Accessible.Button : Accessible.RadioButton
+                    Accessible.name: modelData.label
+                    Accessible.checked: selected
+                    Accessible.onPressAction: pick()
+                    Keys.onReturnPressed: pick()
+                    Keys.onSpacePressed: pick()
 
-                MaterialShape {
-                    id: outer
-                    width: 64
-                    height: 64
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: 4
-                    shape: chip.selected ? MaterialShape.Cookie9Sided
-                        : (chipMouse.containsMouse || chip.activeFocus ? MaterialShape.Cookie4Sided : MaterialShape.Circle)
-                    color: chip.isNew ? theme.secondaryContainer
-                        : (chip.colors.surface_container_highest || theme.surfaceContainerHighest)
-                    animationDuration: theme.animate ? 450 : 0
-                    rotation: chip.selected ? 40 : 0
-                    scale: chipMouse.pressed ? 0.9 : (chip.selected ? 1.08 : 1.0)
-                    Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                }
-                MaterialShape {
-                    width: 30
-                    height: 30
-                    anchors.centerIn: outer
-                    visible: !chip.isNew
-                    shape: chip.selected ? MaterialShape.Sunny : MaterialShape.Circle
-                    color: chip.colors.primary || theme.primary
-                    animationDuration: theme.animate ? 450 : 0
-                }
-                LoafIcon {
-                    anchors.centerIn: outer
-                    visible: chip.isNew
-                    name: chip.modelData.icon || ""
-                    size: 22
-                    color: theme.secondaryContainerFg
-                }
-                Text {
-                    anchors.top: outer.bottom
-                    anchors.topMargin: 8
-                    width: parent.width
-                    text: chip.modelData.label
-                    horizontalAlignment: Text.AlignHCenter
-                    color: chip.selected ? theme.primary : theme.textMain
-                    font.family: theme.fontFamily
-                    font.pixelSize: theme.fs(11)
-                    font.weight: chip.selected ? Font.Bold : Font.Normal
-                    elide: Text.ElideRight
-                }
-                MouseArea {
-                    id: chipMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: chip.pick()
+                    function pick() {
+                        if (modelData.icon === "plus")
+                            editor.openNew();
+                        else if (modelData.icon === "download-simple")
+                            importPrompt.open();
+                        else if (modelData.icon === "folder-open")
+                            window.openInNewTab(core.palette_folder());
+                        else
+                            theme.accentName = modelData.id;
+                    }
+
+                    MaterialShape {
+                        id: outer
+                        width: 64
+                        height: 64
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: 4
+                        shape: chip.selected ? MaterialShape.Cookie9Sided
+                            : (chipMouse.containsMouse || chip.activeFocus ? MaterialShape.Cookie4Sided : MaterialShape.Circle)
+                        color: chip.isNew ? theme.secondaryContainer
+                            : (chip.colors.surface_container_highest || theme.surfaceContainerHighest)
+                        animationDuration: theme.animate ? 450 : 0
+                        rotation: chip.selected ? 40 : 0
+                        scale: chipMouse.pressed ? 0.9 : (chip.selected ? 1.08 : 1.0)
+                        Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                        Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                    }
+                    MaterialShape {
+                        width: 30
+                        height: 30
+                        anchors.centerIn: outer
+                        visible: !chip.isNew
+                        shape: chip.selected ? MaterialShape.Sunny : MaterialShape.Circle
+                        color: chip.colors.primary || theme.primary
+                        animationDuration: theme.animate ? 450 : 0
+                    }
+                    LoafIcon {
+                        anchors.centerIn: outer
+                        visible: chip.isNew
+                        name: chip.modelData.icon || ""
+                        size: 22
+                        color: theme.secondaryContainerFg
+                    }
+                    Text {
+                        anchors.top: outer.bottom
+                        anchors.topMargin: 8
+                        width: parent.width
+                        text: chip.modelData.label
+                        horizontalAlignment: Text.AlignHCenter
+                        color: chip.selected ? theme.primary : theme.textMain
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fs(11)
+                        font.weight: chip.selected ? Font.Bold : Font.Normal
+                        elide: Text.ElideRight
+                    }
+                    MouseArea {
+                        id: chipMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: chip.pick()
+                    }
                 }
             }
         }

@@ -197,8 +197,8 @@ LoafDialog {
             border.width: 1
             border.color: theme.outlineAlpha(theme.outlineVariant)
 
-            Behavior on color { enabled: theme.animate; ColorAnimation { duration: 120 } }
-            Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+            Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
             LoafIcon {
                 anchors.centerIn: parent
@@ -271,8 +271,8 @@ LoafDialog {
                 border.color: current ? theme.textMain : theme.outlineAlpha(theme.outlineVariant)
                 scale: swatchMouse.pressed ? 0.9 : (swatchMouse.containsMouse ? 1.1 : 1.0)
 
-                Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                 LoafIcon {
                     anchors.centerIn: parent

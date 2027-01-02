@@ -58,8 +58,9 @@ LoafDialog {
         id: storageResize
         target: dlg
         property: "storageExpansion"
-        duration: theme.durationNormal
-        easing.type: Easing.OutCubic
+        duration: theme.motionSpatial
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: theme.curveSize
     }
 
     Connections {
@@ -282,7 +283,11 @@ LoafDialog {
     }
 
     // Small summary tile under the hero.
-    component StatTile: Rectangle {
+    component StatTile: LoafCornerRect {
+        // The row this tile sits in ends the group, and its width.
+        readonly property bool wide: parent !== null
+        atLeft: x < 1
+        atRight: wide && x + width > parent.width - 1
         id: tile
         property string icon: ""
         property string label: ""
@@ -293,10 +298,7 @@ LoafDialog {
         Layout.fillWidth: true
         Layout.preferredWidth: 1
         implicitHeight: 76
-        radius: theme.radiusL
         color: theme.surfaceContainer
-        border.width: 1
-        border.color: theme.outlineAlpha(theme.borderSubtle)
 
         RowLayout {
             anchors.fill: parent
@@ -388,7 +390,7 @@ LoafDialog {
                     color: dlg.info.is_dir ? theme.primaryContainer : theme.tertiaryContainer
                     animationDuration: theme.animate ? 450 : 0
                     rotation: iconTile.hot ? 20 : 0
-                    Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                    Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                 }
                 LoafIcon {
                     visible: !iconTile.hasImage && !(dlg.iconSpec && dlg.iconSpec.kind === "theme")
@@ -417,7 +419,7 @@ LoafDialog {
                     radius: iconTile.hot ? theme.scaledRadius(40) : theme.radiusXl
                     color: theme.surfaceContainerHighest
                     clip: true
-                    Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                     Image {
                         id: thumb
                         anchors.fill: parent
@@ -441,8 +443,8 @@ LoafDialog {
                     border.width: 3
                     border.color: theme.surfaceContainer
                     scale: iconTile.hot ? 1.08 : 1.0
-                    Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                    Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                    Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                     LoafIcon { anchors.centerIn: parent; name: "pencil-simple"; size: 16; color: theme.primaryFg }
                 }
                 MouseArea {
@@ -472,7 +474,7 @@ LoafDialog {
                         : (nameHover.hovered && dlg.canEdit ? theme.hoverOverlay : "transparent")
                     border.width: nameField.activeFocus ? 2 : 0
                     border.color: theme.primary
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     HoverHandler { id: nameHover }
 
                     TextInput {
@@ -585,18 +587,22 @@ LoafDialog {
 
             // Overview
             ColumnLayout {
-                spacing: 8
+                spacing: 2
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: 2
                     StatTile {
+                        atTop: true
+                        atBottom: dlg.multiple
                         icon: "hard-drives"
                         label: dlg.isFile ? qsTr("Size") : qsTr("Total size")
                         value: dlg.isFile ? (dlg.info.size_str || "").split(" (")[0]
                             : (dlg.dirSize ? dlg.sizeText.split(" (")[0].split(",")[0] : qsTr("Calculating…"))
                     }
                     StatTile {
+                        atTop: true
+                        atBottom: dlg.multiple
                         icon: dlg.isFile ? "database" : "files"
                         label: dlg.isFile ? qsTr("On disk") : qsTr("Items inside")
                         value: dlg.isFile ? (dlg.info.size_on_disk_str || "–")
@@ -606,6 +612,7 @@ LoafDialog {
                         toneFg: theme.secondaryContainerFg
                     }
                     StatTile {
+                        atTop: true
                         visible: !dlg.multiple
                         icon: dlg.info.icon || "file"
                         label: (dlg.info.mime || "").length > 0 ? dlg.info.mime : qsTr("Type")
@@ -619,7 +626,7 @@ LoafDialog {
                 RowLayout {
                     visible: !dlg.multiple
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: 2
                     Repeater {
                         model: [
                             { label: qsTr("Created"), ts: dlg.info.created_ts || 0, icon: "plus-circle", shape: MaterialShape.Cookie6Sided },
@@ -639,14 +646,14 @@ LoafDialog {
                 }
 
                 // Where it lives, with a shortcut to show it in its folder.
-                Rectangle {
+                LoafCornerRect {
                     visible: !dlg.multiple
                     Layout.fillWidth: true
                     implicitHeight: 64
-                    radius: theme.radiusL
+                    atLeft: true
+                    atRight: true
+                    atBottom: true
                     color: theme.surfaceContainer
-                    border.width: 1
-                    border.color: theme.outlineAlpha(theme.borderSubtle)
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 14
@@ -1047,7 +1054,7 @@ LoafDialog {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 14
                                 value: dlg.info.used_fraction || 0
-                                thickness: 6
+                                thickness: 4
                                 barColor: (dlg.info.used_fraction || 0) > 0.9 ? theme.danger : theme.primary
                             }
                             Text {
@@ -1069,14 +1076,14 @@ LoafDialog {
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 3
-                    rowSpacing: 8
-                    columnSpacing: 8
-                    StatTile { icon: "hard-drive"; label: qsTr("File system"); value: dlg.info.fs_type || "–" }
-                    StatTile { icon: "cpu"; label: qsTr("Device"); value: (dlg.info.device || "–").replace("/dev/", ""); shape: MaterialShape.Clover4Leaf; tone: theme.secondaryContainer; toneFg: theme.secondaryContainerFg }
-                    StatTile { icon: dlg.info.writable ? "lock-open" : "lock"; label: qsTr("Your access"); value: dlg.accessText(); shape: MaterialShape.SoftBurst; tone: theme.tertiaryContainer; toneFg: theme.textMain }
-                    StatTile { icon: "hash"; label: qsTr("Inode"); value: String(dlg.info.inode || "–"); tone: theme.surfaceContainerHighest; toneFg: theme.textMain }
-                    StatTile { icon: "link-simple"; label: qsTr("Hard links"); value: String(dlg.info.hard_links || "–"); shape: MaterialShape.Clover4Leaf; tone: theme.surfaceContainerHighest; toneFg: theme.textMain }
-                    StatTile { icon: dlg.info.is_hidden ? "eye-slash" : "eye"; label: qsTr("Visibility"); value: dlg.info.is_hidden ? qsTr("Hidden") : qsTr("Visible"); shape: MaterialShape.SoftBurst; tone: theme.surfaceContainerHighest; toneFg: theme.textMain }
+                    rowSpacing: 2
+                    columnSpacing: 2
+                    StatTile { atTop: true; icon: "hard-drive"; label: qsTr("File system"); value: dlg.info.fs_type || "–" }
+                    StatTile { atTop: true; icon: "cpu"; label: qsTr("Device"); value: (dlg.info.device || "–").replace("/dev/", ""); shape: MaterialShape.Clover4Leaf; tone: theme.secondaryContainer; toneFg: theme.secondaryContainerFg }
+                    StatTile { atTop: true; icon: dlg.info.writable ? "lock-open" : "lock"; label: qsTr("Your access"); value: dlg.accessText(); shape: MaterialShape.SoftBurst; tone: theme.tertiaryContainer; toneFg: theme.textMain }
+                    StatTile { atBottom: true; icon: "hash"; label: qsTr("Inode"); value: String(dlg.info.inode || "–"); tone: theme.surfaceContainerHighest; toneFg: theme.textMain }
+                    StatTile { atBottom: true; icon: "link-simple"; label: qsTr("Hard links"); value: String(dlg.info.hard_links || "–"); shape: MaterialShape.Clover4Leaf; tone: theme.surfaceContainerHighest; toneFg: theme.textMain }
+                    StatTile { atBottom: true; icon: dlg.info.is_hidden ? "eye-slash" : "eye"; label: qsTr("Visibility"); value: dlg.info.is_hidden ? qsTr("Hidden") : qsTr("Visible"); shape: MaterialShape.SoftBurst; tone: theme.surfaceContainerHighest; toneFg: theme.textMain }
                 }
 
                 Item { Layout.preferredHeight: 4 }

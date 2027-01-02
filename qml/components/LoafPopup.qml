@@ -13,6 +13,10 @@ Popup {
     property color surfaceColor: theme.submenuEffects ? theme.backdropSurface(theme.menuSurface) : theme.menuSurface
     property color borderColor: theme.outlineAlpha(theme.borderSubtle)
     property real surfaceRadius: theme.radiusL
+    // False where the content draws its own surfaces.
+    property bool drawSurface: true
+    // Distance from the popup's top edge to its first row.
+    property real rowInset: contentPadding
     // The filled shadow overlaps the surface and would darken a translucent backing.
     property bool castShadow: !theme.submenuEffects || theme.effectivePanelOpacity >= 1.0
 
@@ -34,16 +38,16 @@ Popup {
     enter: Transition {
         enabled: theme.animate
         ParallelAnimation {
-            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 220; easing.type: Easing.OutCubic }
-            NumberAnimation { property: "scale"; from: 0.8; to: 1.0; duration: 240; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
+            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
+            NumberAnimation { property: "scale"; from: 0.8; to: 1.0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
         }
     }
 
     exit: Transition {
         enabled: theme.animate
         ParallelAnimation {
-            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 160; easing.type: Easing.InCubic }
-            NumberAnimation { property: "scale"; from: 1.0; to: 0.85; duration: 160; easing.type: Easing.InCubic }
+            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
+            NumberAnimation { property: "scale"; from: 1.0; to: 0.85; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
         }
     }
 
@@ -56,19 +60,20 @@ Popup {
             anchors.topMargin: 3
             anchors.bottomMargin: -3
             radius: popup.surfaceRadius
-            visible: popup.castShadow
+            visible: popup.castShadow && popup.drawSurface
             color: theme.shadow
         }
         Rectangle {
             id: surfaceRect
             anchors.fill: parent
+            visible: popup.drawSurface
             radius: popup.surfaceRadius
             color: popup.surfaceColor
             border.color: popup.borderColor
             border.width: 1
 
-            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
-            Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+            Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
         }
     }
 
@@ -108,6 +113,8 @@ Popup {
     // The button that opens this popup. A press on it is left to the button,
     // which closes the popup, instead of closing it first and reopening it.
     property Item toggleItem: null
+    // Width of the control a dropdown hangs from; 0 when opened at the pointer.
+    property real anchorWidth: 0
 
     function openAt(px, py) {
         popup.requestedX = px;
@@ -120,7 +127,7 @@ Popup {
     function reposition() {
         var margin = 10;
         var w = popup.width > 0 ? popup.width : (popup.implicitWidth > 0 ? popup.implicitWidth : 200);
-        var h = (typeof popup.computeHeight === "function") ? popup.computeHeight()
+        var h = (typeof popup.computeHeight === "function") ? Math.max(popup.computeHeight(), popup.implicitHeight)
             : (popup.height > 0 ? popup.height : (popup.implicitHeight > 0 ? popup.implicitHeight : 120));
         var winW = popup.winWidth();
         var winH = popup.winHeight();
@@ -128,8 +135,9 @@ Popup {
         var tx = popup.requestedX;
         var ty = popup.requestedY;
 
+        // A dropdown lines its right edge up with its control's right edge.
         if (tx + w > winW - margin)
-            tx = popup.requestedX - w;
+            tx = popup.requestedX + popup.anchorWidth - w;
         if (ty + h > winH - margin)
             ty = popup.requestedY - popup.flipVerticalOffset - h;
 
@@ -194,7 +202,7 @@ Popup {
         }
         tx = Math.max(margin, Math.min(tx, Math.max(margin, winW - w - margin)));
 
-        var ty = p.y - popup.contentPadding;
+        var ty = p.y - popup.rowInset;
         if (ty + h > winH - margin) {
             ty = Math.max(margin, winH - h - margin);
         }

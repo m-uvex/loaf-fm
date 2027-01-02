@@ -336,9 +336,9 @@ Item {
         Keys.onEnterPressed: tile.activated()
         Keys.onSpacePressed: tile.activated()
 
-        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+        Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+        Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
         MouseArea {
             id: tileMouse
@@ -384,7 +384,7 @@ Item {
 
         Binding on neededWidth {
             when: !infoCard.holdWidth
-            value: Math.ceil(2 * infoCard.inset + 24 + 40 + 2 * 14 + infoText.implicitWidth + infoCard.extraWidth)
+            value: Math.ceil(24 + 40 + 2 * 14 + infoText.implicitWidth + infoCard.extraWidth)
             restoreMode: Binding.RestoreNone
         }
 
@@ -398,7 +398,7 @@ Item {
                 color: infoMouse.containsMouse ? theme.menuItemHover : "transparent"
                 border.width: nativeBridge.keyboardNav && infoMouse.activeFocus ? 2 : 0
                 border.color: theme.primary
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
             }
 
             // Under the content, so buttons in it take their own clicks.
@@ -432,7 +432,7 @@ Item {
                         shape: infoMouse.containsMouse ? infoCard.hoveredShape : infoCard.restingShape
                         color: infoCard.danger ? theme.dangerContainer : infoCard.shapeColor
                         animationDuration: theme.animate ? 350 : 0
-                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                     }
                     LoafIcon {
                         anchors.centerIn: parent
@@ -511,8 +511,8 @@ Item {
                         color: deviceView.online ? theme.primaryContainer : theme.surfaceContainerHighest
                         animationDuration: theme.animate ? 350 : 0
                         rotation: heroMouse.containsMouse ? 30 : 0
-                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
-                        Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                        Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                     }
                     LoafIcon {
                         anchors.centerIn: parent
@@ -538,7 +538,6 @@ Item {
                         color: theme.textMain
                         font.pixelSize: theme.fs(32)
                         font.bold: true
-                        font.letterSpacing: -0.8
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                     }
@@ -614,7 +613,7 @@ Item {
                 readonly property int cards: (deviceView.battery ? 1 : 0) + deviceView.storages.length + (deviceView.canSend ? 1 : 0)
                 visible: overview.cards > 0
                 opacity: visible ? 1 : 0
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic } }
+                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                 Layout.fillWidth: true
                 spacing: 12
 
@@ -676,7 +675,7 @@ Item {
                     restingShape: MaterialShape.Sunny
                     UsageBar {
                         value: batteryCard.level / 100
-                        thickness: 6
+                        thickness: 4
                         barColor: batteryCard.danger ? theme.danger : theme.primary
                     }
                 }
@@ -704,7 +703,7 @@ Item {
                         onActivated: deviceView.browse()
                         UsageBar {
                             value: storageCard.used
-                            thickness: 6
+                            thickness: 4
                             barColor: storageCard.danger ? theme.danger : theme.primary
                         }
                     }
@@ -725,9 +724,7 @@ Item {
                     restingShape: sendDrop.containsDrag ? MaterialShape.SoftBurst : MaterialShape.Flower
                     shapeColor: theme.secondaryContainer
                     iconColor: theme.secondaryContainerFg
-                    color: sendDrop.containsDrag ? theme.surfaceContainerHighest : theme.surfaceContainer
-                    border.width: sendDrop.containsDrag ? 2 : 1
-                    border.color: sendDrop.containsDrag ? theme.primary : theme.outlineAlpha(theme.borderSubtle)
+                    tileColor: sendDrop.containsDrag ? theme.secondaryContainer : theme.surfaceContainer
                     TextMetrics {
                         id: sendLabel
                         text: qsTr("Send Copied Files")
@@ -766,7 +763,7 @@ Item {
                 readonly property bool busy: noticeCard.waiting || (!!noticeCard.info && noticeCard.info.busy === true)
                 visible: noticeCard.waiting || noticeCard.info !== null
                 opacity: visible ? 1 : 0
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic } }
+                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                 Layout.fillWidth: true
                 Layout.preferredHeight: noticeCol.implicitHeight + 64
 
@@ -836,7 +833,7 @@ Item {
             ColumnLayout {
                 visible: deviceView.places.length > 0
                 opacity: visible ? 1 : 0
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic } }
+                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                 Layout.fillWidth: true
                 spacing: 12
 
@@ -891,7 +888,7 @@ Item {
                                         color: deviceView.tileContainer(placeTile.index)
                                         animationDuration: theme.animate ? 350 : 0
                                         rotation: placeTile.hovered ? 45 : 0
-                                        Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                                        Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                                     }
                                     LoafIcon {
                                         anchors.centerIn: parent
@@ -918,7 +915,7 @@ Item {
             ColumnLayout {
                 visible: deviceView.recent.length > 0
                 opacity: visible ? 1 : 0
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutCubic } }
+                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                 Layout.fillWidth: true
                 spacing: 12
 
@@ -963,7 +960,7 @@ Item {
                                         color: deviceView.tileContainer(recentTile.index)
                                         animationDuration: theme.animate ? 350 : 0
                                         rotation: recentTile.hovered ? 45 : 0
-                                        Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                                        Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                                     }
                                     LoafIcon {
                                         visible: thumb.status !== Image.Ready

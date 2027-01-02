@@ -7,7 +7,7 @@ Exercises:
 3. Actual filesystem content and presence assertions for each transfer.
 4. Dismissal via Escape and outside clicks leaving files untouched.
 5. Inactive tab drop targeting resolved destination from serialized state.
-6. Split tab drops targeting left vs right pane according to coordinates.
+6. Split tab drops targeting either pane according to the line dropped on.
 7. Virtual / non-folder / read-only tabs (Settings, PC, Trash, etc.) rejecting drops safely.
 8. Source capability filtering (Copy-only, Move-only) on tabs.
 9. Safe DnD acknowledgement (safe CopyAction acknowledged synchronously, move-only external rejected).
@@ -261,7 +261,7 @@ function runTabDropTests() {
     var file5L = sDir + "/file_split_l.txt";
     var dropEv5L = makeDropEvent(["file://" + file5L]);
     dropEv5L.source = dragProxy; dragManager.isRmb = true;
-    var ok5L = drop2.dropUrls(["file://" + file5L], 20, tab2.height / 2, dropEv5L);
+    var ok5L = drop2.dropUrls(["file://" + file5L], tab2.width / 2, tab2.height / 4, dropEv5L);
     check(ok5L, "Split tab left drop accepted");
     waitMs(50);
     check(rmbDropMenu.dropDest === destSplitL, "Split tab left dropped resolved to destSplitL");
@@ -272,7 +272,7 @@ function runTabDropTests() {
     var file5R = sDir + "/file_split_r.txt";
     var dropEv5R = makeDropEvent(["file://" + file5R]);
     dropEv5R.source = dragProxy; dragManager.isRmb = true;
-    var ok5R = drop2.dropUrls(["file://" + file5R], tab2.width - 20, tab2.height / 2, dropEv5R);
+    var ok5R = drop2.dropUrls(["file://" + file5R], tab2.width / 2, tab2.height * 3 / 4, dropEv5R);
     check(ok5R, "Split tab right drop accepted");
     waitMs(50);
     check(rmbDropMenu.dropDest === destSplitR, "Split tab right dropped resolved to destSplitR");
@@ -281,15 +281,18 @@ function runTabDropTests() {
     waitMs(200);
     console.log("TAB_SPLIT_TARGETING_PASS");
     // Real native left-button drops also target inactive and split tabs directly.
+    // The strip shares the top bar, so bring the split tab fully into view.
+    tabStrip.positionViewAtIndex(2, ListView.Contain);
+    waitMs(100);
     var directTargets = [
         [drop1, drop1.width/2, "file_left_inactive.txt", destInactive],
-        [drop2, 20, "file_left_split_l.txt", destSplitL],
-        [drop2, tab2.width-20, "file_left_split_r.txt", destSplitR]
+        [drop2, tab2.width/2, "file_left_split_l.txt", destSplitL, 0.25],
+        [drop2, tab2.width/2, "file_left_split_r.txt", destSplitR, 0.75]
     ];
     for (var target of directTargets) {
         var sourcePath = sDir + "/" + target[2];
         var result = DropEventInjector.deliverDrop(target[0], ["file://" + sourcePath],
-            target[1], target[0].height/2);
+            target[1], target[0].height * (target[4] || 0.5));
         check(result === Qt.CopyAction && !(rmbDropMenu && rmbDropMenu.visible), "Native left drop targets inactive/split tab without menu");
         var expectedPath = target[3] + "/" + target[2];
         waitUntil(function() { return nativeBridge.fileExists(expectedPath); }, "Inactive/split native drop reaches correct destination");
@@ -345,6 +348,8 @@ function runTabDropTests() {
     // -------------------------------------------------------------
     // Test 7: Source Capability Filtering on Tab Drop
     // -------------------------------------------------------------
+    tabStrip.positionViewAtBeginning();
+    waitMs(100);
     var tab0Current = findTabDelegate(tabStripItem, 0);
     var drop0Current = getTabDrop(tab0Current);
     var linkSource = sDir + "/file_copy_offer_link.txt";

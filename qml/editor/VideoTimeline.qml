@@ -182,7 +182,7 @@ Rectangle {
         strip.contentX = Math.max(0, Math.min(end - strip.width, inset + heldTime * px - heldX));
     }
     onPxChanged: if (zoomAnim.running) hold()
-    NumberAnimation { id: zoomAnim; target: root.editor; property: "pxPerMs"; duration: 240; easing.type: Easing.OutCubic; onFinished: root.hold() }
+    NumberAnimation { id: zoomAnim; target: root.editor; property: "pxPerMs"; onFinished: root.hold(); duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
 
     // Holds on to every frame, so clips that show another one while zooming
     // or trimming get it at once instead of blinking.
@@ -255,14 +255,14 @@ Rectangle {
         id: cutAnim
         PropertyAction { target: scissors; property: "opacity"; value: 1 }
         ParallelAnimation {
-            NumberAnimation { target: root; property: "cutGap"; from: 0; to: 9; duration: 110; easing.type: Easing.OutCubic }
-            NumberAnimation { target: scissors; property: "scale"; from: 0.3; to: 1; duration: 180; easing.type: Easing.OutBack }
+            NumberAnimation { target: root; property: "cutGap"; from: 0; to: 9; duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
+            NumberAnimation { target: scissors; property: "scale"; from: 0.3; to: 1; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
         }
         ParallelAnimation {
-            NumberAnimation { target: root; property: "cutGap"; to: 0; duration: 380; easing.type: Easing.OutBack; easing.overshoot: 2.2 }
+            NumberAnimation { target: root; property: "cutGap"; to: 0; duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
             SequentialAnimation {
                 PauseAnimation { duration: 140 }
-                NumberAnimation { target: scissors; property: "opacity"; to: 0; duration: 200 }
+                NumberAnimation { target: scissors; property: "opacity"; to: 0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
             }
         }
     }
@@ -453,9 +453,9 @@ Rectangle {
                 property real speed: seg.speed
                 // Pixels per millisecond of the source.
                 readonly property real px: root.px / speed
-                Behavior on speed { enabled: theme.animate && root.settling; NumberAnimation { duration: 260; easing.type: Easing.OutQuint } }
-                Behavior on from { enabled: theme.animate && root.settling && !clipItem.trimming; NumberAnimation { duration: 260; easing.type: Easing.OutQuint } }
-                Behavior on to { enabled: theme.animate && root.settling && !clipItem.trimming; NumberAnimation { duration: 260; easing.type: Easing.OutQuint } }
+                Behavior on speed { enabled: theme.animate && root.settling; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+                Behavior on from { enabled: theme.animate && root.settling && !clipItem.trimming; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+                Behavior on to { enabled: theme.animate && root.settling && !clipItem.trimming; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
                 // While the left edge is trimmed the right one stays still;
                 // the gap closes on release.
@@ -470,11 +470,11 @@ Rectangle {
                 Component.onCompleted: if (theme.animate && root.added.indexOf(cid) >= 0) popIn.start()
                 ParallelAnimation {
                     id: popIn
-                    NumberAnimation { target: clipItem; property: "opacity"; from: 0; to: 1; duration: 160 }
-                    NumberAnimation { target: clipItem; property: "scale"; from: 0.7; to: 1; duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.6 }
+                    NumberAnimation { target: clipItem; property: "opacity"; from: 0; to: 1; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
+                    NumberAnimation { target: clipItem; property: "scale"; from: 0.7; to: 1; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
                 }
-                Behavior on x { enabled: theme.animate && !clipItem.dragged && root.trimIndex < 0 && (root.settling || root.dragIndex >= 0); NumberAnimation { duration: 260; easing.type: Easing.OutQuint } }
-                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on x { enabled: theme.animate && !clipItem.dragged && root.trimIndex < 0 && (root.settling || root.dragIndex >= 0); NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                 TimelineClip {
                     id: body
@@ -553,8 +553,8 @@ Rectangle {
                         radius: body.radius
                         color: theme.primary
                         opacity: shown ? 1 : 0
-                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 120 } }
-                        Rectangle { anchors.centerIn: parent; width: 3; height: gripArea.pressed ? 34 : 24; radius: 1.5; color: theme.primaryFg; Behavior on height { enabled: theme.animate; NumberAnimation { duration: 120 } } }
+                        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                        Rectangle { anchors.centerIn: parent; width: 3; height: gripArea.pressed ? 34 : 24; radius: 1.5; color: theme.primaryFg; Behavior on height { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } } }
                         MouseArea {
                             id: gripArea
                             anchors.fill: parent
@@ -609,8 +609,8 @@ Rectangle {
                 viewWidth: strip.width
                 ParallelAnimation {
                     running: true
-                    NumberAnimation { target: ghost; property: "scale"; to: 0.6; duration: 220; easing.type: Easing.InCubic }
-                    NumberAnimation { target: ghost; property: "opacity"; to: 0; duration: 220; easing.type: Easing.InQuad }
+                    NumberAnimation { target: ghost; property: "scale"; to: 0.6; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+                    NumberAnimation { target: ghost; property: "opacity"; to: 0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
                     onFinished: Qt.callLater(root.dropGhosts)
                 }
             }
@@ -653,7 +653,7 @@ Rectangle {
                 radius: 5
                 color: theme.primary
                 scale: scrubArea.pressed ? 1.2 : 1
-                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
             }
         }
     }

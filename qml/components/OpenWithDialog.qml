@@ -74,9 +74,9 @@ LoafDialog {
             onClicked: dialog.choose(modelData)
 
             background: Rectangle {
-                radius: theme.radiusM
-                color: theme.primary
-                opacity: appDelegate.hovered || list.currentIndex === appDelegate.index ? 0.12 : 0
+                radius: theme.radiusL
+                color: list.currentIndex === appDelegate.index ? theme.secondaryContainer
+                    : (appDelegate.hovered ? theme.hoverOverlay : "transparent")
             }
             contentItem: RowLayout {
                 spacing: 12
@@ -99,7 +99,7 @@ LoafDialog {
                 Text {
                     Layout.fillWidth: true
                     text: appDelegate.modelData.name
-                    color: theme.textMain
+                    color: list.currentIndex === appDelegate.index ? theme.secondaryContainerFg : theme.textMain
                     font.pixelSize: theme.fs(13)
                     elide: Text.ElideRight
                 }

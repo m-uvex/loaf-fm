@@ -15,13 +15,17 @@ Item {
     // A switch that is on.
     property bool checked: false
     readonly property alias hovered: mouseArea.containsMouse
-    readonly property color fg: checked ? theme.primaryFg : (tonal ? theme.secondaryContainerFg : theme.textMain)
+    property color fg: checked ? theme.primaryFg : (tonal ? theme.secondaryContainerFg : theme.textMain)
 
     signal clicked()
 
     implicitWidth: small ? 24 : 36
     implicitHeight: small ? 24 : 36
-    opacity: enabled ? 1.0 : (tonal ? 0.5 : 0.4)
+    opacity: enabled ? 1.0 : 0.38
+    activeFocusOnTab: enabled
+    Keys.onReturnPressed: button.clicked()
+    Keys.onEnterPressed: button.clicked()
+    Keys.onSpacePressed: button.clicked()
     Accessible.role: Accessible.Button
     Accessible.name: accessibleName
     Accessible.onPressAction: button.clicked()
@@ -31,14 +35,14 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: mouseArea.pressed || button.checked ? theme.scaledRadius(Math.min(width, height) * 0.3) : theme.pillRadius(width, height)
-        color: button.checked ? (mouseArea.containsMouse ? Qt.lighter(theme.primary, 1.12) : theme.primary)
+        color: button.checked ? (mouseArea.containsMouse ? theme.hoverOn(theme.primary, theme.primaryFg) : theme.primary)
              : mouseArea.pressed ? (button.tonal ? theme.activeOverlay : theme.secondaryContainer)
              : (mouseArea.containsMouse ? theme.hoverOverlay : "transparent")
         border.width: nativeBridge.keyboardNav && button.activeFocus ? 2 : 0
-        border.color: theme.primary
+        border.color: theme.secondary
 
-        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+        Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
     }
 
     LoafIcon {

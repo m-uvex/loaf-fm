@@ -44,7 +44,16 @@ The vector icon fonts bundled in `assets/fonts/` (`Phosphor.ttf`, `Phosphor-Fill
 
 ---
 
-## 3. M3Shapes / AndroidX Graphics Shapes
+## 3. Material Symbols
+
+The icon font `assets/fonts/MaterialSymbolsRounded.ttf` is Material Symbols Rounded from Google's Material Design Icons project.
+
+- Copyright Google LLC
+- License: Apache License 2.0 (https://github.com/google/material-design-icons/blob/master/LICENSE)
+
+---
+
+## 4. M3Shapes / AndroidX Graphics Shapes
 
 The Material 3 Expressive shape and morphing C++ engine in `cpp/m3shapes/` is adapted from `soramanew/m3shapes` and the Android Open Source Project (`androidx.graphics.shapes` / `androidx.compose.material3.MaterialShapes`).
 
@@ -54,7 +63,7 @@ The Material 3 Expressive shape and morphing C++ engine in `cpp/m3shapes/` is ad
 
 ---
 
-## 4. Rust Dependencies (Compiled into Binary)
+## 5. Rust Dependencies (Compiled into Binary)
 
 The Loaf binary compiles Rust crates statically from crates.io. All direct and transitive dependencies are licensed under permissive open-source licenses (MIT, Apache-2.0, Zlib, or Unlicense):
 
@@ -82,7 +91,7 @@ The Loaf binary compiles Rust crates statically from crates.io. All direct and t
 
 ---
 
-## 5. QMLTermWidget (Embedded Terminal)
+## 6. QMLTermWidget (Embedded Terminal)
 
 The optional embedded terminal (F4) uses [QMLTermWidget](https://github.com/Swordfish90/qmltermwidget) 2.0, a Qt Quick port of Konsole's terminal display.
 
@@ -94,7 +103,7 @@ Loaf's distribution packages build QMLTermWidget from that source, apply the pat
 
 ---
 
-## 6. External Runtime Utilities
+## 7. External Runtime Utilities
 
 Loaf integrates with several standard Linux command-line utilities if installed on the host system:
 - `7zip` / `p7zip`: archive browsing and extraction (LGPL / GPL with unRAR restriction)

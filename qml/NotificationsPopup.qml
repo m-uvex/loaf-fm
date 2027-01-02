@@ -81,18 +81,18 @@ LoafPopup {
         Layout.topMargin: 8
         Layout.preferredHeight: Math.min(contentHeight, 420, popup.winHeight() - 180)
         clip: true
-        spacing: 6
+        spacing: 2
         boundsBehavior: Flickable.StopAtBounds
         model: popup.entries
         ScrollBar.vertical: ScrollBar {}
         remove: Transition {
             enabled: theme.animate
-            NumberAnimation { property: "x"; to: list.width; duration: 200; easing.type: Easing.InCubic }
-            NumberAnimation { property: "opacity"; to: 0; duration: 200 }
+            NumberAnimation { property: "x"; to: list.width; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+            NumberAnimation { property: "opacity"; to: 0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
         }
-        displaced: Transition { enabled: theme.animate; NumberAnimation { property: "y"; duration: 260; easing.type: Easing.OutQuint } }
+        displaced: Transition { enabled: theme.animate; NumberAnimation { property: "y"; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
-        delegate: Rectangle {
+        delegate: LoafSegmentBg {
             id: card
             required property int index
             required property string kind
@@ -101,7 +101,8 @@ LoafPopup {
             readonly property bool failed: kind === "error"
             width: ListView.view.width
             height: Math.max(60, words.implicitHeight + 24)
-            radius: theme.radiusM
+            topRadius: index === 0 ? theme.radiusL : theme.scaledRadius(8)
+            bottomRadius: index === popup.count - 1 ? theme.radiusL : theme.scaledRadius(8)
             color: theme.surfaceContainerHighest
             Accessible.role: Accessible.ListItem
             Accessible.name: text
@@ -154,7 +155,7 @@ LoafPopup {
                 anchors.rightMargin: 8
                 y: 14
                 opacity: cardHover.hovered || nativeBridge.keyboardNav ? 1 : 0
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 120 } }
+                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                 LoafButton {
                     visible: card.failed
                     icon: "copy"

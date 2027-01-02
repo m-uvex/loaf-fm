@@ -169,8 +169,8 @@ Rectangle {
                 readonly property real dy: head.y - tailY
                 readonly property real length: Math.hypot(dx, dy)
                 readonly property real angle: Math.atan2(dy, dx)
-                Behavior on tailX { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                Behavior on tailY { enabled: theme.animate; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                Behavior on tailX { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+                Behavior on tailY { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                 visible: theme.animate && term.activeFocus && length > 1
                 width: length
                 height: Math.abs(Math.cos(angle)) * head.height + Math.abs(Math.sin(angle)) * head.width

@@ -135,10 +135,8 @@ LoafDialog {
             required property var modelData
             width: subvolumeList.width
             height: 48
-            radius: theme.radiusM
+            radius: theme.radiusL
             color: dlg.selectedPath === modelData.path ? theme.secondaryContainer : theme.surfaceContainerLow
-            border.width: dlg.selectedPath === modelData.path ? 2 : 1
-            border.color: dlg.selectedPath === modelData.path ? theme.primary : theme.outlineAlpha(theme.borderSubtle)
 
             RowLayout {
                 anchors.fill: parent

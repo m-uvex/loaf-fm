@@ -35,12 +35,23 @@ Item {
     Accessible.role: Accessible.ComboBox
     Accessible.name: accessibleName.length > 0 ? accessibleName : (current ? current.label : placeholder)
 
-    opacity: enabled ? 1.0 : 0.45
+    opacity: enabled ? 1.0 : 0.38
+
+    activeFocusOnTab: enabled
+    function keyOpen(event) {
+        event.accepted = true;
+        root.openMenu();
+    }
+    Keys.onReturnPressed: function(event) { keyOpen(event); }
+    Keys.onEnterPressed: function(event) { keyOpen(event); }
+    Keys.onSpacePressed: function(event) { keyOpen(event); }
+    Keys.onDownPressed: function(event) { keyOpen(event); }
 
 
     function openMenu() {
         var p = root.mapToItem(null, 0, root.height + 6);
         menu.menuMinWidth = root.width;
+        menu.anchorWidth = root.width;
         menu.flipVerticalOffset = root.height + 12;
         menu.model = optionList.map(function (o) {
             return {
@@ -58,14 +69,14 @@ Item {
     Rectangle {
         anchors.fill: parent
         // Expressive: round at rest, tighter corners while pressed or open.
-        radius: mouse.pressed ? theme.scaledRadius(8) : (root.open ? theme.scaledRadius(12) : theme.pillRadius(width, height))
-        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-        color: mouse.containsMouse || root.open ? Qt.lighter(theme.surfaceContainerHigh, 1.08) : theme.surfaceContainerHigh
-        border.width: root.open ? 2 : 1
-        border.color: root.open ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
+        radius: theme.pillRadius(width, height)
+        color: mouse.containsMouse || root.open ? theme.hoverOn(theme.surfaceContainerHigh, theme.textMain) : theme.surfaceContainerHigh
+        readonly property bool focused: root.open || (nativeBridge.keyboardNav && root.activeFocus)
+        border.width: focused ? 2 : 1
+        border.color: focused ? theme.primary : theme.outline
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-        Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+        Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
     }
 
     RowLayout {
@@ -98,7 +109,6 @@ Item {
             text: root.current ? root.current.label : root.placeholder
             color: root.current ? theme.textMain : theme.textMuted
             font.pixelSize: theme.fs(13)
-            font.bold: root.current !== null
             elide: Text.ElideRight
             Layout.fillWidth: true
         }
@@ -108,7 +118,7 @@ Item {
             size: 14
             color: root.open ? theme.primary : theme.textMuted
             rotation: root.open ? 180 : 0
-            Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+            Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
         }
     }
 

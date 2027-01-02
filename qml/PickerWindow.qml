@@ -477,8 +477,8 @@ Window {
                 color: theme.backdropSurface(pathEditing ? theme.surfaceContainerHighest : theme.surfaceContainer)
                 border.width: pathEditing ? 2 : 1
                 border.color: pathEditing ? theme.primary : theme.outlineAlpha(theme.outlineVariant)
-                Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
-                Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
                 clip: true
 
                 MouseArea {
@@ -588,13 +588,13 @@ Window {
                     add: Transition {
                         enabled: theme.animate
                         ParallelAnimation {
-                            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
-                            NumberAnimation { property: "scale"; from: 0.8; to: 1.0; duration: 200; easing.type: Easing.OutBack }
+                            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
+                            NumberAnimation { property: "scale"; from: 0.8; to: 1.0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
                         }
                     }
                     displaced: Transition {
                         enabled: theme.animate
-                        NumberAnimation { properties: "x,y"; duration: 220; easing.type: Easing.OutCubic }
+                        NumberAnimation { properties: "x,y"; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
                     }
 
                     delegate: RowLayout {
@@ -620,7 +620,7 @@ Window {
                                 border.color: crumbDelegate.modelData.is_forward ? theme.outlineAlpha(theme.outline) : "transparent"
                                 border.width: crumbDelegate.modelData.is_forward ? 1 : 0
                                 opacity: (chip.isCurrent || crumbDelegate.modelData.is_forward || chipMouse.containsMouse) ? 1.0 : 0.0
-                                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+                                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                             }
 
                             RowLayout {
@@ -628,13 +628,13 @@ Window {
                                 anchors.centerIn: parent
                                 spacing: 6
                                 LoafIcon {
-                                    visible: crumbDelegate.modelData.is_root_place && theme.iconSource === "phosphor"
+                                    visible: crumbDelegate.modelData.is_root_place && theme.glyphIcons
                                     name: crumbDelegate.modelData.icon || "folder"
                                     size: 15
                                     color: chip.isCurrent ? theme.secondaryContainerFg : theme.textMain
                                 }
                                 Image {
-                                    visible: crumbDelegate.modelData.is_root_place && theme.iconSource !== "phosphor"
+                                    visible: crumbDelegate.modelData.is_root_place && !theme.glyphIcons
                                     source: visible ? systemIcon(crumbDelegate.modelData.system_icon || "folder") : ""
                                     Layout.preferredWidth: 15
                                     Layout.preferredHeight: 15
@@ -666,7 +666,7 @@ Window {
                             visible: crumbDelegate.index < breadcrumbs.count - 1
                             name: "caret-right"
                             size: 11
-                            color: theme.outline
+                            color: theme.textMuted
                             Layout.alignment: Qt.AlignVCenter
                         }
                     }
@@ -709,7 +709,7 @@ Window {
 
                         Text {
                             text: pane.engine.location_kind === "search" ? qsTr("Search…") : qsTr("Filter this folder…")
-                            color: theme.outline
+                            color: theme.textMuted
                             font.pixelSize: theme.fs(13)
                             visible: !searchField.text && !searchField.activeFocus
                             anchors.verticalCenter: parent.verticalCenter

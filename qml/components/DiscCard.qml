@@ -48,7 +48,7 @@ Item {
     }
     readonly property int tone: seed % 3
     readonly property color toneBg: tone === 0 ? theme.primaryContainer : (tone === 1 ? theme.secondaryContainer : theme.tertiaryContainer)
-    readonly property color toneFg: tone === 0 ? theme.primaryContainerFg : (tone === 1 ? theme.secondaryContainerFg : theme.textMain)
+    readonly property color toneFg: tone === 0 ? theme.primaryContainerFg : (tone === 1 ? theme.secondaryContainerFg : theme.tertiaryContainerFg)
 
     readonly property var restingShapes: [MaterialShape.Cookie9Sided, MaterialShape.Clover4Leaf, MaterialShape.Flower, MaterialShape.Cookie6Sided, MaterialShape.SoftBurst]
     readonly property var hoveredShapes: [MaterialShape.Cookie12Sided, MaterialShape.Clover8Leaf, MaterialShape.Sunny, MaterialShape.Cookie9Sided, MaterialShape.Sunny]
@@ -120,7 +120,7 @@ Item {
         width: card.coverWidth
         height: card.coverHeight
         scale: mouseArea.pressed ? 0.96 : (card.hovered ? 1.03 : 1.0)
-        Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+        Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
         Rectangle {
             id: cover
@@ -128,7 +128,7 @@ Item {
             radius: card.hovered || card.selected ? theme.radiusXl : theme.radiusL
             color: card.toneBg
             clip: true
-            Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+            Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
             Item {
                 anchors.fill: parent
@@ -144,7 +144,7 @@ Item {
                     animationDuration: theme.animate ? 350 : 0
                     rotation: card.hovered ? 30 : 0
                     color: Qt.alpha(card.toneFg, 0.12)
-                    Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
+                    Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                 }
 
                 LoafIcon {
@@ -199,7 +199,7 @@ Item {
                 anchors.fill: parent
                 radius: cover.radius
                 color: card.hovered ? theme.hoverOverlay : "transparent"
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
             }
 
             Rectangle {
@@ -242,7 +242,7 @@ Item {
                 anchors.bottom: parent.bottom
                 anchors.margins: 8
                 scale: playMouse.pressed ? 0.88 : (playMouse.containsMouse ? 1.1 : 1.0)
-                Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+                Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
                 MaterialShape {
                     anchors.fill: parent
@@ -250,8 +250,8 @@ Item {
                     animationDuration: theme.animate ? 350 : 0
                     rotation: playMouse.containsMouse ? 45 : 0
                     color: playMouse.containsMouse ? theme.primary : theme.primaryContainer
-                    Behavior on rotation { enabled: theme.animate; SpringAnimation { spring: theme.springDefault; damping: theme.springDefaultDamping } }
-                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+                    Behavior on rotation { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                    Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
                 }
 
                 LoafIcon {

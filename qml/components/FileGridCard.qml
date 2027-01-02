@@ -78,17 +78,17 @@ Item {
         radius: theme.radiusM
         color: "transparent"
         border.width: card.isCursor ? 2 : 0
-        border.color: theme.primary
+        border.color: theme.secondary
         visible: card.isCursor
     }
 
     scale: cardMouse.pressed ? 0.94 : ((cardMouse.containsMouse && !card.isSelected) ? 1.03 : 1.0)
-    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+    Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
 
     ColumnLayout {
         id: cardContentCol
         opacity: card.isCut ? 0.52 : ((card.itemName.startsWith(".") || card.itemGit === "I") && !card.isRenaming ? 0.75 : 1.0)
-        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
         anchors.fill: parent
         anchors.margins: 12 * (viewPane ? viewPane.chromeScale : 1)
         spacing: 6
@@ -101,7 +101,7 @@ Item {
             Layout.preferredHeight: viewPane ? viewPane.iconBox : 48
 
             LoafIcon {
-                visible: !card.hasThumb && !card.customTheme && (theme.iconSource === "phosphor" || card.customGlyph)
+                visible: !card.hasThumb && !card.customTheme && (theme.glyphIcons || card.customGlyph)
                 anchors.centerIn: parent
                 name: card.customGlyph ? card.customIcon.name
                     : (card.isCut ? (card.itemIsDir ? "folder-dashed" : "file-dashed") : (card.itemIcon || "file"))
@@ -114,11 +114,11 @@ Item {
             }
 
             Image {
-                visible: !card.hasThumb && !card.customGlyph && (theme.iconSource !== "phosphor" || card.customTheme)
+                visible: !card.hasThumb && !card.customGlyph && (!theme.glyphIcons || card.customTheme)
                 anchors.centerIn: parent
                 source: !hostWindow ? ""
                     : card.customTheme ? hostWindow.systemIcon(card.customIcon.name)
-                    : theme.iconSource !== "phosphor" ? hostWindow.systemIcon(card.itemSystemIcon) : ""
+                    : !theme.glyphIcons ? hostWindow.systemIcon(card.itemSystemIcon) : ""
                 width: (viewPane ? viewPane.iconSize : 24) + 2
                 height: (viewPane ? viewPane.iconSize : 24) + 2
                 sourceSize.width: 64 * (viewPane ? viewPane.zoom : 1)

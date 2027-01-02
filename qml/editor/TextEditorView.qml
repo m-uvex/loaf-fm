@@ -293,7 +293,7 @@ Item {
             readonly property real previewTarget: root.mode === "split" ? width - half - gap : width
             // 1 shows only the editor, 0 only the preview.
             property real share: root.mode === "edit" ? 1 : (root.mode === "preview" ? 0 : 0.5)
-            Behavior on share { enabled: theme.animate; NumberAnimation { duration: 420; easing.type: Easing.OutQuint } }
+            Behavior on share { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
             readonly property real edge: (width + gap) * share
 
             Rectangle {
@@ -427,7 +427,7 @@ Item {
         // Status line
         RowLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: 2
             readonly property var lc: {
                 var t = area.text.substring(0, area.cursorPosition);
                 var line = t.split("\n").length;
@@ -436,16 +436,19 @@ Item {
             Repeater {
                 model: [qsTr("Ln %1, Col %2").arg(parent.lc.line).arg(parent.lc.col),
                         root.lineEnding.length === 2 ? "CRLF" : "LF", "UTF-8", root.file.language || "text"]
-                delegate: Rectangle {
+                delegate: LoafJoinedRect {
+                    id: chip
                     required property string modelData
+                    required property int index
+                    leftEnd: index === 0
+                    rightEnd: index === 3
                     implicitWidth: chipText.implicitWidth + 18
                     implicitHeight: 24
-                    radius: height / 2
                     color: theme.surfaceContainer
                     Text {
                         id: chipText
                         anchors.centerIn: parent
-                        text: modelData
+                        text: chip.modelData
                         color: theme.textMuted
                         font.family: theme.fontFamily
                         font.pixelSize: theme.fs(11)

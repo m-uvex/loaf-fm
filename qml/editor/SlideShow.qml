@@ -167,22 +167,26 @@ Item {
 
     onWidthChanged: if (playing) Qt.callLater(place)
     onHeightChanged: if (playing) Qt.callLater(place)
-    NumberAnimation { id: filling; target: root; property: "fill"; duration: theme.animate ? 420 : 1; easing.type: Easing.OutQuint; onFinished: root.place() }
-    NumberAnimation { id: growing; target: root; property: "grow"; to: 1; duration: theme.animate ? 520 : 1; easing.type: Easing.OutQuint }
+    NumberAnimation { id: filling; target: root; property: "fill"; onFinished: root.place(); duration: theme.animate ? 420 : 1; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
+    NumberAnimation { id: growing; target: root; property: "grow"; to: 1; duration: theme.animate ? 520 : 1; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
     NumberAnimation {
         id: shrink
         target: root
         property: "grow"
         to: 0
-        duration: theme.animate ? 380 : 1
-        easing.type: Easing.InOutCubic
         onFinished: { root.playing = false; root.closing = false; }
+        duration: theme.animate ? 380 : 1
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: theme.curveSize
     }
-    NumberAnimation { id: turning; target: root; property: "turn"; from: 0; to: 1; easing.type: Easing.InOutCubic }
+    NumberAnimation { id: turning; target: root; property: "turn"; from: 0; to: 1; duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize }
     NumberAnimation {
         id: ticker
         property: "clock"
         onFinished: if (root.auto) dwell.restart()
+        duration: theme.motionSpatial
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: theme.curveSize
     }
     onAutoChanged: if (!auto) dwell.stop(); else if (playing && !ticker.running) dwell.restart()
     // How long a finished step stays: the slide's own time, or enough to read.
@@ -278,8 +282,8 @@ Item {
         color: theme.surfaceContainerHigh
         border.width: 1
         border.color: theme.outlineAlpha(theme.outlineVariant)
-        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 180 } }
-        Behavior on y { enabled: theme.animate && root.grow === 1; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+        Behavior on y { enabled: theme.animate && root.grow === 1; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
         HoverHandler { id: controlsHover }
         MouseArea { anchors.fill: parent }
         RowLayout {

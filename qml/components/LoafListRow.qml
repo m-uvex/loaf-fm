@@ -33,17 +33,27 @@ Item {
     signal activated()
     signal contextRequested(real x, real y)
 
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: title
+    Accessible.onPressAction: activated()
+    Keys.onReturnPressed: activated()
+    Keys.onEnterPressed: activated()
+    Keys.onSpacePressed: activated()
+
     Layout.fillWidth: true
     Layout.minimumWidth: 0
     implicitHeight: Math.max(64, labels.implicitHeight + 24)
     implicitWidth: 320
 
+    // State layer over the group's tile, rounding further on hover and press.
     Rectangle {
         anchors.fill: parent
-        radius: theme.radiusM
-        color: rowMouse.containsMouse ? theme.menuItemHover : "transparent"
+        radius: theme.scaledRadius(rowMouse.pressed || root.activeFocus ? 16 : 12)
+        color: rowMouse.pressed ? theme.activeOverlay
+               : rowMouse.containsMouse || root.activeFocus ? theme.hoverOverlay : "transparent"
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationFast } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
     }
 
     // Above the MouseArea; only the trailing buttons take clicks.
@@ -71,8 +81,8 @@ Item {
                        : root.busy ? theme.primary : root.shapeColor
                 animationDuration: theme.animate ? (root.busy ? 500 : 350) : 0
                 scale: root.busy ? 1.12 : 1
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
-                Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.durationNormal; easing.type: Easing.OutBack } }
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+                Behavior on scale { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
                 Timer {
                     interval: 500; repeat: true; triggeredOnStart: true
                     running: root.busy && theme.animate
@@ -109,7 +119,7 @@ Item {
                 text: root.title
                 color: root.active ? theme.textMain : theme.textMuted
                 font.pixelSize: theme.fs(14)
-                font.weight: theme.fw(true)
+                font.weight: theme.fontWeight
                 font.family: theme.fontFamily
                 elide: Text.ElideRight
                 Layout.fillWidth: true

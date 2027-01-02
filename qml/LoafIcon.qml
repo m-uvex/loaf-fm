@@ -14,7 +14,7 @@ Item {
     property bool keepGlyph: false
 
     readonly property string themeSource: {
-        if (keepGlyph || typeof theme === "undefined" || !theme || theme.iconSource === "phosphor")
+        if (keepGlyph || typeof theme === "undefined" || !theme || theme.glyphIcons)
             return "";
         var wanted = systemName || (theme.systemGlyphNames[name] || "");
         if (!wanted)
@@ -31,11 +31,16 @@ Item {
     // Codepoints verified against Phosphor web 2.1.1 (matches assets/fonts/Phosphor.ttf).
     // Each icon is a single PUA glyph; duotone renders base (codepoint) + overlay (codepoint+1).
 
-    readonly property string primaryGlyph: (typeof theme !== "undefined" && theme.glyphs[name]) || "\ue230"
-    readonly property bool isDuotone: (typeof theme !== "undefined" && theme.iconWeightFor(weight) === "duotone")
+    // Names without a Material equivalent, and glyphs the user picked, stay Phosphor.
+    readonly property bool material: !keepGlyph && typeof theme !== "undefined" && theme.iconSource === "material"
+        && theme.materialFontFamily.length > 0 && !!theme.materialGlyphs[name]
+    readonly property string primaryGlyph: material ? theme.materialGlyphs[name]
+        : (typeof theme !== "undefined" && theme.glyphs[name]) || "\ue230"
+    readonly property bool isDuotone: !material && (typeof theme !== "undefined" && theme.iconWeightFor(weight) === "duotone")
     // The shaded half of these is only a square, which reads as a grey box.
     readonly property bool plain: ["plus", "minus", "x"].indexOf(name) >= 0
-    readonly property string fontFamily: (typeof theme !== "undefined" && theme.iconFontFor) ? theme.iconFontFor(weight) : "Phosphor"
+    readonly property string fontFamily: material ? theme.materialFontFamily
+        : (typeof theme !== "undefined" && theme.iconFontFor) ? theme.iconFontFor(weight) : "Phosphor"
 
     Text {
         anchors.centerIn: parent

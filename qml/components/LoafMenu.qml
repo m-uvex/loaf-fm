@@ -15,6 +15,13 @@ LoafPopup {
     id: menu
 
     property var model: []
+    // Each group of rows is a surface of its own, with a small gap between.
+    drawSurface: false
+    contentPadding: 0
+    rowInset: groupPadding
+    readonly property real groupPadding: 4
+    readonly property real groupGap: 2
+    readonly property real groupRadius: theme.scaledRadius(8)
     surfaceColor: theme.effectiveMenuOpacity >= 1.0 ? theme.menuSurface
         : Qt.rgba(theme.menuSurface.r, theme.menuSurface.g, theme.menuSurface.b, theme.effectiveMenuOpacity)
     castShadow: theme.effectiveMenuOpacity >= 1.0
@@ -22,7 +29,7 @@ LoafPopup {
     property real menuMaxWidth: 320
     property bool modelVisible: true
     // Long menus (app lists) scroll instead of running off the screen.
-    property real maxMenuHeight: Math.round(winHeight() * 0.7)
+    property real maxMenuHeight: Math.round(winHeight() - 96)
 
     property int highlightIndex: -1
     property var parentMenu: null
@@ -63,7 +70,10 @@ LoafPopup {
     width: menu.autoWidth
 
     onModelChanged: menu.refreshWidth()
-    Component.onCompleted: menu.refreshWidth()
+    Component.onCompleted: {
+        menu.contentHost.spacing = menu.groupGap;
+        menu.refreshWidth();
+    }
     // Submenus are parented to the overlay (not to this menu), so they would
     // outlive it; destroy them together with their owner.
     Component.onDestruction: {
@@ -124,7 +134,7 @@ LoafPopup {
                 tmLabel.text = String(it.text);
                 var w = 24; // left + right row margins
                 if (it.icon && String(it.icon).length > 0)
-                    w += 26;
+                    w += 32;
                 w += tmLabel.advanceWidth;
                 if (it.shortcut && String(it.shortcut).length > 0) {
                     tmShortcut.text = String(it.shortcut);
@@ -149,7 +159,7 @@ LoafPopup {
         var opts = menu.model;
         var total = 2 * menu.contentPadding;
         if (menu.headerBar && menu.headerBar.visible)
-            total += menu.headerBar.implicitHeight + 6;
+            total += menu.headerBar.implicitHeight + 12 + menu.groupGap;
         if (!opts || opts.length === 0) {
             // Static-child menus have no model rows. Measure their children so
             // reposition() still keeps them inside the window.
@@ -163,10 +173,11 @@ LoafPopup {
             }
             return Math.min(total, menu.maxMenuHeight);
         }
+        total += 2 * menu.groupPadding;
         for (var i = 0; i < opts.length; ++i) {
-            total += 36;
-            if (opts[i] && opts[i].separatorBefore)
-                total += 11;
+            total += 44;
+            if (i > 0 && opts[i] && opts[i].separatorBefore)
+                total += menu.groupGap + 2 * menu.groupPadding;
         }
         return Math.min(total, menu.maxMenuHeight);
     }
@@ -474,12 +485,22 @@ LoafPopup {
             menu.headerBar.parent = headerHost;
             menu.headerBar.anchors.left = headerHost.left;
             menu.headerBar.anchors.right = headerHost.right;
+            menu.headerBar.anchors.leftMargin = 6;
+            menu.headerBar.anchors.rightMargin = 6;
             menu.headerBar.anchors.verticalCenter = headerHost.verticalCenter;
+        }
+
+        LoafSegmentBg {
+            anchors.fill: parent
+            z: -1
+            topRadius: menu.surfaceRadius
+            bottomRadius: rowsView.visible ? menu.groupRadius : menu.surfaceRadius
+            color: menu.surfaceColor
         }
 
         Rectangle {
             anchors.centerIn: parent
-            width: parent.width + 6
+            width: parent.width - 6
             height: menu.headerBar ? menu.headerBar.height + 6 : 0
             visible: menu.headerActive
             radius: theme.pillRadius(width, height)
@@ -504,52 +525,57 @@ LoafPopup {
         ScrollBar.vertical: ScrollBar { policy: rowsView.contentHeight > rowsView.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
         onContentHeightChanged: if (menu.opened) menu.reposition()
 
-        delegate: ColumnLayout {
+        delegate: Item {
             id: rowWrap
             width: rowsView.width
-            spacing: 0
+            height: gap + topPad + row.implicitHeight + bottomPad
 
             property var entry: modelData
             property int rowIndex: index
             property var rowItem: row
             readonly property Item fieldItem: fieldLoader.item
 
-            function playPop(delayMs) { sep.popIn(delayMs); row.popIn(delayMs); }
-            function playOut(delayMs) { sep.popOut(delayMs); row.popOut(delayMs); }
-            function reset() { sep.reset(); row.reset(); }
+            readonly property bool startsGroup: rowIndex === 0 || (!!entry && entry.separatorBefore === true)
+            readonly property bool endsGroup: {
+                var next = menu.model ? menu.model[rowIndex + 1] : null;
+                return !next || next.separatorBefore === true;
+            }
+            readonly property real gap: startsGroup && rowIndex > 0 ? menu.groupGap : 0
+            readonly property real topPad: startsGroup ? menu.groupPadding : 0
+            readonly property real bottomPad: endsGroup ? menu.groupPadding : 0
+            readonly property real topCorner: !startsGroup ? 0
+                : (rowIndex === 0 && !headerHost.visible ? menu.surfaceRadius : menu.groupRadius)
+            readonly property real bottomCorner: !endsGroup ? 0
+                : (rowIndex === rowsView.count - 1 ? menu.surfaceRadius : menu.groupRadius)
 
-            Rectangle {
-                id: sep
-                Layout.fillWidth: true
-                Layout.preferredHeight: 1
-                Layout.topMargin: 5
-                Layout.bottomMargin: 5
-                Layout.leftMargin: 10
-                Layout.rightMargin: 10
-                color: theme.outlineAlpha(theme.separator)
-                visible: rowWrap.entry ? rowWrap.entry.separatorBefore === true : false
+            function playPop(delayMs) { row.popIn(delayMs); }
+            function playOut(delayMs) { row.popOut(delayMs); }
+            function reset() { row.reset(); }
 
-                SequentialAnimation {
-                    id: sepIn
-                    property int delayMs: 0
-                    PauseAnimation { duration: sepIn.delayMs }
-                    NumberAnimation { target: sep; property: "opacity"; from: 0.0; to: 1.0; duration: 150; easing.type: Easing.OutCubic }
-                }
+            LoafSegmentBg {
+                y: rowWrap.gap + 3
+                width: parent.width
+                height: parent.height - rowWrap.gap
+                visible: menu.castShadow && rowWrap.endsGroup
+                topRadius: rowWrap.topCorner
+                bottomRadius: rowWrap.bottomCorner
+                color: theme.shadow
+            }
 
-                SequentialAnimation {
-                    id: sepOut
-                    property int delayMs: 0
-                    PauseAnimation { duration: sepOut.delayMs }
-                    NumberAnimation { target: sep; property: "opacity"; from: 1.0; to: 0.0; duration: 100; easing.type: Easing.InCubic }
-                }
-
-                function popIn(d) { sepOut.stop(); sepIn.stop(); sep.opacity = 0.0; sepIn.delayMs = d; sepIn.start(); }
-                function popOut(d) { sepIn.stop(); sepOut.stop(); sep.opacity = 1.0; sepOut.delayMs = d; sepOut.start(); }
-                function reset() { sepIn.stop(); sepOut.stop(); sep.opacity = 1.0; }
+            LoafSegmentBg {
+                y: rowWrap.gap
+                width: parent.width
+                height: parent.height - rowWrap.gap
+                topRadius: rowWrap.topCorner
+                bottomRadius: rowWrap.bottomCorner
+                color: menu.surfaceColor
             }
 
             LoafMenuItem {
                 id: row
+                x: menu.groupPadding
+                y: rowWrap.gap + rowWrap.topPad
+                width: parent.width - 2 * menu.groupPadding
                 icon: rowWrap.entry && rowWrap.entry.icon ? rowWrap.entry.icon : ""
                 iconUrl: rowWrap.entry && rowWrap.entry.iconUrl ? rowWrap.entry.iconUrl : ""
                 text: rowWrap.entry && rowWrap.entry.text ? rowWrap.entry.text : ""
@@ -567,6 +593,8 @@ LoafPopup {
                         || rowWrap.entry.submenu.length > 0;
                 }
                 highlighted: menu.highlightIndex === rowWrap.rowIndex
+                firstInGroup: rowWrap.startsGroup
+                lastInGroup: rowWrap.endsGroup
 
                 onTriggered: menu.activate(rowWrap.rowIndex)
                 onSubmenuHovered: menu.openSubmenuAt(rowWrap.rowIndex)
@@ -597,6 +625,7 @@ LoafPopup {
                     width: menu.fieldWidth
                     sourceComponent: LoafTextField {
                         height: 28
+                        implicitHeight: 32
                         topPadding: 0
                         bottomPadding: 0
                         leftPadding: 10

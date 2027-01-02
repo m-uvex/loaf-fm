@@ -60,7 +60,7 @@ Rectangle {
         height: parent.height - y
         asynchronous: true
         opacity: body.volume === 0 ? 0.2 : Math.min(1, 0.4 + body.volume * 0.6)
-        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 160 } }
+        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
         source: body.editor.waveform ? "file://" + body.editor.waveform + "?" + rev : ""
         Connections {
             target: body.editor

@@ -11,6 +11,8 @@ Item {
     property string icon: ""
     property string variant: "text"
     property bool checked: false
+    // Label and icon colour on surfaces the variants don't cover.
+    property color tint: "transparent"
     property string accessibleName: ""
     // Small status dot after the label; transparent draws none.
     property color dotColor: "transparent"
@@ -59,7 +61,7 @@ Item {
     Layout.preferredHeight: 34
     Layout.preferredWidth: implicitWidth
 
-    opacity: enabled ? 1.0 : 0.65
+    opacity: enabled ? 1.0 : 0.38
 
     // M3 Expressive shape morph: round at rest, square when toggled on,
     // and corners tighten while pressed (small button: 8dp pressed, 12dp
@@ -78,19 +80,23 @@ Item {
     }
 
     readonly property color fgColor: {
+        if (tint.a > 0)
+            return tint;
         switch (variant) {
         case "filled": return theme.primaryFg;
         case "tonal": return theme.secondaryContainerFg;
-        case "danger": return theme.danger;
+        case "danger": return theme.dangerContainerFg;
+        case "outlined": return theme.textMuted;
+        case "text": return theme.accentText;
         default: return theme.textMain;
         }
     }
 
     readonly property color hoverBg: {
         switch (variant) {
-        case "filled": return Qt.lighter(theme.primary, 1.12);
-        case "tonal": return Qt.lighter(theme.secondaryContainer, 1.12);
-        case "danger": return Qt.lighter(theme.dangerContainer, 1.12);
+        case "filled": return theme.hoverOn(theme.primary, theme.primaryFg);
+        case "tonal": return theme.hoverOn(theme.secondaryContainer, theme.secondaryContainerFg);
+        case "danger": return theme.hoverOn(theme.dangerContainer, theme.textMain);
         case "elevated": return theme.hoverOverlay;
         default: return theme.hoverOverlay;
         }
@@ -104,7 +110,7 @@ Item {
         anchors.leftMargin: 1
         anchors.rightMargin: 1
         radius: root.cornerRadius
-        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+        Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
         color: theme.outlineVariant
         opacity: 0.55
     }
@@ -115,10 +121,10 @@ Item {
         radius: root.cornerRadius
         color: mouse.containsMouse ? root.hoverBg : root.bgColor
         border.width: root.variant === "outlined" ? 1 : 0
-        border.color: theme.outlineAlpha(theme.outline)
+        border.color: theme.outlineVariant
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: 120 } }
-        Behavior on radius { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+        Behavior on radius { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
     }
 
     Rectangle {
@@ -126,7 +132,7 @@ Item {
         radius: root.cornerRadius
         color: "transparent"
         border.width: 2
-        border.color: theme.primary
+        border.color: theme.secondary
         visible: nativeBridge.keyboardNav && root.activeFocus
     }
 
@@ -147,8 +153,7 @@ Item {
             text: root.text
             color: root.fgColor
             font.pixelSize: theme.fs(13)
-            font.bold: root.variant === "filled" || root.variant === "tonal"
-            font.weight: theme.fw(root.variant === "filled" || root.variant === "tonal")
+            font.weight: Font.Medium
             font.family: theme.fontFamily
         }
 

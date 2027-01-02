@@ -465,8 +465,8 @@ Item {
     // The foreground Material color the tint uses. Resolved once so every
     // view picks the same swatch for "Icon color".
     readonly property color iconColorValue: iconColor.indexOf("#") === 0 ? iconColor
-        : iconColor === "secondary" ? secondaryContainerFg
-        : iconColor === "tertiary" ? tertiaryContainer
+        : iconColor === "secondary" ? secondary
+        : iconColor === "tertiary" ? tertiary
         : iconColor === "danger" ? danger
         : iconColor === "textMain" ? textMain
         : iconColor === "textMuted" ? textMuted
@@ -820,14 +820,36 @@ Item {
         }
     }
 
+    // The Material 3 colour style picked for each palette id; a palette with
+    // none shows the colours it was written with.
+    property var paletteStyles: ({})
+    function paletteStyle(id) {
+        return paletteStyles[id] || "";
+    }
+    function setPaletteStyle(id, style) {
+        var next = Object.assign({}, paletteStyles);
+        if (style)
+            next[id] = style;
+        else
+            delete next[id];
+        paletteStyles = next;
+        writeSetting("paletteStyles", JSON.stringify(next));
+    }
+    function styledPalette(id, palette) {
+        var style = paletteStyle(id);
+        if (!style || typeof core === "undefined" || !core)
+            return palette;
+        return JSON.parse(core.palette_restyle(JSON.stringify(palette), style));
+    }
+
     readonly property var palettes: {
         var all = {
-            "wallpaper": paletteFrom(wallpaperData),
-            "custom": paletteFrom(customPaletteData)
+            "wallpaper": styledPalette("wallpaper", paletteFrom(wallpaperData)),
+            "custom": styledPalette("custom", paletteFrom(customPaletteData))
         };
         var files = paletteCatalog.palettes;
         for (var i = 0; i < files.length; ++i)
-            all[files[i].id] = paletteFrom({ dark: files[i].dark || {}, light: files[i].light || {} });
+            all[files[i].id] = styledPalette(files[i].id, paletteFrom({ dark: files[i].dark || {}, light: files[i].light || {} }));
         return all;
     }
 
@@ -1072,6 +1094,352 @@ Item {
         "x": "window-close",
         "x-circle": "edit-clear"
     })
+
+    // Material Symbols codepoints, keyed by the Phosphor names used across the app.
+    readonly property var materialGlyphs: ({
+        "airplane": "\ue539",
+        "alien": "\ue24e",
+        "anchor": "\uf1cd",
+        "aperture": "\ue3af",
+        "app-window": "\ue069",
+        "archive": "\ue149",
+        "arrow-circle-down": "\uf181",
+        "arrow-clockwise": "\ue5d5",
+        "arrow-counter-clockwise": "\ue042",
+        "arrow-down": "\ue5db",
+        "arrow-left": "\ue5c4",
+        "arrow-line-down": "\ue258",
+        "arrow-line-left": "\uec73",
+        "arrow-line-right": "\ue31c",
+        "arrow-line-up": "\ue25a",
+        "arrow-right": "\ue5c8",
+        "arrow-square-out": "\ue895",
+        "arrow-u-up-left": "\ue166",
+        "arrow-up": "\ue5d8",
+        "arrow-up-right": "\uf1e1",
+        "arrows-clockwise": "\ue627",
+        "arrows-counter-clockwise": "\ue627",
+        "arrows-down-up": "\ue0c3",
+        "arrows-left-right": "\ue8d4",
+        "arrows-out-cardinal": "\ue89f",
+        "arrows-out-line-horizontal": "\uf730",
+        "arrows-out-line-vertical": "\uea16",
+        "asterisk": "\uf525",
+        "basketball": "\uea26",
+        "battery-charging": "\ue1a3",
+        "battery-full": "\ue1a4",
+        "battery-high": "\uebd4",
+        "battery-low": "\uebd9",
+        "battery-medium": "\uebdd",
+        "bell": "\ue7f4",
+        "bell-ringing": "\ue7f7",
+        "boat": "\ue502",
+        "book": "\ue865",
+        "book-open": "\uea19",
+        "bookmark": "\ue866",
+        "bookmark-simple": "\ue866",
+        "bookmarks": "\ue98b",
+        "books": "\ue02f",
+        "bounding-box": "\ue162",
+        "bread": "\uea53",
+        "broadcast": "\uf048",
+        "broom": "\uf0ff",
+        "browser": "\ue051",
+        "browsers": "\ue9ee",
+        "bug": "\ue868",
+        "calendar": "\uebcc",
+        "calendar-blank": "\ue935",
+        "camera": "\ue3b0",
+        "car": "\ue531",
+        "cards": "\ue41d",
+        "caret-down": "\ue313",
+        "caret-left": "\ue408",
+        "caret-right": "\ue409",
+        "caret-up": "\ue316",
+        "castle-turret": "\ueab1",
+        "cat": "\ue91d",
+        "chart-donut": "\ue917",
+        "chat-circle-dots": "\ue0b7",
+        "chat-teardrop-text": "\ue0b7",
+        "check": "\ue5ca",
+        "check-circle": "\ue86c",
+        "check-square": "\ue834",
+        "circle": "\uef4a",
+        "circle-dashed": "\uef64",
+        "circle-half": "\ueb37",
+        "clipboard": "\ue14f",
+        "clipboard-text": "\ue85d",
+        "clock": "\ue192",
+        "clock-counter-clockwise": "\ue28e",
+        "cloud": "\ue2bd",
+        "cloud-check": "\ue2bf",
+        "clover": "\uea35",
+        "code": "\ue86f",
+        "columns": "\ue8ec",
+        "compass": "\ue87a",
+        "control": "\ueae6",
+        "cookie": "\ueaac",
+        "copy": "\ue14d",
+        "copy-simple": "\ue14d",
+        "corners-in": "\ue5d1",
+        "corners-out": "\ue5d0",
+        "cpu": "\ue322",
+        "crop": "\ue3be",
+        "cross": "\ue145",
+        "crosshair": "\ue1b3",
+        "crown": "\uecb3",
+        "cube": "\uf720",
+        "cursor": "\uf82f",
+        "cursor-click": "\ue762",
+        "database": "\uf20e",
+        "desktop": "\ue30c",
+        "device-tablet": "\ue32f",
+        "devices": "\ue1b1",
+        "diamond": "\uead5",
+        "dice-five": "\ueb40",
+        "discord-logo": "\ue0bf",
+        "documents": "\ue173",
+        "dog": "\ue91d",
+        "dot": "\ue061",
+        "dots-six-vertical": "\ue945",
+        "dots-three": "\ue5d3",
+        "download": "\ue171",
+        "download-simple": "\ue171",
+        "drop": "\ue798",
+        "drop-half": "\ue91c",
+        "dropbox-logo": "\ue2bd",
+        "eject": "\ue8fb",
+        "empty": "\uf023",
+        "engine": "\ue8b8",
+        "eraser": "\ue6d0",
+        "export": "\ue2c6",
+        "eye": "\ue417",
+        "eye-slash": "\ue8f5",
+        "eyedropper": "\ue3b8",
+        "fast-forward": "\ue01f",
+        "file-archive": "\ueb2c",
+        "file-audio": "\ueb82",
+        "file-code": "\ue86f",
+        "file-css": "\ueb93",
+        "file-dashed": "\uf74f",
+        "file-doc": "\ue873",
+        "file-html": "\ueb7e",
+        "file-image": "\ue251",
+        "file-magnifying-glass": "\ue880",
+        "file-pdf": "\ue415",
+        "file-plus": "\ue89c",
+        "file-text": "\ue873",
+        "file-video": "\ueb87",
+        "file-x": "\uf74f",
+        "file-zip": "\ueb2c",
+        "files": "\ue173",
+        "film-strip": "\ue02c",
+        "fingerprint": "\ue90d",
+        "fire": "\uea05",
+        "fish": "\uf1ea",
+        "flask": "\uea4b",
+        "flip-horizontal": "\ue3e8",
+        "flip-vertical": "\ue3e8",
+        "floppy-disk": "\ue161",
+        "folder": "\ue2c7",
+        "folder-dashed": "\ueb83",
+        "folder-open": "\ue2c8",
+        "folder-plus": "\ue2cc",
+        "folder-simple": "\ue2c7",
+        "folder-simple-plus": "\ue2cc",
+        "folders": "\uebbd",
+        "football": "\uea29",
+        "frame-corners": "\ue3c2",
+        "function": "\uf866",
+        "game-controller": "\ue6ec",
+        "gauge": "\ue9e4",
+        "gear": "\ue8b8",
+        "gear-six": "\ue8b8",
+        "ghost": "\ue24e",
+        "gif": "\ue7a3",
+        "git-branch": "\ue97a",
+        "git-diff": "\ueb7d",
+        "github-logo": "\ue86f",
+        "globe": "\ue894",
+        "globe-hemisphere-west": "\ue80b",
+        "golf": "\ueb45",
+        "google-drive-logo": "\ue65c",
+        "google-logo": "\ue894",
+        "gps": "\ue1b3",
+        "hand": "\ue764",
+        "hand-grabbing": "\uf71e",
+        "hard-drive": "\uf80e",
+        "hard-drives": "\ue1db",
+        "hash": "\ue9ef",
+        "heart": "\ue87d",
+        "hexagon": "\ueb39",
+        "highlighter": "\ue6d1",
+        "horse": "\ue91d",
+        "hourglass": "\ue88b",
+        "house": "\ue88a",
+        "image": "\ue251",
+        "images": "\ue413",
+        "info": "\ue88e",
+        "jar": "\uef97",
+        "joystick": "\uf5ee",
+        "key": "\ue73c",
+        "keyboard": "\ue312",
+        "laptop": "\ue31f",
+        "lightbulb": "\ue0f0",
+        "lightning": "\uea0b",
+        "line-segment": "\uf108",
+        "link": "\ue157",
+        "link-break": "\ue16f",
+        "link-simple": "\ue157",
+        "linux-logo": "\ueb8e",
+        "list": "\ue896",
+        "list-bullets": "\ue241",
+        "list-checks": "\ue6b1",
+        "lock": "\ue88d",
+        "lock-key": "\ue88d",
+        "lock-open": "\ue898",
+        "lock-simple": "\ue88d",
+        "log": "\uef42",
+        "magic-wand": "\uf31e",
+        "magnet": "\uea52",
+        "magnifying-glass": "\ue8b6",
+        "magnifying-glass-minus": "\ue900",
+        "magnifying-glass-plus": "\ue8ff",
+        "microphone": "\ue029",
+        "minus": "\ue15b",
+        "monitor": "\uef5b",
+        "moon": "\ue51c",
+        "mountains": "\ue3f7",
+        "music": "\ue3a1",
+        "music-note": "\ue3a1",
+        "music-notes": "\ue03d",
+        "network": "\ueb2f",
+        "note": "\uf1fc",
+        "option": "\ueae8",
+        "package": "\uf569",
+        "paint-brush": "\ue3ae",
+        "palette": "\ue3b7",
+        "paper-plane-tilt": "\ue163",
+        "paragraph": "\uf865",
+        "parallelogram": "\ueb54",
+        "password": "\uf042",
+        "path": "\ueacd",
+        "pause": "\ue034",
+        "pen": "\ue150",
+        "pencil-simple": "\ue150",
+        "pencil-simple-line": "\ue745",
+        "percent": "\ueb58",
+        "person-arms-spread": "\ue92c",
+        "phone": "\ue0b0",
+        "pi": "\uf866",
+        "pictures": "\ue413",
+        "pill": "\uf033",
+        "planet": "\ue80b",
+        "plant": "\uf8aa",
+        "play": "\ue037",
+        "plug": "\ue63c",
+        "plugs": "\ue63c",
+        "plugs-connected": "\ue63c",
+        "plus": "\ue145",
+        "plus-circle": "\ue147",
+        "plus-square": "\ue146",
+        "presentation": "\ueaf0",
+        "presentation-chart": "\uef3e",
+        "printer": "\ue555",
+        "prohibit": "\ue033",
+        "pulse": "\ueaa2",
+        "push-pin": "\ue6aa",
+        "puzzle-piece": "\ue87b",
+        "qr-code": "\uef6b",
+        "question": "\ue887",
+        "rectangle": "\ueb54",
+        "rewind": "\ue020",
+        "robot": "\uf06c",
+        "rocket": "\ueba5",
+        "rocket-launch": "\ueb9b",
+        "rows": "\uf101",
+        "scissors": "\ue14e",
+        "scroll": "\uef6e",
+        "selection": "\uf74d",
+        "selection-all": "\ue162",
+        "shapes": "\ue574",
+        "share": "\ue80d",
+        "share-network": "\ue80d",
+        "shield": "\ue75b",
+        "shield-check": "\ue8e8",
+        "shield-warning": "\uf014",
+        "shuffle": "\ue043",
+        "sidebar": "\ue9e2",
+        "sidebar-simple": "\ue9e2",
+        "skip-back": "\ue045",
+        "skip-forward": "\ue044",
+        "skull": "\uf89a",
+        "sliders": "\ue429",
+        "sliders-horizontal": "\ue429",
+        "soccer-ball": "\uea2f",
+        "sort-ascending": "\ue5d8",
+        "sort-descending": "\ue5db",
+        "sparkle": "\ue65f",
+        "speaker-high": "\ue050",
+        "speaker-low": "\ue04d",
+        "speaker-slash": "\ue04f",
+        "speaker-x": "\ue04f",
+        "square": "\ueb36",
+        "square-half": "\ue6a1",
+        "squares-four": "\ue9b0",
+        "stack": "\ue53b",
+        "stack-plus": "\ue02e",
+        "star": "\ue838",
+        "steam-logo": "\ue6ec",
+        "sun": "\ue518",
+        "swap": "\ue8d4",
+        "sword": "\uf889",
+        "table": "\uf191",
+        "tabs": "\ue8d8",
+        "tag": "\ue54e",
+        "target": "\ue719",
+        "television": "\ue333",
+        "terminal": "\ueb8e",
+        "terminal-window": "\ueb8e",
+        "text-aa": "\uf6f1",
+        "text-align-left": "\ue236",
+        "text-b": "\ue238",
+        "text-indent": "\ue23e",
+        "text-t": "\ue264",
+        "timer": "\ue425",
+        "toggle-left": "\ue9f5",
+        "toggle-right": "\ue9f6",
+        "translate": "\ue8e2",
+        "trash": "\ue872",
+        "tree": "\uea63",
+        "tree-structure": "\ue97a",
+        "triangle": "\ue86b",
+        "upload": "\ue2c6",
+        "upload-simple": "\ue2c6",
+        "usb": "\ue1e0",
+        "user": "\ue7fd",
+        "user-circle": "\ue853",
+        "users": "\ue7ef",
+        "users-three": "\uf233",
+        "vibrate": "\ue62d",
+        "video": "\ue04b",
+        "videos": "\ue04a",
+        "warning": "\ue002",
+        "warning-circle": "\ue000",
+        "warning-octagon": "\ue160",
+        "wifi-high": "\ue63e",
+        "wifi-slash": "\ue648",
+        "windows-logo": "\uf088",
+        "x": "\ue14c",
+        "x-circle": "\ue5c9",
+        "device-mobile": "\ue7ba",
+        "file": "\ue873"
+    })
+
+    // Drawn from an icon font, as opposed to a desktop icon theme.
+    readonly property bool glyphIcons: iconSource === "phosphor" || iconSource === "material"
+    FontLoader { id: materialFont; source: theme.iconSource === "material" ? "qrc:/loaf/fonts/MaterialSymbolsRounded.ttf" : "" }
+    readonly property string materialFontFamily: materialFont.status === FontLoader.Ready ? materialFont.name : ""
 
     readonly property var glyphs: ({
         "acorn": "\ueb9a",
@@ -2680,6 +3048,11 @@ Item {
         ? (isDark ? "#ffffff" : "#000000")
         : tones.on_secondary_container
     readonly property color tertiaryContainer: contrastedFill(tones.tertiary_container)
+    // Palettes hold the containers only, so the accents and the tertiary
+    // text colour come from them.
+    readonly property color tertiaryContainerFg: textMain
+    readonly property color secondary: readable(secondaryContainer)
+    readonly property color tertiary: readable(tertiaryContainer)
 
     // Text & Outlines
     readonly property color textMain: highContrast
@@ -2698,10 +3071,13 @@ Item {
     // Semantic component tokens (derived so components never pick raw surface tokens)
     readonly property color menuSurface: highContrast ? surfaceContainerHigh
         : (isDark ? tones.surface_container_high : tones.surface_container_lowest)
-    readonly property color hoverOverlay: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : Qt.rgba(0.0, 0.0, 0.0, 0.06)
-    readonly property color activeOverlay: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.14) : Qt.rgba(0.0, 0.0, 0.0, 0.10)
-    readonly property color menuItemHover: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.09) : Qt.rgba(0.0, 0.0, 0.0, 0.05)
-    readonly property color scrim: isDark ? Qt.rgba(0.0, 0.0, 0.0, 0.60) : Qt.rgba(0.0, 0.0, 0.0, 0.35)
+    readonly property color hoverOverlay: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : Qt.rgba(0.0, 0.0, 0.0, 0.08)
+    readonly property color activeOverlay: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.10) : Qt.rgba(0.0, 0.0, 0.0, 0.10)
+    readonly property color menuItemHover: isDark ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : Qt.rgba(0.0, 0.0, 0.0, 0.08)
+    readonly property color scrim: Qt.rgba(0.0, 0.0, 0.0, 0.32)
+    // Snackbars sit on the inverse of the surface.
+    readonly property color inverseSurface: textMain
+    readonly property color inverseSurfaceFg: tones.surface_container
     readonly property color shadow: isDark ? Qt.rgba(0.0, 0.0, 0.0, 0.45) : Qt.rgba(0.0, 0.0, 0.0, 0.14)
     readonly property color selectionBox: Qt.rgba(primary.r, primary.g, primary.b, isDark ? 0.24 : 0.16)
     readonly property color syntaxString: readable(isDark ? tertiaryContainer : primary)
@@ -2710,6 +3086,7 @@ Item {
     readonly property color rawDanger: tones.error
     readonly property color danger: highContrast ? contrasted(rawDanger, background) : rawDanger
     readonly property color dangerContainer: contrastedFill(tones.error_container)
+    readonly property color dangerContainerFg: highContrast ? textMain : tones.on_error_container
     readonly property color dangerFg: highContrast
         ? (contrast("#ffffff", danger) >= contrast("#000000", danger) ? "#ffffff" : "#000000")
         : tones.on_error
@@ -2730,9 +3107,11 @@ Item {
     }
 
     readonly property real radiusXl: scaledRadius(28)
-    readonly property real radiusL: scaledRadius(18)
+    readonly property real radiusL: scaledRadius(16)
     readonly property real radiusM: cornerRadius
     readonly property real radiusS: scaledRadius(8)
+    // M3 state layers: the content colour laid over the container.
+    function hoverOn(base, content) { return Qt.tint(base, Qt.rgba(content.r, content.g, content.b, 0.08)); }
 
     // M3 Expressive motion scheme as Qt SpringAnimation parameters. Qt's
     // spring/damping are not stiffness/damping-ratio, so each pair was fitted
@@ -2753,6 +3132,15 @@ Item {
     readonly property real effectsSlow: 3.0
     readonly property real effectsSlowDamping: 0.35
 
+    // M3 Expressive motion as bezier curves. Spatial ones move things and may
+    // overshoot; effects ones fade colour and opacity and never do.
+    readonly property var curveSpatialFast: [0.42, 1.67, 0.21, 0.90, 1, 1]
+    readonly property var curveSpatial: [0.38, 1.21, 0.22, 1.00, 1, 1]
+    readonly property var curveSize: [0.05, 0.70, 0.10, 1.00, 1, 1]
+    readonly property var curveEffects: [0.31, 0.94, 0.34, 1.00, 1, 1]
+    readonly property int motionFast: animate ? 350 : 0
+    readonly property int motionSpatial: animate ? 500 : 0
+    readonly property int motionEffects: animate ? 200 : 0
     readonly property int durationFast: animate ? 150 : 0
     readonly property int durationNormal: animate ? 250 : 0
 
@@ -2784,6 +3172,10 @@ Item {
         value = readSetting("panelOpacity");
         if (value.trim().length > 0 && isFinite(Number(value)))
             panelOpacity = Math.max(0.0, Math.min(1.0, Number(value)));
+        value = readSetting("paletteStyles");
+        if (value.length > 0) {
+            try { paletteStyles = JSON.parse(value); } catch (e) {}
+        }
         value = readSetting("accentName");
         if (value.length > 0) accentName = value;
         value = readSetting("customAccentColor");

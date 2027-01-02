@@ -135,10 +135,8 @@ LoafDialog {
             required property var modelData
             width: targetList.width
             height: 58
-            radius: theme.radiusM
+            radius: theme.radiusL
             color: dlg.selectedDisk === modelData.disk ? theme.secondaryContainer : theme.surfaceContainerLow
-            border.width: dlg.selectedDisk === modelData.disk ? 2 : 1
-            border.color: dlg.selectedDisk === modelData.disk ? theme.primary : theme.outlineAlpha(theme.borderSubtle)
 
             RowLayout {
                 anchors.fill: parent

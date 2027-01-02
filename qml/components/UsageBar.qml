@@ -12,7 +12,7 @@ Item {
 
     property real value: 0
     property color barColor: theme.primary
-    property color trackColor: theme.track
+    property color trackColor: theme.secondaryContainer
     property bool wavy: true
     property real thickness: 4
     property real amplitude: 3
@@ -29,7 +29,7 @@ Item {
 
     readonly property real clampedValue: Math.max(0, Math.min(1, isNaN(root.value) ? 0 : root.value))
     property real shown: root.clampedValue
-    Behavior on shown { enabled: theme.animate; NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+    Behavior on shown { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
     // Animates the wave phase.
     // Stops in low-power mode and with reduced motion.
@@ -53,7 +53,7 @@ Item {
         radius: theme.pillRadius(width, height)
         color: root.trackColor
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
     }
 
     Rectangle {
@@ -63,12 +63,12 @@ Item {
         color: root.barColor
         width: parent.width * root.shown
 
-        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.durationNormal } }
+        Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
     }
 
     // How much of the wave is left, 0 is a straight line.
     property real swell: root.calm ? 0 : 1
-    Behavior on swell { enabled: theme.animate; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+    Behavior on swell { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
 
     // Place of the running piece. Its end trails its start, so it stretches
     // while it speeds up and closes at the far side.
@@ -83,7 +83,7 @@ Item {
 
     readonly property real cap: root.thickness / 2
     readonly property real activeStart: root.cap + (root.width - root.thickness) * root.tail
-    readonly property real gap: root.thickness + 2
+    readonly property real gap: 4
     readonly property real activeEnd: root.cap + (root.width - root.thickness) * root.head
     readonly property real trackStart: Math.min(root.width - root.cap, root.activeEnd + root.gap + root.thickness)
 

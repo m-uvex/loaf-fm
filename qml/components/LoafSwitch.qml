@@ -11,6 +11,12 @@ Item {
     implicitHeight: 32
     implicitWidth: label.length > 0 ? 180 : 46
 
+    opacity: enabled ? 1.0 : 0.38
+    activeFocusOnTab: enabled
+    Keys.onReturnPressed: root.toggle()
+    Keys.onEnterPressed: root.toggle()
+    Keys.onSpacePressed: root.toggle()
+
     property bool checked: false
     property string label: ""
     // Optional shortcut hint rendered between the label and the track.
@@ -36,9 +42,9 @@ Item {
         SequentialAnimation {
             PauseAnimation { duration: switchPopAnim.delayMs }
             ParallelAnimation {
-                NumberAnimation { target: switchTranslate; property: "y"; from: -10; to: 0; duration: 200; easing.type: Easing.OutCubic }
-                NumberAnimation { target: root; property: "scale"; from: 0.90; to: 1.0; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
-                NumberAnimation { target: root; property: "opacity"; from: 0.0; to: 1.0; duration: 160; easing.type: Easing.OutCubic }
+                NumberAnimation { target: switchTranslate; property: "y"; from: -10; to: 0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+                NumberAnimation { target: root; property: "scale"; from: 0.90; to: 1.0; duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast }
+                NumberAnimation { target: root; property: "opacity"; from: 0.0; to: 1.0; duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects }
             }
         }
     }
@@ -76,7 +82,7 @@ Item {
         Text {
             visible: root.shortcut.length > 0
             text: root.shortcut
-            color: theme.outline
+            color: theme.textMuted
             font.pixelSize: theme.fs(11)
             font.family: theme.fontFamily
             Layout.alignment: Qt.AlignHCenter
@@ -98,30 +104,40 @@ Item {
                 opacity: switchMouse.containsMouse ? (root.checked ? 0.16 : 0.09) : 0.0
                 visible: opacity > 0.01
 
-                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
             }
 
             radius: theme.pillRadius(width, height)
             color: root.checked ? theme.primary : theme.surfaceContainerHighest
-            border.width: root.checked ? 0 : 1
-            border.color: switchMouse.containsMouse && !root.checked ? theme.primary : theme.outlineAlpha(theme.outline)
+            border.width: root.checked ? 0 : 2
+            border.color: theme.outline
 
-            Behavior on color { enabled: theme.animate; ColorAnimation { duration: 140 } }
-            Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: 140 } }
-            Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: 140 } }
+            Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+            Behavior on border.width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+            Behavior on border.color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
 
             Rectangle {
                 id: thumb
                 height: width
                 radius: theme.pillRadius(width, height)
                 y: (track.height - height) / 2
-                width: switchMouse.pressed ? 24 : (switchMouse.containsMouse ? 20 : 18)
-                x: root.checked ? (track.width - width - 4) : 4
+                width: switchMouse.pressed ? 22 : (root.checked ? 20 : 14)
+                x: (root.checked ? track.width - 13 : 13) - width / 2
                 color: root.checked ? theme.primaryFg : theme.outline
 
-                Behavior on x { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                Behavior on width { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
-                Behavior on color { enabled: theme.animate; ColorAnimation { duration: 140 } }
+                Behavior on x { enabled: theme.animate; NumberAnimation { duration: theme.motionFast; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSpatialFast } }
+                Behavior on width { enabled: theme.animate; NumberAnimation { duration: theme.motionSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveSize } }
+                Behavior on color { enabled: theme.animate; ColorAnimation { duration: theme.motionEffects; easing.type: Easing.BezierSpline; easing.bezierCurve: theme.curveEffects } }
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: -4
+                radius: theme.pillRadius(width, height)
+                color: "transparent"
+                border.width: 2
+                border.color: theme.secondary
+                visible: nativeBridge.keyboardNav && root.activeFocus
             }
 
             MouseArea {
