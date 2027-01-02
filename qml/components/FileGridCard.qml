@@ -30,13 +30,18 @@ Item {
     property string itemThumbId: ""
     property string itemDisplayName: ""
     property bool itemStarred: false
+    property bool itemSelected: false
+    property bool useModelSelected: false
+    property bool isPooled: false
 
-    GridView.onPooled: cardMouse.dragging = false
-    ListView.onPooled: cardMouse.dragging = false
+    GridView.onPooled: { isPooled = true; cardMouse.dragging = false; }
+    GridView.onReused: isPooled = false
+    ListView.onPooled: { isPooled = true; cardMouse.dragging = false; }
+    ListView.onReused: isPooled = false
     width: viewPane ? viewPane.cellW : 100
     height: viewPane ? viewPane.cellH : 100
 
-    readonly property bool isSelected: !!(viewPane && viewPane.selection && viewPane.selection[itemPath])
+    readonly property bool isSelected: useModelSelected ? itemSelected : !!(viewPane && viewPane.selection && viewPane.selection[itemPath])
     readonly property bool isCut: !!(hostWindow && hostWindow.cutSet && hostWindow.cutSet[itemPath])
     readonly property bool isRenaming: !!(viewPane && viewPane.renamingPath === itemPath)
     readonly property int cols: viewPane ? viewPane.cols() : 1
@@ -44,7 +49,7 @@ Item {
     readonly property int rowIdx: Math.floor(itemIndex / Math.max(1, cols))
 
     readonly property bool isDropTarget: itemIsDir && folderDrop.containsDrag
-    readonly property bool hasThumb: theme.showThumbnails && itemThumbable && thumbImg.status === Image.Ready && (thumbImg.implicitWidth > 1 || thumbImg.implicitHeight > 1)
+    readonly property bool hasThumb: !!(thumbLoader.item && thumbLoader.item.thumbReady)
     readonly property bool isCursor: !!(hostWindow && hostWindow.keyboardNavActive && viewPane && viewPane.isActive && viewPane.cursorPath === itemPath)
 
     Accessible.role: Accessible.ListItem
@@ -83,12 +88,12 @@ Item {
     }
 
     scale: cardMouse.pressed ? 0.94 : ((cardMouse.containsMouse && !card.isSelected) ? 1.03 : 1.0)
-    Behavior on scale { enabled: theme.animate; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
+    Behavior on scale { enabled: theme.animate && !card.isPooled; SpringAnimation { spring: theme.springFast; damping: theme.springFastDamping } }
 
     ColumnLayout {
         id: cardContentCol
         opacity: card.isCut ? 0.52 : ((card.itemName.startsWith(".") || card.itemGit === "I") && !card.isRenaming ? 0.75 : 1.0)
-        Behavior on opacity { enabled: theme.animate; NumberAnimation { duration: theme.durationFast } }
+        Behavior on opacity { enabled: theme.animate && !card.isPooled; NumberAnimation { duration: theme.durationFast } }
         anchors.fill: parent
         anchors.margins: 12 * (viewPane ? viewPane.chromeScale : 1)
         spacing: 6
@@ -113,131 +118,144 @@ Item {
                     : (theme.tintIcon(card.itemIsDir) ? theme.iconColorValue : theme.textMain)
             }
 
-            Image {
-                visible: !card.hasThumb && !card.customGlyph && (theme.iconSource !== "phosphor" || card.customTheme)
+            Loader {
                 anchors.centerIn: parent
-                source: !hostWindow ? ""
-                    : card.customTheme ? hostWindow.systemIcon(card.customIcon.name)
-                    : theme.iconSource !== "phosphor" ? hostWindow.systemIcon(card.itemSystemIcon) : ""
-                width: (viewPane ? viewPane.iconSize : 24) + 2
-                height: (viewPane ? viewPane.iconSize : 24) + 2
-                sourceSize.width: 64 * (viewPane ? viewPane.zoom : 1)
-                sourceSize.height: 64 * (viewPane ? viewPane.zoom : 1)
-                fillMode: Image.PreserveAspectFit
-                asynchronous: true
-            }
-
-            Item {
-                id: thumbFrame
-                anchors.centerIn: parent
-                visible: card.hasThumb
-                readonly property bool square: theme.thumbnailShape !== "original"
-                readonly property bool shaped: theme.thumbnailMask(card.itemPath) >= 0
-                readonly property real fit: (square || thumbImg.implicitWidth <= 0 || thumbImg.implicitHeight <= 0)
-                    ? 0 : Math.min(parent.width / thumbImg.implicitWidth, parent.height / thumbImg.implicitHeight)
-                width: fit > 0 ? Math.round(thumbImg.implicitWidth * fit) : parent.width
-                height: fit > 0 ? Math.round(thumbImg.implicitHeight * fit) : parent.height
-
-                Image {
-                    id: thumbImg
-                    anchors.fill: parent
-                    source: theme.showThumbnails && card.itemThumbable && card.itemThumbId.length > 0
-                        ? ("image://thumb/" + card.itemThumbId + theme.thumbnailSuffix(card.itemPath, thumbFrame.square)) : ""
-                    fillMode: thumbFrame.square ? Image.PreserveAspectCrop : Image.Stretch
-                    sourceSize.width: viewPane ? viewPane.thumbBox : 64
-                    sourceSize.height: viewPane ? viewPane.thumbBox : 64
+                active: !card.hasThumb && !card.customGlyph && (theme.iconSource !== "phosphor" || card.customTheme)
+                sourceComponent: Image {
+                    source: !hostWindow ? ""
+                        : card.customTheme ? hostWindow.systemIcon(card.customIcon.name)
+                        : theme.iconSource !== "phosphor" ? hostWindow.systemIcon(card.itemSystemIcon) : ""
+                    width: (viewPane ? viewPane.iconSize : 24) + 2
+                    height: (viewPane ? viewPane.iconSize : 24) + 2
+                    sourceSize.width: viewPane ? viewPane.sysIconSourcePx : 64
+                    sourceSize.height: viewPane ? viewPane.sysIconSourcePx : 64
+                    fillMode: Image.PreserveAspectFit
                     asynchronous: true
-                    cache: false
-                    smooth: true
-                    mipmap: true
-                }
-
-                Rectangle {
-                    visible: !thumbFrame.shaped
-                    anchors.fill: parent
-                    radius: theme.scaledRadius(Math.min(width, height) / 6)
-                    color: "transparent"
-                    border.color: card.isSelected ? theme.secondaryContainer : theme.outlineAlpha(theme.outlineVariant)
-                    border.width: 1
-                    opacity: card.isSelected ? 0.75 : 0.35
                 }
             }
-            Rectangle {
-                visible: card.itemGit.length > 0 && card.itemGit !== "I"
-                width: 12; height: 12; radius: 6
-                // New items get a ring, changed ones a filled dot.
-                color: card.itemGit === "U" || card.itemGit === "D" ? theme.danger
-                    : card.itemGit === "A" ? theme.surfaceContainer : theme.primary
-                border.color: card.itemGit === "A" ? theme.primary : theme.surfaceContainer
-                border.width: 2
+
+            Loader {
+                id: thumbLoader
+                anchors.fill: parent
+                active: theme.showThumbnails && card.itemThumbable && card.itemThumbId.length > 0
+                sourceComponent: Item {
+                    id: thumbFrame
+                    readonly property bool square: theme.thumbnailShape !== "original"
+                    readonly property bool shaped: theme.thumbnailMask(card.itemPath) >= 0
+                    readonly property bool thumbReady: thumbImg.status === Image.Ready && (thumbImg.implicitWidth > 1 || thumbImg.implicitHeight > 1)
+                    readonly property real fit: (square || thumbImg.implicitWidth <= 0 || thumbImg.implicitHeight <= 0)
+                        ? 0 : Math.min(thumbLoader.width / thumbImg.implicitWidth, thumbLoader.height / thumbImg.implicitHeight)
+                    anchors.centerIn: parent
+                    visible: thumbReady
+                    width: fit > 0 ? Math.round(thumbImg.implicitWidth * fit) : thumbLoader.width
+                    height: fit > 0 ? Math.round(thumbImg.implicitHeight * fit) : thumbLoader.height
+
+                    Image {
+                        id: thumbImg
+                        anchors.fill: parent
+                        source: "image://thumb/" + card.itemThumbId + theme.thumbnailSuffix(card.itemPath, thumbFrame.square)
+                        fillMode: thumbFrame.square ? Image.PreserveAspectCrop : Image.Stretch
+                        sourceSize.width: viewPane ? viewPane.thumbBox : 64
+                        sourceSize.height: viewPane ? viewPane.thumbBox : 64
+                        asynchronous: true
+                        cache: false
+                        smooth: true
+                        mipmap: true
+                    }
+
+                    Rectangle {
+                        visible: !thumbFrame.shaped
+                        anchors.fill: parent
+                        radius: theme.scaledRadius(Math.min(width, height) / 6)
+                        color: "transparent"
+                        border.color: card.isSelected ? theme.secondaryContainer : theme.outlineAlpha(theme.outlineVariant)
+                        border.width: 1
+                        opacity: card.isSelected ? 0.75 : 0.35
+                    }
+                }
+            }
+
+            Loader {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.margins: -2
+                active: card.itemGit.length > 0 && card.itemGit !== "I"
+                sourceComponent: Rectangle {
+                    width: 12; height: 12; radius: 6
+                    // New items get a ring, changed ones a filled dot.
+                    color: card.itemGit === "U" || card.itemGit === "D" ? theme.danger
+                        : card.itemGit === "A" ? theme.surfaceContainer : theme.primary
+                    border.color: card.itemGit === "A" ? theme.primary : theme.surfaceContainer
+                    border.width: 2
+                }
             }
-            Rectangle {
-                visible: card.itemIsSymlink
-                width: 14; height: 14; radius: theme.scaledRadius(7)
-                color: theme.surfaceContainer
-                border.color: theme.outlineAlpha(theme.outlineVariant)
-                border.width: 1
+
+            Loader {
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right
-                LoafIcon { anchors.centerIn: parent; name: "arrow-square-out"; size: 9; color: theme.primary }
+                active: card.itemIsSymlink
+                sourceComponent: Rectangle {
+                    width: 14; height: 14; radius: theme.scaledRadius(7)
+                    color: theme.surfaceContainer
+                    border.color: theme.outlineAlpha(theme.outlineVariant)
+                    border.width: 1
+                    LoafIcon { anchors.centerIn: parent; name: "arrow-square-out"; size: 9; color: theme.primary }
+                }
             }
-            LoafIcon {
-                visible: card.itemStarred
+
+            Loader {
                 anchors.top: parent.top
                 anchors.right: parent.right
                 anchors.margins: -4
-                name: "star"
-                size: 13
-                color: theme.primary
+                active: card.itemStarred
+                sourceComponent: LoafIcon {
+                    name: "star"
+                    size: 13
+                    color: theme.primary
+                }
+            }
+        }
+
+        Text {
+            id: gridNameLabel
+            visible: !card.isRenaming
+            Layout.fillWidth: true
+            Layout.preferredHeight: 30
+            readonly property string shownName: theme.displayName((engineModel && engineModel.is_searching_everywhere) ? (card.itemDisplayName || card.itemName) : card.itemName, card.itemIsDir)
+            readonly property string elidedName: nativeBridge.elideFileName(shownName, font, width, 2, card.itemIsDir || !theme.showExtensions)
+            // Qt does not break at "_" or ".", so zero-width spaces give it somewhere to.
+            text: elidedName !== shownName ? elidedName : shownName.replace(/([_.])(?=.)/g, "$1\u200b")
+            textFormat: Text.PlainText
+            color: card.isSelected ? theme.secondaryContainerFg : theme.textMain
+            font.pixelSize: theme.fs(11)
+            font.bold: card.itemIsDir || card.isSelected
+            font.weight: theme.fw(card.itemIsDir || card.isSelected)
+            font.family: theme.fontFamily
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignTop
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.NoButton
+                hoverEnabled: true
+                onEntered: if ((gridNameLabel.truncated || gridNameLabel.elidedName !== gridNameLabel.shownName) && typeof tooltip !== "undefined") tooltip.show(gridNameLabel, gridNameLabel.shownName)
+                onExited: if (typeof tooltip !== "undefined") tooltip.hide(gridNameLabel)
             }
         }
 
         Loader {
+            visible: card.isRenaming
+            active: card.isRenaming
             Layout.fillWidth: true
             Layout.preferredHeight: 30
-            active: true
-            sourceComponent: card.isRenaming ? renameEditor : nameLabel
-
-            Component {
-                id: nameLabel
-                Text {
-                    id: gridNameLabel
-                    readonly property string shownName: theme.displayName((engineModel && engineModel.is_searching_everywhere) ? (card.itemDisplayName || card.itemName) : card.itemName, card.itemIsDir)
-                    readonly property string elidedName: nativeBridge.elideFileName(shownName, font, width, 2, card.itemIsDir || !theme.showExtensions)
-                    // Qt does not break at "_" or ".", so zero-width spaces give it somewhere to.
-                    text: elidedName !== shownName ? elidedName : shownName.replace(/([_.])(?=.)/g, "$1\u200b")
-                    textFormat: Text.PlainText
-                    color: card.isSelected ? theme.secondaryContainerFg : theme.textMain
-                    font.pixelSize: theme.fs(11)
-                    font.bold: card.itemIsDir || card.isSelected
-                    font.weight: theme.fw(card.itemIsDir || card.isSelected)
-                    font.family: theme.fontFamily
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignTop
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-
-                    MouseArea {
-                        anchors.fill: parent
-                        acceptedButtons: Qt.NoButton
-                        hoverEnabled: true
-                        onEntered: if ((gridNameLabel.truncated || gridNameLabel.elidedName !== gridNameLabel.shownName) && typeof tooltip !== "undefined") tooltip.show(gridNameLabel, gridNameLabel.shownName)
-                        onExited: if (typeof tooltip !== "undefined") tooltip.hide(gridNameLabel)
-                    }
-                }
-            }
-            Component {
-                id: renameEditor
-                InlineRename {
-                    originalName: card.itemName
-                    isDir: card.itemIsDir
-                    onCommit: function(text) { if (viewPane) viewPane.commitRename(card.itemPath, text); }
-                    onCancel: if (viewPane) viewPane.cancelRename()
-                }
+            sourceComponent: InlineRename {
+                originalName: card.itemName
+                isDir: card.itemIsDir
+                onCommit: function(text) { if (viewPane) viewPane.commitRename(card.itemPath, text); }
+                onCancel: if (viewPane) viewPane.cancelRename()
             }
         }
 

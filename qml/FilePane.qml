@@ -34,7 +34,11 @@ Item {
     readonly property int selectedCount: Object.keys(selection).length
     readonly property bool compactHeader: width < 500
     readonly property real badgeWidthLimit: compactHeader ? width : Math.max(0, (width - 90) / 2)
-    onSelectionChanged: paneEngine.set_selected_size_paths(JSON.stringify(selectedPaths()))
+    onSelectionChanged: {
+        var pathsJson = JSON.stringify(selectedPaths());
+        paneEngine.set_selection_paths(pathsJson);
+        paneEngine.set_selected_size_paths(pathsJson);
+    }
 
     // Rubber-band box of the file views, in the view's content coordinates.
     component RubberBand: Rectangle {
@@ -526,20 +530,39 @@ Item {
     onCellWChanged: scheduleVisualRows()
     onCellHChanged: scheduleVisualRows()
 
+    function msUntilMidnight() {
+        var now = new Date();
+        var next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+        return Math.max(1000, next.getTime() - now.getTime());
+    }
+
     Timer {
         id: midnightTimer
-        interval: 15000
-        repeat: true
-        running: pane.visible
+        interval: pane.msUntilMidnight()
+        repeat: false
+        running: pane.visible && (paneEngine.group_by === "modified" || paneEngine.sort_by === "modified")
         property string lastDateKey: Qt.formatDate(new Date(), "yyyy-MM-dd")
-        onTriggered: {
-            var key = Qt.formatDate(new Date(), "yyyy-MM-dd");
-            if (key !== lastDateKey) {
-                if (paneEngine.group_by === "modified" || paneEngine.sort_by === "modified") {
+        onRunningChanged: {
+            if (running) {
+                interval = pane.msUntilMidnight();
+                var key = Qt.formatDate(new Date(), "yyyy-MM-dd");
+                if (key !== lastDateKey) {
+                    lastDateKey = key;
                     paneEngine.set_sort(paneEngine.sort_by, paneEngine.sort_ascending);
                 }
             }
-            lastDateKey = key;
+        }
+        onTriggered: {
+            var key = Qt.formatDate(new Date(), "yyyy-MM-dd");
+            if (key !== lastDateKey) {
+                lastDateKey = key;
+                if (paneEngine.group_by === "modified" || paneEngine.sort_by === "modified")
+                    paneEngine.set_sort(paneEngine.sort_by, paneEngine.sort_ascending);
+            }
+            if (pane.visible && (paneEngine.group_by === "modified" || paneEngine.sort_by === "modified")) {
+                interval = pane.msUntilMidnight();
+                restart();
+            }
         }
     }
 
@@ -1103,6 +1126,7 @@ Item {
     // Thumbnails are requested for the zoom being animated to, not every
     // step of the spring, so a zoom change loads each one once.
     readonly property int thumbBox: Math.round(46 * theme.zoom)
+    readonly property int sysIconSourcePx: Math.round(64 * theme.zoom)
 
     ParallelAnimation {
         id: enterAnim
@@ -2293,6 +2317,7 @@ Item {
                     required property bool starred
                     required property string custom_icon
                     required property string type_icon
+                    required property bool selected
 
                     itemIndex: index
                     itemName: name
@@ -2308,6 +2333,8 @@ Item {
                     itemThumbId: thumb_id
                     itemDisplayName: display_name
                     itemStarred: starred
+                    useModelSelected: true
+                    itemSelected: selected
                 }
             }
                 }
@@ -2532,27 +2559,33 @@ Item {
                             anchors.left: parent.left
                             anchors.top: parent.top
                             spacing: 0
+                            // Fixed slot count keeps pooled card delegates alive across row reuse.
                             Repeater {
-                                model: cardRowItem.rowItems
+                                model: modelData.isHeader ? 0 : pane.cols()
                                 delegate: FileGridCard {
+                                    readonly property var itemData: index < cardRowItem.rowItems.length ? cardRowItem.rowItems[index] : null
+                                    visible: itemData !== null
+                                    enabled: itemData !== null
+
                                     viewPane: pane
                                     hostWindow: window
                                     engineModel: paneEngine
                                     fileDragManager: dragManager
 
-                                    itemIndex: modelData.index
-                                    itemName: modelData.name
-                                    itemPath: modelData.path
-                                    itemIsDir: modelData.is_dir
-                                    itemIsSymlink: modelData.is_symlink
-                                    itemIcon: modelData.icon
-                                    itemSystemIcon: modelData.system_icon
-                                    itemCustomIcon: modelData.custom_icon || ""
-                                    itemTypeIcon: modelData.type_icon || ""
-                                    itemThumbable: modelData.thumbable
-                                    itemThumbId: modelData.thumb_id
-                                    itemDisplayName: modelData.display_name
-                                    itemStarred: modelData.starred
+                                    itemIndex: itemData ? itemData.index : 0
+                                    itemName: itemData ? itemData.name : ""
+                                    itemPath: itemData ? itemData.path : ""
+                                    itemIsDir: itemData ? itemData.is_dir : false
+                                    itemIsSymlink: itemData ? itemData.is_symlink : false
+                                    itemGit: (itemData && theme.showStatusDots) ? (pane.gitFiles[itemData.name] || "") : ""
+                                    itemIcon: itemData ? itemData.icon : ""
+                                    itemSystemIcon: itemData ? itemData.system_icon : ""
+                                    itemCustomIcon: itemData ? (itemData.custom_icon || "") : ""
+                                    itemTypeIcon: itemData ? (itemData.type_icon || "") : ""
+                                    itemThumbable: itemData ? itemData.thumbable : false
+                                    itemThumbId: itemData ? itemData.thumb_id : ""
+                                    itemDisplayName: itemData ? itemData.display_name : ""
+                                    itemStarred: itemData ? itemData.starred : false
                                 }
                             }
                         }
@@ -2986,15 +3019,17 @@ Item {
                     required property bool starred
                     required property string custom_icon
                     required property string type_icon
+                    required property bool selected
 
-                    readonly property bool isSelected: !!pane.selection[path]
+                    readonly property bool isSelected: selected
                     readonly property bool isCut: !!window.cutSet[path]
                     readonly property string effectiveCustomIcon: custom_icon.length > 0 ? custom_icon : type_icon
                     readonly property var customIcon: effectiveCustomIcon.length > 0 ? JSON.parse(effectiveCustomIcon) : null
                     readonly property bool customGlyph: !!customIcon && customIcon.kind === "glyph" && !isCut
                     readonly property bool customTheme: !!customIcon && customIcon.kind === "theme" && !isCut
                     readonly property bool isDropTarget: listDrop.containsDrag
-                    readonly property bool hasThumb: theme.showThumbnails && thumbable && listThumb.status === Image.Ready && (listThumb.implicitWidth > 1 || listThumb.implicitHeight > 1)
+                    readonly property bool hasThumb: !!(listThumbLoader.item && listThumbLoader.item.thumbReady)
+                    readonly property string gitLetter: theme.showStatusDots ? (pane.gitFiles[name] || "") : ""
                     readonly property bool isCursor: window.keyboardNavActive && pane.isActive && pane.cursorPath === path
 
                     Accessible.role: Accessible.ListItem
@@ -3053,130 +3088,140 @@ Item {
                                         : row.isSelected ? theme.secondaryContainerFg
                                         : (theme.tintIcon(row.is_dir) ? theme.iconColorValue : theme.textMain)
                                 }
-                                Image {
-                                    visible: !row.hasThumb && !row.customGlyph && (theme.iconSource !== "phosphor" || row.customTheme)
+                                Loader {
                                     anchors.centerIn: parent
-                                    source: row.customTheme ? window.systemIcon(row.customIcon.name)
-                                        : theme.iconSource !== "phosphor" ? window.systemIcon(row.system_icon) : ""
-                                    width: 18; height: 18
-                                    sourceSize.width: 36; sourceSize.height: 36
-                                    fillMode: Image.PreserveAspectFit
-                                    asynchronous: true
-                                }
-                                Rectangle {
-                                    anchors.fill: parent
-                                    visible: row.hasThumb
-                                    radius: theme.scaledRadius(6)
-                                    color: theme.thumbnailMask(row.path) < 0 ? theme.surfaceContainerHigh : "transparent"
-                                    clip: true
-                                    Image {
-                                        id: listThumb
-                                        anchors.fill: parent
-                                        source: theme.showThumbnails && row.thumbable && row.thumb_id.length > 0 ? ("image://thumb/" + row.thumb_id + theme.thumbnailSuffix(row.path, true)) : ""
-                                        fillMode: Image.PreserveAspectCrop
-                                        // A shape needs more pixels than a rounded square to keep its edge clean.
-                                        readonly property int side: theme.thumbnailMask(row.path) < 0 ? 24 : 44
-                                        sourceSize: Qt.size(side, side)
+                                    active: !row.hasThumb && !row.customGlyph && (theme.iconSource !== "phosphor" || row.customTheme)
+                                    sourceComponent: Image {
+                                        source: row.customTheme ? window.systemIcon(row.customIcon.name)
+                                            : theme.iconSource !== "phosphor" ? window.systemIcon(row.system_icon) : ""
+                                        width: 18; height: 18
+                                        sourceSize.width: 36; sourceSize.height: 36
+                                        fillMode: Image.PreserveAspectFit
                                         asynchronous: true
                                         cache: false
                                     }
                                 }
-                                Rectangle {
-                                    id: gitDot
-                                    readonly property string letter: theme.showStatusDots ? (pane.gitFiles[row.name] || "") : ""
-                                    visible: letter.length > 0 && letter !== "I"
-                                    width: 10; height: 10; radius: 5
-                                    color: pane.gitBadgeColor(letter)
-                                    border.color: letter === "A" ? theme.primary : theme.surfaceContainer
-                                    border.width: 1.5
-                                    anchors.top: parent.top
-                                    anchors.right: parent.right
-                                    HoverHandler {
-                                        id: gitDotHover
-                                        onHoveredChanged: {
-                                            if (typeof tooltip === "undefined")
-                                                return;
-                                            if (hovered)
-                                                tooltip.show(gitDot, pane.gitBadgeTip(gitDot.letter));
-                                            else
-                                                tooltip.hide(gitDot);
+                                Loader {
+                                    id: listThumbLoader
+                                    anchors.fill: parent
+                                    active: theme.showThumbnails && row.thumbable && row.thumb_id.length > 0
+                                    sourceComponent: Rectangle {
+                                        readonly property bool thumbReady: listThumb.status === Image.Ready && (listThumb.implicitWidth > 1 || listThumb.implicitHeight > 1)
+                                        visible: thumbReady
+                                        radius: theme.scaledRadius(6)
+                                        color: theme.thumbnailMask(row.path) < 0 ? theme.surfaceContainerHigh : "transparent"
+                                        Image {
+                                            id: listThumb
+                                            anchors.fill: parent
+                                            source: "image://thumb/" + row.thumb_id + theme.thumbnailSuffix(row.path, true)
+                                            fillMode: Image.PreserveAspectCrop
+                                            // A shape needs more pixels than a rounded square to keep its edge clean.
+                                            readonly property int side: theme.thumbnailMask(row.path) < 0 ? 24 : 44
+                                            sourceSize: Qt.size(side, side)
+                                            asynchronous: true
+                                            cache: false
                                         }
                                     }
                                 }
-                                Rectangle {
-                                    visible: row.is_symlink
-                                    width: 10; height: 10; radius: theme.scaledRadius(5)
-                                    color: theme.surfaceContainer
-                                    border.color: theme.outlineAlpha(theme.outlineVariant)
-                                    border.width: 1
+                                Loader {
+                                    anchors.top: parent.top
+                                    anchors.right: parent.right
+                                    active: row.gitLetter.length > 0 && row.gitLetter !== "I"
+                                    sourceComponent: Rectangle {
+                                        id: gitDot
+                                        width: 10; height: 10; radius: 5
+                                        color: pane.gitBadgeColor(row.gitLetter)
+                                        border.color: row.gitLetter === "A" ? theme.primary : theme.surfaceContainer
+                                        border.width: 1.5
+                                        HoverHandler {
+                                            id: gitDotHover
+                                            onHoveredChanged: {
+                                                if (typeof tooltip === "undefined")
+                                                    return;
+                                                if (hovered)
+                                                    tooltip.show(gitDot, pane.gitBadgeTip(row.gitLetter));
+                                                else
+                                                    tooltip.hide(gitDot);
+                                            }
+                                        }
+                                    }
+                                }
+                                Loader {
                                     anchors.bottom: parent.bottom
                                     anchors.right: parent.right
-                                    LoafIcon { anchors.centerIn: parent; name: "arrow-square-out"; size: 7; color: theme.primary }
+                                    active: row.is_symlink
+                                    sourceComponent: Rectangle {
+                                        width: 10; height: 10; radius: theme.scaledRadius(5)
+                                        color: theme.surfaceContainer
+                                        border.color: theme.outlineAlpha(theme.outlineVariant)
+                                        border.width: 1
+                                        LoafIcon { anchors.centerIn: parent; name: "arrow-square-out"; size: 7; color: theme.primary }
+                                    }
+                                }
+                            }
+
+                            ColumnLayout {
+                                visible: pane.renamingPath !== row.path
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 26
+                                spacing: 0
+                                Text {
+                                    id: fileNameText
+                                    Layout.fillWidth: true
+                                    readonly property string shownName: theme.displayName(paneEngine.is_searching_everywhere ? (row.display_name || row.name) : row.name, row.is_dir)
+                                    readonly property string elidedName: nativeBridge.elideFileName(shownName, font, width, 1, row.is_dir || !theme.showExtensions)
+                                    text: elidedName
+                                    textFormat: Text.PlainText
+                                    color: row.isSelected ? theme.secondaryContainerFg : theme.textMain
+                                    font.pixelSize: theme.fs(13)
+                                    font.bold: row.is_dir || row.isSelected
+                                    font.weight: theme.fw(row.is_dir || row.isSelected)
+                                    font.family: theme.fontFamily
+                                    elide: Text.ElideRight
+                                    verticalAlignment: Text.AlignVCenter
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        acceptedButtons: Qt.NoButton
+                                        hoverEnabled: true
+                                        onEntered: if ((fileNameText.truncated || fileNameText.elidedName !== fileNameText.shownName) && typeof tooltip !== "undefined") tooltip.show(fileNameText, fileNameText.shownName)
+                                        onExited: if (typeof tooltip !== "undefined") tooltip.hide(fileNameText)
+                                    }
+                                }
+                                Text {
+                                    // Where search / recent / trash items live.
+                                    visible: row.detail.length > 0
+                                    Layout.fillWidth: true
+                                    text: row.detail
+                                    color: theme.textMuted
+                                    font.pixelSize: theme.fs(12)
+                                    font.weight: theme.fontWeight
+                                    font.family: theme.fontFamily
+                                    elide: Text.ElideMiddle
                                 }
                             }
 
                             Loader {
-                                id: listNameLoader
+                                visible: pane.renamingPath === row.path
+                                active: pane.renamingPath === row.path
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 26
-                                sourceComponent: pane.renamingPath === row.path ? listRename : listName
-                                Component {
-                                    id: listName
-                                    ColumnLayout {
-                                        spacing: 0
-                                        Text {
-                                            id: fileNameText
-                                            Layout.fillWidth: true
-                                            readonly property string shownName: theme.displayName(paneEngine.is_searching_everywhere ? (row.display_name || row.name) : row.name, row.is_dir)
-                                            readonly property string elidedName: nativeBridge.elideFileName(shownName, font, width, 1, row.is_dir || !theme.showExtensions)
-                                            text: elidedName
-                                            textFormat: Text.PlainText
-                                            color: row.isSelected ? theme.secondaryContainerFg : theme.textMain
-                                            font.pixelSize: theme.fs(13)
-                                            font.bold: row.is_dir || row.isSelected
-                                            font.weight: theme.fw(row.is_dir || row.isSelected)
-                                            font.family: theme.fontFamily
-                                            elide: Text.ElideRight
-                                            verticalAlignment: Text.AlignVCenter
-
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                acceptedButtons: Qt.NoButton
-                                                hoverEnabled: true
-                                                onEntered: if ((fileNameText.truncated || fileNameText.elidedName !== fileNameText.shownName) && typeof tooltip !== "undefined") tooltip.show(fileNameText, fileNameText.shownName)
-                                                onExited: if (typeof tooltip !== "undefined") tooltip.hide(fileNameText)
-                                            }
-                                        }
-                                        Text {
-                                            // Where search / recent / trash items live.
-                                            visible: row.detail.length > 0
-                                            Layout.fillWidth: true
-                                            text: row.detail
-                                            color: theme.textMuted
-                                            font.pixelSize: theme.fs(12)
-                                            font.weight: theme.fontWeight
-                                            font.family: theme.fontFamily
-                                            elide: Text.ElideMiddle
-                                        }
-                                    }
-                                }
-                                Component {
-                                    id: listRename
-                                    InlineRename {
-                                        originalName: row.name
-                                        isDir: row.is_dir
-                                        horizontal: true
-                                        onCommit: function(text) { pane.commitRename(row.path, text); }
-                                        onCancel: pane.cancelRename()
-                                    }
+                                sourceComponent: InlineRename {
+                                    originalName: row.name
+                                    isDir: row.is_dir
+                                    horizontal: true
+                                    onCommit: function(text) { pane.commitRename(row.path, text); }
+                                    onCancel: pane.cancelRename()
                                 }
                             }
 
-                            LoafIcon {
-                                visible: row.starred
-                                name: "star"
-                                size: 13
-                                color: theme.primary
+                            Loader {
+                                active: row.starred
+                                sourceComponent: LoafIcon {
+                                    name: "star"
+                                    size: 13
+                                    color: theme.primary
+                                }
                             }
                         }
 

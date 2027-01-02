@@ -41,7 +41,7 @@ LoafDialog {
     }
     function loadNames() {
         if (usesGlyphs) {
-            theme.allIconWeights = true;
+            theme.ensureAllIconWeights();
             allNames = Object.keys(theme.glyphs).sort();
         } else {
             allNames = JSON.parse(core.theme_icon_names_json(theme.iconSource === "custom" ? theme.customIconTheme : theme.iconSource) || "[]");
