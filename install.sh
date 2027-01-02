@@ -25,7 +25,6 @@ set -eo pipefail
 
 REPO="m-uvex/loaf"
 GITHUB="https://github.com"
-API="https://api.github.com"
 
 RESET='\033[0m'
 BOLD='\033[1m'
@@ -128,7 +127,7 @@ detect_pkg_family() {
 }
 
 determine_prefix() {
-    if [ "${SYSTEM_INSTALL:-0}" -eq 1 ] || [ "${1:-}" = "--system" ] || [ "${EUID:-$(id -u)}" -eq 0 ]; then
+    if [ "${SYSTEM_INSTALL:-0}" -eq 1 ] || [ "${EUID:-$(id -u)}" -eq 0 ]; then
         PREFIX="${PREFIX:-/usr/local}"
     else
         PREFIX="${PREFIX:-$HOME/.local}"
@@ -146,47 +145,82 @@ as_root() {
     fi
 }
 
-check_installed() {
+as_owner() {
+    if [ "${SYSTEM_INSTALL:-0}" -eq 1 ]; then
+        as_root "$@"
+    else
+        "$@"
+    fi
+}
+
+package_installed() {
     case "${PKG_FAMILY:-none}" in
         deb)    command -v dpkg >/dev/null 2>&1 && dpkg -s loaf >/dev/null 2>&1 && return 0 ;;
         rpm)    command -v rpm >/dev/null 2>&1 && rpm -q loaf >/dev/null 2>&1 && return 0 ;;
         pacman) command -v pacman >/dev/null 2>&1 && pacman -Q loaf >/dev/null 2>&1 && return 0 ;;
     esac
-    [ -f "$PREFIX/bin/loaf" ]
+    return 1
 }
 
-RELEASE_JSON=""
-get_release_info() {
-    if [ -n "$RELEASE_JSON" ]; then
+check_installed() {
+    package_installed || [ -f "$PREFIX/bin/loaf" ]
+}
+
+RELEASE_TAG=""
+# The releases/latest redirect skips drafts and prereleases and, unlike the
+# API, has no rate limit.
+resolve_release_tag() {
+    if [ -n "$RELEASE_TAG" ]; then
         return 0
     fi
-
+    if [ "${VERSION_TAG:-}" = "nightly" ]; then
+        RELEASE_TAG="nightly"
+        return 0
+    fi
     local url
-    if [ -n "${VERSION_TAG:-}" ] && [ "$VERSION_TAG" != "latest" ]; then
-        url="$API/repos/$REPO/releases/tags/$VERSION_TAG"
-    else
-        url="$API/repos/$REPO/releases/latest"
-    fi
-
-    echo -e "${CYAN}[*] Fetching release metadata from GitHub...${RESET}"
-    RELEASE_JSON="$(curl -fsSL --max-time 15 "$url" 2>/dev/null || true)"
-    if [ -z "$RELEASE_JSON" ]; then
-        echo -e "${AMBER}[!] GitHub API request failed (rate limited?). Fetching releases page...${RESET}"
-        # Fallback to direct releases page if API is rate-limited
-        if [ -n "${VERSION_TAG:-}" ] && [ "$VERSION_TAG" != "latest" ]; then
-            RELEASE_JSON="$(curl -fsSL --max-time 15 "$GITHUB/$REPO/releases/tag/$VERSION_TAG" 2>/dev/null || true)"
-        else
-            RELEASE_JSON="$(curl -fsSL --max-time 15 "$GITHUB/$REPO/releases/latest" 2>/dev/null || true)"
-        fi
-    fi
+    url="$(curl -fsSL --max-time 30 -o /dev/null -w '%{url_effective}' "$GITHUB/$REPO/releases/latest" || true)"
+    case "$url" in
+        */releases/tag/v*) RELEASE_TAG="${url##*/}" ;;
+        *)
+            echo -e "${RED}Error: Could not find the latest release on GitHub.${RESET}"
+            return 1
+            ;;
+    esac
 }
 
-extract_asset_url() {
-    local pattern="$1"
-    printf '%s' "$RELEASE_JSON" \
-        | grep -o '"browser_download_url": *"[^"]*'"$pattern"'"' \
-        | head -n 1 \
-        | sed 's/.*"\(https[^"]*\)".*/\1/'
+# Exact asset names: the nightly release uses "nightly" where a stable one
+# carries its version.
+asset_name() {
+    local kind="$1" ver="${RELEASE_TAG#v}"
+    case "$PKG_FAMILY-$kind" in
+        deb-native)
+            if [ "$ver" = "nightly" ]; then echo "loaf_nightly_${DEB_ARCH}.deb"
+            else echo "loaf_${ver}_${DEB_ARCH}.deb"; fi ;;
+        pacman-native)
+            if [ "$ver" = "nightly" ]; then echo "loaf-nightly-${BINARY_ARCH}.pkg.tar.zst"
+            else echo "loaf-${ver}-1-${BINARY_ARCH}.pkg.tar.zst"; fi ;;
+        rpm-native)
+            if [ "$ver" = "nightly" ]; then echo "loaf-nightly.${BINARY_ARCH}.rpm"
+            else echo "loaf-${ver}-1.${BINARY_ARCH}.rpm"; fi ;;
+        *-appimage) echo "Loaf-${RELEASE_TAG}-${BINARY_ARCH}.AppImage" ;;
+        *) echo "loaf-${RELEASE_TAG}-linux-${BINARY_ARCH}.tar.gz" ;;
+    esac
+}
+
+# A file that does not match its published checksum is never installed.
+verify_checksum() {
+    local file="$1" name="$2" sums="SHA256SUMS" expected
+    [ "$BINARY_ARCH" = "x86_64" ] || sums="SHA256SUMS-$BINARY_ARCH"
+    expected="$(curl -fsSL --max-time 30 "$GITHUB/$REPO/releases/download/$RELEASE_TAG/$sums" 2>/dev/null \
+        | awk -v n="$name" '$2 == n || $2 == "*" n { print $1; exit }')" || true
+    if [ -z "$expected" ]; then
+        echo -e "${RED}Error: $sums has no checksum for $name.${RESET}"
+        return 1
+    fi
+    if [ "$(sha256sum "$file" | awk '{print $1}')" != "$expected" ]; then
+        echo -e "${RED}Error: $name does not match its published checksum.${RESET}"
+        return 1
+    fi
 }
 
 download_asset() {
@@ -194,38 +228,17 @@ download_asset() {
     ASSET_FILE=""
     SRC_ROOT=""
 
-    get_release_info
+    resolve_release_tag || return 1
 
-    local pattern
-    local ver="${VERSION_TAG#v}"
-    local vpat="${ver:-[^\"/]*}"
-
-    # The nightly release also keeps the packages of every past version, so
-    # only its "nightly" names point at the current build.
-    local name=".*"
-    [ "${VERSION_TAG:-}" = "nightly" ] && name="nightly"
-
-    case "$PKG_FAMILY-$kind" in
-        deb-native)    pattern="loaf_${name}_${DEB_ARCH}\\.deb" ;;
-        pacman-native) pattern="loaf-${name}-${BINARY_ARCH}\\.pkg\\.tar\\.zst" ;;
-        rpm-native)    pattern="loaf-${name}\\.${BINARY_ARCH}\\.rpm" ;;
-        *-appimage)    pattern="Loaf-${name}-${BINARY_ARCH}\\.AppImage" ;;
-        *)             pattern="loaf-${name}-linux-${BINARY_ARCH}\\.tar\\.gz" ;;
-    esac
-
-    local url
-    url="$(extract_asset_url "$pattern")"
-    if [ -z "$url" ]; then
-        return 1
-    fi
-
-    local filename
-    filename="$(basename "$url")"
+    local filename url
+    filename="$(asset_name "$kind")"
+    url="$GITHUB/$REPO/releases/download/$RELEASE_TAG/$filename"
     echo -e "${CYAN}[*] Downloading $filename...${RESET}"
     if ! curl -fSL --progress-bar "$url" -o "$dest/$filename"; then
         echo -e "${RED}Error: Failed to download $url${RESET}"
         return 1
     fi
+    verify_checksum "$dest/$filename" "$filename" || return 1
 
     ASSET_FILE="$dest/$filename"
 
@@ -246,10 +259,8 @@ install_native_package() {
         deb)
             if command -v apt-get >/dev/null 2>&1; then
                 as_root apt-get update -qq || true
-                as_root apt-get install -y "$pkgfile" || {
-                    as_root dpkg -i "$pkgfile" || true
-                    as_root apt-get install -f -y
-                }
+                # Reinstall and downgrade cover moving between stable and nightly.
+                as_root apt-get install -y --reinstall --allow-downgrades "$pkgfile"
             else
                 as_root dpkg -i "$pkgfile"
             fi
@@ -259,9 +270,20 @@ install_native_package() {
             ;;
         rpm)
             if [ "$RPM_FRONTEND" = "zypper" ]; then
-                as_root zypper --non-interactive install "$pkgfile"
+                as_root zypper --non-interactive --no-gpg-checks install --oldpackage --force "$pkgfile"
             else
-                as_root dnf install -y "$pkgfile"
+                # "dnf install" does nothing for an equal or older version.
+                local want have
+                want="$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "$pkgfile" 2>/dev/null)"
+                have="$(rpm -q --qf '%{VERSION}-%{RELEASE}' loaf 2>/dev/null || true)"
+                if [ "$have" = "$want" ]; then
+                    as_root dnf reinstall -y "$pkgfile"
+                else
+                    as_root dnf install -y "$pkgfile" || true
+                    if [ "$(rpm -q --qf '%{VERSION}-%{RELEASE}' loaf 2>/dev/null)" != "$want" ]; then
+                        as_root dnf downgrade -y "$pkgfile"
+                    fi
+                fi
             fi
             ;;
         *)
@@ -317,39 +339,40 @@ install_drive_tools() {
     esac
 }
 
+install_desktop_entry() {
+    local src="$1" name="$2"
+    [ -f "$src" ] || return 0
+    as_owner install -m 644 "$src" "$PREFIX/share/applications/$name"
+    as_owner sed -i "s|^Exec=loaf|Exec=$PREFIX/bin/loaf|" "$PREFIX/share/applications/$name"
+}
+
 install_from_tree() {
     local tree="$1"
     install_gvfs_smb
     install_drive_tools
     echo -e "${CYAN}[*] Installing files into $PREFIX...${RESET}"
-    mkdir -p "$PREFIX/bin" "$PREFIX/share/applications" "$PREFIX/share/icons/hicolor"
+    as_owner mkdir -p "$PREFIX/bin" "$PREFIX/share/applications" "$PREFIX/share/icons/hicolor"
 
-    install -m 755 "$tree/bin/loaf" "$PREFIX/bin/loaf"
+    as_owner install -m 755 "$tree/bin/loaf" "$PREFIX/bin/loaf"
     if [ -d "$tree/lib/loaf/qml" ]; then
-        mkdir -p "$PREFIX/lib/loaf/qml"
-        cp -r "$tree/lib/loaf/qml/." "$PREFIX/lib/loaf/qml/"
+        as_owner mkdir -p "$PREFIX/lib/loaf/qml"
+        as_owner cp -r "$tree/lib/loaf/qml/." "$PREFIX/lib/loaf/qml/"
     fi
 
-    if [ -f "$tree/share/applications/loaf.desktop" ]; then
-        install -m 644 "$tree/share/applications/loaf.desktop" "$PREFIX/share/applications/loaf.desktop"
-        if [ "$PREFIX" != "/usr" ]; then
-            if ! sed -i "s|^Exec=loaf|Exec=$PREFIX/bin/loaf|" "$PREFIX/share/applications/loaf.desktop" 2>/dev/null; then
-                echo -e "${AMBER}[!] Warning: failed to update Exec path in $PREFIX/share/applications/loaf.desktop${RESET}" >&2
-            fi
-        fi
-    fi
+    install_desktop_entry "$tree/share/applications/loaf.desktop" loaf.desktop
+    install_desktop_entry "$tree/share/applications/loaf-editor.desktop" loaf-editor.desktop
 
     # xdg-desktop-portal backend (file chooser) + D-Bus activation.
     if [ -f "$tree/share/xdg-desktop-portal/portals/loaf.portal" ]; then
-        mkdir -p "$PREFIX/share/xdg-desktop-portal/portals"
-        install -m 644 "$tree/share/xdg-desktop-portal/portals/loaf.portal" "$PREFIX/share/xdg-desktop-portal/portals/loaf.portal"
+        as_owner mkdir -p "$PREFIX/share/xdg-desktop-portal/portals"
+        as_owner install -m 644 "$tree/share/xdg-desktop-portal/portals/loaf.portal" "$PREFIX/share/xdg-desktop-portal/portals/loaf.portal"
     fi
     if [ -f "$tree/share/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service" ]; then
-        mkdir -p "$PREFIX/share/dbus-1/services"
-        install -m 644 "$tree/share/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service" \
+        as_owner mkdir -p "$PREFIX/share/dbus-1/services"
+        as_owner install -m 644 "$tree/share/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service" \
             "$PREFIX/share/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service"
         if [ "$PREFIX" != "/usr" ]; then
-            if ! sed -i "s|^Exec=/usr/bin/loaf|Exec=$PREFIX/bin/loaf|" \
+            if ! as_owner sed -i "s|^Exec=/usr/bin/loaf|Exec=$PREFIX/bin/loaf|" \
                 "$PREFIX/share/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service" 2>/dev/null; then
                 echo -e "${AMBER}[!] Warning: failed to update Exec path in $PREFIX/share/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service${RESET}" >&2
             fi
@@ -358,19 +381,19 @@ install_from_tree() {
     fi
 
     if [ -d "$tree/share/icons/hicolor" ]; then
-        cp -r "$tree/share/icons/hicolor/." "$PREFIX/share/icons/hicolor/" 2>/dev/null || true
+        as_owner cp -r "$tree/share/icons/hicolor/." "$PREFIX/share/icons/hicolor/" 2>/dev/null || true
     fi
 
     if [ -d "$tree/share/licenses/loaf" ]; then
-        mkdir -p "$PREFIX/share/licenses/loaf"
-        cp -r "$tree/share/licenses/loaf/." "$PREFIX/share/licenses/loaf/" 2>/dev/null || true
+        as_owner mkdir -p "$PREFIX/share/licenses/loaf"
+        as_owner cp -r "$tree/share/licenses/loaf/." "$PREFIX/share/licenses/loaf/" 2>/dev/null || true
     fi
 
     if command -v update-desktop-database >/dev/null 2>&1; then
-        update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
+        as_owner update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
     fi
     if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-        gtk-update-icon-cache -f -t "$PREFIX/share/icons/hicolor" 2>/dev/null || true
+        as_owner gtk-update-icon-cache -f -t "$PREFIX/share/icons/hicolor" 2>/dev/null || true
     fi
 }
 
@@ -391,19 +414,41 @@ remove_native_package() {
 
 remove_tarball_files() {
     echo -e "${CYAN}[*] Removing Loaf files from $PREFIX...${RESET}"
-    rm -f "$PREFIX/bin/loaf"
-    rm -rf "$PREFIX/lib/loaf/qml"
-    rmdir "$PREFIX/lib/loaf" 2>/dev/null || true
-    rm -f "$PREFIX/share/applications/loaf.desktop"
-    rm -f "$PREFIX/share/xdg-desktop-portal/portals/loaf.portal"
-    rm -f "$PREFIX/share/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service"
-    rm -rf "$PREFIX/share/licenses/loaf"
-    find "$PREFIX/share/icons/hicolor" -name "loaf.png" -delete 2>/dev/null || true
-    find "$PREFIX/share/icons/hicolor" -name "loaf.svg" -delete 2>/dev/null || true
+    as_owner rm -f "$PREFIX/bin/loaf" "$PREFIX/bin/loaf.previous"
+    as_owner rm -rf "$PREFIX/lib/loaf/qml"
+    as_owner rmdir "$PREFIX/lib/loaf" 2>/dev/null || true
+    as_owner rm -f "$PREFIX/share/applications/loaf.desktop" "$PREFIX/share/applications/loaf-editor.desktop"
+    as_owner rm -f "$PREFIX/share/xdg-desktop-portal/portals/loaf.portal"
+    as_owner rm -f "$PREFIX/share/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service"
+    as_owner rm -rf "$PREFIX/share/licenses/loaf"
+    if [ -d "$PREFIX/share/icons/hicolor" ]; then
+        as_owner find "$PREFIX/share/icons/hicolor" \( -name "loaf.png" -o -name "loaf.svg" \) -delete
+    fi
 
     if command -v update-desktop-database >/dev/null 2>&1; then
-        update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
+        as_owner update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
     fi
+}
+
+# The AppImage carries the desktop entry and icon a menu needs.
+install_appimage() {
+    local image="$1"
+    as_owner mkdir -p "$PREFIX/bin" "$PREFIX/share/applications" "$PREFIX/share/icons/hicolor/scalable/apps"
+    as_owner install -m 755 "$image" "$PREFIX/bin/loaf"
+    chmod +x "$image"
+    (cd "$WORKDIR" && "$image" --appimage-extract 'usr/share/applications/*' >/dev/null 2>&1 \
+        && "$image" --appimage-extract 'usr/share/icons/*' >/dev/null 2>&1) || true
+    local share="$WORKDIR/squashfs-root/usr/share"
+    install_desktop_entry "$share/applications/loaf.desktop" loaf.desktop
+    install_desktop_entry "$share/applications/loaf-editor.desktop" loaf-editor.desktop
+    if [ -f "$share/icons/hicolor/scalable/apps/loaf.svg" ]; then
+        as_owner install -m 644 "$share/icons/hicolor/scalable/apps/loaf.svg" \
+            "$PREFIX/share/icons/hicolor/scalable/apps/loaf.svg"
+    fi
+}
+
+in_checkout() {
+    [ -f "./Cargo.toml" ] && grep -q '^name = "loaf"' ./Cargo.toml
 }
 
 do_install() {
@@ -432,8 +477,7 @@ do_install() {
         if download_asset "$WORKDIR" appimage; then
             install_gvfs_smb
             install_drive_tools
-            mkdir -p "$PREFIX/bin"
-            install -m 755 "$ASSET_FILE" "$PREFIX/bin/loaf"
+            install_appimage "$ASSET_FILE"
             installed=1
         else
             echo -e "${AMBER}[!] AppImage download failed; attempting fallback...${RESET}"
@@ -445,6 +489,9 @@ do_install() {
         if download_asset "$WORKDIR" native; then
             if install_native_package "$ASSET_FILE"; then
                 installed=1
+            elif package_installed; then
+                echo -e "${RED}Error: Could not update the installed loaf package; it was left as it is.${RESET}"
+                exit 1
             else
                 echo -e "${AMBER}[!] Native package installation encountered an issue. Falling back to universal tarball...${RESET}"
             fi
@@ -462,12 +509,12 @@ do_install() {
     fi
 
     # Local checkout fallback
-    if [ "$installed" -eq 0 ]; then
+    if [ "$installed" -eq 0 ] && in_checkout; then
         if [ -f "./target/release/loaf" ]; then
             echo -e "${GREEN}[+] Installing from existing local build (./target/release/loaf)...${RESET}"
             install_from_tree "."
             installed=1
-        elif [ -f "./Cargo.toml" ] && command -v cargo >/dev/null 2>&1; then
+        elif command -v cargo >/dev/null 2>&1; then
             echo -e "${AMBER}[!] Building from local source with cargo...${RESET}"
             cargo build --release
             install_from_tree "."
@@ -479,6 +526,19 @@ do_install() {
         echo -e "\n${RED}Error: Could not install Loaf.${RESET}"
         echo -e "Please check your network connection or build manually from source:"
         echo -e "  git clone $GITHUB/$REPO.git && cd loaf && cargo build --release"
+        exit 1
+    fi
+
+    local installed_bin="/usr/bin/loaf"
+    [ -x "$installed_bin" ] && package_installed || installed_bin="$PREFIX/bin/loaf"
+    if ! "$installed_bin" --version >/dev/null 2>&1; then
+        echo -e "\n${RED}Error: Loaf was installed but does not start on this system.${RESET}"
+        "$installed_bin" --version || true
+        if [ "${FORCE_APPIMAGE:-0}" -eq 1 ]; then
+            echo -e "AppImages need FUSE: install libfuse2 (or fuse2) and run ${CYAN}loaf${RESET} again."
+        else
+            echo -e "Its Qt or glibc is likely too old for this build. Try again with ${CYAN}--appimage${RESET}."
+        fi
         exit 1
     fi
 
@@ -514,10 +574,12 @@ do_uninstall() {
     determine_prefix "$@"
 
     if check_installed; then
-        case "$PKG_FAMILY" in
-            deb|rpm|pacman) remove_native_package 2>/dev/null || true ;;
-        esac
-        remove_tarball_files
+        if package_installed; then
+            remove_native_package
+        fi
+        if [ -f "$PREFIX/bin/loaf" ]; then
+            remove_tarball_files
+        fi
         echo -e "\n${GREEN}[✔] Loaf uninstalled successfully.${RESET}"
     else
         echo -e "${AMBER}Loaf does not appear to be installed on this system.${RESET}"
@@ -536,7 +598,7 @@ do_try() {
     trap 'rm -rf "$WORKDIR"' EXIT
 
     local run_bin=""
-    if [ -f "./target/release/loaf" ]; then
+    if in_checkout && [ -f "./target/release/loaf" ]; then
         run_bin="./target/release/loaf"
     elif download_asset "$WORKDIR" tarball; then
         run_bin="$SRC_ROOT/bin/loaf"
@@ -592,7 +654,7 @@ main() {
             --install|install)
                 action="install"; shift ;;
             --system)
-                shift ;;
+                SYSTEM_INSTALL=1; shift ;;
             *)
                 echo -e "${RED}Unknown option: $1${RESET}"
                 show_help
