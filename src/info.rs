@@ -51,49 +51,136 @@ pub struct QuickLook {
 }
 
 pub fn preview_language_name(name: &str, ext: &str) -> &'static str {
-    let by_ext = preview_language(ext);
-    if by_ext != "text" {
-        return by_ext;
+    let lower = name.to_ascii_lowercase();
+    let by_name = match lower.as_str() {
+        "cmakelists.txt" => Some("cmake"),
+        "dockerfile" | "containerfile" => Some("dockerfile"),
+        "makefile" | "gnumakefile" | "bsdmakefile" | "justfile" => Some("make"),
+        "meson.build" | "meson_options.txt" | "build" | "build.bazel" | "workspace"
+        | "sconstruct" | "sconscript" | "pipfile" => Some("python"),
+        "rakefile" | "gemfile" | "vagrantfile" | "podfile" | "brewfile" => Some("ruby"),
+        "cargo.lock" | "poetry.lock" => Some("toml"),
+        "flake.lock" | ".eslintrc" | ".prettierrc" | ".babelrc" | ".swcrc" => Some("json"),
+        ".clang-format" | ".clang-tidy" | ".yamllint" => Some("yaml"),
+        ".gitignore" | ".gitattributes" | ".gitmodules" | ".dockerignore" | ".editorconfig"
+        | ".npmrc" | ".yarnrc" | ".gitconfig" | ".qmlformat.ini" | ".qmllint.ini" => Some("ini"),
+        ".bashrc" | ".zshrc" | ".bash_profile" | ".bash_logout" | ".profile" | ".zprofile"
+        | ".zshenv" | ".zlogin" | ".env" | ".env.local" | ".env.example" | ".envrc"
+        | "pkgbuild" => Some("shell"),
+        _ if lower.starts_with("dockerfile.") || lower.starts_with("containerfile.") => {
+            Some("dockerfile")
+        }
+        _ if lower.starts_with(".env.") => Some("shell"),
+        _ => None,
+    };
+    if let Some(lang) = by_name {
+        return lang;
     }
-    match name.to_ascii_lowercase().as_str() {
-        "makefile" | "gnumakefile" | "dockerfile" | "justfile" | "cmakelists.txt"
-        | "vagrantfile" => "shell",
-        ".bashrc" | ".zshrc" | ".bash_profile" | ".profile" | ".zprofile" | ".env"
-        | ".env.local" => "shell",
-        ".gitignore" | ".gitattributes" | ".editorconfig" | ".npmrc" => "yaml",
+    preview_language(ext)
+}
+
+pub fn preview_language(ext: &str) -> &'static str {
+    match ext.to_ascii_lowercase().as_str() {
+        "md" | "markdown" | "mdown" | "mkd" | "mkdn" | "mdwn" | "mdx" | "rmd" | "qmd" => "markdown",
+        "rs" => "rust",
+        "py" | "pyw" | "pyi" | "pyx" | "bzl" | "star" | "gd" => "python",
+        "js" | "mjs" | "cjs" | "jsx" => "javascript",
+        "ts" | "mts" | "cts" | "tsx" => "typescript",
+        "c" | "h" => "c",
+        "cpp" | "cc" | "cxx" | "c++" | "hpp" | "hh" | "hxx" | "h++" | "inl" | "ipp" | "cu"
+        | "cuh" => "cpp",
+        "java" | "groovy" | "gradle" => "java",
+        "kt" | "kts" => "kotlin",
+        "swift" => "swift",
+        "cs" | "csx" => "csharp",
+        "go" => "go",
+        "zig" | "zon" => "zig",
+        "sh" | "bash" | "zsh" | "ksh" | "csh" | "fish" | "nu" | "ps1" | "psm1" | "bat" | "cmd"
+        | "awk" => "shell",
+        "nix" => "nix",
+        "lua" | "luau" => "lua",
+        "sql" | "psql" | "ddl" | "dml" => "sql",
+        "pl" | "pm" | "t" => "perl",
+        "rb" | "rake" | "gemspec" => "ruby",
+        "php" | "phtml" => "php",
+        "hs" | "lhs" => "haskell",
+        "ex" | "exs" => "elixir",
+        "cmake" => "cmake",
+        "mk" | "mak" | "make" => "make",
+        "asm" | "s" | "nasm" => "asm",
+        "diff" | "patch" => "diff",
+        "glsl" | "vert" | "frag" | "geom" | "comp" | "tesc" | "tese" | "wgsl" | "hlsl"
+        | "slang" => "glsl",
+        "html" | "htm" | "xml" | "svg" | "qml" | "xhtml" | "vue" | "svelte" | "astro" | "plist"
+        | "ui" | "qrc" | "csproj" | "vbproj" | "xsl" | "xslt" | "xsd" | "rss" | "atom" => "markup",
+        "css" | "scss" | "sass" | "less" | "styl" => "css",
+        "json" | "json5" | "jsonc" | "geojson" | "webmanifest" => "json",
+        "yaml" | "yml" => "yaml",
+        "toml" => "toml",
+        "ini" | "conf" | "cfg" | "properties" | "env" | "desktop" | "service" | "socket"
+        | "timer" | "mount" | "target" | "portal" => "ini",
+        "scala" | "ml" | "mli" | "erl" | "hrl" | "clj" | "cljs" | "cljc" | "dart" | "r" | "jl"
+        | "fs" | "fsi" | "fsx" | "nim" | "cr" | "v" | "d" | "elm" | "purs" | "sol" | "proto"
+        | "graphql" | "gql" | "tf" | "tfvars" | "hcl" | "prisma" | "meson" => "c_like",
         _ => "text",
     }
 }
 
-pub fn preview_language(ext: &str) -> &'static str {
-    match ext {
-        "md" | "markdown" | "mdown" | "mkd" | "mkdn" | "mdwn" | "mdx" | "rmd" | "qmd" => "markdown",
-        "rs" => "rust",
-        "py" | "pyw" => "python",
-        "js" | "mjs" | "cjs" | "ts" | "mts" | "cts" | "jsx" | "tsx" => "javascript",
-        "c" | "h" => "c",
-        "cpp" | "cc" | "cxx" | "hpp" | "hh" | "hxx" => "cpp",
-        "java" | "kt" | "kts" | "scala" | "groovy" | "gradle" => "java",
-        "go" => "go",
-        "sh" | "bash" | "zsh" | "fish" | "nu" | "ps1" | "bat" | "cmd" => "shell",
-        "nix" => "nix",
-        "lua" => "lua",
-        "sql" => "sql",
-        "pl" | "pm" => "perl",
-        "asm" | "s" => "asm",
-        "diff" | "patch" => "diff",
-        "prisma" => "c_like",
-        "gd" => "python",
-        "html" | "htm" | "xml" | "svg" | "qml" | "xhtml" | "vue" | "svelte" | "astro" => "markup",
-        "css" | "scss" | "sass" | "less" => "css",
-        "json" | "json5" | "jsonc" => "json",
-        "yaml" | "yml" | "toml" | "ini" | "conf" | "cfg" | "properties" | "env" => "yaml",
-        "rb" | "php" | "swift" | "hs" | "ml" | "ex" | "exs" | "erl" | "clj" | "zig" | "dart"
-        | "r" | "jl" | "cs" | "fs" | "nim" | "cr" | "v" | "d" | "elm" | "purs" | "sol"
-        | "proto" | "graphql" | "gql" | "tf" | "hcl" | "glsl" | "vert" | "frag" | "wgsl"
-        | "cmake" | "make" | "meson" => "c_like",
-        _ => "text",
+/// Detects code language from filename, extension, and file head content
+/// (handling shebangs and Qt Linguist `.ts` XML files).
+pub fn detect_language_from_content(name: &str, ext: &str, text: &str) -> &'static str {
+    if ext.eq_ignore_ascii_case("ts") {
+        let trimmed = text.trim_start_matches('\u{feff}').trim_start();
+        if trimmed.starts_with("<?xml")
+            || trimmed.starts_with("<!DOCTYPE TS")
+            || trimmed.starts_with("<TS")
+        {
+            return "markup";
+        }
     }
+    let detected = preview_language_name(name, ext);
+    if detected != "text" {
+        return detected;
+    }
+    if let Some(first) = text.lines().next().and_then(|l| l.strip_prefix("#!")) {
+        let mut parts = first.split_whitespace();
+        let interp = match parts.next() {
+            Some(cmd) if cmd.ends_with("/env") || cmd == "env" => {
+                parts.find(|a| !a.starts_with('-')).unwrap_or("")
+            }
+            Some(cmd) => cmd.rsplit('/').next().unwrap_or(cmd),
+            None => "",
+        };
+        let interp = interp.to_ascii_lowercase();
+        if interp.starts_with("python") {
+            return "python";
+        }
+        if matches!(
+            interp.as_str(),
+            "sh" | "bash" | "zsh" | "dash" | "fish" | "ksh" | "ash" | "nu" | "nushell"
+        ) {
+            return "shell";
+        }
+        if matches!(interp.as_str(), "node" | "nodejs" | "deno" | "bun") {
+            return "javascript";
+        }
+        if interp.starts_with("ruby") {
+            return "ruby";
+        }
+        if interp.starts_with("perl") {
+            return "perl";
+        }
+        if interp.starts_with("lua") {
+            return "lua";
+        }
+        if interp.starts_with("php") {
+            return "php";
+        }
+        if interp == "elixir" {
+            return "elixir";
+        }
+    }
+    "text"
 }
 
 /// Reads the head of a file; (text, truncated, looks_binary).
@@ -537,7 +624,7 @@ pub fn quick_look(path: &Path) -> QuickLook {
         return q;
     }
     q.kind = "text".into();
-    q.language = preview_language_name(&name, &ext).into();
+    q.language = detect_language_from_content(&name, &ext, &text).into();
     q.text = text;
     q.truncated = truncated;
     q.note.clear();
@@ -953,5 +1040,33 @@ mod tests {
         assert_eq!(p_missing["is_dir"], false);
 
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn language_detection_covers_build_files_shebangs_and_qt_ts() {
+        assert_eq!(preview_language_name("CMakeLists.txt", "txt"), "cmake");
+        assert_eq!(preview_language_name("Dockerfile.dev", "dev"), "dockerfile");
+        assert_eq!(preview_language_name("Makefile", ""), "make");
+        assert_eq!(preview_language_name(".clang-format", ""), "yaml");
+        assert_eq!(
+            detect_language_from_content("script", "", "#!/usr/bin/env python3\nprint(1)\n"),
+            "python"
+        );
+        assert_eq!(
+            detect_language_from_content("run", "", "#!/bin/bash\necho hi\n"),
+            "shell"
+        );
+        assert_eq!(
+            detect_language_from_content(
+                "loaf_en.ts",
+                "ts",
+                "<?xml version=\"1.0\"?><TS version=\"2.1\"></TS>"
+            ),
+            "markup"
+        );
+        assert_eq!(
+            detect_language_from_content("app.ts", "ts", "export const x: number = 1;\n"),
+            "typescript"
+        );
     }
 }

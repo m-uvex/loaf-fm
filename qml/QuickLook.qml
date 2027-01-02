@@ -821,8 +821,8 @@ LoafPopup {
     }
 
     function span(color, text, bold) {
-        return "<font color=\"" + color + "\"" + (bold ? " weight=\"bold\"" : "") + ">"
-            + escapeHtml(text) + "</font>";
+        var body = "<font color=\"" + color + "\">" + escapeHtml(text) + "</font>";
+        return bold ? ("<b>" + body + "</b>") : body;
     }
 
     function keywordSet(language) {
@@ -853,10 +853,34 @@ LoafPopup {
             return "select from where insert into values update set delete create table drop alter index join inner left right outer on group by order having limit offset union distinct as and or not null primary key foreign references default";
         case "css":
             return "important media supports keyframes import charset font-face root inherit initial unset from to";
+        case "cmake":
+            return "cmake_minimum_required project add_executable add_library target_link_libraries target_include_directories target_compile_options target_compile_definitions find_package set unset option if elseif else endif foreach endforeach while endwhile function endfunction macro endmacro include install message list string file configure_file";
+        case "dockerfile":
+            return "from run cmd label maintainer expose env add copy entrypoint volume user workdir arg onbuild stopsignal healthcheck shell as";
+        case "make":
+            return "ifeq ifneq ifdef ifndef else endif include export define endef override phony";
+        case "toml":
+        case "ini":
         case "yaml":
-            return "true false null yes no";
+            return "true false null yes no on off";
         case "json":
             return "true false null";
+        case "zig":
+            return "const var fn pub struct enum union error return if else switch while for break continue defer errdefer try catch orelse and or inline comptime test import true false null undefined";
+        case "swift":
+            return "import func var let class struct enum protocol extension init deinit return if else guard switch case default for while repeat break continue throw throws try catch async await public private internal fileprivate open static final override self Self nil true false";
+        case "kotlin":
+            return "package import fun val var class object interface data sealed enum open abstract override private protected public internal return if else when for while do break continue try catch finally throw is as in null true false this super suspend";
+        case "csharp":
+            return "using namespace class struct interface enum record public private protected internal static readonly const virtual override abstract sealed async await return if else switch case default for foreach while do break continue try catch finally throw new this base null true false var void int long float double decimal bool string";
+        case "php":
+            return "function class interface trait extends implements public private protected static final abstract return if elseif else switch case default for foreach while do break continue try catch finally throw new use namespace require include echo print true false null";
+        case "haskell":
+            return "module import qualified as hiding where let in do case of if then else data newtype type class instance deriving forall";
+        case "elixir":
+            return "def defp defmodule defstruct defprotocol defimpl do end if unless else case cond with fn for in when and or not true false nil alias import require use";
+        case "glsl":
+            return "layout uniform in out inout attribute varying const struct void bool int uint float double vec2 vec3 vec4 ivec2 ivec3 ivec4 uvec2 uvec3 uvec4 mat2 mat3 mat4 sampler2D return if else for while do break continue discard true false";
         case "ruby":
             return "def end class module if elsif else unless while until do return yield begin rescue ensure raise require include extend attr_reader attr_writer attr_accessor self nil true false and or not in then";
         case "perl":
@@ -878,13 +902,14 @@ LoafPopup {
 
     function highlightCode(code, language) {
         var keywords = keywordsFor(language);
-        var commentColor = theme.textMuted;
+        var commentColor = theme.syntaxComment;
         var stringColor = theme.syntaxString;
         var numberColor = theme.syntaxNumber;
         var keywordColor = theme.syntaxKeyword;
-        var typeColor = theme.secondaryContainerFg;
-        var fnColor = theme.primary;
+        var typeColor = theme.syntaxType;
+        var fnColor = theme.syntaxFunction;
         var lang = String(language || "text");
+        var caseInsensitive = (lang === "sql" || lang === "cmake" || lang === "dockerfile");
 
         if (lang === "diff") {
             var dlines = String(code).split("\n");
@@ -906,7 +931,7 @@ LoafPopup {
         }
 
         var re;
-        if (lang === "python" || lang === "shell" || lang === "nix" || lang === "yaml" || lang === "json" || lang === "perl") {
+        if (lang === "python" || lang === "shell" || lang === "nix" || lang === "yaml" || lang === "toml" || lang === "ini" || lang === "json" || lang === "perl" || lang === "cmake" || lang === "dockerfile" || lang === "make" || lang === "ruby" || lang === "elixir") {
             re = /(^#!.*|#[^\n]*)|("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\b0x[0-9a-fA-F_]+\b|\b0b[01_]+\b|\b\d[\d_]*(?:\.\d[\d_]*)?\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)/gm;
         } else if (lang === "markup" || lang === "html" || lang === "xml" || lang === "svg" || lang === "qml") {
             re = /(<!--[\s\S]*?-->|\/\/[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\b\d+(?:\.\d+)?\b)|(<\/?[A-Za-z][A-Za-z0-9:._-]*|\/?>|[A-Za-z_:][A-Za-z0-9:._-]*(?=\s*=))|(\b[A-Za-z_][A-Za-z0-9_]*\b)/gm;
@@ -949,10 +974,11 @@ LoafPopup {
                     out += escapeHtml(token);
                 }
             } else {
-                var hashMode = (lang === "python" || lang === "shell" || lang === "nix" || lang === "yaml" || lang === "json" || lang === "perl" || lang === "asm");
+                var hashMode = (lang === "python" || lang === "shell" || lang === "nix" || lang === "yaml" || lang === "toml" || lang === "ini" || lang === "json" || lang === "perl" || lang === "asm" || lang === "cmake" || lang === "dockerfile" || lang === "make" || lang === "ruby" || lang === "elixir");
+                var kwKey = caseInsensitive ? token.toLowerCase() : token;
                 if (hashMode) {
                     if (m[4]) {
-                        if (keywords[token])
+                        if (keywords[kwKey])
                             out += span(keywordColor, token, true);
                         else if (/^[A-Z][A-Za-z0-9_]*$/.test(token))
                             out += span(typeColor, token);
@@ -970,7 +996,7 @@ LoafPopup {
                     if (m[4]) {
                         out += span(typeColor, token);
                     } else if (m[5]) {
-                        if (keywords[token]) {
+                        if (keywords[kwKey]) {
                             out += span(keywordColor, token, true);
                         } else if (/^[A-Z][A-Za-z0-9_]*$/.test(token)) {
                             out += span(typeColor, token);
@@ -1155,6 +1181,14 @@ LoafPopup {
             if (path === quickLook.sourcePath)
                 quickLook.applyPreview(json, path);
         }
+    }
+
+    Connections {
+        target: theme
+        function onIsDarkChanged() { if (quickLook.visible && quickLook.info.kind === "text") quickLook.previewHtml = quickLook.buildPreviewHtml(); }
+        function onHighContrastChanged() { if (quickLook.visible && quickLook.info.kind === "text") quickLook.previewHtml = quickLook.buildPreviewHtml(); }
+        function onLowPowerChanged() { if (quickLook.visible && quickLook.info.kind === "text") quickLook.previewHtml = quickLook.buildPreviewHtml(); }
+        function onPrimaryChanged() { if (quickLook.visible && quickLook.info.kind === "text") quickLook.previewHtml = quickLook.buildPreviewHtml(); }
     }
 
     MediaPlayer {
