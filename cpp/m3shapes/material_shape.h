@@ -8,7 +8,20 @@
 #include <QQuickItem>
 #include <QVariantAnimation>
 
+#include <cstdint>
+#include <vector>
+
 namespace m3shapes {
+
+namespace detail {
+
+struct ShapePoint
+{
+    float x = 0.0f;
+    float y = 0.0f;
+};
+
+} // namespace detail
 
 class MaterialShape : public QQuickItem
 {
@@ -129,6 +142,24 @@ private:
 
     Morph m_morph;
     bool m_morphDirty = true;
+    bool m_geometryDirty = true;
+    bool m_cachedHasStroke = false;
+    float m_cachedWidth = 0.0f;
+    float m_cachedHeight = 0.0f;
+    float m_cachedDpr = 0.0f;
+    std::size_t m_cachedFillVertexCount = 0;
+    std::size_t m_cachedRingPointCount = 0;
+    std::size_t m_cachedVertexCount = 0;
+    std::vector<Cubic> m_activeCubics;
+    std::vector<detail::ShapePoint> m_basePts;
+    std::vector<detail::ShapePoint> m_edgeNormals;
+    std::vector<detail::ShapePoint> m_vertexNormals;
+    std::vector<detail::ShapePoint> m_innerPts;
+    std::vector<detail::ShapePoint> m_outerPts;
+    std::vector<detail::ShapePoint> m_strokeInnerPts;
+    std::vector<detail::ShapePoint> m_strokeOuterPts;
+    std::vector<uint32_t> m_fillIndices;
+    std::vector<uint32_t> m_earVerts;
     QVariantAnimation m_anim;
 };
 

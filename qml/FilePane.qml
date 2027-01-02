@@ -3068,7 +3068,6 @@ Item {
                                     visible: row.hasThumb
                                     radius: theme.scaledRadius(6)
                                     color: theme.thumbnailMask(row.path) < 0 ? theme.surfaceContainerHigh : "transparent"
-                                    clip: true
                                     Image {
                                         id: listThumb
                                         anchors.fill: parent
