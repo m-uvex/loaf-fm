@@ -200,12 +200,17 @@ download_asset() {
     local ver="${VERSION_TAG#v}"
     local vpat="${ver:-[^\"/]*}"
 
+    # The nightly release also keeps the packages of every past version, so
+    # only its "nightly" names point at the current build.
+    local name=".*"
+    [ "${VERSION_TAG:-}" = "nightly" ] && name="nightly"
+
     case "$PKG_FAMILY-$kind" in
-        deb-native)    pattern="loaf_.*_${DEB_ARCH}\\.deb" ;;
-        pacman-native) pattern="loaf-.*-${BINARY_ARCH}\\.pkg\\.tar\\.zst" ;;
-        rpm-native)    pattern="loaf-.*\\.${BINARY_ARCH}\\.rpm" ;;
-        *-appimage)    pattern="Loaf-.*-${BINARY_ARCH}\\.AppImage" ;;
-        *)             pattern="loaf-.*-linux-${BINARY_ARCH}\\.tar\\.gz" ;;
+        deb-native)    pattern="loaf_${name}_${DEB_ARCH}\\.deb" ;;
+        pacman-native) pattern="loaf-${name}-${BINARY_ARCH}\\.pkg\\.tar\\.zst" ;;
+        rpm-native)    pattern="loaf-${name}\\.${BINARY_ARCH}\\.rpm" ;;
+        *-appimage)    pattern="Loaf-${name}-${BINARY_ARCH}\\.AppImage" ;;
+        *)             pattern="loaf-${name}-linux-${BINARY_ARCH}\\.tar\\.gz" ;;
     esac
 
     local url
