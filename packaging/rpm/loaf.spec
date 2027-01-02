@@ -37,6 +37,7 @@ BuildRequires:  desktop-file-utils
 Requires:       qt6-qtbase-gui
 Requires:       qt6-qtdeclarative
 Requires:       qt6-qtsvg
+Requires:       qt6-qtmultimedia
 Requires:       hicolor-icon-theme
 Requires:       gvfs
 # Drives: mount, eject, unlock encrypted (LUKS) volumes, rename labels, format.

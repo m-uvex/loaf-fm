@@ -9,6 +9,11 @@ on:
 permissions:
   contents: write
 
+# One run writes the rolling release at a time.
+concurrency:
+  group: nightly-release
+  cancel-in-progress: false
+
 # Builds made here identify as the nightly channel (About and the in-app updater).
 env:
   LOAF_CHANNEL: nightly
@@ -16,6 +21,7 @@ env:
 jobs:
   build-and-test-nightly:
     name: Build & Verify Nightly
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
 
     outputs:
@@ -23,12 +29,13 @@ jobs:
       short: ${{ steps.find_commit.outputs.short }}
       subject: ${{ steps.find_commit.outputs.subject }}
       message: ${{ steps.find_commit.outputs.message }}
+      pkgver: ${{ steps.find_commit.outputs.pkgver }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 5
+          fetch-depth: 0
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -38,7 +45,7 @@ jobs:
         with:
           # Dependencies are built against this Qt; a cache from another
           # Qt or runner image can leave the QML resources out of the binary.
-          key: qt6.6.3-ubuntu22.04
+          key: qt6.4.2-ubuntu22.04
 
       - name: Install system dependencies
         run: |
@@ -64,7 +71,8 @@ jobs:
       - name: Install Qt 6
         uses: jurplel/install-qt-action@v4
         with:
-          version: '6.6.3'
+          # Oldest Qt the packages run on; a newer one here raises that floor.
+          version: '6.4.2'
           host: 'linux'
           target: 'desktop'
           arch: 'gcc_64'
@@ -136,6 +144,10 @@ jobs:
             exit 1
           fi
 
+          # Package managers only replace an install when the version grows,
+          # so every nightly sorts above the last release and nightly.
+          CARGO_VERSION=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)
+          echo "pkgver=$CARGO_VERSION+r$(git rev-list --count $CHOSEN).g$(git rev-parse --short $CHOSEN)" >> $GITHUB_OUTPUT
           echo "commit=$CHOSEN" >> $GITHUB_OUTPUT
           echo "short=$(git rev-parse --short $CHOSEN)" >> $GITHUB_OUTPUT
           echo "subject=$(git log -1 --pretty=format:'%s' $CHOSEN)" >> $GITHUB_OUTPUT
@@ -158,33 +170,29 @@ jobs:
       # Arch users actually run; units built against another Qt are rejected
       # at startup and every launch recompiles the startup QML cache.
       - name: Build distribution packages
+        env:
+          VERSION: ${{ steps.find_commit.outputs.pkgver }}
         run: |
           PACKAGES="tarball deb rpm" bash packaging/build-packages.sh
           bash packaging/build-appimage.sh
 
+      # Only "nightly" names are published: versioned copies would pile up in
+      # the rolling release, one set per version.
       - name: Stage canonical nightly assets
         run: |
+          mkdir -p nightly-stage
           cd packaging/dist
-          DEB_FILE=$(ls -1 loaf_*_amd64.deb 2>/dev/null | grep -v 'nightly' | head -n1)
-          RPM_FILE=$(ls -1 loaf-*.rpm 2>/dev/null | grep -v 'nightly' | head -n1)
-          PKG_FILE=$(ls -1 loaf-*-x86_64.pkg.tar.zst 2>/dev/null | grep -v 'nightly' | head -n1)
-          TAR_FILE=$(ls -1 loaf-*-linux-x86_64.tar.gz 2>/dev/null | grep -v 'nightly' | head -n1)
-          BIN_FILE=$(ls -1 loaf-v*-linux-x86_64 2>/dev/null | grep -v 'nightly' | head -n1)
-          APPIMAGE_FILE=$(ls -1 Loaf-*-x86_64.AppImage 2>/dev/null | grep -v 'nightly' | head -n1)
-
-          [ -n "$DEB_FILE" ] && cp -f "$DEB_FILE" loaf_nightly_amd64.deb
-          [ -n "$RPM_FILE" ] && cp -f "$RPM_FILE" loaf-nightly.x86_64.rpm
-          [ -n "$TAR_FILE" ] && cp -f "$TAR_FILE" loaf-nightly-linux-x86_64.tar.gz
-          [ -n "$BIN_FILE" ] && cp -f "$BIN_FILE" loaf-nightly-linux-x86_64
-          [ -n "$APPIMAGE_FILE" ] && cp -f "$APPIMAGE_FILE" Loaf-nightly-x86_64.AppImage
-          # The Arch package is staged by build-arch-nightly; SHA256SUMS is
-          # written by publish-nightly once both sets are complete.
+          mv loaf_*_amd64.deb ../../nightly-stage/loaf_nightly_amd64.deb
+          mv loaf-*.x86_64.rpm ../../nightly-stage/loaf-nightly.x86_64.rpm
+          mv loaf-*-linux-x86_64.tar.gz ../../nightly-stage/loaf-nightly-linux-x86_64.tar.gz
+          mv loaf-v*-linux-x86_64 ../../nightly-stage/loaf-nightly-linux-x86_64
+          mv Loaf-*-x86_64.AppImage ../../nightly-stage/Loaf-nightly-x86_64.AppImage
 
       - name: Upload staged assets
         uses: actions/upload-artifact@v4
         with:
           name: nightly-assets
-          path: packaging/dist/*
+          path: nightly-stage/*
           if-no-files-found: error
 
   # Built against Arch's own Qt so the ahead-of-time QML units in the binary
@@ -224,13 +232,14 @@ jobs:
         run: bash packaging/build-qmltermwidget.sh
 
       - name: Build Arch package
+        env:
+          VERSION: ${{ needs.build-and-test-nightly.outputs.pkgver }}
         run: PACKAGES=arch bash packaging/build-packages.sh
 
       - name: Stage canonical nightly Arch package
         run: |
           cd packaging/dist
-          PKG_FILE=$(ls -1 loaf-*-x86_64.pkg.tar.zst 2>/dev/null | grep -v 'nightly' | head -n1)
-          [ -n "$PKG_FILE" ] && cp -f "$PKG_FILE" loaf-nightly-x86_64.pkg.tar.zst
+          mv loaf-*-x86_64.pkg.tar.zst loaf-nightly-x86_64.pkg.tar.zst
 
       - name: Upload staged Arch package
         uses: actions/upload-artifact@v4
@@ -336,16 +345,23 @@ jobs:
           # `loaf_nightly*` and `loaf_*.deb`) produced duplicate upload tasks that
           # raced on the same asset id, so the second delete returned 404.
           files: |
-            nightly-dist/loaf_*.deb
-            nightly-dist/loaf-*.rpm
-            nightly-dist/loaf-*.pkg.tar.zst
-            nightly-dist/loaf-*.tar.gz
-            nightly-dist/loaf-v*-linux-x86_64
+            nightly-dist/loaf_nightly_amd64.deb
+            nightly-dist/loaf-nightly.x86_64.rpm
+            nightly-dist/loaf-nightly-x86_64.pkg.tar.zst
+            nightly-dist/loaf-nightly-linux-x86_64.tar.gz
             nightly-dist/loaf-nightly-linux-x86_64
-            nightly-dist/Loaf-*.AppImage
+            nightly-dist/Loaf-nightly-x86_64.AppImage
             nightly-dist/SHA256SUMS
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Remove versioned assets from earlier runs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view nightly --json assets --jq '.assets[].name' |
+            grep -viE 'nightly|^SHA256SUMS' |
+            while read -r name; do gh release delete-asset nightly "$name" --yes; done
 
   nix-cachix:
     name: Build & Cache Nix Flake
@@ -374,7 +390,7 @@ jobs:
 
   build-arm64-nightly:
     name: Build & Publish ARM64 Nightly
-    needs: build-and-test-nightly
+    needs: [build-and-test-nightly, publish-nightly]
     runs-on: ubuntu-22.04-arm
     steps:
       - name: Checkout verified commit
@@ -430,6 +446,8 @@ jobs:
         run: bash packaging/build-qmltermwidget.sh
 
       - name: Build distribution packages
+        env:
+          VERSION: ${{ needs.build-and-test-nightly.outputs.pkgver }}
         run: bash packaging/build-packages.sh
 
       - name: Build standalone AppImage

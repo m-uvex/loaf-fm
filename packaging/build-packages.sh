@@ -98,6 +98,8 @@ sed -i \
     -e "s|^Version: .*|Version: $VERSION|" \
     -e "s|^Architecture: .*|Architecture: $DEB_ARCH|" \
     "$DEB_STAGE/DEBIAN/control"
+QT_MINOR="$("${QMAKE:-qmake6}" -query QT_VERSION 2>/dev/null || qmake -query QT_VERSION)"
+sed -i "s/libqt6core6,/libqt6core6 (>= ${QT_MINOR%.*}),/" "$DEB_STAGE/DEBIAN/control"
 cp "$TAR_STAGE/bin/loaf" "$DEB_STAGE/usr/bin/loaf"
 cp -r "$QMLTERMWIDGET/QMLTermWidget" "$DEB_STAGE/usr/lib/loaf/qml/"
 cp "$DIR/packaging/assets/loaf.desktop" "$DEB_STAGE/usr/share/applications/loaf.desktop"
@@ -114,7 +116,7 @@ fi
 if has_pkg arch; then
 echo "3. Building Arch package..."
 ARCH_STAGE="$DIR/packaging/arch/build/pkg"
-mkdir -p "$ARCH_STAGE/usr/bin" "$ARCH_STAGE/usr/lib/loaf/qml" "$ARCH_STAGE/usr/share/applications" "$ARCH_STAGE/usr/share/icons" "$ARCH_STAGE/usr/share/licenses/loaf" "$ARCH_STAGE/usr/share/doc/loaf"
+mkdir -p "$ARCH_STAGE/usr/share/xdg-desktop-portal/portals" "$ARCH_STAGE/usr/share/dbus-1/services" "$ARCH_STAGE/usr/bin" "$ARCH_STAGE/usr/lib/loaf/qml" "$ARCH_STAGE/usr/share/applications" "$ARCH_STAGE/usr/share/icons" "$ARCH_STAGE/usr/share/licenses/loaf" "$ARCH_STAGE/usr/share/doc/loaf"
 if [ -f "$DIR/packaging/arch/.PKGINFO" ]; then
     cp "$DIR/packaging/arch/.PKGINFO" "$ARCH_STAGE/.PKGINFO"
     sed -i "s|^pkgver = .*|pkgver = $VERSION-1|" "$ARCH_STAGE/.PKGINFO"
@@ -124,6 +126,8 @@ cp "$TAR_STAGE/bin/loaf" "$ARCH_STAGE/usr/bin/loaf"
 cp -r "$QMLTERMWIDGET/QMLTermWidget" "$ARCH_STAGE/usr/lib/loaf/qml/"
 cp "$DIR/packaging/assets/loaf.desktop" "$ARCH_STAGE/usr/share/applications/loaf.desktop"
 cp "$DIR/packaging/assets/loaf-editor.desktop" "$ARCH_STAGE/usr/share/applications/loaf-editor.desktop"
+cp "$DIR/packaging/assets/loaf.portal" "$ARCH_STAGE/usr/share/xdg-desktop-portal/portals/loaf.portal"
+cp "$DIR/packaging/assets/org.freedesktop.impl.portal.desktop.loaf.service" "$ARCH_STAGE/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.loaf.service"
 cp -r "$DIR/packaging/assets/icons/hicolor" "$ARCH_STAGE/usr/share/icons/"
 cp "$DIR/LICENSE" "$ARCH_STAGE/usr/share/licenses/loaf/LICENSE"
 cp "$DIR/THIRD-PARTY-LICENSES.md" "$ARCH_STAGE/usr/share/licenses/loaf/THIRD-PARTY-LICENSES.md"
