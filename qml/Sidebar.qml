@@ -25,6 +25,8 @@ Rectangle {
     signal placeMenuRequested(var place, real x, real y)
     signal driveMenuRequested(var drive, real x, real y)
     signal sidebarMenuRequested(real x, real y)
+    signal dragHovered(string path, var drag)
+    signal dragExited(string path)
 
     readonly property var places: {
         try {
@@ -726,6 +728,8 @@ Rectangle {
                         if (entry.isDevice) rail.driveMenuRequested(entry.modelData.drive, x, y);
                         else rail.placeMenuRequested(entry.modelData, x, y);
                     }
+                    onDragHovered: function(path, drag) { rail.dragHovered(path, drag); }
+                    onDragExited: function(path) { rail.dragExited(path); }
                     onFilesDropped: function(paths, asCopy, d) {
                         if (entry.isDevice && entry.modelData.drive.routes && entry.modelData.drive.routes.length > 0) {
                             core.share_to_device("auto", String(entry.modelData.drive.device), JSON.stringify(paths));
@@ -873,6 +877,8 @@ Rectangle {
         signal clicked()
         signal middleClicked()
         signal menuRequested(real x, real y)
+        signal dragHovered(string path, var drag)
+        signal dragExited(string path)
         signal filesDropped(var paths, bool asCopy, var dropEvent)
         signal emptyTrashConfirmed()
 
@@ -990,10 +996,37 @@ Rectangle {
 
         DropArea {
             id: drop
+            property string hoveredPath: ""
+
+            function clearHover() {
+                if (hoveredPath.length > 0) {
+                    btn.dragExited(hoveredPath);
+                    hoveredPath = "";
+                }
+            }
+
             anchors.fill: parent
             enabled: btn.dropPath.length > 0 || btn.acceptsTrashDrop || (btn.entryData && btn.entryData.kind === "device" && (btn.entryData.drive.provider === "nectarlink" || btn.entryData.drive.provider === "kdeconnect"))
             keys: ["text/uri-list"]
+            onEntered: function(drag) {
+                if (btn.dropPath.length === 0)
+                    return;
+                hoveredPath = btn.dropPath;
+                btn.dragHovered(hoveredPath, drag);
+            }
+            onPositionChanged: function(drag) {
+                if (btn.dropPath.length === 0) {
+                    clearHover();
+                    return;
+                }
+                if (hoveredPath !== btn.dropPath)
+                    clearHover();
+                hoveredPath = btn.dropPath;
+                btn.dragHovered(hoveredPath, drag);
+            }
+            onExited: clearHover()
             onDropped: function(d) {
+                clearHover();
                 var paths = window.urlsToPaths(d.urls);
                 if (paths.length === 0)
                     return;
@@ -1001,6 +1034,7 @@ Rectangle {
                 d.accept(asCopy ? Qt.CopyAction : Qt.MoveAction);
                 btn.filesDropped(paths, asCopy, d);
             }
+            Component.onDestruction: clearHover()
         }
 
         MouseArea {

@@ -2,13 +2,18 @@
 // Rust through cxx (see src/native.rs).
 #pragma once
 
+#include <QByteArray>
 #include <QDBusAbstractAdaptor>
 #include <QFont>
+#include <QList>
 #include <QObject>
 #include <QColor>
+#include <QPointF>
+#include <QPointer>
 #include <QQuickItem>
 #include <QRectF>
 #include <QStringList>
+#include <QUrl>
 #include <QVariantMap>
 #include <QWindow>
 
@@ -120,6 +125,9 @@ public:
     QString renderer() const { return m_renderer; }
     Q_INVOKABLE int dropButtons() const { return m_dropButtons; }
     Q_INVOKABLE int dropModifiers() const { return m_dropModifiers; }
+    Q_INVOKABLE bool hasActiveDrag() const;
+    Q_INVOKABLE bool isResyncingDrag() const;
+    Q_INVOKABLE void resyncDragHover(QObject *window);
     Q_INVOKABLE QString systemFontFamily() const;
     Q_INVOKABLE void setApplicationFont(const QString &family, int weight = 400);
     Q_INVOKABLE QStringList systemFontFamilies() const;
@@ -143,6 +151,7 @@ Q_SIGNALS:
     void touchpadScroll(qreal dx, qreal dy, int phase);
     void spacePressed();
     void spaceReleased(qint64 heldDuration);
+    void dragLeftWindow();
     void clipboardChanged();
     void mtpDevicesChanged();
     // mode: "tab" (open folders), "select" (show items), "properties",
@@ -168,6 +177,7 @@ private:
     void watchPlatformProfile();
     void setPowerSaver(bool on);
     void readRenderer(QQuickWindow *window);
+    void clearActiveDrag();
 
     QStringList m_pending;
     QString m_mode = QStringLiteral("tab");
@@ -185,6 +195,13 @@ private:
     int m_powerService = 0;
     int m_dropButtons = 0;
     int m_dropModifiers = 0;
+    QPointer<QQuickWindow> m_activeDragWindow;
+    QPointF m_lastDragScenePos;
+    Qt::DropActions m_lastDragPossibleActions = Qt::IgnoreAction;
+    Qt::DropAction m_lastDragProposedAction = Qt::IgnoreAction;
+    QList<QUrl> m_lastDragUrls;
+    QByteArray m_lastDragUriList;
+    bool m_resyncingDrag = false;
 };
 
 // org.freedesktop.FileManager1 (used by browsers' "Show in folder").

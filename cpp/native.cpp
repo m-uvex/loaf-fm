@@ -64,6 +64,7 @@
 #include <QQuickWindow>
 #include <QSGRendererInterface>
 #include <QQuickItem>
+#include <QScopedValueRollback>
 #include <QFont>
 #include <QFontDatabase>
 #include <QFontMetricsF>
@@ -387,6 +388,58 @@ void LoafNative::setKeyboardNav(bool on)
     Q_EMIT keyboardNavChanged();
 }
 
+void LoafNative::clearActiveDrag()
+{
+    m_activeDragWindow.clear();
+    m_lastDragScenePos = {};
+    m_lastDragPossibleActions = Qt::IgnoreAction;
+    m_lastDragProposedAction = Qt::IgnoreAction;
+    m_lastDragUrls.clear();
+    m_lastDragUriList.clear();
+}
+
+bool LoafNative::hasActiveDrag() const
+{
+    return !m_activeDragWindow.isNull();
+}
+
+bool LoafNative::isResyncingDrag() const
+{
+    return m_resyncingDrag;
+}
+
+void LoafNative::resyncDragHover(QObject *window)
+{
+    if (m_resyncingDrag || m_activeDragWindow.isNull())
+        return;
+    if (window && window != m_activeDragWindow)
+        return;
+    if (m_lastDragUrls.isEmpty() && m_lastDragUriList.isEmpty())
+        return;
+
+    QMimeData mimeData;
+    if (!m_lastDragUrls.isEmpty())
+        mimeData.setUrls(m_lastDragUrls);
+    else
+        mimeData.setData(QStringLiteral("text/uri-list"), m_lastDragUriList);
+
+    const Qt::DropActions actions = m_lastDragPossibleActions != Qt::IgnoreAction
+        ? m_lastDragPossibleActions
+        : (Qt::CopyAction | Qt::MoveAction);
+    QDragMoveEvent moveEvent(
+        m_lastDragScenePos.toPoint(),
+        actions,
+        &mimeData,
+        static_cast<Qt::MouseButtons>(m_dropButtons),
+        static_cast<Qt::KeyboardModifiers>(m_dropModifiers));
+    if (m_lastDragProposedAction != Qt::IgnoreAction)
+        moveEvent.setDropAction(m_lastDragProposedAction);
+
+    // Re-synchronizes QQuickDragGrabber after async directory loads without clobbering captured drag state.
+    const QScopedValueRollback<bool> guard(m_resyncingDrag, true);
+    QCoreApplication::sendEvent(m_activeDragWindow, &moveEvent);
+}
+
 bool LoafNative::eventFilter(QObject *watched, QEvent *event)
 {
     auto *quickWindow = qobject_cast<QQuickWindow *>(watched);
@@ -422,24 +475,51 @@ bool LoafNative::eventFilter(QObject *watched, QEvent *event)
         setKeyboardNav(false);
         break;
     case QEvent::DragEnter:
-    case QEvent::DragMove:
-    case QEvent::Drop: {
-        auto *drop = static_cast<QDropEvent *>(event);
+    case QEvent::DragMove: {
+        if (m_resyncingDrag)
+            break;
+        auto *drop = static_cast<QDragMoveEvent *>(event);
         // The release event may have no buttons; retain the drag's initiating button.
         if (event->type() == QEvent::DragEnter || drop->buttons() != Qt::NoButton)
             m_dropButtons = int(drop->buttons());
         m_dropModifiers = int(drop->modifiers());
-        if (event->type() == QEvent::Drop) {
-            QTimer::singleShot(0, this, [this]() {
-                m_dropButtons = 0;
-                m_dropModifiers = 0;
-            });
+        m_activeDragWindow = quickWindow;
+        m_lastDragScenePos = drop->position();
+        m_lastDragPossibleActions = drop->possibleActions();
+        m_lastDragProposedAction = drop->proposedAction();
+        if (const QMimeData *mime = drop->mimeData()) {
+            m_lastDragUrls = mime->hasUrls() ? mime->urls() : QList<QUrl>{};
+            m_lastDragUriList = mime->hasFormat(QStringLiteral("text/uri-list"))
+                ? mime->data(QStringLiteral("text/uri-list"))
+                : QByteArray{};
+        } else {
+            m_lastDragUrls.clear();
+            m_lastDragUriList.clear();
         }
         break;
     }
+    case QEvent::Drop: {
+        auto *drop = static_cast<QDropEvent *>(event);
+        if (drop->buttons() != Qt::NoButton)
+            m_dropButtons = int(drop->buttons());
+        m_dropModifiers = int(drop->modifiers());
+        if (m_activeDragWindow == quickWindow)
+            clearActiveDrag();
+        QTimer::singleShot(0, this, [this]() {
+            m_dropButtons = 0;
+            m_dropModifiers = 0;
+        });
+        break;
+    }
     case QEvent::DragLeave:
-        m_dropButtons = 0;
-        m_dropModifiers = 0;
+        if (!m_resyncingDrag) {
+            m_dropButtons = 0;
+            m_dropModifiers = 0;
+            if (m_activeDragWindow == quickWindow) {
+                clearActiveDrag();
+                Q_EMIT dragLeftWindow();
+            }
+        }
         break;
     default:
         break;

@@ -578,6 +578,9 @@ pub fn transfer(
             if dest_loc == src_loc || dest_loc.url().starts_with(&(src_loc.url() + "/")) {
                 return Err(Message::key(MessageKey::MtpErrorCopyIntoSelf).to_string());
             }
+            if mode == "move" && src_loc.parent() == Some(dest_loc.clone()) {
+                continue;
+            }
 
             let before = if mode == "move" {
                 Some(source_snapshot(src_url, mon)?)
@@ -586,11 +589,6 @@ pub fn transfer(
             };
             let meta = metadata(src_url)?
                 .ok_or_else(|| Message::key(MessageKey::MtpErrorFileNotFound).to_string())?;
-
-            if mode == "move" && src_loc.parent() == Some(dest_loc.clone()) {
-                completed.push(src_loc.url());
-                continue;
-            }
 
             // Stage through a temporary local directory.
             let staging_dir = tempfile_staging_dir()?;
@@ -980,5 +978,18 @@ mod tests {
         let json_err = r#"{"error": "Device is disconnected"}"#;
         let stat_e: StatResponse = serde_json::from_str(json_err).unwrap();
         assert_eq!(stat_e.error.as_deref(), Some("Device is disconnected"));
+    }
+
+    #[test]
+    fn same_directory_mtp_move_skips_without_touching_device() {
+        let dir = crate::adb::root("SER1")
+            .unwrap()
+            .child("Internal storage")
+            .unwrap()
+            .child("Download")
+            .unwrap();
+        let file = dir.child("note.txt").unwrap();
+        let created = transfer(&[file.url()], &dir.url(), "move", &crate::fsops::Silent).unwrap();
+        assert!(created.is_empty(), "{created:?}");
     }
 }
