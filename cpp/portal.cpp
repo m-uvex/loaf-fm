@@ -131,9 +131,13 @@ QJsonArray choicesToJson(const QList<PortalChoice> &choices)
 template<typename T>
 T demarshal(const QVariant &value)
 {
-    if (value.userType() != qMetaTypeId<QDBusArgument>())
+    if (!value.isValid())
         return T{};
-    return qdbus_cast<T>(value.value<QDBusArgument>());
+    if (value.userType() == qMetaTypeId<QDBusArgument>())
+        return qdbus_cast<T>(value.value<QDBusArgument>());
+    if (value.canConvert<T>())
+        return value.value<T>();
+    return T{};
 }
 
 
@@ -165,7 +169,7 @@ QString buildRequestJson(const QString &kind, const QString &handle, const QStri
         spec.insert("filters", filtersToJson(filters));
     if (options.contains("current_filter")) {
         const PortalFilter current = demarshal<PortalFilter>(options.value("current_filter"));
-        if (!current.name.isEmpty())
+        if (!current.name.isEmpty() || !current.patterns.isEmpty())
             spec.insert("current_filter", filterToJson(current));
     }
     const QList<PortalChoice> choices = demarshal<QList<PortalChoice>>(options.value("choices"));
@@ -301,7 +305,7 @@ const QDBusArgument &operator>>(const QDBusArgument &argument, PortalChoicePair 
 QDBusArgument &operator<<(QDBusArgument &argument, const PortalChoice &choice)
 {
     argument.beginStructure();
-    argument << choice.label << choice.id << choice.values << choice.selected;
+    argument << choice.id << choice.label << choice.values << choice.selected;
     argument.endStructure();
     return argument;
 }
@@ -309,7 +313,7 @@ QDBusArgument &operator<<(QDBusArgument &argument, const PortalChoice &choice)
 const QDBusArgument &operator>>(const QDBusArgument &argument, PortalChoice &choice)
 {
     argument.beginStructure();
-    argument >> choice.label >> choice.id >> choice.values >> choice.selected;
+    argument >> choice.id >> choice.label >> choice.values >> choice.selected;
     argument.endStructure();
     return argument;
 }
@@ -321,9 +325,11 @@ bool LoafNative::initPortal(bool portalOnly)
     auto *host = new QObject(this);
     new PortalFileChooserAdaptor(host, m_portal);
     QDBusConnection bus = QDBusConnection::sessionBus();
-    if (bus.registerService(QStringLiteral("org.freedesktop.impl.portal.desktop.loaf"))) {
-        bus.registerObject(QStringLiteral("/org/freedesktop/portal/desktop"), host, QDBusConnection::ExportAdaptors);
-        return true;
+    const QString path = QStringLiteral("/org/freedesktop/portal/desktop");
+    if (bus.registerObject(path, host, QDBusConnection::ExportAdaptors)) {
+        if (bus.registerService(QStringLiteral("org.freedesktop.impl.portal.desktop.loaf")))
+            return true;
+        bus.unregisterObject(path, QDBusConnection::UnregisterNode);
     }
     host->deleteLater();
     return false;

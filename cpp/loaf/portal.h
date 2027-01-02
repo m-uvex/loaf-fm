@@ -42,11 +42,11 @@ struct PortalChoicePair
     QString label;
 };
 
-// a(ssa(ss)s): label, id, options, currently selected value id.
+// a(ssa(ss)s): id, label, options, currently selected value id.
 struct PortalChoice
 {
-    QString label;
     QString id;
+    QString label;
     QList<PortalChoicePair> values;
     QString selected;
 };
